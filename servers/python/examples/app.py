@@ -1,6 +1,6 @@
 """가장 작은 koko-table 백엔드 — 이 파일 하나로 서버 모드 표가 붙는다.
 
-    pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git#subdirectory=servers/python" uvicorn
+    pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.101.0#subdirectory=servers/python" uvicorn
     uvicorn app:app --reload --port 8000        # 이 폴더에서
 
     curl -s localhost:8000/api/orders/query -H 'content-type: application/json' \\
