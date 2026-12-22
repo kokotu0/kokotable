@@ -61,6 +61,8 @@ try {
   });
   // 서버 모드 링크로 와도 브라우저가 처리하고, 설정 창은 서버를 고를 수 없게 한다
   await open("?mode=server#/docs/features", async (page) => {
+    await expect(page.locator(".ex").first()).toBeAttached(slow);
+    await scrollThrough(page);
     await expect(order(page)).toBeVisible(slow);
     await page.locator(".nav .demo-settings-open").click();
     const dialog = page.getByRole("dialog", { name: "데모 설정" });
