@@ -170,7 +170,7 @@ export function renderApiDoc(details = collectApiDetails(), reference = renderAp
     "",
     `kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾는 목록입니다. 이름을 누르면 시그니처, 인자, 반환값, 속성이 있는 참조 글로 가고, '안내' 칸은 그 이름을 다루는 안내서 절로 갑니다. 설명 칸은 그 이름의 JSDoc 첫 문장입니다.`,
     "",
-    `목록에 있는 이름이 공개 약속입니다. 이 글은 `npm run api:surface`가 코드에서 만듭니다.`,
+    `목록에 있는 이름이 공개 약속입니다. 이 글은 \`npm run api:surface\`가 코드에서 만듭니다.`,
     "",
     ...renderTaskIndex(details, reference),
     "## 진입점별 전체 색인",

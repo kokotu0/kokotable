@@ -28,15 +28,27 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
 const problems = [];
 
+// 화면에 들어온 예제만 자료를 받으므로 끝까지 한 번 내려간다
+const scrollThrough = (page) => page.evaluate(async () => {
+  for (let y = 0; y < document.documentElement.scrollHeight; y += 500) {
+    window.scrollTo(0, y);
+    await new Promise((done) => setTimeout(done, 60));
+  }
+});
+
 async function open(path, check) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on("pageerror", (e) => problems.push(`${path}: ${e.message}`));
   page.on("response", (r) => { if (r.url().startsWith(origin) && r.status() >= 400) problems.push(`${path}: ${r.status()} ${r.url()}`); });
   page.on("request", (r) => { if (/127\.0\.0\.1:87\d\d|run\.app/.test(r.url())) problems.push(`${path}: 데모 서버를 부름 ${r.url()}`); });
   await page.goto(origin + base + path);
-  await check(page);
+  try {
+    await check(page);
+    console.log("통과", path || "첫 화면");
+  } catch (error) {
+    problems.push(`${path || "첫 화면"}: ${String(error.message).split("\n").slice(0, 4).join(" ")}`);
+  }
   await page.close();
-  console.log("통과", path);
 }
 const order = (root) => root.getByRole("cell", { name: /^ORD-/ }).first();
 const slow = { timeout: 30_000 };
@@ -57,23 +69,31 @@ try {
   });
   // 선택지를 따로 받는 필터
   await open("#/docs/guides/filters-cascade", async (page) => {
+    await expect(page.locator(".ex").first()).toBeAttached(slow);
+    await scrollThrough(page);
     await expect(order(page)).toBeVisible(slow);
     const found = await page.evaluate(async (url) => (await (await fetch(url)).json()).length, `${origin}${base}demo-data/lookups/categories`);
     assert(found > 0);
   });
   // 두 모드를 견주던 예제는 표 하나로, 서버가 꼭 필요한 예제는 어디서 볼 수 있는지 알린다
   await open("#/docs/guides/editing", async (page) => {
+    await expect(page.locator(".ex").first()).toBeAttached(slow);
+    await scrollThrough(page);
     await expect(page.getByText("이 사이트에는 데모 서버가 없습니다.").first()).toBeVisible(slow);
     await expect(page.getByRole("button", { name: "서버 모드로 전환" })).toHaveCount(0);
   });
   await open("#/docs/guides/pivot", async (page) => {
+    await expect(page.locator(".ex").first()).toBeAttached(slow);
+    await scrollThrough(page);
     await expect(page.getByRole("table").first()).toBeVisible(slow);
   });
   await open("#/share", async (page) => {
     await expect(order(page)).toBeVisible(slow);
-    await expect(page.getByRole("table")).toHaveCount(2, slow);
+    await expect(page.getByText("채널 \\ 주문일").first()).toBeVisible(slow);
   });
   await open("#/docs/examples/seoul", async (page) => {
+    await expect(page.locator(".ex").first()).toBeAttached(slow);
+    await scrollThrough(page);
     await expect(page.getByRole("table").first()).toBeVisible(slow);
   });
   assert.deepEqual(problems, []);
