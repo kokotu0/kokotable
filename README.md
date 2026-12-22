@@ -132,6 +132,8 @@ app.include_router(table_query_router(Order, get_session, response_model=OrderOu
 
 웹에서 보기: **https://kokotu0.github.io/kokotable/**
 
+공개 사이트의 예제는 브라우저에서 계산합니다. 서버 모드는 데모 서버를 [내 컴퓨터에서 켜면](demo-site/docs/features.md#서버-모드를-내-컴퓨터에서-켜기) 볼 수 있습니다.
+
 | 하려는 일 | 읽을 글 |
 |---|---|
 | 처음 써 보기 | [시작하기](demo-site/docs/getting-started.md) · [내 데이터로 표 만들기](demo-site/docs/examples/own-data.md) · [핵심 개념](demo-site/docs/concepts.md) |

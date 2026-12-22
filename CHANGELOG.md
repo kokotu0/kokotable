@@ -2,7 +2,7 @@
 
 깨지는 변경과 소비 앱이 손대야 하는 것만 적는다.
 
-## 1.0.0 (아직 내지 않음) — 공개 API 정리
+## 1.0.0 (2026-12-22) — 공개 API 정리
 
 **깨지는 변경이 있다.** 옛 이름을 남기는 감싸개는 없고, 옛 호출을 고쳐 주는 codemod 와 아래 옛 → 새 표를 함께 낸다.
 공개 이름은 진입점마다 `tests/api/*.txt` 에 적혀 있고, 늘거나 바뀌면 시험(`tests/api/api-surface.test.ts`)이 막는다.
@@ -91,7 +91,7 @@
     새 자리 `title` · `searchHint` · `paginationTotal` · `filterTrigger`(class `koko-title` · `koko-search-hint` · `koko-pagination-total` · `koko-filter-trigger`).
   - `density` 는 `"compact" | "comfortable" | "spacious"`(`DensityLevel`) 외에 숫자 묶음 `DensityValues`
     (`{ cellPx, cellPy, size, filterGap, filterPadding, toolbarGap, toolbarRowGap, paginationPy }`)도 받는다.
-  - API 참조 `api-mui*.md` → `api-table*.md`. shadcn 레지스트리(`npx shadcn add`)는 아직 옮기지 않았다(이전 방식 그대로).
+  - API 참조 `api-mui*.md` → `api-table*.md`.
 - **`filterProps.gridCols` 의 `sm` ~ `xl` 은 창이 아니라 필터 구역의 너비로 고른다**(경계 640 · 768 · 1024 · 1280px). 옆 패널 · 나눈 화면에서 입력칸이
   겹치지 않는다. 창 너비로 맞춰 둔 값은 본문이 창보다 좁은 만큼 한 줄의 수가 줄 수 있다.
 - **열 너비를 조절하는 표(기본값)는 셀보다 긴 글을 말줄임표로 자른다.** 옆 셀 위로 겹쳐 그리던 것이다. 마우스를 올리면 전체 글이 나온다.
@@ -198,11 +198,10 @@
 - **바뀌는 점:** 새 프론트와 새 서버를 함께 쓰면 서버 모드의 검색 범위가 '경계 안 글자 열 + N:1 대상'에서 '화면에 선언한 글자 열'로 좁아진다. N:1 대상(`supplier.name` 등)도 찾으려면 `searchIn` 에 적는다.
 - 옛 서버(목록을 모름)에 붙거나 서버가 이름을 버리면 개발 모드에서 경고가 한 번 뜬다. conformance 케이스 `tests/conformance/cases/global-fields.json`.
 
-### 새로 — 아직 내지 않음
+### 새로
 
-- **shadcn/ui 화면** `packages/renderers/shadcn/` — `kokotable/renderers/core` 훅 위의 shadcn 레지스트리 28항목(표 블록 `koko-table` · 긴 목록 `koko-table-virtual` …).
-  npm 이 아니라 `npx shadcn add <주소>/koko-table.json` 으로 앱에 복사된다. 공개 주소(문서 사이트 `/r/*.json`)는 이 판을 npm 에 낼 때 연다 —
-  그 전에는 `npm run registry:build -- --base …` 로 묶는다(docs/guides/shadcn.md).
+- **shadcn/ui 화면** `packages/renderers/shadcn/` — `kokotable/renderers/core` 훅 위의 shadcn 레지스트리 32항목(표 블록 `koko-table` · 긴 목록 `koko-table-virtual` …).
+  npm 이 아니라 `npx shadcn add https://kokotu0.github.io/kokotable/r/koko-renderer.json` 으로 앱에 복사된다(docs/guides/shadcn.md).
 - **Node 백엔드** `koko-table-server-node`(`servers/node/`, Kysely — SQLite · PostgreSQL)와 **Rust 백엔드** `koko-table-server-rs`(`servers/rust/`,
   SeaQuery + sqlx, axum 도우미). npm · crates.io 에는 아직 내지 않았다(docs/guides/backend-node.md · backend-rust.md).
 - **공통 시험 묶음** `tests/conformance/` — 씨앗 DB(SQLite · PostgreSQL) · 서버 케이스 251건과 HTTP 실행기 `npm run conformance -- <주소>`. 클라이언트 모드 엔진은

@@ -1,5 +1,5 @@
 import { useMediaQuery } from "../../kits";
-import { REPO } from "../../links";
+import { docHref } from "../../links";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Tabs } from "radix-ui";
 import { writeClipboard } from "../../code/render";
@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { pivotParamKey, type SearchState } from "kokotable/engine";
 import { KokoHeadlessProvider } from "kokotable/renderers/core";
 import type { DemoResource, ExampleMode, ExampleControlValues, ExampleProps } from "../_shared/contract";
-import { BACKEND_LABEL, DEMO_APIS, RENDERER_LABEL, SITE_MODE_LABEL as MODE_LABEL, STATIC_SITE, exampleResetHint, resetExampleSettings, setSiteMode, useDemoSettings, useSiteMode } from "../../siteMode";
+import { BACKEND_LABEL, DEMO_APIS, RENDERER_LABEL, SITE_MODE_LABEL as MODE_LABEL, SERVER_GUIDE, STATIC_SITE, exampleResetHint, resetExampleSettings, setSiteMode, useDemoSettings, useSiteMode } from "../../siteMode";
 import { ControlBar, effectiveControls, initialControls, remountKeyOf } from "./controls";
 import { formatBytes, formatMs, formatReceived, isWakeError, useAllRows } from "./api";
 import { toAppCode } from "./appCode";
@@ -275,7 +275,7 @@ function ExampleBlock({ name, mod, source }: { name: string; mod: ExampleModule;
         <p>
           {meta.title} 예제는 {modes[0] === "server" ? "서버의 요청·응답을 사용하므로" : "전체 행을 브라우저에서 처리하므로"} {MODE_LABEL[modes[0]!]}에서만 실행됩니다.{" "}
           {STATIC_SITE
-            ? <>이 사이트에는 데모 서버가 없습니다. <a href={`${REPO}#개발`} target="_blank" rel="noreferrer">저장소를 받아 내 컴퓨터에서 열면</a> 볼 수 있습니다.</>
+            ? <>데모 서버를 내 컴퓨터에서 켜면 볼 수 있습니다. <a href={docHref(...SERVER_GUIDE)}>켜는 법</a></>
             : <button type="button" className="ex-btn" onClick={() => changeView(() => setSiteMode(modes[0]!))}>{MODE_LABEL[modes[0]!]}로 전환</button>}
         </p>
       )}

@@ -23,6 +23,36 @@ kokotable로 할 수 있는 일을 예제로 하나씩 보여 주는 글입니�
 
 **설정 링크 복사**를 누르면 지금 보는 글과 설정이 담긴 주소가 복사됩니다. 필터나 선택한 행은 담기지 않습니다. 주소의 `renderer` 값은 `mui`, `shadcn`, `tailwind`, `mantine` 중 하나입니다.
 
+### 서버 모드를 내 컴퓨터에서 켜기
+
+공개 사이트의 예제는 모두 브라우저에서 계산합니다. 서버가 조회하는 모습과 요청, 응답, SQL을 보려면 데모 서버를 내 컴퓨터에서 켜세요. Node.js 24와 [uv](https://docs.astral.sh/uv/getting-started/installation/)가 필요합니다. 명령은 macOS와 Linux 기준이고, Windows에서는 WSL에서 실행합니다.
+
+1. 저장소를 받아 설치합니다.
+
+   ```bash
+   git clone https://github.com/kokotu0/kokotable.git
+   cd kokotable
+   npm ci
+   uv venv --python 3.13 servers/python/.venv
+   uv pip install -e "./servers/python[fastapi]" uvicorn --python servers/python/.venv/bin/python
+   ```
+
+2. 서버를 켭니다. 처음 한 번은 주문 3만 건을 만드느라 시간이 걸립니다.
+
+   ```bash
+   npm run demo:server
+   ```
+
+3. 같은 폴더에서 터미널을 하나 더 열어 사이트를 켭니다.
+
+   ```bash
+   npm run site:dev
+   ```
+
+4. 브라우저에서 `http://localhost:5173`을 엽니다. 상단 설정 버튼이 **서버 · Python · MUI**이면 서버 모드입니다.
+
+Node, Rust, Java 서버로 켜는 법은 [저장소 README](https://github.com/kokotu0/kokotable#문서-데모의-서버-선택)에 있습니다.
+
 ## 데이터 다루기
 
 <a id="두-모드"></a>

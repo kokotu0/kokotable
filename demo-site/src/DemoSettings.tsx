@@ -1,8 +1,9 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   installed, configuredBackends, setSiteMode, BACKEND_LABEL, DEMO_APIS, DEMO_BATCH_SIZES, GROUPED_MODE_LABEL, RENDERER_LABEL, SEARCH_MODE_LABEL, THEME_LABEL,
-  demoShareUrl, STATIC_SITE, resetDemoSettings, updateDemoSettings, useDemoSettings, useSiteMode,
+  demoShareUrl, SERVER_GUIDE, STATIC_SITE, resetDemoSettings, updateDemoSettings, useDemoSettings, useSiteMode,
 } from "./siteMode";
+import { docHref } from "./links";
 import { choosePalette, PALETTES, useSiteTheme, type PaletteKey } from "./theme";
 
 // 설정 창을 열 때만 미리보기와 예시 주문을 불러온다.
@@ -30,7 +31,7 @@ function SettingChoices<T extends string | number>({ name, label, value, options
   options: readonly (readonly [T, string])[];
   onChange: (value: T) => void;
   disabled?: (value: T) => boolean;
-  hint?: string;
+  hint?: ReactNode;
 }) {
   return (
     <fieldset aria-describedby={hint ? `${name}-hint` : undefined}>
@@ -104,7 +105,7 @@ export function DemoSettings() {
   const mode = useSiteMode();
   const [open, setOpen] = useState(false);
   const modeHint = STATIC_SITE
-    ? "이 사이트에는 데모 서버가 없어 브라우저에서 처리합니다. 서버 모드는 저장소를 받아 내 컴퓨터에서 열면 쓸 수 있습니다."
+    ? "이 사이트의 예제는 브라우저에서 계산합니다. 서버 모드는 데모 서버를 내 컴퓨터에서 켜면 볼 수 있습니다."
     : mode === "client"
     ? "쇼핑몰은 서버에서 전체 행을 받습니다. 서울 아파트와 음악 차트는 표마다 최대 3,000행의 표본을 불러옵니다."
     : "조건을 적용할 때 선택한 서버에 요청합니다.";
@@ -155,7 +156,8 @@ export function DemoSettings() {
             </button>
           </div>
           <SettingChoices
-            name="demo-mode" label="데이터 모드" options={siteModes} value={mode} hint={modeHint}
+            name="demo-mode" label="데이터 모드" options={siteModes} value={mode}
+            hint={STATIC_SITE ? <>{modeHint} <a href={docHref(...SERVER_GUIDE)} onClick={() => dialog.current?.close()}>켜는 법</a></> : modeHint}
             disabled={(key) => STATIC_SITE && key === "server"}
             onChange={setSiteMode}
           />

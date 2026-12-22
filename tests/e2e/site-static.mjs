@@ -66,6 +66,9 @@ try {
     const dialog = page.getByRole("dialog", { name: "데모 설정" });
     await expect(dialog.getByRole("radio", { name: "서버", exact: true })).toBeDisabled();
     await expect(dialog.getByRole("group", { name: "백엔드" })).toHaveCount(0);
+    await dialog.getByRole("link", { name: "켜는 법" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("heading", { name: "서버 모드를 내 컴퓨터에서 켜기" })).toBeInViewport(slow);
   });
   // 선택지를 따로 받는 필터
   await open("#/docs/guides/filters-cascade", async (page) => {
@@ -79,8 +82,10 @@ try {
   await open("#/docs/guides/editing", async (page) => {
     await expect(page.locator(".ex").first()).toBeAttached(slow);
     await scrollThrough(page);
-    await expect(page.getByText("이 사이트에는 데모 서버가 없습니다.").first()).toBeVisible(slow);
     await expect(page.getByRole("button", { name: "서버 모드로 전환" })).toHaveCount(0);
+    await page.locator(".ex").getByRole("link", { name: "켜는 법" }).first().click();
+    await expect(page.getByRole("heading", { name: "서버 모드를 내 컴퓨터에서 켜기" })).toBeInViewport(slow);
+    await expect(page.locator("main")).toContainText("npm run demo:server");
   });
   await open("#/docs/guides/pivot", async (page) => {
     await expect(page.locator(".ex").first()).toBeAttached(slow);

@@ -1,8 +1,8 @@
 import {
   availableBackends, BACKEND_LABEL, configuredBackends, defaultBackend, defaultRenderer,
-  installed, RENDERER_LABEL, STATIC_SITE, type Backend, type Renderer,
+  installed, RENDERER_LABEL, SERVER_GUIDE, STATIC_SITE, type Backend, type Renderer,
 } from "./siteMode";
-import { readRouteHash, REPO } from "./links";
+import { readRouteHash } from "./links";
 import { gettingStarted, installCommand, installDoc, ordersEndpoint, serverQuickstart } from "./gettingStarted";
 
 const kits = Object.keys(RENDERER_LABEL) as Renderer[];
@@ -76,10 +76,11 @@ export function availableMarkdown(slug: string, raw: string) {
   if (slug === "getting-started") raw = gettingStarted(raw);
   if (slug === "install") raw = installDoc(raw);
   if (slug === "guides/server-quickstart") raw = serverQuickstart(raw);
-  // 서버 모드로 바꿔 보라는 안내 — 데모 서버가 없는 사이트에서는 할 수 있는 곳을 덧붙인다
+  // 서버 모드로 바꿔 보라는 안내 — 데모 서버가 없는 사이트에서는 내 컴퓨터에서 켜는 법을 덧붙인다
   if (STATIC_SITE) {
+    const guide = "../".repeat(slug.split("/").length - 1) + SERVER_GUIDE.join(".md#");
     raw = raw.replace(/^(?:\*\*해 볼 것\*\*|\d+\. ).*(?:서버\*{0,2} 모드|데이터 모드).*$/gm,
-      line => `${line} 이 사이트에는 데모 서버가 없습니다. [저장소를 받아 내 컴퓨터에서 연 사이트](${REPO}#개발)에서 해 보세요.`);
+      line => `${line} 서버 모드는 [내 컴퓨터에서 켜면](${guide}) 볼 수 있습니다.`);
   }
   if (slug === "features" && STATIC_SITE) {
     raw = raw.replace("서버 · Python · MUI", "클라이언트 · " + label(defaultRenderer)).replace(/^\| \*\*백엔드\*\* .*\n/m, "");

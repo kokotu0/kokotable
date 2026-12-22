@@ -45,6 +45,8 @@ const sources: Backend[] = import.meta.env.KOKO_SERVERS ?? backends;
  * 파일은 `scripts/demo-data.mjs` 가 서버와 같은 주소 꼴로 만들어 예제와 복사한 코드가 그대로 읽는다.
  */
 export const STATIC_SITE = import.meta.env.VITE_DEMO_STATIC === "1";
+/** 공개 사이트에서 서버 모드를 보는 법 — 데모 서버를 내 컴퓨터에 켠다 */
+export const SERVER_GUIDE = ["features", "서버-모드를-내-컴퓨터에서-켜기"] as const;
 const staticData = STATIC_SITE && typeof window !== "undefined" ? new URL(`${BASE}demo-data`, window.location.origin).href : "";
 
 // 명시한 원격 주소는 로컬 소스 없이도 쓴다. 빈 문자열은 해당 서버를 끈다.
