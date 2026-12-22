@@ -49,7 +49,7 @@ kokotable로 할 수 있는 일을 예제로 하나씩 보여 주는 글입니�
    npm run site:dev
    ```
 
-4. 브라우저에서 `http://localhost:5173`을 엽니다. 상단 설정 버튼이 **서버 · Python · MUI**이면 서버 모드입니다.
+4. 브라우저에서 `http://localhost:5173`을 엽니다. 상단 설정 버튼에 **서버 · Python · MUI**가 보이면 서버에 연결된 것입니다.
 
 Node, Rust, Java 서버로 켜는 법은 [저장소 README](https://github.com/kokotu0/kokotable#문서-데모의-서버-선택)에 있습니다.
 
