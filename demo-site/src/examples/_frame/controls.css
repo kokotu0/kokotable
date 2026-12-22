@@ -1,0 +1,21 @@
+/* 예제 컨트롤 줄 — 틀의 기본 모양(frame.css 의 .exf-opts)에 막힌 컨트롤의 까닭과 좁은 폭의 줄바꿈을 더한다. */
+.exf-opts { container-type: inline-size; row-gap: 8px; }
+.exf-opt-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; max-width: 100%; }
+.exf-opt .seg { max-width: 100%; flex-wrap: wrap; }
+.exf-opt-wrap[data-disabled] .exf-opt-name { opacity: 0.6; }
+.exf-opt-reason { max-width: 34ch; font-size: 11.5px; line-height: 1.35; color: var(--text-muted); }
+
+/* 좁은 폭(휴대폰 390px)에서는 컨트롤을 한 줄에 하나씩 두고, 이름과 단추가 한 줄에 안 들어가면 단추를 다음 줄로 내린다 */
+@container (width < 560px) {
+  .exf-opts:has(.exf-opt-wrap ~ .exf-opt-wrap) .exf-opt-wrap { flex: 1 1 100%; }
+  .exf-opt-reason { max-width: none; }
+}
+
+.exf-opts .exf-reset { margin-left: auto; }
+.exf-opts .exf-reset:disabled { opacity: 0.6; cursor: default; }
+
+@container (width < 560px) {
+  #demo .exf-opts .exf-opt-wrap { flex: 0 0 auto; }
+  #demo .exf-opts .exf-opt-wrap:has([data-option="columnSet"]) { order: 1; }
+  #demo .exf-opts .exf-reset { order: 2; }
+}

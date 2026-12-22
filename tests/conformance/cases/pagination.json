@@ -1,0 +1,224 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "쪽 — pageIndex · pageSize, 덜 찬 마지막 쪽, 넘은 쪽은 빈 쪽, pageSize 0 은 0건, PAGE_SIZE_ALL(999999) 은 전부. rowCount 는 쪽 앞의 건수.",
+  "cases": [
+    {
+      "case": "첫 쪽",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 5
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "둘째 쪽",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 1,
+          "pageSize": 5
+        }
+      },
+      "expect": {
+        "ids": [
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "마지막 쪽은 덜 찬다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 2,
+          "pageSize": 5
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "총 건수를 넘은 쪽은 빈 쪽 — 총 건수는 그대로",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 9,
+          "pageSize": 5
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "pageSize 0 은 0건 — 총 건수는 그대로",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 0
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "PAGE_SIZE_ALL(999999) 은 전부",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 999999
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "필터를 지난 행으로 쪽을 나눈다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": [
+              "완료"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArray"
+        },
+        "sorting": [
+          {
+            "id": "amount",
+            "desc": true
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 1,
+          "pageSize": 2
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2
+        ],
+        "rowCount": 6
+      }
+    }
+  ]
+}

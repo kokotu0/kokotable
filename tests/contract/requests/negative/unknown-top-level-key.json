@@ -1,0 +1,10 @@
+{
+  "case": "unknown-top-level-key",
+  "request": {
+    "pagination": {
+      "pageIndex": 0,
+      "pageSize": 10
+    },
+    "foo": 1
+  }
+}

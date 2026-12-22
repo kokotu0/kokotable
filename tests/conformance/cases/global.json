@@ -1,0 +1,278 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "전역 검색 — 표 선언의 globalSearch 칸만, 공백을 지우고 대소문자 무시, LIKE 와일드카드는 글자, N:1 관계 칸 포함.",
+  "cases": [
+    {
+      "case": "영문 대소문자 무시 — 메모",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "gift",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          8,
+          4,
+          1
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "N:1 관계 칸 — 고객 이름",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "김하늘",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          4,
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "enum 칸 — 상태",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "취소",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          5
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "주문번호 대소문자 무시",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "a-01",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "공백을 지우고 찾는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "김 철",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          1
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "'%' 는 글자",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "%",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          3
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "공백만이면 조건 없음",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "   ",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "숫자 칸은 찾지 않는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "12000",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "열 필터와 함께 — 그리고",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": [
+              "완료"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArray"
+        },
+        "globalFilter": "서울",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          4,
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "다른 표 — 고객 등급",
+      "table": "customers",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "gold",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          2
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "soft delete 된 표 — 지운 행은 찾지 않는다",
+      "table": "order_items",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "a",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          10,
+          7,
+          3,
+          1
+        ],
+        "rowCount": 5
+      }
+    }
+  ]
+}

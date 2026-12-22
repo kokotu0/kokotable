@@ -1,0 +1,793 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "숫자 비교 · 범위(between 열림 · betweenInclusive 닫힘 · outsideRange, 한쪽 경계만), isEmpty, 실수 열, NULL 은 비교에 걸리지 않음. 예전 parity.cases.json 의 범위 케이스(parity_rows)를 함께 담는다.",
+  "cases": [
+    {
+      "case": "범위 밖 [20, 40] — 경계값은 범위 밖이 아니고 NULL 은 걸리지 않는다",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              20,
+              40
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "outsideRange"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          5,
+          1
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "범위 밖 하한만 [20, null] — 범위 안(>= 20)의 여집합 < 20",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              20,
+              null
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "outsideRange"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "범위 밖 상한만 [null, 40] — 범위 안(<= 40)의 여집합 > 40",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              null,
+              40
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "outsideRange"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          5
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "범위 밖 두 경계가 다 비면 조건 없음 — NULL 행도 남는다",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              null,
+              null
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "outsideRange"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "범위 안(닫힘) 하한만 [20, null] — >= 20",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              20,
+              null
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "betweenInclusive"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          5,
+          4,
+          3,
+          2
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "범위 안(열림) 상한만 [null, 30] — 한쪽만이면 열림도 포함 비교 <= 30",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              null,
+              30
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "between"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          3,
+          2,
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "범위 안 두 경계가 다 비면 조건 없음",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              null,
+              null
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "betweenInclusive"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "equals",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 1500
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          6,
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "equals — 숫자 글자도 숫자로 읽는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": "1500"
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          6,
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "notEquals — NULL 칸은 남지 않는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 1500
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "notEquals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          12,
+          11,
+          10,
+          9,
+          8,
+          5,
+          4,
+          3,
+          2
+        ],
+        "rowCount": 10
+      }
+    },
+    {
+      "case": "greaterThan",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 3000
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "greaterThan"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          12,
+          4
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "greaterThanOrEqualTo — 동점 포함",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 3000
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "greaterThanOrEqualTo"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          12,
+          9,
+          4,
+          3
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "lessThan — 0 도 값이다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 800
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "lessThan"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          10,
+          5
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "lessThanOrEqualTo 0",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 0
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "lessThanOrEqualTo"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "between [800, 3000] — 열린 구간",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              800,
+              3000
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "between"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          8,
+          6,
+          1
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "betweenInclusive [800, 3000] — 닫힌 구간",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              800,
+              3000
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "betweenInclusive"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          9,
+          8,
+          6,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 7
+      }
+    },
+    {
+      "case": "outsideRange [800, 3000] — 경계값은 밖이 아니다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              800,
+              3000
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "outsideRange"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          12,
+          11,
+          10,
+          5,
+          4
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "outsideRange 하한만 [1000, null]",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              1000,
+              null
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "outsideRange"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          10,
+          5,
+          2
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "isEmpty — 값 없는 칸",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "isEmpty"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          7
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "실수 열 equals 0.1",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "rate",
+            "value": 0.1
+          }
+        ],
+        "columnFilterFns": {
+          "rate": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          8,
+          4,
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "실수 열 betweenInclusive [0.1, 0.3]",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "rate",
+            "value": [
+              0.1,
+              0.3
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "rate": "betweenInclusive"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          9,
+          8,
+          7,
+          4,
+          2,
+          1
+        ],
+        "rowCount": 7
+      }
+    },
+    {
+      "case": "필터 둘은 그리고로 묶인다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 1500
+          },
+          {
+            "id": "rate",
+            "value": 0.2
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "greaterThanOrEqualTo",
+          "rate": "lessThan"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          12,
+          8,
+          4,
+          1
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "빈 글자 값은 조건 없음",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": ""
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "greaterThan"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 14
+      }
+    }
+  ]
+}

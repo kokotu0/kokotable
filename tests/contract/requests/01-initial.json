@@ -1,0 +1,11 @@
+{
+  "case": "01-initial",
+  "request": {
+    "columnFilters": [],
+    "columnFilterFns": {},
+    "pagination": {
+      "pageIndex": 0,
+      "pageSize": 30
+    }
+  }
+}

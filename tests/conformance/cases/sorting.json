@@ -1,0 +1,553 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "정렬 — 여러 열, 방향과 상관없이 NULL 은 맨 뒤, 글자는 코드 포인트 순, N:1 관계 칸 · 계산 필드. 순서를 견주는 케이스는 마지막에 idx 를 붙여 동점을 없앤다. 정렬이 없거나 동점이면 기본 키 내림차순.",
+  "cases": [
+    {
+      "case": "금액 오름차순 — NULL 은 맨 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "amount",
+            "desc": false
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          5,
+          10,
+          2,
+          1,
+          6,
+          13,
+          8,
+          3,
+          9,
+          12,
+          14,
+          4,
+          7
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "금액 내림차순 — NULL 은 여전히 맨 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "amount",
+            "desc": true
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          14,
+          12,
+          3,
+          9,
+          8,
+          1,
+          6,
+          13,
+          2,
+          10,
+          5,
+          11,
+          7
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "여러 열 — 상태 오름 · 금액 내림 · idx",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "status",
+            "desc": false
+          },
+          {
+            "id": "amount",
+            "desc": true
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          3,
+          8,
+          13,
+          4,
+          12,
+          1,
+          2,
+          10,
+          7,
+          14,
+          9,
+          6,
+          5,
+          11
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "글자 열 내림차순 — NULL 지역은 맨 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "region",
+            "desc": true
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          3,
+          4,
+          8,
+          10,
+          14,
+          2,
+          6,
+          9,
+          13,
+          7,
+          12,
+          5,
+          11
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "이름 오름차순 — 영문이 한글 앞, NULL 은 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "name",
+            "desc": false
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          8,
+          4,
+          2,
+          1,
+          10,
+          11,
+          12,
+          5,
+          9,
+          3,
+          13,
+          14,
+          7,
+          6
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "시각 내림차순",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "created_at",
+            "desc": true
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          10,
+          7,
+          8,
+          13,
+          6,
+          11,
+          3,
+          4,
+          2,
+          14,
+          1,
+          9,
+          5
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "날짜(DATE) 오름차순 — NULL 은 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "due_date",
+            "desc": false
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          5,
+          9,
+          1,
+          2,
+          4,
+          11,
+          13,
+          6,
+          10,
+          7,
+          12,
+          3,
+          8,
+          14
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "실수 열 오름차순",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "rate",
+            "desc": false
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          5,
+          11,
+          13,
+          1,
+          4,
+          8,
+          12,
+          7,
+          2,
+          9,
+          14,
+          6,
+          3,
+          10
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "참 · 거짓 오름차순 — 거짓이 앞, NULL 은 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "paid",
+            "desc": false
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          2,
+          5,
+          8,
+          11,
+          14,
+          1,
+          4,
+          6,
+          9,
+          10,
+          13,
+          3,
+          7,
+          12
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "N:1 관계 칸으로 정렬",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "customer.name",
+            "desc": false
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          7,
+          8,
+          14,
+          1,
+          4,
+          10,
+          3,
+          9,
+          13,
+          2,
+          6,
+          12,
+          5,
+          11
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "계산 필드로 정렬",
+      "table": "order_items",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "line_total",
+            "desc": true
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          4,
+          12,
+          10,
+          8,
+          14,
+          7,
+          6,
+          11,
+          1,
+          3,
+          9,
+          2,
+          15
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "정렬 없음 — 기본 키 내림차순(최신순)",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "ordered": true,
+        "rowCount": 14
+      },
+      "note": "클라이언트 모드는 서버의 기본 차례로 받은 행을 그대로 둔다(데모 /all 도 idx 내림차순)"
+    },
+    {
+      "case": "동점은 기본 키 내림차순 — 금액 1500 셋",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "amount",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          5,
+          10,
+          2,
+          13,
+          6,
+          1,
+          8,
+          9,
+          3,
+          12,
+          14,
+          4,
+          7
+        ],
+        "rowCount": 14
+      }
+    }
+  ]
+}

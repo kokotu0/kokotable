@@ -1,0 +1,165 @@
+{
+  "sales": [
+    {
+      "name": "regions",
+      "fields": {
+        "regionId": "TEXT",
+        "district": "TEXT",
+        "dong": "TEXT"
+      },
+      "primary": [
+        "regionId"
+      ],
+      "missing": [],
+      "references": {}
+    },
+    {
+      "name": "sales",
+      "fields": {
+        "saleId": "TEXT",
+        "regionId": "TEXT",
+        "lot": "TEXT",
+        "name": "TEXT",
+        "date": "TEXT",
+        "price": "NUMERIC",
+        "area": "NUMERIC",
+        "floor": "NUMERIC",
+        "year": "NUMERIC",
+        "complexId": "TEXT",
+        "match": "TEXT"
+      },
+      "primary": [
+        "saleId"
+      ],
+      "missing": [
+        "year",
+        "complexId"
+      ],
+      "references": {
+        "regionId": "regions",
+        "complexId": "complexes"
+      }
+    },
+    {
+      "name": "complexes",
+      "fields": {
+        "complexId": "TEXT",
+        "name": "TEXT",
+        "district": "TEXT",
+        "dong": "TEXT",
+        "lot": "TEXT",
+        "households": "NUMERIC",
+        "parking": "NUMERIC",
+        "approvalYear": "TEXT"
+      },
+      "primary": [
+        "complexId"
+      ],
+      "missing": [
+        "lot",
+        "households",
+        "parking",
+        "approvalYear"
+      ],
+      "references": {}
+    }
+  ],
+  "music": [
+    {
+      "name": "daily",
+      "fields": {
+        "songId": "TEXT",
+        "date": "TEXT",
+        "week": "TEXT",
+        "rank": "NUMERIC"
+      },
+      "primary": [
+        "songId",
+        "date"
+      ],
+      "missing": [],
+      "references": {
+        "songId": "songs"
+      }
+    },
+    {
+      "name": "weekly",
+      "fields": {
+        "songId": "TEXT",
+        "week": "TEXT",
+        "rank": "NUMERIC"
+      },
+      "primary": [
+        "songId",
+        "week"
+      ],
+      "missing": [],
+      "references": {
+        "songId": "songs"
+      }
+    },
+    {
+      "name": "songs",
+      "fields": {
+        "songId": "TEXT",
+        "title": "TEXT",
+        "albumId": "TEXT"
+      },
+      "primary": [
+        "songId"
+      ],
+      "missing": [],
+      "references": {
+        "albumId": "albums"
+      }
+    },
+    {
+      "name": "albums",
+      "fields": {
+        "albumId": "TEXT",
+        "album": "TEXT",
+        "releaseDate": "TEXT"
+      },
+      "primary": [
+        "albumId"
+      ],
+      "missing": [
+        "album",
+        "releaseDate"
+      ],
+      "references": {}
+    },
+    {
+      "name": "credits",
+      "fields": {
+        "songId": "TEXT",
+        "artistId": "TEXT",
+        "position": "NUMERIC"
+      },
+      "primary": [
+        "songId",
+        "artistId"
+      ],
+      "missing": [],
+      "references": {
+        "songId": "songs",
+        "artistId": "artists"
+      }
+    },
+    {
+      "name": "artists",
+      "fields": {
+        "artistId": "TEXT",
+        "artist": "TEXT",
+        "agency": "TEXT"
+      },
+      "primary": [
+        "artistId"
+      ],
+      "missing": [
+        "agency"
+      ],
+      "references": {}
+    }
+  ]
+}

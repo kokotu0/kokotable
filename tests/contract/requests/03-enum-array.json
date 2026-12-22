@@ -1,0 +1,33 @@
+{
+  "case": "03-enum-array",
+  "request": {
+    "columnFilters": [
+      {
+        "id": "name",
+        "value": "김"
+      },
+      {
+        "id": "amount",
+        "value": [
+          1000,
+          null
+        ]
+      },
+      {
+        "id": "status",
+        "value": [
+          "완료"
+        ]
+      }
+    ],
+    "columnFilterFns": {
+      "name": "fuzzy",
+      "amount": "betweenInclusive",
+      "status": "inArray"
+    },
+    "pagination": {
+      "pageIndex": 0,
+      "pageSize": 30
+    }
+  }
+}

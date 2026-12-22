@@ -1,0 +1,116 @@
+/* 코드 블록 — 문서 글 · 첫 화면 · 예제 패널이 같이 쓴다(CodeBlock · renderCodeHtml).
+   밝은 테마에서도 바탕은 어둡다. 글자 · 줄 번호 · 주석 · 이름표의 대비를 이 한 벌로 맞춘다(바탕 #101829 에서 4.5:1 이상). */
+.code-block {
+  position: relative; min-width: 0; max-width: 100%; margin: 16px 0;
+  border-radius: 10px; overflow: hidden; background: #101829; color: #e2e8f0;
+  /* 테두리 대신 그림자 선 — 블록 안 코드 폭이 글 폭과 같게 */
+  box-shadow: 0 0 0 1px #243045;
+  font-size: 13px; line-height: 1.6; text-align: left;
+}
+.code-head {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 6px 5px 14px;
+  background: #0b1220; border-bottom: 1px solid #1e293b;
+}
+.code-label { flex: 1; min-width: 0; color: #cbd5e1; font-size: 12.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+/* 한 줄 명령은 복사 단추와 나란히 놓는다. */
+.code-block[data-language="bash"]:not(.numbered):has(> .code-head):not(:has(.code-note)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  & > .code-head { grid-area: 1 / 2; padding: 6px 8px; background: none; border: 0; }
+  & .code-label { display: none; }
+  & > .ex-code-wrap { grid-area: 1 / 1; min-width: 0; }
+  & > .code-status { grid-column: 1 / -1; }
+  & .ex-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  & .token-line { width: auto; }
+}
+.code-note { padding: 10px 14px 0; color: #a5b4c8; font-size: 12.5px; line-height: 1.5; }
+.code-note a { color: #93c5fd; }
+.code-note code { background: #1e293b; color: #e2e8f0; padding: 0.1em 0.35em; border-radius: 4px; }
+
+.ex-code-wrap { position: relative; }
+.ex-code {
+  margin: 0 0 10px; padding: 12px 14px; border-radius: 8px; font-size: 12.5px; line-height: 1.55; overflow: auto; white-space: pre;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.code-block .ex-code {
+  position: relative; margin: 0; border-radius: 0; background: transparent; color: #9cdcfe;
+  font-size: inherit; line-height: inherit; tab-size: 2;
+}
+.code-block .ex-code:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.code-block .token-line { display: block; min-width: 100%; width: max-content; }
+.ex-code.wrap { white-space: pre-wrap; word-break: break-all; }
+.ex-code.wrap .token-line { width: auto; }
+
+/* 복사 단추 — 모든 기기에서 늘 보인다. 머리가 있으면 머리 오른쪽, 없으면(예제 패널) 코드 오른쪽 위 */
+.ex-copy {
+  flex: none; min-height: 28px; padding: 2px 10px; border: 1px solid #475569; border-radius: 6px;
+  background: #1e293b; color: #e2e8f0; font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; white-space: nowrap;
+}
+.ex-copy:hover { background: #334155; border-color: #64748b; }
+.ex-copy:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.ex-code-wrap > .ex-copy { position: absolute; top: 6px; right: 6px; z-index: 1; }
+
+/* 복사 결과 — 성공은 화면 읽기 프로그램에만, 실패 안내는 코드 아래 보인다 */
+.code-status:not([data-state="fail"]) {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.code-status[data-state="fail"] { padding: 8px 14px; border-top: 1px solid #1e293b; background: #0b1220; color: #fde68a; font-size: 12.5px; line-height: 1.5; }
+span.code-status[data-state="fail"] { display: block; margin-top: 4px; border-radius: 6px; }
+
+/* 줄 번호 — 복사 · 선택에서 빠진다 */
+.ex-ln {
+  display: inline-block; width: 2.6em; margin-right: 12px; padding-right: 8px; text-align: right;
+  color: #a1aec0; border-right: 1px solid #334155; user-select: none; -webkit-user-select: none; font-variant-numeric: tabular-nums;
+}
+.ex-line-changed { background: rgb(250 204 21 / 0.13); box-shadow: inset 3px 0 0 #facc15; animation: ex-line-flash 2.4s ease-out; }
+@keyframes ex-line-flash {
+  0%, 35% { background: rgb(250 204 21 / 0.28); box-shadow: inset 3px 0 0 #facc15; }
+  100% { background: rgb(250 204 21 / 0.13); }
+}
+
+/* 좁은 화면 — 긴 줄은 접고 이어지는 줄을 들여 쓴다. 복사 단추는 코드 위에 따로 둔다 */
+@media (max-width: 760px) {
+  .code-block .ex-code .token-line {
+    position: relative; width: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 2ch; text-indent: -2ch;
+  }
+  .code-block .ex-code .token-line > * { text-indent: 0; }
+  .code-block .ex-code-wrap.numbered .token-line { padding-left: calc(2.6em + 12px + 2ch); }
+  .code-block .ex-code-wrap.numbered .ex-ln { position: absolute; left: 0; }
+  .ex-code-wrap > .ex-copy { position: static; display: block; margin: 6px 6px 0 auto; }
+}
+
+/* 낱말 색 — VS Code 어두운 테마(Dark+)를 따르되 어두운 바탕에서 흐린 색만 밝혔다.
+   겹친 갈래는 render.ts(innerTypes)가 가장 안쪽 것만 남기므로 태그 · 템플릿 안의 글자 · 숫자 · 속성도 제 색이다. */
+:is(.code-block, .ld-example-code) .token.comment, :is(.code-block, .ld-example-code) .token.prolog { color: #8db878; }
+:is(.code-block, .ld-example-code) .token:is(.builtin, .changed, .keyword, .boolean, .atrule, .interpolation-punctuation, .tag) { color: #70b7ed; }
+:is(.code-block, .ld-example-code) .token:is(.number, .unit, .inserted) { color: #b5cea8; }
+:is(.code-block, .ld-example-code) .token.constant { color: #4fc1ff; }
+:is(.code-block, .ld-example-code) .token:is(.attr-name, .variable, .property) { color: #9cdcfe; }
+:is(.code-block, .ld-example-code) .token:is(.deleted, .string, .attr-value, .template-punctuation, .hexcode, .code-snippet) { color: #ce9178; }
+:is(.code-block, .ld-example-code) .token.selector { color: #d7ba7d; }
+:is(.code-block, .ld-example-code) .token:is(.class-name, .maybe-class-name) { color: #4ec9b0; }
+:is(.code-block, .ld-example-code) .token:is(.punctuation, .operator) { color: #d4d4d4; }
+:is(.code-block, .ld-example-code) .token.function { color: #dcdcaa; }
+:is(.code-block, .ld-example-code) .token.char { color: #ee8c8c; }
+:is(.code-block, .ld-example-code) .token.regex { color: #e48a8a; }
+/* 태그의 꺾쇠는 흐리게, 부품 이름(`<StatusIcon`)은 타입 색 */
+:is(.code-block, .ld-example-code) .token.tag.punctuation { color: #9ca3af; }
+:is(.code-block, .ld-example-code) .token.tag.class-name { color: #4ec9b0; }
+/* 마크다운 */
+:is(.code-block, .ld-example-code) .token.title { color: #70b7ed; font-weight: 700; }
+:is(.code-block, .ld-example-code) .token.bold { font-weight: 700; }
+:is(.code-block, .ld-example-code) .token.italic { font-style: italic; }
+:is(.code-block, .ld-example-code) .token:is(.list, .blockquote) { color: #70b7ed; }
+:is(.code-block, .ld-example-code) .token.url { color: #ce9178; }
+.code-block[data-language="bash"] .token.parameter { color: #c586c0; }
+:is(.code-block, .ld-example-code) .token.coord { color: #8fb3d9; }
+.code-block[data-language="plain"] .ex-code, .code-block[data-language="bash"] .ex-code { color: #e2e8f0; }
+.code-block[data-language="diff"] .token.inserted { color: #b5cea8; }
+.code-block[data-language="diff"] .token.deleted { color: #f19a8c; }
+
+@media (forced-colors: active) {
+  .code-block { border: 1px solid CanvasText; }
+  .ex-ln { color: GrayText; }
+}

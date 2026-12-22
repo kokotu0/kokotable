@@ -1,0 +1,42 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "일반 조회와 그룹 확장 회귀 시험",
+  "cases": [
+    {
+      "case": "ISO 날짜·시각으로 펼친 그룹은 같은 시각의 주문을 돌려준다",
+      "table": "orders", "modes": ["client", "server"],
+      "request": {
+        "grouping": ["created_at"],
+        "groupExpansion": {"path": [{"key":"created_at","value":"2026-01-10T09:00:00"}], "offset":0, "limit":10}
+      },
+      "expect": {"ids":[1], "rowCount":1}
+    },
+    {
+      "case": "그룹 말단의 요청 크기가 0이어도 해당 그룹의 총 건수를 센다",
+      "table": "orders", "modes": ["client", "server"],
+      "request": {
+        "grouping": ["due_date"],
+        "groupExpansion": {"path": [{"key":"due_date","value":"2026-01-15"}], "offset":0, "limit":0}
+      },
+      "expect": {"ids":[], "rowCount":1}
+    },
+    {
+      "case": "소수 상한까지는 0과 0.05만 남는다",
+      "table": "orders", "modes": ["client", "server"],
+      "request": {
+        "columnFilters": [{"id":"rate","value":[null,0.05]}], "columnFilterFns": {"rate":"between"},
+        "pagination": {"pageIndex":0,"pageSize":20}
+      },
+      "expect": {"ids":[13,11,5], "ordered":true, "rowCount":3}
+    },
+    {
+      "case": "소수 상한을 정수 1로 바꾸면 NULL 외 12건이 남는다",
+      "table": "orders", "modes": ["client", "server"],
+      "request": {
+        "columnFilters": [{"id":"rate","value":[null,1]}], "columnFilterFns": {"rate":"between"},
+        "pagination": {"pageIndex":2,"pageSize":0}
+      },
+      "expect": {"ids":[], "rowCount":12}
+    }
+  ]
+}

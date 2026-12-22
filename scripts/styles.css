@@ -1,0 +1,36 @@
+/*
+ * kokotable/styles.css 의 원본. `npm run build` 가 scripts/build-styles.mjs 로 dist/styles.css 를 만든다.
+ * Tailwind 를 쓰지 않는 앱(MUI · Mantine)이 이 파일 하나로 표 화면의 배치와 색을 얻는다.
+ * 앱 전체를 바꾸는 Preflight 는 넣지 않고, 표가 그리는 요소(koko-* class 안)만 초기화한다.
+ * 층 순서에 mantine 을 끼워 Mantine 부품은 초기화보다 이기고 표의 유틸리티에는 진다
+ * (Mantine 앱은 이 파일을 @mantine/core/styles.layer.css 보다 먼저 불러온다).
+ */
+@layer theme, base, mantine, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "../theme.css";
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@layer base {
+  :where([class*="koko-"], [class*="koko-"] *),
+  :where([class*="koko-"], [class*="koko-"] *)::before,
+  :where([class*="koko-"], [class*="koko-"] *)::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--color-border);
+  }
+  :where([class*="koko-"]) :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    background: transparent;
+    border-radius: 0;
+  }
+  :where([class*="koko-"]) :where(button:enabled) { cursor: pointer; }
+  :where([class*="koko-"]) :where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: inherit; }
+  :where([class*="koko-"]) :where(ol, ul, menu) { list-style: none; }
+  :where([class*="koko-"]) :where(hr) { height: 0; color: inherit; border-top-width: 1px; }
+  :where([class*="koko-"]) :where(svg) { display: block; vertical-align: middle; }
+  :where([class*="koko-"]) :where(table) { border-collapse: collapse; text-indent: 0; }
+  :where([class*="koko-"]) :where([hidden]:not([hidden="until-found"])) { display: none !important; }
+}

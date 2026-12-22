@@ -1,0 +1,887 @@
+{
+  "leafColumnIds": [
+    "idx",
+    "order_no",
+    "name",
+    "vendor_name",
+    "cost",
+    "price",
+    "cost_total",
+    "price_total",
+    "margin",
+    "category_major",
+    "note"
+  ],
+  "initialVisibility": {
+    "idx": false,
+    "cost_total": false,
+    "price_total": false
+  },
+  "scenarios": {
+    "initial": {
+      "request": {
+        "columnFilters": [],
+        "columnFilterFns": {},
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbXSwiY29sdW1uRmlsdGVyRm5zIjp7ImlkeCI6ImluQXJyYXkiLCJvcmRlcl9ubyI6ImluQXJyYXkiLCJuYW1lIjoiZnV6enkiLCJ2ZW5kb3JfbmFtZSI6ImZ1enp5IiwiY29zdCI6ImJldHdlZW5JbmNsdXNpdmUiLCJwcmljZSI6ImJldHdlZW5JbmNsdXNpdmUiLCJjb3N0X3RvdGFsIjoiYmV0d2VlbkluY2x1c2l2ZSIsInByaWNlX3RvdGFsIjoiYmV0d2VlbkluY2x1c2l2ZSIsIm1hcmdpbiI6ImZ1enp5IiwiY2F0ZWdvcnlfbWFqb3IiOiJpbkFycmF5IiwiY2F0ZWdvcnlfbWlub3IiOiJpbkFycmF5Iiwibm90ZSI6ImZ1enp5In0sImdsb2JhbEZpbHRlciI6IiIsInBhZ2luYXRpb24iOnsicGFnZUluZGV4IjowLCJwYWdlU2l6ZSI6MzB9LCJzb3J0aW5nIjpbXX0",
+      "tpDecoded": {
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": []
+      },
+      "preset": {
+        "columnVisibility": {
+          "idx": false,
+          "cost_total": false,
+          "price_total": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    },
+    "specific-number": {
+      "request": {
+        "columnFilters": [
+          {
+            "id": "order_no",
+            "value": [
+              101,
+              102
+            ]
+          },
+          {
+            "id": "idx",
+            "value": [
+              7
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "order_no": "inArray",
+          "idx": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbeyJpZCI6Im9yZGVyX25vIiwidmFsdWUiOlsxMDEsMTAyXX0seyJpZCI6ImlkeCIsInZhbHVlIjpbN119XSwiY29sdW1uRmlsdGVyRm5zIjp7ImlkeCI6ImluQXJyYXkiLCJvcmRlcl9ubyI6ImluQXJyYXkiLCJuYW1lIjoiZnV6enkiLCJ2ZW5kb3JfbmFtZSI6ImZ1enp5IiwiY29zdCI6ImJldHdlZW5JbmNsdXNpdmUiLCJwcmljZSI6ImJldHdlZW5JbmNsdXNpdmUiLCJjb3N0X3RvdGFsIjoiYmV0d2VlbkluY2x1c2l2ZSIsInByaWNlX3RvdGFsIjoiYmV0d2VlbkluY2x1c2l2ZSIsIm1hcmdpbiI6ImZ1enp5IiwiY2F0ZWdvcnlfbWFqb3IiOiJpbkFycmF5IiwiY2F0ZWdvcnlfbWlub3IiOiJpbkFycmF5Iiwibm90ZSI6ImZ1enp5In0sImdsb2JhbEZpbHRlciI6IiIsInBhZ2luYXRpb24iOnsicGFnZUluZGV4IjowLCJwYWdlU2l6ZSI6MzB9LCJzb3J0aW5nIjpbXX0",
+      "tpDecoded": {
+        "columnFilters": [
+          {
+            "id": "order_no",
+            "value": [
+              101,
+              102
+            ]
+          },
+          {
+            "id": "idx",
+            "value": [
+              7
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": []
+      },
+      "preset": {
+        "columnVisibility": {
+          "idx": false,
+          "cost_total": false,
+          "price_total": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [
+          {
+            "id": "order_no",
+            "value": [
+              101,
+              102
+            ]
+          },
+          {
+            "id": "idx",
+            "value": [
+              7
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [
+          {
+            "id": "order_no",
+            "value": [
+              101,
+              102
+            ]
+          },
+          {
+            "id": "idx",
+            "value": [
+              7
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    },
+    "link-reference": {
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "볼트"
+          },
+          {
+            "id": "vendor_name",
+            "value": "도 담"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "fuzzy",
+          "vendor_name": "fuzzy"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbeyJpZCI6Im5hbWUiLCJ2YWx1ZSI6IuuzvO2KuCJ9LHsiaWQiOiJ2ZW5kb3JfbmFtZSIsInZhbHVlIjoi65OAIOuyqCJ9XSwiY29sdW1uRmlsdGVyRm5zIjp7ImlkeCI6ImluQXJyYXkiLCJvcmRlcl9ubyI6ImluQXJyYXkiLCJuYW1lIjoiZnV6enkiLCJ2ZW5kb3JfbmFtZSI6ImZ1enp5IiwiY29zdCI6ImJldHdlZW5JbmNsdXNpdmUiLCJwcmljZSI6ImJldHdlZW5JbmNsdXNpdmUiLCJjb3N0X3RvdGFsIjoiYmV0d2VlbkluY2x1c2l2ZSIsInByaWNlX3RvdGFsIjoiYmV0d2VlbkluY2x1c2l2ZSIsIm1hcmdpbiI6ImZ1enp5IiwiY2F0ZWdvcnlfbWFqb3IiOiJpbkFycmF5IiwiY2F0ZWdvcnlfbWlub3IiOiJpbkFycmF5Iiwibm90ZSI6ImZ1enp5In0sImdsb2JhbEZpbHRlciI6IiIsInBhZ2luYXRpb24iOnsicGFnZUluZGV4IjowLCJwYWdlU2l6ZSI6MzB9LCJzb3J0aW5nIjpbXX0",
+      "tpDecoded": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "볼트"
+          },
+          {
+            "id": "vendor_name",
+            "value": "도 담"
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": []
+      },
+      "preset": {
+        "columnVisibility": {
+          "idx": false,
+          "cost_total": false,
+          "price_total": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "볼트"
+          },
+          {
+            "id": "vendor_name",
+            "value": "도 담"
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "볼트"
+          },
+          {
+            "id": "vendor_name",
+            "value": "도 담"
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    },
+    "cascade": {
+      "request": {
+        "columnFilters": [
+          {
+            "id": "category_major",
+            "value": [
+              "10"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "category_major": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbeyJpZCI6ImNhdGVnb3J5X21ham9yIiwidmFsdWUiOlsiMTAiXX1dLCJjb2x1bW5GaWx0ZXJGbnMiOnsiaWR4IjoiaW5BcnJheSIsIm9yZGVyX25vIjoiaW5BcnJheSIsIm5hbWUiOiJmdXp6eSIsInZlbmRvcl9uYW1lIjoiZnV6enkiLCJjb3N0IjoiYmV0d2VlbkluY2x1c2l2ZSIsInByaWNlIjoiYmV0d2VlbkluY2x1c2l2ZSIsImNvc3RfdG90YWwiOiJiZXR3ZWVuSW5jbHVzaXZlIiwicHJpY2VfdG90YWwiOiJiZXR3ZWVuSW5jbHVzaXZlIiwibWFyZ2luIjoiZnV6enkiLCJjYXRlZ29yeV9tYWpvciI6ImluQXJyYXkiLCJjYXRlZ29yeV9taW5vciI6ImluQXJyYXkiLCJub3RlIjoiZnV6enkifSwiZ2xvYmFsRmlsdGVyIjoiIiwicGFnaW5hdGlvbiI6eyJwYWdlSW5kZXgiOjAsInBhZ2VTaXplIjozMH0sInNvcnRpbmciOltdfQ",
+      "tpDecoded": {
+        "columnFilters": [
+          {
+            "id": "category_major",
+            "value": [
+              "10"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": []
+      },
+      "preset": {
+        "columnVisibility": {
+          "idx": false,
+          "cost_total": false,
+          "price_total": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [
+          {
+            "id": "category_major",
+            "value": [
+              "10"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [
+          {
+            "id": "category_major",
+            "value": [
+              "10"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    },
+    "cascade-sort": {
+      "request": {
+        "columnFilters": [],
+        "columnFilterFns": {},
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": [
+          {
+            "id": "category_major",
+            "desc": false
+          },
+          {
+            "id": "category_minor",
+            "desc": false
+          }
+        ]
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbXSwiY29sdW1uRmlsdGVyRm5zIjp7ImlkeCI6ImluQXJyYXkiLCJvcmRlcl9ubyI6ImluQXJyYXkiLCJuYW1lIjoiZnV6enkiLCJ2ZW5kb3JfbmFtZSI6ImZ1enp5IiwiY29zdCI6ImJldHdlZW5JbmNsdXNpdmUiLCJwcmljZSI6ImJldHdlZW5JbmNsdXNpdmUiLCJjb3N0X3RvdGFsIjoiYmV0d2VlbkluY2x1c2l2ZSIsInByaWNlX3RvdGFsIjoiYmV0d2VlbkluY2x1c2l2ZSIsIm1hcmdpbiI6ImZ1enp5IiwiY2F0ZWdvcnlfbWFqb3IiOiJpbkFycmF5IiwiY2F0ZWdvcnlfbWlub3IiOiJpbkFycmF5Iiwibm90ZSI6ImZ1enp5In0sImdsb2JhbEZpbHRlciI6IiIsInBhZ2luYXRpb24iOnsicGFnZUluZGV4IjowLCJwYWdlU2l6ZSI6MzB9LCJzb3J0aW5nIjpbeyJpZCI6ImNhdGVnb3J5X21ham9yIiwiZGVzYyI6ZmFsc2V9XX0",
+      "tpDecoded": {
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": [
+          {
+            "id": "category_major",
+            "desc": false
+          }
+        ]
+      },
+      "preset": {
+        "columnVisibility": {
+          "idx": false,
+          "cost_total": false,
+          "price_total": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [
+          {
+            "id": "category_major",
+            "desc": false
+          }
+        ],
+        "grouping": [],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [
+          {
+            "id": "category_major",
+            "desc": false
+          }
+        ],
+        "grouping": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    },
+    "composite-grouping": {
+      "request": {
+        "columnFilters": [],
+        "columnFilterFns": {},
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "grouping": [
+          "vendor_name"
+        ],
+        "aggregation": {
+          "cost": [
+            "sum"
+          ],
+          "cost_total": [
+            "sum"
+          ],
+          "price_total": [
+            "sum"
+          ]
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 30
+        }
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbXSwiY29sdW1uRmlsdGVyRm5zIjp7ImlkeCI6ImluQXJyYXkiLCJvcmRlcl9ubyI6ImluQXJyYXkiLCJuYW1lIjoiZnV6enkiLCJ2ZW5kb3JfbmFtZSI6ImZ1enp5IiwiY29zdCI6ImJldHdlZW5JbmNsdXNpdmUiLCJwcmljZSI6ImJldHdlZW5JbmNsdXNpdmUiLCJjb3N0X3RvdGFsIjoiYmV0d2VlbkluY2x1c2l2ZSIsInByaWNlX3RvdGFsIjoiYmV0d2VlbkluY2x1c2l2ZSIsIm1hcmdpbiI6ImZ1enp5IiwiY2F0ZWdvcnlfbWFqb3IiOiJpbkFycmF5IiwiY2F0ZWdvcnlfbWlub3IiOiJpbkFycmF5Iiwibm90ZSI6ImZ1enp5In0sImdsb2JhbEZpbHRlciI6IiIsInBhZ2luYXRpb24iOnsicGFnZUluZGV4IjowLCJwYWdlU2l6ZSI6MzB9LCJzb3J0aW5nIjpbXSwiZ3JvdXBpbmciOlsidmVuZG9yX25hbWUiXX0",
+      "tpDecoded": {
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": []
+      },
+      "preset": {
+        "columnVisibility": {
+          "idx": false,
+          "cost_total": false,
+          "price_total": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [
+          "vendor_name"
+        ],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    },
+    "number-decimals-filter": {
+      "request": {
+        "columnFilters": [
+          {
+            "id": "cost",
+            "value": [
+              100,
+              200
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "cost": "betweenInclusive"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbeyJpZCI6ImNvc3QiLCJ2YWx1ZSI6WzEwMCwyMDBdfV0sImNvbHVtbkZpbHRlckZucyI6eyJpZHgiOiJpbkFycmF5Iiwib3JkZXJfbm8iOiJpbkFycmF5IiwibmFtZSI6ImZ1enp5IiwidmVuZG9yX25hbWUiOiJmdXp6eSIsImNvc3QiOiJiZXR3ZWVuSW5jbHVzaXZlIiwicHJpY2UiOiJiZXR3ZWVuSW5jbHVzaXZlIiwiY29zdF90b3RhbCI6ImJldHdlZW5JbmNsdXNpdmUiLCJwcmljZV90b3RhbCI6ImJldHdlZW5JbmNsdXNpdmUiLCJtYXJnaW4iOiJmdXp6eSIsImNhdGVnb3J5X21ham9yIjoiaW5BcnJheSIsImNhdGVnb3J5X21pbm9yIjoiaW5BcnJheSIsIm5vdGUiOiJmdXp6eSJ9LCJnbG9iYWxGaWx0ZXIiOiIiLCJwYWdpbmF0aW9uIjp7InBhZ2VJbmRleCI6MCwicGFnZVNpemUiOjMwfSwic29ydGluZyI6W119",
+      "tpDecoded": {
+        "columnFilters": [
+          {
+            "id": "cost",
+            "value": [
+              100,
+              200
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": []
+      },
+      "preset": {
+        "columnVisibility": {
+          "idx": false,
+          "cost_total": false,
+          "price_total": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [
+          {
+            "id": "cost",
+            "value": [
+              100,
+              200
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [
+          {
+            "id": "cost",
+            "value": [
+              100,
+              200
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "order_no": "inArray",
+          "name": "fuzzy",
+          "vendor_name": "fuzzy",
+          "cost": "betweenInclusive",
+          "price": "betweenInclusive",
+          "cost_total": "betweenInclusive",
+          "price_total": "betweenInclusive",
+          "margin": "fuzzy",
+          "category_major": "inArray",
+          "category_minor": "inArray",
+          "note": "fuzzy"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    }
+  }
+}

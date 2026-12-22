@@ -1,0 +1,311 @@
+"""
+AggMixin - 집계 expression 생성 Mixin
+
+GroupMixin에서 집계 로직을 분리.
+타입 안전: SQLAlchemy 컬럼 타입을 검사하여 허용되지 않는 함수 조합은 skip.
+
+타입별 허용 함수:
+  number   → sum, avg, min, max, count, count_distinct
+  datetime → min, max, count, count_distinct
+  boolean  → count_true, count, count_distinct
+  text     → min, max, count, count_distinct
+
+`count` 는 네 타입 모두에 있다 — 프론트의 "개수" 집계가 보내는 함수다. 없으면 텍스트·날짜
+컬럼의 개수 집계가 타입 검사에서 조용히 버려진다.
+`count` 는 NULL 을 세지 않고(`COUNT(col)`), 중복은 센다 — 중복을 접는 쪽은 `count_distinct` 다.
+`count_true` 는 boolean 전용이며 참인 행만 센다.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import typing
+from collections.abc import Callable, Iterable, Mapping, Set
+from dataclasses import dataclass
+from datetime import datetime
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any
+
+from sqlalchemy import JSON, func, type_coerce
+from sqlalchemy import cast as sa_cast
+from sqlalchemy.sql.selectable import Subquery
+from sqlalchemy.types import Boolean, Date, DateTime, Float, Integer, Numeric, TypeDecorator
+
+from ..expression import translate_computed_field
+
+if TYPE_CHECKING:
+    from koko_table_server.query.builder import QueryBuilder
+
+logger = logging.getLogger(__name__)
+
+
+def _classify_column_type(sa_type) -> str:
+    """SQLAlchemy 컬럼 타입 → 논리 타입 분류"""
+    if isinstance(sa_type, (DateTime, Date)):
+        return "datetime"
+    if isinstance(sa_type, (Integer, Float, Numeric)):
+        return "number"
+    if isinstance(sa_type, Boolean):
+        return "boolean"
+    return "text"
+
+
+# 타입별 허용 집계 함수
+_VALID_AGG_BY_TYPE: dict[str, set[str]] = {
+    "number": {"sum", "avg", "min", "max", "count", "count_distinct"},
+    "datetime": {"min", "max", "count", "count_distinct"},
+    "boolean": {"count_true", "count", "count_distinct"},
+    "text": {"min", "max", "count", "count_distinct"},
+}
+
+#: 집계가 항상 건너뛰는 키 — 식별자·soft delete 플래그는 집계 대상이 아니다.
+AGGREGATION_SKIPPED_KEYS = frozenset({"idx", "deleted"})
+
+# 집계 함수명 → SQL expression 빌더
+_AGG_FN_MAP = {
+    "count": lambda col: func.count(col),
+    "sum": lambda col: func.sum(col),
+    "avg": lambda col: func.avg(col),
+    "min": lambda col: func.min(col),
+    "max": lambda col: func.max(col),
+    "count_distinct": lambda col: func.count(func.distinct(col)),
+    # 참이 하나도 없는 그룹(값이 모두 NULL 이어도)은 0 이다 — SUM 만 두면 NULL 이 나가 클라이언트 모드(0)와 갈렸다
+    "count_true": lambda col: func.coalesce(func.sum(sa_cast(col, Integer)), 0),
+}
+
+
+@dataclass(frozen=True)
+class GroupAggregation:
+    """앱에서 등록하는 그룹 집계. compute 는 NULL 포함, 순서가 정해지지 않은 한 그룹의 값 목록을 받는다."""
+
+    id: str
+    types: Set[str]
+    compute: Callable[[list[Any]], Any]
+
+    def __post_init__(self) -> None:
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", self.id) or "__" in self.id:
+            raise ValueError(f"잘못된 집계 이름: {self.id}")
+        if self.id in _AGG_FN_MAP:
+            raise ValueError(f"내장 집계와 이름이 겹칩니다: {self.id}")
+        if not self.types or not set(self.types) <= _VALID_AGG_BY_TYPE.keys():
+            raise ValueError(f"잘못된 집계 열 타입: {self.types}")
+        if not callable(self.compute):
+            raise TypeError("compute 에는 함수를 등록하세요.")
+        object.__setattr__(self, "types", frozenset(self.types))
+
+
+def group_registry(entries: Iterable[GroupAggregation]) -> Mapping[str, GroupAggregation]:
+    registered: dict[str, GroupAggregation] = {}
+    for entry in entries:
+        if entry.id in registered:
+            raise ValueError(f"집계 이름이 겹칩니다: {entry.id}")
+        registered[entry.id] = entry
+    return MappingProxyType(registered)
+
+
+class _GroupValues(TypeDecorator):
+    """JSON 집계에서는 열마다 적용되던 SQLAlchemy 결과 변환을 거치지 않는다."""
+
+    impl = JSON
+    cache_ok = True
+
+    def __init__(self, column_type):
+        super().__init__()
+        self.column_type = column_type
+
+    def process_result_value(self, values, dialect):
+        if isinstance(self.column_type, Boolean):
+            return [bool(v) if v is not None else None for v in values]
+        if isinstance(self.column_type, DateTime):
+            return [datetime.fromisoformat(v).isoformat() if v is not None else None for v in values]
+        return values
+
+
+class AggMixin:
+    """집계 expression 생성 Mixin (GroupMixin에 상속)"""
+
+    def _build_aggregate_expressions(
+        self: "QueryBuilder",  # pyright: ignore[reportGeneralTypeIssues]
+        subquery: Subquery,
+        group_column_labels: set,
+    ) -> list:
+        """
+        집계 expression 생성 (타입 안전)
+
+        request.aggregation이 없으면 빈 리스트 반환.
+        컬럼 타입에 맞지 않는 함수 → skip + warning.
+        지원하지 않는 함수명 → skip + warning.
+
+        request.aggregation 형식:
+            { "col_name": ["sum", "avg"], ... }
+
+        반환되는 레이블 형식:
+            "{col_name}__{fn}"  (예: "planned_quantity__sum")
+        """
+        aggregation = getattr(self.request, "aggregation", None)
+        if not aggregation:
+            return []
+
+        agg_exprs = []
+        # 그 단계에서 묶은 열은 그룹 행에서 그룹 값을 보인다 — 집계하지 않는다(윗 단계 그룹 열은 집계).
+        # 클라이언트 `groupRows`(packages/core/src/grouping/groupRows.ts)도 같은 열을 뺀다.
+        skip_columns = group_column_labels | AGGREGATION_SKIPPED_KEYS
+        # apply_table_request 를 거치지 않고 apply_grouping 을 직접 부른 경우에도 집계 키는
+        # 클라이언트 경로다 — 서브쿼리에는 응답에 없는 물리 컬럼까지 실려 있다.
+        checked = getattr(self, "_aggregation_keys_checked", set())
+
+        for col_name, agg_fns in aggregation.items():
+            if col_name in skip_columns:
+                continue
+            if col_name not in checked:
+                self._authorize(col_name, "aggregation")
+            if col_name not in subquery.c:
+                logger.warning(f"집계 대상 컬럼 '{col_name}'이 서브쿼리에 없음. 건너뜀.")
+                continue
+
+            sa_col = subquery.c[col_name]
+            col_type = _classify_column_type(sa_col.type)
+            valid_fns = _VALID_AGG_BY_TYPE.get(col_type, set())
+
+            for agg_fn in dict.fromkeys(agg_fns):
+                custom = self.group_aggregations.get(agg_fn)
+                if custom is not None:
+                    if col_type not in custom.types:
+                        logger.warning("타입 불일치: '%s'은 %s 컬럼 '%s'에 적용 불가.", agg_fn, col_type, col_name)
+                        continue
+                    # 쪽을 자르기 전 같은 GROUP BY 에서 모아야 필터와 데이터 범위가 내장 집계와 일치한다.
+                    sqlite = self.session is not None and self.session.get_bind().dialect.name == "sqlite"
+                    collect = func.json_group_array if sqlite else func.json_agg
+                    values = type_coerce(collect(sa_col), _GroupValues(sa_col.type))
+                    agg_exprs.append(values.label(f"{col_name}__{agg_fn}"))
+                    continue
+                if agg_fn not in _AGG_FN_MAP:
+                    logger.warning(
+                        f"지원하지 않는 집계 함수: '{agg_fn}' (컬럼: {col_name}). 지원 목록: {list(_AGG_FN_MAP.keys())}"
+                    )
+                    continue
+                if agg_fn not in valid_fns:
+                    logger.warning(
+                        f"타입 불일치: '{agg_fn}'은 {col_type} 컬럼 '{col_name}'에 적용 불가. 허용 함수: {valid_fns}"
+                    )
+                    continue
+
+                try:
+                    agg_exprs.append(_AGG_FN_MAP[agg_fn](sa_col).label(f"{col_name}__{agg_fn}"))
+                except Exception as e:
+                    logger.warning(f"집계 expression 생성 실패 ({col_name}, {agg_fn}): {e}")
+
+        return agg_exprs
+
+
+# (model, computed_field명) → AST 번역 결과 (실패 None 포함)
+_translation_cache: dict[tuple[type, str], Any] = {}
+
+
+def _tuple_length(annotation) -> int | None:
+    """tuple[float, float, float] → 3 / tuple[float, ...] or non-tuple → None"""
+    origin = typing.get_origin(annotation)
+    if origin is tuple:
+        args = typing.get_args(annotation)
+        if args and args[-1] is not Ellipsis:
+            return len(args)
+    return None
+
+
+def enrich_computed_fields(
+    response_model,
+    model,
+    request,
+) -> tuple[dict[str, Any], dict[str, dict]]:
+    """
+    Returns:
+        extra_cols      {label: SA_expr}  → _build_filtered_subquery에 추가
+        virtual_agg_map {virtual_field: {"components": [...], "fns": [...]}}
+                        → execute_group에서 collapse
+
+    Side effect:
+        request.aggregation 변환 (in-place):
+          tuple field "progress_vector": ["sum"]
+            → "progress_vector__0": ["sum"], ..., "progress_vector__4": ["sum"]
+          scalar field: 그대로
+    """
+    aggregation: dict | None = getattr(request, "aggregation", None)
+    if not aggregation:
+        return {}, {}
+
+    computed_fields = getattr(response_model, "model_computed_fields", {})
+    if not computed_fields:
+        return {}, {}
+
+    try:
+        type_hints = typing.get_type_hints(response_model)
+    except Exception:
+        type_hints = {}
+
+    extra_cols: dict[str, Any] = {}
+    virtual_agg_map: dict[str, dict] = {}
+    new_aggregation: dict[str, list[str]] = {}
+
+    for col_name, fns in aggregation.items():
+        if col_name not in computed_fields:
+            new_aggregation[col_name] = fns
+            continue
+
+        cache_key = (model, col_name)
+        if cache_key in _translation_cache:
+            result = _translation_cache[cache_key]
+        else:
+            field_info = computed_fields[col_name]
+            try:
+                fget = field_info.wrapped_property.fget
+            except AttributeError:
+                logger.warning(f"computed_field '{col_name}': fget 접근 실패. 제외.")
+                continue
+
+            result = translate_computed_field(fget, model)
+            _translation_cache[cache_key] = result
+
+        if result is None:
+            logger.warning(f"computed_field '{col_name}' 번역 실패. 집계에서 제외.")
+            continue
+
+        return_annotation = type_hints.get(col_name)
+        tlen = _tuple_length(return_annotation) if return_annotation else None
+
+        if isinstance(result, list):
+            # tuple return → positional components
+            if tlen is not None and len(result) != tlen:
+                logger.warning(f"'{col_name}': 번역 원소 수({len(result)}) ≠ tuple 선언({tlen}). 제외.")
+                continue
+            components = [f"{col_name}__{i}" for i in range(len(result))]
+            for label, expr in zip(components, result):
+                extra_cols[label] = expr
+            for comp in components:
+                new_aggregation[comp] = list(fns)
+            virtual_agg_map[col_name] = {
+                "result_type": "list",
+                "components": components,
+                "fns": list(fns),
+            }
+        elif isinstance(result, dict):
+            # dict return → named components
+            keys = list(result.keys())
+            components = [f"{col_name}__{k}" for k in keys]
+            for label, expr in zip(components, result.values()):
+                extra_cols[label] = expr
+            for comp in components:
+                new_aggregation[comp] = list(fns)
+            virtual_agg_map[col_name] = {
+                "result_type": "dict",
+                "components": components,
+                "keys": keys,
+                "fns": list(fns),
+            }
+        else:
+            # scalar return — extra_cols에 추가, aggregation 키는 그대로
+            extra_cols[col_name] = result
+            new_aggregation[col_name] = list(fns)
+
+    request.aggregation = new_aggregation
+    return extra_cols, virtual_agg_map

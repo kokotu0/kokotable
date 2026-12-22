@@ -1,0 +1,6 @@
+.practice-schema.shop-schema {
+  --schema-muted:#afbed2;
+  margin-bottom:12px; color-scheme:dark;
+}
+.shop-schema .shop-counts { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:8px; font-size:13px; }
+.shop-schema .ex-note { margin:6px 0 0; color:var(--schema-muted); word-break:keep-all; }

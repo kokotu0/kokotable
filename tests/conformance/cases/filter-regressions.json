@@ -1,0 +1,328 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "열 필터 회귀 — custom 은 값과 상관없이 조건 없음, 목록 연산자는 값을 열 타입으로 읽는다(EMPTY 포함), isEmpty 는 타입과 상관없이 NULL 여부, 32비트를 넘는 숫자 값, 9999-12-31, 빈 경계는 열린 경계, 시간대 표기는 버린다.",
+  "cases": [
+    {
+      "case": "custom — 숫자 열에 숫자가 아닌 값이어도 조건 없음",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": "abc"}], "columnFilterFns": {"amount": "custom"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "rowCount": 14}
+    },
+    {
+      "case": "custom — 숫자 열에 숫자 값이어도 조건 없음",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": 15}], "columnFilterFns": {"amount": "custom"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "rowCount": 14}
+    },
+    {
+      "case": "custom — 시각 열",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "created_at", "value": "abc"}], "columnFilterFns": {"created_at": "custom"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "rowCount": 14}
+    },
+    {
+      "case": "custom — 열 id 'a|b'",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "name|memo", "value": "gift"}], "columnFilterFns": {"name|memo": "custom"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "rowCount": 14}
+    },
+    {
+      "case": "custom — 관계 열에 객체 값",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"a": 1}}], "columnFilterFns": {"items": "custom"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "rowCount": 14}
+    },
+    {
+      "case": "inArray 숫자 열 — 숫자 글자도 숫자로 읽는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": ["1500", 700]}], "columnFilterFns": {"amount": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 6, 10, 13], "rowCount": 4}
+    },
+    {
+      "case": "notInArray 숫자 열 — 숫자 글자, NULL 칸은 남지 않는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": ["1500"]}], "columnFilterFns": {"amount": "notInArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 3, 4, 5, 8, 9, 10, 11, 12, 14], "rowCount": 10}
+    },
+    {
+      "case": "inArray 실수 열 — 숫자 글자",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "rate", "value": ["0.1"]}], "columnFilterFns": {"rate": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 4, 8], "rowCount": 3}
+    },
+    {
+      "case": "inArray 날짜(DATE) 열",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": ["2026-01-15", "2026-02-01"]}], "columnFilterFns": {"due_date": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 4], "rowCount": 2}
+    },
+    {
+      "case": "inArray 날짜(DATE) 열 EMPTY — 날짜가 없는 행",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": ["EMPTY"]}], "columnFilterFns": {"due_date": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [3, 8, 14], "rowCount": 3}
+    },
+    {
+      "case": "notInArray 날짜(DATE) 열 — NULL 칸은 남지 않는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": ["2026-01-15"]}], "columnFilterFns": {"due_date": "notInArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 4, 5, 6, 7, 9, 10, 11, 12, 13], "rowCount": 10}
+    },
+    {
+      "case": "inArray 시각 열 — 'T' 를 쓴 값",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "created_at", "value": ["2026-01-10T09:00:00"]}], "columnFilterFns": {"created_at": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1], "rowCount": 1}
+    },
+    {
+      "case": "inArray 참 · 거짓 열 — true 와 EMPTY",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "paid", "value": [true, "EMPTY"]}], "columnFilterFns": {"paid": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 3, 4, 6, 7, 9, 10, 12, 13], "rowCount": 9}
+    },
+    {
+      "case": "inArray 참 · 거짓 열 — 'false' 글자",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "paid", "value": ["false"]}], "columnFilterFns": {"paid": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 5, 8, 11, 14], "rowCount": 5}
+    },
+    {
+      "case": "inArray 숫자 열 EMPTY — 값 없는 칸",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": ["EMPTY"]}], "columnFilterFns": {"amount": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [7], "rowCount": 1}
+    },
+    {
+      "case": "inArray 숫자 열 — 값과 EMPTY",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": ["EMPTY", 1500]}], "columnFilterFns": {"amount": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 6, 7, 13], "rowCount": 4}
+    },
+    {
+      "case": "notInArray 숫자 열 EMPTY — 값 있는 칸만",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": ["EMPTY"]}], "columnFilterFns": {"amount": "notInArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14], "rowCount": 13}
+    },
+    {
+      "case": "isEmpty 글자 열 — NULL 만(빈 글자 · 공백은 값이다)",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "memo", "value": true}], "columnFilterFns": {"memo": "isEmpty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 10, 14], "rowCount": 3}
+    },
+    {
+      "case": "isEmpty false 글자 열 — NULL 이 아닌 행",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "memo", "value": false}], "columnFilterFns": {"memo": "isEmpty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13], "rowCount": 11}
+    },
+    {
+      "case": "isEmpty 날짜(DATE) 열",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": true}], "columnFilterFns": {"due_date": "isEmpty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [3, 8, 14], "rowCount": 3}
+    },
+    {
+      "case": "isEmpty 참 · 거짓 열",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "paid", "value": true}], "columnFilterFns": {"paid": "isEmpty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [3, 7, 12], "rowCount": 3}
+    },
+    {
+      "case": "isEmpty N:1 관계의 글자 칸",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "customer.region", "value": true}], "columnFilterFns": {"customer.region": "isEmpty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [5, 11], "rowCount": 2}
+    },
+    {
+      "case": "empty 숫자 열 — NULL",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": true}], "columnFilterFns": {"amount": "empty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [7], "rowCount": 1}
+    },
+    {
+      "case": "notEmpty 숫자 열 — NULL 이 아닌 행",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": true}], "columnFilterFns": {"amount": "notEmpty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14], "rowCount": 13}
+    },
+    {
+      "case": "empty 날짜(DATE) 열 — NULL",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": true}], "columnFilterFns": {"due_date": "empty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [3, 8, 14], "rowCount": 3}
+    },
+    {
+      "case": "notEmpty 날짜(DATE) 열",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": true}], "columnFilterFns": {"due_date": "notEmpty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13], "rowCount": 11}
+    },
+    {
+      "case": "empty 참 · 거짓 열 — NULL",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "paid", "value": true}], "columnFilterFns": {"paid": "empty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [3, 7, 12], "rowCount": 3}
+    },
+    {
+      "case": "notEmpty 시각 열 — NULL 이 아닌 행",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "planned_process_date", "value": true}], "columnFilterFns": {"planned_process_date": "notEmpty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 6, 8, 9, 12, 14], "rowCount": 8}
+    },
+    {
+      "case": "정수 열 equals — 32비트를 넘는 값은 0건",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": 2147483648}], "columnFilterFns": {"amount": "equals"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "정수 열 lessThan — 32비트를 넘는 값",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": 2147483648}], "columnFilterFns": {"amount": "lessThan"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14], "rowCount": 13}
+    },
+    {
+      "case": "정수 열 betweenInclusive — 상한이 32비트를 넘는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": [0, 3000000000]}], "columnFilterFns": {"amount": "betweenInclusive"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14], "rowCount": 13}
+    },
+    {
+      "case": "정수 열 inArray — 32비트를 넘는 값은 0건",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": [3000000000]}], "columnFilterFns": {"amount": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "N:1 관계의 정수 칸 equals — 32비트를 넘는 값은 0건",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "customer.idx", "value": 2147483648}], "columnFilterFns": {"customer.idx": "equals"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "실수 열 equals 1e308 — 0건",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "rate", "value": 1e+308}], "columnFilterFns": {"rate": "equals"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "시각 열 lessThan 9999-12-31 — 전부",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "created_at", "value": "9999-12-31"}], "columnFilterFns": {"created_at": "lessThan"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "rowCount": 14}
+    },
+    {
+      "case": "날짜(DATE) 열 equals 9999-12-31 — 0건",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": "9999-12-31"}], "columnFilterFns": {"due_date": "equals"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "날짜(DATE) 열 lessThanOrEqualTo 9999-12-31 — 날짜가 있는 행 전부",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": "9999-12-31"}], "columnFilterFns": {"due_date": "lessThanOrEqualTo"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13], "rowCount": 11}
+    },
+    {
+      "case": "시각 열 betweenInclusive 상한 9999-12-31",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "created_at", "value": ["2026-03-01", "9999-12-31"]}], "columnFilterFns": {"created_at": "betweenInclusive"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [7, 10, 12], "rowCount": 3}
+    },
+    {
+      "case": "글자 열 between — 하한이 null 이면 열린 경계",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "status", "value": [null, "서울"]}], "columnFilterFns": {"status": "between"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [3, 8, 13], "rowCount": 3}
+    },
+    {
+      "case": "숫자 열에 'NaN' 글자는 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "amount", "value": "NaN"}], "columnFilterFns": {"amount": "equals"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "숫자 컬럼에 'NaN' 를 넣을 수 없다"}}
+    },
+    {
+      "case": "숫자 열에 'Infinity' 글자는 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "rate", "value": "Infinity"}], "columnFilterFns": {"rate": "greaterThan"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "숫자 컬럼에 'Infinity' 를 넣을 수 없다"}}
+    },
+    {
+      "case": "betweenInclusive 하한이 빈 글자면 열린 경계",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "created_at", "value": ["", "2026-01-31"]}], "columnFilterFns": {"created_at": "betweenInclusive"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 4, 5, 9, 14], "rowCount": 6}
+    },
+    {
+      "case": "betweenInclusive 상한이 빈 글자면 열린 경계",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "created_at", "value": ["2026-03-01", ""]}], "columnFilterFns": {"created_at": "betweenInclusive"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [7, 10, 12], "rowCount": 3}
+    },
+    {
+      "case": "날짜(DATE) 열 betweenInclusive 하한이 null",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": [null, "2026-01-31"]}], "columnFilterFns": {"due_date": "betweenInclusive"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 5, 9], "rowCount": 4}
+    },
+    {
+      "case": "시각 equals — 'Z' 가 붙어도 벽시계 값 그대로",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "created_at", "value": "2026-01-10T09:00:00Z"}], "columnFilterFns": {"created_at": "equals"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1], "rowCount": 1}
+    },
+    {
+      "case": "notInArray 목록의 null 은 무시한다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "region", "value": [null, "서울"]}], "columnFilterFns": {"region": "notInArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 6, 7, 9, 12, 13], "rowCount": 6}
+    }
+  ]
+}

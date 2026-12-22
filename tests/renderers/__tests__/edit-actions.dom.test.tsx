@@ -1,0 +1,277 @@
+// 편집 마무리 — 행 끝 '수정' · '삭제'(편집 중 '저장' · '취소'), 열 선언으로 만든 기본 편집 창과 onSave(patch, row), 표 위 '추가'와 onCreate
+import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { defineColumns, type KokoTableOptions } from "kokotable";
+import { KokoProvider, KokoTable, useKokoTable } from "#kit";
+import { muiRenderer } from "kokotable/renderers/mui";
+import { shadcnRenderer } from "kokotable/renderers/shadcn";
+import { tailwindRenderer } from "kokotable/renderers/tailwind";
+import { mantineRenderer } from "kokotable/renderers/mantine";
+import { MantineProvider } from "@mantine/core";
+
+interface Row { idx: number; name: string; status: string; qty: number; customer: { name: string } }
+const makeRows = (): Row[] => [
+  { idx: 1, name: "사과", status: "대기", qty: 3, customer: { name: "가게" } },
+  { idx: 2, name: "배", status: "완료", qty: 5, customer: { name: "시장" } },
+];
+const columns = defineColumns<Row>([
+  { type: "number", key: "idx", header: "번호" },
+  { type: "text", key: "name", header: "품명", edit: true },
+  { type: "text", key: "status", header: "상태", options: ["대기", "완료"], edit: true },
+  { type: "number", key: "qty", header: "수량", edit: true },
+  { type: "text", key: "customer.name", header: "거래처", edit: true },
+]);
+
+function Table({ edit, rows = makeRows() }: { edit: KokoTableOptions<Row>["edit"]; rows?: Row[] }) {
+  const table = useKokoTable<Row>({ rows, columns, rowId: (row) => String(row.idx), edit } as KokoTableOptions<Row>);
+  return <KokoTable table={table} />;
+}
+
+const rowOf = (text: string) => screen.getByText(text).closest("tr") as HTMLElement;
+const button = (scope: HTMLElement, name: string) => within(scope).getByRole("button", { name });
+
+describe("행 끝 글자 단추", () => {
+  it("onSave · onDelete 가 있으면 행 끝에 '수정' · '삭제' 가 생긴다", () => {
+    render(<Table edit={{ mode: "row", onSave: () => {}, onDelete: () => {} }} />);
+    const row = rowOf("사과");
+    expect(button(row, "수정")).toBeTruthy();
+    expect(button(row, "삭제")).toBeTruthy();
+  });
+
+  it("새 콜백이 없으면 단추를 두지 않는다(옛 표는 그대로)", () => {
+    render(<Table edit={{ mode: "row" }} />);
+    expect(within(rowOf("사과")).queryByRole("button", { name: "수정" })).toBeNull();
+  });
+
+  it("칸 방식은 '수정' 없이 '삭제' 만", () => {
+    render(<Table edit={{ onDelete: () => {} }} />);
+    const row = rowOf("사과");
+    expect(within(row).queryByRole("button", { name: "수정" })).toBeNull();
+    expect(button(row, "삭제")).toBeTruthy();
+  });
+
+  it("잠긴 행(enabled false)의 '수정' 은 눌리지 않는다", () => {
+    render(<Table edit={{ mode: "row", onSave: () => {}, enabled: (row) => row.status !== "완료" }} />);
+    expect((button(rowOf("배"), "수정") as HTMLButtonElement).disabled).toBe(true);
+    expect((button(rowOf("사과"), "수정") as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe("row 방식 저장 · 취소", () => {
+  it("'수정' → 입력 → '저장' 은 바뀐 칸만 onSave(patch, row) 로 넘기고 닫는다", () => {
+    const onSave = vi.fn();
+    render(<Table edit={{ mode: "row", onSave }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const row = screen.getByDisplayValue("사과").closest("tr") as HTMLElement;
+    const input = screen.getByDisplayValue("사과");
+    fireEvent.change(input, { target: { value: "풋사과" } });
+    fireEvent.blur(input);
+    // 저장 전에는 원본을 건드리지 않고, 칸은 모은 값을 그린다
+    expect(screen.getByDisplayValue("풋사과")).toBeTruthy();
+    fireEvent.click(button(row, "저장"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0]![0]).toEqual({ name: "풋사과" });
+    expect(onSave.mock.calls[0]![1]).toMatchObject({ idx: 1, name: "사과" });
+    expect(screen.queryByRole("button", { name: "저장" })).toBeNull();
+  });
+
+  it("'취소' 는 모은 값을 버리고 onSave 를 부르지 않는다", () => {
+    const onSave = vi.fn();
+    const onCancel = vi.fn();
+    render(<Table edit={{ mode: "row", onSave, onCancel }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const input = screen.getByDisplayValue("사과");
+    const row = input.closest("tr") as HTMLElement;
+    fireEvent.change(input, { target: { value: "풋사과" } });
+    fireEvent.blur(input);
+    fireEvent.click(button(row, "취소"));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("사과")).toBeTruthy();
+  });
+
+  it("바꾼 것이 없으면 '저장' 은 onSave 없이 닫는다", () => {
+    const onSave = vi.fn();
+    render(<Table edit={{ mode: "row", onSave }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "저장" })).toBeNull();
+  });
+
+  it("저장이 거부되면 편집을 닫지 않고 오류를 보인다", async () => {
+    const onSave = vi.fn(() => Promise.reject(new Error("이름이 겹칩니다")));
+    render(<Table edit={{ mode: "row", onSave }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const input = screen.getByDisplayValue("사과");
+    fireEvent.change(input, { target: { value: "배" } });
+    fireEvent.blur(input);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "저장" })); });
+    expect(screen.getByRole("alert").textContent).toBe("이름이 겹칩니다");
+    expect(screen.getByRole("button", { name: "저장" })).toBeTruthy();
+  });
+});
+
+describe("기본 편집 창", () => {
+  it("modal 방식의 '수정' 은 열 선언으로 만든 창을 연다 — 라벨마다 입력 하나", () => {
+    render(<Table edit={{ mode: "modal", onSave: () => {} }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("품명")).toBeTruthy();
+    expect((within(dialog).getByLabelText("품명") as HTMLInputElement).value).toBe("사과");
+    expect((within(dialog).getByLabelText("수량") as HTMLInputElement).value).toBe("3");
+    expect((within(dialog).getByLabelText("거래처") as HTMLInputElement).value).toBe("가게");
+    // 편집이 꺼진 열은 창에 없다
+    expect(within(dialog).queryByText("번호")).toBeNull();
+  });
+
+  it("행을 두 번 눌러도 같은 창이 열린다(앱이 renderEditDialog 를 주지 않았을 때)", () => {
+    render(<Table edit={{ mode: "modal" }} />);
+    fireEvent.doubleClick(screen.getByText("사과"));
+    expect(within(screen.getByRole("dialog")).getByLabelText("품명")).toBeTruthy();
+  });
+
+  it("'저장' 은 바뀐 칸만, 점 경로 열은 중첩해서 onSave 로 넘긴다", () => {
+    const onSave = vi.fn();
+    render(<Table edit={{ mode: "modal", onSave }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const dialog = screen.getByRole("dialog");
+    const qty = within(dialog).getByLabelText("수량");
+    fireEvent.change(qty, { target: { value: "7" } });
+    fireEvent.blur(qty);
+    const customer = within(dialog).getByLabelText("거래처");
+    fireEvent.change(customer, { target: { value: "마트" } });
+    fireEvent.blur(customer);
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    expect(onSave).toHaveBeenCalledWith({ qty: 7, customer: { name: "마트" } }, expect.objectContaining({ idx: 1 }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("onSave 가 없으면 바뀐 칸마다 onCommit 을 부른다 — 칸 편집과 같은 확정", () => {
+    const onCommit = vi.fn();
+    render(<Table edit={{ mode: "modal", onCommit, actions: true }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const dialog = screen.getByRole("dialog");
+    const name = within(dialog).getByLabelText("품명");
+    fireEvent.change(name, { target: { value: "풋사과" } });
+    fireEvent.blur(name);
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith("풋사과", expect.objectContaining({ idx: 1 }), "name");
+  });
+
+  it("저장을 기다리는 동안 단추를 막고, 거부되면 창에 오류를 남긴다", async () => {
+    let reject!: (error: Error) => void;
+    const onSave = vi.fn(() => new Promise((_, fail) => { reject = fail; }));
+    render(<Table edit={{ mode: "modal", onSave }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const dialog = screen.getByRole("dialog");
+    const name = within(dialog).getByLabelText("품명");
+    fireEvent.change(name, { target: { value: "풋사과" } });
+    fireEvent.blur(name);
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    expect((within(dialog).getByRole("button", { name: "저장 중…" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { reject(new Error("서버 오류")); });
+    expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toBe("서버 오류");
+  });
+});
+
+describe("새 행 · 삭제", () => {
+  it("onCreate 가 있으면 표 위 '추가' 가 빈 창을 열고, 입력한 칸만 넘긴다", () => {
+    const onCreate = vi.fn();
+    render(<Table edit={{ onCreate }} />);
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("새로 추가")).toBeTruthy();
+    const name = within(dialog).getByLabelText("품명") as HTMLInputElement;
+    expect(name.value).toBe("");
+    fireEvent.change(name, { target: { value: "귤" } });
+    fireEvent.blur(name);
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    expect(onCreate).toHaveBeenCalledWith({ name: "귤" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("임베드 표에는 '추가' 가 없다", () => {
+    function Embedded() {
+      const table = useKokoTable<Row>({ rows: makeRows(), columns, embed: true, edit: { onCreate: () => {} } } as KokoTableOptions<Row>);
+      return <KokoTable table={table} />;
+    }
+    render(<Embedded />);
+    expect(screen.queryByRole("button", { name: "추가" })).toBeNull();
+  });
+
+  it("'취소' 하면 초점이 그 행의 '수정' 으로 돌아온다", () => {
+    render(<Table edit={{ mode: "row", onSave: () => {} }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const row = screen.getByDisplayValue("사과").closest("tr") as HTMLElement;
+    act(() => { button(row, "취소").focus(); });
+    fireEvent.click(button(row, "취소"));
+    expect(document.activeElement).toBe(button(rowOf("사과"), "수정"));
+  });
+
+  it("'삭제' 는 확인 창을 거쳐 onDelete(row) 를 부른다", () => {
+    const onDelete = vi.fn();
+    render(<Table edit={{ onDelete }} />);
+    fireEvent.click(button(rowOf("배"), "삭제"));
+    const dialog = screen.getByRole("dialog");
+    expect(onDelete).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "삭제" }));
+    expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ idx: 2 }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("확인 창의 '취소' 는 지우지 않는다", () => {
+    const onDelete = vi.fn();
+    render(<Table edit={{ onDelete }} />);
+    fireEvent.click(button(rowOf("배"), "삭제"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "취소" }));
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+});
+
+it("수정 단추가 없는 행 편집은 칸에서 Enter 로 열고, Esc 뒤 초점이 그 행에 남는다", () => {
+  render(<Table edit={{ mode: "row", onCommit: () => {}, actions: false }} />);
+  const cell = screen.getByText("사과").closest("td")!;
+  cell.focus();
+  expect(document.activeElement).toBe(cell);
+  fireEvent.keyDown(cell, { key: "Enter" });
+  const input = screen.getByDisplayValue("사과");
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(screen.queryByDisplayValue("사과")).toBeNull();
+  expect(rowOf("사과").contains(document.activeElement)).toBe(true);
+});
+
+it("MUI 편집 창 안의 고르기 목록은 누를 수 있고, 창이 목록의 초점을 빼앗지 않는다", async () => {
+  render(<KokoProvider renderer={muiRenderer}><Table edit={{ mode: "modal", onSave: () => {} }} /></KokoProvider>);
+  fireEvent.click(button(rowOf("사과"), "수정"));
+  fireEvent.mouseDown(within(screen.getByRole("dialog")).getByRole("combobox"));
+  const option = await screen.findByRole("option", { name: "완료" });
+  // 창(Radix)은 body 의 누르기를 막는다 — body 에 그려지는 목록은 스스로 받아야 한다
+  expect(option.closest<HTMLElement>(".MuiMenu-root")!.style.pointerEvents).toBe("auto");
+  act(() => option.focus());
+  expect(document.activeElement).toBe(option);
+});
+
+describe("네 키트", () => {
+  const kits: Array<[string, (children: ReactNode) => ReactNode]> = [
+    ["mui", (children) => <KokoProvider renderer={muiRenderer}>{children}</KokoProvider>],
+    ["shadcn", (children) => <KokoProvider renderer={shadcnRenderer}>{children}</KokoProvider>],
+    ["tailwind", (children) => <KokoProvider renderer={tailwindRenderer}>{children}</KokoProvider>],
+    ["mantine", (children) => <MantineProvider><KokoProvider renderer={mantineRenderer}>{children}</KokoProvider></MantineProvider>],
+  ];
+  it.each(kits)("%s — 행 끝 단추 · 추가 · 편집 창이 같은 뜻으로 돈다", (_kit, wrap) => {
+    const onSave = vi.fn();
+    const onCreate = vi.fn();
+    render(<>{wrap(<Table edit={{ mode: "modal", onSave, onCreate, onDelete: () => {} }} />)}</>);
+    expect(screen.getByRole("button", { name: "추가" })).toBeTruthy();
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const dialog = screen.getByRole("dialog");
+    const name = within(dialog).getByLabelText("품명");
+    fireEvent.change(name, { target: { value: "풋사과" } });
+    fireEvent.blur(name);
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    expect(onSave).toHaveBeenCalledWith({ name: "풋사과" }, expect.objectContaining({ idx: 1 }));
+  });
+});

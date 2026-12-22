@@ -1,0 +1,9 @@
+{
+  "case": "legacy-groupHeaderOnly",
+  "request": {
+    "grouping": [
+      "status"
+    ],
+    "groupHeaderOnly": true
+  }
+}

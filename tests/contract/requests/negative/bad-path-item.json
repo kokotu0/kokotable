@@ -1,0 +1,19 @@
+{
+  "case": "bad-path-item",
+  "request": {
+    "grouping": [
+      "status"
+    ],
+    "groupExpansion": {
+      "path": [
+        {
+          "key": "status",
+          "value": 1,
+          "label": "x"
+        }
+      ],
+      "offset": 0,
+      "limit": 10
+    }
+  }
+}

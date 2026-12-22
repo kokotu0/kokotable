@@ -1,0 +1,44 @@
+{
+  "case": "05-global-filter",
+  "request": {
+    "columnFilters": [
+      {
+        "id": "name",
+        "value": "김"
+      },
+      {
+        "id": "amount",
+        "value": [
+          1000,
+          null
+        ]
+      },
+      {
+        "id": "status",
+        "value": [
+          "완료"
+        ]
+      },
+      {
+        "id": "items",
+        "value": true
+      }
+    ],
+    "columnFilterFns": {
+      "name": "fuzzy",
+      "amount": "betweenInclusive",
+      "status": "inArray",
+      "items": "hasChild"
+    },
+    "globalFilter": "검색어",
+    "globalFilterFields": [
+      "name",
+      "status",
+      "region"
+    ],
+    "pagination": {
+      "pageIndex": 0,
+      "pageSize": 30
+    }
+  }
+}

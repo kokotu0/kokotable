@@ -1,0 +1,208 @@
+import { calendarComparison, orderPivotColumns, pivotCriteria, sanitizePivotAnalysis } from "./analysis";
+import { columnKey } from "../columnFilters/deriveOperators";
+import { formatNumberText, hasNumberFormat, numberFormatOf } from "../columns/cellDecor";
+import { flattenColumnDefs } from "../columns/read";
+import { formatLocaleNumber } from "../defaults";
+import type { TableColumnDefs } from "../types/column";
+import type { PivotAxisNode, PivotColumnSpec, PivotResult, PivotRowNode, PivotSpec, PivotValueFormat } from "./runClientPivot";
+
+type Cell = Record<string, unknown>;
+type Group = Pick<PivotRowNode, "cells" | "total">;
+const numeric = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+function matches(node: PivotAxisNode, filter: PivotColumnSpec["filter"]) {
+  if (!filter?.text) return true;
+  const label = node.label.toLowerCase();
+  const text = filter.text.toLowerCase();
+  return filter.operator === "startsWith" ? label.startsWith(text) : label.includes(text);
+}
+
+/** 두 엔진이 막 만든 결과만 고친다. 분모가 바뀌기 전에 자식부터 처리한다. */
+export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: TableColumnDefs<T> | undefined, columnSubtotal: (key: string, depth: number) => Cell, request: PivotSpec): PivotResult {
+  if (request.path?.columns?.length) result.columnPath = request.path.columns;
+  const analysis = sanitizePivotAnalysis(request);
+  spec = { ...analysis, axes: spec.axes };
+  const bySource = new Map(flattenColumnDefs(columns ?? []).map(c => [columnKey(c), c]));
+  const formats = new Map<string, PivotValueFormat>();
+  spec.values.forEach(({ source, agg, showAs, ratio, format }, i) => {
+    const percent = spec.compare?.mode === "pct" || showAs && ["row", "column", "grand", "parent"].includes(showAs);
+    const inherit = !ratio && !agg.toLowerCase().startsWith("count") && showAs !== "rank";
+    const f: PivotValueFormat = percent ? { decimals: format?.decimals, percent: true }
+      : format ?? (inherit ? numberFormatOf(bySource.get(source)) : {});
+    if (f.percent || hasNumberFormat(f)) formats.set(result.valueKeys[i]!, f);
+  });
+  if (formats.size) {
+    result.formats = Object.fromEntries(formats);
+    result.formatValue = (key, value, locale) => {
+      const f = formats.get(key);
+      if (!f) return undefined;
+      if (!numeric(value)) return "";
+      const decimals = f.decimals === undefined ? undefined : Math.min(20, Math.max(0, Math.floor(f.decimals) || 0));
+      return f.percent
+        ? formatLocaleNumber(value, { style: "percent", minimumFractionDigits: decimals, maximumFractionDigits: decimals ?? 1 }, locale)
+        : formatNumberText(value, { ...f, decimals }, locale);
+    };
+  }
+  if (spec.having?.length || spec.valueFilters?.length) result.hasHaving = true;
+  const root = { cells: result.colTotals, total: result.grandTotal };
+  const ratios = spec.values.flatMap(({ ratio }, i) => ratio ? [{ ...ratio, key: result.valueKeys[i]! }] : []);
+  const conditions = spec.having?.filter(c => c.valueKey !== undefined) ?? [];
+  const sort = spec.prioritySort?.length ? undefined : spec.rowSort;
+  if (sort) result.rowSort = sort;
+  const top = spec.topN;
+  function order(rows: PivotRowNode[], by: NonNullable<PivotSpec["rowSort"]>) {
+    const { valueKey, leafKey, direction } = by;
+    const sign = direction === "asc" ? 1 : -1;
+    const read = (row: PivotRowNode) => (leafKey === undefined ? row.total : row.cells[leafKey])?.[valueKey!];
+    rows.sort((a, b) => {
+      if (valueKey === undefined) return sign * a.label.localeCompare(b.label, "ko", { numeric: true });
+      const x = read(a), y = read(b);
+      if (!numeric(x) || !numeric(y)) return Number(numeric(y)) - Number(numeric(x));
+      return sign * (x - y);
+    });
+  }
+  function calculate(row: Group) {
+    for (const { numerator, denominator, scope, key } of ratios) {
+      function divide(cell: Cell, column: Cell | undefined) {
+        const n = cell[numerator];
+        const d = (scope === "cell" ? cell : scope === "row" ? row.total
+          : scope === "column" ? column : root.total)?.[denominator];
+        cell[key] = numeric(n) && numeric(d) && d !== 0 ? n / d : null;
+      }
+      for (const [leaf, cell] of Object.entries(row.cells)) divide(cell, root.cells[leaf]);
+      divide(row.total, root.total);
+    }
+  }
+  function ratiosOf(rows: PivotRowNode[]) {
+    for (const row of rows) {
+      calculate(row);
+      if (row.children) ratiosOf(row.children);
+    }
+  }
+  if (ratios.length) {
+    calculate(root);
+    ratiosOf(result.rows);
+  }
+  const criteria = spec.prioritySort?.length || spec.valueFilters?.length ? pivotCriteria(result, spec, request.axes[1]) : undefined;
+  const compare = calendarComparison(spec, result);
+  function prepare(rows: PivotRowNode[]): PivotRowNode[] {
+    const filter = spec.axes[0][rows[0]?.depth ?? 0]?.filter;
+    let kept = rows.filter(row => {
+      if (!matches(row, filter)) return false;
+      if (row.children) {
+        row.children = prepare(row.children);
+        return row.children.length > 0;
+      }
+      return conditions.every(({ valueKey, operator, value }) => {
+        const v = row.total[valueKey!];
+        return numeric(v) && (operator === "eq" ? v === value : operator === "ne" ? v !== value
+          : operator === "lt" ? v < value : operator === "lte" ? v <= value
+          : operator === "gt" ? v > value : v >= value);
+      });
+    });
+    // 첫 행 축 그룹에 수치 조건을 먼저 적용하고 같은 모집단에서 각 비율 순위를 구한다.
+    if (criteria && kept[0]?.depth === 0) kept = criteria.select(kept);
+    const limit = filter?.topN;
+    if (limit && Number.isFinite(limit.count) && limit.count >= 1) {
+      order(kept, { ...limit, direction: limit.bottom ? "asc" : "desc" });
+      kept.splice(Math.floor(limit.count));
+    }
+    if (top && kept[0]?.depth === 0 && Number.isFinite(top.count) && top.count >= 1) {
+      order(kept, { ...top, direction: top.bottom ? "asc" : "desc" });
+      kept.splice(Math.floor(top.count));
+    }
+    if (sort) order(kept, sort);
+    criteria?.order(kept);
+    return kept;
+  }
+  if (criteria || conditions.length || sort || top || spec.axes[0].some(a => a.filter)) {
+    result.rows = prepare(result.rows);
+  }
+  if (spec.axes[1].some(a => a.filter)) {
+    function select(nodes: PivotAxisNode[]): PivotAxisNode[] {
+      const filter = spec.axes[1][nodes[0]?.depth ?? 0]?.filter;
+      const kept = nodes.filter(node => {
+        if (!matches(node, filter)) return false;
+        if (!node.children) return true;
+        node.children = select(node.children);
+        return node.children.length > 0;
+      });
+      const limit = filter?.topN;
+      if (!limit || !Number.isFinite(limit.count) || limit.count < 1) return kept;
+      // 평균과 고유 개수는 자식 열을 더하지 않고, 열 묶음 자체의 집계를 쓴다.
+      const metrics = new Map(kept.map(node => {
+        if (!node.children) return [node, root.cells[node.key]?.[limit.valueKey]];
+        const total = columnSubtotal(node.key, node.depth);
+        for (const { numerator, denominator, scope, key } of ratios) {
+          const n = total[numerator];
+          const d = (scope === "column" || scope === "cell" ? total : root.total)[denominator];
+          total[key] = numeric(n) && numeric(d) && d !== 0 ? n / d : null;
+        }
+        return [node, total[limit.valueKey]];
+      }));
+      return kept.sort((a, b) => {
+        const x = metrics.get(a), y = metrics.get(b);
+        if (!numeric(x) || !numeric(y)) return Number(numeric(y)) - Number(numeric(x));
+        return limit.bottom ? x - y : y - x;
+      }).slice(0, limit.count);
+    }
+    result.columns = select(result.columns);
+    const leaves = (nodes: PivotAxisNode[]): string[] => nodes.flatMap(n => n.children ? leaves(n.children) : [n.key]);
+    result.leafKeys = leaves(result.columns);
+    const keep = new Set(result.leafKeys);
+    function prune(row: Group) {
+      for (const leaf of Object.keys(row.cells)) if (!keep.has(leaf)) delete row.cells[leaf];
+      (row as PivotRowNode).children?.forEach(prune);
+    }
+    prune(root);
+    result.rows.forEach(prune);
+    for (const leaf of Object.keys(result.leafLabels)) if (!keep.has(leaf)) delete result.leafLabels[leaf];
+  }
+  spec.values.forEach(({ showAs }, i) => {
+    if (!showAs || showAs === "value") return;
+    const key = result.valueKeys[i]!;
+    (result.showAs ??= {})[key] = showAs;
+    function visit(rows: Group[], parent: Group) {
+      for (const row of rows) {
+        const children = (row as PivotRowNode).children;
+        if (children) visit(children, row);
+      }
+      function transform(get: (row: Group) => Cell | undefined) {
+        const values = rows.map(row => get(row)?.[key]);
+        const ranks = new Map<number, number>();
+        if (showAs === "rank") {
+          values.filter(numeric).sort((a, b) => b - a).forEach((v, index) => {
+            if (!ranks.has(v)) ranks.set(v, index + 1);
+          });
+        }
+        let sum = 0;
+        rows.forEach((row, index) => {
+          const cell = get(row);
+          if (!cell) return;
+          const v = values[index];
+          if (!numeric(v)) { cell[key] = null; return; }
+          const prev = values[index - 1];
+          if (showAs === "running") cell[key] = sum += v;
+          else if (showAs === "rank") cell[key] = ranks.get(v);
+          else if (showAs === "difference") cell[key] = numeric(prev) ? v - prev : null;
+          else {
+            const d = (showAs === "row" ? row.total : showAs === "column" ? get(root)
+              : showAs === "parent" ? get(parent) : root.total)?.[key];
+            cell[key] = numeric(d) && d !== 0 ? v / d : null;
+          }
+        });
+      }
+      for (const leaf of result.leafKeys) transform(row => row.cells[leaf]);
+      transform(row => row.total);
+    }
+    // 빈 축에서는 단일 행이 총계와 같은 객체를 가리킨다.
+    for (const row of result.rows) {
+      if (row.cells === root.cells) row.cells = Object.fromEntries(Object.entries(row.cells).map(([k, v]) => [k, { ...v }]));
+      if (row.total === root.total) row.total = { ...row.total };
+    }
+    visit(result.rows, root);
+    visit([root], root);
+  });
+  compare?.();
+  return orderPivotColumns(result, analysis);
+}

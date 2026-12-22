@@ -1,0 +1,302 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "가상 열(virtualColumns) — 요청이 보낸 식을 서버가 평가해 필터 · 정렬에 쓰고 응답 행에 싣는다. 클라이언트 모드 엔진도 같은 식을 행마다 평가해 같은 답을 낸다.",
+  "cases": [
+    {
+      "case": "숫자 가상 열로 거른다",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "vc_double": {
+            "expr": "{amount} * 2",
+            "type": "number"
+          },
+          "vc_label": {
+            "expr": "[{order_no}]{name}",
+            "type": "string"
+          }
+        },
+        "columnFilters": [
+          {
+            "id": "vc_double",
+            "value": 10000
+          }
+        ],
+        "columnFilterFns": {
+          "vc_double": "greaterThan"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          4
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "가상 열 값을 응답 행에 싣는다",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "vc_double": {
+            "expr": "{amount} * 2",
+            "type": "number"
+          },
+          "vc_label": {
+            "expr": "[{order_no}]{name}",
+            "type": "string"
+          }
+        },
+        "columnFilters": [
+          {
+            "id": "idx",
+            "value": 3
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "lessThanOrEqualTo"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3
+        ],
+        "rowCount": 3,
+        "rows": [
+          {
+            "idx": 1,
+            "vc_double": 3000.0,
+            "vc_label": "[A-001]김철수 주문"
+          },
+          {
+            "idx": 2,
+            "vc_double": 1600.0,
+            "vc_label": "[A-002]김영희 주문"
+          },
+          {
+            "idx": 3,
+            "vc_double": 6000.0,
+            "vc_label": "[A-003]이민수 주문"
+          }
+        ]
+      }
+    },
+    {
+      "case": "가상 열로 정렬 — NULL 은 뒤",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "vc_double": {
+            "expr": "{amount} * 2",
+            "type": "number"
+          },
+          "vc_label": {
+            "expr": "[{order_no}]{name}",
+            "type": "string"
+          }
+        },
+        "sorting": [
+          {
+            "id": "vc_double",
+            "desc": true
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 4
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          14,
+          12,
+          3
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "글자 가상 열 contains",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "vc_double": {
+            "expr": "{amount} * 2",
+            "type": "number"
+          },
+          "vc_label": {
+            "expr": "[{order_no}]{name}",
+            "type": "string"
+          }
+        },
+        "columnFilters": [
+          {
+            "id": "vc_label",
+            "value": "[A-001]"
+          }
+        ],
+        "columnFilterFns": {
+          "vc_label": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "가상 열 8400 이상 — 원 열과 같은 행",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "vc_double": {
+            "expr": "{amount} * 2",
+            "type": "number"
+          },
+          "vc_label": {
+            "expr": "[{order_no}]{name}",
+            "type": "string"
+          }
+        },
+        "columnFilters": [
+          {
+            "id": "vc_double",
+            "value": 8400
+          }
+        ],
+        "columnFilterFns": {
+          "vc_double": "greaterThanOrEqualTo"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          12,
+          4
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "나눗셈은 실수 — 정수 열끼리도 잘라 내지 않는다",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "vc_k": {
+            "expr": "{amount} / 1000",
+            "type": "number"
+          }
+        },
+        "columnFilters": [
+          {
+            "id": "vc_k",
+            "value": 1
+          }
+        ],
+        "columnFilterFns": {
+          "vc_k": "greaterThan"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          9,
+          8,
+          6,
+          4,
+          3,
+          1
+        ],
+        "rowCount": 9,
+        "rows": [
+          {
+            "idx": 1,
+            "vc_k": 1.5
+          },
+          {
+            "idx": 13,
+            "vc_k": 1.5
+          }
+        ]
+      },
+      "note": "정수 나눗셈이면 1500 / 1000 = 1 이라 1 · 6 · 13 이 빠지고, 응답 값(1.5)과 거른 값이 어긋난다"
+    },
+    {
+      "case": "1:N 열은 주문마다 값이 여럿이라 가상 열 식에 쓰면 400",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {
+        "virtualColumns": { "vc_price": { "expr": "{items.unit_price}", "type": "number" } },
+        "pagination": { "pageIndex": 0, "pageSize": 100 }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "virtualColumns: 'vc_price': 허용되지 않는 식별자: 'items.unit_price'"
+        }
+      }
+    }
+  ]
+}

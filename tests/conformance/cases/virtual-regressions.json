@@ -1,0 +1,174 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "가상 열 회귀 — 클라이언트 모드 엔진도 같은 답(숨긴 열 이름 겹침 셋은 서버 전용). 표의 열 · 관계 이름과 겹치는 가상 열 이름은 400(숨긴 열 포함: soft delete 를 가리지 못한다), 날짜 · 시각 열의 EXTRACT(NULL 은 NULL, ISO 주), DATE_TRUNC, 32비트를 넘는 곱, 식의 피연산자 타입 검사.",
+  "cases": [
+    {
+      "case": "가상 열 이름이 soft delete 열(deleted)과 겹치면 400 — 지운 행이 새지 않는다", "note": "숨긴 열(soft delete · secret)은 클라이언트가 받는 행에 없어 엔진이 모른다 — 서버 전용",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"virtualColumns": {"deleted": {"expr": "{idx} * 0", "type": "boolean"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'deleted': 표의 열 이름과 겹친다"}}
+    },
+    {
+      "case": "가상 열 이름이 soft delete 열과 겹치면 400 — 품목 표", "note": "숨긴 열(soft delete · secret)은 클라이언트가 받는 행에 없어 엔진이 모른다 — 서버 전용",
+      "table": "order_items",
+      "modes": ["server"],
+      "request": {"virtualColumns": {"deleted": {"expr": "{qty} * 0", "type": "number"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'deleted': 표의 열 이름과 겹친다"}}
+    },
+    {
+      "case": "가상 열 이름이 기본 키(idx)와 겹치면 400",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"idx": {"expr": "{amount} * 1", "type": "number"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'idx': 표의 열 이름과 겹친다"}}
+    },
+    {
+      "case": "가상 열 이름이 드러낸 열(amount)과 겹치면 400",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"amount": {"expr": "{idx} * 1", "type": "number"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'amount': 표의 열 이름과 겹친다"}}
+    },
+    {
+      "case": "가상 열 이름이 관계(customer)와 겹치면 400",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"customer": {"expr": "{idx} * 1", "type": "number"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'customer': 표의 열 이름과 겹친다"}}
+    },
+    {
+      "case": "가상 열 이름이 숨긴 열(secret)과 겹치면 400", "note": "숨긴 열(soft delete · secret)은 클라이언트가 받는 행에 없어 엔진이 모른다 — 서버 전용",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"virtualColumns": {"secret": {"expr": "{order_no}", "type": "string"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'secret': 표의 열 이름과 겹친다"}}
+    },
+    {
+      "case": "시각 열의 EXTRACT 가상 열로 거른다 — 1월",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vm": {"expr": "EXTRACT('month', {created_at})", "type": "number"}}, "columnFilters": [{"id": "vm", "value": 1}], "columnFilterFns": {"vm": "equals"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 4, 9, 14], "rowCount": 5}
+    },
+    {
+      "case": "날짜 열의 EXTRACT 값 — 날짜가 없으면 null",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vd": {"expr": "EXTRACT('day', {due_date})", "type": "number"}}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"rowCount": 14, "rows": [{"idx": 1, "vd": 15}, {"idx": 3, "vd": null}, {"idx": 4, "vd": 1}, {"idx": 8, "vd": null}]}
+    },
+    {
+      "case": "날짜 열의 EXTRACT 가상 열로 정렬 — 날짜가 없는 행은 뒤",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vd": {"expr": "EXTRACT('day', {due_date})", "type": "number"}}, "sorting": [{"id": "vd", "desc": false}, {"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [4, 5, 12, 11, 9, 1, 13, 10, 6, 2, 7, 3, 8, 14], "rowCount": 14}
+    },
+    {
+      "case": "날짜 열의 EXTRACT 가상 열 isEmpty — 날짜가 없는 행",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vd": {"expr": "EXTRACT('day', {due_date})", "type": "number"}}, "columnFilters": [{"id": "vd", "value": true}], "columnFilterFns": {"vd": "isEmpty"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [3, 8, 14], "rowCount": 3}
+    },
+    {
+      "case": "시각 열의 EXTRACT 가상 열로 묶는다",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vm": {"expr": "EXTRACT('month', {created_at})", "type": "number"}}, "grouping": ["vm"], "groupExpansion": {"path": [], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"groups": [{"value": 1, "count": 5}, {"value": 2, "count": 5}, {"value": 3, "count": 3}, {"value": 12, "count": 1}], "rowCount": 4}
+    },
+    {
+      "case": "날짜 열의 EXTRACT 가상 열로 묶는다 — 날짜가 없는 행은 NULL 그룹(맨 뒤)",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vdm": {"expr": "EXTRACT('month', {due_date})", "type": "number"}}, "grouping": ["vdm"], "groupExpansion": {"path": [], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"groups": [{"value": 1, "count": 4}, {"value": 2, "count": 4}, {"value": 3, "count": 2}, {"value": 4, "count": 1}, {"value": null, "count": 3}], "rowCount": 5}
+    },
+    {
+      "case": "정수 열 곱이 32비트를 넘어도 값이 맞다",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vc_big": {"expr": "{amount} * 1000000", "type": "number"}}, "columnFilters": [{"id": "vc_big", "value": 5000000000}], "columnFilterFns": {"vc_big": "greaterThan"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [4, 14], "rowCount": 2, "rows": [{"idx": 4, "vc_big": 12000000000}, {"idx": 14, "vc_big": 9000000000}]}
+    },
+    {
+      "case": "32비트를 넘는 가상 열로 정렬",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vc_big": {"expr": "{amount} * 1000000", "type": "number"}}, "sorting": [{"id": "vc_big", "desc": true}, {"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 4}},
+      "expect": {"ids": [4, 14, 12, 3], "rowCount": 14}
+    },
+    {
+      "case": "숫자 식에 글자 열을 쓰면 400",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"v": {"expr": "{name} * 2", "type": "number"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'v': 수식이 올바르지 않습니다."}}
+    },
+    {
+      "case": "숫자 식에 참 · 거짓 열을 쓰면 400",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"v": {"expr": "{paid} + 1", "type": "number"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'v': 수식이 올바르지 않습니다."}}
+    },
+    {
+      "case": "숫자 식에 시각 열을 그대로 쓰면 400",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"v": {"expr": "{created_at} + 1", "type": "number"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'v': 수식이 올바르지 않습니다."}}
+    },
+    {
+      "case": "EXTRACT 에 숫자 열을 주면 400",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"v": {"expr": "EXTRACT('month', {amount})", "type": "number"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'v': 수식이 올바르지 않습니다."}}
+    },
+    {
+      "case": "날짜(DATE) 열에서 시(hour)를 꺼내면 400",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"v": {"expr": "EXTRACT('hour', {due_date})", "type": "number"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns: 'v': 수식이 올바르지 않습니다."}}
+    },
+    {
+      "case": "EXTRACT('week') 는 ISO 주 — 연말 수요일은 다음 해 1주",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vw": {"expr": "EXTRACT('week', {created_at})", "type": "number"}}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"rowCount": 14, "rows": [{"idx": 1, "vw": 2}, {"idx": 3, "vw": 5}, {"idx": 5, "vw": 1}, {"idx": 9, "vw": 1}, {"idx": 12, "vw": 14}]}
+    },
+    {
+      "case": "EXTRACT('week') 가상 열로 거른다 — ISO 1주",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vw": {"expr": "EXTRACT('week', {created_at})", "type": "number"}}, "columnFilters": [{"id": "vw", "value": 1}], "columnFilterFns": {"vw": "equals"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [5, 9], "rowCount": 2}
+    },
+    {
+      "case": "DATE_TRUNC('quarter') — 분기 첫 달",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vq": {"expr": "EXTRACT('month', DATE_TRUNC('quarter', {created_at}))", "type": "number"}}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"rowCount": 14, "rows": [{"idx": 1, "vq": 1}, {"idx": 5, "vq": 10}, {"idx": 6, "vq": 1}, {"idx": 12, "vq": 1}]}
+    },
+    {
+      "case": "DATE_TRUNC('week') — 그 주 월요일",
+      "table": "orders",
+      "modes": ["server", "client"],
+      "request": {"virtualColumns": {"vmon": {"expr": "EXTRACT('day', DATE_TRUNC('week', {created_at}))", "type": "number"}}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"rowCount": 14, "rows": [{"idx": 1, "vmon": 5}, {"idx": 3, "vmon": 26}, {"idx": 5, "vmon": 29}, {"idx": 9, "vmon": 29}]}
+    },
+    {
+      "case": "가상 열에서도 폐지된 분위 묶기 요청은 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"virtualColumns": {"vc_double": {"expr": "{amount} * 2", "type": "number"}}, "columnFilters": [{"id": "status", "value": ["완료"]}], "columnFilterFns": {"status": "inArray"}, "grouping": ["vc_double"], "groupingTransforms": {"vc_double": "quantile:4"}, "groupExpansion": {"path": [], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "groupingTransforms"}}
+    }
+  ]
+}

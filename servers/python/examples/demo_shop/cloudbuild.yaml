@@ -1,0 +1,9 @@
+# Dockerfile 이 servers/python/ 맨 위가 아니라서 `gcloud run deploy --source` 대신 이것으로 굽는다:
+#   gcloud builds submit . --ignore-file=servers/python/examples/demo_shop/gcloudignore --config servers/python/examples/demo_shop/cloudbuild.yaml \
+#     --substitutions _IMAGE=asia-northeast3-docker.pkg.dev/<프로젝트>/koko-table/demo:<태그>
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "servers/python/examples/demo_shop/Dockerfile", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+options:
+  logging: CLOUD_LOGGING_ONLY

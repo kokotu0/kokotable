@@ -1,0 +1,12 @@
+/* 원본 캔버스와 그 아래 라이선스 줄만 꾸민다. 표와 관계선은 원본 index.css와 원본 부품의 클래스를 그대로 쓴다. */
+.drawdb-viewer { display: flex; flex-direction: column; height: 100dvh; font: 14px/1.5 system-ui, sans-serif; }
+.drawdb-view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.drawdb-view:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; }
+/* 표는 제목으로만 옮긴다: 열 줄은 이동 모양 손잡이를 보이지 않는다. */
+.drawdb-view #diagram foreignObject .cursor-move { cursor: default; }
+.drawdb-view #diagram foreignObject .font-bold { cursor: move; }
+.drawdb-viewer footer {
+  padding: 2px 8px; text-align: right; font-size: 11px; line-height: 18px;
+  color: rgba(var(--semi-grey-5), 1); background: rgba(var(--semi-grey-0), 1);
+}
+.drawdb-viewer footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

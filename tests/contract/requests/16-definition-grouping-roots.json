@@ -1,0 +1,24 @@
+{
+  "case": "16-definition-grouping-roots",
+  "request": {
+    "columnFilters": [],
+    "columnFilterFns": {},
+    "pagination": {
+      "pageIndex": 1,
+      "pageSize": 50
+    },
+    "grouping": [
+      "status"
+    ],
+    "aggregation": {
+      "amount": [
+        "sum"
+      ]
+    },
+    "groupExpansion": {
+      "path": [],
+      "offset": 50,
+      "limit": 50
+    }
+  }
+}

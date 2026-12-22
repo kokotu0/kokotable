@@ -1,0 +1,38 @@
+.practice .practice-schema { padding:4px 12px; border-top:none; }
+.practice-schema { --schema-muted:light-dark(#53647a,#aabbd0); font-size:14px; word-break:keep-all; }
+.practice-schema > summary, .practice-schema .schema-output summary {
+  padding:7px 0; cursor:pointer; font-size:15px; font-weight:650; line-height:1.5;
+}
+.practice-schema summary::marker { color:var(--schema-muted); font-size:0.85em; }
+.practice-schema summary:hover, .practice-schema summary:focus-visible { color:var(--accent); }
+.practice-schema summary { width:fit-content; }
+.practice-schema summary:focus-visible { outline:2px solid currentColor; outline-offset:1px; }
+.practice-schema summary span { display:inline-block; margin-left:5px; color:var(--schema-muted); font-size:13px; font-weight:400; }
+.practice-schema .schema-basis { font-size:14px; line-height:1.55; margin-bottom:6px; }
+.practice-schema iframe {
+  display:block; width:100%; max-height:calc(100dvh - 100px); box-sizing:border-box; color-scheme:inherit;
+  border:1px solid var(--line); border-radius:8px;
+}
+.practice-schema .schema-info {
+  display:flex; gap:3px 16px; align-items:center; flex-wrap:wrap; clear:both;
+  color:var(--schema-muted); font-size:13px; line-height:1.5; margin:4px 0 8px;
+}
+.practice-schema .schema-info b { color:var(--fg); }
+.practice-schema .schema-info span:last-child { margin-left:auto; }
+.practice-schema .schema-output { padding:2px 0 0; border:none; font-size:14px; }
+.practice-schema .schema-output summary { font-size:14px; }
+.schema-output p { margin:5px 0 8px; color:var(--schema-muted); }
+.schema-output dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); margin:0 0 8px; column-gap:24px; }
+.schema-output dl > div, .schema-output dd { display:flex; align-items:baseline; gap:6px; }
+.schema-output dl > div { border-top:1px solid var(--line); padding:7px 0; }
+.schema-output dt { font-weight:600; }
+.schema-output dt b { color:var(--accent); font-size:12px; }
+.schema-output dd { margin:0 0 0 auto; }
+.schema-output dd code { padding:0; background:none; font-size:13px; }
+.schema-output dd span { min-width:60px; text-align:right; color:var(--schema-muted); font-size:12px; }
+@container (max-width: 680px) {
+  .practice .practice-schema { padding-inline:8px; }
+  .practice .practice-schema > summary { font-size:14px; }
+  .practice-schema .schema-info { column-gap:10px; }
+  .practice-schema .schema-info span:last-child { margin-left:0; }
+}

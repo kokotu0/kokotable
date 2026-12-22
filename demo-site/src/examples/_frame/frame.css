@@ -1,0 +1,162 @@
+/* 놀이터 틀의 몫 — 사이트 공통 모양(site.css 의 .ex-*) 위에 얹는다 */
+
+.exf-view .ex-head { flex: none; gap: 6px 14px; padding: 10px 14px; }
+.exf-view .ex-title { flex: 1 1 12rem; min-width: 0; }
+.exf-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-left: auto; gap: 4px 12px; }
+.exf-actions > button { white-space: nowrap; min-height: 36px; }
+.exf-actions > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.exf-actions .exf-fullscreen {
+  display: inline-flex; gap: 4px; align-items: center;
+  border-color: var(--line); color: var(--fg); background: var(--card);
+}
+.exf-actions .exf-fullscreen:hover { border-color: var(--accent); color: var(--accent); }
+.exf-details { display: grid; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--bg-alt); }
+
+html:has(.exf-view[aria-modal]), body:has(.exf-view[aria-modal]) { overflow: hidden; overscroll-behavior: none; }
+.exf-view[aria-modal] {
+  position: fixed; inset: 0; z-index: 100; height: 100dvh;
+  display: flex; flex-direction: column; background: var(--card); color: var(--fg);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.exf-view[aria-modal] .exf-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.exf-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* 모드 단추와 '조건을 그대로 가져감' 안내 */
+.exf-carry { font-size: 11.5px; color: var(--text-muted); }
+
+/* 화면에 다가오기 전 자리 — 높이를 잡아 둬 아래 제목으로 가는 링크가 덜 밀린다 */
+.exf-wait { min-height: 320px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--text-muted); font-size: 13px; }
+
+/* 나란히 견주기 */
+.exf-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.exf-compare.narrow { grid-template-columns: minmax(0, 1fr); }
+.exf-compare > div { min-width: 0; }
+.exf-hidden { display: none; }
+.exf-narrow-pick { margin: 0 0 10px; }
+.exf-narrow-pick button { padding: 5px 12px; font-size: 13px; }
+.exf-summary { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 12.5px; color: var(--fg); }
+.exf-summary th, .exf-summary td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.exf-summary thead th { font-weight: 600; color: var(--text-muted); font-size: 12px; }
+.exf-summary tbody th { width: 1%; white-space: nowrap; }
+.exf-start { border: 1px dashed var(--line); border-radius: 8px; padding: 16px; font-size: 13px; color: var(--fg); }
+.exf-start p { margin: 0 0 10px; }
+
+.exf-jump { background: none; color: var(--accent); border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; padding: 5px 0; }
+.exf-jump:hover { text-decoration: underline; }
+/* 실행 화면 위 한 줄에서 보기 전환. 좁으면 단추 단위로 다음 줄에 놓는다. */
+.ex-inspector .ld-example-tabs { gap: 0 2px; padding: 0 8px; }
+.ex-inspector .ld-example-tabs > [role="tablist"] { display: flex; flex-wrap: wrap; gap: 0 2px; }
+.ex-inspector .ld-example-tabs > button, .ex-inspector .ld-example-tabs [role="tab"] {
+  flex: none; white-space: nowrap; border: 0; border-bottom: 2px solid transparent;
+  padding: 10px 9px; font: inherit; font-size: 13px; font-weight: 600;
+  background: none; color: var(--text-muted); cursor: pointer;
+}
+.ex-inspector .ld-example-tabs > button[aria-pressed="true"], .ex-inspector .ld-example-tabs [aria-selected="true"] {
+  color: var(--accent); border-bottom-color: currentColor; background: var(--accent-soft);
+}
+.ex-inspector .ld-example-tabs button:hover { background: var(--bg-alt); color: var(--fg); }
+.ex-inspector .ld-example-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.ex-inspector .ld-example { position: relative; }
+.ex-inspector .ld-example-live[inert] { visibility: hidden; pointer-events: none; }
+.ex-inspector .ld-example > :is(.ex-panel, .ld-example-code, .ex-app-files) {
+  position: absolute; inset: 0; overflow: auto; max-height: none;
+}
+/* 첫 예시의 코드 보기 — 파일 탭은 위에 두고 코드만 스크롤한다 */
+.ex-app-files { display: flex; flex-direction: column; background: #101829; }
+.ex-app-files > [role="tablist"] { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-bottom: 1px solid #243045; }
+.ex-app-files [role="tab"] {
+  flex: 1 1 auto; min-height: 36px; padding: 7px 12px; border: 0; border-radius: 7px; background: transparent;
+  color: #bac8db; font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.ex-app-files [role="tab"]:hover { background: #1e293b; color: white; }
+.ex-app-files [role="tab"][aria-selected="true"] { background: #314b77; color: white; }
+.ex-app-files [role="tab"]:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.ex-app-files > [role="tabpanel"]:not([hidden]) { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.ex-app-files .code-block { display: flex; flex: 1; min-height: 0; flex-direction: column; margin: 0; border-radius: 0; box-shadow: none; }
+.ex-app-files .ex-code-wrap { display: flex; flex: 1; min-height: 120px; flex-direction: column; }
+.ex-app-files .ex-code { flex: 1; min-height: 0; }
+.ex-inspector .ld-example-code { display: flex; flex-direction: column; }
+.ex-inspector .ld-example-code pre { min-height: 100px; flex: 1; max-height: none; }
+.ex-inspector .ex-panel .ex-code-wrap.numbered .ex-code { max-height: none; }
+@media (max-width: 760px) {
+  .ex-inspector .ld-example-tabs { padding: 0 5px; }
+  .ex-inspector .ld-example-tabs > button, .ex-inspector .ld-example-tabs [role="tab"] {
+    font-size: 12px; padding: 9px 7px;
+  }
+}
+
+/* 공통 실행 화면은 바깥 예제와 같은 테두리를 쓴다. */
+.ex .ld-example { margin: 0; border: 0; border-radius: 0; overflow-wrap: normal; }
+.ex .ld-example-head { border-radius: 0; }
+/* 예제 제목 줄은 문서 머리말과 겹친다 — 초기화는 위 도구 줄(.exf-reset-all)로 옮겼다 */
+.exf-body .ld-example-head { display: none; }
+.ex .ld-example-live:not([hidden]) { display: block; padding: 0; }
+.ex .ld-example-side > strong:first-child { display: none; }
+.ex .ld-example-code { overflow-wrap: anywhere; }
+.ex .ld-example-code pre { background: #101829; color: #9cdcfe; }
+.ex .ld-example-code pre:focus-visible { outline: 2px solid #93c5fd; }
+.ex .ld-example-code .token-line::before {
+  content: attr(data-line); display: inline-block; margin-right: 1ch; min-width: 4ch;
+  text-align: right; border-right: 1px solid #334155; padding-right: 1ch; color: #a1aec0;
+}
+.exf-view:has(.ld-example-live[hidden], .ld-example-live[inert]) .exf-actions .exf-jump { display: none; }
+.exf-help { flex: 1 1 12rem; color: var(--text-muted); font-size: 12px; }
+.exf-view .exf-actions { margin-left: 0; }
+.own-data > .exf-help { padding: 10px 14px; }
+@media (max-width: 760px) {
+  .ex .ld-example-code pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; }
+  .ex .ld-example-code .token-line::before { display: none; }
+}
+
+/* 데이터 모델 탭의 접힌 전체 소스 */
+.ex-fold { margin: 10px 0 0; border: 1px solid #1e293b; border-radius: 8px; padding: 6px 10px; }
+.ex-fold > summary { cursor: pointer; color: #cbd5e1; font-size: 12.5px; }
+.ex-fold[open] > summary { margin-bottom: 8px; }
+
+/* 사이트 탭이 정한 모드 — 예제 머리의 작은 표지 */
+
+/* 표 위 옵션 토글 줄 */
+.exf-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--bg-alt); color: var(--fg); }
+.exf-opt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 !important; max-width: 100%; }
+.exf-opt select { max-width: 100%; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); padding: 4px 8px; border-radius: var(--demo-radius); }
+.exf-opt-name { font-size: 13px; }
+.exf-opt-wrap { display: inline-flex; max-width: 100%; }
+.exf-opt .seg { flex-wrap: wrap; }
+.exf-opt input { accent-color: var(--accent); }
+.exf-opt-number { gap: 10px; }
+.exf-opt-value { min-width: 34px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+/* 양쪽에 고정한 열이 본문을 덮을 때는 첫 칸만 붙여 나머지 열까지 스크롤할 수 있게 한다. */
+.ex-live { container-type: inline-size; }
+.ex-live:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ex-live :is(.koko-column-menu-button, .koko-pin-indicator) { color: inherit; opacity: 0.85; }
+.ex-live th:not([aria-sort]) .koko-sort-indicator { color: inherit; opacity: 0.85; }
+.ex-live .koko-column-menu-button:focus-visible { opacity: 1; }
+/* 고정한 공통 헤더가 여러 열을 덮으면 첫 열만 남길 때 머리와 본문이 어긋나므로 그대로 둔다. */
+@container (width < 600px) {
+  .ex-live table:not(:has(th.koko-pinned[colspan]:not([colspan="1"]))) tr:has(> .koko-pinned:first-child) > .koko-pinned:not(:first-child) {
+    left: auto !important;
+    right: auto !important;
+    z-index: 0 !important;
+  }
+  .ex-live table:not(:has(th.koko-pinned[colspan]:not([colspan="1"]))) thead tr:has(> .koko-pinned:first-child) > .koko-pinned:not(:first-child) { z-index: 2 !important; }
+}
+@container (600px <= width < 840px) {
+  .ex:is([data-example="column-layout/pinning"], [data-example="quick/pinning"]) .ex-live tr:has(> .koko-pinned:first-child) > .koko-pinned:not(:first-child) {
+    left: auto !important;
+    right: auto !important;
+    z-index: 0 !important;
+  }
+  .ex:is([data-example="column-layout/pinning"], [data-example="quick/pinning"]) .ex-live thead tr:has(> .koko-pinned:first-child) > .koko-pinned:not(:first-child) { z-index: 2 !important; }
+}
+/* 주문번호(180px)가 맨 앞에서 화면 절반을 넘으면 가운데로 이동한 셀까지 덮는다. */
+@container (width < 360px) {
+  .ex-live table:has(th:first-child[data-column-id="order_no"]) .koko-pinned:first-child { left: auto !important; }
+}
+
+/* 코드 탭 — 줄 번호 · 바뀐 줄 · 복사는 공통 코드 블록(code/code.css). 패널 안에서는 높이만 묶는다 */
+.ex-panel .code-block { margin: 0 0 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.55; }
+.ex-panel .ex-code-wrap.numbered .ex-code { max-height: min(360px, 50vh); }
+@media (max-width: 760px) {
+  .ex-live .koko-pagination li { overflow-wrap: normal; }
+}

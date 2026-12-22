@@ -1,0 +1,104 @@
+"""``koko_table_server.fastapi.table_query_router`` - optional extra smoke test."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+fastapi = pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+
+from fastapi import FastAPI  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlmodel import Session  # noqa: E402
+
+from koko_table_server.fastapi import table_query_router  # noqa: E402
+
+from .models import Order  # noqa: E402
+
+
+@pytest.fixture()
+def client(engine):
+    def get_session():
+        with Session(engine) as session:
+            yield session
+
+    app = FastAPI()
+    app.include_router(table_query_router(Order, get_session, prefix="/orders"))
+    return TestClient(app)
+
+
+def test_post_body(client) -> None:
+    body = {
+        "columnFilters": [{"id": "status", "value": ["완료"]}],
+        "columnFilterFns": {"status": "inArray"},
+        "pagination": {"pageIndex": 0, "pageSize": 2},
+        "sorting": [{"id": "idx", "desc": False}],
+    }
+    response = client.post("/orders/query", json=body)
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["success"] is True
+    assert payload["meta"]["total_count"] == 3
+    assert [row["idx"] for row in payload["data"]] == [1, 2]
+    assert payload["data"][0]["status"] == "완료"
+
+
+def test_get_filter_json(client) -> None:
+    body = {
+        "grouping": ["status"],
+        "groupExpansion": {"path": [], "offset": 0, "limit": 10},
+        "aggregation": {"amount": ["sum"]},
+    }
+    response = client.get("/orders/query", params={"filter_json": json.dumps(body, ensure_ascii=False)})
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["data"] == []
+    assert {n["group_value"] for n in payload["groups"]["nodes"]} == {"완료", "대기", "취소"}
+
+
+def test_bad_path_is_400(client) -> None:
+    response = client.post("/orders/query", json={"sorting": [{"id": "nope", "desc": True}]})
+    assert response.status_code == 400
+    assert "nope" in response.json()["detail"]
+
+
+def test_virtual_columns_are_serialized(client) -> None:
+    body = {
+        "virtualColumns": {
+            "vc_1": {"expr": "{amount} * 2", "type": "number"},
+            "vc_label": {"expr": "[{idx}]{name}", "type": "string"},
+        },
+        "pagination": {"pageIndex": 0, "pageSize": 2},
+        "sorting": [{"id": "idx", "desc": False}],
+    }
+    response = client.post("/orders/query", json=body)
+    assert response.status_code == 200, response.text
+    row = response.json()["data"][0]
+    assert row["vc_1"] == row["amount"] * 2
+    assert row["vc_label"] == f"[{row['idx']}]{row['name']}"
+
+
+def test_get_can_be_turned_off(engine) -> None:
+    def get_session():
+        with Session(engine) as session:
+            yield session
+
+    app = FastAPI()
+    app.include_router(table_query_router(Order, get_session, prefix="/orders", allow_get=False))
+    assert TestClient(app).get("/orders/query").status_code == 405
+
+
+def test_lone_surrogate_is_400(client) -> None:
+    response = client.post(
+        "/orders/query", content='{"globalFilter": "\\ud800"}', headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 400, response.text
+
+
+def test_deeply_nested_value_is_400(client) -> None:
+    value = "[" * 3000 + "]" * 3000
+    body = '{"columnFilters": [{"id": "name", "value": ' + value + "}]}"
+    response = client.post("/orders/query", content=body, headers={"content-type": "application/json"})
+    assert response.status_code == 400, response.text

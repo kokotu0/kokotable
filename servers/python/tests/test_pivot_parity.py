@@ -1,0 +1,264 @@
+"""피벗 행 축 페이지네이션과 행 정렬.
+
+`group_pagination` 은 특히 나쁜 상태였다: 스펙에 필드가 있고 `_validate()` 가 검증까지
+하는데 빌더가 **아무 일도 하지 않았다**. 호출자는 페이지를 받았다고 믿고 전량을 받는다.
+
+시드는 conftest 참고 — 주문 idx 1..5 가 살아 있고 idx 6 은 soft delete.
+지역·상태별 금액: 서울/완료 1500 · 부산/완료 800 · 서울/대기 3000 · 서울/완료 12000 ·
+NULL/취소 500.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Optional
+
+import pytest
+from pydantic import BaseModel
+from sqlmodel import Session
+
+from koko_table_server import (
+    AggFunc,
+    ColumnSpec,
+    GroupPaginationSpec,
+    PivotSortSpec,
+    PivotSpec,
+    TableQuery,
+    ValueSpec,
+)
+from koko_table_server.pivot import Fact, PivotBuilder
+
+from .models import Order, OrderStatus
+
+
+class OrderOut(BaseModel):
+    model_config = {"from_attributes": True, "extra": "allow"}
+
+    idx: int
+    name: str
+    status: OrderStatus
+    amount: float
+    region: Optional[str] = None
+
+
+ORDERS = TableQuery(Order, OrderOut)
+
+
+def spec(**kw) -> PivotSpec:
+    """행 축 = region, 열 축 = status, 값 = amount 합."""
+    return PivotSpec(
+        axes=([ColumnSpec(source="region")], [ColumnSpec(source="status")]),
+        values=[ValueSpec(agg=AggFunc.SUM, source="amount")],
+        **kw,
+    )
+
+
+def row_values(result) -> list:
+    return [fact.dim_values["region"] for fact in result.facts]
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 행 축 페이지네이션 — 선언만 되고 무시되던 것
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+def test_group_pagination_actually_cuts_the_row_axis(session: Session) -> None:
+    """행 축 값 셋(서울·부산·NULL) 중 한 페이지만 집계한다."""
+    result = ORDERS.pivot(session, spec(group_pagination=GroupPaginationSpec(enabled=True, page=1, page_size=1)))
+    assert len(set(row_values(result))) == 1
+    assert result.total_row_groups == 3  # 서울·부산·NULL
+
+
+def test_group_pagination_reports_the_total_for_page_math(session: Session) -> None:
+    """페이지 계산에 쓰는 전체 그룹 수 — 없으면 화면이 마지막 페이지를 모른다."""
+    page1 = ORDERS.pivot(session, spec(group_pagination=GroupPaginationSpec(enabled=True, page=1, page_size=2)))
+    page2 = ORDERS.pivot(session, spec(group_pagination=GroupPaginationSpec(enabled=True, page=2, page_size=2)))
+    assert page1.total_row_groups == page2.total_row_groups == 3
+    assert set(row_values(page1)).isdisjoint(set(row_values(page2)))
+    assert len(set(row_values(page1)) | set(row_values(page2))) == 3
+
+
+def test_group_pagination_past_the_end_is_empty_not_everything(session: Session) -> None:
+    """범위를 넘긴 페이지는 빈 결과다 — 무시되면 전량이 나왔다."""
+    result = ORDERS.pivot(session, spec(group_pagination=GroupPaginationSpec(enabled=True, page=9, page_size=2)))
+    assert result.facts == []
+    assert result.total_row_groups == 3
+
+
+def test_group_pagination_keeps_the_null_row_group(session: Session) -> None:
+    """NULL 도 하나의 행 축 값이다 — `IN (...)` 만 쓰면 빠진다."""
+    pages = [
+        ORDERS.pivot(session, spec(group_pagination=GroupPaginationSpec(enabled=True, page=p, page_size=1)))
+        for p in (1, 2, 3)
+    ]
+    assert None in {v for page in pages for v in row_values(page)}
+
+
+def test_total_row_groups_is_none_when_pagination_is_off(session: Session) -> None:
+    result = ORDERS.pivot(session, spec())
+    assert result.total_row_groups is None
+    assert len(set(row_values(result))) == 3
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 행 정렬 — 말단 열 또는 행 합계의 집계값 기준
+# 행 축이 서버에서 잘리므로 정렬도 서버가 해야 "전체 중 상위" 가 맞다.
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+def test_sort_by_row_total_desc(session: Session) -> None:
+    """행 합계 내림차순 — 서울 16500 · 부산 800 · NULL 500."""
+    result = ORDERS.pivot(session, spec(sort=PivotSortSpec(value="amount", agg=AggFunc.SUM, direction="desc")))
+    assert row_values(result)[0] == "서울"
+
+
+def test_sort_by_row_total_asc(session: Session) -> None:
+    result = ORDERS.pivot(session, spec(sort=PivotSortSpec(value="amount", agg=AggFunc.SUM, direction="asc")))
+    assert row_values(result)[0] == None  # NULL 지역의 500 이 가장 작다  # noqa: E711
+
+
+def test_sort_by_one_terminal_column(session: Session) -> None:
+    """열 하나를 골라 그 값으로 행을 세운다 — "대기" 열은 서울만 값이 있다."""
+    result = ORDERS.pivot(
+        session,
+        spec(
+            sort=PivotSortSpec(
+                value="amount", agg=AggFunc.SUM, column={"status": OrderStatus.PENDING.value}, direction="desc"
+            )
+        ),
+    )
+    assert row_values(result)[0] == "서울"
+
+
+def test_sort_nested_rows_keeps_sum_precision_and_page_priority(session: Session) -> None:
+    pivot = PivotSpec(
+        axes=([ColumnSpec(source="region"), ColumnSpec(source="name")], [ColumnSpec(source="status")]),
+        values=[ValueSpec(agg=AggFunc.SUM, source="amount")],
+        sort=PivotSortSpec(value="amount", column={"status": "완료"}, direction="desc"),
+    )
+    builder = PivotBuilder(session).pivot(pivot)
+
+    def cell(region, name, amount, status="완료"):
+        dims = {"region": region, "name": name, "status": status}
+        return Fact(dim_values=dims, values={"amount@@SUM": amount})
+
+    # 순차 덧셈이면 서울이 0이 되지만 세 행의 sum은 1이다.
+    facts = [
+        cell(None, "a", 0.5),
+        cell("서울", "b", 1e16),
+        cell("서울", "c", 1),
+        cell("서울", "d", -1e16),
+        cell("서울", "e", 99, "대기"),
+    ]
+    assert builder._sort_facts(facts, None) == facts[1:] + facts[:1]
+    assert builder._sort_facts(facts, [None, "서울"]) == facts
+
+
+def test_sort_rejects_a_value_that_is_not_in_values(session: Session) -> None:
+    with pytest.raises(ValueError, match="sort.value"):
+        spec(sort=PivotSortSpec(value="nope", agg=AggFunc.SUM))
+
+
+def test_sort_rejects_a_column_key_that_is_not_on_the_column_axis(session: Session) -> None:
+    with pytest.raises(ValueError, match="sort.column"):
+        spec(sort=PivotSortSpec(value="amount", agg=AggFunc.SUM, column={"nope": "x"}))
+
+
+def test_group_pagination_picks_the_page_by_the_sort_metric(session: Session) -> None:
+    """페이지와 정렬이 함께 오면 "전체 중 상위" 가 그 페이지다 — 합계 최상위는 서울."""
+    result = ORDERS.pivot(
+        session,
+        spec(
+            sort=PivotSortSpec(value="amount", agg=AggFunc.SUM, direction="desc"),
+            group_pagination=GroupPaginationSpec(enabled=True, page=1, page_size=1),
+        ),
+    )
+    assert set(row_values(result)) == {"서울"}
+    assert result.total_row_groups == 3
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 해를 담은 날짜 변환 — 행 묶기 year_month · year_quarter 와 같은 값 · 라벨
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+class OrderDatedOut(OrderOut):
+    created_at: datetime
+
+
+def test_year_month_and_year_quarter_axes(session: Session) -> None:
+    """연*100+월 · 연*10+분기 — 해를 넘는 달이 섞이지 않고, 값 순서가 곧 시간 순서다."""
+    result = TableQuery(Order, OrderDatedOut).pivot(
+        session,
+        PivotSpec(
+            axes=(
+                [ColumnSpec(source="created_at", transform="year_month")],
+                [ColumnSpec(source="created_at", transform="year_quarter")],
+            ),
+            values=[ValueSpec(agg=AggFunc.SUM, source="amount")],
+        ),
+    )
+    cells = {
+        (f.dim_values["created_at_year_month"], f.dim_values["created_at_year_quarter"]): f.values["amount@@SUM"]
+        for f in result.facts
+    }
+    assert cells == {(202512, 20254): 500, (202601, 20261): 14300, (202602, 20261): 3000}
+    labels = [{v.raw: v.label for v in d.values} for d in result.dimensions]
+    assert labels == [
+        {202512: "2025년 12월", 202601: "2026년 1월", 202602: "2026년 2월"},
+        {20254: "2025년 4분기", 20261: "2026년 1분기"},
+    ]
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 소계 · 총계 꼭짓점 — subtotals: true 면 축 앞부분마다 원본에서 다시 센다
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+def distinct_spec(**kw) -> PivotSpec:
+    """행 = region, 열 = status, 값 = status 고유 개수 — 칸끼리 더하면 틀리는 집계."""
+    return PivotSpec(
+        axes=([ColumnSpec(source="region")], [ColumnSpec(source="status")]),
+        values=[ValueSpec(agg=AggFunc.COUNT_DISTINCT, source="status")],
+        **kw,
+    )
+
+
+def test_subtotals_add_exact_vertex_facts(session: Session) -> None:
+    """꼭짓점 (1,0) 행 합계 · (0,1) 열 합계 · (0,0) 총계 — 고유 개수가 원본 기준이다."""
+    result = ORDERS.pivot(session, distinct_spec(subtotals=True))
+    leaf = [f for f in result.facts if not f.rolled_up]
+    rolled = [f for f in result.facts if f.rolled_up]
+    assert leaf == ORDERS.pivot(session, distinct_spec()).facts
+    # 맨 아래 칸 뒤에 꼭짓점 (1,0) → (0,1) → (0,0) 차례
+    assert [f.rolled_up for f in rolled] == [["status"]] * 3 + [["region"]] * 3 + [["region", "status"]]
+    by_dims = {tuple(sorted(f.dim_values.items(), key=lambda kv: kv[0])): f.values["status@@COUNT_DISTINCT"] for f in rolled}
+    assert by_dims[(("region", "서울"),)] == 2  # 완료 · 대기
+    assert by_dims[(("region", None),)] == 1
+    assert by_dims[(("status", "완료"),)] == 1
+    assert by_dims[()] == 3  # 완료 · 대기 · 취소 — 칸 넷을 더하면 4
+    # 맨 아래 칸 JSON 에는 rolled_up 이 없다
+    dumped = result.model_dump(mode="json")["facts"]
+    assert "rolled_up" not in dumped[0] and dumped[-1]["rolled_up"] == ["region", "status"]
+    # 축 값 메타는 맨 아래 칸에서만 — 접은 fact 가 NULL 값을 더하지 않는다
+    assert result.dimensions == ORDERS.pivot(session, distinct_spec()).dimensions
+
+
+def test_subtotals_follow_the_row_page(session: Session) -> None:
+    """행 축 페이지가 있으면 꼭짓점도 그 페이지의 행만 센다."""
+    result = ORDERS.pivot(
+        session, distinct_spec(subtotals=True, group_pagination=GroupPaginationSpec(enabled=True, page=1, page_size=1))
+    )
+    page_rows = {f.dim_values["region"] for f in result.facts if not f.rolled_up}
+    assert len(page_rows) == 1
+    total = next(f for f in result.facts if f.rolled_up == ["region", "status"])
+    leaf_statuses = {f.dim_values["status"] for f in result.facts if not f.rolled_up}
+    assert total.values["status@@COUNT_DISTINCT"] == len(leaf_statuses)
+
+
+def test_subtotals_skip_an_empty_result(session: Session) -> None:
+    """칸이 없으면 꼭짓점도 없다 — 총계 한 줄(0)만 남지 않는다."""
+    result = ORDERS.pivot(
+        session, distinct_spec(subtotals=True, group_pagination=GroupPaginationSpec(enabled=True, page=99, page_size=1))
+    )
+    assert result.facts == []

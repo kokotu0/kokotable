@@ -1,0 +1,29 @@
+{
+  "seoul": {
+    "idx":"integer", "district":"text", "dong":"text", "name":"text", "price":"integer", "area":"number", "band":"text", "signed":"date", "floor":"integer", "built":"integer", "households":"integer", "parking":"number", "complex":"text", "complexName":"text", "link":"boolean", "matchStatus":"text"
+  },
+  "complexes": {
+    "idx":"integer", "district":"text", "dong":"text", "name":"text", "sales":"integer", "lowest":"integer", "median":"number", "highest":"integer", "complex":"text", "households":"integer", "parking":"number"
+  },
+  "spotify": {
+    "idx":"integer", "title":"text", "artist":"text", "observed":"date", "position":"integer", "week":"text", "album":"text", "song":"text"
+  },
+  "gaon": {
+    "idx":"integer", "title":"text", "artist":"text", "week":"text", "position":"integer", "album":"text", "song":"text"
+  },
+  "hits": {
+    "idx":"integer", "title":"text", "artist":"text", "best":"integer", "weeks":"integer", "days":"integer", "first_seen":"date", "last_seen":"date", "album":"text", "song":"text"
+  },
+  "weekly_hits": {
+    "idx":"integer", "title":"text", "artist":"text", "best":"integer", "weeks":"integer", "album":"text", "song":"text"
+  },
+  "performers": {
+    "idx":"integer", "artist":"text", "songs":"integer", "best":"integer", "artistId":"text"
+  },
+  "artist_tracks": {
+    "idx":"integer", "artistId":"text", "song":"text", "title":"text", "best":"integer", "album":"text"
+  },
+  "agencies": {
+    "idx":"integer", "agency":"text", "yr":"text", "artist":"text", "title":"text", "position":"integer", "observed":"date", "song":"text"
+  }
+}

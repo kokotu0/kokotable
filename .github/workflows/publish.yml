@@ -1,0 +1,67 @@
+name: publish
+
+# npm Trusted Publishing (OIDC) — 토큰을 두지 않는다.
+# 공개 저장소(kokotu0/kokotable)에서 돈다 — npm 이 package.json 의 저장소 주소와 배포한 저장소가 같은지 본다.
+# npmjs.com 의 kokotable > Settings > Trusted Publisher 에 그 저장소와 이 파일 이름(publish.yml)을
+# 한 번 등록해 두면, 여기서 나가는 publish 는 토큰도 OTP 도 필요 없다(만료될 것이 없다).
+#
+# 올리는 법: 버전 커밋 뒤 `git tag v0.97.3 && git push --tags`
+#            또는 Actions 탭에서 "publish" > Run workflow.
+#
+# job 을 둘로 나눈다 — 의존성 설치(`npm ci` 의 lifecycle 스크립트)와 테스트는 OIDC 토큰을 받을 수 없는
+# `verify` 에서 돌리고, `id-token: write` 는 이미 만든 tarball 만 올리는 `publish` 에만 준다.
+# 의존성 하나가 오염돼도 publish 권한까지 닿지 않게 하려는 것이다.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    if: github.event.repository.name == 'kokotable'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # 타입체크(코어·뮤·테스트) · 테스트 · 빌드 · pack — 로컬 release:check 와 같은 관문
+      - run: npm run release:check
+      - name: tarball 만들기
+        run: |
+          mkdir -p pkg
+          # dist 는 release:check 가 방금 만들었다 — prepack 으로 다시 빌드하지 않는다
+          npm pack --ignore-scripts --pack-destination pkg
+          ls -la pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: pkg/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC — Trusted Publishing 에 필요하다. 이 job 에서는 저장소 코드·의존성을 실행하지 않는다
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted Publishing 은 npm 11.5.1+ 에서만 된다. `latest` 대신 버전을 못 박는다(공급망)
+      - run: npm install -g npm@11.21.3
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: pkg
+      # tarball 을 그대로 올린다 — lifecycle 스크립트(prepack 등)가 돌지 않는다
+      # ./ 가 없으면 npm 이 `pkg/x.tgz` 를 GitHub 줄임말(user/repo)로 읽는다
+      - run: npm publish ./pkg/*.tgz

@@ -1,0 +1,411 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "값 없는 연산자 empty · notEmpty · isEmpty(NULL · 빈 글자 · 공백만)는 값이 비어도(null 포함) 걸고, 그 밖의 필터는 값이 비면(null · \"\" · [] · 빈 칸뿐인 배열) 건너뛰는 규칙.",
+  "cases": [
+    {
+      "case": "empty — NULL · 빈 글자 · 공백만",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "empty"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          10,
+          9,
+          7,
+          2
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "notEmpty — 그 나머지",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "notEmpty"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          12,
+          11,
+          8,
+          6,
+          5,
+          4,
+          3,
+          1
+        ],
+        "rowCount": 9
+      }
+    },
+    {
+      "case": "empty — 값 칸이 비어도 건다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": ""
+          }
+        ],
+        "columnFilterFns": {
+          "name": "empty"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          6
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "notEmpty — 값 칸이 true",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "name": "notEmpty"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 13
+      }
+    },
+    {
+      "case": "isEmpty 숫자 열",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "rate",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "rate": "isEmpty"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          3
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "값이 null 인 보통 필터는 건너뛴다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": null
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "값이 \"\" 인 텍스트 필터는 건너뛴다 — NULL 메모 행도 남는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        },
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": ""
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "contains"
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 14
+      },
+      "note": "건너뛰지 않고 걸면 LIKE '%%' 가 NULL 칸만 떨군다"
+    },
+    {
+      "case": "값이 빈 배열인 목록 필터는 건너뛴다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        },
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": []
+          }
+        ],
+        "columnFilterFns": {
+          "status": "in"
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "빈 칸뿐인 배열도 건너뛴다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        },
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              null,
+              ""
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "betweenInclusive"
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "empty — 값이 null 이어도 건다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        },
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": null
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "empty"
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          10,
+          9,
+          7,
+          2
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "isEmpty — 값이 null 이어도 건다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        },
+        "columnFilters": [
+          {
+            "id": "rate",
+            "value": null
+          }
+        ],
+        "columnFilterFns": {
+          "rate": "isEmpty"
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          3
+        ],
+        "rowCount": 2
+      }
+    }
+  ]
+}

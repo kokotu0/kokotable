@@ -1,0 +1,136 @@
+# API 참조 — `kokotable/table`
+
+`kokotable/table` 참조는 양이 많아 컴포넌트, props와 타입, 훅과 도우미의 세 글로 나눴습니다. 이 글의 `#이름` 앵커로 들어온 링크는 아래 색인에서 해당 글로 이어집니다.
+
+- [kokotable/table — 컴포넌트](api-table-components.md)
+- [kokotable/table — props와 타입](api-table-props.md)
+- [kokotable/table — 훅과 도우미](api-table-helpers.md)
+
+## 이름 색인
+
+| 이름 | 참조 |
+|---|---|
+| <a id="addrowbutton"></a>`AddRowButton` | [참조](api-table-components.md#addrowbutton) |
+| <a id="addrowbuttonprops"></a>`AddRowButtonProps` | [참조](api-table-props.md#addrowbuttonprops) |
+| <a id="appliedfiltersbutton"></a>`AppliedFiltersButton` | [참조](api-table-components.md#appliedfiltersbutton) |
+| <a id="appliedfiltersbuttonprops"></a>`AppliedFiltersButtonProps` | [참조](api-table-props.md#appliedfiltersbuttonprops) |
+| <a id="cardcontent"></a>`CardContent` | [참조](api-table-components.md#cardcontent) |
+| <a id="cardcontentprops"></a>`CardContentProps` | [참조](api-table-props.md#cardcontentprops) |
+| <a id="cellcontext"></a>`CellContext` | [참조](api-table-props.md#cellcontext) |
+| <a id="cellrendererdef"></a>`CellRendererDef` | [참조](api-table-props.md#cellrendererdef) |
+| <a id="columnmenuitemdef"></a>`ColumnMenuItemDef` | [참조](api-table-props.md#columnmenuitemdef) |
+| <a id="columnvisibilitymenu"></a>`ColumnVisibilityMenu` | [참조](api-table-components.md#columnvisibilitymenu) |
+| <a id="columnvisibilitymenuprops"></a>`ColumnVisibilityMenuProps` | [참조](api-table-props.md#columnvisibilitymenuprops) |
+| <a id="datefield"></a>`DateField` | [참조](api-table-components.md#datefield) |
+| <a id="daterangefield"></a>`DateRangeField` | [참조](api-table-components.md#daterangefield) |
+| <a id="deleteconfirmdialog"></a>`DeleteConfirmDialog` | [참조](api-table-components.md#deleteconfirmdialog) |
+| <a id="deleteconfirmdialogprops"></a>`DeleteConfirmDialogProps` | [참조](api-table-props.md#deleteconfirmdialogprops) |
+| <a id="detailpanelrowcontext"></a>`DetailPanelRowContext` | [참조](api-table-props.md#detailpanelrowcontext) |
+| <a id="editformdialog"></a>`EditFormDialog` | [참조](api-table-components.md#editformdialog) |
+| <a id="editformdialogprops"></a>`EditFormDialogProps` | [참조](api-table-props.md#editformdialogprops) |
+| <a id="emptystateprops"></a>`EmptyStateProps` | [참조](api-table-props.md#emptystateprops) |
+| <a id="exportbuttons"></a>`ExportButtons` | [참조](api-table-components.md#exportbuttons) |
+| <a id="exportbuttonsprops"></a>`ExportButtonsProps` | [참조](api-table-props.md#exportbuttonsprops) |
+| <a id="filterarea"></a>`FilterArea` | [참조](api-table-components.md#filterarea) |
+| <a id="filterareaprops"></a>`FilterAreaProps` | [참조](api-table-props.md#filterareaprops) |
+| <a id="filterinput"></a>`FilterInput` | [참조](api-table-components.md#filterinput) |
+| <a id="filtermodalbutton"></a>`FilterModalButton` | [참조](api-table-components.md#filtermodalbutton) |
+| <a id="filtermodalbuttonprops"></a>`FilterModalButtonProps` | [참조](api-table-props.md#filtermodalbuttonprops) |
+| <a id="filterstatuscontent"></a>`FilterStatusContent` | [참조](api-table-components.md#filterstatuscontent) |
+| <a id="filterstatuscontentprops"></a>`FilterStatusContentProps` | [참조](api-table-props.md#filterstatuscontentprops) |
+| <a id="formulacolumnsection"></a>`FormulaColumnSection` | [참조](api-table-components.md#formulacolumnsection) |
+| <a id="formulacolumnsectionprops"></a>`FormulaColumnSectionProps` | [참조](api-table-props.md#formulacolumnsectionprops) |
+| <a id="getrows"></a>`GetRows` | [참조](api-table-props.md#getrows) |
+| <a id="getrowsresult"></a>`GetRowsResult` | [참조](api-table-props.md#getrowsresult) |
+| <a id="grouprow"></a>`GroupRow` | [참조](api-table-props.md#grouprow) |
+| <a id="grouprowrendercontext"></a>`GroupRowRenderContext` | [참조](api-table-props.md#grouprowrendercontext) |
+| <a id="groupingbar"></a>`GroupingBar` | [참조](api-table-components.md#groupingbar) |
+| <a id="groupingbarprops"></a>`GroupingBarProps` | [참조](api-table-props.md#groupingbarprops) |
+| <a id="groupingsettingsbutton"></a>`GroupingSettingsButton` | [참조](api-table-components.md#groupingsettingsbutton) |
+| <a id="groupingsettingsbuttonprops"></a>`GroupingSettingsButtonProps` | [참조](api-table-props.md#groupingsettingsbuttonprops) |
+| <a id="headerdef"></a>`HeaderDef` | [참조](api-table-props.md#headerdef) |
+| <a id="htmltable"></a>`HtmlTable` | [참조](api-table-components.md#htmltable) |
+| <a id="htmltableprops"></a>`HtmlTableProps` | [참조](api-table-props.md#htmltableprops) |
+| <a id="kokoclassnames"></a>`KokoClassNames` | [참조](api-table-props.md#kokoclassnames) |
+| <a id="kokocolumn"></a>`KokoColumn` | [참조](api-table-props.md#kokocolumn) |
+| <a id="kokocolumnjson"></a>`KokoColumnJson` | [참조](api-table-props.md#kokocolumnjson) |
+| <a id="kokoprovider"></a>`KokoProvider` | [참조](api-table-components.md#kokoprovider) |
+| <a id="kokoproviderdefaults"></a>`KokoProviderDefaults` | [참조](api-table-props.md#kokoproviderdefaults) |
+| <a id="kokoproviderprops"></a>`KokoProviderProps` | [참조](api-table-props.md#kokoproviderprops) |
+| <a id="kokoregionprops"></a>`KokoRegionProps` | [참조](api-table-props.md#kokoregionprops) |
+| <a id="kokoregionpropsmap"></a>`KokoRegionPropsMap` | [참조](api-table-props.md#kokoregionpropsmap) |
+| <a id="kokotable"></a>`KokoTable` | [참조](api-table-components.md#kokotable) |
+| <a id="kokotablecomponents"></a>`KokoTableComponents` | [참조](api-table-props.md#kokotablecomponents) |
+| <a id="kokotableinstance"></a>`KokoTableInstance` | [참조](api-table-props.md#kokotableinstance) |
+| <a id="kokotablejsonoptions"></a>`KokoTableJsonOptions` | [참조](api-table-props.md#kokotablejsonoptions) |
+| <a id="kokotablelabelsinput"></a>`KokoTableLabelsInput` | [참조](api-table-props.md#kokotablelabelsinput) |
+| <a id="kokotableoptions"></a>`KokoTableOptions` | [참조](api-table-props.md#kokotableoptions) |
+| <a id="kokotableprops"></a>`KokoTableProps` | [참조](api-table-props.md#kokotableprops) |
+| <a id="kokotableslotprops"></a>`KokoTableSlotProps` | [참조](api-table-props.md#kokotableslotprops) |
+| <a id="loadingfallbackprops"></a>`LoadingFallbackProps` | [참조](api-table-props.md#loadingfallbackprops) |
+| <a id="multiselectfilterinput"></a>`MultiSelectFilterInput` | [참조](api-table-components.md#multiselectfilterinput) |
+| <a id="operatormenu"></a>`OperatorMenu` | [참조](api-table-components.md#operatormenu) |
+| <a id="operatormenuprops"></a>`OperatorMenuProps` | [참조](api-table-props.md#operatormenuprops) |
+| <a id="pagination"></a>`Pagination` | [참조](api-table-components.md#pagination) |
+| <a id="paginationprops"></a>`PaginationProps` | [참조](api-table-props.md#paginationprops) |
+| <a id="pivotcellclick"></a>`PivotCellClick` | [참조](api-table-props.md#pivotcellclick) |
+| <a id="pivotchart"></a>`PivotChart` | [참조](api-table-components.md#pivotchart) |
+| <a id="pivotchartprops"></a>`PivotChartProps` | [참조](api-table-props.md#pivotchartprops) |
+| <a id="pivotconfigpanel"></a>`PivotConfigPanel` | [참조](api-table-components.md#pivotconfigpanel) |
+| <a id="pivotconfigpanelprops"></a>`PivotConfigPanelProps` | [참조](api-table-props.md#pivotconfigpanelprops) |
+| <a id="pivotcriteria"></a>`PivotCriteria` | [참조](api-table-components.md#pivotcriteria) |
+| <a id="pivotcriteriaprops"></a>`PivotCriteriaProps` | [참조](api-table-props.md#pivotcriteriaprops) |
+| <a id="pivotdocument"></a>`PivotDocument` | [참조](api-table-props.md#pivotdocument) |
+| <a id="pivotfield"></a>`PivotField` | [참조](api-table-props.md#pivotfield) |
+| <a id="pivotheadercontext"></a>`PivotHeaderContext` | [참조](api-table-props.md#pivotheadercontext) |
+| <a id="pivotoutputoptions"></a>`PivotOutputOptions` | [참조](api-table-props.md#pivotoutputoptions) |
+| <a id="pivotseriescolor"></a>`PivotSeriesColor` | [참조](api-table-props.md#pivotseriescolor) |
+| <a id="pivotserverfn"></a>`PivotServerFn` | [참조](api-table-props.md#pivotserverfn) |
+| <a id="pivotspec"></a>`PivotSpec` | [참조](api-table-props.md#pivotspec) |
+| <a id="pivottable"></a>`PivotTable` | [참조](api-table-components.md#pivottable) |
+| <a id="pivottablebodyprops"></a>`PivotTableBodyProps` | [참조](api-table-props.md#pivottablebodyprops) |
+| <a id="pivottableprops"></a>`PivotTableProps` | [참조](api-table-props.md#pivottableprops) |
+| <a id="pivotview"></a>`PivotView` | [참조](api-table-components.md#pivotview) |
+| <a id="pivotviewmode"></a>`PivotViewMode` | [참조](api-table-props.md#pivotviewmode) |
+| <a id="pivotviewprops"></a>`PivotViewProps` | [참조](api-table-props.md#pivotviewprops) |
+| <a id="presetbar"></a>`PresetBar` | [참조](api-table-components.md#presetbar) |
+| <a id="presetbarprops"></a>`PresetBarProps` | [참조](api-table-props.md#presetbarprops) |
+| <a id="rendererstyles"></a>`RendererStyles` | [참조](api-table-props.md#rendererstyles) |
+| <a id="roweditactions"></a>`RowEditActions` | [참조](api-table-components.md#roweditactions) |
+| <a id="rowmenuitemdef"></a>`RowMenuItemDef` | [참조](api-table-props.md#rowmenuitemdef) |
+| <a id="searchbar"></a>`SearchBar` | [참조](api-table-components.md#searchbar) |
+| <a id="searchbarprops"></a>`SearchBarProps` | [참조](api-table-props.md#searchbarprops) |
+| <a id="searchfield"></a>`SearchField` | [참조](api-table-components.md#searchfield) |
+| <a id="searchfieldprops"></a>`SearchFieldProps` | [참조](api-table-props.md#searchfieldprops) |
+| <a id="selectionbar"></a>`SelectionBar` | [참조](api-table-components.md#selectionbar) |
+| <a id="selectionbarprops"></a>`SelectionBarProps` | [참조](api-table-props.md#selectionbarprops) |
+| <a id="sharemenu"></a>`ShareMenu` | [참조](api-table-components.md#sharemenu) |
+| <a id="sharemenuprops"></a>`ShareMenuProps` | [참조](api-table-props.md#sharemenuprops) |
+| <a id="sidefilterlayout"></a>`SideFilterLayout` | [참조](api-table-components.md#sidefilterlayout) |
+| <a id="sidefilterlayoutprops"></a>`SideFilterLayoutProps` | [참조](api-table-props.md#sidefilterlayoutprops) |
+| <a id="sortcontrol"></a>`SortControl` | [참조](api-table-components.md#sortcontrol) |
+| <a id="sortcontrolprops"></a>`SortControlProps` | [참조](api-table-props.md#sortcontrolprops) |
+| <a id="tablecontent"></a>`TableContent` | [참조](api-table-components.md#tablecontent) |
+| <a id="tablecontentprops"></a>`TableContentProps` | [참조](api-table-props.md#tablecontentprops) |
+| <a id="tablerequest"></a>`TableRequest` | [참조](api-table-props.md#tablerequest) |
+| <a id="tableresponse"></a>`TableResponse` | [참조](api-table-props.md#tableresponse) |
+| <a id="tableroot"></a>`TableRoot` | [참조](api-table-components.md#tableroot) |
+| <a id="tablerootprops"></a>`TableRootProps` | [참조](api-table-props.md#tablerootprops) |
+| <a id="tablesource"></a>`TableSource` | [참조](api-table-props.md#tablesource) |
+| <a id="topfilterlayout"></a>`TopFilterLayout` | [참조](api-table-components.md#topfilterlayout) |
+| <a id="topfilterlayoutprops"></a>`TopFilterLayoutProps` | [참조](api-table-props.md#topfilterlayoutprops) |
+| <a id="cascade"></a>`cascade` | [참조](api-table-helpers.md#cascade) |
+| <a id="conditions"></a>`conditions` | [참조](api-table-helpers.md#conditions) |
+| <a id="copytoclipboard"></a>`copyToClipboard` | [참조](api-table-helpers.md#copytoclipboard) |
+| <a id="definecellrenderer"></a>`defineCellRenderer` | [참조](api-table-helpers.md#definecellrenderer) |
+| <a id="definecolumns"></a>`defineColumns` | [참조](api-table-helpers.md#definecolumns) |
+| <a id="defineheader"></a>`defineHeader` | [참조](api-table-helpers.md#defineheader) |
+| <a id="extractrowvalues"></a>`extractRowValues` | [참조](api-table-helpers.md#extractrowvalues) |
+| <a id="invalidatetables"></a>`invalidateTables` | [참조](api-table-helpers.md#invalidatetables) |
+| <a id="load"></a>`load` | [참조](api-table-helpers.md#load) |
+| <a id="planchart"></a>`planChart` | [참조](api-table-helpers.md#planchart) |
+| <a id="transposepivot"></a>`transposePivot` | [참조](api-table-helpers.md#transposepivot) |
+| <a id="useisnarrow"></a>`useIsNarrow` | [참조](api-table-helpers.md#useisnarrow) |
+| <a id="usekokotable"></a>`useKokoTable` | [참조](api-table-helpers.md#usekokotable) |
+| <a id="usepivot"></a>`usePivot` | [참조](api-table-helpers.md#usepivot) |
+| <a id="usetableroot"></a>`useTableRoot` | [참조](api-table-helpers.md#usetableroot) |

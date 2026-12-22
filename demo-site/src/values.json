@@ -1,0 +1,8 @@
+{
+  "renderer": "mui",
+  "table": {
+    "density": null,
+    "spacing": null,
+    "striped": null
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "soft delete — 선언한 deleted 열이 참인 행은 목록 · 총 건수 · 그룹 · 집계에서 기본으로 빠진다. 클라이언트는 서버가 준 살아 있는 행만 받으므로 서버 전용.",
+  "cases": [
+    {
+      "case": "지운 주문은 기본으로 빠진다",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "삭제된"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "지운 주문은 총 건수에도 없다",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 1
+        }
+      },
+      "expect": {
+        "ids": [
+          1
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "지운 품목은 빠지고, 부모가 지워진 품목은 남는다",
+      "table": "order_items",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "sku",
+            "value": "A"
+          }
+        ],
+        "columnFilterFns": {
+          "sku": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          10,
+          7,
+          3,
+          1
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "지운 행은 그룹 건수 · 집계에 없다",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "amount": [
+            "max"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대기",
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "max": 3000
+              }
+            }
+          },
+          {
+            "value": "완료",
+            "count": 6,
+            "aggregates": {
+              "amount": {
+                "max": 12000
+              }
+            }
+          },
+          {
+            "value": "진행",
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "max": 9000
+              }
+            }
+          },
+          {
+            "value": "취소",
+            "count": 2,
+            "aggregates": {
+              "amount": {
+                "max": 500
+              }
+            }
+          }
+        ],
+        "rowCount": 4
+      }
+    }
+  ]
+}

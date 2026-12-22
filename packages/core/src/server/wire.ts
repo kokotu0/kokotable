@@ -1,0 +1,92 @@
+import type { TableRequest, TableResponse } from "../contract";
+import type { GetRowsResult, GroupRow } from "../options/types";
+import { defaultPagination } from "../defaults";
+import { aggregations as defaultAggregations, isServerAggregation, type AggregationDef } from "../grouping/aggregate";
+import type { Registry } from "../registry";
+
+/** `toWireRequest` 의 옵션 — 서버로 보낼 본문을 만들 때 서버 집계를 가려낼 레지스트리. */
+export interface WireRequestOptions {
+  /**
+   * 집계 레지스트리 — Provider 로 등록한 서버 집계(`server: true`)도 알아보게 넘긴다.
+   * 미지정 시 전역 `aggregations`.
+   */
+  aggregations?: Registry<AggregationDef>;
+  /** 요청에 쪽이 없을 때의 쪽 크기 — 앱 기본값(`<KokoProvider defaults={{ pageSize }}>`)을 풀어 넘긴다. 기본 내장값 */
+  pageSize?: number;
+}
+
+/**
+ * 서버가 계산하지 않는 집계 함수(중간값·표준편차·점유율·최빈값 등)를 뺀 명세.
+ * 서버는 모르는 함수를 경고만 남기고 건너뛰므로, 요청을 서버가 실제로 받는 것과 같게 둔다.
+ * 빠진 것이 없으면 같은 객체를 돌려준다.
+ */
+function serverAggregation(
+  aggregation: TableRequest["aggregation"], registry: Registry<AggregationDef>,
+): TableRequest["aggregation"] {
+  if (!aggregation) return aggregation;
+  let changed = false;
+  const result: Record<string, string[]> = {};
+  for (const [column, functions] of Object.entries(aggregation)) {
+    const kept = (functions ?? []).filter((fn) => isServerAggregation(fn, registry));
+    if (kept.length !== (functions ?? []).length) changed = true;
+    if (kept.length > 0) result[column] = kept;
+  }
+  if (!changed) return aggregation;
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+/**
+ * 서버에 실제로 보내는 본문 — 백엔드 `servers/python/src/request.py` 의 `TableRequest` 모양으로 맞춘다.
+ *
+ * 다음 규칙으로 요청을 만든다:
+ * - `grouping` 이 있으면 최상위에 `groupExpansion: { path: [], offset: pageIndex*pageSize, limit: pageSize }`
+ *   를 싣는다 (`pageSize` = 페이지당 최상위 그룹 수). 서버는 이 값으로 최상위 그룹 노드
+ *   (`groups.nodes`)를 돌려준다. 하위 확장(`useServerGrouping`)은 이미 `groupExpansion` 을
+ *   들고 오므로 그대로 둔다.
+ * - `aggregation` 에서 서버가 계산하지 않는 함수를 뺀다(묶지 않은 요청도 같다).
+ *
+ * 바꿀 것이 없으면 요청 객체를 **그대로**(참조 동일) 돌려준다 — 요청 키를 매 렌더 다시 만들지 않게 하려는 것이다.
+ */
+export function toWireRequest(request: TableRequest, options: WireRequestOptions = {}): TableRequest {
+  const aggregation = serverAggregation(request.aggregation, options.aggregations ?? defaultAggregations);
+  let wire = request;
+  if (aggregation !== request.aggregation) {
+    wire = { ...request };
+    if (aggregation) wire.aggregation = aggregation;
+    else delete wire.aggregation;
+  }
+
+  const grouping = wire.grouping ?? [];
+  if (grouping.length === 0) return wire;
+  if (wire.groupExpansion) return wire;
+
+  const fallback = defaultPagination();
+  const { pageIndex, pageSize } = wire.pagination ?? { ...fallback, pageSize: options.pageSize ?? fallback.pageSize };
+  return {
+    ...wire,
+    groupExpansion: { path: [], offset: pageIndex * pageSize, limit: pageSize },
+  };
+}
+
+/**
+ * `getRows` 결과의 짧은 꼴을 계약 응답 꼴로 — 아래층(행 · 묶음 펼치기 · 내보내기)은 계약 꼴만 읽는다.
+ * - `{ rows, total? }` → `{ data, meta: { total_count } }` (`total` 이 없으면 받은 수)
+ * - `{ groups, total? }` → `{ data: [], meta: { total_count }, groups: { nodes } }`
+ * - 그 밖(`data` 배열)은 계약 응답 그대로
+ */
+export function toTableResponse<T>(result: GetRowsResult<T>): TableResponse<T> {
+  if ("rows" in result) return { data: result.rows, meta: { total_count: result.total ?? result.rows.length } };
+  if ("groups" in result && Array.isArray(result.groups)) {
+    const { groups, total } = result as { groups: GroupRow[]; total?: number };
+    return {
+      data: [],
+      meta: { total_count: total ?? groups.length },
+      groups: {
+        nodes: groups.map((group) => ({
+          group_key: group.key, group_value: group.value, count: group.count, aggregates: group.aggregates ?? {},
+        })),
+      },
+    };
+  }
+  return result as TableResponse<T>;
+}

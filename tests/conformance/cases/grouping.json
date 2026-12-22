@@ -1,0 +1,1667 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "서버 그룹 — groupExpansion 의 path 깊이에 따라 다음 단계 그룹 노드(값 오름차순, NULL 은 뒤, 그룹 열이 내림차순이면 내림) 또는 말단 행. offset · limit 으로 쪽, rowCount 는 그 단계의 그룹 수(말단이면 행 수).",
+  "cases": [
+    {
+      "case": "맨 위 그룹 — 값 오름차순, 총 건수는 그룹 수",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대기",
+            "count": 3,
+            "aggregates": {}
+          },
+          {
+            "value": "완료",
+            "count": 6,
+            "aggregates": {}
+          },
+          {
+            "value": "진행",
+            "count": 3,
+            "aggregates": {}
+          },
+          {
+            "value": "취소",
+            "count": 2,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "NULL 그룹은 맨 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "region"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대구",
+            "count": 2,
+            "aggregates": {}
+          },
+          {
+            "value": "부산",
+            "count": 4,
+            "aggregates": {}
+          },
+          {
+            "value": "서울",
+            "count": 6,
+            "aggregates": {}
+          },
+          {
+            "value": null,
+            "count": 2,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "그룹 열이 내림차순이면 그룹도 내림차순 — NULL 은 여전히 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "region"
+        ],
+        "sorting": [
+          {
+            "id": "region",
+            "desc": true
+          }
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "서울",
+            "count": 6,
+            "aggregates": {}
+          },
+          {
+            "value": "부산",
+            "count": 4,
+            "aggregates": {}
+          },
+          {
+            "value": "대구",
+            "count": 2,
+            "aggregates": {}
+          },
+          {
+            "value": null,
+            "count": 2,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "맨 위 그룹의 쪽 — offset 1 · limit 2",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 1,
+          "limit": 2
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 2
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "완료",
+            "count": 6,
+            "aggregates": {}
+          },
+          {
+            "value": "진행",
+            "count": 3,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "한 단계 펼침 — 완료 안의 지역",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status",
+          "region"
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "status",
+              "value": "완료"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대구",
+            "count": 2,
+            "aggregates": {}
+          },
+          {
+            "value": "부산",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "서울",
+            "count": 3,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "말단 행 — 완료 · 서울, 금액 내림",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status",
+          "region"
+        ],
+        "sorting": [
+          {
+            "id": "amount",
+            "desc": true
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "status",
+              "value": "완료"
+            },
+            {
+              "key": "region",
+              "value": "서울"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          1,
+          10
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "말단 행의 쪽 — offset 1 · limit 1",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status",
+          "region"
+        ],
+        "sorting": [
+          {
+            "id": "amount",
+            "desc": true
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "status",
+              "value": "완료"
+            },
+            {
+              "key": "region",
+              "value": "서울"
+            }
+          ],
+          "offset": 1,
+          "limit": 1
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "NULL 그룹을 펼친다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status",
+          "region"
+        ],
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "status",
+              "value": "취소"
+            },
+            {
+              "key": "region",
+              "value": null
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          5,
+          11
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "없는 그룹 값을 펼치면 빈 결과",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status",
+          "region"
+        ],
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "status",
+              "value": "없음"
+            },
+            {
+              "key": "region",
+              "value": "서울"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "필터를 지난 행으로 묶는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 1500
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "greaterThanOrEqualTo"
+        },
+        "grouping": [
+          "region"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대구",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "부산",
+            "count": 3,
+            "aggregates": {}
+          },
+          {
+            "value": "서울",
+            "count": 5,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "참 · 거짓으로 묶는다 — NULL 은 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "paid"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": false,
+            "count": 5,
+            "aggregates": {}
+          },
+          {
+            "value": true,
+            "count": 6,
+            "aggregates": {}
+          },
+          {
+            "value": null,
+            "count": 3,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "숫자로 묶는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 1000
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "lessThan"
+        },
+        "grouping": [
+          "amount"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 0,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 500,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 700,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 800,
+            "count": 1,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "N:1 관계 칸으로 묶는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "customer.grade"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "GOLD",
+            "count": 5,
+            "aggregates": {}
+          },
+          {
+            "value": "NORMAL",
+            "count": 6,
+            "aggregates": {}
+          },
+          {
+            "value": "VIP",
+            "count": 3,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "말단 행 — 정렬이 없으면 기본 키 내림차순",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status"
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "status",
+              "value": "완료"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          10,
+          7,
+          4,
+          2,
+          1
+        ],
+        "ordered": true,
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "말단 행 — 정렬의 동점은 기본 키 내림차순",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "region"
+        ],
+        "sorting": [
+          {
+            "id": "amount",
+            "desc": true
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "region",
+              "value": "부산"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          9,
+          13,
+          6,
+          2
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "묶는 단위 — 연월로 묶는다(달을 넘는 시각은 그 달)",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "year_month"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 202512,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 202601,
+            "count": 5,
+            "aggregates": {}
+          },
+          {
+            "value": 202602,
+            "count": 5,
+            "aggregates": {}
+          },
+          {
+            "value": 202603,
+            "count": 3,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "묶는 단위 — 연월 내림차순",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "year_month"
+        },
+        "sorting": [
+          {
+            "id": "created_at",
+            "desc": true
+          }
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 202603,
+            "count": 3,
+            "aggregates": {}
+          },
+          {
+            "value": 202602,
+            "count": 5,
+            "aggregates": {}
+          },
+          {
+            "value": 202601,
+            "count": 5,
+            "aggregates": {}
+          },
+          {
+            "value": 202512,
+            "count": 1,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "묶는 단위 — 연·분기",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "year_quarter"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 20254,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 20261,
+            "count": 13,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "묶는 단위 — 연도",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "year"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 2025,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 2026,
+            "count": 13,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "묶는 단위 — 시각을 날짜로",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "date"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "2025-12-31",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-01-01",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-01-10",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-01-15",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-01-20",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-01-31",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-02-01",
+            "count": 2,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-02-14",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-02-15",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-02-28",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-03-01",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-03-15",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-03-31",
+            "count": 1,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 13
+      }
+    },
+    {
+      "case": "묶는 단위 — 시각을 시(hour)로: 'YYYY-MM-DD HH'",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "hour"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "2025-12-31 23",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-01-01 00",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-01-10 09",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-01-15 14",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-01-20 18",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-01-31 23",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-02-01 00",
+            "count": 2,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-02-14 12",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-02-15 00",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-02-28 23",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-03-01 00",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-03-15 08",
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": "2026-03-31 23",
+            "count": 1,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 13
+      }
+    },
+    {
+      "case": "묶는 단위 — 분(minute) 그룹의 말단 행: 'YYYY-MM-DD HH:MM'",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "minute"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "created_at",
+              "value": "2026-02-01 00:00"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          3,
+          11
+        ],
+        "ordered": true,
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "묶는 단위 — 초(second) 그룹의 말단 행: 'YYYY-MM-DD HH:MM:SS'",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "second"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "created_at",
+              "value": "2026-02-01 00:00:01"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11
+        ],
+        "ordered": true,
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "묶는 단위 — 날짜 열을 연월로, NULL 은 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "due_date"
+        ],
+        "groupingTransforms": {
+          "due_date": "year_month"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 202601,
+            "count": 4,
+            "aggregates": {}
+          },
+          {
+            "value": 202602,
+            "count": 4,
+            "aggregates": {}
+          },
+          {
+            "value": 202603,
+            "count": 2,
+            "aggregates": {}
+          },
+          {
+            "value": 202604,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": null,
+            "count": 3,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "묶는 단위 — 금액 1만 단위, NULL 은 뒤",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "amount"
+        ],
+        "groupingTransforms": {
+          "amount": "range_10k"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 0,
+            "count": 12,
+            "aggregates": {}
+          },
+          {
+            "value": 10000,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": null,
+            "count": 1,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "묶는 단위 — 직접 정한 금액 구간(range:2000)",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "amount"
+        ],
+        "groupingTransforms": {
+          "amount": "range:2000"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 0,
+            "count": 7,
+            "aggregates": {}
+          },
+          {
+            "value": 2000,
+            "count": 3,
+            "aggregates": {}
+          },
+          {
+            "value": 4000,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 8000,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 12000,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": null,
+            "count": 1,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "묶는 단위 — 계산식 가상 열에 구간(range:1000)",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "virtualColumns": {
+          "vc": {
+            "expr": "{amount} - 2000",
+            "type": "number"
+          }
+        },
+        "grouping": [
+          "vc"
+        ],
+        "groupingTransforms": {
+          "vc": "range:1000"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": -2000,
+            "count": 5,
+            "aggregates": {}
+          },
+          {
+            "value": -1000,
+            "count": 3,
+            "aggregates": {}
+          },
+          {
+            "value": 0,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 1000,
+            "count": 2,
+            "aggregates": {}
+          },
+          {
+            "value": 2000,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 7000,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 10000,
+            "count": 1,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 7
+      }
+    },
+    {
+      "case": "묶는 단위 — 한 단계 펼침: 완료 안의 연월",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status",
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "year_month"
+        },
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "status",
+              "value": "완료"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 202601,
+            "count": 3,
+            "aggregates": {}
+          },
+          {
+            "value": 202603,
+            "count": 3,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "묶는 단위 — 변환한 그룹을 펼쳐 다음 단계",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at",
+          "status"
+        ],
+        "groupingTransforms": {
+          "created_at": "year_month"
+        },
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "created_at",
+              "value": 202601
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "완료",
+            "count": 3,
+            "aggregates": {}
+          },
+          {
+            "value": "진행",
+            "count": 2,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "묶는 단위 — 연월 그룹의 말단 행",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "year_month"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "created_at",
+              "value": 202602
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          3,
+          6,
+          8,
+          11,
+          13
+        ],
+        "ordered": true,
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "묶는 단위 — 금액 구간의 말단 행",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "amount"
+        ],
+        "groupingTransforms": {
+          "amount": "range_10k"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "amount",
+              "value": 0
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          5,
+          6,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "ordered": true,
+        "rowCount": 12
+      }
+    },
+    {
+      "case": "묶는 단위 — 빈 구간(NULL)의 말단 행",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "amount"
+        ],
+        "groupingTransforms": {
+          "amount": "range_10k"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "amount",
+              "value": null
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          7
+        ],
+        "ordered": true,
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "묶는 단위 — 날짜 그룹의 말단 행",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "date"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "created_at",
+              "value": "2026-01-15"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14
+        ],
+        "ordered": true,
+        "rowCount": 1
+      }
+    }
+  ]
+}

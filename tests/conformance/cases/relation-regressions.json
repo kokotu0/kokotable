@@ -1,0 +1,104 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "관계 조건(hasAny · hasAll)과 선형 필터 회귀 — 조건 값은 자식 열 타입으로 읽고(못 읽으면 400), contains 는 대소문자 무시, 선형 필터의 관계는 값의 relation · 수량 칸은 수량을 볼 때만.",
+  "cases": [
+    {
+      "case": "관계 조건 equals — 숫자 칸에 숫자 글자",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "qty", "operator": "equals", "value": "2"}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 6, 9, 10], "rowCount": 5}
+    },
+    {
+      "case": "관계 조건 greaterThan — 숫자 칸에 숫자 글자",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "qty", "operator": "greaterThan", "value": "1"}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 14], "rowCount": 11}
+    },
+    {
+      "case": "관계 조건 contains — 숫자 칸은 글자로 본다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "qty", "operator": "contains", "value": "2"}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 6, 9, 10], "rowCount": 5}
+    },
+    {
+      "case": "관계 조건 — 숫자 칸에 숫자가 아닌 글자는 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "qty", "operator": "equals", "value": "abc"}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "숫자 컬럼에 'abc' 를 넣을 수 없다"}}
+    },
+    {
+      "case": "관계 조건 equals — 32비트를 넘는 값은 0건",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "unit_price", "operator": "equals", "value": 3000000000}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "관계 조건 contains — 대소문자를 가리지 않는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "contains", "value": "a"}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 8, 12], "rowCount": 4}
+    },
+    {
+      "case": "관계 조건 notContains — 대소문자를 가리지 않는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "notContains", "value": "a"}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 3, 4, 6, 7, 9, 10, 13, 14], "rowCount": 9}
+    },
+    {
+      "case": "N:1 관계 조건 contains — 대소문자를 가리지 않는다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "customer", "value": {"groups": [{"conditions": [{"column": "name", "operator": "contains", "value": "kim"}]}]}}], "columnFilterFns": {"customer": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [7, 8, 14], "rowCount": 3}
+    },
+    {
+      "case": "선형 — 관계는 값의 relation 에서 읽는다(필터 id 는 관계 이름이 아니어도 된다)",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "_linear", "value": {"relation": "items", "mode": "contains", "terms": [{"target_idx": 500, "quantity": 2, "quantity_op": "gte"}], "match_all": false, "target_fk": "unit_price", "quantity_field": "qty"}}], "columnFilterFns": {"_linear": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 8], "rowCount": 2}
+    },
+    {
+      "case": "선형 — 두 항을 모두 만족",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "contains", "terms": [{"target_idx": 500, "quantity": 2, "quantity_op": "gte"}, {"target_idx": 250, "quantity": 2, "quantity_op": "eq"}], "match_all": true, "target_fk": "unit_price", "quantity_field": "qty"}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1], "rowCount": 1}
+    },
+    {
+      "case": "선형 linearExists — 수량을 보지 않으니 수량 칸이 없어도 된다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "exists", "terms": [{"target_idx": 500}], "match_all": false, "target_fk": "unit_price"}}], "columnFilterFns": {"items": "linearExists"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 8], "rowCount": 2}
+    },
+    {
+      "case": "선형 linearContains — 항에 수량이 없으면 수량 칸을 묻지 않는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "contains", "terms": [{"target_idx": 3000}], "match_all": false, "target_fk": "unit_price"}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [4, 14], "rowCount": 2}
+    },
+    {
+      "case": "선형 — 항이 객체가 아니면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "contains", "terms": [null], "match_all": false, "target_fk": "unit_price", "quantity_field": "qty"}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "선형결합 필터의 대상과 수량은 정수여야 한다"}}
+    },
+    {
+      "case": "선형 — 대상이 정수가 아니면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "contains", "terms": [{"target_idx": "x"}], "match_all": false, "target_fk": "unit_price", "quantity_field": "qty"}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "선형결합 필터의 대상과 수량은 정수여야 한다"}}
+    }
+  ]
+}

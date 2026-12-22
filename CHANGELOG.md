@@ -1,0 +1,351 @@
+# 변경 기록
+
+깨지는 변경과 소비 앱이 손대야 하는 것만 적는다.
+
+## 1.0.0 (아직 내지 않음) — 공개 API 정리
+
+**깨지는 변경이 있다.** 옛 이름을 남기는 감싸개는 없고, 옛 호출을 고쳐 주는 codemod 와 아래 옛 → 새 표를 함께 낸다.
+공개 이름은 진입점마다 `tests/api/*.txt` 에 적혀 있고, 늘거나 바뀌면 시험(`tests/api/api-surface.test.ts`)이 막는다.
+옛 이름이 무엇으로 바뀌었는지는 아래 [표 선언 — 옛 → 새](#표-선언--옛--새). codemod(`scripts/codemod/kokotable-props.mjs`)는 이 저장소를 1.0 태그로 받아 `--dry` 로 먼저 돌린다.
+앱이 `extend` 팩이나 자기 함수(`useAppColumnHelper()` 등)로 만든 열 헬퍼의 `ColumnIs*` 는 고치지 않고 알린다 — 앱 팩의 메서드에는 앱 기본값(코드 경로 · 연산자 · 폭)이 들어 있어 옛 프리셋으로 알고 바꾸면 조용히 잃는다. 12월 중간판(`row: { … }` · `initial.pagination` · `tableOptions`)을 쓰던 앱은 `flatten-options` 바꿈이 1.0 이름으로 편다.
+
+### 표 선언 — 옛 → 새
+
+표는 훅 하나(`useKokoTable`)로 만들고 화면은 `<KokoTable table={table} />` 로 그린다. 필수는 자료 칸(`rows` 나 `getRows` 중 하나)과 `columns` 둘이고,
+사용자가 표에서 하는 일(정렬 · 필터 · 묶기 · 열 메뉴 · 끌기 · 폭 조절 · 보이기 · 적용 조건)은 켜짐이 기본이라 `features` 로 끄기만 한다.
+서버로 가는 요청 · 주소(`tp=`) · 저장된 프리셋 · 표 기억의 모양은 바뀌지 않는다.
+
+| 옛 | 새 |
+|---|---|
+| `defineTable(…)` + `useClientTable` · `useServerTable` · `useTable` | `useKokoTable({ rows, columns, … })`(클라이언트) · `useKokoTable({ getRows, columns, … })`(서버) — `kokotable` · `kokotable/table` 의 같은 훅. `getRows` 는 앱의 도구(fetch · axios · 생성된 SDK)로 보낸다 |
+| `TableScreen bundle={…}` · `VirtualTableScreen` · `TableBundle` | `KokoTable table={table}` · `VirtualKokoTable` · `KokoTableInstance` |
+| `server: { queryFn, queryKey, transformResponse, keepPreviousData, staleTime, retry, refetchInterval, enabled }` | `getRows: (request, { signal }) => …` · `key`(바뀌는 바깥 값은 React `key` 로 표를 새로 띄움) · 함수 안에서 직접 · 늘 켬(조건이 바뀔 때만) · 재시도는 함수 안에서, 다시 받기는 `table.refetch()` |
+| `status: { isLoading, isError, error }` | `rows: undefined`(받는 중), 오류는 `getRows` 가 던짐 — 표 객체 `status` 하나 |
+| `mode: "client"` + `server` | 앱이 전체를 한 번 받아 `rows` 로 넘김(받는 동안 `undefined`) |
+| `search: { mode: "auto" \| "button", debounceMs }` | `apply: "instant" \| "button"`, `debounceMs` 는 Provider 기본값 |
+| `globalFilterFields` | `searchIn`(요청에도 실려 서버가 같은 열을 본다 — 계약 0.101.0) |
+| `initial: { pagination, sorting, columnFilters, globalFilter, grouping }` · `initialOperators` | `initial: { page, pageSize, sort: "-price", filters, search, groupBy, expand }` · `initial.operators` |
+| `grouping: { enabled, initial, initialExpandDepth, batchSize, aggregation }` | 켜짐이 기본(`features: { group: false }` 로 끔) · `initial.groupBy` · `initial.expand` · Provider `defaults.groupBatchSize` · 열의 `agg` |
+| `row: { id, select, detail, actions, numbers }` | `rowId` · `select`(`select.actions(rows, table)`) · `detail` · `rowActions` · `rowNumbers` |
+| `features.filterStatus` · `columnVisibilityMenu` · `globalFilter` · `virtualColumns` · `virtualize` | `features.appliedFilters` · `columnVisibility` · `search` + `KokoTable searchPlacement` · 표 옵션 `formulaColumns` · `VirtualKokoTable` props |
+| `features.density` · `cellAlign` · `groupedColumnMode` · `columnResizeMode` | `KokoTable density` · `groupedColumnMode` props와 Provider `defaults` |
+| `tableOptions` (`enableSorting` · `enableColumnResizing` · `enableGrouping` …) | `tanstack`, 켜고 끄기는 `features: { sort, columnResize, group }` |
+| `fieldErrors` (행 → 열 → `{ message }`) | `cellErrors` (행 → 열 → 문구) |
+| `contentProps.editing` | 표 옵션 `edit`(방식 · 몸짓 · 확정), 칸 편집은 열의 `edit` |
+| `configureTableDefaults({ searchMode, pageSize, getRowId, locale, … })` | `<KokoProvider defaults={{ apply, pageSize, rowId, locale, … }}>` |
+| `KokoTableProvider` | `KokoProvider` |
+| `slots.filter` · `content` · `pagination` · `groupingBar` · `emptyState` · `selectionActions` · `renderContent` | `components.FilterArea` · `TableContent` · `Pagination` · `GroupingBar` · `EmptyState`, 표 옵션 `select.actions`, 자리를 옮기려면 `TableRoot` |
+| `contentProps.renderEmpty` · `renderError` · `LoadingSkeleton` | `components.EmptyState` · `ErrorFallback` · `LoadingFallback` |
+| `GlobalFilterField` · `FilterStatusButton` · `VirtualColumnSection` | `SearchField` · `AppliedFiltersButton` · `FormulaColumnSection` |
+| `bundle.data.rows` · `data.total` · `search.setFilter` · `setSorting` · `setPagination` · `setGrouping` · `params` · `fetchAllRows` | `table.rows` · `total` · `filters.set` · `sort.set` · `page.set` · `group.set` · `state` / `restore` · `fetchAll` |
+| `useServerTableData` · `ServerTableBundle` | `useKokoTable` 하나(안쪽 조립 훅은 `kokotable/engine`) |
+| `createColumnHelper` · `buildColumns` · `h.text({ … })` | `defineColumns([{ type: "text", … }])` |
+| 열 `visibility: { column: "hidden" \| "never" }` · `agg: { aggregations: ["avg"] }` · `filter: { variant: "multiSelect" }` · `filter: { applyOnChange: true }` | `hidden: true \| "always"` · `agg: "avg"` · `filter: "multiSelect"` · `filter: { apply: "instant" }` |
+| relation `innerColumns: [{ key, label, … }]` · `tanstack.initialState.columnPinning` | `fields: [{ key, header, … }]` · 열의 `pin: "left" \| "right"` |
+
+### 자료 칸 — `data` → `rows` · `getRows`, `kokotable/query` 없앰
+
+`useKokoTable` 은 `rows`(배열 또는 받는 중 `undefined`)와 `getRows`(요청을 받아 행을 돌려주는 함수) 중 **하나만** 받는다.
+둘 다 주거나 둘 다 빼면 타입에서 막히고, 실행 중에도 한국어 오류로 멈춘다. 마운트된 뒤 `rows` ↔ `getRows` 를 바꾸면 오류 — 표에 React `key` 를 주어 새로 띄운다.
+서버 자료는 표 안의 요청 관리자(같은 요청 한 번 · 앞 결과 유지 · 5분 신선)가 받고, `@tanstack/react-query` 는 더 이상 peer 가 아니다. 요청 본문(`TableRequest`)은 그대로다.
+
+| 옛 | 새 |
+|---|---|
+| `data: rows`(배열) | `rows: rows` |
+| `data: (request, { signal }) => …`(함수) | `getRows: (request, { signal }) => …` — 응답 본문(`{ data, meta }`) 외에 `{ rows, total? }` · 묶음 단계 `{ groups: [{ key, value, count, aggregates? }], total? }` 도 받는다 |
+| `mode: "client"` + `TableLoader`(`({ signal }) => …`) | 앱이 받아 `rows` 로 넘김(받는 동안 `undefined`) |
+| `deps: [tenantId]` | `<TenantOrders key={tenantId} />` 처럼 React `key`, 또는 표 `key` 에 넣기 |
+| `query: { staleTime, retry, refetchInterval, enabled }` · `TableQueryOptions` | 없앰 — 재시도는 `getRows` 안에서, 다시 받기는 `table.refetch()`, 끄기는 `rows: undefined` |
+| `server: { staleTime, enabled }`(정의) | 없앰 |
+| `table.response` | 없앰 — 행은 `table.rows`, 건수는 `table.total`, 묶음은 `table.group` |
+| `table.status === "idle"` | 없앰 — `loading` · `refreshing` · `error` · `ready` |
+| `TableServerFn` | `GetRows`(결과 타입 `GetRowsResult` · `GroupRow`) |
+| `usePivot(table, spec, { data, deps })`(`kokotable/query`) | `usePivot(table, spec, { getPivot })`(`kokotable` · `kokotable/table`) — 바뀌는 바깥 값은 React `key` |
+| `kokotable/query` 의 `useKokoTable` · `usePivot` | `kokotable` · `kokotable/table` |
+| `kokotable/query` 의 `toWireRequest` · `toServerSpec` · `serverPivotResult` · `serverPivotResultFromLong` · `ServerPivot*` 타입 | `kokotable/engine` |
+| `<KokoTable options={{ data: [...] }} />` · `options={{ data: "/api/orders/query" }}`(JSON) | `options={{ rows: [...] }}` · `options={{ endpoint: "/api/orders/query" }}`, `TableRoot options` 도 같다 |
+| peer `@tanstack/react-query` · 안쪽 `QueryClientProvider`(`EnsureQueryClient`) | 없앰 — 앱이 다른 데 쓰면 그대로 두어도 된다 |
+
+### 프런트 — 손대야 하는 것
+
+- **MUI · Mantine 앱은 Tailwind 없이 `kokotable/styles.css` 하나를 불러온다.** 표 화면 유틸리티를 미리 만든 CSS로, 앱 전체 Preflight 없이
+  표가 그리는 요소(`koko-*` class 안)만 초기화한다. 앱 시작 파일에서 `import "kokotable/styles.css";`(Mantine 은 `@mantine/core/styles.layer.css` 보다 먼저).
+  - `radix-ui` · `cmdk` · `clsx` · `tailwind-merge` 는 선택 peer 에서 `dependencies` 로 옮겨 `kokotable` 과 함께 깔린다. 앱 `package.json` 에서 빼도 된다.
+    기본 HTML 표 · 헤드리스 진입점은 이것들을 불러오지 않아 번들은 그대로다.
+  - `tailwindcss` 는 선택 peer 로 남는다 — shadcn/ui · Tailwind CSS 앱은 지금처럼 `@import "tailwindcss"; @import "kokotable/theme.css";`.
+    MUI · Mantine 앱이 넣던 이 두 줄과 `tailwindcss` 설치는 `kokotable/styles.css` 로 바꿀 수 있다(그대로 두어도 동작한다).
+- **렌더러를 런타임 값으로 고른다(키트별 화면 진입점 없앰).** 화면은 `kokotable/table` 한 벌이고, 키트는 Provider 에 넘기는 렌더러 객체다. 옛 화면 감싸개는 남기지 않는다.
+  - 없앤 진입점: `kokotable/mui` · `kokotable/mui/virtual`, `kokotable/renderers/{mui,shadcn,tailwind,mantine}/virtual`, 줄임 경로 `kokotable/{shadcn,tailwind,mantine}`.
+  - `KokoTable` · `KokoProvider` · `PivotTable` · `FilterInput` 은 `kokotable/table` 에서, `VirtualKokoTable` 은 `kokotable/table/virtual` 에서,
+    `EN_LABELS` 는 `kokotable/renderers/core` 에서 가져온다.
+  - `kokotable/renderers/<키트>` 는 렌더러 하나만 낸다 — `muiRenderer` · `shadcnRenderer` · `tailwindRenderer` · `mantineRenderer`.
+    앱 뿌리에서 `<KokoProvider renderer={muiRenderer}>` 로 넘긴다. 안쪽 `KokoProvider` 에 다른 렌더러를 주면 그 구역은 안쪽 것으로 바뀐다.
+  - `Renderer = { parts?, styles?, pivotStyles?, defaults?, Boundary? }`. `parts` 는 기본 부품 12개 + 자리 부품(`TextInput` · `HeaderCell` · `Row` …)
+    + 교체 가능한 화면 부품(`SingleSelect` · `ToolbarRow` · `EmptyState` · `DateFilterInput` …). `defineRenderer(base, extra)` 가 둘을 합친다.
+    부품 하나만 바꾸기: `defineRenderer(shadcnRenderer, { parts: { Button: MyButton } })`. 렌더러를 직접 만들 때는 키트 폴더 · 빌드 단계 없이
+    `defineRenderer(htmlRenderer, { parts: { …기본 부품 12개 }, styles })` 를 앱에서 만든다.
+  - `htmlRenderer` 는 이제 `Renderer` — 기본 부품 12개를 꾸밈 없는 HTML 요소로 담은 가장 작은 선언 예다. 옛 부품 묶음은 `htmlComponents` 로 이름이 바뀌었다
+    (`htmlRenderer.TextInput` → `htmlComponents.TextInput`). `defineRenderer(htmlRenderer, { TextInput: X })` → `defineRenderer(htmlRenderer, { parts: { TextInput: X } })`.
+    `HtmlTable` 의 `renderer` 도 `Renderer` 를 받는다.
+  - 없앤 타입: `RendererKit` · `RendererLook` · `RendererSharedPart` · `Kit["shared"]`, 키트별 `look`. 키트 겉모양은 렌더러의 `styles` 와 `defaults` 로 옮겼다.
+    새 자리 `title` · `searchHint` · `paginationTotal` · `filterTrigger`(class `koko-title` · `koko-search-hint` · `koko-pagination-total` · `koko-filter-trigger`).
+  - `density` 는 `"compact" | "comfortable" | "spacious"`(`DensityLevel`) 외에 숫자 묶음 `DensityValues`
+    (`{ cellPx, cellPy, size, filterGap, filterPadding, toolbarGap, toolbarRowGap, paginationPy }`)도 받는다.
+  - API 참조 `api-mui*.md` → `api-table*.md`. shadcn 레지스트리(`npx shadcn add`)는 아직 옮기지 않았다(이전 방식 그대로).
+- **`filterProps.gridCols` 의 `sm` ~ `xl` 은 창이 아니라 필터 구역의 너비로 고른다**(경계 640 · 768 · 1024 · 1280px). 옆 패널 · 나눈 화면에서 입력칸이
+  겹치지 않는다. 창 너비로 맞춰 둔 값은 본문이 창보다 좁은 만큼 한 줄의 수가 줄 수 있다.
+- **열 너비를 조절하는 표(기본값)는 셀보다 긴 글을 말줄임표로 자른다.** 옆 셀 위로 겹쳐 그리던 것이다. 마우스를 올리면 전체 글이 나온다.
+- **열 머리의 접근명이 보이는 이름이다.** 머리 칸은 `금액`, 메뉴 단추는 `금액 컬럼 메뉴`, 폭 손잡이는 `금액 너비 조절`. 전에는 필드 이름이 섞여
+  `금액 amount 컬럼 메뉴 100` 으로 읽혔다. 시험이 `amount 컬럼 메뉴` 로 단추를 찾으면 보이는 이름으로 바꾼다. `getByLabelText("금액")` 은 머리 칸도 찾으므로 입력칸은 역할로 찾는다
+  (`getByRole("textbox", { name: "금액" })`).
+- 열의 ⋯ 메뉴에 **오름차순 정렬 추가** · **내림차순 정렬 추가**(`sort.addAsc` · `sort.addDesc`)가 생겼다. 다른 열로 정렬 중일 때 나온다. 문구 `sortAddAsc` · `sortAddDesc`.
+- 여러 열로 정렬한 중에 한 열의 방향만 바꾸면 그 열이 맨 뒤 기준으로 밀리던 것을 고쳤다.
+- `features.multiSort: false` 가 Shift+클릭을 막지 못하던 것을 고쳤다. `sortSource(search, { multi: false })` 로도 끈다.
+- 서버 모드에서 그룹을 50개 넘게 펼치면 맨 위와 하위 요청을 끝없이 되풀이하거나 화면이 멈추던 것을 고쳤다.
+- 고정한 열끼리도 끌기와 메뉴의 "이동"으로 순서가 바뀐다. 전에는 눌러도 화면이 그대로였다. 고정 구역의 끝에서는 "이동"이 꺼진다.
+- 덜 입력한 문자 논리식(`샤워 ∨ `)은 조회하지 않는다 — Enter 는 무시하고, 입력칸을 벗어나면 앞의 조건으로 되돌린다. 전에는 서버가 400 을 냈다.
+- 문구 `filterVariant` · `filterStatusImmediateHint` 를 없앴다(필터 이름 옆 "문자 ·", 적용 조건 창의 안내 한 줄). `prevPage` · `nextPage` 가 생겼다.
+- 이름은 같고 뜻이 다르던 셋의 이름을 갈랐다:
+  - `kokotable` 의 `FilterInput`(타입, `setFilter` 의 입력) → `FilterProps`(열 정의의 `filter` 칸과 같은 타입). `kokotable/mui` 의 `FilterInput`(필터 입력 컴포넌트)은 그대로다.
+  - `kokotable/mui` 의 `headerMetaOf` → `headerDefOf`, `HeaderMeta` → `HeaderDefMeta`(헤더 정의 참조만 돌려준다).
+    툴팁·정렬까지 돌려주는 코어 `headerMetaOf` · `HeaderMeta` 는 이름 그대로 `kokotable/engine` 으로 갔다(아래).
+- **새 진입점 `kokotable/engine`.** `kokotable` 에는 표를 만들고 덮어쓰는 데 쓰는 이름만 남고, 렌더러·프리셋 팩을
+  만드는 사람의 이름이 `kokotable/engine` 으로 옮겼다(진입점마다 지금 이름 수는 docs/api.md 의 표). 이름과 뜻은 그대로이고 import 경로만 바뀐다:
+  - 필터 엔진 함수(`matchText` · `matchColumnFilter` · `parseTextLogic` · `describeFilter` · `encodeFilterValues` …)와 연산자 표
+    (`OPERATORS_BY_VARIANT` · `TEXT_OPERATORS` · `OFFERED_OPERATORS` · `RELATION_CONDITION_OPERATORS` …)
+  - 클라이언트 파이프라인(`runClientQuery` · `applySorting` · `groupRows` · `aggregateRows` · `runClientPivot` · `applyTransform` · `getValue` …)
+  - 소스 어댑터(`contentSource` · `sortSource` · `paginationSource` · `toFilterSource` …)
+  - meta 접근자(`linkOf` · `editOf` · `aggregationOf` · `columnVisibility` · `columnMetaOf` · `deriveOperators` …, `customOf` 만 `kokotable` 에 남음)와
+    프리셋 팩 세터(`setRelationColumns` · `setLinearConfig` · `setLinearEditor` · `setScheduleFields` · `setAggRender`), meta 칸 타입(`LinkMeta` · `EditMeta` …)
+  - 옮긴 이름 전부는 `tests/api/kokotable-engine.txt`. 옛 팩 세터 `setLink` · `setNumberFormat` 과 단계 세터 `setDependentFilter` · `setCascadeLevels` ·
+    `setCustomCascade`(그리고 `customCascadeOf` · `CustomCascadeFilterMeta`)는 1.0 에 없다 — 셀 정의의 `cell.link` · `cell.format`, 열의 `options: cascade(…)` 가 대신한다(아래).
+- **열 정의가 1.0 꼴로 바뀌었다**(docs/column-definition.md "옛 → 새"). `ColumnIs*` 프리셋 → 짧은 이름 `h.text` · `number` · `date` · `boolean` ·
+  `relation` · `linear` · `schedule` · `composite` · `display`(옛 `ColumnIsCustom`). 선택지는 어느 열에나 `options` 칸으로 준다 —
+  `ColumnIsEnum` → `h.text({ options })`, `ColumnIsCascade` · 단계 세터 → `options: cascade({ levels | dependsOn, items })`. ERP 규약 열
+  (`ColumnIsIDX` · `ColumnIsSpecificNumber` · `ColumnIsReference` · 공통코드 · 사용자 · 단계)은 `kokotable/erp` 의 `erp.idx` · `erp.specificNumber` ·
+  `erp.reference` · `erp.commonCode` · `erp.user` · `erp.cascade`. 모든 열이 `key` · `header` 를 받고(IDX 의 "참조번호", 일정의 기본 `key` 는 없음),
+  공통 props 는 같은 이름 빌더 메서드(`header` = `setHeader` …)와 같다. 여러 열을 돌려주던 프리셋(일정 · 합성 · 단계)과 팩의 열은 빌더 하나를 돌려준다.
+  `setProps` 는 `meta` 를 받지 않는다 — 앱 자료는 `custom` 칸 · `setCustom`, 타입은 `ColumnCustom` 보강으로 한 번 선언. `createColumnHelper<T>()` 는
+  인자를 받지 않고, `builder.column` 은 `build()` 로, 옛 타입 이름(`ColumnParams` · `SizingSpec` · `HeaderOptions` …)은 1.0 이름으로.
+- **칸이 보이는 법은 열의 `cell` 묶음 하나다**(docs/cell-definition.md): `format: { decimals, currency, unit }`(숫자 열만) · `chip` · `placeholder` ·
+  `ellipsis` · `link` · `tooltip` · `render`, 고치는 법은 `edit`. 옛 자리는 없어졌다 — 숫자 열 맨 위 `decimals` · `currency` · `endAdornment`(→ `unit`) ·
+  `editable` · `onCommit`, `ColumnIsLink`(→ `cell.link`), `ColumnIsCustom`(→ `h.display`), `setSizing({ ellipsis })`, 팩 세터 `setNumberFormat` · `setLink`.
+- codemod `scripts/codemod/kokotable-props.mjs` 는 npm 패키지에 없다 — 이 저장소를 1.0 태그로 받아 돌린다.
+- `kokotable/legacy` 를 없앴다 — 옛 빌더 변환기(`createLegacyColumnHelper` · `LegacyColumnBuilder`), 옛 URL 포맷 폴백(`legacyUrlFallback` ·
+  `decodeLegacyTableParams` · `normalizeLegacySearchState`), 옛 MRT 모양 변환(`toLegacyColumnDefs` …). 옛 `tp=`·`filter=` 링크를 읽어야 하는 앱은
+  `urlSync.fallback` 에 자기 디코더를 끼운다(docs/guides/presets-url.md 3.4). 공개 이름 목록 `tests/api/*.txt` 는 맨 윗줄에 `# <진입점> 1.0` 을 단다.
+- `kokotable/mui` 가 그리기 도우미를 내보내지 않는다: `pinnedSx` · `groupRowBgColor` · `groupRowHoverColor` · `GROUP_ROW_TINT_STEP` ·
+  `GROUP_ROW_TINT_MAX_DEPTH` · `COLUMN_DRAG_TYPE` · `GROUP_DRAG_COLUMN_TYPE` · `GROUP_DRAG_INDEX_TYPE`. 그룹 행 색은 테마 글자색을 따른다(docs/theming.md).
+- **행의 칸이 표 정의의 `row` 묶음으로 모였다**(docs/row-definition.md). 옛 자리는 없어졌다:
+  `getRowId` → `row.id`, `features.selection` → `row.select`(`selectOnRowClick` → `onRowClick`, `canSelect` → `can`),
+  `features.expand` + `TableScreen slots.detailPanel` → `row.detail: { render, can, expandAll }`(`canExpand` → `can`),
+  `features.rowActions` · `TableScreen slots.rowActions` → `row.actions`(작업 목록 `[{ id, label, onClick }]` 이면 오른쪽 클릭 메뉴에도 붙는다),
+  `features.rowNumbers` → `row.numbers`. 행 콜백(`can` · `render` · 작업의 `onClick` · `show`)은 TanStack `Row` 가 아니라 **행 자료 `T` 와
+  `{ id, index, selected, expanded }`** 를 받는다 — `row.original` 을 `row` 로. 선택은 `row.select.selected` · `onSelectedChange`(행 id 목록)로
+  앱이 쥘 수 있고, 행 id 가 없으면 행 자료의 `id` 칸, 그것도 없으면 순번(선택·펼침을 켠 표는 한 번 경고)이다. 쪽을 넘긴 선택은 id 로 기억해
+  선택 바의 수 · `getSelectedRows()` · 내보내기 `getSelectedData()` 가 모든 쪽의 고른 행을 낸다. codemod `move-row-bundle` 이 `defineTable` 의
+  `getRowId` · `selection` · `rowNumbers` · `rowActions` 를 옮기고, 펼침과 `TableScreen` 의 행 슬롯은 경고만 한다.
+- 칸 오류 `fieldErrors` 의 바깥 키가 쪽 안 순번(`row.index`)에서 **행 id**(`row.id`)로 바뀌었다 — 정렬·쪽 넘김 뒤에도 오류가 그 행에 붙는다
+  (`getCellError(fieldErrors, rowId, columnId)` 도 행 id 를 받는다). 순번으로 모으던 오류는 행 id 로 바꿔 넘긴다. react-hook-form 배열 필드의
+  오류를 그대로 넘기던 화면은 한 줄이다(폼 배열이 표 자료와 같은 차례일 때):
+  `Object.fromEntries(Object.entries(errors.rows ?? {}).map(([i, e]) => [String(rows[Number(i)].id), e]))`(`String(….id)` 자리에 그 표의 행 id 를 만드는 식) — docs/guides/editing.md 6절.
+- 같은 개념은 프런트 이름 한 벌로 — 요청 모양은 그대로다. 피벗 `agg` 는 열 `agg` 와 같은 소문자 id(`"sum"`)가 기본 이름이 되었고
+  대문자(`"SUM"`)도 그대로 받는다(값 키는 여전히 `amount_SUM`). 그래서 `AGG_FUNCS_BY_TYPE`(`kokotable/engine`)가 소문자를 낸다 —
+  대문자와 견주던 코드는 소문자로 견준다. 관계 조건의 크기 비교는 열 필터와 같은 `greaterThanOrEqualTo` · `lessThanOrEqualTo` 가 기본 이름이고
+  (`RELATION_OPERATORS_BY_TYPE` 도 그것을 낸다) 옛 `greaterThanOrEqual` · `lessThanOrEqual` 도 받는다. 식 열 안내서 주소는
+  `guides/formula-columns` 로 바뀌었고 옛 주소는 새 주소로 보낸다.
+
+### 프런트 — 더한 것
+
+- **새 진입점 `kokotable/renderers/core`(화면 계약).** 표의 자리마다 값 · 상태 · 바꾸기 함수를 내는 React 훅(`useHeaderCell` · `useFilterInput` ·
+  `useTextFilter` … · `useTableBody` · `useRow` · `useCell` · `usePagination` · `useGroupingBar` · `useColumnMenu` · `useTableScreen` …)과
+  `KokoHeadlessProvider`, 자리 이름 · class(`KOKO_TABLE_SLOTS` · `KOKO_SLOT_CLASSES` · `slotClass`). MUI · emotion 을 끌고 오지 않는다.
+  MUI 화면의 부품은 이제 이 훅을 읽어 그리기만 한다 — `kokotable/mui` 의 공개 이름 · 모습 · 동작은 그대로이고 손댈 것은 없다.
+  다른 화면 키트로 그리는 법은 docs/guides/headless.md, 이름 전부는 docs/api-renderers-core.md.
+- 훅 · 부품이 든 모듈 첫 줄에 `'use client'` 를 붙였다(빌드 결과에도 남는다). Next.js App Router 의 서버 컴포넌트가 `TableScreen` 같은
+  부품을 감싸개 없이 부른다. 묶음 진입점(`kokotable` · `kokotable/mui` …)에는 붙이지 않아 `buildColumns` · `createColumnHelper` · `defineTable`
+  같은 순수 함수는 서버 컴포넌트에서도 그대로 부른다.
+- 자리 스타일: 표와 둘레의 자리마다 `slotProps.<자리>`(표의 prop·`KokoTableProvider`, 행·열을 받는 함수 꼴도)로 `sx`·`className`·MUI props 를 걸고, 모든 자리에 class `koko-<자리>`, 행·칸에 상태 class `koko-selected`·`koko-editing`·`koko-error`·`koko-pinned` 가 붙는다. 지금 있는 통로는 그대로 동작하고, 같은 자리에 `slotProps` 를 같이 주면 `slotProps` 가 이긴다. 피벗 표는 `PivotTable slotProps`(`headerCell`·`row`·`cell`·`totalRow`)로 받는다 — 자리 이름과 예는 docs/theming.md '자리 스타일'.
+- Provider `defaults.filterInput`(`variant`·`size`)으로 내장 필터 입력의 모양·크기를 앱 전체에서 정한다(기본은 지금처럼 밑줄 모양·small).
+- 밀도(`density`)가 필터 구역·툴바·페이지네이션 여백까지 정한다. compact·comfortable 을 준 화면은 둘레 간격이 좁아지고, 밀도가 없거나 spacious 면 지금 그대로다.
+- 숫자 칸과 내보내기가 `cell.format.currency`(앱 로캘의 통화 표기, `ko-KR` 에 `KRW` 면 `₩1,000`)와 `unit`(숫자 뒤 글자, `1,000개`)을 그린다.
+  소수 자릿수만 준 열의 내보내기는 지금처럼 날값(`1234`)이다(docs/cell-definition.md 1절).
+- `useExportFormatters()`(`kokotable/mui`)가 Provider `labels.ui` 를 싣는다 — `useTableExport(table, adapter, { formatters })` 로 넘기면 참거짓 열의
+  내보내기가 Provider 문구를 따른다(`EN_LABELS` 면 `True`·`False`). 넘기지 않으면 정의의 기본 문구(`참`·`거짓`)다.
+- 공개 이름 목록 `docs/api.md`(API 목록) — `npm run api:surface` 가 진입점마다 이름·종류·JSDoc 첫 문장으로 만들고, `--check` 가 낡은 목록을 막는다.
+
+### 프런트 — 고친 것
+
+- `moduleResolution: "nodenext"`(또는 `node16`)인 앱에서 배포본 타입이 일부 빠지던 결함. 빌드 뒤처리(`scripts/fix-esm-extensions.mjs`)가
+  `.d.ts` 의 상대 `declare module "../../types/filterKind"` 와 `import("..")` 에 `.js` · `/index.js` 를 붙이지 않아, 내장 kind id 보강
+  (`FilterKindRegistry` 의 `"text"` 등)이 사라져 `filter: { kind: "text" }` 가 타입 오류가 나고 `ColumnIsCascade` 등의 props 타입이
+  풀리지 않았다. 이제 둘 다 고쳐 쓴다. `bundler` 해석을 쓰는 앱은 원래 영향이 없었다.
+- 다크 모드에서 흰 띠가 남던 고정 색 일곱 곳(칸 오류 표시, 표 바탕, 고정 열, 행, 표시 전용 열, 필터 상태 창, 기간 달력)을 앱 테마의
+  의미 토큰으로 바꿨다. 고정 열 칸은 행의 바탕을 물려받아, 앱이 선택·hover 행 색을 바꾸면 고정 칸도 같은 색이 된다.
+
+### 백엔드 `koko-table-server` — 고친 것 (다음 서버 태그)
+
+공통 시험 묶음(`tests/conformance/`)을 세우며 찾았다. 요청 모양은 그대로다.
+
+- DATE 열(시각 없는 날짜)에 날짜 필터를 걸면 그 날의 행이 빠지던 결함 — 날짜만 준 값은 DATE 열에서도 그 날 전체다.
+- 숫자 가상 열로 거르면 500 이던 결함.
+- 참 개수 집계 `count_true` 가 참이 하나도 없는 그룹에서 `null` 이던 것 — 이제 `0`(클라이언트 모드와 같다).
+
+### 계약 0.101.0 — 전역 검색 대상 열 (네 백엔드 함께)
+
+- 요청의 소스 부분(표 · 피벗 공통)에 선택 칸 `globalFilterFields?: string[]` 를 더했다. 프론트는 **검색어가 있을 때만** 표 옵션 `searchIn`(없으면 선언한 글자 열)을 싣는다 — 검색어가 없으면 옛 서버 · 새 서버의 답이 같다.
+- 서버는 받은 목록과 자기가 허용한 열(Python `global_filter_columns`, 없으면 경로 경계 안의 글자 열 + N:1 대상 / Node · Rust · Java 표의 `globalSearch`)이 겹치는 열만 찾고, 허용 밖 이름은 오류 없이 버린다. 실제로 본 열을 응답 `meta.globalFilterFields` 로 돌려준다. 목록이 없으면 지금과 같다.
+- **바뀌는 점:** 새 프론트와 새 서버를 함께 쓰면 서버 모드의 검색 범위가 '경계 안 글자 열 + N:1 대상'에서 '화면에 선언한 글자 열'로 좁아진다. N:1 대상(`supplier.name` 등)도 찾으려면 `searchIn` 에 적는다.
+- 옛 서버(목록을 모름)에 붙거나 서버가 이름을 버리면 개발 모드에서 경고가 한 번 뜬다. conformance 케이스 `tests/conformance/cases/global-fields.json`.
+
+### 새로 — 아직 내지 않음
+
+- **shadcn/ui 화면** `packages/renderers/shadcn/` — `kokotable/renderers/core` 훅 위의 shadcn 레지스트리 28항목(표 블록 `koko-table` · 긴 목록 `koko-table-virtual` …).
+  npm 이 아니라 `npx shadcn add <주소>/koko-table.json` 으로 앱에 복사된다. 공개 주소(문서 사이트 `/r/*.json`)는 이 판을 npm 에 낼 때 연다 —
+  그 전에는 `npm run registry:build -- --base …` 로 묶는다(docs/guides/shadcn.md).
+- **Node 백엔드** `koko-table-server-node`(`servers/node/`, Kysely — SQLite · PostgreSQL)와 **Rust 백엔드** `koko-table-server-rs`(`servers/rust/`,
+  SeaQuery + sqlx, axum 도우미). npm · crates.io 에는 아직 내지 않았다(docs/guides/backend-node.md · backend-rust.md).
+- **공통 시험 묶음** `tests/conformance/` — 씨앗 DB(SQLite · PostgreSQL) · 서버 케이스 251건과 HTTP 실행기 `npm run conformance -- <주소>`. 클라이언트 모드 엔진은
+  그중 207건을 검사한다(`knownClientGap` 1건은 서버 답과 다른지 확인). CI 의 `conformance` · `server-node` · `server-rust` 잡이 Python · Node · Rust 를 검사한다(docs/guides/conformance.md). 예전 케이스 파일
+  `packages/core/src/filters/parity.cases.json` · `quantile.cases.json` 은 이 묶음으로 옮겼다.
+
+## 0.100.0 (2026-12-04) — 프런트 `kokotable` · 백엔드 `koko-table-server` 함께
+
+**깨지는 변경이 있다.** 보안 수정(서버 경로 경계·프런트 입력 정규화)과 ERP 규약 프리셋 분리. 계약 버전(`CONTRACT_VERSION`)은
+0.95.0 그대로다 — 요청 모양은 같고, 스키마에는 `pageIndex`·`pageSize`·`offset`·`limit` 의 `minimum: 0` 과 strict 모델의
+`additionalProperties: false`(이미 거부하던 것)만 더해졌다.
+
+### 프런트 — 손대야 하는 것
+
+- **ERP 규약 프리셋이 `kokotable/erp` 로 나갔다.** 코어 `createColumnHelper` 는 조회기(`commonCodeLookup` · `userLookup` ·
+  `activeOnly`)를 받지 않는다. 바꾸는 법은 import 한 줄이다:
+  `createColumnHelper<T>({ commonCodeLookup, userLookup })` → `createErpColumnHelper<T>({ commonCodeLookup, userLookup })`
+  (`import { createErpColumnHelper } from "kokotable/erp"`). 다른 팩과 겹쳐 쓰려면 `createColumnHelper<T>().extend(erpColumnPresets<T>(deps))`.
+  `CommonCodeLookup` · `CommonCodeOption` · `UserLookup` · `commonCodeKind` · `commonCodePathOf` · `setCommonCodePath` 도 `kokotable/erp` 에서.
+  계층 선택지(`setDependentFilter` · `dependentFilterOf` · `DependentFilterMeta`)는 코어에 남는다.
+  `kokotable/legacy` 의 `createLegacyColumnHelper({ commonCodeLookup })` 는 이 팩을 얹어 돌려주므로 **그대로 돈다**.
+- 코어 `ColumnIsCascade` 는 `codePath` 대신 `options` 를 받는다 — 공통코드 경로로 채우는 `ColumnIsCascade({ codePath })` 는 ERP 팩 쪽이다.
+- **공유 링크(`tp=`·옛 `filter=`)·뒤로/앞으로·프리셋 복원 값은 `sanitizeSearchState` 를 거친다.** 정의에 없는 컬럼·허용하지 않는
+  연산자·`__proto__` 키는 버리고, `pageSize` 는 1000(또는 앱 기본 pageSize)으로 줄이며, "전체"(`PAGE_SIZE_ALL`)는 기본으로 막는다.
+  넓히려면 `defineTable({ urlSync: { sanitize: { maxPageSize, allowAll } } })`. 모양이 틀린 링크는 더 이상 화면을 죽이지 않는다.
+  단 **정의가 직접 쓴 `initial`·`initialOperators`**(그리고 프리셋을 고를 때 지금 걸린 상태)는 믿는다 — 선언 안 된 범위 조건·`PAGE_SIZE_ALL` 도
+  새로고침·뒤로/앞으로·프리셋 뒤에 그대로다. 마운트 때 기본 프리셋을 직접 읽는 앱은 `presetToSearchInitial(preset, columns, 정의의 initial)`.
+- **CSV 내보내기**는 `= + - @` 탭·CR 로 시작하는 글자 셀·헤더 앞에 `'` 를 붙인다(수식 주입 방어). 끄려면 `toCsv(data, { escapeFormulas: false })`.
+- **링크 셀**은 `/` 로 시작하는 앱 안 경로(`//`·`/\` 제외)와 `?…`·`#…` 만 링크가 된다. 외부 `http(s)` 는 `ColumnIsLink({ external: true })`.
+  통과하지 못한 주소는 글자만 그리고 `onNavigate` 에도 걸러진 값만 간다.
+- **zustand peer 가 없어졌다** — 사용자 설정 기억은 내장 스토어다. 저장 형식이 같아 이미 남은 기억을 그대로 읽는다.
+  `TableMemoryStore` 는 zustand `StoreApi` 와 같은 모양(`getState · getInitialState · setState · subscribe`)이다.
+
+### 프런트 — 고친 것 · 더한 것
+
+- 컴포넌트 안에서 컬럼을 매 렌더 새로 만들면 `TableScreen` 이 "Maximum update depth exceeded" 로 죽던 결함. `setTableColumns` 가
+  변환 함수(`(base) => columns`)도 받고, `TableScreen` 은 변환을 한 번 등록한다. 컬럼 **정의**만 바뀌어도 행이 다시 그려진다(옛 셀이 남던 결함).
+- `configureTableDefaults({ locale })` — 숫자·날짜 표기 로캘(기본 `ko-KR`, 지금과 같다). `formatLocaleNumber` · `formatLocaleDate`.
+- `EN_LABELS` — 영문 문구 한 벌(`<KokoTableProvider labels={EN_LABELS}>`). 페이지네이션·전역검색 문구가 `labels.ui` 로 들어왔다
+  (`totalCount` · `rowsPerPage` · `pageSizeOption` · `goToPage` · `goToPageInput` · `globalFilterLabel` · `globalFilterPlaceholder` · `searchPending`).
+  고급 위젯(가상 컬럼 다이얼로그·프리셋 바·필터 상태 모달) 일부는 아직 한국어다.
+- `sanitizeSearchState` · `safeLinkHref` · `escapeSpreadsheetFormula` 를 내보낸다.
+- 연산자를 바꾸면 값을 새 연산자 모양으로 옮긴다(`v` ↔ `[v]`, 일정 "그 날 포함 d" ↔ "기간 겹침 [d, d]"), 옮길 수 없으면 지운다.
+  자동 조회에서는 값이 걸린 열의 연산자 변경도 바로 다시 조회한다(예전엔 다음 입력까지 반영되지 않았다).
+
+### 백엔드 `koko-table-server` — 손대야 하는 것
+
+- **클라이언트가 이름 댈 수 있는 경로에 경계가 생겼다(기본 켜짐).** 넘겨준 모델의 일부가 곧 범위다 — `response_model` 의 필드
+  (중첩 모델이면 관계 경로까지), 없으면 루트 컬럼만, `from_selectable` 이면 그 컬럼 전부. 밖의 경로로 필터·정렬(`key` 포함)·그룹·
+  집계·가상 컬럼을 걸면 400. 넓히는 법: `extra_paths=[…]`(더하기) · `allowed_paths=[…]`(바꾸기, `"items.*"`) ·
+  `ALLOW_ALL_PATHS`(옛 동작, 이행 기간용). 3 hop 초과·`_` 로 시작하는 마디는 언제나 거부.
+- `global_filter_columns` 가 경계 밖이면 `TableQuery` 를 만들 때 `ValueError` — 기동 시점에 드러난다.
+- 전역검색 자동 탐색은 경계 안의 컬럼만 본다(FK 대상은 그 N:1 관계가 열려 있을 때만).
+- 1:N 관계를 지나는 경로(필터·정렬·그룹·관계/선형 필터·전역검색)는 soft delete 된 자식을 세지 않는다.
+  끄려면 `relationship_deleted_columns={"items": None}` 또는 `load_deleted=True`.
+- `%`·`_`·`\` 는 LIKE 에서 글자 그대로다(클라이언트와 같은 결과).
+- 입력 오류는 400/422 다 — 가상 컬럼 수식 오류(예전 500, 메시지에 물리 컬럼 목록이 실렸다), GET `filter_json` 형식 오류, 음수 페이지.
+- 요청 상한 `TableLimits`(`max_group_expansion_limit` 기본은 `max_page_size` 를 따름 · `max_in_list` 10000 · `max_text_length` 1000 · `max_path_depth` 3 ·
+  `max_filter_json_bytes` 64KB · `max_page_size` 기본 끔) — 넘으면 400.
+- 스코프 훅: `TableQuery.run(…, where=…)`, `table_query_router(…, scope=<의존성>)` — 목록·건수·그룹·집계 모두에 걸린다.
+- `response_to_json(response)` — REST 라우터와 같은 JSON 봉투(dict)를 만든다. GraphQL `JSON` 스칼라·웹소켓처럼 dict 를 그대로
+  넘기는 전송용. GraphQL 로 붙이는 예제(`server/examples/graphql_app.py`, Strawberry)와 문서 `docs/graphql.md` — 프런트 계약 요청
+  17종이 REST 와 같은 봉투를 받는지 `tests/test_graphql_example.py` 가 본다(dev 의존에 `strawberry-graphql[fastapi]`).
+- `scheduleContains` 의 상한이 반열린 `< D+1` 이 됐다 — 다음 날 00:00 에 시작하는 일정은 그 날에 들지 않는다(클라이언트·`scheduleOverlaps [D, D]` 와 같다).
+- 이행 순서는 `server/README.md` 와 `server/docs/migration-from-erp.md` 의 표.
+
+### CI
+
+- `publish` · `publish-server` · `pages`: 의존성 설치·테스트 job 과 OIDC 배포 job 을 나눴다. npm 은 `11.21.3` 으로 고정.
+- `pages`: 랜딩·문서·라이브 데모(`site/`)와 Storybook 을 GitHub Pages 로 낸다.
+
+## 0.99.4 (2026-11-02)
+
+깨지는 것 없음 — 추가만 (ERP R98).
+
+- **`editing.activate: "always"`** — `cell` 모드에서 편집 가능한 칸을 처음부터 입력으로 그린다. 셀 어디를 눌러도 그 칸
+  입력에 포커스가 가고, Enter/포커스 이탈에 **값이 바뀐 경우만** `onCommit` 이 불린다. Escape 는 원래 값으로 되돌린다.
+  앱 기본(`configureTableDefaults({ editActivate })`)에도 줄 수 있지만 보통은 문서 줄 표에만 표 단위로 준다.
+- 타입 `EditActivate`(`"doubleClick" | "singleClick" | "always"`) 를 `kokotable` 이 내보낸다.
+
+## 0.99.3 (2026-10-07)
+
+깨지는 것 없음 — 추가와 결함 하나.
+
+- **`useTable(definition)`**(`kokotable/query`) — 정의의 모드(`mode`, 없으면 `server` 유무)를 보고 서버·클라이언트 조립을 고른다.
+  반환 `UseTableResult` 는 `mode` 로 갈리고 서버면 `query` 가 있다. 마운트된 동안 모드가 바뀌면 던진다(`key` 로 새로 마운트).
+  클라이언트 조립은 **`useClientTable`**(`kokotable`) 이 새 이름이고, `useTableFromDefinition` 은 그 별칭으로 남는다.
+- **`configureTableDefaults({ getRowId })`** — 정의에 `getRowId` 를 안 적은 모든 표의 행 식별자. 정의 → `tableOptions.getRowId`
+  → 앱 기본 → 행 순번 순이다. 서버 + 선택/확장인데 셋 다 없을 때의 경고는 `defineTable` 이 아니라 **조립할 때** 표마다 한 번 낸다
+  (정의가 모듈 상수라 앱 기본보다 먼저 만들어져 거짓 경고가 났다).
+- **결함: `configureTableDefaults({ pageSize })` 가 아무 데도 안 닿았다** — 선언만 있고 검색 상태는 내장값 30 을 썼다.
+  이제 첫 상태·검색 뒤 페이지·프리셋 복원·서버 그룹 첫 페이지가 이 값을 쓴다(`defaultPagination()` 을 core 가 내보낸다).
+  **30 이 아닌 값을 넣어 둔 앱은 이번에 처음으로 그 값이 적용된다.**
+
+## 0.99.2 (2026-10-04)
+
+깨지는 것 없음 — 추가만 (ERP R90).
+
+- `TableScreen` 이 그룹 줄 행 메뉴 "N단계까지 펼치기 / 하위 펼치기" 를 기본으로 단다 — **그 노드 아래만** 펼친다.
+  클라이언트(`useGrouping`)·서버(`useServerGrouping`) 그룹핑 둘 다. 새 `ExpandState.expandNodeToDepth?(path, depth)`
+  (선택 항목 — 직접 만든 `ExpandState` 는 없어도 된다)와 `isPathWithin(path, scope)` 를 core 가 내보낸다.
+  `TableContent` 를 직접 쓰면 `onExpandGroupToDepth={(depth, node) => group.expand.expandNodeToDepth?.(node.path, depth)}`.
+- 그룹 모드 말단 줄의 묶인 열 셀을 비울 수 있다: `TableContent groupedLeafCells` / Provider `defaults.groupedLeafCells`
+  = `"show"`(기본, 지금 그대로) · `"hide"`(칸은 남기고 값을 그리지 않는다).
+
+## 0.99.1 (2026-10-04)
+
+깨지는 것 없음 — 추가만.
+
+- 그룹 줄 값 옆 건수 `(n)` 을 고를 수 있다 (ERP R89): `TableContent groupCount` / Provider `defaults.groupCount`
+  = `"always"`(기본, 지금 그대로) · `"multiple"`(한 건짜리 묶음의 `(1)` 을 뺀다) · `"never"`.
+  아직 모르는 건수(숫자가 아닌 값)는 `"multiple"` 이어도 지금처럼 그린다. 타입 `GroupCountDisplay` 를 내보낸다.
+
+## 0.99.0 (2026-10-04)
+
+### ⚠️ 깨지는 변경 — 그룹 기준은 열이 직접 켠다 (ERP R88)
+
+열의 그룹 가능 여부 **기본값이 false** 가 됐다. `enableGrouping: true`(`setGroup(true)`)를 선언한 열만
+그룹 기준 후보다. 판정은 `isGroupableColumn(column)`(core, `column.enableGrouping === true`) 하나이고
+세 경로가 모두 이것을 쓴다:
+
+- 열 머리 메뉴 "그룹 기준에 추가"
+- 그룹 바 "+" 목록
+- 머리를 그룹 바로 끌어 놓기 (`HeaderCell draggableGroup`)
+
+**없어진 것** — dataType 추측. 전에는 그룹 바가 숫자·날짜·일시 열을 빼고 나머지(텍스트·enum·boolean…)를
+선언 없이 후보로 올렸고, 메뉴는 `enableGrouping !== false` 면 받아 줘서 두 경로의 답이 달랐다.
+
+**소비 앱이 할 일** — 묶을 열에 `setGroup(true)` 를 단다. 달지 않으면 그 열은 메뉴·+·끌기 어디에서도
+안 나온다. 손으로 쓴 정의라면 `enableGrouping: true`.
+
+```ts
+helper.ColumnIsEnum({ key: "channel", header: "채널", options }).setGroup(true),
+helper.ColumnIsNumber({ key: "item_idx", header: "품목" }).setGroup(true), // 번호도 선언하면 묶인다
+helper.ColumnIsDate({ key: "work_date", header: "작업일" }).setGroup(true), // 날짜도
+```
+
+- `grouping.initial` 이나 앱 코드로 직접 넣은 그룹은 그대로 걸린다 — 후보 판정은 사용자가 고르는 경로에만 쓴다.
+- 헤더 정의의 `rules.canGroup` 은 여전히 그 헤더(메뉴·끌기)에서 선언을 덮어쓴다. 그룹 바 "+" 는 헤더 규칙을 모른다.
+
+### 고침
+
+- 그룹 바 칩 라벨이 후보 목록이 아니라 **전체 열**에서 헤더를 찾는다 — 후보가 아닌 열로 묶여 있어도
+  `1. item_idx` 처럼 id 로 새지 않는다.
+- 그룹 바가 다단 헤더(중첩 `columns`) 안의 열도 후보·라벨로 읽는다.
+- core 가 `isGroupableColumn` · `flattenColumnDefs` · `isColumnGroupDef` 를 내보낸다.

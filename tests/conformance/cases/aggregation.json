@@ -1,0 +1,566 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "그룹 노드 집계 sum · avg · min · max · count · count_distinct · count_true — 그 단계에서 묶은 열과 idx · deleted 는 집계하지 않는다.",
+  "cases": [
+    {
+      "case": "숫자 집계 — sum · avg · min · max · count · count_distinct (NULL 은 세지 않는다)",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "amount": [
+            "sum",
+            "avg",
+            "min",
+            "max",
+            "count",
+            "count_distinct"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대기",
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "sum": 7000,
+                "avg": 2333.3333333333335,
+                "min": 1500,
+                "max": 3000,
+                "count": 3,
+                "count_distinct": 3
+              }
+            }
+          },
+          {
+            "value": "완료",
+            "count": 6,
+            "aggregates": {
+              "amount": {
+                "sum": 19200,
+                "avg": 3840.0,
+                "min": 700,
+                "max": 12000,
+                "count": 5,
+                "count_distinct": 5
+              }
+            }
+          },
+          {
+            "value": "진행",
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "sum": 13500,
+                "avg": 4500.0,
+                "min": 1500,
+                "max": 9000,
+                "count": 3,
+                "count_distinct": 3
+              }
+            }
+          },
+          {
+            "value": "취소",
+            "count": 2,
+            "aggregates": {
+              "amount": {
+                "sum": 500,
+                "avg": 250.0,
+                "min": 0,
+                "max": 500,
+                "count": 2,
+                "count_distinct": 2
+              }
+            }
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "실수 평균 · count_true",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "region"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "rate": [
+            "avg",
+            "sum"
+          ],
+          "paid": [
+            "count_true"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대구",
+            "count": 2,
+            "aggregates": {
+              "rate": {
+                "avg": 0.175,
+                "sum": 0.35
+              },
+              "paid": {
+                "count_true": 0
+              }
+            }
+          },
+          {
+            "value": "부산",
+            "count": 4,
+            "aggregates": {
+              "rate": {
+                "avg": 0.275,
+                "sum": 1.1
+              },
+              "paid": {
+                "count_true": 3
+              }
+            }
+          },
+          {
+            "value": "서울",
+            "count": 6,
+            "aggregates": {
+              "rate": {
+                "avg": 0.17500000000000002,
+                "sum": 0.7000000000000001
+              },
+              "paid": {
+                "count_true": 3
+              }
+            }
+          },
+          {
+            "value": null,
+            "count": 2,
+            "aggregates": {
+              "rate": {
+                "avg": 0.0,
+                "sum": 0.0
+              },
+              "paid": {
+                "count_true": 0
+              }
+            }
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "묶은 열은 그 단계에서 집계하지 않는다 · idx 도 빼다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "status": [
+            "count"
+          ],
+          "idx": [
+            "sum"
+          ],
+          "amount": [
+            "sum"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대기",
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "sum": 7000
+              }
+            }
+          },
+          {
+            "value": "완료",
+            "count": 6,
+            "aggregates": {
+              "amount": {
+                "sum": 19200
+              }
+            }
+          },
+          {
+            "value": "진행",
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "sum": 13500
+              }
+            }
+          },
+          {
+            "value": "취소",
+            "count": 2,
+            "aggregates": {
+              "amount": {
+                "sum": 500
+              }
+            }
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "윗 단계에서 묶은 열은 아래 단계에서 집계한다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status",
+          "region"
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "status",
+              "value": "완료"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "status": [
+            "count_distinct"
+          ],
+          "region": [
+            "count"
+          ],
+          "amount": [
+            "sum"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대구",
+            "count": 2,
+            "aggregates": {
+              "status": {
+                "count_distinct": 1
+              },
+              "amount": {
+                "sum": 4200
+              }
+            }
+          },
+          {
+            "value": "부산",
+            "count": 1,
+            "aggregates": {
+              "status": {
+                "count_distinct": 1
+              },
+              "amount": {
+                "sum": 800
+              }
+            }
+          },
+          {
+            "value": "서울",
+            "count": 3,
+            "aggregates": {
+              "status": {
+                "count_distinct": 1
+              },
+              "amount": {
+                "sum": 14200
+              }
+            }
+          }
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "글자 열 count · count_distinct",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "paid"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "region": [
+            "count",
+            "count_distinct"
+          ],
+          "memo": [
+            "count"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": false,
+            "count": 5,
+            "aggregates": {
+              "region": {
+                "count": 3,
+                "count_distinct": 2
+              },
+              "memo": {
+                "count": 3
+              }
+            }
+          },
+          {
+            "value": true,
+            "count": 6,
+            "aggregates": {
+              "region": {
+                "count": 6,
+                "count_distinct": 2
+              },
+              "memo": {
+                "count": 5
+              }
+            }
+          },
+          {
+            "value": null,
+            "count": 3,
+            "aggregates": {
+              "region": {
+                "count": 3,
+                "count_distinct": 2
+              },
+              "memo": {
+                "count": 3
+              }
+            }
+          }
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "계산 필드 합계 — 품목별",
+      "table": "order_items",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "sku"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "line_total": [
+            "sum",
+            "max"
+          ],
+          "qty": [
+            "sum"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "A",
+            "count": 5,
+            "aggregates": {
+              "line_total": {
+                "sum": 108499,
+                "max": 99999
+              },
+              "qty": {
+                "sum": 13
+              }
+            }
+          },
+          {
+            "value": "B",
+            "count": 4,
+            "aggregates": {
+              "line_total": {
+                "sum": 11700,
+                "max": 9000
+              },
+              "qty": {
+                "sum": 9
+              }
+            }
+          },
+          {
+            "value": "C",
+            "count": 3,
+            "aggregates": {
+              "line_total": {
+                "sum": 16500,
+                "max": 12000
+              },
+              "qty": {
+                "sum": 7
+              }
+            }
+          },
+          {
+            "value": "D",
+            "count": 2,
+            "aggregates": {
+              "line_total": {
+                "sum": 3000,
+                "max": 3000
+              },
+              "qty": {
+                "sum": 6
+              }
+            }
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "필터를 지난 행만 집계한다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "grouping": [
+          "region"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "amount": [
+            "sum",
+            "avg"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "부산",
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "sum": 6000,
+                "avg": 2000.0
+              }
+            }
+          },
+          {
+            "value": "서울",
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "sum": 14200,
+                "avg": 4733.333333333333
+              }
+            }
+          }
+        ],
+        "rowCount": 2
+      }
+    }
+  ]
+}

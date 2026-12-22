@@ -1,0 +1,11 @@
+{
+  "case": "17-definition-fetchAllRows",
+  "request": {
+    "columnFilters": [],
+    "columnFilterFns": {},
+    "pagination": {
+      "pageIndex": 0,
+      "pageSize": 999999
+    }
+  }
+}

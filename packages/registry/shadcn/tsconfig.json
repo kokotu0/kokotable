@@ -1,0 +1,30 @@
+{
+  // 레지스트리 부품 코드(registry-typecheck.sh 가 staged 에 앱 경로로 펼친 것)를 shadcn 앱과 같은 엄격함(Vite 템플릿의 tsconfig.app.json)으로 본다.
+  // shadcn ui 부품은 typecheck/ui 의 '두 판(radix · base)이 같이 받는 props 만' 적은 대역으로 바꿔 끼운다 —
+  // 대역에 없는 props 를 쓰면 한쪽 판에서 깨지므로 여기서 막힌다.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@/components/ui/*": ["./typecheck/ui/*"],
+      "@/lib/utils": ["./typecheck/lib/utils.ts"],
+      "lucide-react": ["./typecheck/lucide-react.d.ts"],
+      "kokotable": ["./.types/index.d.ts"],
+      "kokotable/engine": ["./.types/engine.d.ts"],
+      "kokotable/renderers/core": ["./.types/renderers/core/index.d.ts"]
+    }
+  },
+  "include": ["staged", "typecheck"]
+}

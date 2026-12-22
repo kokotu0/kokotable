@@ -1,0 +1,944 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "kokotable",
+  "homepage": "https://github.com/kokotu0/kokotable",
+  "items": [
+    {
+      "name": "koko-kit",
+      "type": "registry:component",
+      "title": "공통 조각",
+      "description": "표 부품들이 함께 쓰는 자리 class 문맥 · 앱의 shadcn ui 부품 연결 · 교체 문 · 기본 select · 아이콘",
+      "dependencies": [
+        "kokotable",
+        "radix-ui",
+        "@tanstack/react-table"
+      ],
+      "registryDependencies": [
+        "badge",
+        "button",
+        "command",
+        "dialog",
+        "dropdown-menu",
+        "input",
+        "label",
+        "popover",
+        "separator",
+        "skeleton",
+        "table"
+      ],
+      "files": [
+        {
+          "path": "view/kit.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/kit.tsx"
+        },
+        {
+          "path": "view/icons.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/icons.tsx"
+        },
+        {
+          "path": "view/slots.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/slots.tsx"
+        },
+        {
+          "path": "view/ui.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/ui.tsx"
+        },
+        {
+          "path": "view/rootContext.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/root-context.tsx"
+        },
+        {
+          "path": "view/replaceable.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/replaceable.tsx"
+        },
+        {
+          "path": "view/shadcn-renderer.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/shadcn-renderer.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-provider",
+      "type": "registry:component",
+      "title": "KokoProvider",
+      "description": "문구(한국어 · 영어) · 기본값 · 자리 class 를 표 부품에 내리는 Provider",
+      "dependencies": [
+        "kokotable",
+        "@tanstack/react-table"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/provider/KokoProvider.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/koko-provider.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-operator-menu",
+      "type": "registry:component",
+      "title": "연산자 메뉴",
+      "description": "필터 연산자 바꾸기 단추",
+      "dependencies": [
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/filter/inputs/OperatorMenu.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/operator-menu.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-filter-inputs",
+      "type": "registry:component",
+      "title": "필터 입력",
+      "description": "입력 종류마다의 필터 입력 — 텍스트 논리식 · 숫자 범위/목록 · 날짜 한 날/기간/기간 이름 · 선택/다중 선택/참거짓 · 관계 · 선형",
+      "dependencies": [
+        "cmdk",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-operator-menu"
+      ],
+      "files": [
+        {
+          "path": "view/filter/FilterInput.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-input.tsx"
+        },
+        {
+          "path": "view/filter/inputs/TextFilterInput.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-text.tsx"
+        },
+        {
+          "path": "view/filter/inputs/NumberFilterInput.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-number.tsx"
+        },
+        {
+          "path": "view/filter/inputs/DateFilterInput.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-date.tsx"
+        },
+        {
+          "path": "view/filter/inputs/SelectFilterInput.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-select.tsx"
+        },
+        {
+          "path": "view/filter/inputs/TreeFilterInput.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-tree.tsx"
+        },
+        {
+          "path": "view/filter/inputs/RelationFilterInput.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-relation.tsx"
+        },
+        {
+          "path": "view/filter/inputs/LinearFilterInput.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-linear.tsx"
+        },
+        {
+          "path": "view/filter/inputs/RangeCalendar.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/range-calendar.tsx"
+        },
+        {
+          "path": "view/filter/inputs/DateInput.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/date-input.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-compact-filter",
+      "type": "registry:component",
+      "title": "요약 필터",
+      "description": "조건을 요약 한 줄과 팝오버로 접는 필터(점선 칩 모양, tablecn 본뜸)",
+      "dependencies": [
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-filter-inputs"
+      ],
+      "files": [
+        {
+          "path": "view/filter/CompactFilterField.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/compact-filter.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-filter-area",
+      "type": "registry:component",
+      "title": "필터 구역",
+      "description": "필드마다 이름표와 입력을 세로 · 격자로 놓는 필터 구역",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-filter-inputs",
+        "koko-compact-filter"
+      ],
+      "files": [
+        {
+          "path": "view/filter/FilterArea.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-area.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-global-search",
+      "type": "registry:component",
+      "title": "전역 검색 · 검색 막대",
+      "description": "모든 열 검색 칸과 검색 · 초기화 단추 줄",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/toolbar/SearchField.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/global-search.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-filter-status",
+      "type": "registry:component",
+      "title": "적용 조건 · 필터 창",
+      "description": "걸린 조건 배지 단추와 조건 창, 필터를 창으로 여는 단추",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-filter-area"
+      ],
+      "files": [
+        {
+          "path": "view/addons/FilterStatusModal.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-status.tsx"
+        },
+        {
+          "path": "view/addons/FilterModal.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-modal.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-context-menu",
+      "type": "registry:component",
+      "title": "문맥 메뉴",
+      "description": "행 · 그룹 행 오른쪽 클릭 메뉴",
+      "dependencies": [
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/content/menuItems.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/row-context-menu.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-column-menu",
+      "type": "registry:component",
+      "title": "열 메뉴",
+      "description": "열 머리 메뉴(정렬 · 고정 · 숨김 · 그룹 · 집계)와 머리 칸 정의",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-context-menu"
+      ],
+      "files": [
+        {
+          "path": "view/content/ColumnMenu.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/column-menu.tsx"
+        },
+        {
+          "path": "view/headers/defaultHeader.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/header-defs.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-header-cell",
+      "type": "registry:component",
+      "title": "머리 칸",
+      "description": "열 머리 칸 — 정렬 · 폭 조절 · 끌어 옮기기 · 메뉴",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-column-menu"
+      ],
+      "files": [
+        {
+          "path": "view/content/HeaderCell.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/header-cell.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-edit-cell",
+      "type": "registry:component",
+      "title": "칸 편집기",
+      "description": "칸 · 행 편집의 입력과 행 편집 창",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/content/EditCell.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/edit-cell.tsx"
+        },
+        {
+          "path": "view/content/EditFormDialog.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/edit-form-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-table-states",
+      "type": "registry:component",
+      "title": "표 상태",
+      "description": "0건 · 오류 · 불러오는 중",
+      "dependencies": [
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/content/TableErrorFallback.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/table-states.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-display-columns",
+      "type": "registry:component",
+      "title": "표시 전용 열",
+      "description": "행 번호 · 선택 · 펼침 · 작업 열",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-edit-cell"
+      ],
+      "files": [
+        {
+          "path": "view/columns/displayColumns.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/display-columns.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-table-content",
+      "type": "registry:component",
+      "title": "표 본문",
+      "description": "표 본문 — 행 · 그룹 행 · 집계 칩 · 상세 패널 · 편집 · 단계 펼치기",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-header-cell",
+        "koko-edit-cell",
+        "koko-table-states",
+        "koko-context-menu"
+      ],
+      "files": [
+        {
+          "path": "view/content/TableContent.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/table-content.tsx"
+        },
+        {
+          "path": "view/content/cellRenderers.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/cell-renderers.tsx"
+        },
+        {
+          "path": "view/grouping/AggregateChip.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/aggregate-chip.tsx"
+        },
+        {
+          "path": "view/grouping/StepExpandButton.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/step-expand.tsx"
+        },
+        {
+          "path": "view/content/BodyCell.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/body-cell.tsx"
+        },
+        {
+          "path": "view/content/LeafRow.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/leaf-row.tsx"
+        },
+        {
+          "path": "view/grouping/groupRow.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/group-row.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-pivot-table",
+      "type": "registry:component",
+      "title": "피벗 표",
+      "description": "피벗 표 — 접는 행 트리 · 합계 · 헤더의 정렬과 집계 조건",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-column-menu",
+        "koko-table-content"
+      ],
+      "files": [
+        {
+          "path": "view/pivot/PivotTable.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-table.tsx"
+        },
+        {
+          "path": "view/pivot/pivotTableModel.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-table-model.tsx"
+        },
+        {
+          "path": "view/pivot/pivotSort.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-sort.tsx"
+        },
+        {
+          "path": "view/pivot/pivotSelect.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-select.tsx"
+        },
+        {
+          "path": "view/pivot/pivotLevelLabels.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-level-labels.tsx"
+        },
+        {
+          "path": "view/pivot/PivotConditions.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-conditions.tsx"
+        },
+        {
+          "path": "view/pivot/PivotCriteria.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-criteria.tsx"
+        },
+        {
+          "path": "view/pivot/panelParts.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/panel-parts.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-pivot-chart",
+      "type": "registry:component",
+      "title": "피벗 차트",
+      "description": "피벗 결과를 막대 · 선 · 면적 · 색칠한 표로 그린다",
+      "dependencies": [
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-pivot-table"
+      ],
+      "files": [
+        {
+          "path": "view/pivot/PivotChart.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-chart.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-pivot-config",
+      "type": "registry:component",
+      "title": "피벗 설정 패널",
+      "description": "행 · 열 · 값과 정렬 · 집계 조건을 고르는 패널",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-filter-area",
+        "koko-pivot-table"
+      ],
+      "files": [
+        {
+          "path": "view/pivot/PivotConfigPanel.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-config-panel.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-pivot-view",
+      "type": "registry:component",
+      "title": "피벗 결과 화면",
+      "description": "표와 차트를 오가는 결과 화면 — 페이지 · 내보내기 · 원본 행",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-table",
+        "koko-pagination",
+        "koko-pivot-table",
+        "koko-pivot-chart"
+      ],
+      "files": [
+        {
+          "path": "view/pivot/PivotView.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-view.tsx"
+        },
+        {
+          "path": "view/pivot/PivotOutput.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-output.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-virtual-table",
+      "type": "registry:component",
+      "title": "가상 스크롤 본문",
+      "description": "긴 목록 가상 스크롤(행 · 열 · 피벗), @tanstack/react-virtual",
+      "dependencies": [
+        "@tanstack/react-table",
+        "@tanstack/react-virtual",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-table-content",
+        "koko-pivot-table"
+      ],
+      "files": [
+        {
+          "path": "view/virtual/VirtualTableContent.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/virtual-table.tsx"
+        },
+        {
+          "path": "view/virtual/VirtualPivotTable.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/virtual-pivot-table.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-table-layout",
+      "type": "registry:component",
+      "title": "표 레이아웃",
+      "description": "위 · 옆 필터 레이아웃, 툴바, 필터 접기, 옆 패널 폭",
+      "dependencies": [
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/TableLayout.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/table-layout.tsx"
+        },
+        {
+          "path": "view/layout/ResizeHandle.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/resize-handle.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-pagination",
+      "type": "registry:component",
+      "title": "쪽 나눔",
+      "description": "쪽 크기 · 범위 · 번호 · 쪽 이동(tablecn 본뜸)",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-table-layout"
+      ],
+      "files": [
+        {
+          "path": "view/pagination/Pagination.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pagination.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-column-visibility",
+      "type": "registry:component",
+      "title": "열 표시 메뉴",
+      "description": "열 보이기 · 숨기기 · 초기화(tablecn 본뜸)",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/content/ColumnVisibilityMenu.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/column-visibility.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-grouping-bar",
+      "type": "registry:component",
+      "title": "그룹 막대",
+      "description": "그룹 칩 끌어 옮기기 · 집계 칩 · 그룹 설정",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/grouping/GroupingBar.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/grouping-bar.tsx"
+        },
+        {
+          "path": "view/grouping/AggregationChips.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/aggregation-chips.tsx"
+        },
+        {
+          "path": "view/grouping/GroupingSettingsButton.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/grouping-settings.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-selection-bar",
+      "type": "registry:component",
+      "title": "선택 막대",
+      "description": "선택 수 · 전체 선택 · 작업 · 해제",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/content/SelectionBar.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/selection-bar.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-virtual-columns",
+      "type": "registry:component",
+      "title": "식 열",
+      "description": "식 열 만들기 창 · 카드 · 섹션(서버 모드)",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/formulaColumns/FormulaColumnSection.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/virtual-columns.tsx"
+        },
+        {
+          "path": "view/formulaColumns/FormulaColumnDialog.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/virtual-column-dialog.tsx"
+        },
+        {
+          "path": "view/formulaColumns/FormulaColumnCard.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/virtual-column-card.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-export",
+      "type": "registry:component",
+      "title": "내보내기",
+      "description": "CSV · 엑셀 · PDF · 인쇄 단추",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/exporters/ExportButtons.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/export-buttons.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-preset-bar",
+      "type": "registry:component",
+      "title": "프리셋 막대",
+      "description": "저장한 검색 조건 칩 · 저장 · 관리",
+      "dependencies": [
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/addons/PresetBar.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/preset-bar.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-share",
+      "type": "registry:component",
+      "title": "공유",
+      "description": "검색 조건 주소 복사",
+      "dependencies": [
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-kit"
+      ],
+      "files": [
+        {
+          "path": "view/addons/ShareMenu.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/share-menu.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-table",
+      "type": "registry:block",
+      "title": "KokoTable",
+      "description": "shadcn 부품으로 그리는 kokotable 표 전체 — 필터 · 정렬 · 쪽 나눔 · 그룹 · 선택 · 편집 · 메뉴(클라이언트 · 서버 모드)",
+      "dependencies": [
+        "kokotable",
+        "@tanstack/react-table"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-provider",
+        "koko-table-layout",
+        "koko-global-search",
+        "koko-filter-area",
+        "koko-filter-status",
+        "koko-table-content",
+        "koko-display-columns",
+        "koko-pagination",
+        "koko-column-visibility",
+        "koko-grouping-bar",
+        "koko-selection-bar",
+        "koko-virtual-columns"
+      ],
+      "files": [
+        {
+          "path": "view/KokoTable.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/koko-table.tsx"
+        },
+        {
+          "path": "view/TableRoot.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/table-root.tsx"
+        },
+        {
+          "path": "view/contentRegion.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/content-region.tsx"
+        },
+        {
+          "path": "view/menus/rowMenu.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/row-menu.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-table-virtual",
+      "type": "registry:block",
+      "title": "VirtualKokoTable",
+      "description": "긴 목록을 가상 스크롤로 그리는 KokoTable(features.virtualize)",
+      "dependencies": [
+        "@tanstack/react-table",
+        "kokotable"
+      ],
+      "registryDependencies": [
+        "koko-table",
+        "koko-virtual-table"
+      ],
+      "files": [
+        {
+          "path": "view/virtual/VirtualKokoTable.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/koko-table-virtual.tsx"
+        },
+        {
+          "path": "view/virtual.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/virtual.tsx"
+        }
+      ]
+    },
+    {
+      "name": "koko-renderer",
+      "type": "registry:block",
+      "title": "공통 표 화면",
+      "dependencies": [
+        "kokotable",
+        "@tanstack/react-table"
+      ],
+      "registryDependencies": [
+        "koko-kit",
+        "koko-provider",
+        "koko-operator-menu",
+        "koko-filter-inputs",
+        "koko-compact-filter",
+        "koko-filter-area",
+        "koko-global-search",
+        "koko-filter-status",
+        "koko-context-menu",
+        "koko-column-menu",
+        "koko-header-cell",
+        "koko-edit-cell",
+        "koko-table-states",
+        "koko-display-columns",
+        "koko-table-content",
+        "koko-pivot-table",
+        "koko-pivot-chart",
+        "koko-pivot-config",
+        "koko-pivot-view",
+        "koko-table-layout",
+        "koko-pagination",
+        "koko-column-visibility",
+        "koko-grouping-bar",
+        "koko-selection-bar",
+        "koko-virtual-columns",
+        "koko-export",
+        "koko-preset-bar",
+        "koko-share",
+        "koko-table"
+      ],
+      "files": [
+        {
+          "path": "view/index.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/index.tsx"
+        },
+        {
+          "path": "view/config.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/config.tsx"
+        },
+        {
+          "path": "view/registry.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/registry.tsx"
+        },
+        {
+          "path": "view/content/CardContent.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/card-content.tsx"
+        },
+        {
+          "path": "view/content/SortControl.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/sort-control.tsx"
+        }
+      ]
+    }
+  ]
+}

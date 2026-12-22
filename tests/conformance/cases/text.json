@@ -1,0 +1,926 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "텍스트 연산자 전부(contains · notContains · startsWith · endsWith · equals · notEquals · fuzzy), LIKE 와일드카드를 글자로, 열 id 'a|b', 논리식 ∨ ∧ ¬ 과 그 400. 예전 parity.cases.json 의 논리식 케이스(parity_rows)를 함께 담는다.",
+  "cases": [
+    {
+      "case": "contains — 영문 대소문자를 가리지 않는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "gift"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          8,
+          4,
+          1
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "contains — 한글 부분 일치",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          9
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "notContains — NULL 칸은 남지 않는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "주문"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "notContains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          8
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "startsWith",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "startsWith"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          4,
+          2,
+          1
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "endsWith",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "재주문"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "endsWith"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "equals — 글자 그대로(대소문자까지)",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "Gift"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          1
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "equals — 대소문자가 다르면 걸리지 않는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "gift"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "notEquals — NULL 칸은 남지 않고 빈 글자는 남는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "Gift"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "notEquals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          11,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3
+        ],
+        "rowCount": 9
+      }
+    },
+    {
+      "case": "fuzzy — 칸과 검색어 양쪽 공백을 지우고 찾는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김철수"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "fuzzy"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          1
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "fuzzy — 검색어의 공백도 지운다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "GIFT BOX"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "fuzzy"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "contains '%' — 와일드카드가 아니라 글자",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "%"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          3
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "contains '_' — 와일드카드가 아니라 글자",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "_"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          5
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "startsWith 'a_' — '_' 가 아무 한 글자가 아니다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "a_"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "startsWith"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          5
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "열 id 'a|b' — 두 경로 중 하나라도 맞으면 남긴다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name|memo",
+            "value": "gift"
+          }
+        ],
+        "columnFilterFns": {
+          "name|memo": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          8,
+          4,
+          1
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "논리식 또는 — 김치 ∨ Alice",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치 ∨ Alice"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          9,
+          8
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "논리식 그리고 · 부정 — 주문 ∧ ¬김",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "주문 ∧ ¬김"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          7,
+          5,
+          3
+        ],
+        "rowCount": 7
+      }
+    },
+    {
+      "case": "논리식 부정만 — ¬gift 는 NULL 칸을 살리지 않는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "¬gift"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          11,
+          9,
+          7,
+          6,
+          5,
+          3
+        ],
+        "rowCount": 7
+      }
+    },
+    {
+      "case": "논리식은 startsWith 에도 — 김 ∨ 이",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김 ∨ 이"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "startsWith"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          10,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "논리식은 fuzzy 에도 — 김철수 ∨ 정 우",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김철수 ∨ 정 우"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "fuzzy"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          4,
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "논리식 오류 — ∨ 와 ∧ 를 섞었다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "gift ∨ card ∧ box"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "memo: 텍스트 논리식이 올바르지 않습니다 — 논리식에 '∨' 와 '∧' 를 섞을 수 없다 — 한 필터에서 하나만 쓴다"
+        }
+      }
+    },
+    {
+      "case": "논리식 오류 — 항이 21개",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "t0 ∨ t1 ∨ t2 ∨ t3 ∨ t4 ∨ t5 ∨ t6 ∨ t7 ∨ t8 ∨ t9 ∨ t10 ∨ t11 ∨ t12 ∨ t13 ∨ t14 ∨ t15 ∨ t16 ∨ t17 ∨ t18 ∨ t19 ∨ t20"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "memo: 텍스트 논리식이 올바르지 않습니다 — 논리식의 항은 최대 20 개까지 허용한다 (받은 항 수: 21)"
+        }
+      }
+    },
+    {
+      "case": "논리식 오류 — 열 id 'a|b' 에서도 경로를 붙여 알린다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name|memo",
+            "value": "gift ∨ "
+          }
+        ],
+        "columnFilterFns": {
+          "name|memo": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "name: 텍스트 논리식이 올바르지 않습니다 — 논리식에 빈 항이 있다"
+        }
+      }
+    },
+    {
+      "case": "논리식 또는 — 배추 ∨ 김치",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "배추 ∨ 김치"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          3,
+          2,
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "논리식 그리고 · 부정 — 김치 ∧ ¬배추",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치 ∧ ¬배추"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          3
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "부정 항만 — ¬김치 는 NULL 칸을 살리지 않는다",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "¬김치"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          6,
+          4,
+          2
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "문법 위반: ∨ 와 ∧ 를 묶음 없이 섞었다",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "배추 ∨ 김치 ∧ 무"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "name: 텍스트 논리식이 올바르지 않습니다 — 논리식에 '∨' 와 '∧' 를 섞을 수 없다 — 한 필터에서 하나만 쓴다"
+        }
+      }
+    },
+    {
+      "case": "문법 위반: 빈 항 — 끝에 ∨ 만 있다",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "배추 ∨ "
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "name: 텍스트 논리식이 올바르지 않습니다 — 논리식에 빈 항이 있다 — '∨' 를 선두·말단·연속으로 쓸 수 없다"
+        }
+      }
+    },
+    {
+      "case": "문법 위반: 항 중간의 ¬",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "배¬추 ∨ 김치"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "name: 텍스트 논리식이 올바르지 않습니다 — "
+        }
+      }
+    },
+    {
+      "case": "문법 위반: ¬ 뒤에 검색어가 없다",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "¬"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "fuzzy"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "name: 텍스트 논리식이 올바르지 않습니다 — '¬' 뒤에 검색어가 없다"
+        }
+      }
+    },
+    {
+      "case": "문법 위반은 앞 필터가 행을 다 걸러도 오류다 — 서버는 행과 상관없이 400",
+      "table": "parity_rows",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 999
+          },
+          {
+            "id": "name",
+            "value": "배추 ∨ "
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "equals",
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "name: 텍스트 논리식이 올바르지 않습니다 — "
+        }
+      }
+    }
+  ]
+}

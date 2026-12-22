@@ -1,0 +1,369 @@
+'use client';
+import { pivotLevelLabels } from "./pivotLevelLabels";
+import { replaceable } from "../replaceable";
+import { Button } from "../ui";
+// 피벗 표 — 집계 결과를 일반 표의 열과 행으로 바꿔 일반 표 본문(`TableContentBase`)으로 그린다.
+// 접힘 · 글자 · 합계는 kokotable/renderers/core `usePivot`, 열과 칸은 `pivotTableModel`.
+import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { orderPivotColumns, pivotColumnRefs, withPivotColumnOrder, type PivotColumnRef, type PivotSpec } from "kokotable";
+import { valueKeyOf, axisKeyOf, expandPivotSpec } from "kokotable/engine";
+import type { FilterStage, PivotAxisNode, PivotResult, PivotRowNode, PivotState } from "kokotable";
+import {
+  RendererBoundary, RendererProvider, resolvePivotProps, usePivot, useTableDefaults, useTableLabels, type ColumnMenuItemsFn, type KokoPivotDefaults, type MenuPosition, type RendererComponents, type RendererPivotStyles, type PivotFormatContext,
+} from "kokotable/renderers/core";
+import { afterMenu, SingleSelect, useSlotClass, type KokoPivotSlotProps } from "../kit";
+import { AlertCircleIcon, FilterIcon } from "../icons";
+import { TableContentBase, type TableContentInternalProps, type TableContentProps } from "../content/TableContent";
+import { PivotConditions } from "./PivotConditions";
+import { pivotSelectClass } from "./pivotSelect";
+import { pivotSortPatch, pivotSortSource, type PivotSortTarget } from "./pivotSort";
+import { usePivotTableModel } from "./pivotTableModel";
+
+/** 생성된 결과의 값 머리. 합계에서는 열 키와 열 경로가 없다. */
+export interface PivotHeaderContext {
+  result: PivotResult;
+  valueKey: string;
+  leafKey: string | null;
+  column?: PivotColumnRef;
+  label: string;
+}
+
+/** 일반 표 본문과 이름 · 뜻이 같은 설정. 주지 않으면 `KokoProvider defaults` 를 따른다. */
+export type PivotTableBodyProps = Pick<TableContentProps<PivotRowNode>,
+  | "density" | "dense" | "fillHeight" | "stickyHeader" | "cellOverflow" | "resizeHandleVisibility" | "columnResizeSpill" | "dimWhileLoading"
+  | "enableColumnMenu" | "columnMenuItems" | "renderHeader" | "headerCellProps" | "getRowProps" | "rowMenuItems" | "emptyMessage" | "renderEmpty">;
+
+/** 교차 집계 결과, 합계 표시와 그룹 접힘 상태. */
+export interface PivotTableProps extends PivotTableBodyProps, KokoPivotDefaults {
+  /**
+   * `usePivot` 의 결과 그대로 — `<PivotTable pivot={pivot} />`. 표(`<KokoTable table={table} />`)와 같은 꼴이다.
+   * 세는 중 · 오류와 '다시 시도', 단계가 둘 이상인 축의 깊이 고르기와 빵 부스러기("전체 › 서울"), 머리를 눌러 들어가기,
+   * 칸 조건(`onCellClick` 의 `filter`)을 피벗이 맡는다.
+   */
+  pivot?: PivotState;
+  /** 이미 센 교차표 — 배열을 `runClientPivot` 으로 센 것처럼 `usePivot` 없이 그릴 때. `pivot` 을 주면 쓰지 않는다 */
+  result?: PivotResult;
+  /** 칸에 보일 값 열 — 없으면 결과의 첫 값 */
+  valueKey?: string;
+  /** 각 열 아래에 모든 값을 나란히 표시한다. */
+  showAllValues?: boolean;
+  /** 열 머리를 눌러 행을 세운다. 없으면 `defaults.features.sort`. */
+  sortable?: boolean;
+  /**
+   * 결과를 계산한 명세와, 머리에서 바꾼 정렬 · 열 순서 · 조건을 받는 함수.
+   * `pivot` 을 주면 그 안의 명세를 쓰므로 주지 않아도 된다. 둘 다 주면 이것이 이긴다.
+   */
+  spec?: PivotSpec;
+  onSpecChange?: (next: PivotSpec) => void;
+  /** 머리를 끌어 같은 부모 아래의 열을 옮긴다. 없으면 `defaults.features.columnDrag`. */
+  columnDrag?: boolean;
+  /** 머리 가장자리를 끌어 폭을 바꾼다. 없으면 `defaults.features.columnResize`. */
+  resizable?: boolean;
+  /** 값 머리의 메뉴 단추 앞에 앱의 단추를 둔다. */
+  renderHeaderActions?: (context: PivotHeaderContext) => ReactNode;
+  /** 표 머리와 차트의 라벨. 표에서는 원래 축 노드도 넘긴다. */
+  renderLabel?: (item: {
+    kind: "row" | "column" | "tick" | "legend" | "tooltip";
+    key: string;
+    label: string;
+    node?: PivotAxisNode;
+  }) => ReactNode;
+  valueLabels?: Record<string, string>;
+  formatValue?: (value: unknown, ctx: PivotFormatContext) => string;
+  /** 행 합계 열과 열 합계 줄을 함께 켜고 끈다. `showRowTotal` · `showColumnTotal` 이 우선한다. */
+  showTotal?: boolean;
+  /** 칸 나눔 머리 이름. 없으면 피벗의 단계 이름을 쓴다. */
+  rowLabels?: readonly string[];
+  maxHeight?: number | string;
+  collapsed?: ReadonlySet<string>;
+  onCollapsedChange?: (next: ReadonlySet<string>) => void;
+  /** 왼쪽 위 모서리 칸 */
+  corner?: ReactNode;
+  totalLabel?: string;
+  className?: string;
+  /** 이 피벗에서만 바꿀 표, 행, 칸, 열 머리, 접기 단추. */
+  components?: Partial<Pick<RendererComponents, "Table" | "Row" | "Cell" | "HeaderCell" | "Button">>;
+  pivotStyles?: RendererPivotStyles;
+  slotProps?: KokoPivotSlotProps;
+  /**
+   * 칸을 누를 때 — 행(합계 줄이면 `null`) · 열 leaf 키(합계 열이면 `null`) · 값, 그리고 `pivot` 을 줬으면
+   * 그 칸의 원본 행 조건 `filter`(`filterStages`, 표의 지금 조건 뒤에 건다). 주면 칸이 단추가 된다.
+   */
+  onCellClick?: (cell: PivotCellClick) => void;
+  /** 복사할 칸의 키 집합. [행 키, 열 키, 값 키]를 JSON 문자열로 쓰며 합계의 축 키는 null이다. */
+  copySelection?: ReadonlySet<string>;
+}
+
+/** 누른 피벗 칸 */
+export interface PivotCellClick {
+  row: PivotRowNode | null;
+  leafKey: string | null;
+  value: unknown;
+  valueKey?: string;
+  /** 그 칸의 원본 행 조건 — `pivot` 이 없거나 조건으로 못 적는 칸(해 없는 월 등)이면 `null` */
+  filter: FilterStage[] | null;
+}
+
+/** 가상 스크롤 피벗(`VirtualPivotTable`)이 넘기는 본문. */
+export interface PivotTableInternalProps extends PivotTableProps {
+  Body?: ComponentType<TableContentInternalProps<PivotRowNode>>;
+}
+
+/** 열과 행으로 교차 집계한 결과를 펼치거나 접어 본다. */
+export const PivotTable = replaceable("PivotTable", function PivotTable({ slotProps, components, pivot, result, ...props }: PivotTableInternalProps) {
+  const raw = pivot ? pivot.result : result;
+  // 앱이 명세를 직접 다루면 그것을, 아니면 `usePivot` 이 든 명세를 쓴다
+  const change = props.onSpecChange ?? pivot?.setSpec;
+  const latest = props.onSpecChange ? props.spec : pivot?.spec ?? props.spec;
+  // 축이 바뀌어 다시 세는 동안에는 앞 결과의 열을 새 명세로 읽을 수 없다. 정렬 · 조건만 바뀌었으면 그대로 쓴다
+  const axes = latest && JSON.stringify(expandPivotSpec(latest).axes);
+  const readAxes = useRef(axes);
+  const ready = !pivot || pivot.status === "ready";
+  if (ready) readAxes.current = axes;
+  const spec = ready || readAxes.current === axes ? latest : undefined;
+  const orderKey = JSON.stringify(spec?.columnOrder);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => raw && spec?.columnOrder?.length ? orderPivotColumns(raw, spec) : raw, [raw, orderKey, axes]);
+  return (
+    <RendererProvider components={components} pivotStyles={slotProps}>
+      <RendererBoundary>
+        {pivot?.status === "error" && <PivotStatus pivot={pivot} />}
+        {shown
+          ? <PivotContent {...props} spec={spec} onSpecChange={spec && change} result={shown} view={pivot} busy={pivot?.status === "refreshing"} ownSpec={!!props.onSpecChange} />
+          : pivot?.status !== "error" && <PivotStatus pivot={pivot} />}
+      </RendererBoundary>
+    </RendererProvider>
+  );
+});
+
+/** 결과가 없을 때 — 세는 중, 또는 오류와 '다시 시도'(앞 결과가 있으면 그 위에) */
+function PivotStatus({ pivot }: { pivot?: PivotState }) {
+  const ui = useTableLabels().ui;
+  if (pivot?.status === "error") {
+    return (
+      <div role="alert" data-koko-pivot-status="error" className="flex flex-wrap items-center gap-2 py-3 text-sm">
+        <AlertCircleIcon className="text-destructive" />
+        <span>{ui.loadFailed}{pivot.error?.message ? ` — ${pivot.error.message}` : ""}</span>
+        <Button variant="outline" size="sm" onClick={pivot.refetch}>{ui.retry}</Button>
+      </div>
+    );
+  }
+  return <div role="status" data-koko-pivot-status="loading" className="py-6 text-center text-sm text-muted-foreground">{ui.loading}</div>;
+}
+
+interface PivotContentProps extends Omit<PivotTableInternalProps, "pivot" | "result" | "slotProps" | "components"> {
+  result: PivotResult;
+  view?: PivotState;
+  busy?: boolean;
+  /** 앱이 명세를 직접 다루는가 — 아니면 `usePivot` 의 정렬 함수를 쓴다. */
+  ownSpec: boolean;
+}
+
+const crumbClass = "cursor-pointer rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const sameColumn = (a: PivotColumnRef | undefined, b: PivotColumnRef | undefined) =>
+  a && b ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(name => a[name] === b[name]) : !a && !b;
+
+function PivotContent(props: PivotContentProps) {
+  const ui = useTableLabels().ui;
+  const defaults = useTableDefaults();
+  const features = defaults.features;
+  const {
+    result, valueKey, showAllValues, sortable = features?.sort ?? true, spec, onSpecChange, columnDrag = features?.columnDrag ?? true,
+    resizable = features?.columnResize ?? true, renderHeaderActions, valueLabels, renderLabel, formatValue, collapsed, onCollapsedChange,
+    corner, totalLabel, rowLabels, maxHeight, className, pivotStyles, view, busy, onCellClick, copySelection, ownSpec, Body = TableContentBase,
+    layout, subtotalPosition, showRowTotal, showColumnTotal, stickyTotals, defaultCollapsed, cellAlign, heatmap, totalBars, criteria, rowBatchSize,
+    showTotal: _showTotal, columnMenuItems, headerCellProps, getRowProps, renderHeader, ...body
+  } = resolvePivotProps(props, defaults);
+  const pivot = usePivot({
+    result, valueKey, showAllValues, formatValue, collapsed, onCollapsedChange, defaultCollapsed, totalLabel,
+    showRowTotal, showColumnTotal, layout, subtotalPosition,
+  });
+  // 한꺼번에 그리면 주문번호 같은 축 하나로 탭이 멈춘다. 결과가 바뀌면 처음 묶음부터 다시 그린다
+  const [drawn, draw] = useState({ result, count: rowBatchSize });
+  const limit = drawn.result === result ? Math.max(drawn.count, rowBatchSize) : rowBatchSize;
+  const rootClass = useSlotClass("pivot");
+  const root = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    const element = root.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setRoom(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const levelNames = view ? pivotLevelLabels(view.levels.rows, ui.pivotTransformNames) : [];
+  const rowLevelNames = [...rowLabels ?? (view ? levelNames.slice(view.path.rows.length, Math.max(view.depth.rows, view.path.rows.length + 1)) : [])];
+  const rowDepth = !!view && view.levels.rows.length > 1;
+  const depthSelect = (axis: "rows" | "columns") => {
+    if (!view) return null;
+    const names = pivotLevelLabels(view.levels[axis], ui.pivotTransformNames);
+    return (
+      <SingleSelect
+        label={axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth}
+        className={axis === "rows" ? pivotSelectClass : undefined}
+        value={String(view.depth[axis])}
+        onValueChange={value => view.setDepth({ [axis]: Number(value) })}
+        items={names.map((_, index) => ({ value: String(index + 1), label: names.slice(0, index + 1).join(" › ") }))}
+      />
+    );
+  };
+
+  const keys = showAllValues ? result.valueKeys : pivot.valueKey ? [pivot.valueKey] : [];
+  const refs = useMemo(() => spec ? pivotColumnRefs(result, spec) : undefined, [result, spec]);
+  const complete = !!refs && refs.size === result.leafKeys.length;
+  const { table, model } = usePivotTableModel({
+    result, pivot, view, keys, rowLevelNames, refs, limit, room, ui, pivotStyles, onCellClick, formatKey: formatValue,
+    depthPicker: rowDepth ? depthSelect("rows") : undefined,
+    settings: {
+      layout, subtotalPosition, showRowTotal, stickyTotals, heatmap, totalBars, cellAlign, resizable,
+      renderLabel, valueLabels, corner, copySelection, renderHeaderActions,
+    },
+    compare: !!spec?.compare,
+    fixedLeaves: onSpecChange ? !complete : !!view,
+    onReorder: spec && onSpecChange && ((leafKeys, valueKeys) => {
+      if (valueKeys.join("\n") !== keys.join("\n")) {
+        const place = (value: PivotSpec["values"][number]) => valueKeys.indexOf(valueKeyOf(value));
+        onSpecChange({ ...spec, values: [...spec.values].sort((a, b) => place(a) - place(b)) });
+        return;
+      }
+      const next = withPivotColumnOrder(result, spec, leafKeys);
+      if (next) onSpecChange(next);
+    }),
+  });
+
+  // ── 정렬 · 조건: 머리 누름과 열 메뉴가 일반 표와 같은 길로 들어와 명세를 바꾼다 ──
+  const axisNames = spec && expandPivotSpec(spec).axes[0].map(axisKeyOf);
+  const targets = new Map<string, PivotSortTarget>();
+  for (const [id, item] of model.info) {
+    if (item.kind === "label") targets.set(id, item.level === undefined || !axisNames ? {} : { axis: axisNames[(view?.path.rows.length ?? 0) + item.level] });
+    else if (item.valueKey) targets.set(id, { valueKey: item.valueKey, ...(item.leafKey && { leafKey: item.leafKey, column: refs?.get(item.leafKey) }) });
+  }
+  const setRowSort = view?.setRowSort;
+  const canSort = sortable && (!!onSpecChange || !!setRowSort || !!view);
+  const sort = canSort ? pivotSortSource({
+    spec, applied: result.rowSort, targets, multi: !!onSpecChange && features?.multiSort !== false,
+    write: onSpecChange || setRowSort ? entries => {
+      const patch = pivotSortPatch(entries);
+      if (!ownSpec && setRowSort && !patch.prioritySort) setRowSort(patch.rowSort);
+      else if (spec) onSpecChange?.({ ...spec, ...patch });
+    } : undefined,
+  }) : undefined;
+
+  const [conditions, setConditions] = useState<{ id: string; position: MenuPosition }>();
+  const openInfo = conditions && model.info.get(conditions.id);
+  const filtersOf = (id: string) => {
+    const target = targets.get(id);
+    return target?.valueKey && spec?.valueFilters?.filter(item => item.valueKey === target.valueKey && sameColumn(item.column, target.column)) || [];
+  };
+  const menuItems: ColumnMenuItemsFn<PivotRowNode> = ctx => {
+    const item = model.info.get(ctx.column.id);
+    const extra: ReturnType<ColumnMenuItemsFn<PivotRowNode>> = [];
+    if (item?.node && model.drillPath("columns", item.node)) {
+      extra.push({ key: "pivot.drill", label: ui.pivotDrill, onClick: () => model.drill("columns", item.node!) });
+    }
+    if (criteria && spec && onSpecChange && item?.valueKey && !(spec.compare && targets.get(ctx.column.id)?.column)) {
+      const count = filtersOf(ctx.column.id).length;
+      extra.push({
+        key: "pivot.having", label: count ? `${ui.pivotHaving} (${count})` : ui.pivotHaving,
+        onClick: () => afterMenu(() => {
+          const rect = headOf(ctx.column.id)?.getBoundingClientRect();
+          setConditions({ id: ctx.column.id, position: rect ? { top: rect.bottom, left: rect.left } : { top: 0, left: 0 } });
+        }),
+      });
+    }
+    const items = extra.length ? [...ctx.defaultItems, { key: "pivot.divider", divider: true }, ...extra] : ctx.defaultItems;
+    return columnMenuItems ? columnMenuItems({ ...ctx, defaultItems: items }) : items;
+  };
+  const headOf = (id: string) => Array.from(root.current?.querySelectorAll<HTMLElement>("thead th[data-pivot-head]") ?? []).find(head => head.dataset.columnId === id);
+
+  const content = useMemo(() => ({
+    getRows: () => model.data,
+    getStatus: () => ({ isLoading: !!busy, isInitialLoading: false, isError: false, isEmpty: model.data.length === 0 }),
+    refetch: () => view?.refetch(),
+  }), [model.data, busy, view]);
+
+  if (!pivot.valueKey) {
+    return (
+      <div role="alert" className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm">
+        <AlertCircleIcon className="text-amber-600" />
+        {pivot.noValueText}
+      </div>
+    );
+  }
+  const aboveTable = (["rows", "columns"] as const).filter(axis =>
+    view && (axis === "rows" ? view.path.rows.length > 0 : view.levels.columns.length > 1),
+  );
+  return (
+    <div ref={root} className={rootClass(undefined, "flex flex-col gap-2", className)} aria-busy={busy || undefined}>
+      {pivot.droppedText !== null && (
+        <div className="rounded-md border border-sky-500/40 bg-sky-500/5 px-3 py-1.5 text-xs text-sky-800 dark:text-sky-200">{pivot.droppedText}</div>
+      )}
+      {view && aboveTable.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          {aboveTable.map(axis => (
+            <div key={axis} className="flex items-center gap-1.5" data-pivot-depth={axis === "columns" ? axis : undefined}>
+              <span className="whitespace-nowrap text-muted-foreground">{axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth}</span>
+              {view.path[axis].length > 0 && (
+                <nav aria-label={axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth} data-pivot-path={axis} className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+                  {[{ value: undefined, label: ui.pivotAll }, ...view.path[axis]].map((step, index, all) => (
+                    <span key={index} className="flex items-center gap-1">
+                      {index > 0 && <span aria-hidden className="text-muted-foreground">›</span>}
+                      {index === all.length - 1
+                        ? <span aria-current="location" className="font-semibold">{step.label}</span>
+                        : <button type="button" className={crumbClass} onClick={() => view.setPath(axis, view.path[axis].slice(0, index))}>{step.label}</button>}
+                    </span>
+                  ))}
+                  {axis === "columns" && <span aria-hidden className="text-muted-foreground">›</span>}
+                </nav>
+              )}
+              {axis === "columns" && depthSelect(axis)}
+            </div>
+          ))}
+        </div>
+      )}
+      <Body
+        {...body}
+        table={table} content={content} sort={sort} maxHeight={maxHeight} groupBoundary
+        enableColumnDrag={columnDrag} columnMenuItems={menuItems}
+        slotProps={model.slotProps} footerRowProps={model.footerRowProps}
+        headerCellProps={(header, table) => {
+          const own = model.headerCellProps(header);
+          const app = headerCellProps?.(header, table);
+          const count = filtersOf(header.column.id).length;
+          return { ...own, ...app, className: [own.className, app?.className].filter(Boolean).join(" "), style: { ...own.style, ...app?.style },
+            ...(count > 0 && { "aria-description": `${ui.pivotHaving} ${count}` }) };
+        }}
+        renderHeader={ctx => {
+          const content = renderHeader ? renderHeader(ctx) : ctx.defaultContent;
+          return filtersOf(ctx.header.column.id).length && !ctx.header.isPlaceholder
+            ? <>{content}<FilterIcon size={13} aria-hidden className="ml-1 shrink-0 text-primary" /></> : content;
+        }}
+        getRowProps={getRowProps ? (row, table) => {
+          const own = model.rowProps(row);
+          const app = getRowProps(row, table);
+          return { ...own, ...app, className: [own.className, app?.className].filter(Boolean).join(" "), style: { ...own.style, ...app?.style } };
+        } : model.rowProps}
+      />
+      {pivot.visibleRows.length > limit && (
+        <Button variant="outline" size="sm" className="self-center" onClick={() => draw({ result, count: limit + rowBatchSize })}>
+          {ui.loadMore(limit, pivot.visibleRows.length)}
+        </Button>
+      )}
+      {conditions && openInfo?.valueKey && spec && onSpecChange && (
+        <PivotConditions
+          key={conditions.id} spec={spec} result={result} name={openInfo.name} position={conditions.position}
+          started={filtersOf(conditions.id).length > 0}
+          target={{ leafKey: targets.get(conditions.id)?.column ? openInfo.leafKey : null, valueKey: openInfo.valueKey, column: targets.get(conditions.id)?.column }}
+          onApply={onSpecChange}
+          onClose={() => {
+            const id = conditions.id;
+            setConditions(undefined);
+            // 창을 연 머리의 메뉴 단추로 초점을 돌린다
+            requestAnimationFrame(() => headOf(id)?.querySelector<HTMLElement>(".koko-column-menu-button")?.focus());
+          }}
+        />
+      )}
+    </div>
+  );
+}

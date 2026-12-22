@@ -1,0 +1,585 @@
+{
+  "$defs": {
+    "ColumnFilter": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "id",
+        "value"
+      ],
+      "title": "ColumnFilter",
+      "type": "object"
+    },
+    "FilterStage": {
+      "additionalProperties": false,
+      "properties": {
+        "columnFilters": {
+          "items": {
+            "$ref": "#/$defs/ColumnFilter"
+          },
+          "minItems": 1,
+          "title": "Columnfilters",
+          "type": "array"
+        },
+        "columnFilterFns": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "enum": [
+                  "equals",
+                  "notEquals",
+                  "lessThan",
+                  "lessThanOrEqualTo",
+                  "greaterThan",
+                  "greaterThanOrEqualTo",
+                  "contains",
+                  "notContains",
+                  "startsWith",
+                  "endsWith",
+                  "fuzzy",
+                  "empty",
+                  "notEmpty"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "equals",
+                  "notEquals",
+                  "lessThan",
+                  "lessThanOrEqualTo",
+                  "greaterThan",
+                  "greaterThanOrEqualTo",
+                  "between",
+                  "betweenInclusive",
+                  "outsideRange",
+                  "isEmpty"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "equals",
+                  "notEquals",
+                  "lessThan",
+                  "lessThanOrEqualTo",
+                  "greaterThan",
+                  "greaterThanOrEqualTo",
+                  "between",
+                  "betweenInclusive",
+                  "dateBetween",
+                  "inPeriod"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "in",
+                  "notIn",
+                  "between",
+                  "inArray",
+                  "inArrayFilter",
+                  "notInArray"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "hasAny",
+                  "hasAll",
+                  "hasChild",
+                  "hasNotChild"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "linearExact",
+                  "linearContains",
+                  "linearExists"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "equals",
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "auto",
+                  "custom"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Columnfilterfns",
+          "type": "object"
+        }
+      },
+      "required": [
+        "columnFilters"
+      ],
+      "title": "FilterStage",
+      "type": "object"
+    },
+    "Pagination": {
+      "additionalProperties": false,
+      "properties": {
+        "pageIndex": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Pageindex",
+          "type": "integer"
+        },
+        "pageSize": {
+          "default": 10,
+          "minimum": 0,
+          "title": "Pagesize",
+          "type": "integer"
+        }
+      },
+      "title": "Pagination",
+      "type": "object"
+    },
+    "Sorting": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "desc": {
+          "default": false,
+          "title": "Desc",
+          "type": "boolean"
+        },
+        "key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Key"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Sorting",
+      "type": "object"
+    },
+    "StrictGroupExpansion": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrictGroupPathItem"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 250,
+          "minimum": 0,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "StrictGroupExpansion",
+      "type": "object"
+    },
+    "StrictGroupPathItem": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "title": "StrictGroupPathItem",
+      "type": "object"
+    },
+    "StrictVirtualColumnDef": {
+      "additionalProperties": false,
+      "properties": {
+        "expr": {
+          "title": "Expr",
+          "type": "string"
+        },
+        "type": {
+          "default": "number",
+          "enum": [
+            "number",
+            "string",
+            "boolean"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expr"
+      ],
+      "title": "StrictVirtualColumnDef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "columnFilterFns": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "enum": [
+              "equals",
+              "notEquals",
+              "lessThan",
+              "lessThanOrEqualTo",
+              "greaterThan",
+              "greaterThanOrEqualTo",
+              "contains",
+              "notContains",
+              "startsWith",
+              "endsWith",
+              "fuzzy",
+              "empty",
+              "notEmpty"
+            ],
+            "type": "string"
+          },
+          {
+            "enum": [
+              "equals",
+              "notEquals",
+              "lessThan",
+              "lessThanOrEqualTo",
+              "greaterThan",
+              "greaterThanOrEqualTo",
+              "between",
+              "betweenInclusive",
+              "outsideRange",
+              "isEmpty"
+            ],
+            "type": "string"
+          },
+          {
+            "enum": [
+              "equals",
+              "notEquals",
+              "lessThan",
+              "lessThanOrEqualTo",
+              "greaterThan",
+              "greaterThanOrEqualTo",
+              "between",
+              "betweenInclusive",
+              "dateBetween",
+              "inPeriod"
+            ],
+            "type": "string"
+          },
+          {
+            "enum": [
+              "in",
+              "notIn",
+              "between",
+              "inArray",
+              "inArrayFilter",
+              "notInArray"
+            ],
+            "type": "string"
+          },
+          {
+            "enum": [
+              "hasAny",
+              "hasAll",
+              "hasChild",
+              "hasNotChild"
+            ],
+            "type": "string"
+          },
+          {
+            "enum": [
+              "linearExact",
+              "linearContains",
+              "linearExists"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "equals",
+            "type": "string"
+          },
+          {
+            "enum": [
+              "auto",
+              "custom"
+            ],
+            "type": "string"
+          }
+        ]
+      },
+      "default": {},
+      "title": "Columnfilterfns",
+      "type": "object"
+    },
+    "columnFilters": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ColumnFilter"
+      },
+      "title": "Columnfilters",
+      "type": "array"
+    },
+    "filterStages": {
+      "items": {
+        "$ref": "#/$defs/FilterStage"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Filterstages",
+      "type": "array"
+    },
+    "globalFilter": {
+      "default": "",
+      "title": "Globalfilter",
+      "type": "string"
+    },
+    "globalfilterFns": {
+      "anyOf": [
+        {
+          "enum": [
+            "equals",
+            "notEquals",
+            "lessThan",
+            "lessThanOrEqualTo",
+            "greaterThan",
+            "greaterThanOrEqualTo",
+            "contains",
+            "notContains",
+            "startsWith",
+            "endsWith",
+            "fuzzy",
+            "empty",
+            "notEmpty"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "equals",
+            "notEquals",
+            "lessThan",
+            "lessThanOrEqualTo",
+            "greaterThan",
+            "greaterThanOrEqualTo",
+            "between",
+            "betweenInclusive",
+            "outsideRange",
+            "isEmpty"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "equals",
+            "notEquals",
+            "lessThan",
+            "lessThanOrEqualTo",
+            "greaterThan",
+            "greaterThanOrEqualTo",
+            "between",
+            "betweenInclusive",
+            "dateBetween",
+            "inPeriod"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "in",
+            "notIn",
+            "between",
+            "inArray",
+            "inArrayFilter",
+            "notInArray"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "hasAny",
+            "hasAll",
+            "hasChild",
+            "hasNotChild"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "linearExact",
+            "linearContains",
+            "linearExists"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "equals",
+          "type": "string"
+        },
+        {
+          "enum": [
+            "auto",
+            "custom"
+          ],
+          "type": "string"
+        }
+      ],
+      "default": "contains",
+      "title": "Globalfilterfns"
+    },
+    "globalFilterFields": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Globalfilterfields"
+    },
+    "virtualColumns": {
+      "additionalProperties": {
+        "$ref": "#/$defs/StrictVirtualColumnDef"
+      },
+      "default": {},
+      "title": "Virtualcolumns",
+      "type": "object"
+    },
+    "pagination": {
+      "$ref": "#/$defs/Pagination",
+      "default": {
+        "pageIndex": 0,
+        "pageSize": 10
+      }
+    },
+    "sorting": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Sorting"
+      },
+      "title": "Sorting",
+      "type": "array"
+    },
+    "grouping": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Grouping",
+      "type": "array"
+    },
+    "groupExpansion": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StrictGroupExpansion"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "aggregation": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Aggregation"
+    },
+    "groupingTransforms": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date",
+                  "year_month",
+                  "year_quarter",
+                  "year",
+                  "hour",
+                  "minute",
+                  "second",
+                  "range_10k",
+                  "range_100k",
+                  "range_1m",
+                  "range_10m",
+                  "range_100m"
+                ],
+                "type": "string"
+              },
+              {
+                "pattern": "^range:[1-9][0-9]{0,12}$",
+                "type": "string"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Groupingtransforms"
+    }
+  },
+  "title": "TableRequest",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kokotu0/kokotable/contract/table-request.schema.json",
+  "$comment": "servers/python/src/contract.py 의 pydantic TableRequest 에 extra=forbid 를 씌워 생성 (계약 0.102.0). 재생성: npm run contract:schema"
+}

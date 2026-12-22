@@ -1,0 +1,39 @@
+node_modules/
+/.demo-data/
+dist/
+# PyPI 배포물 (uv build servers/python --out-dir dist-server)
+dist-server/
+*.tsbuildinfo
+storybook-static/
+
+# 도구 상태 파일 — 저장소에 들어갈 이유가 없다
+.omc/
+
+# 폴더를 옮긴 뒤에도 예전 위치에 남은 로컬 데모 DB는 추적하지 않는다.
+/server/examples/demo_shop/data/
+
+# 파이썬 환경·캐시 (servers/python/.gitignore 가 그 아래를 더 자세히 본다)
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+*.tgz
+!/demo-site/vendor/hq-library-docs-0.1.0.tgz
+
+# 소스 옆에 떨어진 컴파일 산출물 — Vite 가 .ts 보다 .js 를 먼저 집어 소스를 가린다.
+# `stories/data.js`·`data.d.ts` 가 첫 커밋부터 들어와 스토리를 조용히 옛 코드로 돌렸다.
+stories/**/*.js
+stories/**/*.d.ts
+packages/**/*.js
+packages/**/*.d.ts
+
+# 랜딩·문서 사이트 산출물 (npm run site:build)
+site-dist/
+
+# 공통 화면 소스에 선택한 부품을 연결한 결과
+packages/renderers/mui/src/view/
+packages/renderers/shadcn/src/view/
+packages/renderers/tailwind/src/view/
+packages/renderers/mantine/src/view/
+tsconfig.renderers.json

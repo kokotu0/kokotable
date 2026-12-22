@@ -1,0 +1,14 @@
+.own-data .ex-btn[aria-pressed=true] { background: var(--accent); color: white; }
+.own-data .fp { padding: 16px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.own-data .fp, .own-data .fp fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.own-data .fp fieldset { margin: 0; padding: 0; border: 0; }
+.own-data .fp-actions, .own-data .fp-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.own-data .fp-actions span { font-size: .9em; }
+.own-data .fp input, .own-data select, .own-data label { max-width: 100%; }
+.own-data select { background: var(--card); color: var(--fg); border: 1px solid var(--line); padding: 6px; border-radius: 6px; }
+.own-data .fp summary { color: var(--accent); cursor: pointer; font-weight: 600; }
+.own-data .fp-columns > div { margin-top: 12px; }
+.own-data .fp-line { padding-block: 6px; border-top: 1px solid var(--line); }
+.own-data .fp-line label { flex: 0 1 10em; }
+.own-data .fp small { color: var(--text-muted); }
+.own-data .fp [role=alert] { border-left: 3px solid #db783d; padding: 8px; }

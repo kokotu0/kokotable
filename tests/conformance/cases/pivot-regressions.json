@@ -1,0 +1,92 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "피벗 축과 셀 회귀 시험",
+  "cases": [
+    {
+      "case": "행이 없으면 열의 연도별로 전체 금액을 센다",
+      "table": "orders", "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id":"status","value":"취소"}], "columnFilterFns":{"status":"equals"}},
+      "pivot": {
+        "axes": [[],[{"source":"created_at","transform":"year"}]],
+        "values": [{"source":"amount","agg":"SUM"}]
+      },
+      "expect": {"pivot":[
+        {"dims":{"created_at_year":2025},"values":{"amount@@SUM":500}},
+        {"dims":{"created_at_year":2026},"values":{"amount@@SUM":0}}
+      ]}
+    },
+    {
+      "case": "열이 없으면 행의 연도별로 전체 금액을 센다",
+      "table": "orders", "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id":"status","value":"취소"}], "columnFilterFns":{"status":"equals"}},
+      "pivot": {
+        "axes": [[{"source":"created_at","transform":"year"}],[]],
+        "values": [{"source":"amount","agg":"SUM"}]
+      },
+      "expect": {"pivot":[
+        {"dims":{"created_at_year":2025},"values":{"amount@@SUM":500}},
+        {"dims":{"created_at_year":2026},"values":{"amount@@SUM":0}}
+      ]}
+    },
+    {
+      "case": "행과 열이 모두 없으면 취소 주문 금액과 건수를 한 칸에 센다",
+      "table": "orders", "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id":"status","value":"취소"}], "columnFilterFns":{"status":"equals"}},
+      "pivot": {
+        "axes": [[],[]],
+        "values": [{"source":"amount","agg":"SUM"},{"source":"idx","agg":"COUNT"}]
+      },
+      "expect": {"pivot":[{"dims":{},"values":{"amount@@SUM":500,"idx@@COUNT":2}}]}
+    },
+    {
+      "case": "연-월을 연도와 연-월로 펼치면 두 해에 걸친 취소 주문이 나뉜다",
+      "table": "orders", "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id":"status","value":"취소"}], "columnFilterFns":{"status":"equals"}},
+      "pivot": {
+        "axes": [[{"source":"status"}],[{"source":"created_at","transform":"year"},{"source":"created_at","transform":"year_month"}]],
+        "values": [{"source":"amount","agg":"SUM"}]
+      },
+      "expect": {"pivot":[
+        {"dims":{"status":"취소","created_at_year":2025,"created_at_year_month":202512},"values":{"amount@@SUM":500}},
+        {"dims":{"status":"취소","created_at_year":2026,"created_at_year_month":202602},"values":{"amount@@SUM":0}}
+      ]}
+    },
+    {
+      "case": "연말 수요일은 다음 해의 ISO 첫 주다",
+      "table": "orders", "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id":"idx","value":5}], "columnFilterFns":{"idx":"equals"}},
+      "pivot": {
+        "axes": [[{"source":"created_at","transform":"week"}],[{"source":"status"}]],
+        "values": [{"source":"amount","agg":"SUM"}]
+      },
+      "expect": {"pivot":[{"dims":{"created_at_week":1,"status":"취소"},"values":{"amount@@SUM":500}}]}
+    },
+    {
+      "case": "분기는 연말이면 4, 자정을 지나면 1로 바뀐다",
+      "table": "orders", "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id":"status","value":"취소"}], "columnFilterFns":{"status":"equals"}},
+      "pivot": {
+        "axes": [[{"source":"created_at","transform":"quarter"}],[{"source":"status"}]],
+        "values": [{"source":"amount","agg":"SUM"}]
+      },
+      "expect": {"pivot":[
+        {"dims":{"created_at_quarter":4,"status":"취소"},"values":{"amount@@SUM":500}},
+        {"dims":{"created_at_quarter":1,"status":"취소"},"values":{"amount@@SUM":0}}
+      ]}
+    },
+    {
+      "case": "음수는 아래 구간으로 내리고 NULL 축은 따로 둔다",
+      "table": "percentile_rows", "modes": ["client", "server"], "request": {},
+      "pivot": {
+        "axes": [[{"source":"name"}],[{"source":"amount","transform":"range_10k"}]],
+        "values": [{"source":"idx","agg":"COUNT"}]
+      },
+      "expect": {"pivot":[
+        {"dims":{"name":"A","amount_range_10k":-10000},"values":{"idx@@COUNT":1}},
+        {"dims":{"name":"A","amount_range_10k":0},"values":{"idx@@COUNT":9}},
+        {"dims":{"name":"A","amount_range_10k":null},"values":{"idx@@COUNT":1}},
+        {"dims":{"name":"B","amount_range_10k":null},"values":{"idx@@COUNT":1}}
+      ]}
+    }
+  ]
+}

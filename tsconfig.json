@@ -1,0 +1,74 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "kokotable": [
+        "./packages/core/src/index.ts"
+      ],
+      "kokotable/engine": [
+        "./packages/core/src/engine.ts"
+      ],
+      "kokotable/renderers/core": [
+        "./packages/renderers/core/index.tsx"
+      ],
+      "kokotable/table": [
+        "./packages/table.ts"
+      ],
+      "kokotable/table/virtual": [
+        "./packages/table-virtual.ts"
+      ],
+      "@koko-table/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "kokotable/renderers/mui": [
+        "./packages/renderers/mui/src/index.ts"
+      ],
+      "kokotable/renderers/shadcn": [
+        "./packages/renderers/shadcn/src/index.ts"
+      ],
+      "kokotable/renderers/mantine": [
+        "./packages/renderers/mantine/src/index.ts"
+      ],
+      "kokotable/renderers/tailwind": [
+        "./packages/renderers/tailwind/src/index.ts"
+      ],
+      "storybook-theme": [
+        "./.storybook/plain-theme.tsx"
+      ],
+      "#kit/primitives": [
+        "./packages/renderers/mui/src/primitives.tsx"
+      ],
+      "#kit/virtual": [
+        "./packages/table-virtual.ts"
+      ],
+      "#story-controls": [
+        "./stories/mui/controls.tsx"
+      ],
+      "#kit": [
+        "./packages/table.ts"
+      ],
+      "#kit/renderer": [
+        "./packages/renderers/mui/src/index.ts"
+      ]
+    },
+    "types": [
+      "vite/client",
+      "node"
+    ]
+  },
+  "include": [
+    "stories",
+    ".storybook"
+  ]
+}

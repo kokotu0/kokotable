@@ -1,0 +1,222 @@
+{
+  "tables": [
+    {
+      "name": "customers",
+      "fields": [
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "primary": true,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "grade",
+          "type": "VARCHAR",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "region",
+          "type": "VARCHAR",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "created_at",
+          "type": "DATETIME",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "city",
+          "type": "VARCHAR",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "fields": [
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "primary": true,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "order_no",
+          "type": "VARCHAR",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "customer_idx",
+          "type": "INTEGER",
+          "primary": false,
+          "missing": false,
+          "foreign": true
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "channel",
+          "type": "VARCHAR",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "ordered_at",
+          "type": "DATETIME",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "amount",
+          "type": "INTEGER",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "quantity",
+          "type": "INTEGER",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "memo",
+          "type": "VARCHAR",
+          "primary": false,
+          "missing": true,
+          "foreign": false
+        },
+        {
+          "name": "paid",
+          "type": "BOOLEAN",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        }
+      ]
+    },
+    {
+      "name": "order_items",
+      "fields": [
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "primary": true,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "order_idx",
+          "type": "INTEGER",
+          "primary": false,
+          "missing": false,
+          "foreign": true
+        },
+        {
+          "name": "product_idx",
+          "type": "INTEGER",
+          "primary": false,
+          "missing": false,
+          "foreign": true
+        },
+        {
+          "name": "quantity",
+          "type": "INTEGER",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "unit_price",
+          "type": "INTEGER",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        }
+      ]
+    },
+    {
+      "name": "products",
+      "fields": [
+        {
+          "name": "idx",
+          "type": "INTEGER",
+          "primary": true,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "category",
+          "type": "VARCHAR",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        },
+        {
+          "name": "price",
+          "type": "INTEGER",
+          "primary": false,
+          "missing": false,
+          "foreign": false
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "a": 1,
+      "b": 0,
+      "i": 2,
+      "j": 0,
+      "one": false
+    },
+    {
+      "a": 2,
+      "b": 1,
+      "i": 1,
+      "j": 0,
+      "one": false
+    },
+    {
+      "a": 2,
+      "b": 3,
+      "i": 2,
+      "j": 0,
+      "one": false
+    }
+  ]
+}

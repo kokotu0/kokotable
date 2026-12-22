@@ -1,0 +1,205 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "계산 필드 line_total = unit_price * qty — 필터 · 정렬 · 쪽 · 묶기와 응답 행의 값.",
+  "cases": [
+    {
+      "case": "계산 필드로 거른다",
+      "table": "order_items",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "line_total",
+            "value": 3000
+          }
+        ],
+        "columnFilterFns": {
+          "line_total": "greaterThanOrEqualTo"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          10,
+          8,
+          4
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "계산 필드 값을 응답 행에 싣는다",
+      "table": "order_items",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "sku",
+            "value": "C"
+          }
+        ],
+        "columnFilterFns": {
+          "sku": "equals"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          8,
+          11
+        ],
+        "rowCount": 3,
+        "rows": [
+          {
+            "idx": 4,
+            "line_total": 12000
+          },
+          {
+            "idx": 8,
+            "line_total": 3000
+          },
+          {
+            "idx": 11,
+            "line_total": 1500
+          }
+        ]
+      }
+    },
+    {
+      "case": "계산 필드 between · 정렬 · 쪽",
+      "table": "order_items",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "line_total",
+            "value": [
+              500,
+              1500
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "line_total": "betweenInclusive"
+        },
+        "sorting": [
+          {
+            "id": "line_total",
+            "desc": true
+          },
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 3
+        }
+      },
+      "expect": {
+        "ids": [
+          6,
+          11,
+          1
+        ],
+        "rowCount": 6,
+        "rows": [
+          {
+            "idx": 6,
+            "line_total": 1500
+          },
+          {
+            "idx": 11,
+            "line_total": 1500
+          },
+          {
+            "idx": 1,
+            "line_total": 1000
+          }
+        ]
+      }
+    },
+    {
+      "case": "계산 필드로 묶는다",
+      "table": "order_items",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "line_total",
+            "value": 1000
+          }
+        ],
+        "columnFilterFns": {
+          "line_total": "lessThan"
+        },
+        "grouping": [
+          "line_total"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 0,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 500,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 700,
+            "count": 1,
+            "aggregates": {}
+          },
+          {
+            "value": 800,
+            "count": 1,
+            "aggregates": {}
+          }
+        ],
+        "rowCount": 4
+      }
+    }
+  ]
+}

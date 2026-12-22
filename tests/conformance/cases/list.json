@@ -1,0 +1,450 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "목록 연산자 inArray · notInArray · in · notIn, EMPTY 센티널, '전체'(_ALL_SELECTED), 빈 목록, 스칼라 값. 제외 연산자는 NULL 을 남기지 않는다.",
+  "cases": [
+    {
+      "case": "inArray 하나",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": [
+              "완료"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          10,
+          7,
+          4,
+          2,
+          1
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "inArray 여럿",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": [
+              "대기",
+              "취소"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          11,
+          8,
+          5,
+          3
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "inArray 스칼라 값은 한 칸 목록",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": "완료"
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          10,
+          7,
+          4,
+          2,
+          1
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "notInArray",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": [
+              "완료",
+              "진행"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "status": "notInArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          11,
+          8,
+          5,
+          3
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "in — 글자 열",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "region",
+            "value": [
+              "서울"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "region": "in"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          10,
+          8,
+          4,
+          3,
+          1
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "notIn — NULL 칸은 남지 않는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "region",
+            "value": [
+              "서울"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "region": "notIn"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          12,
+          9,
+          7,
+          6,
+          2
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "inArray EMPTY — 값 없는 칸만",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "region",
+            "value": [
+              "EMPTY"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "region": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          5
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "inArray 값과 EMPTY",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "region",
+            "value": [
+              "대구",
+              "EMPTY"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "region": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          11,
+          7,
+          5
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "notInArray EMPTY — 값 있는 칸만",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "region",
+            "value": [
+              "EMPTY"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "region": "notInArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          10,
+          9,
+          8,
+          7,
+          6,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 12
+      }
+    },
+    {
+      "case": "'전체' 선택은 조건 없음",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": [
+              "_ALL_SELECTED"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "빈 목록은 조건 없음",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": []
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "inArray 숫자 열",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": [
+              1500,
+              700
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          10,
+          6,
+          1
+        ],
+        "rowCount": 4
+      }
+    }
+  ]
+}

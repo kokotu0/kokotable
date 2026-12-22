@@ -1,0 +1,14 @@
+{
+  "case": "bad-groupExpansion-key",
+  "request": {
+    "grouping": [
+      "status"
+    ],
+    "groupExpansion": {
+      "path": [],
+      "offset": 0,
+      "limit": 10,
+      "cursor": "x"
+    }
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "전역 검색 대상 열(globalFilterFields) — 요청이 목록을 실으면 표 선언의 globalSearch 와 겹치는 칸만 찾고, 겹치지 않는 이름(숨긴 열 · 선언 밖 열)은 오류 없이 버린다. 실제로 본 칸을 meta.globalFilterFields 로 돌려준다. 검색어가 없으면 목록은 아무것도 바꾸지 않는다.",
+  "cases": [
+    {
+      "case": "목록이 검색 범위를 좁힌다 — 이름만",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "note": "목록이 없으면 고객 이름(customer.name '김하늘')까지 찾아 같은 답이지만, 이름 칸만으로도 1 · 2 · 4 · 9 · 10 이다",
+      "request": {
+        "globalFilter": "김",
+        "globalFilterFields": ["name"],
+        "pagination": { "pageIndex": 0, "pageSize": 100 }
+      },
+      "expect": { "ids": [10, 9, 4, 2, 1], "rowCount": 5, "globalFilterFields": ["name"] }
+    },
+    {
+      "case": "목록이 검색 범위를 좁힌다 — N:1 고객 이름만",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "note": "주문 이름의 '김'(2 · 9)은 보지 않는다",
+      "request": {
+        "globalFilter": "김",
+        "globalFilterFields": ["customer.name"],
+        "pagination": { "pageIndex": 0, "pageSize": 100 }
+      },
+      "expect": { "ids": [10, 4, 1], "rowCount": 3, "globalFilterFields": ["customer.name"] }
+    },
+    {
+      "case": "허용 밖 이름은 버린다 — 숨긴 열 · 선언 밖 열",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "note": "secret 은 숨긴 열('s-001'), customer_idx 는 숨긴 열, amount · customer.grade 는 열려 있지만 전역 검색 칸이 아니다. 오류도 내지 않는다 — 오류는 숨은 열이 있는지 알려 주는 통로다",
+      "request": {
+        "globalFilter": "s-001",
+        "globalFilterFields": ["memo", "secret", "customer_idx", "amount", "customer.grade"],
+        "pagination": { "pageIndex": 0, "pageSize": 100 }
+      },
+      "expect": { "ids": [], "rowCount": 0, "globalFilterFields": ["memo"] }
+    },
+    {
+      "case": "N:1 열이라도 전역 검색 칸이 아니면 찾지 않는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {
+        "globalFilter": "VIP",
+        "globalFilterFields": ["customer.grade", "memo"],
+        "pagination": { "pageIndex": 0, "pageSize": 100 }
+      },
+      "expect": { "ids": [], "rowCount": 0, "globalFilterFields": ["memo"] }
+    },
+    {
+      "case": "검색어가 없으면 목록은 아무것도 바꾸지 않는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "note": "프론트는 검색어가 없으면 목록을 싣지 않는다. 실어 보내도 옛 서버 · 새 서버의 답이 같다",
+      "request": {
+        "globalFilter": "",
+        "globalFilterFields": ["memo"],
+        "pagination": { "pageIndex": 0, "pageSize": 100 }
+      },
+      "expect": { "ids": [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], "rowCount": 14 }
+    },
+    {
+      "case": "목록 없이 검색하면 전역 검색 칸 전부 — 옛 요청과 같다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {
+        "globalFilter": "김",
+        "pagination": { "pageIndex": 0, "pageSize": 100 }
+      },
+      "expect": { "ids": [10, 9, 4, 2, 1], "rowCount": 5 }
+    },
+    {
+      "case": "피벗 소스도 같은 목록으로 거른다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {
+        "globalFilter": "김",
+        "globalFilterFields": ["customer.name"]
+      },
+      "pivot": {
+        "axes": [[{ "source": "region" }], [{ "source": "status" }]],
+        "values": [{ "agg": "SUM", "source": "amount" }]
+      },
+      "expect": {
+        "pivot": [
+          { "dims": { "region": "서울", "status": "완료" }, "values": { "amount@@SUM": 14200.0 } }
+        ]
+      }
+    }
+  ]
+}

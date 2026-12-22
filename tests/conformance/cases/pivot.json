@@ -1,0 +1,1580 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "피벗 — POST {table}/pivot 의 long 결과(facts). 칸은 축 값(dims)으로 찾고 적힌 값(source@@AGG)만 견준다.",
+  "cases": [
+    {
+      "case": "지역 × 상태 — 금액 합계(NULL 지역도 한 칸)",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "region"
+            }
+          ],
+          [
+            {
+              "source": "status"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "amount"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "region": null,
+              "status": "취소"
+            },
+            "values": {
+              "amount@@SUM": 500.0
+            }
+          },
+          {
+            "dims": {
+              "region": "대구",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 4200.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "대기"
+            },
+            "values": {
+              "amount@@SUM": 1500.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 800.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "진행"
+            },
+            "values": {
+              "amount@@SUM": 4500.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "대기"
+            },
+            "values": {
+              "amount@@SUM": 5500.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 14200.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "진행"
+            },
+            "values": {
+              "amount@@SUM": 9000.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "상태 × 입금 — 건수",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "status"
+            }
+          ],
+          [
+            {
+              "source": "paid"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "COUNT",
+            "source": "idx"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "status": "대기",
+              "paid": null
+            },
+            "values": {
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "status": "대기",
+              "paid": false
+            },
+            "values": {
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "status": "대기",
+              "paid": true
+            },
+            "values": {
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "status": "완료",
+              "paid": null
+            },
+            "values": {
+              "idx@@COUNT": 2.0
+            }
+          },
+          {
+            "dims": {
+              "status": "완료",
+              "paid": false
+            },
+            "values": {
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "status": "완료",
+              "paid": true
+            },
+            "values": {
+              "idx@@COUNT": 3.0
+            }
+          },
+          {
+            "dims": {
+              "status": "진행",
+              "paid": false
+            },
+            "values": {
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "status": "진행",
+              "paid": true
+            },
+            "values": {
+              "idx@@COUNT": 2.0
+            }
+          },
+          {
+            "dims": {
+              "status": "취소",
+              "paid": false
+            },
+            "values": {
+              "idx@@COUNT": 2.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "월 변환 × 상태 — 금액 합계",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "created_at",
+              "transform": "month"
+            }
+          ],
+          [
+            {
+              "source": "status"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "amount"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "created_at_month": 1,
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 14300.0
+            }
+          },
+          {
+            "dims": {
+              "created_at_month": 1,
+              "status": "진행"
+            },
+            "values": {
+              "amount@@SUM": 12000.0
+            }
+          },
+          {
+            "dims": {
+              "created_at_month": 2,
+              "status": "대기"
+            },
+            "values": {
+              "amount@@SUM": 7000.0
+            }
+          },
+          {
+            "dims": {
+              "created_at_month": 2,
+              "status": "진행"
+            },
+            "values": {
+              "amount@@SUM": 1500.0
+            }
+          },
+          {
+            "dims": {
+              "created_at_month": 2,
+              "status": "취소"
+            },
+            "values": {
+              "amount@@SUM": 0.0
+            }
+          },
+          {
+            "dims": {
+              "created_at_month": 3,
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 4900.0
+            }
+          },
+          {
+            "dims": {
+              "created_at_month": 12,
+              "status": "취소"
+            },
+            "values": {
+              "amount@@SUM": 500.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "소스 필터를 지난 행만 — 완료 · 지역 × 입금",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": [
+              "완료"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArray"
+        }
+      },
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "region"
+            }
+          ],
+          [
+            {
+              "source": "paid"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "MAX",
+            "source": "amount"
+          },
+          {
+            "agg": "MIN",
+            "source": "amount"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "region": "대구",
+              "paid": null
+            },
+            "values": {
+              "amount@@MIN": 4200.0,
+              "amount@@MAX": 4200.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "paid": false
+            },
+            "values": {
+              "amount@@MIN": 800.0,
+              "amount@@MAX": 800.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "paid": true
+            },
+            "values": {
+              "amount@@MIN": 700.0,
+              "amount@@MAX": 12000.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "다른 표 — 품목 × 수량, 단가 합계",
+      "table": "order_items",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "sku"
+            }
+          ],
+          [
+            {
+              "source": "qty"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "unit_price"
+          },
+          {
+            "agg": "COUNT",
+            "source": "idx"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "sku": "A",
+              "qty": 1
+            },
+            "values": {
+              "unit_price@@SUM": 99999.0,
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "A",
+              "qty": 2
+            },
+            "values": {
+              "unit_price@@SUM": 900.0,
+              "idx@@COUNT": 2.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "A",
+              "qty": 3
+            },
+            "values": {
+              "unit_price@@SUM": 1400.0,
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "A",
+              "qty": 5
+            },
+            "values": {
+              "unit_price@@SUM": 500.0,
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "B",
+              "qty": 2
+            },
+            "values": {
+              "unit_price@@SUM": 1350.0,
+              "idx@@COUNT": 3.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "B",
+              "qty": 3
+            },
+            "values": {
+              "unit_price@@SUM": 3000.0,
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "C",
+              "qty": 1
+            },
+            "values": {
+              "unit_price@@SUM": 1500.0,
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "C",
+              "qty": 2
+            },
+            "values": {
+              "unit_price@@SUM": 1500.0,
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "C",
+              "qty": 4
+            },
+            "values": {
+              "unit_price@@SUM": 3000.0,
+              "idx@@COUNT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "D",
+              "qty": 3
+            },
+            "values": {
+              "unit_price@@SUM": 1000.0,
+              "idx@@COUNT": 2.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "COUNT_DISTINCT",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "region"
+            }
+          ],
+          [
+            {
+              "source": "paid"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "COUNT_DISTINCT",
+            "source": "amount"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "region": null,
+              "paid": false
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2.0
+            }
+          },
+          {
+            "dims": {
+              "region": "대구",
+              "paid": null
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "paid": false
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "paid": true
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "paid": null
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "paid": false
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "paid": true
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 3.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "숨긴 열을 축에 쓰면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "secret"
+            }
+          ],
+          [
+            {
+              "source": "status"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "COUNT",
+            "source": "idx"
+          }
+        ]
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "pivot: 허용되지 않은 컬럼 경로 — 'secret'"
+        }
+      }
+    },
+    {
+      "case": "평균은 자르지 않는다 — 상태 × 입금",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "status"
+            }
+          ],
+          [
+            {
+              "source": "paid"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "AVG",
+            "source": "amount"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "status": "대기",
+              "paid": false
+            },
+            "values": {
+              "amount@@AVG": 2500.0
+            }
+          },
+          {
+            "dims": {
+              "status": "대기",
+              "paid": null
+            },
+            "values": {
+              "amount@@AVG": 3000.0
+            }
+          },
+          {
+            "dims": {
+              "status": "대기",
+              "paid": true
+            },
+            "values": {
+              "amount@@AVG": 1500.0
+            }
+          },
+          {
+            "dims": {
+              "status": "완료",
+              "paid": false
+            },
+            "values": {
+              "amount@@AVG": 800.0
+            }
+          },
+          {
+            "dims": {
+              "status": "완료",
+              "paid": null
+            },
+            "values": {
+              "amount@@AVG": 4200.0
+            }
+          },
+          {
+            "dims": {
+              "status": "완료",
+              "paid": true
+            },
+            "values": {
+              "amount@@AVG": 4733.333333333333
+            }
+          },
+          {
+            "dims": {
+              "status": "진행",
+              "paid": false
+            },
+            "values": {
+              "amount@@AVG": 9000.0
+            }
+          },
+          {
+            "dims": {
+              "status": "진행",
+              "paid": true
+            },
+            "values": {
+              "amount@@AVG": 2250.0
+            }
+          },
+          {
+            "dims": {
+              "status": "취소",
+              "paid": false
+            },
+            "values": {
+              "amount@@AVG": 250.0
+            }
+          }
+        ]
+      },
+      "note": "완료 · 입금 칸은 14200 / 3 — 정수로 자르면 4733"
+    },
+    {
+      "case": "계산 필드로 피벗 — 품목 × 수량, 품목 금액 합계",
+      "table": "order_items",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "sku"
+            }
+          ],
+          [
+            {
+              "source": "qty"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "line_total"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "sku": "A",
+              "qty": 1
+            },
+            "values": {
+              "line_total@@SUM": 99999.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "A",
+              "qty": 2
+            },
+            "values": {
+              "line_total@@SUM": 1800.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "A",
+              "qty": 3
+            },
+            "values": {
+              "line_total@@SUM": 4200.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "A",
+              "qty": 5
+            },
+            "values": {
+              "line_total@@SUM": 2500.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "B",
+              "qty": 2
+            },
+            "values": {
+              "line_total@@SUM": 2700.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "B",
+              "qty": 3
+            },
+            "values": {
+              "line_total@@SUM": 9000.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "C",
+              "qty": 1
+            },
+            "values": {
+              "line_total@@SUM": 1500.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "C",
+              "qty": 2
+            },
+            "values": {
+              "line_total@@SUM": 3000.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "C",
+              "qty": 4
+            },
+            "values": {
+              "line_total@@SUM": 12000.0
+            }
+          },
+          {
+            "dims": {
+              "sku": "D",
+              "qty": 3
+            },
+            "values": {
+              "line_total@@SUM": 3000.0
+            }
+          }
+        ]
+      },
+      "note": "line_total = unit_price * qty — 서버가 계산 필드를 피벗 소스에 싣는다"
+    },
+    {
+      "case": "연 › 연-월 × 연-분기 — 해를 담은 달 · 분기(행 묶기 year_month · year_quarter 와 같은 값)",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "created_at",
+              "transform": "year"
+            },
+            {
+              "source": "created_at",
+              "transform": "year_month"
+            }
+          ],
+          [
+            {
+              "source": "created_at",
+              "transform": "year_quarter"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "amount"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "created_at_year": 2025,
+              "created_at_year_month": 202512,
+              "created_at_year_quarter": 20254
+            },
+            "values": {
+              "amount@@SUM": 500.0
+            }
+          },
+          {
+            "dims": {
+              "created_at_year": 2026,
+              "created_at_year_month": 202601,
+              "created_at_year_quarter": 20261
+            },
+            "values": {
+              "amount@@SUM": 26300.0
+            }
+          },
+          {
+            "dims": {
+              "created_at_year": 2026,
+              "created_at_year_month": 202602,
+              "created_at_year_quarter": 20261
+            },
+            "values": {
+              "amount@@SUM": 8500.0
+            }
+          },
+          {
+            "dims": {
+              "created_at_year": 2026,
+              "created_at_year_month": 202603,
+              "created_at_year_quarter": 20261
+            },
+            "values": {
+              "amount@@SUM": 4900.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "지역 › 입금 × 상태 — 고유 개수 소계 · 총계(subtotals: 꼭짓점마다 원본에서 다시 센다)",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "region"
+            },
+            {
+              "source": "paid"
+            }
+          ],
+          [
+            {
+              "source": "status"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "COUNT_DISTINCT",
+            "source": "amount"
+          },
+          {
+            "agg": "COUNT",
+            "source": "idx"
+          }
+        ],
+        "subtotals": true
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "region": "서울",
+              "paid": true,
+              "status": "완료"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 3,
+              "idx@@COUNT": 3
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "paid": false,
+              "status": "완료"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 1
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "paid": null,
+              "status": "대기"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 1
+            }
+          },
+          {
+            "dims": {
+              "region": null,
+              "paid": false,
+              "status": "취소"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "paid": true,
+              "status": "진행"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": "대구",
+              "paid": null,
+              "status": "완료"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "paid": false,
+              "status": "대기"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 1
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "paid": true,
+              "status": "대기"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 1
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "paid": false,
+              "status": "진행"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 1
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "paid": true
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 3,
+              "idx@@COUNT": 3
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "paid": false
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 1
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "paid": null
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 1
+            }
+          },
+          {
+            "dims": {
+              "region": null,
+              "paid": false
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "paid": true
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2,
+              "idx@@COUNT": 3
+            }
+          },
+          {
+            "dims": {
+              "region": "대구",
+              "paid": null
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "paid": false
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 3,
+              "idx@@COUNT": 3
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 1
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "대기"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": null,
+              "status": "취소"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "진행"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": "대구",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "대기"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 1
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "진행"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 1
+            }
+          },
+          {
+            "dims": {
+              "region": "서울"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 6,
+              "idx@@COUNT": 6
+            }
+          },
+          {
+            "dims": {
+              "region": "부산"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 3,
+              "idx@@COUNT": 4
+            }
+          },
+          {
+            "dims": {
+              "region": null
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "region": "대구"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 1,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "status": "완료"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 5,
+              "idx@@COUNT": 6
+            }
+          },
+          {
+            "dims": {
+              "status": "대기"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 3,
+              "idx@@COUNT": 3
+            }
+          },
+          {
+            "dims": {
+              "status": "취소"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 2,
+              "idx@@COUNT": 2
+            }
+          },
+          {
+            "dims": {
+              "status": "진행"
+            },
+            "values": {
+              "amount@@COUNT_DISTINCT": 3,
+              "idx@@COUNT": 3
+            }
+          },
+          {
+            "dims": {},
+            "values": {
+              "amount@@COUNT_DISTINCT": 10,
+              "idx@@COUNT": 14
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "지역 × 상태 — 행 합계 내림차순",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "region"
+            }
+          ],
+          [
+            {
+              "source": "status"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "amount"
+          }
+        ],
+        "sort": {
+          "value": "amount",
+          "agg": "SUM",
+          "direction": "desc"
+        }
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "region": "서울",
+              "status": "대기"
+            },
+            "values": {
+              "amount@@SUM": 5500.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 14200.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "진행"
+            },
+            "values": {
+              "amount@@SUM": 9000.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "대기"
+            },
+            "values": {
+              "amount@@SUM": 1500.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 800.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "진행"
+            },
+            "values": {
+              "amount@@SUM": 4500.0
+            }
+          },
+          {
+            "dims": {
+              "region": "대구",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 4200.0
+            }
+          },
+          {
+            "dims": {
+              "region": null,
+              "status": "취소"
+            },
+            "values": {
+              "amount@@SUM": 500.0
+            }
+          }
+        ],
+        "ordered": true
+      }
+    },
+    {
+      "case": "지역 × 상태 — 완료 금액 오름차순, 없는 칸은 마지막",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "region"
+            }
+          ],
+          [
+            {
+              "source": "status"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "amount"
+          }
+        ],
+        "sort": {
+          "value": "amount",
+          "agg": "SUM",
+          "direction": "asc",
+          "column": {
+            "status": "완료"
+          }
+        }
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "region": "부산",
+              "status": "대기"
+            },
+            "values": {
+              "amount@@SUM": 1500.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 800.0
+            }
+          },
+          {
+            "dims": {
+              "region": "부산",
+              "status": "진행"
+            },
+            "values": {
+              "amount@@SUM": 4500.0
+            }
+          },
+          {
+            "dims": {
+              "region": "대구",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 4200.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "대기"
+            },
+            "values": {
+              "amount@@SUM": 5500.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 14200.0
+            }
+          },
+          {
+            "dims": {
+              "region": "서울",
+              "status": "진행"
+            },
+            "values": {
+              "amount@@SUM": 9000.0
+            }
+          },
+          {
+            "dims": {
+              "region": null,
+              "status": "취소"
+            },
+            "values": {
+              "amount@@SUM": 500.0
+            }
+          }
+        ],
+        "ordered": true
+      }
+    }
+  ]
+}

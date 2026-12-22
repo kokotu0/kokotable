@@ -1,0 +1,687 @@
+import { StrictMode, createElement, type ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { buildColumns } from "../columns/ColumnBuilder";
+import { createColumnHelper } from "../columns/helper";
+import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
+import type { GroupsResult } from "kokotable/engine";
+import { RequestCache } from "./requestCache";
+import { useServerGrouping } from "./useServerGrouping";
+import { useServerTableData } from "./useServerTableData";
+
+/** StrictMode 로 감쌀 때만 감싼다 */
+function wrap(strict = false) {
+  return ({ children }: { children: ReactNode }) => (strict ? createElement(StrictMode, null, children) : children);
+}
+
+
+interface Row { idx: number; status: string; region: string; amount: number }
+
+const helper = createColumnHelper<Row>();
+const columns: TableColumnDefs<Row> = buildColumns<Row>([
+  helper.number({ key: "idx", header: "번호" }),
+  helper.text({
+    key: "status", header: "상태",
+    options: [{ label: "완료", value: "S3" }, { label: "대기", value: "S1" }],
+  }),
+  helper.text({ key: "region", header: "지역" }),
+  helper.number({ key: "amount", header: "금액" }).setAgg({ aggregations: ["sum"] }),
+]);
+
+const REQUEST: TableRequest = {
+  pagination: { pageIndex: 0, pageSize: 100 },
+  grouping: ["status", "region"],
+  aggregation: { amount: ["sum"] },
+  sorting: [{ id: "idx", desc: false }],
+};
+
+/** 백엔드 `execute_group` 이 주는 최상위 노드 응답 — `groups.nodes` 만 있고 `data` 는 빈다 */
+const NODES: GroupsResult = {
+  nodes: [
+    { group_key: "status", group_value: "S1", count: 2, aggregates: { amount: { sum: 600 } } },
+    { group_key: "status", group_value: "S3", count: 3, aggregates: { amount: { sum: 900 } } },
+  ],
+};
+
+describe("useServerGrouping — 백엔드 GroupsResult 해석", () => {
+  it("최상위는 groups.nodes(GroupNode: group_key/group_value/count/aggregates) 로 만들고 라벨은 컬럼 선택지로 해석한다", () => {
+    const queryFn = vi.fn();
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2 }),
+    { wrapper: wrap() },
+    );
+    expect(result.current.tree).toHaveLength(2);
+    const [wait, done] = result.current.tree;
+    expect(wait).toMatchObject({
+      groupKey: "status", groupValue: "S1", label: "대기", count: 2, depth: 0,
+      aggregates: { amount: { sum: 600 } }, path: [{ key: "status", value: "S1" }],
+    });
+    expect(done).toMatchObject({ groupKey: "status", groupValue: "S3", label: "완료", count: 3 });
+    // 아직 안 펼쳤으니 요청은 없다
+    expect(queryFn).not.toHaveBeenCalled();
+    expect(result.current.items.map((i) => i.type)).toEqual(["group", "group"]);
+  });
+
+  it("펼치면 그 경로의 groupExpansion 이 나가고, path 깊이에 따라 nodes → data 로 해석한다", async () => {
+    const log: TableRequest[] = [];
+    const queryFn = vi.fn(async (request: TableRequest): Promise<TableResponse<Row>> => {
+      log.push(request);
+      const depth = request.groupExpansion!.path.length;
+      if (depth < 2) {
+        // depth 1: status 아래 region 노드 3개 중 2개 (배치 2) — total 은 그 레벨의 전체 그룹 수
+        return {
+          data: [],
+          meta: { total_count: 3 },
+          groups: {
+            nodes: [
+              { group_key: "region", group_value: "서울", count: 2, aggregates: { amount: { sum: 500 } } },
+              { group_key: "region", group_value: "부산", count: 1, aggregates: { amount: { sum: 400 } } },
+            ],
+          },
+        };
+      }
+      // depth 2 = grouping 깊이 → 말단 행, groups 없음
+      const offset = request.groupExpansion!.offset;
+      const rows: Row[] = [
+        { idx: 1, status: "S3", region: "서울", amount: 100 },
+        { idx: 3, status: "S3", region: "서울", amount: 400 },
+      ];
+      return { data: rows.slice(offset, offset + request.groupExpansion!.limit), meta: { total_count: 2 }, groups: null };
+    });
+
+    const request: TableRequest = { ...REQUEST };
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2 }),
+    { wrapper: wrap() },
+    );
+
+    const done = result.current.tree[1]!;
+    act(() => result.current.expand.toggle(done.path));
+    await waitFor(() => expect(result.current.tree[1]!.children).toHaveLength(2));
+
+    // wire: 최상위 요청 그대로 + groupExpansion 만 덧붙는다
+    expect(log).toHaveLength(1);
+    expect(log[0]!.groupExpansion).toEqual({ path: [{ key: "status", value: "S3" }], offset: 0, limit: 2 });
+    expect(log[0]!.grouping).toEqual(["status", "region"]);
+    expect(log[0]!.aggregation).toEqual({ amount: ["sum"] });
+    expect(log[0]!.sorting).toEqual([{ id: "idx", desc: false }]);
+    expect(log[0]!.pagination).toEqual({ pageIndex: 0, pageSize: 100 });
+
+    // 응답 nodes → 자식 노드, total_count(3) > 받은 2 → 더 보기
+    const expanded = result.current.tree[1]!;
+    expect(expanded.children!.map((c) => c.groupValue)).toEqual(["서울", "부산"]);
+    expect(expanded.children![0]!.path).toEqual([{ key: "status", value: "S3" }, { key: "region", value: "서울" }]);
+    expect(expanded.children![0]!.depth).toBe(1);
+    expect(expanded).toMatchObject({ hasMore: true, loadedCount: 2, totalCount: 3 });
+    expect(result.current.items.map((i) => i.type)).toEqual(["group", "group", "group", "group", "loadMore"]);
+
+    // 더 보기 → offset 은 지금까지 받은 개수
+    act(() => result.current.loadMore(done.path));
+    await waitFor(() => expect(log).toHaveLength(2));
+    expect(log[1]!.groupExpansion).toEqual({ path: [{ key: "status", value: "S3" }], offset: 2, limit: 2 });
+
+    // 마지막 레벨을 펼치면 path 깊이 = grouping 깊이 → 말단 행(data)
+    const seoul = result.current.tree[1]!.children![0]!;
+    act(() => result.current.expand.toggle(seoul.path));
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+    const leafRequest = log[log.length - 1]!;
+    expect(leafRequest.groupExpansion).toEqual({
+      path: [{ key: "status", value: "S3" }, { key: "region", value: "서울" }], offset: 0, limit: 2,
+    });
+    expect(result.current.rows.map((r) => r.idx)).toEqual([1, 3]);
+    expect(result.current.items.some((i) => i.type === "leaf")).toBe(true);
+    // total_count(2) = 받은 2 → 더 보기 없음
+    const seoulNode = result.current.tree[1]!.children![0]!;
+    expect(seoulNode).toMatchObject({ hasMore: false, loadedCount: 2, totalCount: 2 });
+  });
+
+  it("meta.total_count 가 없으면 배치가 가득 찼는지로 hasMore 를 추정한다", async () => {
+    const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => ({
+      data: [],
+      groups: { nodes: [{ group_key: "region", group_value: "서울", count: 1, aggregates: {} }] },
+    }));
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 1 }),
+    { wrapper: wrap() },
+    );
+    act(() => result.current.expand.toggle(result.current.tree[0]!.path));
+    await waitFor(() => expect(result.current.tree[0]!.children).toHaveLength(1));
+    expect(result.current.tree[0]).toMatchObject({ hasMore: true, loadedCount: 1, totalCount: undefined });
+  });
+});
+
+describe("useServerGrouping — offset 0 재요청은 이어붙이지 않고 교체한다", () => {
+  /** depth 1 노드 2개를 언제나 그대로 돌려준다 — 같은 요청이 두 번 와도 응답은 같다 */
+  const subNodes = (): TableResponse<Row> => ({
+    data: [],
+    meta: { total_count: 2 },
+    groups: {
+      nodes: [
+        { group_key: "region", group_value: "서울", count: 2, aggregates: { amount: { sum: 500 } } },
+        { group_key: "region", group_value: "부산", count: 1, aggregates: { amount: { sum: 400 } } },
+      ],
+    },
+  });
+
+  it("StrictMode 에서 한 번 펼쳐도 하위 노드가 2개다 — 업데이터 두 번 호출로 중복 누적되지 않는다", async () => {
+    const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => subNodes());
+    const { result } = renderHook(
+      () => useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2 }),
+      { wrapper: wrap(true) },
+    );
+
+    const node = result.current.tree[1]!;
+    act(() => result.current.expand.toggle(node.path));
+    await waitFor(() => expect(result.current.tree[1]!.children).toBeDefined());
+
+    // 이어붙이던 시절엔 StrictMode 가 업데이터를 두 번 불러 4개가 됐다
+    expect(result.current.tree[1]!.children).toHaveLength(2);
+    expect(result.current.tree[1]!.children!.map((c) => c.groupValue)).toEqual(["서울", "부산"]);
+  });
+
+  // 피어 보고(2026-09-28): 실화면에서 "펼침 → 접음 → 펼침" 마다 행이 늘었다(30 → 32 → 31 → 33 → 32).
+  // 교체로 바꾼 뒤 정말 멈추는지, 그리고 두 번째 펼침에 **재요청이 아예 없는지**까지 본다.
+  it("펼침 → 접음 → 펼침 → 접음 을 돌려도 하위 노드 수가 그대로고, 두 번째 펼침은 받아 오지 않는다", async () => {
+    const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => subNodes());
+    const { result } = renderHook(
+      () => useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2 }),
+      { wrapper: wrap(true) },
+    );
+    const path = result.current.tree[1]!.path;
+    const childCount = () => result.current.tree[1]!.children?.length;
+
+    act(() => result.current.expand.toggle(path));
+    await waitFor(() => expect(childCount()).toBe(2));
+    const afterFirst = queryFn.mock.calls.length;
+
+    act(() => result.current.expand.toggle(path));            // 접음
+    expect(result.current.expand.isExpanded(path)).toBe(false);
+
+    act(() => result.current.expand.toggle(path));            // 다시 펼침
+    await waitFor(() => expect(result.current.expand.isExpanded(path)).toBe(true));
+    expect(childCount()).toBe(2);                             // 늘지 않는다
+
+    act(() => result.current.expand.toggle(path));            // 다시 접음
+    act(() => result.current.expand.toggle(path));            // 네 번째 토글
+    await waitFor(() => expect(result.current.expand.isExpanded(path)).toBe(true));
+    expect(childCount()).toBe(2);
+
+    // 받아 둔 레벨이 있으므로 두 번째 이후 펼침은 요청이 나가지 않는다
+    expect(queryFn.mock.calls.length).toBe(afterFirst);
+  });
+
+    it("offset 이 0 이 아니면 이어붙인다 (더 받기는 그대로 동작)", async () => {
+    const queryFn = vi.fn(async (request: TableRequest): Promise<TableResponse<Row>> => {
+      const offset = request.groupExpansion!.offset;
+      const all = [
+        { group_key: "region", group_value: "서울", count: 2, aggregates: { amount: { sum: 500 } } },
+        { group_key: "region", group_value: "부산", count: 1, aggregates: { amount: { sum: 400 } } },
+        { group_key: "region", group_value: "대구", count: 1, aggregates: { amount: { sum: 300 } } },
+        { group_key: "region", group_value: "인천", count: 1, aggregates: { amount: { sum: 200 } } },
+      ];
+      return { data: [], meta: { total_count: 4 }, groups: { nodes: all.slice(offset, offset + 2) } };
+    });
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2 }),
+    { wrapper: wrap() },
+    );
+
+    const node = result.current.tree[1]!;
+    act(() => result.current.expand.toggle(node.path));
+    await waitFor(() => expect(result.current.tree[1]!.children).toHaveLength(2));
+
+    act(() => result.current.loadMore(node.path));
+    await waitFor(() => expect(result.current.tree[1]!.children).toHaveLength(4));
+    expect(result.current.tree[1]!.children!.map((c) => c.groupValue)).toEqual(["서울", "부산", "대구", "인천"]);
+  });
+});
+
+describe("useServerGrouping — 단계 펼치기(expandToDepth)가 하위를 실제로 받아 온다", () => {
+  function serverFn() {
+    return vi.fn(async (request: TableRequest): Promise<TableResponse<Row>> => {
+      const path = request.groupExpansion!.path;
+      if (path.length < 2) {
+        return {
+          data: [], meta: { total_count: 2 },
+          groups: { nodes: [
+            { group_key: "region", group_value: "서울", count: 1, aggregates: {} },
+            { group_key: "region", group_value: "부산", count: 1, aggregates: {} },
+          ] },
+        };
+      }
+      return { data: [{ idx: 1, status: String(path[0]!.value), region: String(path[1]!.value), amount: 1 }], meta: { total_count: 1 }, groups: null };
+    });
+  }
+
+  it("expandToDepth(1) 은 최상위를 전부 펼치고 그 하위 노드를 받아 오며 depth 가 1 이 된다", async () => {
+    const queryFn = serverFn();
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES }),
+    { wrapper: wrap() },
+    );
+    expect(result.current.expand.depth).toBe(0);
+    act(() => { result.current.expand.expandToDepth(1); });
+    await waitFor(() => expect(result.current.tree.every((n) => !!n.children)).toBe(true));
+    expect(queryFn).toHaveBeenCalledTimes(2); // 최상위 2개의 하위
+    expect(result.current.expand.depth).toBe(1);
+    expect(result.current.items.filter((i) => i.type === "group")).toHaveLength(2 + 4);
+  });
+
+  it("expandToDepth(2) 는 하위 노드까지 받아 펼치고 말단 행이 rows 에 모인다, expandToDepth(0) 은 모두 접는다", async () => {
+    const queryFn = serverFn();
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES }),
+    { wrapper: wrap() },
+    );
+    act(() => { result.current.expand.expandToDepth(2); });
+    // 말단(depth 2)까지 다 받아 오면 rows 4 — 요청은 최상위 2 + 하위 4 = 6번
+    await waitFor(() => expect(result.current.rows).toHaveLength(4));
+    expect(result.current.expand.depth).toBe(2);
+    expect(queryFn).toHaveBeenCalledTimes(6);
+    expect(result.current.items.filter((i) => i.type === "leaf")).toHaveLength(4);
+    act(() => { result.current.expand.expandToDepth(0); });
+    expect(result.current.expand.depth).toBe(0);
+    expect(result.current.items.map((i) => i.type)).toEqual(["group", "group"]);
+    // 받아 둔 하위는 남아 있어 다시 펼칠 때 요청이 없다
+    act(() => { result.current.expand.expandToDepth(2); });
+    await waitFor(() => expect(result.current.items.filter((i) => i.type === "leaf")).toHaveLength(4));
+    expect(queryFn).toHaveBeenCalledTimes(6);
+  });
+
+  it("expandNodeToDepth 는 그 노드 아래만 받아 펼친다 — 다른 최상위는 그대로 접혀 있다", async () => {
+    const queryFn = serverFn();
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES }),
+    { wrapper: wrap() },
+    );
+    const s1 = result.current.tree[0]!.path;
+    act(() => { result.current.expand.expandNodeToDepth!(s1, 2); });
+    // S1 하위 1번 + S1 아래 지역 2개의 말단 2번 = 3번. S3 는 한 번도 안 받는다
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+    expect(queryFn).toHaveBeenCalledTimes(3);
+    expect(queryFn.mock.calls.every(([request]) => request.groupExpansion!.path[0]!.value === "S1")).toBe(true);
+    expect(result.current.expand.isExpanded(result.current.tree[1]!.path)).toBe(false);
+    expect(result.current.items.filter((i) => i.type === "leaf")).toHaveLength(2);
+    // 같은 노드를 1단계로 다시 — 그 아래 지역은 접히고 S1 자신은 펼친 채
+    act(() => { result.current.expand.expandNodeToDepth!(s1, 1); });
+    expect(result.current.expand.isExpanded(s1)).toBe(true);
+    expect(result.current.items.filter((i) => i.type === "leaf")).toHaveLength(0);
+    expect(result.current.items.filter((i) => i.type === "group")).toHaveLength(2 + 2);
+  });
+
+  it("expandAll 은 maxDepth 까지 펼친다", async () => {
+    const queryFn = serverFn();
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES }),
+    { wrapper: wrap() },
+    );
+    act(() => { result.current.expand.expandAll(); });
+    await waitFor(() => expect(result.current.rows).toHaveLength(4));
+    expect(result.current.expand.depth).toBe(2);
+  });
+
+  it("모두 펼치기는 받는 중인 것까지 세어 동시 요청이 4개를 넘지 않는다", async () => {
+    // 최상위 10개 · 각각 지역 3개 — 하위 요청이 10 + 30 번, 응답 시간은 들쭉날쭉하게
+    const headers: GroupsResult = {
+      nodes: Array.from({ length: 10 }, (_, i) => ({ group_key: "status", group_value: `S${i}`, count: 3, aggregates: {} })),
+    };
+    let inFlight = 0;
+    let peak = 0;
+    let calls = 0;
+    const queryFn = vi.fn(async (request: TableRequest): Promise<TableResponse<Row>> => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      calls += 1;
+      await new Promise((r) => setTimeout(r, 5 + (calls % 4) * 7));
+      inFlight -= 1;
+      const path = request.groupExpansion!.path;
+      if (path.length < 2) {
+        return {
+          data: [], meta: { total_count: 3 },
+          groups: { nodes: ["서울", "부산", "대구"].map((region) => ({ group_key: "region", group_value: region, count: 1, aggregates: {} })) },
+        };
+      }
+      return { data: [{ idx: calls, status: String(path[0]!.value), region: String(path[1]!.value), amount: 1 }], meta: { total_count: 1 }, groups: null };
+    });
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers }),
+    { wrapper: wrap() },
+    );
+    act(() => { result.current.expand.expandAll(); });
+    await waitFor(() => expect(result.current.rows).toHaveLength(30), { timeout: 5000 });
+    expect(queryFn).toHaveBeenCalledTimes(40);
+    expect(peak).toBeLessThanOrEqual(4);
+    expect(peak).toBeGreaterThan(1);
+  });
+});
+
+describe("useServerGrouping — 로딩 표시와 배치 즉시 반영", () => {
+  function slowServer(delay = 30) {
+    return vi.fn(async (request: TableRequest): Promise<TableResponse<Row>> => {
+      await new Promise((r) => setTimeout(r, delay));
+      const path = request.groupExpansion!.path;
+      const limit = request.groupExpansion!.limit;
+      if (path.length < 2) {
+        const all = ["서울", "부산", "대구", "광주", "대전"].map((v) => ({ group_key: "region", group_value: v, count: 1, aggregates: {} }));
+        return { data: [], meta: { total_count: all.length }, groups: { nodes: all.slice(0, limit) } };
+      }
+      return { data: [{ idx: 1, status: "S1", region: "서울", amount: 1 }], meta: { total_count: 1 }, groups: null };
+    });
+  }
+
+  it("펼치는 동안 items 에 pending 항목이 들어가고 expand.isLoading 이 참이다가, 받아 오면 둘 다 사라진다", async () => {
+    const queryFn = slowServer();
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES }),
+    { wrapper: wrap() },
+    );
+    act(() => { result.current.expand.toggle(result.current.tree[0]!.path); });
+    expect(result.current.expand.isLoading).toBe(true);
+    expect(result.current.items.some((i) => i.type === "pending")).toBe(true);
+    await waitFor(() => expect(result.current.expand.isLoading).toBe(false));
+    expect(result.current.items.some((i) => i.type === "pending")).toBe(false);
+    expect(result.current.items.filter((i) => i.type === "group")).toHaveLength(2 + 5);
+  });
+
+  it("batchSize 를 바꾸면 받아 둔 레벨을 비우고 펼쳐진 경로를 새 배치로 즉시 다시 받는다", async () => {
+    const queryFn = slowServer(5);
+    const { result, rerender } = renderHook(
+      ({ batchSize }: { batchSize: number }) =>
+        useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize }),
+      { initialProps: { batchSize: 2 }, wrapper: wrap() },
+    );
+    act(() => { result.current.expand.toggle(result.current.tree[0]!.path); });
+    await waitFor(() => expect(result.current.tree[0]!.children).toHaveLength(2));
+    expect(result.current.tree[0]!.hasMore).toBe(true);
+    rerender({ batchSize: 100 });
+    await waitFor(() => expect(result.current.tree[0]!.children).toHaveLength(5));
+    expect(result.current.tree[0]!.hasMore).toBe(false);
+    expect(result.current.expand.isExpanded(result.current.tree[0]!.path)).toBe(true);
+    expect(queryFn.mock.calls.at(-1)![0].groupExpansion!.limit).toBe(100);
+  });
+});
+
+// 하위 펼치기도 표의 요청 관리자를 탄다 — 같은 경로 · offset 은 합쳐지고, 받아 둔 레벨은 다시 펼칠 때 그대로 쓴다
+describe("하위 펼치기가 요청 관리자를 탄다", () => {
+  const subNodes = (): TableResponse<Row> => ({
+    data: [],
+    meta: { total_count: 2 },
+    groups: {
+      nodes: [
+        { group_key: "region", group_value: "서울", count: 2, aggregates: { amount: { sum: 500 } } },
+        { group_key: "region", group_value: "부산", count: 1, aggregates: { amount: { sum: 400 } } },
+      ],
+    },
+  });
+
+  it("관리자에 그 경로의 결과가 남는다 — 같은 관리자로 다시 펼치면 부르지 않는다", async () => {
+    const cache = new RequestCache();
+    const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => subNodes());
+    const options = { request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2, cache };
+    const first = renderHook(() => useServerGrouping<Row>(options), { wrapper: wrap() });
+    act(() => { first.result.current.expand.toggle(first.result.current.tree[0]!.path); });
+    await waitFor(() => expect(first.result.current.tree[0]!.children).toHaveLength(2));
+    first.unmount();
+
+    const second = renderHook(() => useServerGrouping<Row>(options), { wrapper: wrap() });
+    act(() => { second.result.current.expand.toggle(second.result.current.tree[0]!.path); });
+    await waitFor(() => expect(second.result.current.tree[0]!.children).toHaveLength(2));
+    expect(queryFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("StrictMode 가 같은 경로를 두 번 받아 와도 요청은 한 번이다 — dedupe", async () => {
+    const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => subNodes());
+    const { result } = renderHook(
+      () => useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2 }),
+      { wrapper: wrap(true) },
+    );
+    act(() => { result.current.expand.toggle(result.current.tree[0]!.path); });
+    await waitFor(() => expect(result.current.tree[0]!.children).toHaveLength(2));
+
+    // 예전에는 같은 offset 0 이 2건 나갔다 — 이제 한 키로 합쳐진다
+    expect(queryFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("경로가 다르면 키도 다르다 — 서로의 결과를 밟지 않는다", async () => {
+    const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => subNodes());
+    const { result } = renderHook(
+      () => useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2 }),
+      { wrapper: wrap() },
+    );
+    act(() => { result.current.expand.toggle(result.current.tree[0]!.path); });
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+    act(() => { result.current.expand.toggle(result.current.tree[1]!.path); });
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+  });
+});
+
+// 서버 그룹핑은 전부 접힌 채 시작했다. 사람 수가 적은 목록은 펼친 게 기본 보기다
+describe("서버 그룹핑 초기 펼침", () => {
+  const sub = (): TableResponse<Row> => ({
+    data: [], meta: { total_count: 2 },
+    groups: { nodes: [
+      { group_key: "region", group_value: "서울", count: 2, aggregates: {} },
+      { group_key: "region", group_value: "부산", count: 1, aggregates: {} },
+    ] },
+  });
+
+  it("initialExpandDepth: 1 이면 첫 응답의 최상위가 펼쳐진 채 시작한다", async () => {
+    const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => sub());
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({
+        request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES,
+        batchSize: 2, initialExpandDepth: 1,
+      }),
+      { wrapper: wrap() },
+    );
+    await waitFor(() => expect(result.current.tree[0]!.children).toBeDefined());
+    expect(result.current.expand.isExpanded(result.current.tree[0]!.path)).toBe(true);
+    expect(result.current.tree[1]!.children).toBeDefined();
+  });
+
+  it("미지정이면 전과 같이 접힌 채 시작한다 — 요청도 안 나간다", async () => {
+    const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => sub());
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({
+        request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2,
+      }),
+      { wrapper: wrap() },
+    );
+    expect(result.current.expand.isExpanded(result.current.tree[0]!.path)).toBe(false);
+    expect(queryFn).not.toHaveBeenCalled();
+  });
+
+  it("사용자가 접은 뒤에는 다시 펼치지 않는다 — 한 번만 돈다", async () => {
+    const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => sub());
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({
+        request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES,
+        batchSize: 2, initialExpandDepth: 1,
+      }),
+      { wrapper: wrap() },
+    );
+    await waitFor(() => expect(result.current.tree[0]!.children).toBeDefined());
+    const path = result.current.tree[0]!.path;
+    act(() => result.current.expand.toggle(path));
+    expect(result.current.expand.isExpanded(path)).toBe(false);
+    // 한 틱 더 — 효과가 다시 돌아 펼치면 여기서 true 가 된다
+    await waitFor(() => expect(result.current.expand.isExpanded(path)).toBe(false));
+  });
+});
+
+describe("저장 뒤 무효화 — 펼친 그룹 하위도 다시 받는다", () => {
+  const GROUPING = ["status"];
+  const LIST_REQUEST: TableRequest = { pagination: { pageIndex: 0, pageSize: 100 }, grouping: GROUPING };
+
+  /** 최상위(path [])는 상태별 노드, path 1 은 그 상태의 행. 집계를 싣지 않아 금액만 바뀌면 노드 응답은 앞과 똑같다 */
+  function mutableServer(initial: Row[]) {
+    const server = { db: initial };
+    const queryFn = vi.fn(async (request: TableRequest): Promise<TableResponse<Row>> => {
+      const path = request.groupExpansion?.path ?? [];
+      if (path.length === 0) {
+        const values = [...new Set(server.db.map((r) => r.status))].sort();
+        return {
+          data: [], meta: { total_count: values.length },
+          groups: { nodes: values.map((v) => ({
+            group_key: "status", group_value: v, count: server.db.filter((r) => r.status === v).length, aggregates: {},
+          })) },
+        };
+      }
+      const rows = server.db.filter((r) => r.status === path[0]!.value);
+      return { data: rows, meta: { total_count: rows.length }, groups: null };
+    });
+    return { server, queryFn };
+  }
+
+  function render(queryFn: ReturnType<typeof mutableServer>["queryFn"], cache: RequestCache) {
+    return renderHook(() => {
+      const data = useServerTableData<Row>({ request: LIST_REQUEST, queryFn, cache, queryKey: ["orders"] });
+      const group = useServerGrouping<Row>({
+        request: LIST_REQUEST, queryFn, grouping: GROUPING, columns, cache,
+        headers: data.groups, dataUpdatedAt: data.updatedAt, queryKey: ["orders"],
+      });
+      return { data, group };
+    });
+  }
+
+  const subCalls = (queryFn: ReturnType<typeof mutableServer>["queryFn"], value: string) =>
+    queryFn.mock.calls.filter(([request]) => request.groupExpansion?.path[0]?.value === value).length;
+
+  it("무효화 뒤 펼친 그룹의 행이 새 값으로 바뀌고, 받는 동안 옛 행이 그대로 보인다. 접힌 그룹은 다시 펼칠 때 새로 받는다", async () => {
+    const cache = new RequestCache();
+    const { server, queryFn } = mutableServer([
+      { idx: 1, status: "S1", region: "서울", amount: 100 },
+      { idx: 2, status: "S1", region: "부산", amount: 200 },
+      { idx: 3, status: "S3", region: "서울", amount: 300 },
+    ]);
+    const { result } = render(queryFn, cache);
+    await waitFor(() => expect(result.current.group.tree).toHaveLength(2));
+
+    const [s1, s3] = result.current.group.tree.map((n) => n.path);
+    act(() => result.current.group.expand.toggle(s1!));
+    act(() => result.current.group.expand.toggle(s3!));
+    await waitFor(() => expect(result.current.group.rows).toHaveLength(3));
+    act(() => result.current.group.expand.toggle(s3!));                // S3 는 접어 둔다
+
+    // 저장 — 금액만 바뀌었다
+    server.db = server.db.map((row) => ({ ...row, amount: row.amount + 1 }));
+    act(() => cache.invalidate());
+    // 새 행이 오기 전에도 펼친 그룹이 비지 않는다
+    expect(result.current.group.tree[0]!.rows).toHaveLength(2);
+    expect(result.current.group.items.some((i) => i.type === "pending")).toBe(false);
+
+    await waitFor(() => expect(result.current.group.tree[0]!.rows!.map((r) => r.amount)).toEqual([101, 201]));
+    expect(result.current.group.expand.isExpanded(s1!)).toBe(true);
+    // 접힌 S3 의 받아 둔 하위는 버렸다 — 다시 받는 요청도 없다
+    expect(result.current.group.tree[1]!.rows).toBeUndefined();
+    expect(subCalls(queryFn, "S3")).toBe(1);
+
+    act(() => result.current.group.expand.toggle(s3!));
+    await waitFor(() => expect(result.current.group.tree[1]!.rows?.map((r) => r.amount)).toEqual([301]));
+    expect(subCalls(queryFn, "S3")).toBe(2);
+
+    // 다시 받기가 또 다른 재조회를 부르지 않는다
+    const calls = queryFn.mock.calls.length;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(queryFn.mock.calls.length).toBe(calls);
+  });
+
+  it("무효화 없는 같은 조건 재조회(refetch)도 staleTime 안의 하위 결과를 쓰지 않고 다시 받는다", async () => {
+    const { server, queryFn } = mutableServer([{ idx: 1, status: "S1", region: "서울", amount: 100 }]);
+    const { result } = render(queryFn, new RequestCache());
+    await waitFor(() => expect(result.current.group.tree).toHaveLength(1));
+    const s1 = result.current.group.tree[0]!.path;
+    act(() => result.current.group.expand.toggle(s1));
+    await waitFor(() => expect(result.current.group.rows).toHaveLength(1));
+
+    server.db = [{ idx: 1, status: "S1", region: "서울", amount: 999 }];
+    act(() => result.current.data.refetch());
+    await waitFor(() => expect(result.current.group.rows.map((r) => r.amount)).toEqual([999]));
+  });
+});
+
+describe("하위 받기 실패 — 빈 결과가 아니라 실패로 남는다", () => {
+  const subNodes = (): TableResponse<Row> => ({
+    data: [],
+    meta: { total_count: 2 },
+    groups: {
+      nodes: [
+        { group_key: "region", group_value: "서울", count: 2, aggregates: {} },
+        { group_key: "region", group_value: "부산", count: 1, aggregates: {} },
+      ],
+    },
+  });
+
+  function flaky() {
+    const state = { fail: true };
+    const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => {
+      if (state.fail) throw new Error("boom");
+      return subNodes();
+    });
+    return { state, queryFn };
+  }
+
+  it("실패는 isGroupFailed 로 드러나고 펼침은 유지된다. 다시 펼치면 다시 시도하고, retry 로 성공한다", async () => {
+    const { state, queryFn } = flaky();
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2 }),
+    { wrapper: wrap() },
+    );
+    const path = result.current.tree[1]!.path;
+    expect(result.current.isGroupFailed(path)).toBe(false);
+
+    act(() => result.current.expand.toggle(path));
+    await waitFor(() => expect(result.current.isGroupFailed(path)).toBe(true));
+    expect((result.current.getGroupError(path) as Error).message).toBe("boom");
+    expect(result.current.expand.isExpanded(path)).toBe(true);
+    expect(result.current.tree[1]!.children).toBeUndefined();
+    expect(result.current.expand.isLoading).toBe(false);
+    // 다른 그룹은 실패가 아니다
+    expect(result.current.isGroupFailed(result.current.tree[0]!.path)).toBe(false);
+
+    // 접었다 다시 펼치면 다시 받는다 (여전히 실패)
+    act(() => result.current.expand.toggle(path));
+    act(() => result.current.expand.toggle(path));
+    expect(result.current.isGroupFailed(path)).toBe(false);         // 받는 중에는 실패가 아니다
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.isGroupFailed(path)).toBe(true));
+
+    state.fail = false;
+    act(() => result.current.retry(path));
+    await waitFor(() => expect(result.current.tree[1]!.children).toHaveLength(2));
+    expect(queryFn).toHaveBeenCalledTimes(3);
+    expect(result.current.isGroupFailed(path)).toBe(false);
+    expect(result.current.getGroupError(path)).toBeUndefined();
+  });
+
+  it("실패한 그룹을 접었다 펼치면 다시 받아 성공한다", async () => {
+    const { state, queryFn } = flaky();
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2 }),
+    { wrapper: wrap() },
+    );
+    const path = result.current.tree[0]!.path;
+    act(() => result.current.expand.toggle(path));
+    await waitFor(() => expect(result.current.isGroupFailed(path)).toBe(true));
+
+    state.fail = false;
+    act(() => result.current.expand.toggle(path));
+    act(() => result.current.expand.toggle(path));
+    await waitFor(() => expect(result.current.tree[0]!.children).toHaveLength(2));
+    expect(result.current.isGroupFailed(path)).toBe(false);
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("단계 펼치기는 실패한 그룹에서 멈추고 되풀이해 요청하지 않는다", async () => {
+    const { queryFn } = flaky();
+    const { result } = renderHook(() =>
+      useServerGrouping<Row>({ request: REQUEST, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, batchSize: 2 }),
+    { wrapper: wrap() },
+    );
+    act(() => { result.current.expand.expandToDepth(1); });
+    await waitFor(() => expect(result.current.expand.isLoading).toBe(false));
+    expect(result.current.tree.every((n) => result.current.isGroupFailed(n.path))).toBe(true);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+});

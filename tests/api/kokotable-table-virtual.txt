@@ -1,0 +1,7 @@
+# kokotable/table/virtual 1.0
+VirtualKokoTable
+VirtualKokoTableProps
+VirtualPivotTable
+VirtualPivotTableProps
+VirtualTableContent
+VirtualTableContentProps

@@ -1,0 +1,294 @@
+//! 응답 모양 — 공통 시험 묶음이 견주지 않는 칸(N:1 객체 · 1:N 목록 · 시각 꼴 · 숨긴 열)이 Python 서버의 응답과 같은 꼴인지.
+
+#[path = "../examples/conformance/support.rs"]
+mod support;
+
+use koko_table_server::{ColumnType, Db, PivotBody, Relation, Table, TableRequest, run_pivot, run_table_request};
+use serde_json::json;
+
+async fn seeded() -> Db {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    support::load_seed(&db, true).await;
+    db
+}
+
+#[tokio::test]
+async fn order_rows_carry_relations_and_wall_clock_times() {
+    let db = seeded().await;
+    let tables = support::tables();
+    let orders = tables.iter().find(|t| t.name == "orders").unwrap();
+    let request: TableRequest = serde_json::from_value(json!({
+        "sorting": [{ "id": "idx" }],
+        "pagination": { "pageIndex": 0, "pageSize": 1 },
+        "virtualColumns": { "vc": { "expr": "{amount} / 4", "type": "number" } }
+    }))
+    .unwrap();
+    let response = serde_json::to_value(run_table_request(&db, orders, &request).await.unwrap()).unwrap();
+    assert_eq!(response["meta"]["total_count"], 14);
+    assert_eq!(response["groups"], serde_json::Value::Null);
+    let row = &response["data"][0];
+    assert_eq!(row["created_at"], "2026-01-10T09:00:00");
+    assert_eq!(row["due_date"], "2026-01-15");
+    assert_eq!(row["paid"], true);
+    assert_eq!(row["rate"], 0.1);
+    assert_eq!(row["vc"], 375.0);
+    assert_eq!(row["customer"], json!({ "idx": 1, "name": "김하늘", "grade": "VIP", "region": "서울" }));
+    assert_eq!(
+        row["items"],
+        json!([
+            { "idx": 1, "sku": "A", "unit_price": 500, "qty": 2 },
+            { "idx": 2, "sku": "B", "unit_price": 250, "qty": 2 }
+        ])
+    );
+    for hidden in ["secret", "customer_idx", "deleted"] {
+        assert!(row.get(hidden).is_none(), "숨긴 열 {hidden} 이 응답에 실렸다");
+    }
+}
+
+#[tokio::test]
+async fn deleted_children_are_not_listed() {
+    let db = seeded().await;
+    let tables = support::tables();
+    let orders = tables.iter().find(|t| t.name == "orders").unwrap();
+    let request: TableRequest = serde_json::from_value(json!({
+        "columnFilters": [{ "id": "idx", "value": 5 }],
+        "columnFilterFns": { "idx": "equals" },
+        "pagination": { "pageIndex": 0, "pageSize": 10 }
+    }))
+    .unwrap();
+    let response = serde_json::to_value(run_table_request(&db, orders, &request).await.unwrap()).unwrap();
+    assert_eq!(response["data"][0]["items"], json!([]));
+}
+
+#[tokio::test]
+async fn pivot_month_axis_and_metadata() {
+    let db = seeded().await;
+    let tables = support::tables();
+    let orders = tables.iter().find(|t| t.name == "orders").unwrap();
+    let body: PivotBody = serde_json::from_value(json!({
+        "spec": {
+            "axes": [[{ "source": "created_at", "transform": "month" }], [{ "source": "paid" }]],
+            "values": [{ "agg": "SUM", "source": "amount" }]
+        }
+    }))
+    .unwrap();
+    let result =
+        serde_json::to_value(run_pivot(&db, orders, &body.spec, body.request.as_ref()).await.unwrap()).unwrap();
+    assert_eq!(result["total_source_rows"], 14);
+    assert_eq!(result["dimensions"][0]["source"], "created_at_month");
+    let labels: Vec<&str> =
+        result["dimensions"][0]["values"].as_array().unwrap().iter().map(|v| v["label"].as_str().unwrap()).collect();
+    assert!(labels.contains(&"1월"));
+    assert_eq!(
+        result["values_meta"][0]["available_aggs"],
+        json!(["SUM", "COUNT", "AVG", "MIN", "MAX", "COUNT_DISTINCT"])
+    );
+}
+
+#[tokio::test]
+async fn pivot_subtotals_add_exact_vertex_facts() {
+    let db = seeded().await;
+    let tables = support::tables();
+    let orders = tables.iter().find(|t| t.name == "orders").unwrap();
+    let spec = |subtotals: bool| -> PivotBody {
+        serde_json::from_value(json!({
+            "spec": {
+                "axes": [[{ "source": "region" }], [{ "source": "status" }]],
+                "values": [{ "agg": "COUNT_DISTINCT", "source": "status", "aggs": ["COUNT_DISTINCT"] }],
+                "subtotals": subtotals
+            }
+        }))
+        .unwrap()
+    };
+    let plain = serde_json::to_value(run_pivot(&db, orders, &spec(false).spec, None).await.unwrap()).unwrap();
+    let result = serde_json::to_value(run_pivot(&db, orders, &spec(true).spec, None).await.unwrap()).unwrap();
+    let facts = result["facts"].as_array().unwrap();
+    let leaf: Vec<_> = facts.iter().filter(|f| f.get("rolled_up").is_none()).cloned().collect();
+    let rolled: Vec<_> = facts.iter().filter(|f| f.get("rolled_up").is_some()).collect();
+    assert_eq!(serde_json::Value::Array(leaf.clone()), plain["facts"]);
+    assert_eq!(result["dimensions"], plain["dimensions"]);
+    let mut regions: Vec<_> = leaf.iter().map(|f| f["dim_values"]["region"].clone()).collect();
+    regions.dedup();
+    let mut statuses: Vec<_> = leaf.iter().map(|f| f["dim_values"]["status"].to_string()).collect();
+    statuses.sort();
+    statuses.dedup();
+    // 차례: (1,0) 행 합계 → (0,1) 열 합계 → (0,0) 총계
+    assert_eq!(rolled.len(), regions.len() + statuses.len() + 1);
+    for fact in &rolled[..regions.len()] {
+        assert_eq!(fact["rolled_up"], json!(["status"]));
+        // 상태의 고유 개수 = 그 지역의 상태 칸 수 — 칸끼리 더한 값이 아니다
+        let cells = leaf.iter().filter(|f| f["dim_values"]["region"] == fact["dim_values"]["region"]).count();
+        assert_eq!(fact["values"]["status@@COUNT_DISTINCT"], json!(cells as f64));
+    }
+    assert_eq!(
+        *rolled.last().unwrap(),
+        &json!({ "dim_values": {}, "values": { "status@@COUNT_DISTINCT": statuses.len() as f64 }, "rolled_up": ["region", "status"] })
+    );
+}
+
+#[tokio::test]
+async fn unknown_relation_operator_is_a_bad_request() {
+    let db = seeded().await;
+    let tables = support::tables();
+    let orders = tables.iter().find(|t| t.name == "orders").unwrap();
+    let request: TableRequest = serde_json::from_value(json!({
+        "columnFilters": [{ "id": "items", "value": "x" }],
+        "columnFilterFns": { "items": "contains" },
+        "pagination": { "pageIndex": 0, "pageSize": 10 }
+    }))
+    .unwrap();
+    let error = run_table_request(&db, orders, &request).await.unwrap_err();
+    assert_eq!(error.status, 400);
+    assert!(
+        error.detail.starts_with("orders: 해석할 수 없는 컬럼 경로 — items: 관계 경로에는 관계 연산자"),
+        "{}",
+        error.detail
+    );
+}
+
+#[test]
+fn duplicate_and_builtin_aggregation_names_are_rejected() {
+    use koko_table_server::{ColumnType, Table};
+    let table = Table::new("test").aggregation("p90", ColumnType::is_numeric, support::percentile::p90);
+    for name in ["p90", "sum", "", "bad__id", "1abc"] {
+        assert!(
+            std::panic::catch_unwind(|| {
+                table.clone().aggregation(name, ColumnType::is_numeric, support::percentile::p90)
+            })
+            .is_err()
+        );
+    }
+}
+
+#[tokio::test]
+async fn group_registration_is_local_and_preserves_column_permissions_and_types() {
+    use koko_table_server::ColumnType;
+    let db = seeded().await;
+    let table = support::tables().into_iter().find(|t| t.name == "orders").unwrap();
+    let other = table.clone().aggregation("double", ColumnType::is_numeric, |values| json!(values.len() * 2));
+    let request: TableRequest = serde_json::from_value(json!({
+        "grouping": ["status"], "aggregation": {"amount": ["double", "p90", "sum", "p90"], "memo": ["p90"]},
+        "pagination": {"pageIndex": 0, "pageSize": 1}
+    }))
+    .unwrap();
+    for (target, expected) in [
+        (&table, json!({"amount": {"p90": 3000, "sum": 7000}})),
+        (&other, json!({"amount": {"p90": 3000, "sum": 7000, "double": 6}})),
+    ] {
+        let result = run_table_request(&db, target, &request).await.unwrap();
+        let nodes = result.groups.unwrap().nodes.unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].group_value, "대기");
+        let names: Vec<_> = nodes[0].aggregates["amount"].keys().map(String::as_str).collect();
+        assert!(names.ends_with(&["p90", "sum"]));
+        assert_eq!(serde_json::to_value(&nodes[0].aggregates).unwrap(), expected);
+    }
+    let hidden = serde_json::from_value(json!({
+        "grouping": ["status"], "aggregation": {"customer_idx": ["p90"]}
+    }))
+    .unwrap();
+    assert_eq!(run_table_request(&db, &table, &hidden).await.unwrap_err().status, 400);
+}
+
+#[tokio::test]
+async fn iso_week_starts_before_new_year() {
+    let db = seeded().await;
+    let table = support::tables().into_iter().find(|t| t.name == "orders").unwrap();
+    let body: PivotBody = serde_json::from_value(json!({
+        "request": { "columnFilters": [{"id": "idx", "value": 5}], "columnFilterFns": {"idx": "equals"} },
+        "spec": {
+            "axes": [[{"source": "created_at", "transform": "week"}], [{"source": "status"}]],
+            "values": [{"agg": "SUM", "source": "amount"}]
+        }
+    }))
+    .unwrap();
+    let result =
+        serde_json::to_value(run_pivot(&db, &table, &body.spec, body.request.as_ref()).await.unwrap()).unwrap();
+    assert_eq!(result["facts"].as_array().unwrap().len(), 1);
+    assert_eq!(result["facts"][0]["dim_values"]["created_at_week"], 1);
+}
+
+#[tokio::test]
+async fn year_month_and_year_quarter_carry_the_year() {
+    let db = seeded().await;
+    let table = support::tables().into_iter().find(|t| t.name == "orders").unwrap();
+    let body: PivotBody = serde_json::from_value(json!({
+        "spec": {
+            "axes": [
+                [{"source": "created_at", "transform": "year_month"}],
+                [{"source": "created_at", "transform": "year_quarter"}]
+            ],
+            "values": [{"agg": "SUM", "source": "amount"}]
+        }
+    }))
+    .unwrap();
+    let result =
+        serde_json::to_value(run_pivot(&db, &table, &body.spec, body.request.as_ref()).await.unwrap()).unwrap();
+    // 행 묶기와 같은 값 — 연*100+월, 연*10+분기
+    let mut cells: Vec<(i64, i64, f64)> = result["facts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            (
+                f["dim_values"]["created_at_year_month"].as_i64().unwrap(),
+                f["dim_values"]["created_at_year_quarter"].as_i64().unwrap(),
+                f["values"]["amount@@SUM"].as_f64().unwrap(),
+            )
+        })
+        .collect();
+    cells.sort_by_key(|c| c.0);
+    assert_eq!(
+        cells,
+        vec![(202512, 20254, 500.0), (202601, 20261, 26300.0), (202602, 20261, 8500.0), (202603, 20261, 4900.0)]
+    );
+    let labels = |i: usize| -> Vec<(i64, String)> {
+        let mut out: Vec<(i64, String)> = result["dimensions"][i]["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| (v["raw"].as_i64().unwrap(), v["label"].as_str().unwrap().to_string()))
+            .collect();
+        out.sort();
+        out
+    };
+    assert_eq!(
+        labels(0),
+        vec![
+            (202512, "2025년 12월".into()),
+            (202601, "2026년 1월".into()),
+            (202602, "2026년 2월".into()),
+            (202603, "2026년 3월".into())
+        ]
+    );
+    assert_eq!(labels(1), vec![(20254, "2025년 4분기".into()), (20261, "2026년 1분기".into())]);
+}
+
+/// 부모가 바인드 상한(SQLite 32,766)보다 많아도 읽고, 자식은 적은 순서와 상관없이 기본 키 순서다.
+#[tokio::test]
+async fn children_of_many_parents_come_in_primary_key_order() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    for sql in [
+        "CREATE TABLE big_orders (idx INTEGER PRIMARY KEY)",
+        "CREATE TABLE big_items (idx INTEGER PRIMARY KEY, order_idx INTEGER, sku TEXT)",
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 33000) INSERT INTO big_orders SELECT i FROM n",
+        "INSERT INTO big_items SELECT idx + 100000, idx, 'a' FROM big_orders UNION ALL SELECT idx, idx, 'b' FROM big_orders",
+    ] {
+        db.execute(sql).await.unwrap();
+    }
+    let request: TableRequest = serde_json::from_value(json!({
+        "columnFilters": [{ "id": "idx", "value": 0 }],
+        "columnFilterFns": { "idx": "greaterThan" },
+        "pagination": { "pageIndex": 0, "pageSize": 999_999 }
+    }))
+    .unwrap();
+    let items = || Relation::one_to_many("items", "big_items", "idx", "order_idx").column("sku", ColumnType::Text);
+    // `idx` 를 싣지 않으면 기본 키를 적고, 실으면 적지 않아도 그 순서다
+    for relation in [items().primary_key("idx"), items().column("idx", ColumnType::Integer)] {
+        let table = Table::new("big_orders").column("idx", ColumnType::Integer).relation(relation);
+        let response = serde_json::to_value(run_table_request(&db, &table, &request).await.unwrap()).unwrap();
+        let rows = response["data"].as_array().unwrap();
+        assert_eq!(rows.len(), 33000);
+        assert!(rows.iter().all(|row| row["items"][0]["sku"] == "b" && row["items"][1]["sku"] == "a"));
+    }
+}

@@ -1,0 +1,211 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "참 · 거짓 equals — true · false · 'true' · 'false' · EMPTY(값 없는 칸) · 둘 이상(또는).",
+  "cases": [
+    {
+      "case": "equals true",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          10,
+          9,
+          6,
+          4,
+          1
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "equals false — NULL 은 거짓이 아니다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": false
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          11,
+          8,
+          5,
+          2
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "equals 'true' 글자",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": "true"
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          10,
+          9,
+          6,
+          4,
+          1
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "equals 'false' 글자",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": "false"
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          11,
+          8,
+          5,
+          2
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "equals EMPTY — 값 없는 칸",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": "EMPTY"
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          7,
+          3
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "equals [true, EMPTY] — 둘 중 하나",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": [
+              "true",
+              "EMPTY"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          12,
+          10,
+          9,
+          7,
+          6,
+          4,
+          3,
+          1
+        ],
+        "rowCount": 9
+      }
+    }
+  ]
+}

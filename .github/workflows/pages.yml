@@ -1,0 +1,75 @@
+name: pages
+
+# 랜딩 + 문서 + 라이브 데모(demo-site/) 와 Storybook 을 GitHub Pages 로 낸다.
+#   https://kokotu0.github.io/kokotable/            랜딩 · 라이브 데모(클라이언트 모드)
+#   https://kokotu0.github.io/kokotable/#/docs/...  demo-site/docs/*.md
+#   https://kokotu0.github.io/kokotable/storybook/  Storybook
+#
+# 처음 한 번: 저장소 Settings > Pages > Source 를 "GitHub Actions" 로 둔다.
+
+on:
+  push:
+    branches: ["master"]
+    paths: ["demo-site/**", "stories/**", "packages/**", ".storybook/**", "README.md", "package.json", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+# 권한은 job 별로 — 의존성을 설치하는 build 에는 배포 권한(OIDC)을 주지 않는다
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: astral-sh/setup-uv@v5
+      - run: npm ci
+      - run: npm run site:typecheck
+      # 공개 사이트에는 데모 서버가 없다 — 조회 응답을 파일로 함께 올리고 클라이언트 모드만 연다
+      - run: npm run site:build
+        env:
+          SITE_BASE: /${{ github.event.repository.name }}/
+          VITE_DEMO_STATIC: "1"
+      - name: 데모 자료를 파일로
+        run: |
+          uv venv --python 3.13 servers/python/.venv
+          uv pip install -e "./servers/python[fastapi]" uvicorn --python servers/python/.venv/bin/python
+          npm run demo:server & server=$!
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8765/health >/dev/null && break; sleep 2; done
+          node scripts/demo-data.mjs http://127.0.0.1:8765 site-dist/demo-data
+          kill $server
+      - if: hashFiles('packages/renderers/shadcn/src/index.ts') != ''
+        run: npm run registry:build -- --out site-dist/r
+      - name: 서버 없이 예제가 도는지
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@1.66.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/e2e/site-static.mjs
+        env:
+          SITE_BASE: /${{ github.event.repository.name }}/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site-dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

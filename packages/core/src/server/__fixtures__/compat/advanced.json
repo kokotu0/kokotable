@@ -1,0 +1,627 @@
+{
+  "leafColumnIds": [
+    "idx",
+    "customer",
+    "channel",
+    "region",
+    "status",
+    "amount",
+    "quantity",
+    "ordered_at",
+    "active",
+    "memo",
+    "items",
+    "items_linear"
+  ],
+  "initialVisibility": {
+    "memo": false
+  },
+  "scenarios": {
+    "initial": {
+      "request": {
+        "columnFilters": [],
+        "columnFilterFns": {},
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbXSwiY29sdW1uRmlsdGVyRm5zIjp7ImlkeCI6ImluQXJyYXkiLCJjdXN0b21lciI6ImZ1enp5IiwiY2hhbm5lbCI6ImluQXJyYXkiLCJyZWdpb24iOiJpbkFycmF5Iiwic3RhdHVzIjoiaW5BcnJheSIsImFtb3VudCI6ImJldHdlZW5JbmNsdXNpdmUiLCJxdWFudGl0eSI6ImJldHdlZW5JbmNsdXNpdmUiLCJvcmRlcmVkX2F0IjoiYmV0d2VlbkluY2x1c2l2ZSIsImFjdGl2ZSI6ImVxdWFscyIsIm1lbW8iOiJmdXp6eSIsIml0ZW1zIjoiaGFzQW55IiwiaXRlbXNfbGluZWFyIjoibGluZWFyQ29udGFpbnMifSwiZ2xvYmFsRmlsdGVyIjoiIiwicGFnaW5hdGlvbiI6eyJwYWdlSW5kZXgiOjAsInBhZ2VTaXplIjozMH0sInNvcnRpbmciOltdfQ",
+      "tpDecoded": {
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasAny",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": []
+      },
+      "preset": {
+        "columnVisibility": {
+          "memo": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasAny",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasAny",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    },
+    "relation-hasChild": {
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasChild"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbeyJpZCI6Iml0ZW1zIiwidmFsdWUiOnRydWV9XSwiY29sdW1uRmlsdGVyRm5zIjp7ImlkeCI6ImluQXJyYXkiLCJjdXN0b21lciI6ImZ1enp5IiwiY2hhbm5lbCI6ImluQXJyYXkiLCJyZWdpb24iOiJpbkFycmF5Iiwic3RhdHVzIjoiaW5BcnJheSIsImFtb3VudCI6ImJldHdlZW5JbmNsdXNpdmUiLCJxdWFudGl0eSI6ImJldHdlZW5JbmNsdXNpdmUiLCJvcmRlcmVkX2F0IjoiYmV0d2VlbkluY2x1c2l2ZSIsImFjdGl2ZSI6ImVxdWFscyIsIm1lbW8iOiJmdXp6eSIsIml0ZW1zIjoiaGFzQ2hpbGQiLCJpdGVtc19saW5lYXIiOiJsaW5lYXJDb250YWlucyJ9LCJnbG9iYWxGaWx0ZXIiOiIiLCJwYWdpbmF0aW9uIjp7InBhZ2VJbmRleCI6MCwicGFnZVNpemUiOjMwfSwic29ydGluZyI6W119",
+      "tpDecoded": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasChild",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": []
+      },
+      "preset": {
+        "columnVisibility": {
+          "memo": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasChild",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasChild",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    },
+    "relation-hasAny": {
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "name",
+                      "operator": "contains",
+                      "value": "볼트"
+                    },
+                    {
+                      "column": "quantity",
+                      "operator": "greaterThanOrEqual",
+                      "value": 2
+                    }
+                  ]
+                },
+                {
+                  "conditions": [
+                    {
+                      "column": "unit",
+                      "operator": "equals",
+                      "value": "BOX"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbeyJpZCI6Iml0ZW1zIiwidmFsdWUiOnsiZ3JvdXBzIjpbeyJjb25kaXRpb25zIjpbeyJjb2x1bW4iOiJuYW1lIiwib3BlcmF0b3IiOiJjb250YWlucyIsInZhbHVlIjoi67O87Yq4In0seyJjb2x1bW4iOiJxdWFudGl0eSIsIm9wZXJhdG9yIjoiZ3JlYXRlclRoYW5PckVxdWFsIiwidmFsdWUiOjJ9XX0seyJjb25kaXRpb25zIjpbeyJjb2x1bW4iOiJ1bml0Iiwib3BlcmF0b3IiOiJlcXVhbHMiLCJ2YWx1ZSI6IkJPWCJ9XX1dfX1dLCJjb2x1bW5GaWx0ZXJGbnMiOnsiaWR4IjoiaW5BcnJheSIsImN1c3RvbWVyIjoiZnV6enkiLCJjaGFubmVsIjoiaW5BcnJheSIsInJlZ2lvbiI6ImluQXJyYXkiLCJzdGF0dXMiOiJpbkFycmF5IiwiYW1vdW50IjoiYmV0d2VlbkluY2x1c2l2ZSIsInF1YW50aXR5IjoiYmV0d2VlbkluY2x1c2l2ZSIsIm9yZGVyZWRfYXQiOiJiZXR3ZWVuSW5jbHVzaXZlIiwiYWN0aXZlIjoiZXF1YWxzIiwibWVtbyI6ImZ1enp5IiwiaXRlbXMiOiJoYXNBbnkiLCJpdGVtc19saW5lYXIiOiJsaW5lYXJDb250YWlucyJ9LCJnbG9iYWxGaWx0ZXIiOiIiLCJwYWdpbmF0aW9uIjp7InBhZ2VJbmRleCI6MCwicGFnZVNpemUiOjMwfSwic29ydGluZyI6W119",
+      "tpDecoded": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "name",
+                      "operator": "contains",
+                      "value": "볼트"
+                    },
+                    {
+                      "column": "quantity",
+                      "operator": "greaterThanOrEqual",
+                      "value": 2
+                    }
+                  ]
+                },
+                {
+                  "conditions": [
+                    {
+                      "column": "unit",
+                      "operator": "equals",
+                      "value": "BOX"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasAny",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": []
+      },
+      "preset": {
+        "columnVisibility": {
+          "memo": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "name",
+                      "operator": "contains",
+                      "value": "볼트"
+                    },
+                    {
+                      "column": "quantity",
+                      "operator": "greaterThanOrEqual",
+                      "value": 2
+                    }
+                  ]
+                },
+                {
+                  "conditions": [
+                    {
+                      "column": "unit",
+                      "operator": "equals",
+                      "value": "BOX"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasAny",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "name",
+                      "operator": "contains",
+                      "value": "볼트"
+                    },
+                    {
+                      "column": "quantity",
+                      "operator": "greaterThanOrEqual",
+                      "value": 2
+                    }
+                  ]
+                },
+                {
+                  "conditions": [
+                    {
+                      "column": "unit",
+                      "operator": "equals",
+                      "value": "BOX"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasAny",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    },
+    "linear-contains": {
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items_linear",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "match_all": true,
+              "target_fk": "sku_idx",
+              "quantity_field": "quantity",
+              "terms": [
+                {
+                  "target_idx": 1,
+                  "target_name": "볼트",
+                  "quantity": 3,
+                  "quantity_op": "gte"
+                },
+                {
+                  "target_idx": 2
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items_linear": "linearContains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "tp": "eyJjb2x1bW5GaWx0ZXJzIjpbeyJpZCI6Iml0ZW1zX2xpbmVhciIsInZhbHVlIjp7InJlbGF0aW9uIjoiaXRlbXMiLCJtb2RlIjoiY29udGFpbnMiLCJtYXRjaF9hbGwiOnRydWUsInRhcmdldF9mayI6InNrdV9pZHgiLCJxdWFudGl0eV9maWVsZCI6InF1YW50aXR5IiwidGVybXMiOlt7InRhcmdldF9pZHgiOjEsInRhcmdldF9uYW1lIjoi67O87Yq4IiwicXVhbnRpdHkiOjMsInF1YW50aXR5X29wIjoiZ3RlIn0seyJ0YXJnZXRfaWR4IjoyfV19fV0sImNvbHVtbkZpbHRlckZucyI6eyJpZHgiOiJpbkFycmF5IiwiY3VzdG9tZXIiOiJmdXp6eSIsImNoYW5uZWwiOiJpbkFycmF5IiwicmVnaW9uIjoiaW5BcnJheSIsInN0YXR1cyI6ImluQXJyYXkiLCJhbW91bnQiOiJiZXR3ZWVuSW5jbHVzaXZlIiwicXVhbnRpdHkiOiJiZXR3ZWVuSW5jbHVzaXZlIiwib3JkZXJlZF9hdCI6ImJldHdlZW5JbmNsdXNpdmUiLCJhY3RpdmUiOiJlcXVhbHMiLCJtZW1vIjoiZnV6enkiLCJpdGVtcyI6Imhhc0FueSIsIml0ZW1zX2xpbmVhciI6ImxpbmVhckNvbnRhaW5zIn0sImdsb2JhbEZpbHRlciI6IiIsInBhZ2luYXRpb24iOnsicGFnZUluZGV4IjowLCJwYWdlU2l6ZSI6MzB9LCJzb3J0aW5nIjpbXX0",
+      "tpDecoded": {
+        "columnFilters": [
+          {
+            "id": "items_linear",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "match_all": true,
+              "target_fk": "sku_idx",
+              "quantity_field": "quantity",
+              "terms": [
+                {
+                  "target_idx": 1,
+                  "target_name": "볼트",
+                  "quantity": 3,
+                  "quantity_op": "gte"
+                },
+                {
+                  "target_idx": 2
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasAny",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        },
+        "sorting": []
+      },
+      "preset": {
+        "columnVisibility": {
+          "memo": false
+        },
+        "columnOrder": [],
+        "columnSizing": {},
+        "columnPinning": {
+          "left": [],
+          "right": []
+        },
+        "columnFilters": [
+          {
+            "id": "items_linear",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "match_all": true,
+              "target_fk": "sku_idx",
+              "quantity_field": "quantity",
+              "terms": [
+                {
+                  "target_idx": 1,
+                  "target_name": "볼트",
+                  "quantity": 3,
+                  "quantity_op": "gte"
+                },
+                {
+                  "target_idx": 2
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasAny",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "density": "compact",
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      },
+      "presetRestored": {
+        "columnFilters": [
+          {
+            "id": "items_linear",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "match_all": true,
+              "target_fk": "sku_idx",
+              "quantity_field": "quantity",
+              "terms": [
+                {
+                  "target_idx": 1,
+                  "target_name": "볼트",
+                  "quantity": 3,
+                  "quantity_op": "gte"
+                },
+                {
+                  "target_idx": 2
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "idx": "inArray",
+          "customer": "fuzzy",
+          "channel": "inArray",
+          "region": "inArray",
+          "status": "inArray",
+          "amount": "betweenInclusive",
+          "quantity": "betweenInclusive",
+          "ordered_at": "betweenInclusive",
+          "active": "equals",
+          "memo": "fuzzy",
+          "items": "hasAny",
+          "items_linear": "linearContains"
+        },
+        "globalFilter": "",
+        "sorting": [],
+        "grouping": [],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 30
+        }
+      }
+    }
+  }
+}

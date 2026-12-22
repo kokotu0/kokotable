@@ -1,0 +1,148 @@
+import { getValue } from "../utils/getValue";
+
+/** 1:N 관계 필터 연산자 */
+export type RelationOperatorName = "hasAny" | "hasAll" | "hasChild" | "hasNotChild";
+
+/** 관계 필터 조건 하나 — 자식 행의 컬럼 경로에 비교 연산자와 값을 건다. */
+export interface RelationCondition {
+  /** 자식 행의 컬럼 경로 (`"item.name"` 등) */
+  column: string;
+  /**
+   * 하위 필드 값에 적용할 비교 연산자 — 크기 비교는 열 필터와 같은 `greaterThanOrEqualTo` · `lessThanOrEqualTo` 다.
+   * 계약 이름 `greaterThanOrEqual` · `lessThanOrEqual` 도 받는다(요청에는 늘 계약 이름으로 실린다).
+   */
+  operator:
+    | "equals" | "notEquals" | "contains" | "notContains"
+    | "greaterThan" | "lessThan" | "greaterThanOrEqualTo" | "lessThanOrEqualTo"
+    | "greaterThanOrEqual" | "lessThanOrEqual"
+    | "isNull" | "isNotNull";
+  /** 비교에 사용할 값 또는 값 목록. */
+  value: string | number | boolean | Array<string | number>;
+}
+
+/** 관계 필터 조건 묶음 — 같은 자식 행 하나가 묶음 안 조건을 모두(AND) 만족해야 한다. */
+export interface RelationConditionGroup {
+  /** 같은 자식 행에서 모두 만족해야 하는 조건들 (AND) */
+  conditions: RelationCondition[];
+}
+
+/** 관계(1:N) 필터 값 — 조건 묶음 목록, 묶음끼리는 `hasAny` 면 OR · `hasAll` 이면 AND 로 묶인다. */
+export interface RelationFilterValue {
+  /** 관계 행에 적용할 조건 그룹 목록. */
+  groups: RelationConditionGroup[];
+}
+
+const asNumber = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === "" || typeof value === "boolean") return null;
+  if (typeof value === "object") return null;
+  const num = Number(value);
+  return Number.isNaN(num) ? null : num;
+};
+
+/**
+ * 느슨한 동등 — 서버는 `inner_column == value` 를 컬럼 타입으로 바인딩하므로
+ * 정수 컬럼에 문자열 `'2'` 를 주면 PG 가 캐스팅해 `2` 와 일치한다.
+ * 양쪽이 숫자로 읽히면 숫자로, 아니면 문자열로 비교한다.
+ *
+ * @param a - 타입을 느슨하게 비교할 왼쪽 값.
+ * @param b - 타입을 느슨하게 비교할 오른쪽 값.
+ */
+export function looseEquals(a: unknown, b: unknown): boolean {
+  const an = asNumber(a);
+  const bn = asNumber(b);
+  if (an !== null && bn !== null) return an === bn;
+  return String(a) === String(b);
+}
+
+function evaluateCondition(item: unknown, condition: RelationCondition): boolean {
+  const itemValue = getValue(item, condition.column);
+
+  // isNull 계열을 제외하면 NULL 셀은 SQL 3값 논리상 어떤 비교도 참이 되지 않는다
+  // (`NULL != 'x'` 도 NULL 이라 notEquals/notContains 로도 살아나지 않는다)
+  if (condition.operator === "isNull") {
+    return condition.value === true ? itemValue == null : itemValue != null;
+  }
+  if (condition.operator === "isNotNull") return itemValue != null;
+  if (itemValue === null || itemValue === undefined) return false;
+
+  switch (condition.operator) {
+    case "equals": return looseEquals(itemValue, condition.value);
+    case "notEquals": return !looseEquals(itemValue, condition.value);
+    case "contains":
+      return String(itemValue).toLowerCase().includes(String(condition.value).toLowerCase());
+    case "notContains":
+      return !String(itemValue).toLowerCase().includes(String(condition.value).toLowerCase());
+    case "greaterThan": return Number(itemValue) > Number(condition.value);
+    case "lessThan": return Number(itemValue) < Number(condition.value);
+    case "greaterThanOrEqualTo":
+    case "greaterThanOrEqual": return Number(itemValue) >= Number(condition.value);
+    case "lessThanOrEqualTo":
+    case "lessThanOrEqual": return Number(itemValue) <= Number(condition.value);
+    default: return true;
+  }
+}
+
+/** 앱 이름(열 필터와 같은 `…OrEqualTo`) → 계약 이름(`…OrEqual`). 네 백엔드의 관계 조건은 계약 이름만 받는다 */
+const CONTRACT_CONDITION_OPERATOR = new Map<string, RelationCondition["operator"]>([
+  ["greaterThanOrEqualTo", "greaterThanOrEqual"],
+  ["lessThanOrEqualTo", "lessThanOrEqual"],
+]);
+
+/**
+ * 요청에 실을 관계 필터 값 — 조건 연산자를 계약 이름으로 바꾼다. 바꿀 것이 없으면 같은 참조.
+ * @param value - 관계 필터 값(`{ groups }` 나 자식 유무 boolean).
+ */
+export function toContractRelationValue<V>(value: V): V {
+  const groups = (value as RelationFilterValue | null)?.groups;
+  if (!Array.isArray(groups) || !groups.some((g) => g.conditions?.some((c) => CONTRACT_CONDITION_OPERATOR.has(c?.operator)))) return value;
+  return {
+    ...value,
+    groups: groups.map((group) => Array.isArray(group.conditions) ? {
+      ...group,
+      conditions: group.conditions.map((c) => {
+        const operator = CONTRACT_CONDITION_OPERATOR.get(c?.operator);
+        return operator ? { ...c, operator } : c;
+      }),
+    } : group),
+  };
+}
+
+function relationItems(row: unknown, columnId: string): unknown[] | null {
+  const data = getValue(row, columnId);
+  return Array.isArray(data) ? data : null;
+}
+
+/** 그룹 하나를 만족하는 자식이 하나라도 있는가 (그룹 내 조건은 AND) */
+function groupMatches(items: unknown[], group: RelationConditionGroup): boolean {
+  if (!group.conditions || group.conditions.length === 0) return true; // 빈 그룹은 항상 참
+  return items.some((item) => group.conditions.every((c) => evaluateCondition(item, c)));
+}
+
+/**
+ * 관계 필터 — 그룹 내 조건은 AND, 그룹 간은 연산자에 따라 OR(`hasAny`) / AND(`hasAll`).
+ * `hasChild` / `hasNotChild` 는 자식 존재 여부만 본다.
+ *
+ * @param row - 대상 행.
+ * @param columnId - 대상 열의 ID.
+ * @param filterValue - 필터 입력으로 받은 조건 값.
+ */
+export function matchRelation(
+  row: unknown,
+  columnId: string,
+  filterValue: unknown,
+  operator: RelationOperatorName,
+): boolean {
+  const items = relationItems(row, columnId);
+
+  if (operator === "hasChild") return items !== null && items.length > 0;
+  if (operator === "hasNotChild") return items === null || items.length === 0;
+
+  if (!items || items.length === 0) return false;
+
+  const value = filterValue as RelationFilterValue | undefined;
+  if (!value?.groups || value.groups.length === 0) return true; // 자식 존재만 확인
+
+  return operator === "hasAll"
+    ? value.groups.every((g) => groupMatches(items, g))
+    : value.groups.some((g) => groupMatches(items, g));
+}

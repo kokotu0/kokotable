@@ -1,0 +1,50 @@
+[package]
+name = "koko-table-server-rs"
+version = "0.1.0"
+edition = "2024"
+# 두 예제가 공유하는 p90.rs는 독립 실행 파일이 아니다.
+autoexamples = false
+rust-version = "1.94"
+description = "kokotable 의 TableRequest 를 SQL(SeaQuery + sqlx, SQLite · PostgreSQL)로 푸는 서버 쪽 엔진"
+license = "MIT"
+repository = "https://github.com/kokotu0/kokotable"
+readme = "README.md"
+keywords = ["table", "sea-query", "sqlx", "datagrid", "kokotable"]
+categories = ["database", "web-programming"]
+
+[lib]
+name = "koko_table_server"
+path = "src/lib.rs"
+
+[features]
+default = []
+# axum 라우터 도우미 — 본체(run_table_request · run_pivot)는 웹 틀을 모른다
+axum = ["dep:axum", "serde_json/raw_value"]
+
+[dependencies]
+sea-query = { version = "1.0.2", default-features = false, features = ["backend-sqlite", "backend-postgres", "with-chrono", "thread-safe"] }
+# sea-query-binder 는 아직 sqlx 0.8 에 묶여 있어, 값 묶기(bind)는 src/db.rs 가 직접 한다
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "postgres", "chrono"] }
+# SQLite 연결에 regexp_replace 를 등록할 때만 쓴다 — sqlx-sqlite 와 같은 판을 고른다
+libsqlite3-sys = { version = ">=0.30.1, <0.41.0", default-features = false }
+regex = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = { version = "2", features = ["serde"] }
+axum = { version = "0.8.9", optional = true, default-features = false, features = ["json", "tokio", "http1"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync"] }
+axum = { version = "0.8.9", default-features = false, features = ["json", "tokio", "http1"] }
+form_urlencoded = "1"
+tower = { version = "0.5", features = ["util"] }
+
+[[example]]
+name = "server"
+required-features = ["axum"]
+
+[[example]]
+name = "demo_shop"
+required-features = ["axum"]
+test = true

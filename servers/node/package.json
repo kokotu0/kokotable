@@ -1,0 +1,76 @@
+{
+  "name": "koko-table-server-node",
+  "version": "0.1.0",
+  "description": "koko-table 의 TableRequest 를 Kysely 로 SQL 로 옮기는 Node 백엔드 — Python koko-table-server 와 같은 뜻(공통 시험 묶음 통과)",
+  "keywords": [
+    "table",
+    "kysely",
+    "server-side",
+    "koko-table",
+    "sqlite",
+    "postgres"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kokotu0/kokotable.git",
+    "directory": "servers/node"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "example": "tsx examples/express.ts",
+    "conformance:http": "sh scripts/conformance-http.sh",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0"
+  },
+  "peerDependencies": {
+    "better-sqlite3": ">=11",
+    "kysely": ">=0.28 <0.30",
+    "pg": "^8"
+  },
+  "peerDependenciesMeta": {
+    "better-sqlite3": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "better-sqlite3": "^13.2.0",
+    "esbuild": "^0.27.0",
+    "express": "^5.3.0",
+    "kysely": "^0.29.9",
+    "pg": "^8.23.1",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,0 +1,598 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "400 — 표 선언이 드러내지 않은 열(필터 · 정렬 · 묶기 · 집계 · 가상 열 식), 해석할 수 없는 값, 행이 없어도 같은 오류.",
+  "cases": [
+    {
+      "case": "모르는 열로 거르면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "nope",
+            "value": "x"
+          }
+        ],
+        "columnFilterFns": {
+          "nope": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "columnFilters: 허용되지 않은 컬럼 경로 — 'nope'"
+        }
+      }
+    },
+    {
+      "case": "숨긴 열로 거르면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "secret",
+            "value": "s"
+          }
+        ],
+        "columnFilterFns": {
+          "secret": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "columnFilters: 허용되지 않은 컬럼 경로 — 'secret'"
+        }
+      }
+    },
+    {
+      "case": "숨긴 열로 정렬하면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "secret",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "sorting: 허용되지 않은 컬럼 경로 — 'secret'"
+        }
+      }
+    },
+    {
+      "case": "숨긴 열로 묶으면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "customer_idx"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "grouping: 허용되지 않은 컬럼 경로 — 'customer_idx'"
+        }
+      }
+    },
+    {
+      "case": "숨긴 열을 집계하면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "secret": [
+            "count"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "aggregation: 허용되지 않은 컬럼 경로 — 'secret'"
+        }
+      }
+    },
+    {
+      "case": "숨긴 열을 가상 열 식에 쓰면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "virtualColumns": {
+          "vc": {
+            "expr": "{secret}",
+            "type": "string"
+          }
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "virtualColumns: 허용되지 않은 컬럼 경로 — 'secret'"
+        }
+      }
+    },
+    {
+      "case": "서버가 모르는 집계 함수는 400 이 아니라 빼고 답한다",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "amount": [
+            "median",
+            "sum"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대기",
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "sum": 7000
+              }
+            }
+          },
+          {
+            "value": "완료",
+            "count": 6,
+            "aggregates": {
+              "amount": {
+                "sum": 19200
+              }
+            }
+          },
+          {
+            "value": "진행",
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "sum": 13500
+              }
+            }
+          },
+          {
+            "value": "취소",
+            "count": 2,
+            "aggregates": {
+              "amount": {
+                "sum": 500
+              }
+            }
+          }
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "불리언 열에 알 수 없는 값은 400",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": "yes"
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "paid: 불리언 필터 값이 아니다: 'yes'"
+        }
+      }
+    },
+    {
+      "case": "논리식 오류는 행이 없어도 400 — 앞 필터가 다 걸러도",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": -1
+          },
+          {
+            "id": "name",
+            "value": "¬"
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "equals",
+          "name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "name: 텍스트 논리식이 올바르지 않습니다 — '¬' 뒤에 검색어가 없다"
+        }
+      }
+    },
+    {
+      "case": "묶지 않는 열에 묶는 단위를 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "status"
+        ],
+        "groupingTransforms": {
+          "amount": "range_10k"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "groupingTransforms: 묶지 않는 열 — 'amount'"
+        }
+      }
+    },
+    {
+      "case": "날짜 열에 금액 구간을 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "range_10k"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "groupingTransforms: 열 타입에 맞지 않는 단위 — 'created_at'"
+        }
+      }
+    },
+    {
+      "case": "날짜 열에 직접 정한 금액 구간을 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "range:2000"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "groupingTransforms: 열 타입에 맞지 않는 단위 — 'created_at'"
+        }
+      }
+    },
+    {
+      "case": "날짜(date) 열에 시 단위를 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "due_date"
+        ],
+        "groupingTransforms": {
+          "due_date": "hour"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "groupingTransforms: 열 타입에 맞지 않는 단위 — 'due_date'"
+        }
+      }
+    },
+    {
+      "case": "글자 열에 날짜 단위를 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "region"
+        ],
+        "groupingTransforms": {
+          "region": "year_month"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "groupingTransforms: 열 타입에 맞지 않는 단위 — 'region'"
+        }
+      }
+    },
+    {
+      "case": "금액 구간 경로 값이 글자면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "amount"
+        ],
+        "groupingTransforms": {
+          "amount": "range:2000"
+        },
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "amount",
+              "value": "abc"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "groupExpansion: 묶는 단위에 맞지 않는 경로 값 — 'amount'"
+        }
+      }
+    },
+    {
+      "case": "금액 구간 경로 값이 숫자 글자여도 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "amount"
+        ],
+        "groupingTransforms": {
+          "amount": "range:2000"
+        },
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "amount",
+              "value": "2"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "groupExpansion: 묶는 단위에 맞지 않는 경로 값 — 'amount'"
+        }
+      }
+    },
+    {
+      "case": "폐지된 금액 분위 묶기 요청은 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {
+        "grouping": ["amount"],
+        "groupingTransforms": {"amount": "quantile:4"},
+        "pagination": {"pageIndex": 0, "pageSize": 100}
+      },
+      "expect": {"error": {"status": 400, "detailContains": "groupingTransforms"}}
+    },
+    {
+      "case": "시 단위 경로 값이 숫자면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "created_at"
+        ],
+        "groupingTransforms": {
+          "created_at": "hour"
+        },
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "created_at",
+              "value": 5
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "groupExpansion: 묶는 단위에 맞지 않는 경로 값 — 'created_at'"
+        }
+      }
+    },
+    {
+      "case": "관계 열에 묶는 단위를 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "grouping": [
+          "customer"
+        ],
+        "groupingTransforms": {
+          "customer": "range:2000"
+        },
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "groupingTransforms: 열 타입에 맞지 않는 단위 — 'customer'"
+        }
+      }
+    }
+  ]
+}

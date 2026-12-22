@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kokotu0/kokotable/tests/conformance/schema/case.schema.json",
+  "title": "koko-table conformance case file",
+  "description": "tests/conformance/cases/*.json 한 파일의 모양. 규칙은 tests/conformance/README.md.",
+  "type": "object",
+  "required": ["description", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "description": { "type": "string" },
+    "cases": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/case" } }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "required": ["case", "table", "modes", "expect"],
+      "additionalProperties": false,
+      "properties": {
+        "case": { "type": "string", "minLength": 1, "description": "케이스 이름(한국어). 파일 안에서 겹치지 않는다" },
+        "table": { "enum": ["customers", "orders", "order_items", "parity_rows", "stage_rows", "percentile_rows"] },
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["client", "server"] },
+          "description": "이 케이스를 돌리는 실행기. server 는 pytest · HTTP 실행기, client 는 vitest(클라이언트 모드 엔진)"
+        },
+        "note": { "type": "string" },
+        "knownClientGap": {
+          "type": "string",
+          "description": "문서에 적힌 두 모드 차이 — 기대값은 서버 답이고, 클라이언트 실행기는 답이 '다른지' 를 본다(차이가 사라지면 빨간불)"
+        },
+        "request": { "type": "object", "description": "TableRequest(피벗이면 SourceRequest) 본문 그대로" },
+        "requestRef": {
+          "type": "string",
+          "pattern": "^tests/contract/requests/[^/]+\\.json$",
+          "description": "저장소 루트 기준 경로 — 그 파일의 request 를 본문으로 쓴다"
+        },
+        "pivot": { "$ref": "#/$defs/pivotSpec" },
+        "expect": { "$ref": "#/$defs/expect" }
+      },
+      "oneOf": [{ "required": ["request"] }, { "required": ["requestRef"] }]
+    },
+    "pivotSpec": {
+      "type": "object",
+      "required": ["axes", "values"],
+      "properties": {
+        "axes": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["source"],
+              "properties": {
+                "source": { "type": "string" },
+                "transform": { "type": "string" },
+                "alias": { "type": "string" }
+              }
+            }
+          }
+        },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["agg", "source"],
+            "properties": {
+              "agg": { "enum": ["SUM", "COUNT", "AVG", "MIN", "MAX", "COUNT_DISTINCT"] },
+              "source": { "type": "string" }
+            }
+          }
+        },
+        "subtotals": { "type": "boolean", "description": "true 면 축 앞부분 조합(꼭짓점)마다 원본에서 다시 센 fact 도 기대한다 — dims 에는 남은 축만" }
+      }
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": { "type": ["integer", "string"] },
+          "description": "응답 data 의 기본 키. 요청에 sorting 이 있으면(또는 ordered: true) 순서까지, 아니면 집합으로 견준다"
+        },
+        "ordered": { "type": "boolean" },
+        "rowCount": { "type": "integer", "minimum": 0, "description": "meta.total_count" },
+        "globalFilterFields": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "meta.globalFilterFields — 전역 검색이 실제로 본 열(집합으로 견준다)"
+        },
+        "rows": {
+          "type": "array",
+          "items": { "type": "object", "required": ["idx"] },
+          "description": "응답 행의 일부 칸 — 기본 키로 행을 찾아 적힌 칸만 견준다"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["value", "count"],
+            "additionalProperties": false,
+            "properties": {
+              "value": {},
+              "count": { "type": "integer", "minimum": 0 },
+              "aggregates": { "type": "object", "additionalProperties": { "type": "object" } }
+            }
+          },
+          "description": "groups.nodes 를 순서대로 — group_value · count · aggregates(열 이름까지 같아야 한다)"
+        },
+        "pivot": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["dims", "values"],
+            "additionalProperties": false,
+            "properties": {
+              "dims": { "type": "object" },
+              "values": { "type": "object", "additionalProperties": { "type": "number" } }
+            }
+          },
+          "description": "PivotLongResult.facts 를 집합으로 — dims 가 같은 칸끼리, values 는 적힌 키만"
+        },
+        "error": {
+          "type": "object",
+          "required": ["status"],
+          "additionalProperties": false,
+          "properties": {
+            "status": { "const": 400 },
+            "detailPrefix": { "type": "string", "minLength": 1 },
+            "detailContains": { "type": "string", "minLength": 1 }
+          },
+          "oneOf": [{ "required": ["detailPrefix"] }, { "required": ["detailContains"] }]
+        }
+      }
+    }
+  }
+}

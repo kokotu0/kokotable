@@ -1,0 +1,273 @@
+// 공통 시험 묶음이 다루지 않는 것 — 선언 오류, 서버 스코프(where), soft delete 끄기, 관계 hasAny · hasAll,
+// 상대 기간(inPeriod), 피벗의 행 축 쪽 · 정렬, 계약 밖의 키. 같은 씨앗 SQLite 위에서 본다.
+import { sql } from "kysely";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openSqlite, type SeededDb } from "../examples/conformance/seed.js";
+import { customers, orders } from "../examples/conformance/tables.js";
+import { TableQueryError, defineTable, runPivot, runTableRequest } from "../src/index.js";
+
+let seeded: SeededDb;
+beforeAll(async () => {
+  seeded = await openSqlite();
+});
+afterAll(async () => seeded?.close());
+
+const ids = (body: { data: Record<string, unknown>[] }) => body.data.map((row) => row.idx);
+const page = { pageIndex: 0, pageSize: 100 };
+
+async function detailOf(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof TableQueryError) return error.detail;
+    throw error;
+  }
+  throw new Error("오류를 기대했다");
+}
+
+describe("defineTable", () => {
+  it("전역 검색 칸이 연 경로 밖이면 기동 때 던진다", () => {
+    expect(() =>
+      defineTable({ name: "x", columns: { idx: { type: "integer" }, secret: { type: "text", hidden: true } }, globalSearch: ["secret"] }),
+    ).toThrow(/globalSearch 가 연 경로 밖이다/);
+  });
+  it("관계가 없는 열을 가리키면 던진다", () => {
+    expect(() =>
+      defineTable({
+        name: "y",
+        columns: { idx: { type: "integer" } },
+        relations: { c: { kind: "manyToOne", table: customers, localKey: "nope", remoteKey: "idx", columns: ["name"] } },
+      }),
+    ).toThrow(/localKey 'nope'/);
+  });
+  it("계산 필드 식이 없는 열을 가리키면 던진다", () => {
+    expect(() => defineTable({ name: "z", columns: { idx: { type: "integer" } }, computed: { t: { type: "integer", expr: "idx * nope" } } })).toThrow(/없는 열 'nope'/);
+  });
+});
+
+describe("runTableRequest 선택", () => {
+  it("where 는 목록과 총 건수에 함께 걸린다", async () => {
+    const body = await runTableRequest(seeded.db, orders, { sorting: [{ id: "idx" }], pagination: page }, { where: (col) => sql`${col("customer_idx")} = ${1}` });
+    expect(ids(body)).toEqual([1, 4, 10]);
+    expect(body.meta.total_count).toBe(3);
+  });
+  it("여덟 단계의 필터에도 where 조건을 유지한다", async () => {
+    const stage = { columnFilters: [{ id: "idx", value: 5 }], columnFilterFns: { idx: "greaterThan" } };
+    const body = await runTableRequest(
+      seeded.db, orders, { filterStages: Array(8).fill(stage) },
+      { where: (col) => sql`${col("customer_idx")} = ${1}` },
+    );
+    expect(ids(body)).toEqual([10]);
+    expect(body.meta.total_count).toBe(1);
+  });
+  it("단계 안의 필터에도 길이 제한을 적용한다", async () => {
+    const filterStages = [{ columnFilters: [{ id: "status", value: "abc" }] }];
+    expect(await detailOf(runTableRequest(seeded.db, orders, { filterStages }, { limits: { maxTextLength: 2 } }))).toContain("문자열이 너무 길다");
+  });
+  it("loadDeleted 면 지운 행도 읽는다", async () => {
+    const body = await runTableRequest(seeded.db, orders, { pagination: page }, { loadDeleted: true });
+    expect(body.meta.total_count).toBe(16);
+  });
+  it("계약에 없는 키는 400", async () => {
+    expect(await detailOf(runTableRequest(seeded.db, orders, { groupHeaderOnly: true }))).toMatch(/^request: 계약\(table-request\.schema\.json\)에 맞지 않는다/);
+  });
+  it("본문이 없으면 기본 요청이 아니라 400", async () => {
+    expect(await detailOf(runTableRequest(seeded.db, orders, undefined))).toBe("요청 본문은 JSON 이어야 한다");
+  });
+  it("pageIndex 가 안전한 정수를 넘으면 400", async () => {
+    expect(await detailOf(runTableRequest(seeded.db, orders, { pagination: { pageIndex: 2 ** 60, pageSize: 0 } }))).toContain("pageIndex/pageSize 가 너무 크다");
+  });
+  it("가상 열 이름 — 빈 이름 · 제어 문자 · '__koko_' 머리는 400, 긴 이름은 값 그대로", async () => {
+    for (const alias of ["", " ", "a\nb", "__koko_v0"]) {
+      const request = { virtualColumns: { [alias]: { expr: "{amount} * 2", type: "number" } }, pagination: page };
+      expect(await detailOf(runTableRequest(seeded.db, orders, request))).toContain("가상 열 이름이 올바르지 않다");
+    }
+    const long = "가".repeat(40);
+    const body = await runTableRequest(seeded.db, orders, { virtualColumns: { [long]: { expr: "{amount} * 2", type: "number" } }, sorting: [{ id: "idx", desc: false }], pagination: page });
+    expect(body.data[0]![long]).toBe(3000);
+  });
+  it("숫자 칸에 숫자가 아닌 글자는 400", async () => {
+    const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "amount", value: "abc" }], columnFilterFns: { amount: "equals" } }));
+    expect(detail).toContain("amount: 숫자 컬럼에 'abc' 를 넣을 수 없다");
+  });
+});
+
+describe("관계 필터", () => {
+  it("hasAny — 조건에 맞는 살아 있는 자식이 하나라도", async () => {
+    const value = { groups: [{ conditions: [{ column: "sku", operator: "equals", value: "C" }] }, { conditions: [{ column: "qty", operator: "greaterThan", value: 4 }] }] };
+    const body = await runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" }, sorting: [{ id: "idx" }], pagination: page });
+    expect(ids(body)).toEqual([4, 8, 9, 13]);
+  });
+  it("hasAll — 그룹마다 맞는 자식이 다 있어야", async () => {
+    const value = { groups: [{ conditions: [{ column: "sku", operator: "equals", value: "A" }] }, { conditions: [{ column: "sku", operator: "equals", value: "B" }] }] };
+    const body = await runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAll" }, pagination: page });
+    expect(ids(body)).toEqual([1]);
+  });
+  it("관계에 적지 않은 자식 열로 조건을 걸면 400", async () => {
+    const value = { groups: [{ conditions: [{ column: "deleted", operator: "equals", value: true }] }] };
+    const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }));
+    expect(detail).toBe("columnFilters: 허용되지 않은 컬럼 경로 — 'items.deleted'");
+  });
+});
+
+describe("상대 기간", () => {
+  it("inPeriod 는 기준 시각의 벽시계 값으로 반열림 구간을 푼다", async () => {
+    const now = () => new Date(2026, 1, 14, 15, 0, 0);
+    const body = await runTableRequest(
+      seeded.db,
+      orders,
+      { columnFilters: [{ id: "created_at", value: "thisMonth" }], columnFilterFns: { created_at: "inPeriod" }, sorting: [{ id: "idx" }], pagination: page },
+      { now },
+    );
+    expect(ids(body)).toEqual([3, 6, 8, 11, 13]);
+  });
+  it("모르는 토큰은 400", async () => {
+    const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "created_at", value: "someday" }], columnFilterFns: { created_at: "inPeriod" } }));
+    expect(detail).toMatch(/^날짜 필터 값을 해석할 수 없습니다: 알 수 없는 기간 토큰/);
+  });
+});
+
+describe("피벗", () => {
+  const spec = {
+    axes: [[{ source: "region" }], [{ source: "status" }]],
+    values: [{ agg: "SUM", source: "amount", aggs: ["SUM"] }],
+  };
+  it("표의 쪽 크기 상한은 피벗에 걸리지 않고 필터 상한은 유지된다", async () => {
+    const body = { request: {}, spec: { ...spec, values: [{ source: "amount", agg: "SUM" }] } };
+    const options = { limits: { maxPageSize: 500, maxTextLength: 2 } };
+    const result = await runPivot(seeded.db, orders, body, options);
+    expect(result.facts).toHaveLength(8);
+    expect(result).toEqual(await runPivot(seeded.db, orders, body));
+    expect(await detailOf(runPivot(seeded.db, orders, { ...body, request: { globalFilter: "abc" } }, options))).toContain("globalFilter 가 너무 길다");
+    expect(await detailOf(runTableRequest(seeded.db, orders, { pagination: { pageSize: 501 } }, options))).toContain("pageSize 가 너무 크다");
+  });
+  it("피벗 열 개수와 행 그룹 설정을 검사한다", async () => {
+    for (const invalid of [{ max_pivot_values: -1 }, { row_grouping: "bad" }, { row_grouping: { group_columns: "region" } }]) {
+      expect(await detailOf(runPivot(seeded.db, orders, { spec: { ...spec, ...invalid } }))).toBe("spec: 피벗 스펙이 올바르지 않습니다");
+    }
+    const grouped = (column: string) => runPivot(seeded.db, orders, {
+      spec: { ...spec, max_pivot_values: 0, row_grouping: { enabled: true, group_columns: [column] } },
+    });
+    expect(await detailOf(grouped("status"))).toBe("spec: group_column 'status' 이 axes[0] 에 없습니다");
+    expect((await grouped("region")).facts).toHaveLength(8);
+  });
+  it("행 축 쪽 — 첫 행 열의 값을 쪽으로 자른다", async () => {
+    const result = await runPivot(seeded.db, orders, { request: null, spec: { ...spec, group_pagination: { enabled: true, page: 1, page_size: 2 } } });
+    expect(result.total_row_groups).toBe(4);
+    expect([...new Set(result.facts.map((fact) => fact.dim_values.region))]).toEqual(["대구", "부산"]);
+  });
+  it("정렬 — 행 합계 내림차순", async () => {
+    const result = await runPivot(seeded.db, orders, { spec: { ...spec, sort: { value: "amount", agg: "SUM", direction: "desc" } } });
+    expect([...new Set(result.facts.map((fact) => fact.dim_values.region))]).toEqual(["서울", "부산", "대구", null]);
+  });
+  it("연-월 · 연-분기 — 행 묶기와 같은 값(연*100+월, 연*10+분기) · 라벨", async () => {
+    const result = await runPivot(seeded.db, orders, { spec: {
+      axes: [[{ source: "created_at", transform: "year_month" }], [{ source: "created_at", transform: "year_quarter" }]],
+      values: [{ agg: "SUM", source: "amount", aggs: ["SUM"] }],
+    } });
+    const cells = Object.fromEntries(result.facts.map((fact) =>
+      [`${fact.dim_values.created_at_year_month}/${fact.dim_values.created_at_year_quarter}`, fact.values["amount@@SUM"]]));
+    expect(cells).toEqual({ "202512/20254": 500, "202601/20261": 26300, "202602/20261": 8500, "202603/20261": 4900 });
+    expect(result.dimensions.map((dim) => Object.fromEntries(dim.values.map((v) => [v.raw, v.label])))).toEqual([
+      { 202512: "2025년 12월", 202601: "2026년 1월", 202602: "2026년 2월", 202603: "2026년 3월" },
+      { 20254: "2025년 4분기", 20261: "2026년 1분기" },
+    ]);
+  });
+  it("subtotals — 꼭짓점마다 원본에서 다시 센 fact 를 rolled_up 과 함께 더 싣는다", async () => {
+    const distinct = { axes: spec.axes, values: [{ agg: "COUNT_DISTINCT", source: "status", aggs: ["COUNT_DISTINCT"] }] };
+    const plain = await runPivot(seeded.db, orders, { spec: distinct });
+    const result = await runPivot(seeded.db, orders, { spec: { ...distinct, subtotals: true } });
+    const leaf = result.facts.filter((fact) => !fact.rolled_up);
+    const rolled = result.facts.filter((fact) => fact.rolled_up);
+    expect(leaf).toEqual(plain.facts);
+    expect(result.dimensions).toEqual(plain.dimensions);
+    expect(leaf.every((fact) => !("rolled_up" in fact))).toBe(true);
+    const regions = [...new Set(leaf.map((fact) => fact.dim_values.region))];
+    const statuses = [...new Set(leaf.map((fact) => fact.dim_values.status))];
+    // 차례: (1,0) 행 합계 → (0,1) 열 합계 → (0,0) 총계
+    expect(rolled.map((fact) => fact.rolled_up)).toEqual([
+      ...regions.map(() => ["status"]), ...statuses.map(() => ["region"]), ["region", "status"],
+    ]);
+    // 상태의 고유 개수 = 그 갈래에 있는 상태 칸 수 — 칸끼리 더한 값(fact 수)이 아니다
+    for (const fact of rolled.filter((f) => f.rolled_up!.join() === "status")) {
+      expect(fact.values["status@@COUNT_DISTINCT"]).toBe(leaf.filter((f) => f.dim_values.region === fact.dim_values.region).length);
+    }
+    expect(rolled.at(-1)).toEqual({ dim_values: {}, values: { "status@@COUNT_DISTINCT": statuses.length }, rolled_up: ["region", "status"] });
+    expect(await detailOf(runPivot(seeded.db, orders, { spec: { ...distinct, subtotals: "yes" } }))).toBe("spec: 피벗 스펙이 올바르지 않습니다");
+  });
+  it("관계 자체를 축에 쓰면 400", async () => {
+    const detail = await detailOf(runPivot(seeded.db, orders, { spec: { ...spec, axes: [[{ source: "customer" }], [{ source: "status" }]] } }));
+    expect(detail).toBe("피벗 스펙이 없는 컬럼을 참조합니다: ['customer']");
+  });
+  it("N:1 관계의 열은 축이 된다", async () => {
+    const result = await runPivot(seeded.db, orders, { spec: { axes: [[{ source: "customer.grade" }], [{ source: "paid" }]], values: [{ agg: "COUNT", source: "idx", aggs: ["COUNT"] }] } });
+    const vip = result.facts.filter((fact) => fact.dim_values["customer.grade"] === "VIP");
+    expect(vip.reduce((sum, fact) => sum + fact.values["idx@@COUNT"]!, 0)).toBe(3);
+  });
+});
+
+describe("표별 사용자 집계", () => {
+  const custom = { id: "span", applies: (type: string) => type === "integer", compute: (values: readonly unknown[]) => values.length };
+  const table = { name: "parity_rows", columns: { idx: { type: "integer" }, name: { type: "text" }, amount: { type: "integer" } } } as const;
+
+  it("중복과 내장 이름은 기동 때 막는다", () => {
+    expect(() => defineTable({ ...table, aggregations: [{ ...custom, id: "invalid__id" }] })).toThrow(/올바르지 않다/);
+    expect(() => defineTable({ ...table, aggregations: [custom, custom] })).toThrow(/겹친다/);
+    expect(() => defineTable({ ...table, aggregations: [{ ...custom, id: "sum" }] })).toThrow(/겹친다/);
+  });
+
+  it("표마다 등록이 독립이고 선언된 타입에만 적용한다", async () => {
+    const request = { grouping: ["idx"], aggregation: { amount: ["span", "unknown"], name: ["span"] } };
+    const registered = defineTable({ ...table, aggregations: [custom] });
+    const body = await runTableRequest(seeded.db, registered, request);
+    expect(body.groups?.nodes[0]?.aggregates).toEqual({ amount: { span: 1 } });
+    const other = await runTableRequest(seeded.db, defineTable(table), request);
+    expect(other.groups?.nodes[0]?.aggregates).toEqual({});
+  });
+
+  it("사용자 집계로 숨긴 경로를 읽을 수 없다", async () => {
+    expect(await detailOf(runTableRequest(seeded.db, orders, { grouping: ["region"], aggregation: { secret: ["p90"] } }))).toContain("secret");
+  });
+});
+
+describe("큰 표와 다른 도구가 만든 SQLite 파일", () => {
+  it("부모가 바인드 상한보다 많아도 자식을 기본 키 순서로 붙인다", async () => {
+    const db = seeded.db;
+    await sql`CREATE TABLE big_orders (idx INTEGER PRIMARY KEY)`.execute(db);
+    await sql`CREATE TABLE big_items (idx INTEGER PRIMARY KEY, order_idx INTEGER, sku TEXT)`.execute(db);
+    // 큰 번호의 자식이 먼저 저장돼도 순서는 기본 키다
+    await sql`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 33000) INSERT INTO big_orders SELECT i FROM n`.execute(db);
+    await sql`INSERT INTO big_items SELECT idx + 100000, idx, 'b' FROM big_orders UNION ALL SELECT idx, idx, 'a' FROM big_orders`.execute(db);
+    const items = defineTable({ name: "big_items", columns: { idx: { type: "integer" }, order_idx: { type: "integer" }, sku: { type: "text" } } });
+    const table = defineTable({
+      name: "big_orders",
+      columns: { idx: { type: "integer" } },
+      relations: { items: { kind: "oneToMany", table: items, localKey: "idx", remoteKey: "order_idx", columns: ["sku"] } },
+    });
+    const body = await runTableRequest(db, table, { sorting: [{ id: "idx" }], pagination: { pageIndex: 0, pageSize: 999_999 } });
+    expect(body.data).toHaveLength(33000);
+    expect(body.data.every((row) => JSON.stringify(row.items) === '[{"sku":"a"},{"sku":"b"}]')).toBe(true);
+  });
+
+  it("소수 초 여섯 자리로 저장한 시각도 같은 시각으로 거른다", async () => {
+    const db = seeded.db;
+    await sql`CREATE TABLE moments (idx INTEGER PRIMARY KEY, at TEXT)`.execute(db);
+    await sql`INSERT INTO moments VALUES (1, '2026-01-31 08:59:59.000000'), (2, '2026-01-31 09:00:00.000000'), (3, '2026-01-31 09:00:00'), (4, '2026-01-31 09:00:00.500000'), (5, NULL)`.execute(db);
+    const table = defineTable({ name: "moments", columns: { idx: { type: "integer" }, at: { type: "datetime" } } });
+    const at = "2026-01-31T09:00:00";
+    const found = async (operator: string, value: unknown) =>
+      ids(await runTableRequest(db, table, { columnFilters: [{ id: "at", value }], columnFilterFns: { at: operator }, sorting: [{ id: "idx" }], pagination: page }));
+    expect(await found("equals", at)).toEqual([2, 3]);
+    expect(await found("notEquals", at)).toEqual([1, 4]);
+    expect(await found("lessThan", at)).toEqual([1]);
+    expect(await found("lessThanOrEqualTo", at)).toEqual([1, 2, 3]);
+    expect(await found("greaterThan", at)).toEqual([4]);
+    expect(await found("greaterThanOrEqualTo", at)).toEqual([2, 3, 4]);
+    expect(await found("between", ["2026-01-31T08:59:59", "2026-01-31T09:00:00"])).toEqual([]);
+    expect(await found("betweenInclusive", [at, at])).toEqual([2, 3]);
+    expect(await found("inArray", [at])).toEqual([2, 3]);
+    expect(await found("notInArray", [at])).toEqual([1, 4]);
+    const opened = await runTableRequest(db, table, { grouping: ["at"], groupExpansion: { path: [{ key: "at", value: at }], offset: 0, limit: 10 } });
+    expect(ids(opened).sort()).toEqual([2, 3]);
+  });
+});

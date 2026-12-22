@@ -1,0 +1,296 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "tests/contract/requests 의 요청(프론트 훅이 실제로 만든 것)을 그대로 — 파일은 옮기지 않고 requestRef 로 가리킨다.",
+  "cases": [
+    {
+      "case": "01-initial",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/01-initial.json",
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "02-text-number-filter",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/02-text-number-filter.json",
+      "expect": {
+        "ids": [
+          9,
+          4,
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "03-enum-array",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/03-enum-array.json",
+      "expect": {
+        "ids": [
+          4,
+          1
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "04-relation-hasChild-true",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/04-relation-hasChild-true.json",
+      "expect": {
+        "ids": [
+          4,
+          1
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "05-global-filter",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/05-global-filter.json",
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "06-sorting-expanded",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/06-sorting-expanded.json",
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "07-grouping-roots",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/07-grouping-roots.json",
+      "expect": {
+        "groups": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "08-groupExpansion-depth1",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/08-groupExpansion-depth1.json",
+      "expect": {
+        "groups": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "09-groupExpansion-leaf-rows",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/09-groupExpansion-leaf-rows.json",
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "10-aggregation-explicit",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/10-aggregation-explicit.json",
+      "expect": {
+        "groups": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "11-grouping-page2",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/11-grouping-page2.json",
+      "expect": {
+        "groups": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "12-virtual-columns",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/12-virtual-columns.json",
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "13-pageSize-0",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/13-pageSize-0.json",
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "14-date-filter",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/14-date-filter.json",
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "15-pivot-source-filter (피벗 소스 · 지역 × 상태)",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/15-pivot-source-filter.json",
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "region"
+            }
+          ],
+          [
+            {
+              "source": "status"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "amount"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "region": "서울",
+              "status": "완료"
+            },
+            "values": {
+              "amount@@SUM": 13500.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "16-definition-grouping-roots",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/16-definition-grouping-roots.json",
+      "expect": {
+        "groups": [],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "17-definition-fetchAllRows",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/17-definition-fetchAllRows.json",
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "18-number-filter",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "requestRef": "tests/contract/requests/18-number-filter.json",
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+.koko-demo[data-spacing="tight"] { --koko-cell-px: 8px; }
+.koko-demo[data-spacing="normal"] { --koko-cell-px: 12px; }
+.koko-demo[data-spacing="wide"] { --koko-cell-px: 16px; }
+.koko-demo[data-striped="true"] { --koko-stripe: linear-gradient(rgb(127 127 127 / 9%), rgb(127 127 127 / 9%)); }
+.koko-demo[data-striped="false"] { --koko-stripe: none; }
+.koko-demo[data-lines="grid"] .koko-table :is(th, td) + :is(th, td) { border-inline-start: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.koko-demo[data-lines="none"] .koko-table tbody :is(tr, td) { border-block-width: 0; }

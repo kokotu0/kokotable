@@ -1,0 +1,81 @@
+{
+  "$comment": "공통 시험 묶음의 씨앗 행 — 모든 백엔드가 같은 행을 넣는다. 날짜 · 시각은 시간대 없는 벽시계 값(Asia/Seoul)이고 넣는 꼴은 README '씨앗' 을 따른다. parity_rows · stage_rows 는 일반 조회와 단계별 필터를 확인하는 행이다.",
+  "customers": [
+    {"idx": 1, "name": "김하늘", "grade": "VIP", "region": "서울"},
+    {"idx": 2, "name": "이바다", "grade": "GOLD", "region": "부산"},
+    {"idx": 3, "name": "박산", "grade": "NORMAL", "region": "서울"},
+    {"idx": 4, "name": "최구름", "grade": "GOLD", "region": null},
+    {"idx": 5, "name": "Alice Kim", "grade": "NORMAL", "region": "대구"}
+  ],
+  "orders": [
+    {"idx": 1, "order_no": "A-001", "name": "김철수 주문", "status": "완료", "amount": 1500, "rate": 0.1, "region": "서울", "memo": "Gift", "paid": true, "created_at": "2026-01-10T09:00:00", "due_date": "2026-01-15", "planned_process_date": "2026-01-11T09:00:00", "customer_idx": 1, "secret": "s-001", "deleted": false},
+    {"idx": 2, "order_no": "A-002", "name": "김영희 주문", "status": "완료", "amount": 800, "rate": 0.25, "region": "부산", "memo": null, "paid": false, "created_at": "2026-01-20T18:30:00", "due_date": "2026-01-31", "planned_process_date": "2026-01-21T09:00:00", "customer_idx": 2, "secret": "s-002", "deleted": false},
+    {"idx": 3, "order_no": "A-003", "name": "이민수 주문", "status": "대기", "amount": 3000, "rate": null, "region": "서울", "memo": "50% 할인", "paid": null, "created_at": "2026-02-01T00:00:00", "due_date": null, "planned_process_date": "2026-02-02T09:00:00", "customer_idx": 3, "secret": "s-003", "deleted": false},
+    {"idx": 4, "order_no": "A-004", "name": "김 철 수 재주문", "status": "완료", "amount": 12000, "rate": 0.1, "region": "서울", "memo": "GIFT box", "paid": true, "created_at": "2026-01-31T23:59:59", "due_date": "2026-02-01", "planned_process_date": null, "customer_idx": 1, "secret": "s-004", "deleted": false},
+    {"idx": 5, "order_no": "A-005", "name": "박지훈 주문", "status": "취소", "amount": 500, "rate": 0.0, "region": null, "memo": "a_b", "paid": false, "created_at": "2025-12-31T23:30:00", "due_date": "2026-01-01", "planned_process_date": null, "customer_idx": 4, "secret": "s-005", "deleted": false},
+    {"idx": 6, "order_no": "A-006", "name": null, "status": "진행", "amount": 1500, "rate": 0.5, "region": "부산", "memo": "ab", "paid": true, "created_at": "2026-02-14T12:00:00", "due_date": "2026-02-28", "planned_process_date": "2026-02-15T09:00:00", "customer_idx": 2, "secret": "s-006", "deleted": false},
+    {"idx": 7, "order_no": "A-007", "name": "최수진 주문", "status": "완료", "amount": null, "rate": 0.2, "region": "대구", "memo": "  ", "paid": null, "created_at": "2026-03-01T00:00:00", "due_date": "2026-03-31", "planned_process_date": null, "customer_idx": 5, "secret": "s-007", "deleted": false},
+    {"idx": 8, "order_no": "A-008", "name": "Alice order", "status": "대기", "amount": 2500, "rate": 0.1, "region": "서울", "memo": "gift card", "paid": false, "created_at": "2026-02-28T23:59:59", "due_date": null, "planned_process_date": "2026-03-02T09:00:00", "customer_idx": 5, "secret": "s-008", "deleted": false},
+    {"idx": 9, "order_no": "A-009", "name": "배추김치 주문", "status": "진행", "amount": 3000, "rate": 0.3, "region": "부산", "memo": "", "paid": true, "created_at": "2026-01-01T00:00:00", "due_date": "2026-01-10", "planned_process_date": "2026-01-02T09:00:00", "customer_idx": 3, "secret": "s-009", "deleted": false},
+    {"idx": 10, "order_no": "A-010", "name": "김치찌개 주문", "status": "완료", "amount": 700, "rate": null, "region": "서울", "memo": null, "paid": true, "created_at": "2026-03-15T08:00:00", "due_date": "2026-03-20", "planned_process_date": null, "customer_idx": 1, "secret": "s-010", "deleted": false},
+    {"idx": 11, "order_no": "A-011", "name": "깍두기 주문", "status": "취소", "amount": 0, "rate": 0.0, "region": null, "memo": "100%", "paid": false, "created_at": "2026-02-01T00:00:01", "due_date": "2026-02-02", "planned_process_date": null, "customer_idx": 4, "secret": "s-011", "deleted": false},
+    {"idx": 12, "order_no": "A-012", "name": "무생채 주문", "status": "완료", "amount": 4200, "rate": 0.15, "region": "대구", "memo": "Gift", "paid": null, "created_at": "2026-03-31T23:59:59", "due_date": "2026-04-01", "planned_process_date": "2026-04-01T09:00:00", "customer_idx": 2, "secret": "s-012", "deleted": false},
+    {"idx": 13, "order_no": "A-013", "name": "이영수 주문", "status": "대기", "amount": 1500, "rate": 0.05, "region": "부산", "memo": "special_offer", "paid": true, "created_at": "2026-02-15T00:00:00", "due_date": "2026-02-15", "planned_process_date": null, "customer_idx": 3, "secret": "s-013", "deleted": false},
+    {"idx": 14, "order_no": "A-014", "name": "정우 주문", "status": "진행", "amount": 9000, "rate": 0.4, "region": "서울", "memo": null, "paid": false, "created_at": "2026-01-15T14:00:00", "due_date": null, "planned_process_date": "2026-01-16T09:00:00", "customer_idx": 5, "secret": "s-014", "deleted": false},
+    {"idx": 15, "order_no": "A-015", "name": "삭제된 김씨 주문", "status": "완료", "amount": 99999, "rate": 1.0, "region": "서울", "memo": "deleted", "paid": true, "created_at": "2026-01-15T09:00:00", "due_date": "2026-01-16", "planned_process_date": null, "customer_idx": 1, "secret": "s-015", "deleted": true},
+    {"idx": 16, "order_no": "A-016", "name": "삭제된 이씨 주문", "status": "대기", "amount": 5, "rate": 0.0, "region": "부산", "memo": null, "paid": false, "created_at": "2026-02-10T10:00:00", "due_date": null, "planned_process_date": null, "customer_idx": 2, "secret": "s-016", "deleted": true}
+  ],
+  "order_items": [
+    {"idx": 1, "order_idx": 1, "sku": "A", "unit_price": 500, "qty": 2, "deleted": false},
+    {"idx": 2, "order_idx": 1, "sku": "B", "unit_price": 250, "qty": 2, "deleted": false},
+    {"idx": 3, "order_idx": 2, "sku": "A", "unit_price": 400, "qty": 2, "deleted": false},
+    {"idx": 4, "order_idx": 4, "sku": "C", "unit_price": 3000, "qty": 4, "deleted": false},
+    {"idx": 5, "order_idx": 5, "sku": "A", "unit_price": 500, "qty": 1, "deleted": true},
+    {"idx": 6, "order_idx": 6, "sku": "B", "unit_price": 750, "qty": 2, "deleted": false},
+    {"idx": 7, "order_idx": 8, "sku": "A", "unit_price": 500, "qty": 5, "deleted": false},
+    {"idx": 8, "order_idx": 9, "sku": "C", "unit_price": 1500, "qty": 2, "deleted": false},
+    {"idx": 9, "order_idx": 10, "sku": "B", "unit_price": 350, "qty": 2, "deleted": false},
+    {"idx": 10, "order_idx": 12, "sku": "A", "unit_price": 1400, "qty": 3, "deleted": false},
+    {"idx": 11, "order_idx": 13, "sku": "C", "unit_price": 1500, "qty": 1, "deleted": false},
+    {"idx": 12, "order_idx": 14, "sku": "B", "unit_price": 3000, "qty": 3, "deleted": false},
+    {"idx": 13, "order_idx": 15, "sku": "A", "unit_price": 99999, "qty": 1, "deleted": false},
+    {"idx": 14, "order_idx": 3, "sku": "D", "unit_price": 1000, "qty": 3, "deleted": false},
+    {"idx": 15, "order_idx": 7, "sku": "D", "unit_price": 0, "qty": 3, "deleted": false}
+  ],
+  "percentile_rows": [
+    {"idx": 1, "name": "A", "amount": 1},
+    {"idx": 2, "name": "A", "amount": -5},
+    {"idx": 3, "name": "A", "amount": 2},
+    {"idx": 4, "name": "A", "amount": null},
+    {"idx": 5, "name": "A", "amount": 4},
+    {"idx": 6, "name": "A", "amount": 4},
+    {"idx": 7, "name": "A", "amount": 3},
+    {"idx": 8, "name": "A", "amount": 0},
+    {"idx": 9, "name": "A", "amount": 8},
+    {"idx": 10, "name": "A", "amount": 10},
+    {"idx": 11, "name": "A", "amount": 99},
+    {"idx": 12, "name": "B", "amount": null}
+  ],
+  "parity_rows": [
+    {"idx": 1, "name": "배추김치", "amount": 10},
+    {"idx": 2, "name": "배추무침", "amount": 20},
+    {"idx": 3, "name": "김치찌개", "amount": 30},
+    {"idx": 4, "name": "깍두기", "amount": 40},
+    {"idx": 5, "name": null, "amount": 50},
+    {"idx": 6, "name": "무생채", "amount": null}
+  ],
+  "stage_rows": [
+    {"idx": 1, "name": "가", "region": "서울", "score": 10, "amount": 100.0},
+    {"idx": 2, "name": "나", "region": "부산", "score": 20, "amount": 200.0},
+    {"idx": 3, "name": "다", "region": "서울", "score": 30, "amount": 300.0},
+    {"idx": 4, "name": "라", "region": "부산", "score": 30, "amount": 400.0},
+    {"idx": 5, "name": "마", "region": "서울", "score": 40, "amount": 500.0},
+    {"idx": 6, "name": "바", "region": null, "score": 50, "amount": 600.0},
+    {"idx": 7, "name": "사", "region": "서울", "score": 50, "amount": 700.0},
+    {"idx": 8, "name": "아", "region": "부산", "score": 50, "amount": 800.0},
+    {"idx": 9, "name": "자", "region": "서울", "score": 60, "amount": 900.0},
+    {"idx": 10, "name": "차", "region": "부산", "score": null, "amount": 1000.0},
+    {"idx": 11, "name": "카", "region": "서울", "score": 70, "amount": null},
+    {"idx": 12, "name": "타", "region": "부산", "score": 80, "amount": 1200.0}
+  ]
+}

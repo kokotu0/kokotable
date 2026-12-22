@@ -1,0 +1,179 @@
+name: ci
+
+# 프론트(npm)와 백엔드(servers/python/)를 한 번에 본다. 두 쪽이 같은 저장소에 있는 이유가 이것이다 —
+# 계약이 바뀌면 한 커밋에서 양쪽이 같이 빨간불이 된다.
+#
+# 계약 검증은 양방향이다:
+#   프론트 → 스키마   `contract:check`         훅으로 요청 18종을 만들어 ajv 로 검증(음성 대조 4종)
+#   스키마 → 백엔드   `contract:schema:check`  커밋된 스키마 == 백엔드 pydantic export
+#   백엔드 → 요청     `server:test`            같은 요청 픽스처를 pydantic 으로 읽고 SQLite 왕복
+#
+# 2026-09-07 ~ 10-01 사이에 백엔드 계약 테스트가 삭제된 워크트리 경로를 보며 조용히
+# 건너뛰고 있었다. 지금은 픽스처를 못 찾으면 건너뛰지 않고 실패한다.
+
+on:
+  push:
+    branches: ["master"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run typecheck:tests
+      - run: npm test
+      - run: npm run build
+      - run: npm run pack:check
+      - if: hashFiles('packages/renderers/shadcn/src/index.ts') != ''
+        run: npm run registry:typecheck
+      - if: hashFiles('packages/renderers/shadcn/src/index.ts') != ''
+        run: npm run registry:build -- --check
+      - run: npm run typecheck:stories
+
+  site-theme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: astral-sh/setup-uv@v5
+      - run: npm ci
+      - name: 로컬 쇼핑몰과 브라우저 준비
+        run: |
+          uv venv --python 3.13 servers/python/.venv
+          uv pip install -e "./servers/python[fastapi]" uvicorn --python servers/python/.venv/bin/python
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@1.66.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - run: npm run site:theme
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: servers/python/ 환경
+        run: |
+          uv venv --python 3.13 servers/python/.venv
+          uv pip install -e "./servers/python[dev]" --python servers/python/.venv/bin/python
+      - run: servers/python/.venv/bin/python -m ruff check servers/python
+      - run: servers/python/.venv/bin/python -m pytest servers/python -n auto
+
+  contract:
+    # 양방향 — 프론트가 요청 픽스처를 다시 뽑고(ajv), 백엔드가 그걸 pydantic 으로 읽는다.
+    # 두 환경이 다 있어야 하므로 따로 둔다.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: astral-sh/setup-uv@v5
+      - run: npm ci
+      - name: servers/python/ 환경
+        run: |
+          uv venv --python 3.13 servers/python/.venv
+          uv pip install -e "./servers/python[dev]" --python servers/python/.venv/bin/python
+      - run: npm run contract:verify
+      - name: 픽스처가 커밋된 것과 같은지
+        # contract:check 가 tests/contract/requests/*.json 을 다시 쓴다. 달라졌다면 프론트가
+        # 만드는 요청이 바뀐 것이고, 그 변화는 커밋에 담겨 백엔드 테스트를 통과해야 한다.
+        run: git diff --exit-code -- tests/contract/requests contract/table-request.schema.json
+
+  conformance:
+    # 공통 시험 묶음을 HTTP 로 한 번 더 — Python 참고 앱을 SQLite 와 Postgres 에 붙여 띄우고
+    # tests/conformance/conformance.mjs 가 케이스를 보낸다. 새 백엔드도 같은 실행기로 본다.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v5
+      - name: servers/python/ 환경
+        run: |
+          uv venv --python 3.13 servers/python/.venv
+          uv pip install -e "./servers/python[dev]" --python servers/python/.venv/bin/python
+      - run: sh tests/conformance/conformance-python.sh
+      - run: sh tests/conformance/conformance-pg.sh
+      - run: sh tests/conformance/conformance-pg.sh -- sh tests/conformance/conformance-python.sh
+
+  server-node:
+    # Node 백엔드(servers/node) — 같은 공통 시험 묶음을 SQLite · Postgres 에서 직접 · HTTP 로.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: servers/node
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: servers/node/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: npm run build
+      - run: sh servers/node/scripts/conformance-http.sh
+        working-directory: .
+      - run: sh tests/conformance/conformance-pg.sh -- sh -c "cd servers/node && npx vitest run"
+        working-directory: .
+
+  server-java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/check-server-layout.mjs --java
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: servers/java/pom.xml
+      - run: mvn -B package
+        working-directory: servers/java
+      - name: Java 주문 데모와 SQLite·PostgreSQL 공통 조회
+        run: |
+          DB=$(node scripts/demo-db.mjs)
+          cd servers/java
+          sh scripts/check.sh "$DB"
+
+  server-rust:
+    # Rust 백엔드(servers/rust) — 같은 공통 시험 묶음을 SQLite · Postgres 에서 직접 · HTTP 로.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: servers/rust
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: cargo fmt --check
+        working-directory: servers/rust
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+        working-directory: servers/rust
+      - run: cargo test --all-features
+        working-directory: servers/rust
+      - run: sh tests/conformance/conformance-pg.sh -- sh -c "cd servers/rust && cargo test --all-features"
+      - run: sh servers/rust/scripts/conformance-http.sh
+      - run: sh tests/conformance/conformance-pg.sh -- sh servers/rust/scripts/conformance-http.sh

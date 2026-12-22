@@ -1,0 +1,65 @@
+{
+  "case": "12-virtual-columns",
+  "request": {
+    "columnFilters": [
+      {
+        "id": "name",
+        "value": "김"
+      },
+      {
+        "id": "amount",
+        "value": [
+          1000,
+          null
+        ]
+      },
+      {
+        "id": "status",
+        "value": [
+          "완료"
+        ]
+      },
+      {
+        "id": "items",
+        "value": true
+      }
+    ],
+    "columnFilterFns": {
+      "name": "fuzzy",
+      "amount": "betweenInclusive",
+      "status": "inArray",
+      "items": "hasChild"
+    },
+    "globalFilter": "검색어",
+    "globalFilterFields": [
+      "name",
+      "status",
+      "region"
+    ],
+    "pagination": {
+      "pageIndex": 1,
+      "pageSize": 25
+    },
+    "sorting": [
+      {
+        "id": "planned_process_date",
+        "desc": false
+      },
+      {
+        "id": "idx",
+        "desc": true
+      }
+    ],
+    "grouping": [],
+    "virtualColumns": {
+      "vc_1": {
+        "expr": "{amount} * 2",
+        "type": "number"
+      },
+      "vc_label": {
+        "expr": "[{idx}]{name}",
+        "type": "string"
+      }
+    }
+  }
+}

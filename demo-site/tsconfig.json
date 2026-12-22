@@ -1,0 +1,83 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "vite/client"
+    ],
+    "baseUrl": "..",
+    "paths": {
+      "@/components/ui/*": [
+        "./demo-site/src/shadcn/components/ui/*"
+      ],
+      "@/lib/utils": [
+        "./demo-site/src/shadcn/lib/utils.ts"
+      ],
+      "kokotable": [
+        "./packages/core/src/index.ts"
+      ],
+      "kokotable/engine": [
+        "./packages/core/src/engine.ts"
+      ],
+      "kokotable/renderers/core": [
+        "./packages/renderers/core/index.tsx"
+      ],
+      "kokotable/table": [
+        "./packages/table.ts"
+      ],
+      "kokotable/table/virtual": [
+        "./packages/table-virtual.ts"
+      ],
+      "@koko-table/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@/components/kokotable/export-buttons": [
+        "./packages/renderers/core/src/view/exporters/ExportButtons.tsx"
+      ],
+      "@/components/kokotable/filter-select": [
+        "./packages/renderers/core/src/view/filter/inputs/SelectFilterInput.tsx"
+      ],
+      "@/components/kokotable/icons": [
+        "./packages/renderers/core/src/view/icons.tsx"
+      ],
+      "@/components/kokotable/koko-provider": [
+        "./packages/renderers/core/src/view/provider/KokoProvider.tsx"
+      ],
+      "@/components/kokotable/koko-table-virtual": [
+        "./packages/renderers/core/src/view/virtual/VirtualKokoTable.tsx"
+      ],
+      "@/components/kokotable/koko-table": [
+        "./packages/renderers/core/src/view/KokoTable.tsx"
+      ],
+      "@/components/kokotable/preset-bar": [
+        "./packages/renderers/core/src/view/addons/PresetBar.tsx"
+      ],
+      "@/components/kokotable/share-menu": [
+        "./packages/renderers/core/src/view/addons/ShareMenu.tsx"
+      ],
+      "@/components/kokotable/table-layout": [
+        "./packages/renderers/core/src/view/TableLayout.tsx"
+      ],
+      "kokotable/renderers/mui": [
+        "./packages/renderers/mui/src/index.ts"
+      ],
+      "kokotable/renderers/shadcn": [
+        "./packages/renderers/shadcn/src/index.ts"
+      ],
+      "kokotable/renderers/mantine": [
+        "./packages/renderers/mantine/src/index.ts"
+      ],
+      "kokotable/renderers/tailwind": [
+        "./packages/renderers/tailwind/src/index.ts"
+      ],
+      "@/components/kokotable": [
+        "./packages/table.ts"
+      ],
+      "@/components/kokotable/virtual": [
+        "./packages/table-virtual.ts"
+      ]
+    }
+  },
+  "include": [
+    "src"
+  ]
+}

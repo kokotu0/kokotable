@@ -1,0 +1,113 @@
+@import "tailwindcss/theme.css" theme(inline);
+@import "tw-animate-css";
+@source "./shadcn/components/ui";
+@source "./examples/styling";
+@source "../../packages/renderers";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--background);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--background);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--secondary);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+:is(.shop-shadcn, .koko-portal) {
+  /* 색은 사이트 전역 테마(theme.ts)에서 — 버튼 · 선택 표시 · 그룹 행 · 밝게/어둡게가 사이트와 함께 바뀐다 */
+  --background: var(--card);
+  --foreground: var(--fg);
+  --muted: var(--bg-alt);
+  --secondary: var(--bg-alt);
+  --muted-foreground: var(--text-muted);
+  --destructive: light-dark(#b91c1c, #fca5a5);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--accent);
+  --primary: var(--accent);
+  --primary-foreground: var(--on-accent);
+  /* 색 체계를 따로 두지 않고 물려받는다 — 사이트의 데모 테마(포털은 body 의 것)와 자체 테마 예제를 따른다 */
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+
+.shop-table {
+  container: shop / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+/* 사이트 전체에 Preflight를 걸지 않는다. 포털도 같은 범위 안에서 그린다. */
+@layer base {
+  :is(.shop-shadcn, .koko-portal) *, :is(.shop-shadcn, .koko-portal) ::before, :is(.shop-shadcn, .koko-portal) ::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--border);
+  }
+  :is(.shop-shadcn, .koko-portal) :is(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    background: transparent;
+    border-radius: 0;
+  }
+  :is(.shop-shadcn, .koko-portal) button:enabled { cursor: pointer; }
+  /* 기본 HTML 표는 키트가 없는 앱에서 보이는 그대로 — 브라우저가 그리는 버튼 · 입력칸을 되살린다 */
+  .shop-shadcn:is([data-renderer="html"], [data-example^="headless/"] *) :is(button, input, select, textarea) { all: revert; }
+  :is(.shop-shadcn, .koko-portal) svg { display: block; }
+  :is(.shop-shadcn, .koko-portal) table { border-collapse: collapse; text-indent: 0; }
+  :is(.shop-shadcn, .koko-portal) [hidden] { display: none !important; }
+}
+
+/* 글의 .grid와 .prose h2가 표의 그리드·제목으로 넘어오지 않게 한다. */
+:is(.shop-shadcn, .koko-portal) .grid { margin-top: 0; gap: normal; grid-template-columns: none; }
+:is(.shop-shadcn, .koko-portal) .koko-toolbar h2 { margin: 0; padding: 0; border: 0; letter-spacing: normal; }
+:is(.shop-shadcn, .koko-portal) .koko-toolbar > div { flex-wrap: wrap; max-width: 100%; }
+:is(.shop-shadcn, .koko-portal) [data-filter-field] { min-width: 0; }
+
+:is(.shop-shadcn, .koko-portal) {
+  @tailwind utilities source(none);
+}
+
+/* outline-none 은 스스로(또는 감싼 칸이) 초점 테두리를 그리는 것 — 겹쳐 그리지 않는다 */
+:is(.shop-shadcn, .koko-portal) :is(button, input, select, [tabindex="0"]):not(.outline-none):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+@container shop (width < 40rem) {
+  :is(.shop-shadcn, .koko-portal) .grid:has(> [data-filter-field]) > * { grid-column: 1 / -1; }
+  :is(.shop-shadcn, .koko-portal) .koko-root > .md\:flex-row { flex-direction: column; }
+  :is(.shop-shadcn, .koko-portal) .koko-root section { max-width: 100%; }
+  :is(.shop-shadcn, .koko-portal) .koko-pagination > div > div { flex-wrap: wrap; }
+}
+
+/* 전체화면 예제(z-index 100)에서 연 메뉴도 예제 위에 배치한다. */
+body > .koko-portal { position: relative; z-index: 110; }
+
+/* 공유 · 임베드 페이지(#/share) */
+.share-page { max-width: 1100px; margin: 0 auto; padding: 24px 20px 40px; display: flex; flex-direction: column; gap: 16px; }
+.share-page.share-embed { max-width: none; padding: 8px; gap: 10px; }
+.share-head h1 { font-size: 22px; margin: 0 0 6px; }
+.share-head p { margin: 0 0 10px; opacity: .8; font-size: 14px; }
+.share-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.share-actions button { padding: 6px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit; cursor: pointer; }
+.share-actions button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }

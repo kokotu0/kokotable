@@ -1,0 +1,407 @@
+{
+  "$schema": "../schema/case.schema.json",
+  "description": "관계 — N:1(customer.*) 경로 필터, 1:N(items) hasChild · hasNotChild · 경로 필터. 1:N 은 soft delete 된 자식을 세지 않는다. 1:N 은 서버 전용.",
+  "cases": [
+    {
+      "case": "hasChild — 살아 있는 품목이 있는 주문(지운 품목만 있으면 빠진다)",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasChild"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          10,
+          9,
+          8,
+          7,
+          6,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 12
+      }
+    },
+    {
+      "case": "hasNotChild",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasNotChild"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          5
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "1:N 경로 — 품목 하나라도 sku = C",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items.sku",
+            "value": "C"
+          }
+        ],
+        "columnFilterFns": {
+          "items.sku": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          9,
+          4
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "1:N 경로 — 지운 품목으로는 걸리지 않는다",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items.sku",
+            "value": "A"
+          }
+        ],
+        "columnFilterFns": {
+          "items.sku": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          12,
+          8,
+          2,
+          1
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "1:N 경로 숫자 — 단가 > 2000",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items.unit_price",
+            "value": 2000
+          }
+        ],
+        "columnFilterFns": {
+          "items.unit_price": "greaterThan"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          4
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "1:N 경로 inArray — A와 B가 모두 있는 주문 1도 한 번만 센다",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items.sku",
+            "value": [
+              "A",
+              "B",
+              "D"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "items.sku": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          12,
+          10,
+          8,
+          7,
+          6,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 9
+      }
+    },
+    {
+      "case": "1:N 경로와 주문번호 중 하나라도 일치 — 품목이 없는 주문도 남고 여러 품목이 있어도 한 건",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {
+        "columnFilters": [{ "id": "items.sku|order_no", "value": "A" }],
+        "columnFilterFns": { "items.sku|order_no": "contains" },
+        "pagination": { "pageIndex": 0, "pageSize": 100 }
+      },
+      "expect": {
+        "ids": [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "N:1 경로 inArray",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "customer.grade",
+            "value": [
+              "VIP"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "customer.grade": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          4,
+          1
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "N:1 경로 contains",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "customer.name",
+            "value": "kim"
+          }
+        ],
+        "columnFilterFns": {
+          "customer.name": "contains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          8,
+          7
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "N:1 경로 NULL — 고객 지역이 없는 주문",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "customer.region",
+            "value": [
+              "EMPTY"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "customer.region": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          11,
+          5
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "드러내지 않은 1:N 칸은 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items.deleted",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "items.deleted": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "columnFilters: 허용되지 않은 컬럼 경로 — 'items.deleted'"
+        }
+      }
+    },
+    {
+      "case": "hasChild — 값이 null 이어도 건다",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": null
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasChild"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          13,
+          12,
+          10,
+          9,
+          8,
+          7,
+          6,
+          4,
+          3,
+          2,
+          1
+        ],
+        "rowCount": 12
+      }
+    },
+    {
+      "case": "1:N 열로 정렬하면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "sorting": [
+          {
+            "id": "items.sku",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "정렬 경로 오류 - items.sku: 1:N 관계의 열로는 정렬할 수 없다"
+        }
+      },
+      "note": "JOIN 하면 부모 행이 자식 수만큼 겹친다 — 거르기는 EXISTS 로 되지만 정렬은 400"
+    }
+  ]
+}

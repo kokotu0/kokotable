@@ -1,0 +1,6 @@
+# registry:build 산출물과 시험용 앱 화면 사진 — 만들어 내는 것이라 저장소에 두지 않는다
+dist/
+smoke-shots/
+# registry:typecheck 가 만드는 kokotable 선언 파일
+.types/
+staged/
