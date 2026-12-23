@@ -19,6 +19,8 @@ export type {
   TableRowDetail, TableRowNumbers, TableRowSelect, TableUrlSyncOptions,
 } from "./definition/types";
 
+export type { TableMore } from "./pagination/infinite";
+
 // ── 열 ──
 export {
   defineColumns, type ColumnType, type KokoColumn, type KokoColumnGroup, type KokoColumnInput, type RelationField,

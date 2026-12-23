@@ -83,7 +83,7 @@ if (!res.ok) throw Object.assign(new Error(await res.text()), { status: res.stat
 | 필터 영역을 접으면 검색창도 사라집니다. | 검색창이 필터 영역 안에 있습니다. `<KokoTable searchPlacement="toolbar">`로 옮기세요. | [필터 구역 배치](guides/filter-layout.md) |
 | 헤더를 눌러도 정렬되지 않습니다. | 열에 `sort: false`가 있거나 정렬할 수 없는 종류(`relation`, `linear`, `composite`, `display`)입니다. 표 전체에서 껐다면 `features.sort`를 확인하세요. | [정렬](guides/sorting.md) |
 | 두 번째 열을 누르면 첫 번째 정렬이 사라집니다. | 두 번째 열의 ⋯에서 **정렬 추가**를 고르거나 Shift를 누른 채 누르세요. | [정렬](guides/sorting.md) |
-| 서버 모드에서 `"10"`이 `"9"`보다 앞에 옵니다. | 텍스트로 비교했기 때문입니다. 숫자라면 열의 종류를 `number`로 바꾸세요. | [정렬](guides/sorting.md) |
+| 서버 모드에서 `"10"`이 `"9"`보다 앞에 옵니다. | 데이터베이스의 열이 텍스트라서 글자로 비교했습니다. 숫자라면 데이터베이스 열의 타입을 숫자로 바꾸세요. 화면의 `type: "number"`는 서버의 정렬을 바꾸지 않습니다. | [정렬](guides/sorting.md) |
 
 <a id="묶기--열"></a>
 <a id="묶음과-집계-확인하기"></a>
@@ -113,7 +113,7 @@ if (!res.ok) throw Object.assign(new Error(await res.text()), { status: res.stat
 | CSV에 한 페이지만 들어 있습니다. | 현재 페이지의 행만 넘겼습니다. 전체는 `table.fetchAll()`로 받으세요. | [내보내기](guides/export.md) |
 | 전체 내보내기만 400으로 실패합니다. | 서버의 최대 페이지 크기(`max_page_size`)를 넘었습니다. 상한을 올리거나 내보내기 전용 주소를 만드세요. | [내보내기](guides/export.md) |
 | CSV의 상태가 이름이 아니라 코드로 나옵니다. | 화면에서만 이름을 그렸습니다. 열의 `options`에 이름을 적으면 화면과 CSV에 함께 적용됩니다. | [열 정의](column-definition.md) |
-| 영어 화면에 한국어가 남아 있습니다. | 열 헤더와 선택지 이름은 앱에서 적은 글자입니다. 앱에서 번역하세요. 숫자와 날짜 형식은 `defaults.locale`로 바꿉니다. | [덮어쓰기와 확장](customization.md) |
+| 영어 화면에 한국어가 남아 있습니다. | 열 헤더와 선택지 이름은 앱에서 적은 글자입니다. 앱에서 번역하세요. 숫자 형식은 `defaults.locale`로 바꿉니다. 날짜는 언어와 관계없이 `2026-11-03`처럼 나옵니다. | [덮어쓰기와 확장](customization.md) |
 | 우클릭하면 브라우저 메뉴가 나옵니다. | 그 위치에 표시할 메뉴 항목이 없습니다. | [메뉴 · 행 작업](guides/menus.md) |
 
 <a id="그래도-안-풀리면"></a>

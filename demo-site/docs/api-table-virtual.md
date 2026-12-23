@@ -82,6 +82,7 @@ interface VirtualPivotTableProps extends PivotTableProps
 |---|---|---|---|
 | `virtualize?` | `boolean \| VirtualizeOptions` | 미기재 | 설명 미기재 |
 | `maxHeight` | `number \| string` | 해당 없음 (필수) | 설명 미기재 |
+| `rowBatchSize?` | `number` | 미기재 | 효과가 없다 — 보이는 줄만 그리므로 나눠 그리지 않는다. |
 | `pivot?` | `PivotState \| undefined` | 미기재 | `usePivot` 의 결과 그대로 — `<PivotTable pivot={pivot} />`. 표(`<KokoTable table={table} />`)와 같은 꼴이다. 세는 중 · 오류와 '다시 시도', 단계가 둘 이상인 축의 깊이 고르기와 빵 부스러기("전체 › 서울"), 머리를 눌러 들어가기, 칸 조건(`onCellClick` 의 `filter`)을 피벗이 맡는다. |
 | `result?` | `PivotResult \| undefined` | 미기재 | 이미 센 교차표 — 배열을 `runClientPivot` 으로 센 것처럼 `usePivot` 없이 그릴 때. `pivot` 을 주면 쓰지 않는다 |
 | `valueKey?` | `string \| undefined` | 미기재 | 칸에 보일 값 열 — 없으면 결과의 첫 값 |
@@ -118,7 +119,7 @@ interface VirtualPivotTableProps extends PivotTableProps
 | `enableColumnMenu?` | `boolean \| undefined` | 미기재 | 열 머리 메뉴. |
 | `columnMenuItems?` | `ColumnMenuItemsFn<PivotRowNode> \| undefined` | 미기재 | 설명 미기재 |
 | `renderHeader?` | `((ctx: RenderHeaderContext<PivotRowNode>) => ReactNode) \| undefined` | 미기재 | 설명 미기재 |
-| `headerCellProps?` | `((header: Header<PivotRowNode, unknown>, table: Table<PivotRowNode>) => ThHTMLAttributes<HTMLTableCellElement> \| undefined) \| undefined` | 미기재 | 스크롤 상자(`koko-table`)에 덧붙일 class |
+| `headerCellProps?` | `((header: Header<PivotRowNode, unknown>, table: Table<PivotRowNode>) => ThHTMLAttributes<HTMLTableCellElement> \| undefined) \| undefined` | 미기재 | 헤더 칸(`<th>`)마다 더할 속성 — 헤더와 표를 받아 돌려준다 |
 | `getRowProps?` | `((row: Row<PivotRowNode>, table: Table<PivotRowNode>) => RowProps \| undefined) \| undefined` | 미기재 | 설명 미기재 |
 | `rowMenuItems?` | `RowMenuItemsFn<PivotRowNode> \| undefined` | 미기재 | 설명 미기재 |
 | `emptyMessage?` | `ReactNode` | 미기재 | 설명 미기재 |
@@ -133,7 +134,6 @@ interface VirtualPivotTableProps extends PivotTableProps
 | `heatmap?` | `boolean \| undefined` | `false` | 값이 클수록 칸을 진하게 칠한다. |
 | `totalBars?` | `boolean \| undefined` | `false` | 합계 칸에 길이 막대를 그린다. |
 | `criteria?` | `boolean \| undefined` | `true` | 열 메뉴에 집계 조건 항목을 둔다. |
-| `rowBatchSize?` | `number \| undefined` | `200` | 처음 그리고 「더 보기」로 이어 그릴 행 수. 계산과 합계, 내보내기는 늘 전체다. |
 
 관련: [`PivotTableProps`](api-table-props.md#pivottableprops) · [`PivotState`](api-kokotable.md#pivotstate) · [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotHeaderContext`](api-table-props.md#pivotheadercontext) · [`PivotAxisNode`](api-kokotable.md#pivotaxisnode) · [`PivotFormatContext`](api-renderers-core.md#pivotformatcontext) · [`RendererComponents`](api-renderers-core.md#renderercomponents) · [`RendererAppearance`](api-renderers-core.md#rendererappearance) · [`PivotCellClick`](api-table-props.md#pivotcellclick) · [`Density`](api-renderers-core.md#density) · [`ColumnMenuItemsFn`](api-renderers-core.md#columnmenuitemsfn)
 
@@ -205,9 +205,9 @@ interface VirtualTableContentProps<T extends RowData> extends TableContentProps<
 | `renderGroupValue?` | `((ctx: { node: GroupTreeNode<T>; column: Column<T, unknown> \| undefined; label: ReactNode; depth: number; }) => ReactNode) \| undefined` | 미기재 | 설명 미기재 |
 | `aggregateSelection?` | `Record<string, AggFnKey> \| undefined` | 미기재 | 설명 미기재 |
 | `onAggregateSelectionChange?` | `((columnId: string, fn: AggFnKey) => void) \| undefined` | 미기재 | 설명 미기재 |
-| `headerCellProps?` | `((header: Header<T, unknown>, table: Table<T>) => ThHTMLAttributes<HTMLTableCellElement> \| undefined) \| undefined` | 미기재 | 스크롤 상자(`koko-table`)에 덧붙일 class |
+| `headerCellProps?` | `((header: Header<T, unknown>, table: Table<T>) => ThHTMLAttributes<HTMLTableCellElement> \| undefined) \| undefined` | 미기재 | 헤더 칸(`<th>`)마다 더할 속성 — 헤더와 표를 받아 돌려준다 |
 | `slotProps?` | `KokoTableSlotProps<T> \| undefined` | 미기재 | 설명 미기재 |
-| `className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `className?` | `string \| undefined` | 미기재 | 스크롤 상자(`koko-table`)에 덧붙일 class |
 | `sort?` | `SortSource \| undefined` | 미기재 | 정렬 출처. |
 | `groupedColumnMode?` | `GroupedColumnMode \| undefined` | 미기재 | 그룹 열 배치. |
 | `aggregation?` | `AggregationSpec \| undefined` | 미기재 | 집계 (그룹이 걸렸을 때). |
@@ -229,6 +229,7 @@ interface VirtualTableContentProps<T extends RowData> extends TableContentProps<
 | `onGroupingChange?` | `((grouping: string[]) => void) \| undefined` | 미기재 | 열 머리 메뉴 "그룹 기준에 추가/제거" — 그룹핑 기능이 있으면 늘 있다. |
 | `enableColumnDrag?` | `boolean \| undefined` | 미기재 | 열 끌어 옮기기. |
 | `columnResizeMode?` | `"onChange" \| "onEnd" \| "guide" \| undefined` | 미기재 | 열 폭 바꾸는 방식. |
+| `more?` | `TableMore \| undefined` | 미기재 | 무한 스크롤 — 본문 끝이 보이면 `load()` 를 부른다. |
 | `editing?` | `EditingOptions<T> \| undefined` | 미기재 | 편집 설정 — 표 옵션 `edit`, 없으면 편집 열이 있을 때 칸 편집. 편집이 없는 표면 없다. |
 
 관련: [`TableContentProps`](api-table-props.md#tablecontentprops) · [`CellEditorProps`](api-renderers-core.md#celleditorprops) · [`FieldErrors`](api-engine.md#fielderrors) · [`ColumnMenuItemsFn`](api-renderers-core.md#columnmenuitemsfn) · [`RenderHeaderContext`](api-renderers-core.md#renderheadercontext) · [`RowMenuItemsFn`](api-renderers-core.md#rowmenuitemsfn) · [`GroupRowLayout`](api-renderers-core.md#grouprowlayout) · [`GroupCountDisplay`](api-renderers-core.md#groupcountdisplay) · [`GroupTreeNode`](api-engine.md#grouptreenode) · [`AggFnKey`](api-engine.md#aggfnkey) · [`KokoTableSlotProps`](api-table-props.md#kokotableslotprops) · [`SortSource`](api-engine.md#sortsource)

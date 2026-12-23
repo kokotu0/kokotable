@@ -158,7 +158,7 @@ const plain = defineRenderer(tailwindRenderer, { styles: { root: null, toolbar: 
 
 ## 색 — CSS 변수
 
-[표의 CSS](install.md#css-불러오기)를 불러오면 아래 변수로 색을 정할 수 있습니다. shadcn/ui와 Tailwind CSS 키트는 이 변수를 바로 읽습니다. MUI와 Mantine 키트는 앱의 테마에서 색을 가져와 채웁니다.
+[표의 CSS](install.md#css-불러오기)를 불러오면 아래 변수로 색을 정할 수 있습니다. shadcn/ui와 Tailwind CSS 키트는 이 변수를 바로 읽습니다. MUI 키트는 앱의 테마에서 `--background`, `--foreground`, `--muted`, `--muted-foreground`, `--primary`, `--primary-foreground`, `--border`, `--input`을 채웁니다. Mantine 키트는 이 변수를 채우지 않고 Mantine 테마의 `--mantine-*` 값을 바로 씁니다.
 
 | CSS 변수 | 쓰는 곳 |
 |---|---|

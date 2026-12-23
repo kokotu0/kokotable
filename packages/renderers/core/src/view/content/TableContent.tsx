@@ -8,6 +8,7 @@ import { TableSlotsProvider, useTableSlots, resolveSlotValue, type KokoTableSlot
 // 여기서는 shadcn 표 부품으로 그리기만 한다. 재조회 · 오류를 제자리에서 그려 표 트리가 다시 만들어지지 않게 한다.
 import {
   useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -47,6 +48,7 @@ import {
   type UseRowOptions,
   type VirtualColumns,
   type VirtualRows,
+  ReachEnd,
 } from "kokotable/renderers/core";
 import { PartsProvider, useParts, ProgressBar, Spinner, useSlotClass } from "../kit";
 import { ChevronDownIcon, RotateCcwIcon } from "../icons";
@@ -122,9 +124,10 @@ export interface TableContentProps<T extends RowData> extends Partial<Omit<Table
   renderGroupValue?: (ctx: { node: GroupTreeNode<T>; column: Column<T, unknown> | undefined; label: ReactNode; depth: number }) => ReactNode;
   aggregateSelection?: Record<string, AggFnKey>;
   onAggregateSelectionChange?: (columnId: string, fn: AggFnKey) => void;
-  /** 스크롤 상자(`koko-table`)에 덧붙일 class */
+  /** 헤더 칸(`<th>`)마다 더할 속성 — 헤더와 표를 받아 돌려준다 */
   headerCellProps?: (header: Header<T, unknown>, table: Table<T>) => import("react").ThHTMLAttributes<HTMLTableCellElement> | undefined;
   slotProps?: KokoTableSlotProps<T>;
+  /** 스크롤 상자(`koko-table`)에 덧붙일 class */
   className?: string;
 }
 
@@ -163,7 +166,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
     getRowProps, selectOnRowClick = false, renderDetailPanel, getDetailPanelProps, renderEditDialog, onNavigate, columnMenuItems,
     onGroupingChange, groupExpand, aggregation, onAggregationChange, onOpenFilter, renderHeader, rowMenuItems,
     onExpandGroupToDepth, isGroupExpanded, onToggleGroup, renderGroupValue, grouping: groupingProp, groupRowHeight,
-    containerRef, virtual, footerRowProps, fillHeight = false, className, EditCellComponent: EditCellProp,
+    containerRef, virtual, footerRowProps, fillHeight = false, className, more, EditCellComponent: EditCellProp,
   } = rawProps;
   const body = useTableBody<T>({
     ...resolveTableProps(rawProps, config.defaults),
@@ -422,6 +425,14 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
     if (typeof containerRef === "function") containerRef(node);
     else if (containerRef) (containerRef as RefObject<HTMLDivElement | null>).current = node;
   }, [containerRef]);
+  // 무한 스크롤은 조건이 바뀌면 처음부터 받는다 — 스크롤도 맨 위로(끝에 남아 있으면 곧바로 다음 행까지 받는다)
+  const moreKey = more?.key;
+  const lastMoreKey = useRef(moreKey);
+  useLayoutEffect(() => {
+    if (lastMoreKey.current === moreKey) return;
+    lastMoreKey.current = moreKey;
+    if (moreKey !== undefined && scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [moreKey]);
   // 안내선 모드는 끄는 동안 선 하나만 움직이고 놓을 때 한 번 쓴다 — 그때 넘침(spill)을 함께 걸면 두 번 움직인다
   const guideRef = useRef<HTMLDivElement | null>(null);
   const onHeadMouseDown = useColumnResizeGuide(table, outerRef, guideRef, guiding);
@@ -554,6 +565,10 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
             ))}
           </TableHeader>
           <TableBody>{renderBody()}</TableBody>
+          {more && status.view === "rows" && (
+            // 표 폭 전체에 걸친 줄 안에 둔다 — 가로로 스크롤해도 끝이 보이는지 알 수 있다
+            <tbody aria-hidden="true"><tr><td colSpan={columnCount} style={{ position: "relative", height: 0, padding: 0, border: 0 }}><ReachEnd more={more} /></td></tr></tbody>
+          )}
           {hasFooter && (
             <TableFooter>
               {/* 다단 머리면 바닥도 여러 줄로 온다 — 바닥 내용이 없는 줄은 빈 줄이라 그리지 않는다 */}

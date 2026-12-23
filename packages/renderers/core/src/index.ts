@@ -291,8 +291,9 @@ export {
   type RendererScreenOptions, RendererScreenProvider,
 } from "./screen/options";
 export {
-  pageRangeText, paginationItems, usePagination, type UsePaginationOptions,
+  pageRangeText, paginationItems, useLoadedText, usePagination, type UsePaginationOptions,
 } from "./screen/pagination";
+export { ReachEnd } from "./screen/ReachEnd";
 export {
   type PresetBarMessages, type PresetMenuItemModel, usePresetBar, usePresetNameForm, useSavePresetForm,
 } from "./screen/presets";

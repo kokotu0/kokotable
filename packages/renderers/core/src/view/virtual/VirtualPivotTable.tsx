@@ -10,6 +10,8 @@ import { VirtualTableContent, type VirtualizeOptions } from "./VirtualTableConte
 export interface VirtualPivotTableProps extends PivotTableProps {
   virtualize?: boolean | VirtualizeOptions;
   maxHeight: number | string;
+  /** 효과가 없다 — 보이는 줄만 그리므로 나눠 그리지 않는다. */
+  rowBatchSize?: number;
 }
 
 /** 줄이 많은 피벗 — 일반 표와 같은 가상 본문으로 보이는 줄만 그린다. */

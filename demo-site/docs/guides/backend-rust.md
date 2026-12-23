@@ -21,7 +21,7 @@ git clone https://github.com/kokotu0/kokotable.git
 ```toml
 # Cargo.toml
 [dependencies]
-koko-table-server-rs = { path = "koko-table/servers/rust", features = ["axum"] }
+koko-table-server-rs = { path = "kokotable/servers/rust", features = ["axum"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 axum = "0.8"
 serde_json = "1"
@@ -101,7 +101,7 @@ pub fn order_items() -> Table {
 - 응답에 고객은 객체로, 품목은 배열로 들어갑니다.
 - 품목으로 필터를 적용하면 조건에 맞는 품목이 하나라도 있는 주문을 찾습니다. 맞는 품목이 여러 개여도 주문은 한 번만 나옵니다.
 - 삭제된 품목을 빼려면 관계에도 `soft_delete`를 적습니다.
-- 품목에 연결된 상품도 조회할 수 있습니다. 품목 다음에 `Relation::many_to_one("items.product", …)`를 추가하세요.
+- 품목에 연결된 상품도 조회할 수 있습니다. 품목 다음에 `Relation::many_to_one("items.product", …)`를 추가하세요. 연결에 쓰는 품목의 `product_id` 열도 품목 테이블에 선언해야 합니다.
 - 필터에만 쓰고 응답에는 넣지 않으려면 `relation` 대신 `filter_relation`을 씁니다.
 
 <a id="2-연결"></a>

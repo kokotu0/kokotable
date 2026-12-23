@@ -12,6 +12,7 @@ import { hasIndexIds, idFieldOrIndex, rowContextOf, rowIdField } from "../rows/r
 import type { AggregationSpec } from "../grouping/aggregate";
 import { runClientQuery } from "../client/runClientQuery";
 import { DEFAULT_GROUP_BATCH_SIZE, PAGE_SIZE_ALL, getTableDefaults } from "../defaults";
+import { useClientInfinite, useClientMore } from "../pagination/infinite";
 import { useAppDefaults } from "../options/appDefaults";
 import { useTableSearch } from "../state/useTableSearch";
 import { useTableData } from "../hooks/useTableData";
@@ -50,7 +51,8 @@ export function disabledStateKeys<T extends RowData>(definition: TableDefinition
   if (features.filters === false && !folded?.filters) keys.push("columnFilters", "columnFilterFns", "filterStages");
   if (features.globalFilter === false && !folded?.search) keys.push("globalFilter");
   if (definition.tableOptions?.enableSorting === false) keys.push("sorting");
-  if (features.page === false) keys.push("pagination");
+  // 무한 스크롤 표는 쪽 막대를 꺼도 묶으면 쪽으로 나눈다 — 묶지 않았을 때의 쪽 번호는 `useTableSearch` 가 지운다
+  if (features.page === false && !features.infinite) keys.push("pagination");
   return keys;
 }
 
@@ -131,6 +133,7 @@ export function useDefinitionSearch<T extends RowData>(definition: TableDefiniti
   }
   // 위쪽 검색창의 대상 열 — 클라이언트 엔진과 같은 목록을 요청에 실어 서버도 같은 열을 본다
   if (definition.globalFilterFields) searchOptions.globalFilterFields = definition.globalFilterFields;
+  if (definition.features?.infinite) searchOptions.infinite = true;
   const search = useTableSearch<T>(searchOptions);
 
   const urlOptions = definition.urlSync
@@ -422,9 +425,12 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
   const uiGrouping = groupingEnabled ? (search.params.grouping ?? EMPTY_GROUPING) : EMPTY_GROUPING;
   // 통합 열은 요청처럼 단계 필드로 편 키로 묶는다(`search.request.grouping`) — 서버 모드와 같은 키
   const groupingColumns = groupingEnabled ? (search.request.grouping ?? EMPTY_GROUPING) : EMPTY_GROUPING;
+  // 무한 스크롤 — 묶은 표는 쪽으로 나눈다
+  const infinite = !!definition.features?.infinite && groupingColumns.length === 0;
+  const { effective, key: infiniteKey, open } = useClientInfinite(infinite, search.request);
   const data = useTableData<T>({
     columns: definition.columns,
-    request: search.request,
+    request: effective,
     data: definition.data,
     mode: "client",
     now: definition.now,
@@ -433,6 +439,8 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
     // 묶으면 거른 전체를 맨 위 그룹으로 쪽을 나눈다 — 쪽마다 그룹 수·집계가 서버 모드와 같다
     grouping: groupingColumns,
   });
+
+  const more = useClientMore(infinite, data.rows.length, data.total, infiniteKey, open);
 
   const rowCount = data.meta?.row_count;
   const { batchSize, setBatchSize } = useGroupBatchSize(definition.grouping?.batchSize, search.params.pagination.pageSize);
@@ -491,6 +499,7 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
       data,
       tanstack: table,
       grouping,
+      more,
       urlSync,
       history,
       request: search.request,
@@ -498,7 +507,7 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
       setTableColumns,
       fetchAllRows,
     }),
-    [definition, search, data, table, grouping, urlSync, history, tableColumns, setTableColumns, fetchAllRows],
+    [definition, search, data, table, grouping, more, urlSync, history, tableColumns, setTableColumns, fetchAllRows],
   );
 }
 

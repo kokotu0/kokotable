@@ -103,7 +103,7 @@ async function install(root, archive) {
 // 홈의 App.tsx는 React 앱에 표시한 의존성만 설치한다. 로컬 배포본으로 같은 버전을 검증한다.
 async function installLanding(root, command) {
   const [npm, install, pkg, ...peers] = command.split(/\s+/);
-  assert.deepEqual([npm, install, pkg], ["npm", "i", "kokotable@1.0.0"]);
+  assert.deepEqual([npm, install, pkg], ["npm", "i", "kokotable@1.1.0"]);
   assert(peers.every(peer => /^@?[\w/-]+(@\d+)?$/.test(peer)));
   await writeFile(join(root, "package.json"), JSON.stringify({ private: true, type: "module" }));
   await promisify(execFile)("npm", ["install", "--no-audit", "--no-fund", "react@19.2", "react-dom@19.2",

@@ -1,8 +1,8 @@
 # API 참조 — `kokotable/renderers/core`
 
-`kokotable/renderers/core`에서 가져오는 이름 357개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotablerendererscore)을 보세요.
+`kokotable/renderers/core`에서 가져오는 이름 359개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotablerendererscore)을 보세요.
 
-기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. [스타일 갤러리](examples/styling.md)에서 `RendererProvider`의 `styles`로 다섯 화면에 같은 강조를 적용합니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).
+기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).
 
 **읽는 법.** 타입은 소스에 적힌 그대로 옮겨 제네릭과 overload가 남아 있고, 상속한 속성은 이 타입에 적용된 타입 인자로 보입니다. 기본값 칸에 값이 있으면 JSDoc `@default`나 인자 초깃값입니다. `없음`은 기본값이 없다고 적힌 것, `미기재`는 기본 동작이 문서에 없는 것, `해당 없음 (필수)`는 꼭 넘겨야 하는 속성·인자입니다. Provider나 앱 기본값을 주면 여기 적힌 내장값보다 그 값이 먼저입니다.
 
@@ -85,7 +85,7 @@ interface CellContentOptions<T extends RowData>
 |---|---|---|---|
 | `onNavigate?` | `(href: string, row: T, event: MouseEvent<HTMLAnchorElement>) => void` | 미기재 | 링크 셀 클릭. 주면 `<a href>` 기본 이동을 막고 이 콜백을 부른다(SPA 라우터 연결 자리). 없으면 일반 `<a href>` 로 동작한다 — 렌더러는 라우터를 모른다. |
 | `renderers?` | `CellRendererDef[] \| Registry<CellRendererDef>` | 미기재 | 추가 셀 렌더러 정의 배열 또는 레지스트리 — 배열은 `registry` 위에 같은 id 로 얹힌다 |
-| `registry?` | `Registry<CellRendererDef>` | 미기재 | 셀 렌더러 레지스트리 — 미지정 시 키트의 기본 세트(`renderCellContent` 의 `base`). `useCellRegistry()` 결과를 넣는다 |
+| `registry?` | `Registry<CellRendererDef>` | 미기재 | 셀 렌더러 레지스트리 — 미지정 시 키트의 기본 세트(`renderCellContent` 의 `base`) |
 | `optionLabels?` | `Partial<OptionLabels>` | 미기재 | 선택지 문구(Provider `labels.ui` 의 "참"·"거짓") — 칸의 라벨과 앱 렌더러의 `renderedValue` 가 이 문구를 쓴다 |
 
 관련: [`CellRendererDef`](api-table-props.md#cellrendererdef) · [`Registry`](api-engine.md#registry) · [`OptionLabels`](api-engine.md#optionlabels)
@@ -376,7 +376,6 @@ interface DensitySpec
 타입 · `packages/renderers/core/src/screen/tableScreen.ts`
 
 정의의 `row` 가 정하는 표시 전용 열(번호 · 선택 · 펼침 · 작업)의 옵션 — 렌더러의 `withDisplayColumns` 가 받는 꼴.
-MUI 의 `WithDisplayColumnsOptions` 와 같은 모양이다.
 
 ```ts
 interface DisplayColumnOptions<T extends RowData>
@@ -776,7 +775,7 @@ interface KokoHeadlessConfig
 | `defaults` | `KokoTableDefaults` | 해당 없음 (필수) | 표 전체 기본값 — 쪽 크기 후보 · 검색 debounce · 열 끌기 같은 것. |
 | `registries` | `KokoTableRegistries` | 해당 없음 (필수) | 셀 렌더러 · 집계 · 내보내기 포맷터 레지스트리. |
 | `onOpenFilter?` | `OpenFilterHandler` | 미기재 | 열 메뉴의 "필터 열기" 동작 — 있을 때만 그 항목이 보인다. |
-| `menus` | `KokoHeadlessMenus` | 해당 없음 (필수) | 열 · 행 메뉴 레지스트리 — 기본은 아이콘 없는 내장 세트, MUI Provider 는 아이콘을 붙인 세트를 내린다. |
+| `menus` | `KokoHeadlessMenus` | 해당 없음 (필수) | 열 · 행 메뉴 레지스트리 — 기본은 아이콘 없는 내장 세트, `KokoProvider` 는 아이콘을 붙인 세트를 내린다. |
 | `headers` | `Array<HeaderDef<any>>` | 해당 없음 (필수) | 헤더 정의 — 안쪽 Provider 것이 앞에 온다(`when` 이 참인 첫 정의가 이긴다). |
 
 관련: [`KokoTableRegistries`](api-renderers-core.md#kokotableregistries) · [`HeaderDef`](api-table-props.md#headerdef)
@@ -849,7 +848,7 @@ interface KokoPivotDefaults
 | `heatmap?` | `boolean` | `false` | 값이 클수록 칸을 진하게 칠한다. |
 | `totalBars?` | `boolean` | `false` | 합계 칸에 길이 막대를 그린다. |
 | `criteria?` | `boolean` | `true` | 열 메뉴에 집계 조건 항목을 둔다. |
-| `rowBatchSize?` | `number` | `200` | 처음 그리고 「더 보기」로 이어 그릴 행 수. 계산과 합계, 내보내기는 늘 전체다. |
+| `rowBatchSize?` | `number` | `200` | 처음 그리고 「더 보기」로 이어 그릴 행 수. 계산과 합계, 내보내기는 늘 전체다. `VirtualPivotTable` 은 보이는 줄만 그려 쓰지 않는다. |
 
 관련: [`CellAlign`](api-engine.md#cellalign)
 
@@ -1416,6 +1415,27 @@ interface RangePeriodCell
 | `on` | `boolean` | 해당 없음 (필수) | 채울 것인가 — 범위 안이거나 열린 범위의 끝점이 든 칸. |
 | `hasToday` | `boolean` | 해당 없음 (필수) | 오늘이 든 칸인가. |
 | `pick` | `() => void` | 해당 없음 (필수) | 이 칸을 누른다. |
+
+### `ReachEnd`
+
+컴포넌트 · `packages/renderers/core/src/screen/ReachEnd.tsx`
+
+목록의 끝 — 화면에 들어오면 다음 행을 받는다. 스크롤 상자가 표인지 페이지인지 몰라도 된다(보이는지만 본다).
+받은 뒤에도 끝이 보이면 이어서 받아, 첫 행들이 화면보다 짧아도 채워진다.
+`position: relative` 인 자리 안에 둔다.
+
+```ts
+function ReachEnd(props: { more: TableMore }): JSX.Element
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `props` | `{ more: TableMore }` | 해당 없음 (필수) | 설명 미기재 |
+| `props.more` | `TableMore` | 해당 없음 (필수) | 설명 미기재 |
+
+반환: `JSX.Element`
+
+관련: [`TableMore`](api-kokotable.md#tablemore)
 
 ### `Registry`
 
@@ -2026,9 +2046,10 @@ interface TableScreenContentWiring<T extends RowData>
 | `enableColumnDrag?` | `boolean` | 미기재 | 열 끌어 옮기기. |
 | `columnResizeSpill?` | `ColumnResizeSpill` | 미기재 | 열 폭 넘침. |
 | `columnResizeMode?` | `"onChange" \| "onEnd" \| "guide"` | 미기재 | 열 폭 바꾸는 방식. |
+| `more?` | `TableMore` | 미기재 | 무한 스크롤 — 본문 끝이 보이면 `load()` 를 부른다. |
 | `editing?` | `EditingOptions<T>` | 미기재 | 편집 설정 — 표 옵션 `edit`, 없으면 편집 열이 있을 때 칸 편집. 편집이 없는 표면 없다. |
 
-관련: [`ContentSource`](api-engine.md#contentsource) · [`SortSource`](api-engine.md#sortsource) · [`FlatItem`](api-engine.md#flatitem) · [`GroupTreeNode`](api-engine.md#grouptreenode) · [`GroupPath`](api-engine.md#grouppath) · [`GroupedColumnMode`](api-renderers-core.md#groupedcolumnmode) · [`ExpandState`](api-engine.md#expandstate) · [`AggregationSpec`](api-engine.md#aggregationspec) · [`Density`](api-renderers-core.md#density) · [`CellAlign`](api-engine.md#cellalign) · [`EditingOptions`](api-renderers-core.md#editingoptions)
+관련: [`ContentSource`](api-engine.md#contentsource) · [`SortSource`](api-engine.md#sortsource) · [`FlatItem`](api-engine.md#flatitem) · [`GroupTreeNode`](api-engine.md#grouptreenode) · [`GroupPath`](api-engine.md#grouppath) · [`GroupedColumnMode`](api-renderers-core.md#groupedcolumnmode) · [`ExpandState`](api-engine.md#expandstate) · [`AggregationSpec`](api-engine.md#aggregationspec) · [`Density`](api-renderers-core.md#density) · [`CellAlign`](api-engine.md#cellalign) · [`TableMore`](api-kokotable.md#tablemore) · [`EditingOptions`](api-renderers-core.md#editingoptions)
 
 ### `TreeCheckState`
 
@@ -2305,8 +2326,8 @@ interface UsePaginationOptions<T extends RowData>
 | `total?` | `"range" \| "count"` | 미기재 | 왼쪽 문구 모양 — 범위+건수(`"range"`) · 건수만(`"count"`). 없으면 Provider `defaults.paginationTotal`. |
 | `pageTooltip?` | `boolean` | 미기재 | 번호 칸에 행 범위 툴팁. 없으면 Provider `defaults.paginationPageTooltip`. |
 | `jumpTo?` | `boolean` | 미기재 | "페이지로 이동" 입력을 둔다. 없으면 Provider `defaults.paginationJumpTo`. |
-| `unit?` | `"rows" \| "groups"` | `"rows"` | 세는 것 — 행(`"rows"`) 또는 맨 위 그룹(`"groups"`). |
-| `siblingCount?` | `number` | `1` | 지금 쪽 양옆에 둘 번호 수 — 좁은 화면이면 0 을 준다. |
+| `unit?` | `"rows" \| "groups"` | 미기재 | 세는 것 — 행(`"rows"`) 또는 맨 위 그룹(`"groups"`). 없으면 묶은 표는 `"groups"`, 아니면 `"rows"`. |
+| `siblingCount?` | `number` | 미기재 | 지금 쪽 양옆에 둘 번호 수. 없으면 1, 좁은 화면에서는 0. |
 | `boundaryCount?` | `number` | `1` | 처음 · 끝에 늘 둘 번호 수. |
 
 관련: [`KokoTableInstance`](api-kokotable.md#kokotableinstance)
@@ -3567,7 +3588,7 @@ function headerSortHandlers(sort: SortSource | undefined, columnId: string): Hea
 
 아이콘 없는 기본 컬럼 메뉴 — 정렬 / 고정 / 이동 / 숨기기 / 그룹 기준 / 필터 열기 / 너비 초기화 / 헤더 복사.
 각 항목의 `when` 이 규칙(`ctx.can`)·상태를 본다. 라벨은 `ctx.labels.ui` 에서 온다.
-화면 키트는 같은 id 에 자기 아이콘을 붙여 쓴다(MUI 의 `defaultColumnMenuDefs`).
+화면 키트는 같은 id 에 아이콘을 붙여 쓴다.
 
 ```ts
 const headlessColumnMenuDefs: Array<ColumnMenuItemDef<any>>
@@ -5469,6 +5490,25 @@ function useLinearTargetPicker(props: UseLinearTargetPickerOptions): UseLinearTa
 | `props.editor` | `LinearEditorMeta` | 해당 없음 (필수) | 대상 고르기 설정. |
 
 반환: `UseLinearTargetPickerReturn`
+
+### `useLoadedText`
+
+훅 · `packages/renderers/core/src/screen/pagination.ts`
+
+무한 스크롤의 건수 글 — "90 / 전체 1,332건". 전체 건수를 모르면 "90건", 아직 아무것도 못 받았으면 빈 글.
+
+```ts
+function useLoadedText<T extends RowData>(more: TableMore, source: AnyPaginationSource<T>): string
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `more` | `TableMore` | 해당 없음 (필수) | `table.more`. |
+| `source` | `AnyPaginationSource<T>` | 해당 없음 (필수) | 전체 건수를 읽을 쪽 소스 또는 표. |
+
+반환: `string`
+
+관련: [`TableMore`](api-kokotable.md#tablemore) · [`AnyPaginationSource`](api-engine.md#anypaginationsource)
 
 ### `useMonthCalendar`
 

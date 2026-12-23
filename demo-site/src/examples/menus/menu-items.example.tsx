@@ -5,7 +5,7 @@ import type { ExampleProps, ExampleMeta, ExampleControl, OrderRow } from "../_sh
 
 export const meta: ExampleMeta = {
   title: "표 하나의 메뉴 고치기와 선택 막대",
-  try: "금액과 상태 헤더의 ⋮를 각각 누르세요. 금액에는 '숨기기'가 없습니다.",
+  try: "금액과 상태 헤더의 ⋯를 각각 누르세요. 금액에는 '숨기기'가 없습니다.",
   modes: ["server", "client"],
   resource: "orders",
 };

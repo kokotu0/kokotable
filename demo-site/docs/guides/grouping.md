@@ -74,7 +74,7 @@ useKokoTable({ rows, columns, features: { group: true }, columnDefaults: { group
 | `date` | 2026-11-03 | 날짜 |
 | `hour` · `minute` · `second` | 2026-11-03 09시 | 시각이 있는 날짜 |
 | `range_10k` ~ `range_100m` | 10만~20만 | 숫자 |
-| `range:5000` | 5000~10000 | 숫자. 간격을 1부터 1조 사이의 정수로 직접 정합니다. |
+| `range:5000` | 5000~1만 | 숫자. 간격을 1 이상, 13자리까지의 정수로 직접 정합니다. |
 
 - <a id="날짜를-월별로-묶기"></a>날짜 열에 단위를 적지 않으면 하루(`date`) 단위로 묶습니다. 원래 값 그대로 묶으려면 `transform: null`을 씁니다.
 - <a id="금액을-일정한-간격으로-묶기"></a>사용자는 그룹 설정(톱니 버튼)의 **묶는 단위**에서 바꿀 수 있습니다. 고를 수 있는 단위를 줄이려면 `group: { transforms: ["range:5000", "range_100k"] }`처럼 적습니다.

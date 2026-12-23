@@ -104,6 +104,8 @@ export interface TableSearchOptions<T extends RowData> {
    * 그룹이 없으면 쓸 곳이 없다. 그룹핑 없이도 집계 명세를 요구하는 서버에 연결할 때 사용한다.
    */
   alwaysSendAggregation?: boolean;
+  /** 무한 스크롤 표인가 — 묶지 않은 동안 쪽 번호를 0 으로 둔다. */
+  infinite?: boolean;
   /**
    * 전역 검색 대상 열. 검색어가 있을 때만 `request.globalFilterFields` 로 싣는다.
    * 미지정이면 선언한 글자 열(`defaultGlobalFilterFields`) — 클라이언트 엔진의 기본값과 같은 규칙.

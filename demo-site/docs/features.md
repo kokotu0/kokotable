@@ -79,7 +79,7 @@ Node, Rust, Java 서버로 켜는 법은 [저장소 README](https://github.com/k
 
 ### 페이지 나누기
 
-한 페이지에 보여 줄 행의 수를 바꿉니다. 행이 수천 개면 [보이는 행만 그리는 가상화](guides/pagination-virtualization.md#가상화--virtualkokotable)를 쓸 수 있습니다.
+한 페이지에 보여 줄 행의 수를 바꿉니다. 페이지 번호 대신 [끝까지 내리면 이어 받는 무한 스크롤](guides/pagination-virtualization.md#무한-스크롤--infinite)도 고를 수 있습니다. 행이 수천 개면 [보이는 행만 그리는 가상화](guides/pagination-virtualization.md#가상화--virtualkokotable)를 쓸 수 있습니다.
 
 <!-- example: pagination-virtualization/page-size -->
 
@@ -275,11 +275,10 @@ Node, Rust, Java 서버로 켜는 법은 [저장소 README](https://github.com/k
 
 ## 아직 없는 기능
 
-도입하기 전에 확인하세요. 1.0.0에는 아래 기능이 없습니다.
+도입하기 전에 확인하세요. 아래 기능은 없습니다.
 
 | 기능 | 대신 쓸 수 있는 것 |
 |---|---|
 | 부모와 자식이 있는 트리 데이터 펼치기 | [그룹핑](guides/grouping.md), [행 펼치기](guides/rows.md#펼치기--detail) |
 | 행을 끌어 순서 바꾸기 | 없음 |
-| 무한 스크롤(끝까지 내리면 다음 데이터를 불러오기) | [페이지 · 가상화](guides/pagination-virtualization.md) |
 | 셀 여러 개를 골라 복사하고 붙여 넣기 | [한 행 복사](guides/export.md#클립보드) |

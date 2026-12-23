@@ -7,6 +7,8 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
 . tests/e2e/site-vm-setup.sh
+# 두 묶음이 함께 돌아 서버 답이 늦을 수 있다 — 기다리는 한도만 늘리고 확인하는 내용은 같다
+export KOKO_SITE_WAIT="${KOKO_SITE_WAIT:-20000}"
 
 log=$(mktemp -d)
 npm run site:theme > "$log/theme.log" 2>&1 &

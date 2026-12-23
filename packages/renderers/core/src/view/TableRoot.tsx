@@ -50,7 +50,7 @@ function RootValue<T extends RowData>({ table: instance, children }: { table: Ko
     parts: {
       FilterArea: { source: search, density: screen.density, direction: screen.filter.direction, collapseDetail: true },
       TableContent: { table, ...screen.content },
-      Pagination: { source: screen.pagination.source, density: screen.density, unit: screen.pagination.unit },
+      Pagination: { source: screen.pagination.source, density: screen.density, unit: screen.pagination.unit, more: screen.pagination.more },
       SelectionBar: { source: table, renderActions: screen.selection?.actions },
       GroupingBar: grouping && definition.features?.group !== false ? {
         grouping: grouping.grouping, onChange: grouping.setGrouping, columns: definition.columns, transforms: search.groupingTransforms,
@@ -67,12 +67,12 @@ function RootValue<T extends RowData>({ table: instance, children }: { table: Ko
       AppliedFiltersButton: { search, onApply: search.apply },
       FilterModalButton: { search },
       SortControl: { source: table, columns: definition.columns },
-      CardContent: { source: table },
+      CardContent: { source: table, more: bundle.more },
       ExportButtons: { table },
       ShareMenu: urlSync && { urlSync },
       SearchField: { search },
       SearchBar: { search },
     },
-  }), [instance, screen, search, table, grouping, definition.columns, definition.features?.group, urlSync, mode, vc]);
+  }), [instance, screen, search, table, grouping, definition.columns, definition.features?.group, urlSync, mode, vc, bundle.more]);
   return <TableRootContext.Provider value={value}>{children}</TableRootContext.Provider>;
 }

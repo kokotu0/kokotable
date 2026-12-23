@@ -5,7 +5,7 @@ import type { ExampleProps, ExampleMeta, ExampleControl, OrderRow } from "../_sh
 
 export const meta: ExampleMeta = {
   title: "언제 조회하나 — 검색 버튼과 즉시 조회",
-  try: "데모 설정의 ‘필터 적용’을 ‘검색 버튼’로 바꾸고 고객에 이름을 입력하세요. ‘검색’을 누를 때까지 목록이 바뀌지 않습니다.",
+  try: "데모 설정의 ‘필터 적용’을 ‘검색 버튼’으로 바꾸고 고객에 이름을 입력하세요. ‘검색’을 누를 때까지 목록이 바뀌지 않습니다.",
   modes: ["server", "client"],
   resource: "orders",
 };

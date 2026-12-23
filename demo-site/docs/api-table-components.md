@@ -74,6 +74,7 @@ function CardContent<T extends RowData>(props: CardContentProps<T>): JSX.Element
 | `props.renderCard?` | `((row: T, index: number) => ReactNode) \| undefined` | 미기재 | 카드 하나 — 메서드 꼴이라 `TableRoot` 안에서 `source` 없이 써도 행 타입을 적은 함수(`(row: Order) => …`)를 받는다. 없으면 `source` 가 표일 때 열 선언으로 만든 기본 카드(첫 열은 제목, 나머지는 이름표 · 값, 칸 그리기는 표와 같다). |
 | `props.columns?` | `{ xs?: number; sm?: number; md?: number; lg?: number; } \| undefined` | `{ xs: 12, sm: 6, md: 4, lg: 3 }` | 12칸 격자에서 카드 하나가 차지하는 폭. 생략한 구간에는 바로 앞 구간의 폭을 쓴다. |
 | `props.emptyMessage?` | `ReactNode` | 미기재 | 설명 미기재 |
+| `props.more?` | `TableMore \| undefined` | 미기재 | 무한 스크롤 — `table.more`. 카드 끝이 보이면 다음 행을 받는다 |
 
 반환: `JSX.Element`
 
@@ -302,7 +303,7 @@ function FilterStatusContent<T extends RowData>(props: FilterStatusContentProps<
 
 ### `FormulaColumnSection`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/formulaColumns/FormulaColumnSection.tsx` · 안내: [애드온 › 컴포넌트 목록](guides/addons.md#컴포넌트-목록)
+컴포넌트 · 값 · `packages/renderers/core/src/view/formulaColumns/FormulaColumnSection.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
 
 필터 구역 안의 식 열 카드 줄과 "식 열 추가" 칸.
 
@@ -328,7 +329,7 @@ function FormulaColumnSection<T extends RowData>(props: FormulaColumnSectionProp
 
 ### `GroupingBar`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/grouping/GroupingBar.tsx` · 안내: [KokoTable props › 구역 바꾸기 — KokoRegionProps](guides/table-screen.md#구역-바꾸기--kokoregionprops)
+컴포넌트 · 값 · `packages/renderers/core/src/view/grouping/GroupingBar.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
 
 표 위의 그룹 기준 막대 — 칩으로 순서를 바꾸고 빼며, 머리 칸을 끌어 놓아 더한다.
 

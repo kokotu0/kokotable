@@ -232,13 +232,13 @@ app.include_router(table_query_router(
 
 ### 삭제 표시가 있는 행
 
-모델에 `deleted` 열이 있으면 삭제된 행을 자동으로 뺍니다. 주문의 품목처럼 1:N 관계의 자식 행도 같은 방식으로 뺍니다. 주문의 고객처럼 N:1 관계의 대상은 삭제 표시가 있어도 보여 줍니다.
+모델에 `deleted` 열이 있으면 삭제된 행을 자동으로 뺍니다. 주문의 품목처럼 1:N 관계의 자식 행은 필터와 집계에서만 자동으로 빠지고, 응답의 품목 목록에는 그대로 나옵니다. 목록에서도 빼려면 아래처럼 `relationship_deleted_columns`에 관계를 적으세요. 주문의 고객처럼 N:1 관계의 대상은 삭제 표시가 있어도 보여 줍니다.
 
 | 하고 싶은 일 | 설정 |
 |---|---|
 | 삭제된 주문도 조회 | 선언에 `deleted_column=None`, 또는 호출할 때 `load_deleted=True` |
-| 자식의 삭제 표시 열 이름 지정 | `relationship_deleted_columns={"items": "removed"}` |
-| 삭제된 자식도 포함 | `relationship_deleted_columns={"items": None}` |
+| 삭제된 자식을 응답의 목록에서도 빼기 | `relationship_deleted_columns={"items": "deleted"}`. 열 이름이 다르면 그 이름을 적습니다. |
+| 필터와 집계에도 삭제된 자식을 포함 | `relationship_deleted_columns={"items": None}` |
 
 <a id="limits"></a>
 
@@ -265,7 +265,7 @@ POST 본문의 전체 크기는 이 설정으로 막지 못합니다. ASGI 서�
 | 상태 | 원인 |
 |---|---|
 | 400 | 허용하지 않은 열, 지원하지 않는 연산자, 잘못된 날짜나 열거형 값, 상한 초과, `sorting` 형식 오류, JSON이 아닌 `filter_json` |
-| 422 | 그 밖의 요청 형식 오류. 음수 페이지 번호나 빈 단계 목록 |
+| 422 | 그 밖의 요청 형식 오류. 음수 페이지 번호나 빈 단계 목록. GET의 `filter_json`은 지원하지 않는 연산자와 `sorting` 형식 오류도 422입니다. |
 | 404 | `get_by_idx()`로 찾는 행이 없음 |
 
 <a id="contract"></a>

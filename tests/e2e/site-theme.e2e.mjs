@@ -9,7 +9,9 @@ import { chooseDemo, chooseMode, demoChip, demoDialog } from "./site-runtimes.e2
 import { checkReading, codeFixtures } from "./site-reading.e2e.mjs";
 import { copyBoth, copyFiles } from "./site-copy.e2e.mjs";
 
-const { chromium, expect } = createRequire(import.meta.url)("playwright/test");
+const { chromium, expect: baseExpect } = createRequire(import.meta.url)("playwright/test");
+// 기다리는 한도(ms) — 맥이 바빠 서버 답이 늦을 때 KOKO_SITE_WAIT=30000 처럼 늘린다. 확인하는 내용은 같다
+const expect = baseExpect.configure({ timeout: Number(process.env.KOKO_SITE_WAIT) || 5000 });
 const config = {
   configFile: "demo-site/vite.config.ts",
   base: "/",
@@ -155,6 +157,8 @@ async function docsLayout(page, base) {
   await expect(menu).toBeFocused();
   await page.setViewportSize({ width: 1000, height: 960 });
   await expect(current).toHaveAttribute("aria-current", "page");
+  // 넓은 창의 메뉴로 바뀐 뒤에 누른다 — 그 전에 누르면 좁은 창의 서랍을 여는 단추다
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
   await menu.press("Space");
   await expect(nav).toBeHidden();
   let previous = 0;
@@ -389,10 +393,8 @@ async function dateRanges(page, base) {
       await page.setViewportSize(viewport);
       const label = `${path} · ${viewport.width}px`;
       if (viewport.width === 390) {
-        // 넓은 화면에서 연 필터는 폭을 바꾼 뒤에도 열려 있을 수 있다.
-        const expand = example.getByRole("button", { name: "필터 펼치기" });
-        await expect(expand.or(calendar).first()).toBeVisible();
-        if (await expand.isVisible()) await expand.click();
+        // 좁아지면 필터는 스스로 접힌다 — 접히기 전의 모습을 읽고 지나치지 않게 펼치기 단추를 기다려 누른다
+        await example.getByRole("button", { name: "필터 펼치기" }).click();
         await expect(calendar).toBeVisible();
       }
       for (const [name, date] of [["시작일", "2026-11-01"], ["종료일", "2026-11-30"]]) {

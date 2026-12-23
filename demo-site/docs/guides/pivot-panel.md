@@ -111,7 +111,7 @@ export function OrdersAnalysis({ rows }: { rows: Order[] }) {
 | 속성 | 뜻 |
 |---|---|
 | `pivot` | `usePivot`이 돌려준 값 |
-| `spec` · `table` | “금액 합계”처럼 읽기 쉬운 이름을 만드는 데 씁니다. 빼면 `amount_SUM` 같은 이름이 그대로 보입니다. |
+| `spec` · `table` | “금액 합계”처럼 읽기 쉬운 이름을 만드는 데 씁니다. `pivot`을 넘기면 거기서 읽으므로 빼도 됩니다. |
 | `showAsPicker` | 비율이나 순위로 바꿔 보는 메뉴를 표시합니다. |
 | `layoutPicker` | 합계, 소계 위치, 행을 놓는 방법을 바꾸는 **표 모양** 버튼을 표시합니다. |
 | `exportable` | **CSV 내보내기**와 셀을 골라 복사하는 버튼을 표시합니다. |

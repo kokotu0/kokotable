@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { useShareDropdown, type UseShareDropdownOptions } from "kokotable/renderers/core";
 import { CopyIcon, ShareIcon } from "../icons";
 
-/** `ShareMenu` 의 props — URL 동기화(`bundle.urlSync`)와 더할 작업, 단추 모양. */
+/** `ShareMenu` 의 props — URL 동기화(`table.urlSync`)와 더할 작업, 단추 모양. */
 export interface ShareMenuProps extends UseShareDropdownOptions {
   variant?: "icon" | "button";
   className?: string;

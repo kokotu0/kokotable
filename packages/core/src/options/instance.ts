@@ -77,6 +77,8 @@ export function useTableInstance<T extends RowData>(bundle: TableBundle<T>): Kok
       setPage: ({ index, size }: { index?: number; size?: number }) => {
         const search = b().search;
         const current = search.params.pagination;
+        // 무한 스크롤은 쪽 번호가 없다 — 크기만 받는다
+        if (b().more) index = 0;
         search.setPagination({ pageIndex: index ?? (size !== undefined ? 0 : current.pageIndex), pageSize: size ?? current.pageSize });
       },
       setGroup: (by: ReadonlyArray<GroupByEntry<T>>) => {
@@ -132,6 +134,7 @@ export function useTableInstance<T extends RowData>(bundle: TableBundle<T>): Kok
     sort: { by: fromSortEntries(params.sorting), set: actions.setSort },
     page: { index: params.pagination.pageIndex, size, set: actions.setPage },
     pageCount: size > 0 ? Math.max(1, Math.ceil(data.total / size)) : 1,
+    ...(b.more ? { more: b.more } : {}),
     group: {
       by: params.grouping ?? [],
       set: actions.setGroup,

@@ -157,6 +157,7 @@ const won = defineExportFormatter({
 `adapter`에 변환 함수를 적으면 `ExportButtons`에 항목이 생깁니다. `toXlsx`는 **Excel**, `toPdf`는 **PDF**, `print`는 **Print**입니다. 아래는 `write-excel-file`을 쓴 예입니다. 사용자가 누를 때만 라이브러리를 불러옵니다.
 
 ```tsx
+import type { ExportAdapter } from "kokotable/engine";
 import { ExportButtons, extractRowValues } from "kokotable/table";
 
 // 컴포넌트 밖에 두거나 useMemo로 감쌉니다

@@ -5,7 +5,7 @@ import type { ExampleProps, ExampleMeta, ExampleControl, OrderRow } from "../_sh
 
 export const meta: ExampleMeta = {
   title: "채널별 주문 건수와 합계, 평균",
-  try: "금액 평균을 끄세요. 채널마다 합계만 남습니다.",
+  try: "온라인 줄에서 금액의 합계를 누르고 평균을 고르세요. 모든 채널의 금액이 평균으로 바뀝니다.",
   modes: ["server", "client"],
   resource: "orders",
 };

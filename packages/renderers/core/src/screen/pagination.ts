@@ -4,6 +4,8 @@ import type { RowData } from "@tanstack/react-table";
 import type { AnyPaginationSource } from "../../../../core/src/types/table";
 import { paginationSource, toPaginationSource } from "../../../../core/src/adapters/sources";
 import { bundleOf } from "../../../../core/src/options/instance";
+import type { TableMore } from "../../../../core/src/pagination/infinite";
+import { useTableLabels } from "../provider";
 import type { KokoTableInstance } from "../../../../core/src/options/types";
 import { PAGE_SIZE_ALL, formatLocaleNumber } from "../../../../core/src/defaults";
 import { useAppDefaults } from "../../../../core/src/options/appDefaults";
@@ -22,6 +24,20 @@ export function pageRangeText(pageIndex: number, pageSize: number, total: number
   const from = pageIndex * pageSize + 1;
   const to = Math.min((pageIndex + 1) * pageSize, total);
   return `${fmt(from)}–${fmt(to)}`;
+}
+
+/**
+ * 무한 스크롤의 건수 글 — "90 / 전체 1,332건". 전체 건수를 모르면 "90건", 아직 아무것도 못 받았으면 빈 글.
+ * @param more - `table.more`.
+ * @param source - 전체 건수를 읽을 쪽 소스 또는 표.
+ */
+export function useLoadedText<T extends RowData>(more: TableMore, source: AnyPaginationSource<T>): string {
+  const ui = useTableLabels().ui;
+  const locale = useAppDefaults().locale;
+  if (more.loaded === 0 && (more.loading || more.error)) return "";
+  const fmt = (n: number) => formatLocaleNumber(n, undefined, locale);
+  if (!more.totalKnown) return ui.loadedRows(fmt(more.loaded));
+  return ui.partialRows(fmt(more.loaded), fmt(toPaginationSource(source).getPagination().total));
 }
 
 /** 쪽 단추 줄의 한 칸 종류 — 번호 · 앞뒤 생략(…) · 이전 · 다음 */
@@ -114,9 +130,9 @@ export interface UsePaginationOptions<T extends RowData> {
   pageTooltip?: boolean;
   /** "페이지로 이동" 입력을 둔다. 없으면 Provider `defaults.paginationJumpTo`. */
   jumpTo?: boolean;
-  /** 세는 것 — 행(`"rows"`) 또는 맨 위 그룹(`"groups"`). @default "rows" */
+  /** 세는 것 — 행(`"rows"`) 또는 맨 위 그룹(`"groups"`). 없으면 묶은 표는 `"groups"`, 아니면 `"rows"`. */
   unit?: "rows" | "groups";
-  /** 지금 쪽 양옆에 둘 번호 수 — 좁은 화면이면 0 을 준다. @default 1 */
+  /** 지금 쪽 양옆에 둘 번호 수. 없으면 1, 좁은 화면에서는 0. */
   siblingCount?: number;
   /** 처음 · 끝에 늘 둘 번호 수. @default 1 */
   boundaryCount?: number;

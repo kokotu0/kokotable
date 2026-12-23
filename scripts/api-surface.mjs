@@ -122,7 +122,7 @@ const ENTRY_NOTES = {
   "kokotable/engine": "렌더러나 프리셋 팩을 만들거나 표를 손으로 조립할 때 쓰는 이름입니다. 조립 훅(`useTableSearch` · `useTableData` · `useGrouping` · `useUrlSync`), 상태 codec, 필터 엔진, 연산자 표, 클라이언트 파이프라인, 소스 어댑터, meta 접근자(`…Of`), 구조 값 열의 세터가 여기 있습니다. 배열로 [피벗 교차표](guides/pivot.md)를 만들 때는 여기서 `runClientPivot`을 가져옵니다. 안내: [확장 계약 설계](extension-design.md).",
   "kokotable/table": "앱 코드가 한 import 줄로 쓰는 이름입니다. 표 만들기(`defineColumns` · `useKokoTable`), `KokoProvider` · `KokoTable` · `TableRoot`, 자리에 놓는 부품이 여기 있습니다. 키트 모양은 `KokoProvider`의 `renderer`에 `kokotable/renderers/<키트>`의 렌더러(`muiRenderer` 등)를 넘겨 고릅니다. 안내: [KokoTable props](guides/table-screen.md) · [덮어쓰기와 확장](customization.md) · [테마](theming.md).",
   "kokotable/table/virtual": "행이 많은 표를 가상화해 그리는 표 화면입니다. 안내: [페이지 · 가상화](guides/pagination-virtualization.md).",
-  "kokotable/renderers/core": "기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. [스타일 갤러리](examples/styling.md)에서 `RendererProvider`의 `styles`로 다섯 화면에 같은 강조를 적용합니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).",
+  "kokotable/renderers/core": "기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).",
 };
 
 /** 참조 글들(`demo-site/docs/api-*.md`) — 이름 하나당 절 하나 */
@@ -170,7 +170,7 @@ export function renderApiDoc(details = collectApiDetails(), reference = renderAp
     "",
     `kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾는 목록입니다. 이름을 누르면 시그니처, 인자, 반환값, 속성이 있는 참조 글로 가고, '안내' 칸은 그 이름을 다루는 안내서 절로 갑니다. 설명 칸은 그 이름의 JSDoc 첫 문장입니다.`,
     "",
-    `목록에 있는 이름이 공개 약속입니다. 이 글은 \`npm run api:surface\`가 코드에서 만듭니다.`,
+    `목록에 있는 이름이 공개 약속입니다. 키트마다 하나씩 있는 렌더러(\`kokotable/renderers/mui\`의 \`muiRenderer\`, \`shadcn\`의 \`shadcnRenderer\`, \`tailwind\`의 \`tailwindRenderer\`, \`mantine\`의 \`mantineRenderer\`)는 목록에 넣지 않았습니다. 이 글은 \`npm run api:surface\`가 코드에서 만듭니다.`,
     "",
     ...renderTaskIndex(details, reference),
     "## 진입점별 전체 색인",

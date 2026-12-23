@@ -5,7 +5,7 @@ import type { ExampleProps, ExampleControl, ExampleMeta, OrderRow } from "../_sh
 
 export const meta: ExampleMeta = {
   title: "왼쪽과 오른쪽에 열 고정하기",
-  try: "표를 가로로 밀면 주문번호와 고객은 왼쪽에, 금액은 오른쪽에 남습니다. 상태 헤더의 ⋮에서 '왼쪽 고정'을 누르면 상태가 고객 옆에 붙습니다.",
+  try: "표를 가로로 밀면 주문번호와 고객은 왼쪽에, 금액은 오른쪽에 남습니다. 상태 헤더의 ⋯에서 '왼쪽 고정'을 누르면 상태가 고객 옆에 붙습니다.",
   modes: ["server", "client"],
   resource: "orders",
 };

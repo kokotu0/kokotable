@@ -98,21 +98,21 @@ export function isTableInstance(value: unknown): value is KokoTableInstance<RowD
  * 화면 계산(`useTableScreen`)을 두 번 하지 않으려고 TableRoot 보다 적게 준다(묶기 막대 · 설정 단추는 없음).
  */
 export function screenRootParts<T extends RowData>(bundle: TableBundle<T>): TableRootValue["parts"] {
-  const { definition, search, tanstack: table, urlSync, data } = bundle;
+  const { definition, search, tanstack: table, urlSync, data, more } = bundle;
   return {
     FilterArea: { source: search },
     // 표 옵션의 features(열 메뉴 · 머리 끌기)는 완성 화면(useTableScreen)처럼 본문에도 싣는다
     TableContent: {
       table, content: contentSource(data), sort: sortSource(search, { multi: table.options.enableMultiSort }), editing: editingOf(definition),
-      enableColumnMenu: definition.features?.columnMenu, enableColumnDrag: definition.features?.columnDrag,
+      enableColumnMenu: definition.features?.columnMenu, enableColumnDrag: definition.features?.columnDrag, more,
     },
-    Pagination: { source: table },
+    Pagination: { source: table, more },
     SelectionBar: { source: table },
     ColumnVisibilityMenu: { table },
     AppliedFiltersButton: { search, onApply: search.apply },
     FilterModalButton: { search },
     SortControl: { source: table, columns: definition.columns },
-    CardContent: { source: table },
+    CardContent: { source: table, more },
     ExportButtons: { table },
     ShareMenu: urlSync && { urlSync },
     SearchField: { search },

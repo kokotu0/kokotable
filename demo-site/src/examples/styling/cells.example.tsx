@@ -6,7 +6,7 @@ import type { ExampleProps, ExampleMeta, ExampleControl, OrderRow, OrderStatus }
 
 export const meta: ExampleMeta = {
   title: "셀 스타일 — 색, 막대, 배지, 아이콘",
-  try: "'금액'에서 '막대'를 고르면 셀마다 금액에 비례하는 막대가 깔립니다. '상태 배지'를 끄면 배지가 글자로 바뀝니다.",
+  try: "금액 셀의 막대는 금액에 비례합니다. '금액'에서 '글자만'이나 '열지도'를 골라 비교하세요. '상태 배지'를 끄면 배지가 글자로 바뀝니다.",
   modes: ["server", "client"],
   resource: "orders",
 };

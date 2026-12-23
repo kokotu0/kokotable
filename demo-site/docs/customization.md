@@ -74,7 +74,7 @@ export function AppTables({ children }: { children: ReactNode }) {
 | `groupBatchSize` | 그룹을 펼치거나 더 볼 때 한 번에 보여 주는 행의 수 | 페이지 크기 |
 | `rowId` | 행을 구별하는 ID | 행의 `id`, 없으면 `idx`, 둘 다 없으면 순번 |
 | `remember` | 열 너비와 순서를 기억할지 | 기억하지 않음 |
-| `locale` | 숫자와 날짜를 표시하는 형식 | `"ko-KR"` |
+| `locale` | 숫자를 표시하는 형식. 날짜는 항상 `2026-11-03`처럼 나옵니다. | `"ko-KR"` |
 | `editActivate` | 셀 편집을 시작하는 동작 | `"doubleClick"` |
 | `pivot` | 피벗에만 있는 설정의 기본값. 소계 위치, 합계 고정 등([피벗](guides/pivot.md#피벗-기본값)) | 해당 글 참고 |
 | `columnResizeMode` | 열 너비를 바꾸는 방식. 끄는 동안 바로 바꾸거나(`"onChange"`), 놓을 때 바꾸거나(`"onEnd"`), 안내선만 먼저 보여 줍니다(`"guide"`). | `"onEnd"` |
@@ -99,7 +99,7 @@ export function AppTables({ children }: { children: ReactNode }) {
 
 나머지는 [`KokoProviderDefaults`](api-table-props.md#kokoproviderdefaults)에 있습니다.
 
-이 기본값은 일반 표와 피벗에 함께 적용됩니다.
+이 기본값은 일반 표와 피벗에 함께 적용됩니다. `cellAlign`만 일반 표에만 적용됩니다. 피벗의 정렬은 `pivot` 안에 따로 적습니다.
 
 ### 문구
 
@@ -111,7 +111,7 @@ export function AppTables({ children }: { children: ReactNode }) {
 
 바꿀 수 있는 낱말의 이름은 [`DEFAULT_UI_LABELS`](api-renderers-core.md#default_ui_labels)에 모두 있습니다.
 
-`locale`은 화면 문구의 언어이고 `defaults.locale`은 숫자와 날짜의 형식입니다. 영어 화면에서 날짜 형식까지 바꾸려면 둘 다 지정하세요.
+`locale`은 화면 문구의 언어이고 `defaults.locale`은 숫자의 형식입니다. 영어 화면에서 숫자 형식까지 바꾸려면 둘 다 지정하세요. 날짜는 둘과 관계없이 `2026-11-03`처럼 나옵니다.
 
 <!-- example: theming/english-parts -->
 
@@ -255,7 +255,7 @@ export function DenseTables({ children }: { children: ReactNode }) {
 | `DetailPanelRow` | 펼친 행의 상세 내용 |
 
 - 받은 `className`, `style`, `ref`를 실제 요소에 넘기세요. 그래야 공통 스타일과 키보드 동작이 유지됩니다.
-- 필터 창, 그룹 줄, 피벗처럼 그 밖의 버튼은 [렌더러의 `parts.Button`](#부품-하나-바꾸기)이 맡습니다. 표의 버튼을 모두 바꾸려면 둘 다 바꾸세요.
+- 필터 창, 그룹 줄, 피벗처럼 그 밖의 버튼은 [렌더러의 `parts.Button`](#부품-하나-바꾸기)이 맡습니다. 다만 피벗의 접기 버튼은 `components.Button`이 있으면 그것을 먼저 씁니다. 표의 버튼을 모두 바꾸려면 둘 다 바꾸세요.
 - `TextInput`, `EditInput`, `ColumnMenu`를 만드는 법은 [입력칸과 열 메뉴 바꾸기](guides/headless.md#입력기와-열-메뉴-교체하기)에 있습니다. 받는 속성은 [컴포넌트 API](api-table-components.md)에 있습니다.
 - 필터 구역이나 본문을 통째로 바꾸는 방법은 [구역 바꾸기](guides/table-screen.md#구역-바꾸기--kokoregionprops)에 있습니다.
 

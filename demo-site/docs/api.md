@@ -2,7 +2,7 @@
 
 kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾는 목록입니다. 이름을 누르면 시그니처, 인자, 반환값, 속성이 있는 참조 글로 가고, '안내' 칸은 그 이름을 다루는 안내서 절로 갑니다. 설명 칸은 그 이름의 JSDoc 첫 문장입니다.
 
-목록에 있는 이름이 공개 약속입니다. 이 글은 `npm run api:surface`가 코드에서 만듭니다.
+목록에 있는 이름이 공개 약속입니다. 키트마다 하나씩 있는 렌더러(`kokotable/renderers/mui`의 `muiRenderer`, `shadcn`의 `shadcnRenderer`, `tailwind`의 `tailwindRenderer`, `mantine`의 `mantineRenderer`)는 목록에 넣지 않았습니다. 이 글은 `npm run api:surface`가 코드에서 만듭니다.
 
 ## 작업별 핵심 API
 
@@ -30,11 +30,11 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 
 | 진입점 | 이름 수 | 참조 |
 |---|---|---|
-| [`kokotable`](#kokotable) | 109 | [api-kokotable.md](api-kokotable.md) |
+| [`kokotable`](#kokotable) | 110 | [api-kokotable.md](api-kokotable.md) |
 | [`kokotable/engine`](#kokotableengine) | 550 | [api-engine.md](api-engine.md) |
 | [`kokotable/table`](#kokotabletable) | 124 | [api-table.md](api-table.md) |
 | [`kokotable/table/virtual`](#kokotabletablevirtual) | 6 | [api-table-virtual.md](api-table-virtual.md) |
-| [`kokotable/renderers/core`](#kokotablerendererscore) | 357 | [api-renderers-core.md](api-renderers-core.md) |
+| [`kokotable/renderers/core`](#kokotablerendererscore) | 359 | [api-renderers-core.md](api-renderers-core.md) |
 
 쪽 크기(기본 30) · 필터 거는 때 · 칸 정렬(`cellAlign`) · 쪽 크기 목록(`pageSizeOptions`)은 `KokoProvider`의 `defaults`로 바꿉니다([덮어쓰기와 확장](customization.md)).
 
@@ -53,7 +53,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`CellRenderProps`](api-kokotable.md#cellrenderprops) | 타입 | 셀 렌더러가 받는 값 — table·row 인스턴스가 아니라 순수 값이다. |  |
 | [`ColumnCustom`](api-kokotable.md#columncustom) | 타입 | 앱이 열에 싣는 자기 칸(`custom`)의 타입 — 라이브러리는 비워 두고 앱이 한 곳에서 모듈 보강으로 채운다: ```ts import "kokotable"; // 이 줄이 있어야 보강이 된다 | [열 정의 › 앱에서만 쓰는 정보 — custom](column-definition.md#앱에서만-쓰는-정보--custom) |
 | [`ColumnType`](api-kokotable.md#columntype) | 타입 | 열 종류 — 값을 읽는 일곱과 그리기만 하는 `display` | [집계와 합계 줄 › 서버 모드에서 쓰기](guides/aggregation.md#서버-모드에서-쓰기) |
-| [`EditSpecInput`](api-kokotable.md#editspecinput) | 타입 | `setEdit` 입력 — `enabled` 는 생략하면 true |  |
+| [`EditSpecInput`](api-kokotable.md#editspecinput) | 타입 | 열의 `edit` 에 적는 객체 — `enabled` 는 생략하면 true |  |
 | [`ExportFormatterDef`](api-kokotable.md#exportformatterdef) | 타입 | export 포맷터 정의. | [확장 계약 설계 › 내보내기 형식](extension-design.md#내보내기-형식) |
 | [`FilterKindRegistry`](api-kokotable.md#filterkindregistry) | 타입 | 문자열 id → kind 타입 맵. | [확장 계약 설계 › 문자열 ID로 등록하기](extension-design.md#문자열-id로-등록하기) |
 | [`FilterOperator`](api-kokotable.md#filteroperator) | 타입 | 필터 연산자 이름 전부의 유니온 — 요청 `columnFilters[].operator` 에 실리는 값이며 백엔드 연산자와 1:1 대응한다. | [확장 계약 설계 › 연산자에 적는 항목](extension-design.md#연산자에-적는-항목) |
@@ -98,7 +98,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`PresetStore`](api-kokotable.md#presetstore) | 타입 | 프리셋을 어디에 저장할지 정하는 비동기 저장소 인터페이스다 |  |
 | [`RelationField`](api-kokotable.md#relationfield) | 타입 | 관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다 |  |
 | [`SortKey`](api-kokotable.md#sortkey) | 타입 | 정렬 열 — `"price"` 는 오름차순, `"-price"` 는 내림차순 |  |
-| [`SortSpec`](api-kokotable.md#sortspec) | 타입 | `setSort` 입력 |  |
+| [`SortSpec`](api-kokotable.md#sortspec) | 타입 | 열의 `sort` 에 적는 객체 |  |
 | [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) | 타입 | 이종 컬럼 배열. |  |
 | [`TableConditions`](api-kokotable.md#tableconditions) | 타입 | 걸린 조건 가운데 행을 거르는 부분 — 쪽 · 정렬 · 묶기를 뺀 것 |  |
 | [`TableEdit`](api-kokotable.md#tableedit) | 타입 | 편집 조정 — 열에 `edit` 가 하나라도 있으면 편집이 켜진다(기본 칸 편집). |  |
@@ -107,12 +107,13 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`TableFormulaColumns`](api-kokotable.md#tableformulacolumns) | 타입 | 사용자가 화면에서 식을 적어 더하는 열 — 서버 모드는 서버가, 클라이언트 모드는 표 엔진이 같은 뜻으로 계산한다 |  |
 | [`TableGroup`](api-kokotable.md#tablegroup) | 타입 | 묶기 |  |
 | [`TableInitial`](api-kokotable.md#tableinitial) | 타입 | 처음 상태 — 말하듯 적는다. |  |
+| [`TableMore`](api-kokotable.md#tablemore) | 타입 | 무한 스크롤(`infinite: true`)의 상태 — `table.more`. |  |
 | [`TablePreset`](api-kokotable.md#tablepreset) | 타입 | 저장소에 들어가는 프리셋 한 건이다 |  |
-| [`TableRememberField`](api-kokotable.md#tablerememberfield) | 타입 | 기억할 화면 설정 항목 — `kokotable/table` 의 `TableMemoryField` 와 같은 목록이다 |  |
+| [`TableRememberField`](api-kokotable.md#tablerememberfield) | 타입 | 기억할 화면 설정 항목 — 표의 `remember: { include }` 에 적는 이름이다 |  |
 | [`TableRememberOption`](api-kokotable.md#tablerememberoption) | 타입 | 표 정의의 `remember` — `true` 면 화면 설정을 모두, `{ include }` 면 고른 항목만 표 `key` 별로 localStorage 에 기억한다. |  |
 | [`TableRequest`](api-kokotable.md#tablerequest) | 타입 | 표 조회 요청. | [서버 모드 › 요청 — TableRequest](guides/server-mode.md#요청--tablerequest) |
 | [`TableResponse`](api-kokotable.md#tableresponse) | 타입 | 서버 응답 봉투 — 백엔드 `StandardResponse` 의 `data`·`meta`·`groups`. | [서버 모드 › koko 응답 — TableResponse](guides/server-mode.md#koko-응답--tableresponse) |
-| [`TableResponseMeta`](api-kokotable.md#tableresponsemeta) | 타입 | 서버 응답의 `meta` — 전체 건수 `total_count` 와 성공 · 실패 건수, 그 밖에 서버가 더 싣는 키를 담는다. | [Python 백엔드 API › 응답](guides/backend-python-api.md#응답) |
+| [`TableResponseMeta`](api-kokotable.md#tableresponsemeta) | 타입 | 서버 응답의 `meta` — 전체 건수 `total_count`(묶은 요청이면 그 레벨의 그룹 수)와 성공 · 실패 건수, 그 밖에 서버가 더 싣는 키를 담는다. | [Python 백엔드 API › 응답](guides/backend-python-api.md#응답) |
 | [`TableRowAction`](api-kokotable.md#tablerowaction) | 타입 | 행 작업 하나 — 작업 열의 단추와 오른쪽 클릭 메뉴 항목으로 함께 그려진다 |  |
 | [`TableRowActions`](api-kokotable.md#tablerowactions) | 타입 | 행 작업 — 작업 목록 하나가 기본 꼴이다. |  |
 | [`TableRowActionsColumn`](api-kokotable.md#tablerowactionscolumn) | 타입 | 작업 열의 자리·머리글·폭 — 목록 꼴과 그리기 꼴이 같이 쓴다 |  |
@@ -131,7 +132,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`conditions`](api-kokotable.md#conditions) | 함수 | 표의 요청에서 행을 거르는 조건만 꺼낸다 | [구조 값 필터 › 요청에 들어가는 값](guides/filters-structured.md#요청에-들어가는-값) |
 | [`createLocalStoragePresetStore`](api-kokotable.md#createlocalstoragepresetstore) | 함수 | localStorage 저장소 — 서버 없이 브라우저에만 남긴다. | [프리셋 · URL · 기억 › 프리셋 — usePresets](guides/presets-url.md#프리셋--usepresets) |
 | [`createMemoryPresetStore`](api-kokotable.md#creatememorypresetstore) | 함수 | 메모리 저장소 — 테스트·스토리·"서버가 아직 없는" 화면용. |  |
-| [`customOf`](api-kokotable.md#customof) | 함수 | 소비 앱 확장 슬롯(`meta.custom`) 읽기 — `setCustom(ext)` 가 남긴 것. | [열 정의 › 앱에서만 쓰는 정보 — custom](column-definition.md#앱에서만-쓰는-정보--custom) |
+| [`customOf`](api-kokotable.md#customof) | 함수 | 소비 앱 확장 슬롯(`meta.custom`) 읽기 — 열의 `custom` 에 적은 것. | [열 정의 › 앱에서만 쓰는 정보 — custom](column-definition.md#앱에서만-쓰는-정보--custom) |
 | [`defineAggregation`](api-kokotable.md#defineaggregation) | 함수 | 정의 헬퍼 — 타입만 고정한다 | [집계와 합계 줄 › 직접 만든 함수로 집계하기 — defineAggregation](guides/aggregation.md#직접-만든-함수로-집계하기--defineaggregation) |
 | [`defineColumns`](api-kokotable.md#definecolumns) | 함수 | 열 배열을 표 열 정의로 만든다. | [종속 필터 › 분류에 따라 상품 좁히기](guides/filters-cascade.md#분류에-따라-상품-좁히기) |
 | [`defineExportFormatter`](api-kokotable.md#defineexportformatter) | 함수 | 정의 헬퍼 — 타입만 고정한다 | [내보내기 › 열마다 값 바꾸기 — defineExportFormatter](guides/export.md#열마다-값-바꾸기--defineexportformatter) |
@@ -264,7 +265,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`EditKind`](api-engine.md#editkind) | 타입 | 편집 입력의 종류 — 주지 않으면 렌더러가 데이터 종류와 선택지에서 고른다(`editKindOf`): 참거짓 → `boolean`(누르면 바로 확정되는 스위치), 선택지 → `select`, 숫자 → `number`, 날짜 → `date`(시각까… |  |
 | [`EditMeta`](api-engine.md#editmeta) | 타입 | 열 meta 의 편집 슬라이스 — `edit`(편집 선언)을 담는다. |  |
 | [`EditProp`](api-engine.md#editprop) | 타입 | 열의 `edit` 칸(= `setEdit`) — `true`/`false` 로 켜고 끄거나, 편집 정의 객체를 준다(객체에서 `enabled` 를 빼면 켠다). |  |
-| [`EditSpec`](api-engine.md#editspec) | 타입 | 편집 선언 — `ColumnMeta.edit` 와 `ColumnBuilder.setEdit` 가 같은 타입을 쓴다 |  |
+| [`EditSpec`](api-engine.md#editspec) | 타입 | 편집 선언 — 열의 `edit` 에 적은 값이 `ColumnMeta.edit` 에 이 타입으로 담긴다 |  |
 | [`EnumFilterValue`](api-engine.md#enumfiltervalue) | 타입 | 목록 필터 값 — 선택지 값 하나(문자열·숫자)나 그 배열, 스칼라는 보낼 때 `[value]` 로 감싼다. |  |
 | [`EnumOperator`](api-engine.md#enumoperator) | 타입 | enum · cascade 필터가 받는 연산자 — 리스트 연산자(`in`·`notIn`·`between` …)에 텍스트 `equals`/`notEquals` 를 더한 것이다. |  |
 | [`ExpandState`](api-engine.md#expandstate) | 타입 | 그룹 펼침 상태와 조작 — 경로별 펼침 여부, 토글, 모두 펼치기 · 접기, 깊이까지 펼치기를 준다. |  |
@@ -389,7 +390,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`PresetInput`](api-engine.md#presetinput) | 타입 | `save` 입력 — `id` 가 있으면 갱신, 없으면 생성 |  |
 | [`PresetPatch`](api-engine.md#presetpatch) | 타입 | `Presets.update` 로 바꿀 수 있는 프리셋 필드다 |  |
 | [`PresetScope`](api-engine.md#presetscope) | 타입 | `"user"` = 나만 · `"shared"` = 같은 표를 쓰는 모두 |  |
-| [`PresetSearchPart`](api-engine.md#presetsearchpart) | 타입 | 검색 부분만 — `usePreset` 없이 `useTableSearch({ initial })` 에 넘길 때 |  |
+| [`PresetSearchPart`](api-engine.md#presetsearchpart) | 타입 | 검색 부분만 — `usePresets` 없이 `useTableSearch({ initial })` 에 넘길 때 |  |
 | [`PresetState`](api-engine.md#presetstate) | 타입 | 프리셋에 저장하는 열 배치·검색·표시 상태. |  |
 | [`Presets`](api-engine.md#presets) | 타입 | `usePresets` 가 돌려주는 프리셋 도구다 |  |
 | [`RELATION_CONDITION_OPERATORS`](api-engine.md#relation_condition_operators) | 값 | 조건 연산자 전체 — `type` 을 모르는 하위 컬럼이 받는 목록 |  |
@@ -745,13 +746,13 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`FilterModalButtonProps`](api-table-props.md#filtermodalbuttonprops) | 타입 | 조건 창을 여는 단추의 문구와 검색 상태. |  |
 | [`FilterStatusContent`](api-table-components.md#filterstatuscontent) | 컴포넌트 · 값 | 지금 걸린 조건 — 전역 검색, 열 조건(초안과의 차이), 바로 걸리는 조건 | [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot) |
 | [`FilterStatusContentProps`](api-table-props.md#filterstatuscontentprops) | 타입 | 적용한 조건과 편집 중인 조건의 비교 기준. |  |
-| [`FormulaColumnSection`](api-table-components.md#formulacolumnsection) | 컴포넌트 · 값 | 필터 구역 안의 식 열 카드 줄과 "식 열 추가" 칸. | [애드온 › 컴포넌트 목록](guides/addons.md#컴포넌트-목록) |
+| [`FormulaColumnSection`](api-table-components.md#formulacolumnsection) | 컴포넌트 · 값 | 필터 구역 안의 식 열 카드 줄과 "식 열 추가" 칸. | [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot) |
 | [`FormulaColumnSectionProps`](api-table-props.md#formulacolumnsectionprops) | 타입 | `FormulaColumnSection` 의 props — 화면의 식 열 상태(`useTableScreen().virtualColumns.state`)와 필터 입력 여부. |  |
 | [`GetRows`](api-table-props.md#getrows) | 타입 | `kokotable`과 같은 선언입니다. 서버에 조건마다 | [클라이언트 · 서버 고르기 › 같은 선언, 두 모드](guides/data-modes.md#같은-선언-두-모드) |
 | [`GetRowsResult`](api-table-props.md#getrowsresult) | 타입 | `kokotable`과 같은 선언입니다. `getRows` 의 결과 — 셋 중 하나. |  |
 | [`GroupRow`](api-table-props.md#grouprow) | 타입 | `kokotable`과 같은 선언입니다. 묶음 한 줄 — `getRows` 가 묶음 단계(path 깊이 < 묶은 열 수)에서 돌려준다 | [덮어쓰기와 확장 › 컴포넌트 바꾸기 — components](customization.md#컴포넌트-바꾸기--components) |
 | [`GroupRowRenderContext`](api-table-props.md#grouprowrendercontext) | 타입 | 그룹 행 한 줄을 바꿀 때 필요한 값과 키보드, 가상화 속성. |  |
-| [`GroupingBar`](api-table-components.md#groupingbar) | 컴포넌트 · 값 | 표 위의 그룹 기준 막대 — 칩으로 순서를 바꾸고 빼며, 머리 칸을 끌어 놓아 더한다. | [KokoTable props › 구역 바꾸기 — KokoRegionProps](guides/table-screen.md#구역-바꾸기--kokoregionprops) |
+| [`GroupingBar`](api-table-components.md#groupingbar) | 컴포넌트 · 값 | 표 위의 그룹 기준 막대 — 칩으로 순서를 바꾸고 빼며, 머리 칸을 끌어 놓아 더한다. | [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot) |
 | [`GroupingBarProps`](api-table-props.md#groupingbarprops) | 타입 | `GroupingBar` 의 props — 그룹 기준(제어형)과 묶을 수 있는 열, 오른쪽 끝 자리. |  |
 | [`GroupingSettingsButton`](api-table-components.md#groupingsettingsbutton) | 컴포넌트 · 값 | 그룹 열의 위치, 묶음 크기와 집계 함수를 설정한다. | [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot) |
 | [`GroupingSettingsButtonProps`](api-table-props.md#groupingsettingsbuttonprops) | 타입 | `GroupingSettingsButton` 의 props — 그룹 열 배치 · 묶음 배치 크기 · 집계. |  |
@@ -812,7 +813,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`SelectionBar`](api-table-components.md#selectionbar) | 컴포넌트 · 값 | 행을 고르면 표 위에 뜨는 막대 — 전체 선택 상자 · 선택 수 · 작업 · 해제. | [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot) |
 | [`SelectionBarProps`](api-table-props.md#selectionbarprops) | 타입 | `SelectionBar` 의 props — 선택 소스(표)와 선택한 행으로 그릴 작업 단추. |  |
 | [`ShareMenu`](api-table-components.md#sharemenu) | 컴포넌트 · 값 | 지금 검색 조건이 담긴 주소를 복사한다 | [애드온 › 표에 넣기](guides/addons.md#표에-넣기) |
-| [`ShareMenuProps`](api-table-props.md#sharemenuprops) | 타입 | `ShareMenu` 의 props — URL 동기화(`bundle.urlSync`)와 더할 작업, 단추 모양. |  |
+| [`ShareMenuProps`](api-table-props.md#sharemenuprops) | 타입 | `ShareMenu` 의 props — URL 동기화(`table.urlSync`)와 더할 작업, 단추 모양. |  |
 | [`SideFilterLayout`](api-table-components.md#sidefilterlayout) | 컴포넌트 · 값 | 필터를 옆 패널로 뺀다 | [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot) |
 | [`SideFilterLayoutProps`](api-table-props.md#sidefilterlayoutprops) | 타입 | 본문 옆에 두는 필터의 폭과 접힘 상태. | [필터 구역 배치 › 옆 패널 폭](guides/filter-layout.md#옆-패널-폭) |
 | [`SortControl`](api-table-components.md#sortcontrol) | 컴포넌트 · 값 | 표 헤더와 같은 정렬 원천으로 카드·차트의 정렬 기준과 순서를 조작한다. | [정렬 › 헤더 없는 화면 — SortControl](guides/sorting.md#헤더-없는-화면--sortcontrol) |
@@ -857,7 +858,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 
 ## kokotable/renderers/core
 
-기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. [스타일 갤러리](examples/styling.md)에서 `RendererProvider`의 `styles`로 다섯 화면에 같은 강조를 적용합니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).
+기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).
 
 | 이름 | 종류 | 설명 | 안내 |
 |---|---|---|---|
@@ -960,6 +961,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`ROW_SELECT_COLUMN_ID`](api-renderers-core.md#row_select_column_id) | 값 | 행 선택(체크박스) 표시 열의 기본 id — `koko-row-select` 다. |  |
 | [`RangeCalendarBlock`](api-renderers-core.md#rangecalendarblock) | 타입 | 이어 붙인 블록 하나 — 날짜 보기면 한 달, 월 보기면 한 해, 연 보기면 한 연대. |  |
 | [`RangePeriodCell`](api-renderers-core.md#rangeperiodcell) | 타입 | 월 · 연 보기의 한 칸 — 범위에 꼭 맞으면 채우고, 걸치기만 하면 옅게. |  |
+| [`ReachEnd`](api-renderers-core.md#reachend) | 컴포넌트 | 목록의 끝 — 화면에 들어오면 다음 행을 받는다. |  |
 | [`Registry`](api-renderers-core.md#registry) | 타입 | 확장점 공통 레지스트리 (설계 문서 4절). | [확장 계약 설계 › Registry 직접 쓰기](extension-design.md#registry-직접-쓰기) |
 | [`RegistryPatch`](api-renderers-core.md#registrypatch) | 타입 | 레지스트리를 바꾸는 명세다 |  |
 | [`RelationValueInput`](api-renderers-core.md#relationvalueinput) | 타입 | 관계 조건 값 칸의 모양 — 하위 컬럼 `type` 이 정한다. |  |
@@ -1167,6 +1169,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`useKokoHeadlessConfig`](api-renderers-core.md#usekokoheadlessconfig) | 훅 | 가장 가까운 Provider(`KokoHeadlessProvider` 또는 MUI `KokoProvider`)의 설정. |  |
 | [`useLinearFilter`](api-renderers-core.md#uselinearfilter) | 훅 | 선형결합 필터("무엇을 몇 개 이상")의 상태. |  |
 | [`useLinearTargetPicker`](api-renderers-core.md#uselineartargetpicker) | 훅 | 선형결합 항목의 대상 고르기 — `searchFn` 이 있으면 입력이 멎은 뒤(`defaults.debounceMs`) 키워드 검색, 없으면 `options` 고정 목록. |  |
+| [`useLoadedText`](api-renderers-core.md#useloadedtext) | 훅 | 무한 스크롤의 건수 글 — "90 / 전체 1,332건". |  |
 | [`useMonthCalendar`](api-renderers-core.md#usemonthcalendar) | 훅 | 한 달 달력(앞뒤 화살표가 달린 한 장)의 상태 — 머리를 누르면 달 고르기, 한 번 더 누르면 연 고르기로 올라가고, 고르면 그만큼 내려온다. |  |
 | [`useMultiSelectFilter`](api-renderers-core.md#usemultiselectfilter) | 훅 | 다중 선택 필터의 상태. |  |
 | [`useNumberFilter`](api-renderers-core.md#usenumberfilter) | 훅 | 숫자 필터(한 칸 · 범위 · 값 없음)의 상태. |  |

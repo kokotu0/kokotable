@@ -46,6 +46,8 @@ if __name__ == "__main__":
             sys.path.insert(0, str(Path("servers/python").resolve()))
             from examples.demo_shop.app import DB_PATH
 
+            # 셸 설정을 읽지 않고 띄우면 rustup 이 깐 cargo 가 PATH 에 없다
+            os.environ["PATH"] += os.pathsep + str(Path.home() / ".cargo/bin")
             subprocess.run(["cargo", "build", "--features", "axum", "--example", "demo_shop"], cwd="servers/rust", check=True)
             os.environ["VITE_DEMO_NODE_API"] = services.enter_context(
                 shop_backend(["node", "--import", "tsx", "examples/demo-shop.ts"], DB_PATH, "servers/node")

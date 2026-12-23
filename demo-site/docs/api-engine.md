@@ -886,7 +886,7 @@ interface ColumnMeta<Ext = {}> extends CoreMeta, HeaderMeta, CellDecorMeta, Edit
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `custom?` | `Ext` | 미기재 | 소비 앱 확장 슬롯. 코어·렌더러는 읽지 않는다. `setCustom(ext)` 로 쓰고 `customOf<Ext>(column)` 으로 읽는다 — `TableColumnDef<T, V, Ext>` 로 타입을 살린다. |
+| `custom?` | `Ext` | 미기재 | 소비 앱 확장 슬롯. 코어·렌더러는 읽지 않는다. 열의 `custom` 에 쓰고 `customOf<Ext>(column)` 으로 읽는다 — `TableColumnDef<T, V, Ext>` 로 타입을 살린다. |
 | `dataType?` | `ColumnDataType \| undefined` | 미기재 | 열 값의 데이터 타입. |
 | `visibility?` | `ColumnVisibility \| undefined` | 미기재 | 컬럼 표시. 미지정 = `"visible"`. `"never"` 는 영구 숨김(통합 cascade 에 흡수된 레벨 등). 필터 축은 `filter.hidden` 이 따로 |
 | `selectOptions?` | `SelectOption[] \| undefined` | 미기재 | select/multiSelect 선택지 |
@@ -1588,7 +1588,7 @@ type EditProp<T extends RowData> = boolean | EditSpecInput<T>;
 
 타입 · `packages/core/src/types/column.ts`
 
-편집 선언 — `ColumnMeta.edit` 와 `ColumnBuilder.setEdit` 가 같은 타입을 쓴다
+편집 선언 — 열의 `edit` 에 적은 값이 `ColumnMeta.edit` 에 이 타입으로 담긴다
 
 ```ts
 interface EditSpec<T extends RowData = any>
@@ -2713,7 +2713,7 @@ interface KokoTableAppDefaults
 | `apply?` | `ApplyMode` | 미기재 | 필터를 입력 즉시 걸지(`"instant"`), '검색' 버튼으로 걸지. 내장 `"button"` |
 | `pageSize?` | `number` | 미기재 | 쪽 크기. 내장 30 |
 | `debounceMs?` | `number` | 미기재 | `apply: "instant"` 에서 입력을 모으는 시간(ms). 내장 300 |
-| `groupBatchSize?` | `number` | 미기재 | 서버 묶기 '더 보기' 한 번에 받는 묶음 수. 내장 100 |
+| `groupBatchSize?` | `number` | 미기재 | 서버 묶기 '더 보기' 한 번에 받는 묶음 수. 없으면 지금 쪽 크기 |
 | `rowId?` | `(row: any, index: number) => string` | 미기재 | 행 id — 표의 `rowId` 가 위에 덮인다 |
 | `remember?` | `TableRememberOption` | 미기재 | 열 폭 · 순서 기억 — 표의 `remember` 가 위에 덮인다 |
 | `columnResizeMode?` | `"onChange" \| "onEnd" \| "guide"` | 미기재 | 열 폭 조절 방식 — `"guide"` 는 끄는 동안 안내선만 움직인다 |
@@ -3524,7 +3524,7 @@ type PresetScope = "user" | "shared";
 
 타입 · `packages/core/src/addons/preset.ts`
 
-검색 부분만 — `usePreset` 없이 `useTableSearch({ initial })` 에 넘길 때
+검색 부분만 — `usePresets` 없이 `useTableSearch({ initial })` 에 넘길 때
 
 ```ts
 type PresetSearchPart = Pick<
@@ -3686,7 +3686,6 @@ type RegisteredFilterSpec = {
 - 모든 확장점(셀 렌더러·집계·export 포맷터·메뉴·헤더·필터 kind)은 `{ id, … }` 항목의 레지스트리다.
 - `register()` 는 제자리 교체·추가(전역 기본 세트 조립용), `with()` 는 원본을 두고 새 레지스트리를 돌려준다.
 - core 에 두는 이유: 집계·export 포맷터 레지스트리는 React 를 모르는 core 가 소비한다.
-  mui 는 같은 것을 re-export 한다(`kokotable/table` 의 `createRegistry` 와 동일 객체).
 
 ```ts
 interface Registry<Def extends { id: string }>
@@ -4292,6 +4291,7 @@ interface TableBundle<T extends RowData>
 | `data` | `TableData<T>` | 해당 없음 (필수) | 3층에 실린 데이터 — 서버 헤더 우선 그룹핑에서는 `rows` 가 펼쳐서 받은 말단 행이다 |
 | `tanstack` | `DataTable<T>` | 해당 없음 (필수) | TanStack 표 인스턴스(검색 상태 · 자료를 얹은 것). 엔진이라 직접 그리거나 TanStack API 를 쓸 때만 꺼낸다 |
 | `grouping?` | `TableBundleGrouping<T>` | 미기재 | `definition.grouping.enabled` 일 때만 |
+| `more?` | `TableMore` | 미기재 | 무한 스크롤일 때만 — 묶은 동안에는 없다 |
 | `urlSync?` | `UrlSync` | 미기재 | `definition.urlSync` 일 때만 |
 | `history?` | `SearchHistory` | 미기재 | `definition.history` 일 때만 |
 | `request` | `TableRequest` | 해당 없음 (필수) | = `search.request` |
@@ -4299,7 +4299,7 @@ interface TableBundle<T extends RowData>
 | `setTableColumns` | `(columns: TableColumnDefs<T> \| TableColumnsTransform<T> \| null) => void` | 해당 없음 (필수) | 3층 컬럼 등록 — `null` 이면 `definition.columns` 로 되돌린다. - **목록**을 넣으면 그 목록이 그대로 3층 컬럼이 된다. - **변환 함수** `(base) => columns` 를 넣으면 렌더마다 `definition.columns` 에 적용한 결과가 3층 컬럼이 된다. 정의의 컬럼이 렌더마다 새로 만들어져도(인라인 정의) 상태를 다시 쓰지 않으므로 무한 렌더에 빠지지 않고, 셀 렌더러는 늘 최신 클로저를 쓴다. `KokoTableScreen` 이 이쪽을 쓴다. 함수 참조가 바뀔 때만 다시 등록된다. |
 | `fetchAllRows` | `() => Promise<T[]>` | 해당 없음 (필수) | 현재 조건의 **전체 행**(페이지 무시). 내보내기용 — 클라이언트 모드는 필터·정렬 결과, 서버 모드는 첫 쪽·쪽 크기 `PAGE_SIZE_ALL`(999999)로, 묶음·집계를 빼고 한 번 더 조회한 응답이다. |
 
-관련: [`TableMode`](api-engine.md#tablemode) · [`TableSearch`](api-engine.md#tablesearch) · [`TableData`](api-engine.md#tabledata) · [`DataTable`](api-engine.md#datatable) · [`UrlSync`](api-engine.md#urlsync) · [`SearchHistory`](api-engine.md#searchhistory) · [`TableRequest`](api-kokotable.md#tablerequest) · [`TableColumnDefs`](api-kokotable.md#tablecolumndefs)
+관련: [`TableMode`](api-engine.md#tablemode) · [`TableSearch`](api-engine.md#tablesearch) · [`TableData`](api-engine.md#tabledata) · [`DataTable`](api-engine.md#datatable) · [`TableMore`](api-kokotable.md#tablemore) · [`UrlSync`](api-engine.md#urlsync) · [`SearchHistory`](api-engine.md#searchhistory) · [`TableRequest`](api-kokotable.md#tablerequest) · [`TableColumnDefs`](api-kokotable.md#tablecolumndefs)
 
 ### `TableColumnDef`
 
@@ -4481,6 +4481,7 @@ interface TableSearchOptions<T extends RowData>
 | `debounceMs?` | `number` | 미기재 | 즉시 조회(auto 모드 · `applyOnChange` 컬럼 · `globalFilterApplyOnChange`) 의 기본 지연(ms). 미지정이면 auto 모드는 내장 300(앱은 `<KokoProvider defaults={{ debounceMs }}>`), button 모드의 `applyOnChange` 컬럼은 0(즉시). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다. 컬럼의 `filter.debounceMs` 가 우선한다. 기본 0 = 즉시. 대기 중에는 `TableSearch.pendingApply` 가 true 다. |
 | `globalFilterApplyOnChange?` | `boolean` | 미기재 | `setGlobalFilter` 도 값 변경 즉시(`debounceMs` 뒤) 조회한다. 기본은 `searchMode === "auto"` — 전역검색은 Enter/검색 버튼으로 적용하는 것이 기본이다. |
 | `alwaysSendAggregation?` | `boolean` | 미기재 | 그룹핑이 없을 때도 `request.aggregation` 을 싣는다 (기본 false). 코어 기본은 "그룹핑할 때만" 이다 — 서버 `aggregation` 은 그룹 노드의 `aggregates` 를 만드는 값이라 그룹이 없으면 쓸 곳이 없다. 그룹핑 없이도 집계 명세를 요구하는 서버에 연결할 때 사용한다. |
+| `infinite?` | `boolean` | 미기재 | 무한 스크롤 표인가 — 묶지 않은 동안 쪽 번호를 0 으로 둔다. |
 | `globalFilterFields?` | `string[]` | 미기재 | 전역 검색 대상 열. 검색어가 있을 때만 `request.globalFilterFields` 로 싣는다. 미지정이면 선언한 글자 열(`defaultGlobalFilterFields`) — 클라이언트 엔진의 기본값과 같은 규칙. |
 
 관련: [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) · [`SearchState`](api-engine.md#searchstate) · [`FilterOperator`](api-kokotable.md#filteroperator)
@@ -9038,7 +9039,7 @@ function setLinearEditor<B extends ColumnBuilder<any, any, any>>(builder: B, edi
 
 관계 하위 컬럼 쓰기 — `relationColumnsOf` 의 짝.
 
-프리셋을 소비 앱에서 다시 정의할 때 쓰는 공개 통로다 — 코어 `contracts/aiColumnMeta·describeColumns` 와 렌더러의 조건 편집기가 읽는다.
+프리셋을 소비 앱에서 다시 정의할 때 쓰는 공개 통로다 — 렌더러의 조건 편집기가 읽는다.
 이 슬라이스를 쓰는 유일한 공식 방법이라, 임의 meta 키를 쓸 길은 여전히 열지 않는다.
 
 ```ts

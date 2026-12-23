@@ -40,7 +40,7 @@ export interface CellContentOptions<T extends RowData> {
   onNavigate?: (href: string, row: T, event: MouseEvent<HTMLAnchorElement>) => void;
   /** 추가 셀 렌더러 정의 배열 또는 레지스트리 — 배열은 `registry` 위에 같은 id 로 얹힌다 */
   renderers?: CellRendererDef[] | Registry<CellRendererDef>;
-  /** 셀 렌더러 레지스트리 — 미지정 시 키트의 기본 세트(`renderCellContent` 의 `base`). `useCellRegistry()` 결과를 넣는다 */
+  /** 셀 렌더러 레지스트리 — 미지정 시 키트의 기본 세트(`renderCellContent` 의 `base`) */
   registry?: Registry<CellRendererDef>;
   /** 선택지 문구(Provider `labels.ui` 의 "참"·"거짓") — 칸의 라벨과 앱 렌더러의 `renderedValue` 가 이 문구를 쓴다 */
   optionLabels?: Partial<OptionLabels>;

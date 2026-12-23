@@ -86,7 +86,7 @@ export interface TableResponse<T> {
   groups?: GroupsResult | null;
 }
 
-/** 서버 응답의 `meta` — 전체 건수 `total_count` 와 성공 · 실패 건수, 그 밖에 서버가 더 싣는 키를 담는다. */
+/** 서버 응답의 `meta` — 전체 건수 `total_count`(묶은 요청이면 그 레벨의 그룹 수)와 성공 · 실패 건수, 그 밖에 서버가 더 싣는 키를 담는다. */
 export interface TableResponseMeta {
   /** 조건에 맞는 전체 행 수. 모르면 null 또는 생략한다. */
   total_count?: number | null;

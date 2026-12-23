@@ -7,7 +7,7 @@ React 앱에 주문 세 건이 든 표를 띄웁니다. 파일 두 개를 만들
 ## 설치
 
 ```bash
-npm i kokotable@1.0.0 @tanstack/react-table@8
+npm i kokotable@1.1.0 @tanstack/react-table@8
 ```
 
 <!-- kit-install -->

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useMemo, useState } from "react";
 import { type TableColumnDefs } from "@koko-table/core";
 import { buildColumns } from "../../../../core/src/columns/ColumnBuilder";
@@ -280,6 +280,26 @@ describe("useCollapsibleFilter", () => {
     expect(screen.getByTestId("body")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "필터 접기" }));
     expect(screen.getByTestId("body")).toBeTruthy();
+  });
+
+  // 앱이 좁은 화면에서만 접기를 켜면 폭과 접기 중 어느 쪽이 먼저 바뀔지 정해져 있지 않다
+  it.each([
+    ["접기가 먼저", { collapsible: true, isNarrow: false }],
+    ["폭이 먼저", { collapsible: false, isNarrow: true }],
+  ])("넓은 화면에서 좁아지며 접기를 켜면 접힌다 — %s", (_, between) => {
+    const { result, rerender } = renderHook(useCollapsibleFilter, { initialProps: { collapsible: false, isNarrow: false } });
+    rerender(between);
+    rerender({ collapsible: true, isNarrow: true });
+    expect(result.current.collapsed).toBe(true);
+    act(() => result.current.setCollapsed(false));
+    rerender({ collapsible: true, isNarrow: true });
+    expect(result.current.collapsed).toBe(false);
+    rerender({ collapsible: false, isNarrow: false });
+    expect(result.current.collapsed).toBe(false);
+    // 펼쳐 둔 채 넓혔다가 다시 좁혀도 접힌다
+    rerender(between);
+    rerender({ collapsible: true, isNarrow: true });
+    expect(result.current.collapsed).toBe(true);
   });
 });
 

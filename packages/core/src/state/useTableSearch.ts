@@ -81,6 +81,12 @@ function mergeState(base: SearchState, partial: Partial<SearchState>): SearchSta
   return next;
 }
 
+/** 무한 스크롤은 묶지 않은 동안 쪽 번호가 없다 — 링크 · 프리셋 · 되살린 상태에 든 번호를 상태에 넣기 전에 지운다 */
+function fromFirstPage(state: SearchState): SearchState {
+  if (state.grouping?.length || !state.pagination?.pageIndex) return state;
+  return { ...state, pagination: { ...state.pagination, pageIndex: 0 } };
+}
+
 /**
  * 1층 — 검색 상태. **테이블 인스턴스를 만들지 않는다.**
  *
@@ -98,6 +104,7 @@ export function useTableSearch<T extends RowData>(
     globalFilterApplyOnChange = searchMode === "auto",
     alwaysSendAggregation = false,
     globalFilterFields,
+    infinite = false,
   } = options;
   // auto 모드는 앱 기본 debounce(300ms) 를, button 모드의 applyOnChange 컬럼(클릭형)은 즉시(0) 를 기본으로 한다
   const debounceMs = debounceOption ?? (searchMode === "auto" ? getTableDefaults().debounceMs : 0);
@@ -105,7 +112,10 @@ export function useTableSearch<T extends RowData>(
   const initialRef = useRef<SearchState>(null as unknown as SearchState);
   if (initialRef.current === null) {
     initialRef.current = initialState(columns, initial, initialOperators);
+    if (infinite) initialRef.current = fromFirstPage(initialRef.current);
   }
+  const infiniteRef = useRef(infinite);
+  infiniteRef.current = infinite;
 
   const [draft, setDraftState] = useState<SearchState>(() =>
     initialState(columns, initialRef.current),
@@ -153,7 +163,8 @@ export function useTableSearch<T extends RowData>(
     [],
   );
 
-  const setParams = useCallback((next: SearchState) => {
+  const setParams = useCallback((given: SearchState) => {
+    const next = infiniteRef.current ? fromFirstPage(given) : given;
     draftRef.current = next;
     setDraftState(next);
     paramsRef.current = next;

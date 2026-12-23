@@ -3,9 +3,12 @@ import { useId, type ReactNode } from "react";
 import { flexRender, type Cell, type Header, type Row, type Table } from "@tanstack/react-table";
 import type { TableBundle } from "../../../../core/src/definition/types";
 import type { KokoTableInstance } from "../../../../core/src/options/types";
+import type { TableMore } from "../../../../core/src/pagination/infinite";
+import type { PaginationSource } from "../../../../core/src/types/sources";
 import { bundleOf } from "../../../../core/src/options/instance";
 import type { FilterField } from "../../../../core/src/columnFilters/filter";
 import { useTableScreen, usePagination, type TableScreenContentWiring } from "../screen";
+import { useLoadedText } from "../screen/pagination";
 import { columnHeaderText, useColumnMenu, useHeaderCell, columnPinOffset, headerGroupPinOffset } from "../columns";
 import { rendererTextInputProps, useTextFilter, useFilterInput, useGlobalSearch } from "../filters";
 import { useTableLabels } from "../provider";
@@ -22,6 +25,7 @@ import { htmlComponents } from "./components";
 import { useHtmlCellRenderers } from "./cellRenderers";
 import { applyDisplayColumns } from "./displayColumns";
 import { ValueInput } from "./ValueInput";
+import { ReachEnd } from "../screen/ReachEnd";
 
 /** HTML 표의 입력 — `useKokoTable` 이 준 표와 렌더러 설정. 편집은 표 옵션 `edit` · 열의 `edit` 를 따른다. */
 export interface HtmlTableProps<T> extends Omit<RendererProviderProps, "children"> {
@@ -137,6 +141,21 @@ function Leaf<T>({ row, body, table, select, renderDetailPanel, depth }: { row: 
   </>;
 }
 
+/** 무한 스크롤의 아래 줄 — 받은 건수와 이어 받기 단추 · 받는 중 · 실패 · 끝 */
+function More({ more, source }: { more: TableMore; source: PaginationSource }) {
+  const { Button } = useParts();
+  const renderer = useRenderer();
+  const { ui } = useTableLabels();
+  const text = useLoadedText(more, source);
+  // 첫 쪽부터 실패했으면 본문이 알리고 '다시 시도'도 거기 있다
+  const failed = more.error && more.loaded > 0;
+  return <div {...styled("koko-pagination", renderer.slot("pagination"), { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 })}>
+    {text}
+    <span role="status">{failed ? ui.loadMoreFailed : more.loading ? ui.loading : !more.hasMore && more.loaded > 0 ? ui.allRowsLoaded : null}</span>
+    {(failed || (more.hasMore && !more.loading)) && <Button onClick={more.load}>{failed ? ui.retry : ui.loadMoreRows}</Button>}
+  </div>;
+}
+
 function Screen<T>({ bundle, caption }: { bundle: TableBundle<T>; caption?: ReactNode }) {
   const { tanstack: table, search } = bundle;
   const { Button, Table } = useParts();
@@ -196,6 +215,11 @@ function Screen<T>({ bundle, caption }: { bundle: TableBundle<T>; caption?: Reac
           {view === "empty" ? body.resolved.emptyMessage : view === "error" ?
             <>{ui.loadFailed} <Button onClick={() => screen.content.content.refetch()}>{ui.retry}</Button></> : ui.loading}
         </td></tr>}</tbody>
+        {screen.content.more && view === "rows" && (
+          // 표 폭 전체에 걸친 줄 안에 둔다 — 가로로 스크롤해도 끝이 보이는지 알 수 있다
+          <tbody aria-hidden="true"><tr><td colSpan={body.columnCount} style={{ position: "relative", height: 0, padding: 0, border: 0 }}>
+            <ReachEnd more={screen.content.more} /></td></tr></tbody>
+        )}
         {body.hasFooter && <tfoot>{table.getFooterGroups().map(group => <tr key={group.id}>
           {body.arrangeHeaders(group.headers).map(header => <td key={header.id} colSpan={header.colSpan}
             {...styled("koko-footer-cell", renderer.slot("footerCell", { columnId: header.column.id, pinned: !!header.column.getIsPinned() }),
@@ -206,7 +230,8 @@ function Screen<T>({ bundle, caption }: { bundle: TableBundle<T>; caption?: Reac
       </Table>
     </div>
     {screen.partialRows && <p role="status">{screen.partialRows.text}</p>}
-    {screen.pagination.visible && <nav aria-label={ui.goToPage} {...styled(page.className, renderer.slot("pagination"), { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 })}>
+    {screen.pagination.visible && screen.pagination.more && <More more={screen.pagination.more} source={screen.pagination.source} />}
+    {screen.pagination.visible && !screen.pagination.more && <nav aria-label={ui.goToPage} {...styled(page.className, renderer.slot("pagination"), { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 })}>
       {page.totalText}
       <Button aria-label={ui.prevPage} disabled={!page.canPrev} onClick={page.prev}>‹</Button>
       {page.items.filter(item => item.type !== "previous" && item.type !== "next").map((item, i) => item.type === "page" ?

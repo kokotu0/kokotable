@@ -44,10 +44,10 @@ export interface VisibilitySpec {
   filter?: FilterVisibility;
 }
 
-/** `setEdit` 입력 — `enabled` 는 생략하면 true */
+/** 열의 `edit` 에 적는 객체 — `enabled` 는 생략하면 true */
 export type EditSpecInput<T extends RowData> = Omit<EditSpec<T>, "enabled"> & { enabled?: boolean };
 
-/** `setSort` 입력 */
+/** 열의 `sort` 에 적는 객체 */
 export interface SortSpec {
   /** 정렬 가능 여부 (기본 true) */
   enabled?: boolean;

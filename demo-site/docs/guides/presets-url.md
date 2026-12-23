@@ -208,11 +208,14 @@ const table = useKokoTable({ getRows: fetchOrders, columns, key: "orders", remem
 1. 처음에는 `initial`에 적은 대로 완료 주문이 금액이 큰 순서로 나옵니다.
 2. 주문일 헤더를 눌러 정렬하고 새로고침하세요. 주소에 남은 주문일 정렬이 `initial`의 정렬을 대신합니다.
 
-기본 프리셋은 공유 링크의 조건도 덮어씁니다. 링크로 들어온 사람에게는 적용하지 않으려면 주소를 확인하세요.
+기본 프리셋은 공유 링크의 조건도 덮어씁니다. 링크로 들어온 사람에게는 적용하지 않으려면 화면을 열 때의 주소를 확인하세요. `urlSync`를 켜면 표도 `tp`를 주소에 적으므로 처음 한 번만 읽어 둡니다.
 
 ```tsx
-usePresets({ table, store, autoApplyDefault: !new URLSearchParams(location.search).has("tp") });
+const [openedByLink] = useState(() => new URLSearchParams(location.search).has("tp"));
+usePresets({ table, store, autoApplyDefault: !openedByLink });
 ```
+
+조건이 주소에 남은 채 새로고침할 때도 기본 프리셋 대신 주소의 조건을 씁니다.
 
 <a id="조건-되돌리기--history"></a>
 

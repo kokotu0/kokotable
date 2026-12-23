@@ -48,7 +48,7 @@ const columns = defineColumns<Order>([
 
 <a id="검색어를-포함한-행-제외하기"></a>
 
-`notContains`는 검색어가 없는 행을 남깁니다. 메모가 비어 있는 주문은 결과에 나오지 않습니다.
+`notContains`는 검색어가 없는 행을 남깁니다. 메모가 `null`인 주문은 결과에 나오지 않습니다. 빈 문자열(`""`)인 주문은 나옵니다.
 
 <!-- example: filters-text/not-contains -->
 

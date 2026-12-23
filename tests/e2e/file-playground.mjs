@@ -182,11 +182,11 @@ try {
         await press("JSON 직접 입력");
         const rows = root.getByLabel("행 JSON");
         const original = await rows.inputValue();
-        await rows.press("Control+a");
+        await rows.press("ControlOrMeta+a");
         await page.keyboard.insertText("{");
         await press("표에 적용");
         await expect(root.getByRole("alert")).toContainText("따옴표");
-        await rows.press("Control+z");
+        await rows.press("ControlOrMeta+z");
         await expect(rows).toHaveValue(original);
         await rows.fill('[{"order_no":"Manual-1","amount":123}]');
         await press("표에 적용");

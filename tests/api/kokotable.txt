@@ -62,6 +62,7 @@ TableFilters
 TableFormulaColumns
 TableGroup
 TableInitial
+TableMore
 TablePreset
 TableRememberField
 TableRememberOption

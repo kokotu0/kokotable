@@ -6,7 +6,8 @@ import { demoKits, hasRegistry } from "../../scripts/renderers.mjs";
 import { copyBoth, runCopied } from "./site-copy.e2e.mjs";
 import { chooseDemo, chooseMode, demoChip, demoDialog, inspectCode } from "./site-runtimes.e2e.mjs";
 
-const { expect } = createRequire(import.meta.url)("playwright/test");
+// 기다리는 한도(ms) — 뜻은 site-theme.e2e.mjs 와 같다
+const expect = createRequire(import.meta.url)("playwright/test").expect.configure({ timeout: Number(process.env.KOKO_SITE_WAIT) || 5000 });
 const role = (root, type, name) => root.getByRole(type, { name, exact: true });
 const button = (root, name) => role(root, "button", name);
 const orders = (root) => root.getByRole("cell", { name: /^ORD-/ });
@@ -137,7 +138,7 @@ async function refused(page, block) {
 async function codeAndSearch(page, base, contrast) {
   await page.goto(base);
   const terminal = page.locator(".hero-install .code-block").first();
-  const command = "npm i kokotable@1.0.0 @tanstack/react-table@8";
+  const command = "npm i kokotable@1.1.0 @tanstack/react-table@8";
   assert.equal(await copyBlock(page, terminal), command);
   await shot(page, "home", terminal);
   await refused(page, terminal);
@@ -534,13 +535,13 @@ export async function rendererGuides(page, base) {
     const headings = page.locator(".doc-body h2[id]");
     await expect(headings).toHaveCount(topics.length);
     assert.deepEqual(await headings.evaluateAll((items) => items.map((h) => h.textContent.replace(/^#/, "").trim())), topics);
-    const install = page.locator('.doc-body .code-block[data-language="bash"]').filter({ hasText: "npm i kokotable@1.0.0" }).first();
-    assert.match(await copyBlock(page, install), /npm i kokotable@1\.0\.0 @tanstack\/react-table@8/);
+    const install = page.locator('.doc-body .code-block[data-language="bash"]').filter({ hasText: "npm i kokotable@1.1.0" }).first();
+    assert.match(await copyBlock(page, install), /npm i kokotable@1\.1\.0 @tanstack\/react-table@8/);
     if (kit === "shadcn") {
       const cli = page.locator('.doc-body .code-block[data-language="bash"]').filter({ hasText: "npx shadcn@4.24.1 add" }).first();
       const commands = await copyBlock(page, cli);
       assert(commands.includes("https://kokotu0.github.io/kokotable/r/koko-renderer.json"));
-      assert(commands.includes("npm i kokotable@1.0.0 @tanstack/react-table@8"));
+      assert(commands.includes("npm i kokotable@1.1.0 @tanstack/react-table@8"));
     }
     guides[kit] = {};
     for (const component of ["Orders", "HighlightedOrders", "CustomOrders"]) {
@@ -563,14 +564,15 @@ export async function rendererGuides(page, base) {
     await page.goto(`${base}?mode=client&renderer=${kit}#/docs/guides/${kit}#실습-예제`);
     const root = page.locator("#example-quick-basic");
     const cells = orders(root);
-    await cells.nth(1).waitFor({ timeout: 30000 });
+    // 데모 서버가 전체 주문을 처음 만들 때는 오래 걸린다(그 뒤로는 기억해 둔 것을 낸다)
+    await cells.nth(1).waitFor({ timeout: Math.max(30000, 3 * (Number(process.env.KOKO_SITE_WAIT) || 0)) });
     firstOrder ??= await cells.first().textContent();
     await expect(cells.first()).toHaveText(firstOrder);
     await showFilters(root);
     const input = root.locator(".ex-live").getByRole("textbox").first();
     await input.fill("없는번호".repeat(200));
     await expect(cells).toHaveCount(0);
-    await input.press("Control+z");
+    await input.press("ControlOrMeta+z");
     await expect(cells.first()).toHaveText(firstOrder);
     await input.fill(firstOrder);
     await expect(cells).toHaveText([firstOrder]);
@@ -1050,7 +1052,7 @@ async function htmlOrders(page, base) {
   const initial = await rows.allTextContents();
   await text.focus();
   await page.keyboard.type("oops");
-  await text.press("Control+z");
+  await text.press("ControlOrMeta+z");
   await expect(text).toHaveValue("");
   await text.fill("없는상태".repeat(250));
   await toggle("selectStatus");

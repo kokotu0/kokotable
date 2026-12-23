@@ -71,7 +71,7 @@ export type EditKind = "text" | "number" | "select" | "date" | "datetime" | "boo
 /** 편집 확정 — Promise 를 돌려주면 칸이 기다리는 동안 흐려지고, 거부되면 값을 되돌리고 칸에 오류를 보인다 */
 export type EditCommit<T extends RowData = any> = (value: unknown, row: T, columnId: string) => void | Promise<unknown>;
 
-/** 편집 선언 — `ColumnMeta.edit` 와 `ColumnBuilder.setEdit` 가 같은 타입을 쓴다 */
+/** 편집 선언 — 열의 `edit` 에 적은 값이 `ColumnMeta.edit` 에 이 타입으로 담긴다 */
 export interface EditSpec<T extends RowData = any> {
   /** 셀 편집을 허용할지 여부. */
   enabled: boolean;
@@ -176,7 +176,7 @@ export interface ColumnMeta<Ext = {}>
     LinkMeta, RelationMeta, LinearMeta, AggRenderMeta, CascadeMeta, DependentFilterSlice, OptionsMeta {
   /**
    * 소비 앱 확장 슬롯. 코어·렌더러는 읽지 않는다.
-   * `setCustom(ext)` 로 쓰고 `customOf<Ext>(column)` 으로 읽는다 — `TableColumnDef<T, V, Ext>` 로 타입을 살린다.
+   * 열의 `custom` 에 쓰고 `customOf<Ext>(column)` 으로 읽는다 — `TableColumnDef<T, V, Ext>` 로 타입을 살린다.
    */
   custom?: Ext;
 }

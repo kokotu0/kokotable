@@ -65,7 +65,7 @@ export const myRenderer = defineRenderer(htmlRenderer, {
 <KokoProvider renderer={myRenderer}><App /></KokoProvider>
 ```
 
-[`htmlRenderer`](src/html/components.tsx)는 같은 모양의 가장 작은 선언 예입니다. 기본 부품 12개를 꾸밈 없는 HTML 요소로 담았을 뿐이고 일부러 모양을 넣지 않았습니다. 렌더러를 주지 않은 표는 이것으로 그려집니다.
+[`htmlRenderer`](src/html/components.tsx)는 같은 모양의 가장 작은 선언 예입니다. 기본 부품 12개를 꾸밈 없는 HTML 요소로 담았을 뿐이고 일부러 모양을 넣지 않았습니다. 렌더러를 주지 않은 표는 이 객체가 아니라 공통 화면에 들어 있는 기본 HTML 부품([`ui.tsx`](src/view/ui.tsx))으로 그려집니다.
 
 ## 어떤 값을 전달하나요?
 
@@ -99,7 +99,7 @@ export const myRenderer = defineRenderer(htmlRenderer, {
 | [SingleSelect](src/view/kit.tsx) | 필터, 셀 편집, 페이지당 행 수 등의 목록에서 한 값을 고릅니다. 빈 문자열도 선택할 수 있게 하고 비활성 항목과 키보드 탐색을 유지하며 선택한 값을 `onValueChange`로 전달합니다. |
 | [NativeSelect·NativeCheckbox·Spinner·ProgressBar](src/view/kit.tsx) | 값, 비활성 상태, 키보드 이벤트, 반선택과 ref를 전달합니다. |
 | [필터와 달력](src/view/filter/FilterInput.tsx) | 아래 표의 입력기, 연산자 메뉴, 월·기간 달력, 선택 목록이 기본입니다. 값 변경과 확정·취소를 연결합니다. |
-| [레이아웃과 툴바](src/view/TableLayout.tsx) · [페이지 이동](src/view/pagination/PaginationArea.tsx) · [그룹](src/view/grouping/GroupingBar.tsx) | 적용·초기화, 쪽 이동, 그룹 펼침, 집계 함수 변경을 연결합니다. 선택 막대·프리셋·공유·내보내기·가상 열도 공통입니다. |
+| [레이아웃과 툴바](src/view/TableLayout.tsx) · [페이지 이동](src/view/pagination/Pagination.tsx) · [그룹](src/view/grouping/GroupingBar.tsx) | 적용·초기화, 쪽 이동, 그룹 펼침, 집계 함수 변경을 연결합니다. 선택 막대·프리셋·공유·내보내기·가상 열도 공통입니다. |
 | [표](src/view/content/TableContent.tsx) · [피벗](src/view/pivot/PivotTable.tsx) · [가상화](src/view/virtual.tsx) | 행 높이 측정 ref, 헤더와 셀의 병합, 정렬·편집·선택 상태를 보존합니다. [아이콘](src/view/icons.tsx)도 이름별로 교체할 수 있습니다. |
 | [상태·상세·편집](src/view/kit.tsx) | `EmptyState`, `LoadingFallback`, `ErrorFallback`, `GroupRow`, `DetailPanelRow`, `AggregateChip`, `EditCell`은 앱에서 `KokoProvider`나 `KokoTable`의 `components`로도 바꿉니다. 그룹 행은 `rowProps`를 실제 행에 전달합니다. |
 
@@ -119,7 +119,7 @@ export const myRenderer = defineRenderer(htmlRenderer, {
 | 선형 | `linear` | 대상 검색, 수량과 비교 조건 |
 
 `custom`에는 기본 입력기가 없습니다. 열의 `filter.render` 또는 등록한 편집기로 값의 모양에 맞는 UI를 제공하세요.
-기본 부품의 `Input`은 HTML 입력 요소에 해당합니다. 날짜 필터 전체를 바꾸려면 `RendererProvider`의 `filterInputs.date`를 사용하세요.
+기본 부품의 `Input`은 HTML 입력 요소에 해당합니다. 날짜 필터 전체를 바꾸려면 `RendererProvider`의 `filterInputs.date`를 사용하세요. 시각이 있는 열은 `filterInputs.datetime`을 따로 바꿉니다.
 
 ## 앱에서 부품 하나만 바꿀 때
 

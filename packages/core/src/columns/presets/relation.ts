@@ -124,7 +124,7 @@ export function relationColumnsOf(column: ColumnMetaSource): RelationInnerColumn
 /**
  * 관계 하위 컬럼 쓰기 — `relationColumnsOf` 의 짝.
  *
- * 프리셋을 소비 앱에서 다시 정의할 때 쓰는 공개 통로다 — 코어 `contracts/aiColumnMeta·describeColumns` 와 렌더러의 조건 편집기가 읽는다.
+ * 프리셋을 소비 앱에서 다시 정의할 때 쓰는 공개 통로다 — 렌더러의 조건 편집기가 읽는다.
  * 이 슬라이스를 쓰는 유일한 공식 방법이라, 임의 meta 키를 쓸 길은 여전히 열지 않는다.
  *
  * @param builder - 설정을 적용할 열 빌더.

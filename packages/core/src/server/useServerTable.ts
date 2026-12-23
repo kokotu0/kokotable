@@ -5,9 +5,11 @@ import type { TableData, TableQueryFn } from "../types/data";
 import type { TableBundle, TableBundleGrouping, TableDefinition } from "../definition/types";
 import type { TableRequest } from "../contract";
 import { PAGE_SIZE_ALL } from "../defaults";
-import { useDefinitionSearch, useDefinitionTable, useGroupBatchSize } from "../definition/useDefinition";
+import { definitionTableOptions, useDefinitionSearch, useDefinitionTable, useGroupBatchSize } from "../definition/useDefinition";
 import { resolveDefinitionMode } from "../definition/types";
 import { useServerTableData } from "./useServerTableData";
+import { useInfiniteRows } from "./useInfiniteRows";
+import { firstPageRequest } from "../pagination/infinite";
 import { useServerGrouping } from "./useServerGrouping";
 import { useRequestCache } from "./requestCache";
 
@@ -67,15 +69,20 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
 
   // 행 · 묶음 펼치기가 함께 쓰는 표 하나의 요청 관리자
   const cache = useRequestCache();
+  // 무한 스크롤 — 묶은 표는 쪽으로 나눈다
+  const infinite = !!definition.features?.infinite && !grouped;
+  const rootRequest = useMemo(() => (infinite ? firstPageRequest(search.request) : search.request), [infinite, search.request]);
   const rootData = useServerTableData<T>({
-    request: search.request,
+    request: rootRequest,
     queryFn,
     cache,
     queryKey,
     keepPreviousData: server.keepPreviousData,
   });
   // `table.refetch()` 는 기억을 비우고 지금 키를 다시 부른다 — 펼친 묶음도 새 응답을 따라 다시 받는다
-  const serverData = useMemo(() => ({ ...rootData, refetch: () => cache.invalidate() }), [rootData, cache]);
+  const firstData = useMemo(() => ({ ...rootData, refetch: () => cache.invalidate() }), [rootData, cache]);
+  const getRowId = useMemo(() => definitionTableOptions(definition).getRowId!, [definition]);
+  const { data: serverData, more } = useInfiniteRows<T>({ enabled: infinite, request: rootRequest, first: firstData, queryFn, queryKey, getRowId });
 
   /**
    * URL·프리셋에서 되살아난 페이지가 **총 건수를 넘으면** 마지막 페이지로 되돌린다.
@@ -89,14 +96,14 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
   const { pageIndex, pageSize } = search.params.pagination;
   const total = serverData.total;
   useEffect(() => {
-    if (serverData.isLoading || total <= 0 || pageSize <= 0) return;
+    if (infinite || serverData.isLoading || total <= 0 || pageSize <= 0) return;
     const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1);
     if (pageIndex <= lastPage) { clampedRef.current = null; return; }
     const key = `${total}:${pageSize}:${pageIndex}`;
     if (clampedRef.current === key) return;
     clampedRef.current = key;
     search.setPageIndex(lastPage);
-  }, [serverData.isLoading, total, pageSize, pageIndex, search]);
+  }, [infinite, serverData.isLoading, total, pageSize, pageIndex, search]);
 
   const group = useServerGrouping<T>({
     request: search.request,
@@ -184,6 +191,7 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
       data,
       tanstack: table,
       grouping,
+      more,
       urlSync,
       history,
       request: search.request,
@@ -191,6 +199,6 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
       setTableColumns,
       fetchAllRows,
     }),
-    [definition, search, data, table, grouping, urlSync, history, tableColumns, setTableColumns, fetchAllRows],
+    [definition, search, data, table, grouping, more, urlSync, history, tableColumns, setTableColumns, fetchAllRows],
   );
 }

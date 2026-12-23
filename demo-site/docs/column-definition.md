@@ -77,7 +77,7 @@ export const columns = defineColumns<Order>([
 | 옵션 | 뜻 | 기본값 |
 |---|---|---|
 | `header` | 헤더, 필터, 내보낸 파일에 쓰는 이름 | 꼭 적습니다 |
-| `size` | 열 너비(px). `minSize`와 `maxSize`로 사용자가 조절할 범위를 정합니다. | 내용에 맞춤 |
+| `size` | 열 너비(px). `minSize`와 `maxSize`로 사용자가 조절할 범위를 정합니다. | 남는 너비를 똑같이 나눔([열 너비](guides/column-layout.md)) |
 | `options` | 고를 수 있는 값의 목록([선택지](#선택지)) | 없음 |
 | `filter` | `false`면 필터 입력칸을 숨깁니다. `"multiSelect"`면 여러 개를 고릅니다. | 종류에 맞는 입력칸 |
 | `sort` | `false`면 정렬을 막습니다. | 정렬할 수 있음 |

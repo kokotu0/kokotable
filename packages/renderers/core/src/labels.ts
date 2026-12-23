@@ -277,6 +277,14 @@ export interface KokoUiLabels {
   totalCount: (formatted: string) => string;
   /** 쪽을 끈 표가 일부만 받았을 때 — 숫자는 로캘 포맷이 끝난 문자열: `partialRows("1,000", "1,234")` → "1,000 / 전체 1,234건" */
   partialRows: (shown: string, total: string) => string;
+  /** 무한 스크롤 — 서버가 전체 건수를 주지 않을 때의 받은 수: `loadedRows("90")` → "90건" */
+  loadedRows: (shown: string) => string;
+  /** 무한 스크롤 — 다음 행을 직접 받는 단추 */
+  loadMoreRows: string;
+  /** 무한 스크롤 — 다음 행을 받지 못했을 때 */
+  loadMoreFailed: string;
+  /** 무한 스크롤 — 끝까지 받았을 때 */
+  allRowsLoaded: string;
   /** 페이지 크기 드롭다운 접근명 */
   rowsPerPage: string;
   /** 페이지 크기 선택지 — `pageSizeOption(30)` → "30행" */
@@ -992,6 +1000,10 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
   optionsLoading: "불러오는 중",
   totalCount: (formatted) => `${formatted}건`,
   partialRows: (shown, total) => `${shown} / 전체 ${total}건`,
+  loadedRows: (shown) => `${shown}건`,
+  loadMoreRows: "더 불러오기",
+  loadMoreFailed: "더 불러오지 못했습니다",
+  allRowsLoaded: "모두 불러왔습니다",
   rowsPerPage: "페이지당 행 수",
   pageSizeOption: (size) => `${size}행`,
   goToPage: "페이지로 이동",

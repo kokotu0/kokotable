@@ -273,7 +273,7 @@ PostgreSQL의 보통 인덱스 `orders(amount)`는 내림차순 정렬에 쓰이
 
 ## 소스에서 찾기
 
-동작을 소스에서 확인할 때 봅니다. 네 모듈은 `servers/{python,node,rust,java}/src` 아래의 폴더와 파일 이름이 거의 같습니다. Java의 파일 이름은 대문자로 시작합니다.
+동작을 소스에서 확인할 때 봅니다. 네 모듈은 `servers/{python,node,rust,java}/src` 아래의 폴더와 파일 이름이 거의 같습니다. Java의 파일 이름은 `number.java`만 빼고 대문자로 시작합니다.
 
 | 하는 일 | 폴더나 파일 |
 |---|---|

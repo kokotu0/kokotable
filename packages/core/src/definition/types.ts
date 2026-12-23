@@ -1,3 +1,4 @@
+import type { TableMore } from "../pagination/infinite";
 import type { UrlSearchStateFallback } from "../state/useUrlSync";
 import type { SanitizeSearchStateOptions } from "../state/sanitizeSearchState";
 import type { SearchMode } from "../defaults";
@@ -191,7 +192,7 @@ export interface TableUrlSyncOptions {
    * 페이지 크기 상한(`maxPageSize`, 기본 1000)·"전체"(`allowAll`)·식 열이 참조할 수 있는 필드(`virtualColumnFields`)를 여기서 연다.
    *
    * ```ts
-   * defineTable({ …, urlSync: { sanitize: { maxPageSize: 5000, allowAll: true } } })
+   * useKokoTable({ …, urlSync: { sanitize: { maxPageSize: 5000, allowAll: true } } })
    * ```
    */
   sanitize?: SanitizeSearchStateOptions;
@@ -226,7 +227,7 @@ export interface TableGroupingOptions {
   initialExpandDepth?: number;
 }
 
-/** 기억할 화면 설정 항목 — `kokotable/table` 의 `TableMemoryField` 와 같은 목록이다 */
+/** 기억할 화면 설정 항목 — 표의 `remember: { include }` 에 적는 이름이다 */
 export type TableRememberField =
   | "columnSizing" | "columnOrder" | "columnVisibility" | "columnPinning" | "pageSize" | "groupedColumnMode"
   /** 그룹 행 집계 명세 — 그룹핑 설정(톱니)에서 바꾼 값 */
@@ -242,7 +243,7 @@ export type TableRememberOption = boolean | { include?: ReadonlyArray<TableRemem
  * 정의에 적는 행의 판정·그리기 콜백도 `row.original` 을 꺼내지 않게 행 자료 `T` 와 이것을 받는다.
  */
 export interface TableRowContext {
-  /** 행 id (`row.id` → 앱 기본 → 자료의 `id` 칸 → 쪽 안 순번) */
+  /** 행 id (표의 `rowId` → 앱 기본 → 자료의 `id` 칸 → `idx` 칸 → 쪽 안 순번) */
   id: string;
   /** 쪽 안의 순번 (0부터) */
   index: number;
@@ -409,6 +410,8 @@ export interface TableFeatures<T extends RowData> {
   filters?: boolean;
   /** 쪽 막대를 그릴지 (`features.page`, 기본 true) */
   page?: boolean;
+  /** 쪽 대신 이어 받기 (표 옵션 `infinite`) */
+  infinite?: boolean;
   /** 묶기 도구(묶기 막대 · 열 메뉴의 묶기)를 그릴지 (`features.group`, 공개 표 옵션 기본 false) — 끄면 처음 묶기만 걸린다 */
   group?: boolean;
   /**
@@ -577,6 +580,8 @@ export interface TableBundle<T extends RowData> {
   tanstack: DataTable<T>;
   /** `definition.grouping.enabled` 일 때만 */
   grouping?: TableBundleGrouping<T>;
+  /** 무한 스크롤일 때만 — 묶은 동안에는 없다 */
+  more?: TableMore;
   /** `definition.urlSync` 일 때만 */
   urlSync?: UrlSync;
   /** `definition.history` 일 때만 */

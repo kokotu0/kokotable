@@ -4,7 +4,6 @@
  * - 모든 확장점(셀 렌더러·집계·export 포맷터·메뉴·헤더·필터 kind)은 `{ id, … }` 항목의 레지스트리다.
  * - `register()` 는 제자리 교체·추가(전역 기본 세트 조립용), `with()` 는 원본을 두고 새 레지스트리를 돌려준다.
  * - core 에 두는 이유: 집계·export 포맷터 레지스트리는 React 를 모르는 core 가 소비한다.
- *   mui 는 같은 것을 re-export 한다(`kokotable/table` 의 `createRegistry` 와 동일 객체).
  */
 export interface Registry<Def extends { id: string }> {
   /** 같은 id 가 있으면 교체, 없으면 뒤에 추가 (mutable — 전역 기본 세트 조립용) */

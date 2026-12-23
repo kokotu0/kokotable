@@ -68,6 +68,14 @@ export function toWireRequest(request: TableRequest, options: WireRequestOptions
   };
 }
 
+/** 서버가 전체 건수를 주지 않아 받은 수로 채운 `meta` — 무한 스크롤은 이때 받은 쪽이 가득 찼는지로 끝을 안다 */
+const unknownTotals = new WeakSet<object>();
+
+/** 응답이 전체 건수를 말하지 않았는가 — `total_count` 가 없거나, 받은 수로 채운 값이다 */
+export function hasUnknownTotal(meta: { total_count?: number | null } | null | undefined): boolean {
+  return meta?.total_count == null || unknownTotals.has(meta);
+}
+
 /**
  * `getRows` 결과의 짧은 꼴을 계약 응답 꼴로 — 아래층(행 · 묶음 펼치기 · 내보내기)은 계약 꼴만 읽는다.
  * - `{ rows, total? }` → `{ data, meta: { total_count } }` (`total` 이 없으면 받은 수)
@@ -75,7 +83,11 @@ export function toWireRequest(request: TableRequest, options: WireRequestOptions
  * - 그 밖(`data` 배열)은 계약 응답 그대로
  */
 export function toTableResponse<T>(result: GetRowsResult<T>): TableResponse<T> {
-  if ("rows" in result) return { data: result.rows, meta: { total_count: result.total ?? result.rows.length } };
+  if ("rows" in result) {
+    const meta = { total_count: result.total ?? result.rows.length };
+    if (result.total == null) unknownTotals.add(meta);
+    return { data: result.rows, meta };
+  }
   if ("groups" in result && Array.isArray(result.groups)) {
     const { groups, total } = result as { groups: GroupRow[]; total?: number };
     return {

@@ -3,6 +3,7 @@
  *
  * 필수는 자료 자리(`rows` · `getRows` 중 하나)와 `columns` 둘이다. 안쪽 엔진은 이 옵션을 `TableDefinition` 으로 바꿔(`normalize.ts`) 읽는다.
  */
+import type { TableMore } from "../pagination/infinite";
 import type { ReactNode } from "react";
 import type { RowData, TableOptions } from "@tanstack/react-table";
 import type { TableRequest, TableResponse } from "../contract";
@@ -179,6 +180,11 @@ export interface TableSettings<T extends RowData> {
   initial?: TableInitial<T>;
   /** 표 기능 — 앱 기본값보다 우선. 내장값은 group만 false */
   features?: Partial<Record<TableFeature, boolean>>;
+  /**
+   * 무한 스크롤 — 표 끝까지 내리면 다음 행(`initial.pageSize` 만큼)을 이어 받는다. 쪽 번호 대신 받은 건수를 보인다.
+   * 묶은 동안에는 맨 위 그룹을 쪽으로 나눈다. 상태는 `table.more`.
+   */
+  infinite?: boolean;
   /** 개별 열에서 group을 생략했을 때의 묶기 허용 여부. 내장값은 false */
   columnDefaults?: { group?: boolean };
   /** 행 id. 기본: 앱 기본값 → 자료의 `id` → `idx` → 순번 */
@@ -250,7 +256,7 @@ export interface TableGroup<T> {
   readonly items: ReadonlyArray<FlatItem<T>>;
   /** 펼침 상태 */
   readonly expand: ExpandState | undefined;
-  /** 서버 묶기 '더 보기' */
+  /** 묶음 안의 '더 보기' — 다음 행이나 하위 묶음을 이어 보인다. 두 모드 모두 있다 */
   loadMore?: (path: GroupPath) => void;
   /** 서버 묶기 — 받지 못한 묶음 다시 부르기 */
   retry?: (path: GroupPath) => void;
@@ -258,9 +264,9 @@ export interface TableGroup<T> {
 
 /** `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 */
 export interface KokoTableInstance<T extends RowData> {
-  /** 지금 쪽의 행 */
+  /** 지금 쪽의 행 — 무한 스크롤(`infinite`)이면 지금까지 받은 행 전부 */
   readonly rows: T[];
-  /** 조건에 맞는 전체 건수 */
+  /** 조건에 맞는 전체 건수 — 묶은 표면 맨 위 그룹의 수 */
   readonly total: number;
   /** `"loading"` 첫 로드 · `"refreshing"` 행을 둔 채 재조회 · `"error"` (행이 있으면 그대로 둔다) · `"ready"` */
   readonly status: TableStatus;
@@ -277,6 +283,8 @@ export interface KokoTableInstance<T extends RowData> {
   readonly sort: { readonly by: readonly string[]; set(by: SortKey<T> | ReadonlyArray<SortKey<T>>): void };
   readonly page: { readonly index: number; readonly size: number; set(page: { index?: number; size?: number }): void };
   readonly pageCount: number;
+  /** 무한 스크롤(`infinite`)의 상태와 `load()` — 켜지 않았거나 묶은 동안에는 없다 */
+  readonly more?: TableMore;
   readonly group: TableGroup<T>;
   /** 선택 — `ids` 가 기준, `rows` 는 불러온(지금 쪽) 행만 */
   readonly selection: { readonly ids: readonly string[]; readonly rows: T[]; set(ids: readonly string[]): void; clear(): void };

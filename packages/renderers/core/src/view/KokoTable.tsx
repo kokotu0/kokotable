@@ -256,7 +256,7 @@ function ScreenContent<T extends RowData>({
   // 쪽을 끈 표는 막대가 없다 — 서버 상한에 걸려 일부만 받았으면 'N / 전체' 줄만 둔다
   const partial = screen.partialRows;
   const paginationNode = screen.pagination.visible
-    ? <Pagination source={screen.pagination.source} density={screen.density} unit={screen.pagination.unit} {...paginationProps} />
+    ? <Pagination source={screen.pagination.source} density={screen.density} unit={screen.pagination.unit} more={screen.pagination.more} {...paginationProps} />
     : partial
       ? <p role="status" className="px-2 py-1 text-sm opacity-70" data-koko-partial-rows="">{partial.text}</p>
       : undefined;
@@ -361,6 +361,8 @@ export interface KokoTableJsonSettings {
   initial?: TableInitial<Row>;
   select?: boolean | { multi?: boolean; selectAll?: boolean; onRowClick?: boolean };
   features?: Partial<Record<TableFeature, boolean>>;
+  /** 무한 스크롤 — 끝까지 내리면 다음 행을 이어 받는다 */
+  infinite?: boolean;
   /** 개별 열에서 group을 생략했을 때의 묶기 허용 여부 */
   columnDefaults?: { group?: boolean };
 }

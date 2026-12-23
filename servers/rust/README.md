@@ -14,7 +14,7 @@ kokotable의 서버 모드가 보내는 `TableRequest`를 SQL로 바꿔 실행�
 
 ```toml
 [dependencies]
-koko-table-server-rs = { path = "koko-table/servers/rust", features = ["axum"] }
+koko-table-server-rs = { path = "kokotable/servers/rust", features = ["axum"] }
 axum = "0.8"
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
@@ -117,7 +117,7 @@ axum::serve(listener, app).await?;
 
 - `POST /api/tables/{table}/query` — 본문 `TableRequest`, 응답 `TableResponse`
 - `POST /api/tables/{table}/pivot` — 본문 `{"request": SourceRequest | null, "spec": PivotSpec}`, 응답 `PivotLongResult`
-- 오류는 `{"detail": "..."}`와 그 상태. 정렬 형식, 페이지 번호와 크기, 피벗 설정의 오류는 400, 그 밖의 본문 형식 오류는 422, 없는 표는 404입니다.
+- 오류는 `{"detail": "..."}`와 그 상태. 정렬 형식, 페이지 번호와 크기, 피벗 설정, 지원하지 않는 필터 연산자와 열의 오류는 400, 그 밖의 본문 형식 오류는 422, 없는 표는 404입니다.
 
 로그인 확인은 라우터 앞의 미들웨어나, 직접 만든 처리 함수에서 `run_table_request`를 호출하기 전에 하세요. 사용자마다 볼 수 있는 행을 제한하는 옵션은 없습니다([사용자별 행 범위](../../demo-site/docs/guides/backend-rust.md#사용자별-행-범위)).
 
@@ -136,7 +136,7 @@ axum::serve(listener, app).await?;
 }
 ```
 
-응답:
+응답(3건 가운데 첫 행만 옮겼습니다):
 
 ```json
 {
@@ -151,7 +151,7 @@ axum::serve(listener, app).await?;
       "vc_double": 24000
     }
   ],
-  "meta": { "total_count": 1, "failed_count": 0, "success_count": 0 },
+  "meta": { "total_count": 3, "failed_count": 0, "success_count": 0 },
   "groups": null
 }
 ```

@@ -9,7 +9,7 @@ UI 라이브러리 없이 Tailwind CSS만 쓰는 앱에 맞는 화면 키트입�
 React 19.2 이상과 Tailwind CSS 4를 쓰는 앱에서 다음 명령을 실행합니다.
 
 ```bash
-npm i kokotable@1.0.0 @tanstack/react-table@8 tailwindcss@4
+npm i kokotable@1.1.0 @tanstack/react-table@8 tailwindcss@4
 ```
 
 <a id="css-불러오기"></a>

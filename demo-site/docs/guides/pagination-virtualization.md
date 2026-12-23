@@ -1,6 +1,6 @@
 # 페이지 · 가상화
 
-페이지는 행을 나눠 보여 주는 단위이고, 가상화는 한 페이지에 행이 많을 때 화면에 보이는 행만 그리는 기능입니다. 기본은 한 페이지에 30행입니다. 한 페이지에 수백 행 이상을 놓을 때는 가상화를 함께 쓰세요.
+페이지는 행을 나눠 보여 주는 단위이고, 가상화는 한 페이지에 행이 많을 때 화면에 보이는 행만 그리는 기능입니다. 페이지 번호 대신 [끝까지 내리면 이어 받게](#무한-스크롤--infinite) 할 수도 있습니다. 기본은 한 페이지에 30행입니다. 한 페이지에 수백 행 이상을 놓을 때는 가상화를 함께 쓰세요.
 
 <a id="1-페이지-상태"></a>
 <a id="쪽-크기--initialpagesize"></a>
@@ -96,6 +96,54 @@ useKokoTable({ getRows: fetchOrders, columns, features: { page: false } });
 | `pageTooltip` | 페이지 번호에 마우스를 올리면 행 범위(`31–60`) 표시 | `false` |
 
 모든 표에 적용하려면 `KokoProvider`의 `defaults`에 `pageSizeOptions`, `paginationTotal`, `paginationJumpTo`, `paginationPageTooltip`을 적습니다.
+
+## 무한 스크롤 — `infinite`
+
+`infinite: true`를 켜면 표를 끝까지 내릴 때 다음 행을 이어 받습니다. 페이지 번호가 있던 자리에는 `90 / 전체 1,332건`처럼 받은 건수가 나옵니다.
+
+```tsx
+const table = useKokoTable({ getRows: fetchOrders, columns, infinite: true, initial: { pageSize: 50 } });
+return <KokoTable table={table} contentProps={{ maxHeight: 600 }} />;
+```
+
+한 번에 받는 행 수는 `initial.pageSize`입니다. `maxHeight`를 정하면 표 안에서, 정하지 않으면 페이지를 스크롤할 때 이어 받습니다.
+
+<!-- example: pagination-virtualization/infinite-scroll -->
+
+**해 볼 것**: 표를 끝까지 내리고 **요청** 탭의 **요청 JSON**을 보세요. `pageIndex`만 0, 1, 2로 늘어나고 나머지는 그대로입니다. 페이지를 나누던 서버를 고치지 않고 그대로 씁니다. 클라이언트로 바꾸면 요청 없이 이미 받은 행을 이어서 보여 줍니다.
+
+필터, 검색어, 정렬을 바꾸면 처음부터 다시 받습니다. `maxHeight`를 정한 표는 스크롤도 맨 위로 갑니다. 주소에 저장된 페이지 번호와 `initial.page`는 쓰지 않습니다.
+
+### 이어 받는 상태 읽기 — `table.more`
+
+| 코드 | 뜻 |
+|---|---|
+| `table.rows` | 지금까지 받은 행 전부 |
+| `table.more.loaded` | 받은 행 수 |
+| `table.more.hasMore` | 더 받을 행이 있는지 |
+| `table.more.loading` | 받는 중인지 |
+| `table.more.error` | 다음 행을 받지 못한 오류. 이미 받은 행은 그대로 있습니다. |
+| `table.more.load()` | 다음 행을 받습니다. 실패한 뒤에는 다시 시도합니다. |
+
+무한 스크롤을 켜지 않았거나 그룹으로 묶은 동안에는 `table.more`가 없습니다.
+
+받기에 실패하면 표 아래에 **다시 시도** 버튼이 나오고, 누를 때까지 저절로 다시 부르지 않습니다. 아래 줄을 없애려면 `features: { page: false }`를 함께 쓰세요. 스크롤로 이어 받는 동작은 그대로입니다.
+
+### 받는 사이 데이터가 바뀌면
+
+- **행이 추가되면** 같은 행이 다음 요청에 또 올 수 있습니다. 표가 행 ID로 겹친 행을 뺍니다. 데이터에 `id`가 없으면 [`rowId`](rows.md)를 정하세요.
+- **행이 지워져 전체 건수가 줄면** 건너뛴 행이 생길 수 있어, 지금까지 받은 곳을 처음부터 다시 받습니다. 서버가 `total`을 주지 않으면 줄어든 것을 알 수 없어 다시 받지 않습니다.
+- **추가와 삭제가 같은 수로 일어나면** 전체 건수가 그대로라 알아채지 못합니다. 빠짐없이 봐야 하는 화면에는 페이지 번호를 쓰거나 `table.refetch()`를 부르세요.
+
+`table.refetch()`는 지금까지 받은 곳을 모두 다시 받습니다. 많이 내린 표에서는 요청이 그만큼 여러 번 나갑니다.
+
+서버가 `total`을 주지 않으면 `pageSize`보다 적은 행이 올 때까지 받습니다. 이때는 전체 건수를 알 수 없어 `90건`처럼 받은 수만 보여 줍니다.
+
+### 함께 쓸 때
+
+- **그룹**: 묶은 동안에는 페이지로 나누고, 풀면 다시 이어 받습니다.
+- **행 선택**: 머리의 전체 선택은 지금까지 받은 행만 고릅니다. 내보내기의 **전체**는 받지 않은 행까지 내보냅니다.
+- **행이 수천 개까지 늘어나는 표**: `KokoTable` 대신 아래의 [`VirtualKokoTable`](#가상화--virtualkokotable)을 쓰면 보이는 행만 그립니다. 표 옵션은 같습니다.
 
 <a id="6-가상화--kokotablemuivirtual"></a>
 <a id="6-가상화--kokotabletablevirtual"></a>

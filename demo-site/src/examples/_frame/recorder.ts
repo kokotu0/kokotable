@@ -35,6 +35,8 @@ export interface LiveState {
   url?: { paramKey: string; shareUrl: string };
   /** 표의 조회 실패(깨우는 재시도를 다 하고 난 뒤) — 틀이 '깨우는 중' · 실패 알림을 고른다 */
   error?: Error;
+  /** 무한 스크롤로 이어 받는 표인가 — 마지막 요청은 표의 조건에서 `pageIndex` 만 다르다 */
+  infinite?: boolean;
   /** 표의 요청이 나가 있는가 */
   fetching?: boolean;
   /** 표를 다시 조회한다 */
@@ -54,10 +56,11 @@ const sorted = (_: string, v: unknown) => (v && typeof v === "object" && !Array.
 const sameKey = (a: unknown, b: unknown) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 
 /** 캐시 적중은 새 요청이 아니다. 마지막으로 받은 표와 지금 표가 다르면 현재 쿼리의 응답을 본다. */
-export function cachedResult(records: RequestRecord[], live: Pick<LiveState, "request" | "response"> | null) {
+export function cachedResult(records: RequestRecord[], live: Pick<LiveState, "request" | "response" | "infinite"> | null) {
   if (!live?.response) return;
   const last = records.find((r) => !r.request.groupExpansion?.path.length);
-  if (last?.state === "ok" && sameKey(last.request, live.request)) return;
+  const asked = live.infinite && last ? { ...live.request, pagination: last.request.pagination } : live.request;
+  if (last?.state === "ok" && sameKey(last.request, asked)) return;
   return { seq: null, state: "ok" as const, request: live.request, response: live.response, sql: sqlOf(live.response) };
 }
 

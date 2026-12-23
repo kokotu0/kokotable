@@ -74,7 +74,7 @@ export interface ApplyPresetHandlers {
   setPivot?: (spec: PivotSpec) => void;
 }
 
-/** 검색 부분만 — `usePreset` 없이 `useTableSearch({ initial })` 에 넘길 때 */
+/** 검색 부분만 — `usePresets` 없이 `useTableSearch({ initial })` 에 넘길 때 */
 export type PresetSearchPart = Pick<
   PresetState,
   "columnFilters" | "filterStages" | "columnFilterFns" | "globalFilter" | "sorting" | "grouping" | "groupingTransforms" | "groupingCascade" | "pagination"

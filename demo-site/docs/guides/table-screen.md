@@ -47,7 +47,7 @@
 | `groupedColumnMode` | 묶은 열을 본문에서 숨기거나(`"remove"`, 기본값) 맨 앞으로 옮기거나(`"reorder"`) 그대로 둡니다(`false`). |
 | `showEmptyGroupingBar` | 묶기 전에도 그룹 표시줄을 보여 줍니다. 기본값은 `false`입니다. |
 | `contentProps` | 본문의 세부 설정입니다. 아래 표에 있습니다. |
-| `paginationProps` | 페이지 이동의 세부 설정입니다. `pageSizeOptions`는 페이지 크기 목록, `showTotal`은 전체 건수, `showEdges`는 처음과 끝으로 가는 버튼입니다. `showTotal`과 `showEdges`는 기본으로 켜져 있습니다. 페이지 크기를 바꾸지 못하게 하려면 `pageSizeOptions`에 값을 하나만 넣으세요. |
+| `paginationProps` | 페이지 이동의 세부 설정입니다. `pageSizeOptions`는 페이지 크기 목록, `showTotal`은 전체 건수, `showEdges`는 처음과 끝으로 가는 버튼입니다. `showTotal`과 `showEdges`는 기본으로 켜져 있습니다. 페이지 크기를 바꾸지 못하게 하려면 `pageSizeOptions`에 처음 페이지 크기와 같은 값 하나만 넣으세요. 처음 크기와 지금 크기는 목록에 항상 들어갑니다. |
 | `selectionBarProps` | 행을 선택하면 나오는 막대의 설정입니다. `actionsAlign: "end"`는 작업 버튼을 오른쪽에 놓고, `keepMounted`는 선택한 행이 없어도 막대를 남깁니다. |
 
 **모양과 문구**
@@ -169,7 +169,7 @@ export function Orders({ table }: { table: KokoTableInstance<object> }) {
 | 배치 틀 | `TopFilterLayout`(필터를 위에), `SideFilterLayout`(필터를 옆에) |
 
 - 안에 있는 컴포넌트는 같은 표를 씁니다. 속성을 직접 적으면 그 값이 우선합니다.
-- `TableRoot` 밖에서 쓸 때는 `table={table}`을 넘기세요.
+- `TableRoot` 밖에서 쓸 때는 `table={table}`을 넘기세요. `GroupingBar`, `GroupingSettingsButton`, `FormulaColumnSection`은 다른 속성도 필요하므로 `TableRoot` 안에 놓으세요.
 - 직접 만든 컴포넌트는 `useTableRoot()`로 표 객체를 읽습니다. `KokoTable`이나 `TableRoot` 안에서만 쓸 수 있고, 밖에서 호출하면 오류가 납니다.
 
 <a id="직렬화-꼴--options"></a>

@@ -83,7 +83,7 @@ shadcn/ui는 설치 방법이 둘입니다. npm으로 설치하면 버전을 올
 </TableRoot>
 ```
 
-둘 다 `table` 대신 JSON 설정(`options`)을 받을 수도 있습니다. 자세한 사용법은 [KokoTable props](table-screen.md)에 있습니다.
+둘 다 `table` 대신 `options`를 받을 수도 있습니다. `KokoTable`은 JSON 설정을, `TableRoot`는 `useKokoTable`에 넘기는 설정을 받습니다. 자세한 사용법은 [KokoTable props](table-screen.md)에 있습니다.
 
 <a id="카드와-그림-타일-선택하기"></a>
 <a id="기본-html-표-쓰기"></a>

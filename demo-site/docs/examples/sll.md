@@ -68,7 +68,7 @@ const table = useKokoTable({ rows, columns, initial: { sort: "startsAt" } });
 여러 사람이 보는 화면이라면 브라우저마다 외부 API를 호출하지 말고 한 곳에서 받아 나눠 주세요. `fetchSllMatches`는 `fetch`만 쓰므로 Node 18 이상과 n8n에서도 동작합니다.
 
 - **앱 서버**: 예약 작업에서 `fetchSllMatches`를 호출하고 경기 `id`를 키로 데이터베이스에 덮어씁니다. 표는 [서버 모드](../guides/server-mode.md)로 그 데이터베이스를 조회합니다.
-- **n8n**: 일정 트리거(5분) → HTTP 요청(`sllQueryUrl("Winter 2026")`의 주소) → 코드 노드에서 `cargoquery`의 항목마다 `toSllMatch` → 앱이나 데이터베이스로 보내기 순서로 잇습니다.
+- **n8n**: 일정 트리거(5분) → HTTP 요청(`sllQueryUrl("Winter 2026")`의 주소) → 코드 노드에서 `cargoquery`의 항목마다 `toSllMatch(item.title)` → 앱이나 데이터베이스로 보내기 순서로 잇습니다.
 
 외부 API를 호출할 때는 앱 이름을 `User-Agent`에 적고, 몇 분에 한 번보다 자주 요청하지 마세요.
 

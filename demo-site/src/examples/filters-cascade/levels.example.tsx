@@ -4,7 +4,7 @@ import { KokoTable, useKokoTable } from "kokotable/table";
 import type { ExampleProps, ExampleMeta, ExampleControl, OrderRow } from "../_shared/contract";
 
 export const meta: ExampleMeta = {
-  title: "분류와 상품을 필터 하나로 — levels",
+  title: "열 하나로 여러 단계 정렬하기 — levels",
   try: "등급의 헤더를 눌러 정렬하세요. 같은 등급 안에서는 지역 순서로 놓입니다.",
   modes: ["server", "client"],
   resource: "orders",

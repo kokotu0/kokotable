@@ -6,6 +6,7 @@ import {
   type TableBundle, type TableColumnsTransform, type TableDefinition, type TableFeatures, type TableRowAction,
   type TableRowDefinition, type TableRowSelect,
 } from "../../../../core/src/definition/types";
+import type { TableMore } from "../../../../core/src/pagination/infinite";
 import type { TableColumnDefs } from "../../../../core/src/types/column";
 import type { ExpandState, FlatItem, GroupPath, GroupTreeNode } from "../../../../core/src/grouping/grouping";
 import type { ContentSource, PaginationSource, SortSource } from "../../../../core/src/types/sources";
@@ -48,7 +49,6 @@ const partialRowsWarned = new Set<string>();
 
 /**
  * 정의의 `row` 가 정하는 표시 전용 열(번호 · 선택 · 펼침 · 작업)의 옵션 — 렌더러의 `withDisplayColumns` 가 받는 꼴.
- * MUI 의 `WithDisplayColumnsOptions` 와 같은 모양이다.
  */
 export interface DisplayColumnOptions<T extends RowData> {
   /** 행 번호 열. */
@@ -147,8 +147,8 @@ export function displayColumnOptionsFrom<T extends RowData>(
   return options;
 }
 
-/** 행 끝 글자 단추 둘('수정' · '삭제', 편집 중 '저장' · '취소')이 들어가는 폭 */
-const EDIT_BUTTONS_SIZE = 140;
+/** 행 끝 글자 단추 둘('수정' · '삭제', 편집 중 '저장' · '취소')이 들어가는 폭 — MUI 단추는 글자가 짧아도 64px이라 단추 둘 · 사이 4 · 칸 여백 32를 더한 값보다 넓게 둔다 */
+const EDIT_BUTTONS_SIZE = 168;
 
 // ── 화면 ──
 
@@ -198,6 +198,8 @@ export interface TableScreenContentWiring<T extends RowData> {
   columnResizeSpill?: ColumnResizeSpill;
   /** 열 폭 바꾸는 방식. */
   columnResizeMode?: "onChange" | "onEnd" | "guide";
+  /** 무한 스크롤 — 본문 끝이 보이면 `load()` 를 부른다. */
+  more?: TableMore;
   /** 편집 설정 — 표 옵션 `edit`, 없으면 편집 열이 있을 때 칸 편집. 편집이 없는 표면 없다. */
   editing?: EditingOptions<T>;
 }
@@ -310,7 +312,7 @@ export interface UseTableScreenReturn<T extends RowData> {
   /** 본문 연결. */
   content: TableScreenContentWiring<T>;
   /** 페이지네이션 — 소스와 세는 단위(묶였으면 그룹). `visible` 은 표 옵션 `features.page` 가 끄면 false. */
-  pagination: { source: PaginationSource; unit: "rows" | "groups"; visible: boolean };
+  pagination: { source: PaginationSource; unit: "rows" | "groups"; visible: boolean; /** 무한 스크롤 — 있으면 쪽 번호 대신 받은 건수를 그린다 */ more?: TableMore };
   /**
    * 쪽을 끈 표(`features.page: false`)가 서버 상한에 걸려 일부만 받았을 때의 건수 — 받은 행 · 전체.
    * 모두 받았거나 쪽을 켠 표면 없다.
@@ -481,13 +483,14 @@ export function useTableScreen<T extends RowData>(options: UseTableScreenOptions
     enableColumnDrag: features.columnDrag,
     columnResizeSpill: features.columnResizeSpill,
     columnResizeMode: features.columnResizeMode,
+    more: bundle.more,
     editing: editingOf(definition),
   };
 
   // 쪽을 끈 표는 조건에 맞는 행 전부를 받는다 — 서버 상한에 걸려 덜 받았으면 'N / 전체' 줄을 보이고 개발 경고를 한 번 낸다
   const shown = data.rows.length;
   const partialUi = useTableLabels().ui;
-  const partialRows = !pageOn && !groupingActive && shown < data.total
+  const partialRows = !pageOn && !bundle.more && !groupingActive && shown < data.total
     ? { shown, total: data.total, text: partialUi.partialRows(formatLocaleNumber(shown, undefined, appDefaults.locale), formatLocaleNumber(data.total, undefined, appDefaults.locale)) }
     : undefined;
   const partial = !!partialRows;
@@ -542,7 +545,8 @@ export function useTableScreen<T extends RowData>(options: UseTableScreenOptions
     },
     groupingActive,
     content,
-    pagination: { source: paginationSource(search, data), unit: groupingActive ? "groups" : "rows", visible: pageOn },
+    pagination: { source: paginationSource(search, data), unit: groupingActive ? "groups" : "rows", // 무한 스크롤 표를 묶으면 쪽 막대가 있어야 뒤 그룹에 닿는다
+      visible: pageOn || (!!features.infinite && !bundle.more), more: bundle.more },
     ...(partialRows ? { partialRows } : {}),
     activeCount: countActiveConditions(search.params, search.operators),
     classNames: { root: slotClass("root"), toolbar: slotClass("toolbar") },

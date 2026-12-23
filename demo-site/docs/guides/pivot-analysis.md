@@ -54,7 +54,7 @@ values: [
 
 ### 값의 서식
 
-`format`으로 단위와 소수 자릿수를 정합니다. `{ unit: "원", decimals: 0 }`은 12,000원, `{ percent: true, decimals: 1 }`은 0.125를 12.5%로 보여 줍니다. 생략하면 열에 지정한 숫자 서식을 따릅니다.
+`format`으로 단위와 소수 자릿수를 정합니다. `{ unit: "원", decimals: 0 }`은 12,000원, `{ percent: true, decimals: 1 }`은 0.125를 12.5%로 보여 줍니다. 생략하면 열에 지정한 숫자 서식을 따릅니다. 비율, 건수, 순위는 열의 서식을 따르지 않습니다.
 
 ## 정렬 — `rowSort` · `prioritySort`
 
@@ -114,7 +114,7 @@ valueFilters: [
 ]
 ```
 
-`column`에는 화면에 보이는 이름이 아니라 원래 값을 적습니다. 숫자 `1`과 문자열 `"1"`은 다른 값입니다. 결과의 열 이름(`pivot.result.leafKeys` 중 하나)으로 이 값을 구할 때는 `pivotColumnRef(result, spec, leafKey)`를 호출하세요.
+`column`에는 화면에 보이는 이름이 아니라 원래 값을 적습니다. 숫자 `1`과 문자열 `"1"`은 다른 값입니다. 결과의 열 이름(`pivot.result.leafKeys` 중 하나, 여러 단계면 `"2026|202611"`)으로 이 값을 구할 때는 `pivotColumnRef(result, spec, leafKey)`를 호출하세요.
 
 ### 상위 비율을 계산하는 순서
 

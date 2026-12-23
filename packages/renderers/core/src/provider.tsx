@@ -45,7 +45,7 @@ export interface KokoHeadlessConfig {
   registries: KokoTableRegistries;
   /** 열 메뉴의 "필터 열기" 동작 — 있을 때만 그 항목이 보인다. */
   onOpenFilter?: OpenFilterHandler;
-  /** 열 · 행 메뉴 레지스트리 — 기본은 아이콘 없는 내장 세트, MUI Provider 는 아이콘을 붙인 세트를 내린다. */
+  /** 열 · 행 메뉴 레지스트리 — 기본은 아이콘 없는 내장 세트, `KokoProvider` 는 아이콘을 붙인 세트를 내린다. */
   menus: KokoHeadlessMenus;
   /** 헤더 정의 — 안쪽 Provider 것이 앞에 온다(`when` 이 참인 첫 정의가 이긴다). */
   headers: Array<HeaderDef<any>>;

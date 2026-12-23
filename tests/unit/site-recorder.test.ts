@@ -18,3 +18,11 @@ it("입금 조건으로 돌아오면 마지막 미입금 요청 대신 캐시된
   expect(cachedResult([aborted, first], { request, response })?.request).toEqual(request);
   expect(cachedResult([previous], { request: previous.request, response: previous.response })).toBeUndefined();
 });
+
+it("무한 스크롤로 이어 받은 요청은 캐시가 아니다", () => {
+  const request = { pagination: { pageIndex: 0, pageSize: 30 } };
+  const response = { data: [], meta: { total_count: 90 } };
+  const next: RequestRecord = { seq: 2, state: "ok", startedAt: 1, request: { pagination: { pageIndex: 1, pageSize: 30 } }, response };
+  expect(cachedResult([next], { request, response, infinite: true })).toBeUndefined();
+  expect(cachedResult([next], { request, response })?.request).toEqual(request);
+});

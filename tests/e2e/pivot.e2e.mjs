@@ -134,7 +134,7 @@ async function guide(page, backend, requests) {
   await input.focus();
   await page.keyboard.insertText("wrong");
   await expect(input).toHaveValue("wrong");
-  await input.press("Control+z");
+  await input.press("ControlOrMeta+z");
   await expect(input).toHaveValue("");
   await input.fill("없는주문".repeat(50));
   await input.blur();

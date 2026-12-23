@@ -13,7 +13,7 @@
 
 | 조건 | 위반 시 |
 |---|---|
-| `KokoTableSlotProps` 의 키는 `KOKO_TABLE_SLOTS` 의 스물둘로 닫혀 있다 (표·Provider·`FilterArea` 등 모두) | 없는 자리 이름은 TS2353 |
+| `KokoTableSlotProps` 의 키는 `KOKO_TABLE_SLOTS` 의 스물여섯으로 닫혀 있다 (표·Provider·`FilterArea` 등 모두) | 없는 자리 이름은 TS2353 |
 | 함수 꼴 값은 행·열이 있는 자리만 받고, 그 자리의 ctx(`row`·`column`·`header`·`node` …)가 행 타입 `T` 로 좁혀진다 | 다른 자리의 ctx 를 읽으면 TS2339, 객체만 받는 자리에 함수를 주면 TS2559 · TS2560, 함수가 그 자리에 없는 값을 돌려주면 TS2322 |
 | 피벗 자리(`KokoPivotSlotProps`)는 `headerCell`·`row`·`cell`·`totalRow` 넷이고 객체만 받는다 | 없는 자리는 TS2353, 함수는 TS2559 |
 | `PivotTable`·`VirtualPivotTable` 의 `slotProps` 가 피벗 자리 타입이고, Provider `slotProps` 는 피벗만의 자리(`totalRow`)를 받지 않는다 | Provider 에 `totalRow` 는 TS2353 |

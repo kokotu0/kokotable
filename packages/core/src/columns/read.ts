@@ -204,7 +204,7 @@ export function isGroupableColumn(column: { enableGrouping?: boolean } | undefin
 export interface ColumnCustom {}
 
 /**
- * 소비 앱 확장 슬롯(`meta.custom`) 읽기 — `setCustom(ext)` 가 남긴 것. 라이브러리는 읽지 않는다.
+ * 소비 앱 확장 슬롯(`meta.custom`) 읽기 — 열의 `custom` 에 적은 것. 라이브러리는 읽지 않는다.
  * 타입은 앱이 선언한 `ColumnCustom` 이다. 제네릭으로 반환 타입을 지정할 수도 있다.
  */
 export function customOf<Ext = ColumnCustom>(column: ColumnMetaSource): Ext | undefined {

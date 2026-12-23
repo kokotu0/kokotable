@@ -22,7 +22,7 @@ export interface KokoTableAppDefaults {
   pageSize?: number;
   /** `apply: "instant"` 에서 입력을 모으는 시간(ms). 내장 300 */
   debounceMs?: number;
-  /** 서버 묶기 '더 보기' 한 번에 받는 묶음 수. 내장 100 */
+  /** 서버 묶기 '더 보기' 한 번에 받는 묶음 수. 없으면 지금 쪽 크기 */
   groupBatchSize?: number;
   /** 행 id — 표의 `rowId` 가 위에 덮인다 */
   rowId?: (row: any, index: number) => string; // eslint-disable-line @typescript-eslint/no-explicit-any

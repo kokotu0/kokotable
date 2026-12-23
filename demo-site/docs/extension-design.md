@@ -231,7 +231,7 @@ type MenuPatch<Ctx> = {
 | `expand` · `collapse` | 20 · 21 |
 | `expandToDepth` | 30 |
 
-여러 열을 묶은 상위 헤더에서는 위 항목 대신 `columnGroup.hide`, `columnGroup.pinLeft`, `columnGroup.pinRight`, `columnGroup.unpin`만 나옵니다. 지금 할 수 없는 기본 항목은 메뉴에서 빠집니다. `resize.reset`만 흐리게 남습니다.
+여러 열을 묶은 상위 헤더에서는 위 항목 대신 `columnGroup.hide`, `columnGroup.pinLeft`, `columnGroup.pinRight`, `columnGroup.unpin`과 이동 항목(`move.left`, `move.right`)만 나옵니다. 지금 할 수 없는 기본 항목은 메뉴에서 빠집니다. `resize.reset`만 흐리게 남습니다.
 
 <a id="행과-열-메뉴-구별하기"></a>
 
@@ -326,17 +326,17 @@ interface ExportFormatterDef {
 | `labels`, `defaults` | 이름마다 합치고, 겹치면 안쪽 값을 씁니다. |
 | `menus` | 바깥 메뉴를 안쪽 설정으로 다시 고칩니다. |
 | `headers` | 안쪽 정의를 먼저 찾습니다. |
-| `cellRenderers`, `aggregations`, `exportFormatters` | 배열은 바깥 목록에 더합니다. `Registry`를 넘기면 목록 전체를 바꿉니다. |
+| `cellRenderers`, `aggregations`, `exportFormatters` | 배열과 `Registry` 모두 바깥 목록에 더합니다. ID가 같으면 안쪽 항목을 씁니다. 바깥이나 기본 목록의 항목을 뺄 수는 없습니다. |
 | `styles`, `classNames`, `slotProps` | [테마의 합치는 규칙](theming.md#합치는-규칙)을 따릅니다. |
 
 ### `Registry` 직접 쓰기
 
-`Registry`는 `id`로 찾는 항목의 목록입니다. 기본 항목을 빼려면 기본 목록에서 새 목록을 만들어 넘깁니다. 기본 목록 `aggregations`와 `exportFormatters`는 `kokotable/engine`에 있습니다.
+`Registry`는 `id`로 찾는 항목의 목록입니다. 기본 항목을 앱 전체에서 빼려면 앱을 시작할 때 기본 목록에서 지웁니다. `KokoProvider`에 넘긴 목록은 기본 목록에 더해지므로 항목을 빼지 못합니다. 기본 목록 `aggregations`와 `exportFormatters`는 `kokotable/engine`에 있습니다.
 
 ```tsx no-check
 import { aggregations } from "kokotable/engine";
 
-<KokoProvider aggregations={aggregations.with({ remove: ["median"] })}>{children}</KokoProvider>
+aggregations.unregister("median");
 ```
 
 | 함수 | 하는 일 |

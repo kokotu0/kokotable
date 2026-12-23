@@ -201,12 +201,14 @@ export function useCollapsibleFilter(options: UseCollapsibleFilterOptions): UseC
     onChangeRef.current?.(next);
   }, [isControlled, storageKey]);
 
-  // 좁은 화면 진입 · 이탈에 반응한다 — 첫 렌더는 초기값이 이미 반영했으므로 건너뛴다
-  const previousNarrow = useRef(isNarrow);
+  // 좁은 화면 진입 · 이탈에 반응한다 — 첫 렌더는 초기값이 이미 반영했으므로 건너뛴다.
+  // 접기가 꺼진 동안은 넓은 화면이었던 것으로 친다 — 앱이 좁은 화면에서만 접기를 켜면 폭보다 늦게 켜질 수 있다
+  const previousNarrow = useRef(collapsible && isNarrow);
   useEffect(() => {
-    if (previousNarrow.current === isNarrow) return;
+    if (!collapsible) previousNarrow.current = false;
+    if (previousNarrow.current === isNarrow || !collapsible) return;
     previousNarrow.current = isNarrow;
-    if (!collapsible || isControlled || defaultCollapsed !== undefined) return;
+    if (isControlled || defaultCollapsed !== undefined) return;
     setInternal(isNarrow);
     onChangeRef.current?.(isNarrow);
   }, [isNarrow, collapsible, isControlled, defaultCollapsed]);

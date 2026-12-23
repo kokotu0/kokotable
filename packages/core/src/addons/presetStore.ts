@@ -11,7 +11,7 @@ export type PresetScope = "user" | "shared";
 export interface TablePreset {
   /** 저장된 프리셋의 ID. */
   id: string;
-  /** 표 식별자 — 같은 컬럼 세트를 쓰는 화면끼리 공유한다 (`useTable` 의 tableKey 와 같은 값) */
+  /** 표 식별자 — 같은 컬럼 세트를 쓰는 화면끼리 공유한다 (`usePresets` 의 `tableKey` 와 같은 값) */
   tableKey: string;
   /** 프리셋 표시 이름. */
   name: string;

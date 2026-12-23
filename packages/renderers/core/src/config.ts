@@ -173,7 +173,7 @@ export interface KokoPivotDefaults {
   totalBars?: boolean;
   /** 열 메뉴에 집계 조건 항목을 둔다. @default true */
   criteria?: boolean;
-  /** 처음 그리고 「더 보기」로 이어 그릴 행 수. 계산과 합계, 내보내기는 늘 전체다. @default 200 */
+  /** 처음 그리고 「더 보기」로 이어 그릴 행 수. 계산과 합계, 내보내기는 늘 전체다. `VirtualPivotTable` 은 보이는 줄만 그려 쓰지 않는다. @default 200 */
   rowBatchSize?: number;
 }
 

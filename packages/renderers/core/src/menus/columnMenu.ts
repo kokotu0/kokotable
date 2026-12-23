@@ -78,7 +78,7 @@ const canAddSort = (ctx: ColumnMenuCtx<any>) =>
 /**
  * 아이콘 없는 기본 컬럼 메뉴 — 정렬 / 고정 / 이동 / 숨기기 / 그룹 기준 / 필터 열기 / 너비 초기화 / 헤더 복사.
  * 각 항목의 `when` 이 규칙(`ctx.can`)·상태를 본다. 라벨은 `ctx.labels.ui` 에서 온다.
- * 화면 키트는 같은 id 에 자기 아이콘을 붙여 쓴다(MUI 의 `defaultColumnMenuDefs`).
+ * 화면 키트는 같은 id 에 아이콘을 붙여 쓴다.
  */
 // 지금 할 수 없는 항목(정렬 전의 정렬 해제, 이미 왼쪽 고정인 열의 왼쪽 고정, 끝 열의 이동)은 흐리게 두지 않고 뺀다 — 메뉴가 짧아진다
 export const headlessColumnMenuDefs: Array<ColumnMenuItemDef<any>> = [

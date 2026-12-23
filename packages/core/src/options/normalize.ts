@@ -167,7 +167,7 @@ export function toDefinition<T extends RowData>(options: KokoTableOptions<T>, ct
   const initial = options.initial ?? {};
   const group = splitGroupBy(initial.groupBy);
   const sorting = toSortEntries(initial.sort);
-  const pageSize = on.page ? (initial.pageSize ?? app?.pageSize) : PAGE_SIZE_ALL;
+  const pageSize = on.page || options.infinite ? (initial.pageSize ?? app?.pageSize) : PAGE_SIZE_ALL;
 
   const searchState: Partial<SearchState> = {};
   if (initial.filters) {
@@ -180,7 +180,7 @@ export function toDefinition<T extends RowData>(options: KokoTableOptions<T>, ct
   if (initial.search !== undefined) searchState.globalFilter = initial.search;
   if (sorting) searchState.sorting = sorting;
   if (pageSize !== undefined || initial.page !== undefined) {
-    searchState.pagination = { pageIndex: initial.page ?? 0, pageSize: pageSize ?? getTableDefaults().pageSize };
+    searchState.pagination = { pageIndex: options.infinite ? 0 : initial.page ?? 0, pageSize: pageSize ?? getTableDefaults().pageSize };
   }
   if (Object.keys(group.transforms).length) searchState.groupingTransforms = group.transforms;
   if (Object.keys(group.cascade).length) searchState.groupingCascade = group.cascade;
@@ -202,6 +202,7 @@ export function toDefinition<T extends RowData>(options: KokoTableOptions<T>, ct
     filterStatus: on.appliedFilters,
     filters: on.filters,
     page: on.page,
+    ...(options.infinite ? { infinite: true } : {}),
     group: on.group,
     ...(on.search ? {} : { globalFilter: false }),
     ...(app?.columnResizeMode ? { columnResizeMode: app.columnResizeMode } : {}),

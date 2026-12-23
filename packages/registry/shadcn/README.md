@@ -34,15 +34,15 @@ python3 -m http.server 4100 --bind 127.0.0.1 --directory packages/registry/shadc
 다른 터미널에서 저장소와 같은 상위 폴더에 있는 시험용 shadcn 앱으로 이동한다. `add`가 npm의 `kokotable`을 설치할 수 있으므로 부품을 추가한 뒤에 로컬 패키지를 다시 설치한다.
 
 ```bash
-npx shadcn@4.24.1 add http://127.0.0.1:4100/r/koko-table.json
-npm i ../koko-table/kokotable-1.0.0.tgz @tanstack/react-table@8
+npx shadcn@4.24.1 add http://127.0.0.1:4100/r/koko-renderer.json
+npm i ../koko-table/kokotable-1.1.0.tgz @tanstack/react-table@8
 ```
 
 가상 스크롤도 확인하려면 다음 명령을 실행한다.
 
 ```bash
 npx shadcn@4.24.1 add http://127.0.0.1:4100/r/koko-table-virtual.json
-npm i ../koko-table/kokotable-1.0.0.tgz @tanstack/react-virtual@3
+npm i ../koko-table/kokotable-1.1.0.tgz @tanstack/react-virtual@3
 ```
 
 ### 항목

@@ -250,7 +250,7 @@ table_query_router(
 | 함수 | 뜻 |
 |---|---|
 | `interpret(request_json)` | JSON 문자열을 `TableRequest`로 바꿉니다. 빈 값이면 `None`, JSON이 아니면 400, 형식이 틀리면 422입니다. |
-| `RequestInterpreter()` | `interpret(문자열)`과 `interpretDict(딕셔너리)`가 있는 클래스. 결과와 오류가 위와 같습니다. |
+| `RequestInterpreter()` | `interpret(문자열)`과 `interpretDict(딕셔너리)`가 있는 클래스. 오류는 위와 같고, 빈 문자열은 `None` 대신 조건 없는 기본 요청이 됩니다. |
 | `contract.validate_strict(payload)` | 모르는 키가 있으면 Pydantic의 `ValidationError`를 냅니다. `koko_table_server.contract`에서 불러옵니다([엄격 검증](../server/README.md#엄격-검증)). |
 
 전체 행을 뜻하는 `PAGE_SIZE_ALL`(999999)은 `koko_table_server.request`에 있습니다.
@@ -342,4 +342,4 @@ class Order(SQLModel, table=True):
     customer: Customer = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
 ```
 
-주문의 품목처럼 여러 개 연결된 행은 이 설정 없이도 관계마다 쿼리 하나로 읽습니다. 다만 응답 모델에 품목이 없어도 읽습니다. 품목이 아주 많아 느리다면, 그 관계가 없는 모델로 표를 따로 선언하세요.
+주문의 품목처럼 여러 개 연결된 행은 이 설정 없이도 관계마다 쿼리 하나로 읽습니다. 응답 모델에 없는 관계는 읽지 않습니다. 다만 `row_transform`을 쓰면 응답 모델에 없는 관계도 모두 읽습니다. 품목이 아주 많아 느리다면, 그 관계가 없는 응답 모델로 표를 따로 선언하세요.

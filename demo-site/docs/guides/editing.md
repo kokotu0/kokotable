@@ -149,7 +149,7 @@ const table = useKokoTable({
 
 `onSave`가 없으면 값마다 `onCommit`을 호출합니다.
 
-- **행 편집**: 셀을 벗어날 때마다 저장합니다. Enter를 눌러도 행 편집은 끝나지 않고, Escape나 **취소**로 나옵니다.
+- **행 편집**: 셀을 벗어날 때마다 저장합니다. Enter를 눌러도 행 편집은 끝나지 않고, Escape로 나옵니다. **취소** 버튼도 필요하면 `actions: true`를 적으세요.
 - **편집 창**: **저장**을 누르면 바뀐 값마다 한 번씩 호출합니다.
 
 <a id="표의-edit"></a>
@@ -167,7 +167,7 @@ const table = useKokoTable({
 | `onCommit(value, row, columnId)` | 셀의 값을 저장합니다. | 없음 |
 | `onSave(patch, row)` | 행의 바뀐 값을 한 번에 저장합니다. | 없음 |
 | `onCreate(values)` · `onDelete(row)` | 행을 추가하거나 삭제합니다. | 없음 |
-| `onCancel(row)` · `onEditRow(row)` | 편집을 취소했을 때, 행 편집이나 편집 창을 열 때 호출합니다. | 없음 |
+| `onCancel(row)` · `onEditRow(row)` | `onCancel`은 셀이나 행 편집을 취소했을 때, `onEditRow`는 행 편집이나 편집 창을 열 때 호출합니다. 편집 창을 취소할 때는 `onCancel`을 호출하지 않습니다. | 없음 |
 | `actions` | 행 끝의 버튼을 보여 줄지 | `onSave`, `onCreate`, `onDelete` 중 하나라도 있으면 `true` |
 | `rowId` | 편집 중인 행의 ID를 앱이 직접 관리할 때 씁니다. | 표가 관리 |
 
@@ -177,7 +177,7 @@ const table = useKokoTable({
 
 ## 저장한 값이 표에 나오려면
 
-표는 저장 함수가 있으면 데이터를 직접 고치지 않습니다. 앱이 새 데이터를 넘겨야 합니다.
+표는 저장 함수가 있으면 데이터를 직접 고치지 않습니다. 앱이 새 데이터를 넘겨야 합니다. 셀 편집은 `onCommit`만 저장 함수로 봅니다. `onSave`만 적으면 저장 함수를 부르지 않고 행 객체를 직접 고치므로 `onCommit`을 적으세요.
 
 | 데이터 모드 | 저장 함수에서 할 일 |
 |---|---|

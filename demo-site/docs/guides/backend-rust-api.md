@@ -155,7 +155,7 @@ let pivot = options.run_pivot(&db, &orders(), &spec, None).await?;
 | 타입 | 필드와 기본값 |
 |---|---|
 | `TableRequest` | `source`, `pagination`, `sorting`, `grouping`, `group_expansion`, `aggregation`, `grouping_transforms`. `TableRequest::default()`는 조건 없는 첫 페이지 10건입니다. |
-| `SourceRequest` | `column_filters`, `column_filter_fns`, `global_filter`, `global_filter_fields`, `filter_stages`, `virtual_columns`. `TableRequest::from(source)`로 바꿀 수 있습니다. |
+| `SourceRequest` | `column_filters`, `column_filter_fns`, `global_filter`, `global_filter_fields`, `global_filter_fns`, `filter_stages`, `virtual_columns`. `TableRequest::from(source)`로 바꿀 수 있습니다. |
 | `ColumnFilter` | `id`, `value` |
 | `FilterStage` | `column_filters`, `column_filter_fns` |
 | `Pagination` | `page_index: 0`, `page_size: 10` |

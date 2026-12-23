@@ -64,7 +64,7 @@ SQLite나 PostgreSQL이 아닌 연결을 넘겨도 `IllegalArgumentException`이
 | `new Options(now, maxPageSize, loadDeleted, scope, statements, maxGroupExpansionLimit, maxInList, maxTextLength)` | 없음 |
 
 - **한 번 만든 `Options`를 계속 쓰지 마세요.** `new Options()`는 만든 순간의 시각을 기억합니다. 며칠 뒤에도 "최근 7일"을 그 시각부터 계산합니다.
-- **`scope`에 `null`을 넣지 마세요.** 어느 조건이 비었는지 알려 주는 `IllegalArgumentException`이 납니다. 로그인 정보가 없으면 조회하기 전에 요청을 거절하세요.
+- **`scope`에 `null`을 넣지 마세요.** `Map.of`는 `null`을 받으면 바로 `NullPointerException`을 냅니다. `HashMap`처럼 `null`을 담을 수 있는 맵이면 어느 조건이 비었는지 알려 주는 `IllegalArgumentException`이 납니다. 로그인 정보가 없으면 조회하기 전에 요청을 거절하세요.
 - 조건이 없으면 `scope`에 `Map.of()`를 넘깁니다.
 
 ### 실행한 SQL 보기

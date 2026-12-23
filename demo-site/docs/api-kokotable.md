@@ -1,6 +1,6 @@
 # API 참조 — `kokotable`
 
-`kokotable`에서 가져오는 이름 109개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotable)을 보세요.
+`kokotable`에서 가져오는 이름 110개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotable)을 보세요.
 
 표를 선언하는 데 쓰는 이름입니다. 표 훅(`useKokoTable` — `rows` 면 클라이언트, `getRows` 면 서버) · 피벗 훅(`usePivot`), 열 정의(`defineColumns`), 옵션 · 표 객체 타입, 계약 타입, 확장(`defineAggregation` · `defineFilterKind` · `defineExportFormatter`), 프리셋, 내보내기가 여기 있습니다. 안내: [컬럼 정의](column-definition.md) · [셀 정의](cell-definition.md) · [행 다루기](guides/rows.md) · [핵심 개념](concepts.md).
 
@@ -150,7 +150,7 @@ type ColumnType = keyof ColumnTypeProps<RowData, string> | "display";
 
 타입 · `packages/core/src/columns/ColumnBuilder.ts`
 
-`setEdit` 입력 — `enabled` 는 생략하면 true
+열의 `edit` 에 적는 객체 — `enabled` 는 생략하면 true
 
 ```ts
 type EditSpecInput<T extends RowData> = Omit<EditSpec<T>, "enabled"> & { enabled?: boolean };
@@ -379,8 +379,8 @@ interface KokoTableInstance<T extends RowData>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `rows` | `T[]` | 해당 없음 (필수) | 지금 쪽의 행 |
-| `total` | `number` | 해당 없음 (필수) | 조건에 맞는 전체 건수 |
+| `rows` | `T[]` | 해당 없음 (필수) | 지금 쪽의 행 — 무한 스크롤(`infinite`)이면 지금까지 받은 행 전부 |
+| `total` | `number` | 해당 없음 (필수) | 조건에 맞는 전체 건수 — 묶은 표면 맨 위 그룹의 수 |
 | `status` | `TableStatus` | 해당 없음 (필수) | `"loading"` 첫 로드 · `"refreshing"` 행을 둔 채 재조회 · `"error"` (행이 있으면 그대로 둔다) · `"ready"` |
 | `error` | `Error \| undefined` | 해당 없음 (필수) | 설명 미기재 |
 | `fetching` | `boolean` | 해당 없음 (필수) | 요청이 나가 있는가 — 조건이 그대로인 배경 재조회도 참 |
@@ -391,6 +391,7 @@ interface KokoTableInstance<T extends RowData>
 | `sort` | `{ readonly by: readonly string[]; set(by: SortKey<T> \| ReadonlyArray<SortKey<T>>): void }` | 해당 없음 (필수) | 설명 미기재 |
 | `page` | `{ readonly index: number; readonly size: number; set(page: { index?: number; size?: number }): void }` | 해당 없음 (필수) | 설명 미기재 |
 | `pageCount` | `number` | 해당 없음 (필수) | 설명 미기재 |
+| `more?` | `TableMore` | 미기재 | 무한 스크롤(`infinite`)의 상태와 `load()` — 켜지 않았거나 묶은 동안에는 없다 |
 | `group` | `TableGroup<T>` | 해당 없음 (필수) | 설명 미기재 |
 | `selection` | `{ readonly ids: readonly string[]; readonly rows: T[]; set(ids: readonly string[]): void; clear(): void }` | 해당 없음 (필수) | 선택 — `ids` 가 기준, `rows` 는 불러온(지금 쪽) 행만 |
 | `apply` | `() => void` | 해당 없음 (필수) | `apply: "button"` — 입력을 건다 |
@@ -404,7 +405,7 @@ interface KokoTableInstance<T extends RowData>
 | `history` | `SearchHistory \| undefined` | 해당 없음 (필수) | 설명 미기재 |
 | `tanstack` | `DataTable<T>` | 해당 없음 (필수) | TanStack 표 인스턴스 — 엔진을 직접 쓸 때 |
 
-관련: [`TableStatus`](api-kokotable.md#tablestatus) · [`TableMode`](api-engine.md#tablemode) · [`TableFilters`](api-kokotable.md#tablefilters) · [`SortKey`](api-kokotable.md#sortkey) · [`TableGroup`](api-kokotable.md#tablegroup) · [`TableState`](api-kokotable.md#tablestate) · [`TableRequest`](api-kokotable.md#tablerequest) · [`UrlSync`](api-engine.md#urlsync) · [`SearchHistory`](api-engine.md#searchhistory) · [`DataTable`](api-engine.md#datatable)
+관련: [`TableStatus`](api-kokotable.md#tablestatus) · [`TableMode`](api-engine.md#tablemode) · [`TableFilters`](api-kokotable.md#tablefilters) · [`SortKey`](api-kokotable.md#sortkey) · [`TableMore`](api-kokotable.md#tablemore) · [`TableGroup`](api-kokotable.md#tablegroup) · [`TableState`](api-kokotable.md#tablestate) · [`TableRequest`](api-kokotable.md#tablerequest) · [`UrlSync`](api-engine.md#urlsync) · [`SearchHistory`](api-engine.md#searchhistory) · [`DataTable`](api-engine.md#datatable)
 
 ### `KokoTableOptions`
 
@@ -965,7 +966,7 @@ type SortKey<T> = Path<T> | `-${Path<T>}` | (string & {});
 
 타입 · `packages/core/src/columns/ColumnBuilder.ts`
 
-`setSort` 입력
+열의 `sort` 에 적는 객체
 
 ```ts
 interface SortSpec
@@ -1100,7 +1101,7 @@ interface TableGroup<T>
 | `set` | `(by: ReadonlyArray<GroupByEntry<T>>) => void` | 해당 없음 (필수) | 설명 미기재 |
 | `items` | `ReadonlyArray<FlatItem<T>>` | 해당 없음 (필수) | 화면 순서로 편 묶음 · 행 |
 | `expand` | `ExpandState \| undefined` | 해당 없음 (필수) | 펼침 상태 |
-| `loadMore?` | `(path: GroupPath) => void` | 미기재 | 서버 묶기 '더 보기' |
+| `loadMore?` | `(path: GroupPath) => void` | 미기재 | 묶음 안의 '더 보기' — 다음 행이나 하위 묶음을 이어 보인다. 두 모드 모두 있다 |
 | `retry?` | `(path: GroupPath) => void` | 미기재 | 서버 묶기 — 받지 못한 묶음 다시 부르기 |
 
 관련: [`GroupByEntry`](api-kokotable.md#groupbyentry) · [`FlatItem`](api-engine.md#flatitem) · [`ExpandState`](api-engine.md#expandstate) · [`GroupPath`](api-engine.md#grouppath)
@@ -1130,6 +1131,26 @@ interface TableInitial<T>
 
 관련: [`SortKey`](api-kokotable.md#sortkey) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`TableRequest`](api-kokotable.md#tablerequest) · [`GroupByEntry`](api-kokotable.md#groupbyentry) · [`VirtualColumnSpec`](api-engine.md#virtualcolumnspec)
 
+### `TableMore`
+
+타입 · `packages/core/src/pagination/infinite.ts`
+
+무한 스크롤(`infinite: true`)의 상태 — `table.more`. 묶은 동안에는 쪽으로 나누므로 없다
+
+```ts
+interface TableMore
+```
+
+| 속성 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `loaded` | `number` | 해당 없음 (필수) | 지금까지 받은 행 수 |
+| `hasMore` | `boolean` | 해당 없음 (필수) | 아직 받지 않은 행이 있는가 |
+| `loading` | `boolean` | 해당 없음 (필수) | 요청이 나가 있어 지금은 더 받지 않는가 |
+| `error` | `Error \| undefined` | 해당 없음 (필수) | 다음 행을 받지 못한 까닭. 이미 받은 행은 그대로 있고 `load()` 가 다시 시도한다 |
+| `load` | `() => void` | 해당 없음 (필수) | 다음 행을 이어 받는다. 받는 중이거나 끝까지 받았으면 아무 일도 하지 않는다 |
+| `totalKnown` | `boolean` | 해당 없음 (필수) | `table.total` 이 전체 건수인가 — 서버가 `total` 을 주지 않으면 거짓이고 `table.total` 은 받은 수다 |
+| `key` | `string` | 해당 없음 (필수) | 조건의 이름 — 바뀌면 처음부터 다시 받은 것이라 화면이 스크롤을 맨 위로 되돌린다 |
+
 ### `TablePreset`
 
 타입 · `packages/core/src/addons/presetStore.ts`
@@ -1143,7 +1164,7 @@ interface TablePreset
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `id` | `string` | 해당 없음 (필수) | 저장된 프리셋의 ID. |
-| `tableKey` | `string` | 해당 없음 (필수) | 표 식별자 — 같은 컬럼 세트를 쓰는 화면끼리 공유한다 (`useTable` 의 tableKey 와 같은 값) |
+| `tableKey` | `string` | 해당 없음 (필수) | 표 식별자 — 같은 컬럼 세트를 쓰는 화면끼리 공유한다 (`usePresets` 의 `tableKey` 와 같은 값) |
 | `name` | `string` | 해당 없음 (필수) | 프리셋 표시 이름. |
 | `description?` | `string` | 미기재 | 짧은 설명 — 칩에 손을 올리면 툴팁으로 보인다. |
 | `state` | `PresetState` | 해당 없음 (필수) | 저장한 검색·열 배치 상태. |
@@ -1159,7 +1180,7 @@ interface TablePreset
 
 타입 · `packages/core/src/definition/types.ts`
 
-기억할 화면 설정 항목 — `kokotable/table` 의 `TableMemoryField` 와 같은 목록이다
+기억할 화면 설정 항목 — 표의 `remember: { include }` 에 적는 이름이다
 
 ```ts
 type TableRememberField =
@@ -1234,7 +1255,7 @@ interface TableResponse<T>
 
 타입 · `packages/core/src/contract.ts` · 안내: [Python 백엔드 API › 응답](guides/backend-python-api.md#응답)
 
-서버 응답의 `meta` — 전체 건수 `total_count` 와 성공 · 실패 건수, 그 밖에 서버가 더 싣는 키를 담는다.
+서버 응답의 `meta` — 전체 건수 `total_count`(묶은 요청이면 그 레벨의 그룹 수)와 성공 · 실패 건수, 그 밖에 서버가 더 싣는 키를 담는다.
 
 ```ts
 interface TableResponseMeta
@@ -1314,7 +1335,7 @@ interface TableRowContext
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `id` | `string` | 해당 없음 (필수) | 행 id (`row.id` → 앱 기본 → 자료의 `id` 칸 → 쪽 안 순번) |
+| `id` | `string` | 해당 없음 (필수) | 행 id (표의 `rowId` → 앱 기본 → 자료의 `id` 칸 → `idx` 칸 → 쪽 안 순번) |
 | `index` | `number` | 해당 없음 (필수) | 쪽 안의 순번 (0부터) |
 | `selected` | `boolean` | 해당 없음 (필수) | 행이 선택되어 있는지 여부. |
 | `expanded` | `boolean` | 해당 없음 (필수) | 이 행이나 그룹이 펼쳐져 있는지 여부. |
@@ -1413,6 +1434,7 @@ interface TableSettings<T extends RowData>
 | `apply?` | `ApplyMode` | 미기재 | 필터를 거는 때. 기본: 앱 기본값(내장 `"button"`) |
 | `initial?` | `TableInitial<T>` | 미기재 | 처음 상태 |
 | `features?` | `Partial<Record<TableFeature, boolean>>` | 미기재 | 표 기능 — 앱 기본값보다 우선. 내장값은 group만 false |
+| `infinite?` | `boolean` | 미기재 | 무한 스크롤 — 표 끝까지 내리면 다음 행(`initial.pageSize` 만큼)을 이어 받는다. 쪽 번호 대신 받은 건수를 보인다. 묶은 동안에는 맨 위 그룹을 쪽으로 나눈다. 상태는 `table.more`. |
 | `columnDefaults?` | `{ group?: boolean }` | 미기재 | 개별 열에서 group을 생략했을 때의 묶기 허용 여부. 내장값은 false |
 | `rowId?` | `(row: T, index: number) => string` | 미기재 | 행 id. 기본: 앱 기본값 → 자료의 `id` → `idx` → 순번 |
 | `detail?` | `((row: T) => ReactNode) \| TableRowDetail<T>` | 미기재 | 행 펼침 — 펼친 행 아래 그릴 내용 |
@@ -1481,7 +1503,7 @@ interface TableUrlSyncOptions
 |---|---|---|---|
 | `paramKey?` | `string` | 미기재 | 기본 `tp` |
 | `fallback?` | `UrlSearchStateFallback` | 미기재 | koko 인코딩으로 읽히지 않을 때의 폴백 디코더 |
-| `sanitize?` | `SanitizeSearchStateOptions` | 미기재 | 주소창 값 정규화 옵션 — 공유 링크는 남이 만든 값이라 늘 `sanitizeSearchState` 를 거친다(끌 수 없다). 페이지 크기 상한(`maxPageSize`, 기본 1000)·"전체"(`allowAll`)·식 열이 참조할 수 있는 필드(`virtualColumnFields`)를 여기서 연다. ```ts defineTable({ …, urlSync: { sanitize: { maxPageSize: 5000, allowAll: true } } }) ``` |
+| `sanitize?` | `SanitizeSearchStateOptions` | 미기재 | 주소창 값 정규화 옵션 — 공유 링크는 남이 만든 값이라 늘 `sanitizeSearchState` 를 거친다(끌 수 없다). 페이지 크기 상한(`maxPageSize`, 기본 1000)·"전체"(`allowAll`)·식 열이 참조할 수 있는 필드(`virtualColumnFields`)를 여기서 연다. ```ts useKokoTable({ …, urlSync: { sanitize: { maxPageSize: 5000, allowAll: true } } }) ``` |
 
 관련: [`SanitizeSearchStateOptions`](api-engine.md#sanitizesearchstateoptions)
 
@@ -1593,7 +1615,7 @@ function createMemoryPresetStore(options?: MemoryPresetStoreOptions): PresetStor
 
 함수 · `packages/core/src/columns/read.ts` · 안내: [열 정의 › 앱에서만 쓰는 정보 — custom](column-definition.md#앱에서만-쓰는-정보--custom)
 
-소비 앱 확장 슬롯(`meta.custom`) 읽기 — `setCustom(ext)` 가 남긴 것. 라이브러리는 읽지 않는다.
+소비 앱 확장 슬롯(`meta.custom`) 읽기 — 열의 `custom` 에 적은 것. 라이브러리는 읽지 않는다.
 타입은 앱이 선언한 `ColumnCustom` 이다. 제네릭으로 반환 타입을 지정할 수도 있다.
 
 ```ts

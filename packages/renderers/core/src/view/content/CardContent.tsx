@@ -3,7 +3,8 @@ import { replaceable } from "../replaceable";
 import { Button } from "../ui";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { flexRender, type Row, type RowData, type Table } from "@tanstack/react-table";
-import { columnHeaderText, isDisplayColumnId, useContentState } from "kokotable/renderers/core";
+import { columnHeaderText, isDisplayColumnId, ReachEnd, useContentState } from "kokotable/renderers/core";
+import type { TableMore } from "kokotable";
 import { ProgressBar } from "../kit";
 
 /** 카드의 자료 원천, 반응형 열 수와 행 그리기 함수. */
@@ -17,11 +18,13 @@ export interface CardContentProps<T extends RowData> {
   /** 12칸 격자에서 카드 하나가 차지하는 폭. 생략한 구간에는 바로 앞 구간의 폭을 쓴다. */
   columns?: { xs?: number; sm?: number; md?: number; lg?: number };
   emptyMessage?: ReactNode;
+  /** 무한 스크롤 — `table.more`. 카드 끝이 보이면 다음 행을 받는다 */
+  more?: TableMore;
 }
 
 /** 표 인스턴스 없이 조회 결과를 카드 격자로 표시한다. */
 export const CardContent = replaceable("CardContent", function CardContent<T extends RowData>({
-  source, renderCard, columns = { xs: 12, sm: 6, md: 4, lg: 3 }, emptyMessage,
+  source, renderCard, columns = { xs: 12, sm: 6, md: 4, lg: 3 }, emptyMessage, more,
 }: CardContentProps<T>) {
   const state = useContentState(source, emptyMessage);
   if (state.view === "error") {
@@ -53,6 +56,7 @@ export const CardContent = replaceable("CardContent", function CardContent<T ext
           {renderCard ? renderCard(row, index) : modelRows?.[index] ? <ColumnCard row={modelRows[index]!} /> : null}
         </div>
       ))}
+      {more && <ReachEnd more={more} />}
     </div>
   );
 });

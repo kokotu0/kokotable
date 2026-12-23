@@ -143,6 +143,7 @@ export function useKokoTable<T extends RowData>(options: KokoTableOptions<T>): K
       resetTo,
       draft: plain(search.draft),
       pending: search.pendingApply,
+      infinite: Boolean(table.more),
       request: plain(toWireRequest(request)),
       response: answered ? { data: rows, meta: response.meta ?? { total_count: total }, ...(response.groups ? { groups: response.groups } : {}) } : undefined,
       url: synced ? { paramKey, shareUrl: shareUrl ?? "" } : undefined,
