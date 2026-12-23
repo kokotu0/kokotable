@@ -169,8 +169,8 @@ Go처럼 koko 백엔드가 없는 언어로 필터, 그룹, 피벗까지 모두 
 
 | 패키지 | 릴리스 번호 | 계약 번호 |
 |---|---|---|
-| `kokotable` | `1.1.1` | `0.102.0` |
-| [Python](server/README.md) | `0.101.0` | `0.102.0` |
+| `kokotable` | `1.2.0` | `0.102.0` |
+| [Python](server/README.md) | `0.102.0` | `0.102.0` |
 | [Node](guides/backend-node.md) | `0.1.0` | `0.102.0` |
 | [Rust](guides/backend-rust.md) | `0.1.0` | `0.102.0` |
 | [Java](guides/backend-java.md) | `0.1.0` | `0.102.0` |

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "koko-table-server"
-version = "0.101.0"
+version = "0.102.0"
 description = "Server-side table query engine for koko-table: TableRequest -> SQLAlchemy/SQLModel -> TableResponse"
 dynamic = ["readme"]
 license = { file = "LICENSE" }
