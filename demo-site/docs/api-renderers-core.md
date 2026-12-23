@@ -1,6 +1,6 @@
 # API 참조 — `kokotable/renderers/core`
 
-`kokotable/renderers/core`에서 가져오는 이름 359개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotablerendererscore)을 보세요.
+`kokotable/renderers/core`에서 가져오는 이름 360개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotablerendererscore)을 보세요.
 
 기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).
 
@@ -460,6 +460,16 @@ type EditingOptions<T extends RowData> = TableEdit<T>;
 ```
 
 관련: [`TableEdit`](api-kokotable.md#tableedit)
+
+### `ExportFormat`
+
+타입 · `packages/renderers/core/src/screen/export.ts`
+
+내보낼 형식 — CSV 말고는 어댑터에 변환 함수가 있어야 한다.
+
+```ts
+type ExportFormat = "csv" | "xlsx" | "pdf" | "print";
+```
 
 ### `ExpressionValidation`
 
@@ -2160,6 +2170,7 @@ interface UseExportOptions<T extends RowData>
 | `adapter?` | `ExportAdapter<T>` | 미기재 | XLSX · PDF · 인쇄 어댑터 — 변환은 앱 몫이다. 렌더마다 새로 만들지 않게 메모해 둔다. |
 | `fileName?` | `string` | `"export"` | 내려받을 파일 이름(확장자 제외). |
 | `csvOptions?` | `CsvOptions` | 미기재 | CSV 옵션 — 구분자 · BOM 등. 포맷터는 Provider 것이 기본이다. |
+| `fetchAll?` | `() => Promise<T[]>` | 미기재 | 조건에 맞는 전체 행을 받는 함수 — 표의 `fetchAll`. 있어야 `exportAll` 이 동작한다. |
 
 관련: [`DataTable`](api-engine.md#datatable) · [`ExportAdapter`](api-engine.md#exportadapter) · [`CsvOptions`](api-engine.md#csvoptions)
 
@@ -2677,7 +2688,8 @@ interface UseTableEditingReturn<T extends RowData>
 | `setInternalEditingRowId` | `(next: string \| null) => void` | 해당 없음 (필수) | 내부(비제어) 편집 행 id 를 정한다. |
 | `modalRow` | `Row<T> \| null` | 해당 없음 (필수) | modal 모드에서 편집 창이 열린 행 — 없으면 `null`. |
 | `closeModal` | `() => void` | 해당 없음 (필수) | 편집 창을 닫는다. |
-| `commit` | `(value: unknown, row: Row<T>, columnId: string) => void` | 해당 없음 (필수) | 값 확정 — 열의 `edit.onCommit` → 표의 `edit.onCommit` → 원본에 직접 쓰기 순. Promise 면 기다리는 칸·오류를 기록한다. |
+| `cancelModal` | `() => void` | 해당 없음 (필수) | 저장하지 않고 편집 창을 닫는다 — `onCancel` 을 부른다. |
+| `commit` | `(value: unknown, row: Row<T>, columnId: string) => void` | 해당 없음 (필수) | 값 확정 — 열의 `edit.onCommit` → 표의 `edit.onCommit` → (칸 편집) 표의 `edit.onSave` → 원본에 직접 쓰기 순. Promise 면 기다리는 칸·오류를 기록한다. |
 | `enterRowEdit` | `(row: Row<T>) => void` | 해당 없음 (필수) | 행 편집 진입(row/modal 모드의 행 두 번 누름). 저장하지 않은 값이 모인 다른 행이 목록에 있으면 열지 않는다. |
 | `pendingCells` | `ReadonlyMap<string, unknown>` | 해당 없음 (필수) | 기다리는 확정 중인 칸 → 고친 값. 키는 `cellStateKey(rowId, columnId)`. |
 | `commitErrors` | `ReadonlyMap<string, string>` | 해당 없음 (필수) | 거부된 확정의 칸 → 오류 문구. 키는 `cellStateKey(rowId, columnId)`. |
@@ -4071,7 +4083,7 @@ function pivotTransformOptions(field: PivotField): ColumnTransform[]
 
 함수 · `packages/renderers/core/src/filters/date.ts`
 
-빠른 기간 — 범위 달력 위의 칩. 서버 토큰(inPeriod)이 아니라 구체 날짜를 채운다. `id` 는 같은 뜻의 기간 토큰이다
+빠른 기간 — 범위 달력 위의 칩. 서버 토큰(inPeriod)이 아니라 구체 날짜를 채운다. `id` 는 같은 뜻의 기간 토큰이고 범위도 그것과 같다(이번 주는 월요일부터)
 
 ```ts
 function quickRanges(now?: Date, ui?: KokoUiLabels): Array<{ id: string; label: string; range: [Date, Date] }>
@@ -5602,6 +5614,7 @@ function useOperatorMenu(props: UseOperatorMenuOptions): UseOperatorMenuReturn
 | `props.operator` | `FilterOperator` | 해당 없음 (필수) | 필터 값을 비교할 지금 연산자. |
 | `props.options` | `readonly FilterOperator[]` | 해당 없음 (필수) | 사용자가 고를 수 있는 연산자 목록. |
 | `props.onChange` | `(operator: FilterOperator) => void` | 해당 없음 (필수) | 고른 연산자를 받는다. |
+| `props.variant?` | `FilterVariant \| undefined` | 미기재 | 필드의 입력 종류 — 같은 연산자라도 종류에 따라 뜻이 다른 이름(목록의 `between`)을 고르는 데 쓴다. |
 
 반환: `UseOperatorMenuReturn`
 

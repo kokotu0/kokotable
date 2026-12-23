@@ -4,15 +4,20 @@
 
 ## 아직 내지 않음 — 휴대폰 화면
 
-손대지 않아도 된다. 화면이 달라지는 것은 하나다.
+손대지 않아도 된다. 아래 넷은 화면이나 호출이 달라지므로 확인한다.
 
 - **고정 열이 좁은 표에서 잠시 풀린다.** 고정하지 않은 열이 표 너비의 1/3(넓은 표는 200px)보다 좁게 남으면 왼쪽 첫 데이터 열만 남기고 푼다. 고정 상태(`columnPinning`)와 저장된 배치는 그대로고, 표가 넓어지면 다시 붙는다.
   같은 일을 앱의 CSS 로 하던 규칙은 지워도 된다.
+- **칸 편집에서 `edit.onSave` 만 준 표는 이제 `onSave(patch, row)` 를 부른다.** 예전에는 저장 함수를 부르지 않고 행 객체를 직접 고쳤다. `onCommit` 이 있으면 예전처럼 그것만 부른다.
+- **기본 편집 창을 '취소' · Escape · 창 밖 누르기로 닫아도 `edit.onCancel` 을 부른다.** 예전에는 칸 · 행 편집을 취소할 때만 불렀다. `renderEditDialog` 로 만든 창은 그대로다.
+- **날짜 필터의 기본 메뉴에 '비어 있음'(`isEmpty`)이 있다.** 네 백엔드가 이미 받는 연산자다. 빼려면 열에 `filter: { operators: ["betweenInclusive", "inPeriod"] }` 를 적는다. 달력의 '이번 주'는 기간 '이번 주'와 같이 월요일부터 센다.
 
 더한 것:
 
 - **손가락으로 쓰는 기기** — `kokotable/theme.css` · `kokotable/styles.css` 에 누르는 자리(세로 40px), 입력칸 글자 16px, 폭 손잡이 선이 들어 있다. `@media (pointer: coarse)` 안이라 마우스 화면은 그대로다. 칸 오류 문구는 칸 안에도 나온다.
   shadcn 레지스트리로 복사한 표는 앱 CSS 에 `@import "kokotable/touch.css";` 한 줄을 더한다. [안내](demo-site/docs/guides/phone.md)
+- **`<ExportButtons all />`** — 조건에 맞는 전체를 내보내는 항목. 내보내지 못하면 단추 옆에 오류 문구가 나온다.
+- UI 문구 셋(`exportPage` · `exportAll` · `exportFailed`)이 늘었다. 라벨 묶음 전체를 직접 만든 앱도 빼도 된다 — 빠진 문구는 기본 문구로 채운다.
 
 ## 아직 내지 않음 — 백엔드 (네 서버 함께)
 

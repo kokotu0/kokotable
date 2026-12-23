@@ -87,7 +87,7 @@ const columns = defineColumns<Order>([
 |---|---|---|
 | 텍스트 | `fuzzy` · `equals` · `empty` | `contains` · `notContains` · `notEquals` · `startsWith` · `endsWith` · `notEmpty` |
 | 숫자 | `betweenInclusive` · `outsideRange` · `isEmpty` | `between` · `equals` · `notEquals` · `lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo` |
-| 날짜 | `betweenInclusive` · `inPeriod` | `between` · `equals` · `notEquals` · `lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo` |
+| 날짜 | `betweenInclusive` · `inPeriod` · `isEmpty` | `between` · `equals` · `notEquals` · `lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo` |
 | 하나 고르기 | `inArray` · `notInArray` | `equals` |
 | 여러 개 고르기 | `inArray` · `notInArray` | 없음 |
 | 참거짓 | `equals` | 없음 |

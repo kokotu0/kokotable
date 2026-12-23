@@ -1161,7 +1161,7 @@ const DATE_GROUPING_TRANSFORMS: readonly GroupingTransform[]
 
 값 · `packages/core/src/filters/operators.ts`
 
-백엔드가 받는 날짜 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다.
+백엔드의 날짜 필터가 받는 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다. `isEmpty` 는 백엔드가 열 종류와 상관없이 먼저 처리해 여기 없다.
 
 ```ts
 const DATE_OPERATORS: readonly ["equals", "notEquals", "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo", "between", "betweenInclusive", "dateBetween", "inPeriod"]
@@ -1347,10 +1347,10 @@ type DateFilterMode = "month" | "quarter" | "year" | "range";
 
 타입 · `packages/core/src/filters/kinds/date.ts`
 
-`YYYY-MM-DD`(또는 Date) 하나 · 범위 `[lo, hi]` · `inPeriod` 토큰
+`YYYY-MM-DD`(또는 Date) 하나 · 범위 `[lo, hi]` · `inPeriod` 토큰 · `isEmpty` 방향 boolean
 
 ```ts
-type DateFilterValue = string | Date | [DateBound, DateBound];
+type DateFilterValue = string | Date | [DateBound, DateBound] | boolean;
 ```
 
 관련: [`DateBound`](api-engine.md#datebound)
@@ -1359,13 +1359,13 @@ type DateFilterValue = string | Date | [DateBound, DateBound];
 
 타입 · `packages/core/src/filters/operators.ts`
 
-날짜 필터 연산자 — 비교, 범위(`between` · `betweenInclusive` · `dateBetween`), 상대 기간(`inPeriod`).
+날짜 필터 연산자 — 비교, 범위(`between` · `betweenInclusive` · `dateBetween`), 상대 기간(`inPeriod`), 비어 있음(`isEmpty`).
 
 ```ts
 type DateOperator =
   | "equals" | "notEquals"
   | "lessThan" | "lessThanOrEqualTo" | "greaterThan" | "greaterThanOrEqualTo"
-  | "between" | "betweenInclusive" | "dateBetween" | "inPeriod";
+  | "between" | "betweenInclusive" | "dateBetween" | "inPeriod" | "isEmpty";
 ```
 
 ### `DateProps`
@@ -6666,7 +6666,7 @@ function formatLocaleNumber(value: number, options?: Intl.NumberFormatOptions, l
 
 ### `formatRowForExport`
 
-함수 · `packages/core/src/addons/exportData.ts` · 안내: [내보내기 › 조건에 맞는 전체를 엑셀로 받기](guides/export.md#조건에-맞는-전체를-엑셀로-받기)
+함수 · `packages/core/src/addons/exportData.ts` · 안내: [내보내기 › 버튼을 직접 만들어 전체를 엑셀로 받기](guides/export.md#버튼을-직접-만들어-전체를-엑셀로-받기)
 
 행 하나를 컬럼 순서의 문자열 배열로 — XLSX/PDF 어댑터가 셀 값을 만들 때 쓴다
 

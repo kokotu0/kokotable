@@ -236,13 +236,13 @@ export function summarizeSearch<T extends RowData>(options: SummarizeSearchOptio
       id,
       header: headerOf(id),
       operator: status === "added" ? draftOperator : appliedOperator,
-      operatorLabel: operatorLabel(status === "added" ? draftOperator : appliedOperator, labels?.operators),
+      operatorLabel: operatorLabel(status === "added" ? draftOperator : appliedOperator, labels?.operators, column?.variant),
       value: status === "added" ? emptyText : format(applied?.value, appliedOperator),
       status,
     };
     if (status !== "applied") {
       summary.draftOperator = draftOperator;
-      summary.draftOperatorLabel = operatorLabel(draftOperator, labels?.operators);
+      summary.draftOperatorLabel = operatorLabel(draftOperator, labels?.operators, column?.variant);
       summary.draftValue = status === "removed" ? emptyText : format(inDraft?.value, draftOperator);
     }
     conditions.push(summary);

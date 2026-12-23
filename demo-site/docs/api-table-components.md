@@ -193,7 +193,8 @@ function EditFormDialog<T extends RowData>(props: EditFormDialogProps<T>): JSX.E
 | `props.row?` | `Row<T> \| null \| undefined` | 미기재 | 고칠 행 — 없으면 새 행. |
 | `props.title?` | `string \| undefined` | 미기재 | 제목 — 없으면 `labels.ui.editDialogTitle` · `createDialogTitle`. |
 | `props.onSubmit` | `(changes: ReadonlyArray<readonly [columnId: string, value: unknown]>) => void \| Promise<unknown>` | 해당 없음 (필수) | 저장 — 바뀐 칸(새 행이면 입력한 칸)을 받는다. Promise 면 기다린다. |
-| `props.onClose` | `() => void` | 해당 없음 (필수) | 닫기. |
+| `props.onClose` | `() => void` | 해당 없음 (필수) | 닫기 — 저장이 끝났거나 바뀐 것이 없을 때. |
+| `props.onCancel?` | `(() => void) \| undefined` | `onClose` | 저장하지 않고 닫기 — '취소' · Escape · 창 밖 누르기. 없으면 `onClose`. |
 | `props.EditCellComponent?` | `ComponentType<CellEditorProps<T>> \| undefined` | 미기재 | 칸 편집기를 바꿔 끼운다 — 표의 `EditCellComponent` 와 같다. |
 
 반환: `JSX.Element`
@@ -204,7 +205,8 @@ function EditFormDialog<T extends RowData>(props: EditFormDialogProps<T>): JSX.E
 
 컴포넌트 · 값 · `packages/renderers/core/src/view/exporters/ExportButtons.tsx` · 안내: [내보내기 › 내보내기 버튼 — ExportButtons](guides/export.md#내보내기-버튼--exportbuttons)
 
-내보내기 메뉴 — CSV 는 늘, 엑셀 · PDF · 인쇄는 어댑터가 있을 때만. 행을 골랐으면 고른 행만 내보내는 줄이 따로 생긴다.
+내보내기 메뉴 — CSV 는 늘, 엑셀 · PDF · 인쇄는 어댑터가 있을 때만. 기본은 지금 쪽이고, `all` 이면 조건에 맞는 전체,
+행을 골랐으면 고른 행만 내보내는 줄이 따로 생긴다. 실패하면 단추 옆에 이유를 적는다.
 
 ```ts
 function ExportButtons<T extends RowData>(props: ExportButtonsProps<T>): JSX.Element
@@ -214,8 +216,9 @@ function ExportButtons<T extends RowData>(props: ExportButtonsProps<T>): JSX.Ele
 |---|---|---|---|
 | `props` | `ExportButtonsProps<T>` | 해당 없음 (필수) | 속성은 [`ExportButtonsProps`](api-table-props.md#exportbuttonsprops) |
 | `props.label?` | `ReactNode` | `내려받기 아이콘만` | 단추 글 |
+| `props.all?` | `boolean \| undefined` | `false` | 조건에 맞는 전체 행을 내보내는 줄도 둔다. 누르면 전체 행을 한 번 더 조회하므로(서버 모드) 서버가 그만큼 큰 쪽을 받아 줄 때 켠다. `KokoTable` · `TableRoot` 안이거나 `table` 에 `useKokoTable` 이 준 표를 넘겼을 때 쓴다 — 그 밖에는 `fetchAll` 도 넘긴다. |
 | `props.formatLabels?` | `{ csv?: string; xlsx?: string; pdf?: string; print?: string; } \| undefined` | `{}` | 형식 이름 — 언어와 무관한 낱말이라 문구 묶음에 두지 않았다 |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.className?` | `string \| undefined` | 미기재 | 단추에 더할 class. |
 
 반환: `JSX.Element`
 
@@ -507,7 +510,8 @@ function OperatorMenu(props: OperatorMenuProps): JSX.Element
 | `props.operator` | `FilterOperator` | 해당 없음 (필수) | 설명 미기재 |
 | `props.options` | `readonly FilterOperator[]` | 해당 없음 (필수) | 설명 미기재 |
 | `props.onChange` | `(operator: FilterOperator) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.variant?` | `FilterVariant \| undefined` | 미기재 | 필드의 입력 종류 — 종류에 따라 뜻이 다른 연산자의 이름을 고른다. |
+| `props.className?` | `string \| undefined` | 미기재 | 단추에 더할 class. |
 
 반환: `JSX.Element`
 
@@ -685,7 +689,7 @@ function PivotView<T extends RowData>(props: PivotViewProps<T>): JSX.Element
 | `props.renderLabel?` | `((item: { kind: "row" \| "column" \| "tick" \| "legend" \| "tooltip"; key: string; label: string; node?: PivotAxisNode; }) => ReactNode) \| undefined` | 미기재 | 표 머리와 차트 눈금 · 범례 · 툴팁에 같은 라벨을 그린다 |
 | `props.formatValue?` | `((value: number) => string) \| undefined` | 미기재 | 표 · 차트 칸의 값 글 |
 | `props.tableProps?` | `Omit<PivotTableProps, "pivot" \| "result" \| "valueKey"> \| undefined` | 미기재 | 표에 넘길 props(`pivot` · `valueKey` 빼고) |
-| `props.paginationProps?` | `Omit<PaginationProps<unknown>, "source" \| "table" \| "unit"> \| undefined` | 미기재 | 그룹 페이지 넘김에 넘길 props — 일반 표의 `Pagination` 과 같다. 크기 후보 · 문구 · 이동 입력의 기본은 `KokoProvider defaults` |
+| `props.paginationProps?` | `Omit<PaginationProps<unknown>, "table" \| "source" \| "unit"> \| undefined` | 미기재 | 그룹 페이지 넘김에 넘길 props — 일반 표의 `Pagination` 과 같다. 크기 후보 · 문구 · 이동 입력의 기본은 `KokoProvider defaults` |
 | `props.chartProps?` | `Omit<PivotChartProps, "pivot" \| "valueKey" \| "plan" \| "mark" \| "x" \| "onSwap" \| "onResolvedMark"> \| undefined` | 미기재 | 차트에 넘길 props(`pivot` · `valueKey` 빼고) |
 | `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
 

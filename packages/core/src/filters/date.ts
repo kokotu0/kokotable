@@ -245,6 +245,17 @@ export function matchInPeriod(cellValue: unknown, filterValue: unknown, now?: Da
   return c >= range[0].getTime() && c < range[1].getTime();
 }
 
+/**
+ * 날짜가 비어 있는가 — 값이 `false` 면 방향이 뒤집힌다(숫자 `isEmpty` 와 같은 규약).
+ * 날짜를 글자로 받는 행에는 빈 날짜가 `""` 로 오기도 해 함께 빈 것으로 본다. DB 의 날짜 열에는 빈 글자가 없어 서버와 답이 갈리지 않는다.
+ * @param cellValue - 조건과 비교할 셀 값.
+ * @param filterValue - 필터 입력으로 받은 조건 값.
+ */
+export function matchDateEmpty(cellValue: unknown, filterValue: unknown): boolean {
+  const empty = cellValue === null || cellValue === undefined || cellValue === "";
+  return filterValue === false ? !empty : empty;
+}
+
 /** 날짜 필터 하나를 셀 값에 적용한다 — `inPeriod` · 범위 연산자 · 단일 비교로 나눠 백엔드 `DateFilter` 와 같은 경계 규칙을 쓴다.
  * @param cellValue - 조건과 비교할 셀 값.
  * @param filterValue - 필터 입력으로 받은 조건 값.

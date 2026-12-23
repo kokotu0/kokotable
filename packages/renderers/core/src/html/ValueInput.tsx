@@ -103,6 +103,7 @@ function Dates({ field }: Props) {
   const props = useInputProps(field);
   const date = useDateFilter(field);
   const { ui } = useTableLabels();
+  if (date.mode === "valueless") return <span>{date.valuelessHint}</span>;
   if (date.periodMode) return <Period field={field} mode={date.periodMode} />;
   if (date.mode === "token") return (
     <select {...props} value={date.periodToken} onChange={(e) => date.selectPeriodToken(e.currentTarget.value)}>

@@ -13,7 +13,7 @@ import { DateField, DateRangeField } from "../../../packages/renderers/core/src/
 import { formatDateDigits, parseDateString, quickRanges, toDateString } from "kokotable/renderers/core";
 import { DateFilterInput } from "../../../packages/renderers/core/src/view/filter/inputs/DateFilterInput";
 import { configureTableDefaults, getTableDefaults } from "../../../packages/core/src/defaults";
-import { type FilterField } from "kokotable/engine";
+import { resolvePeriod, type FilterField } from "kokotable/engine";
 
 describe("포맷·파싱", () => {
   it("숫자만 남겨 YYYY-MM-DD 로", () => {
@@ -34,6 +34,14 @@ describe("포맷·파싱", () => {
     expect(of("thisMonth")).toEqual(["2026-09-01", "2026-09-30"]);
     expect(of("lastMonth")).toEqual(["2026-08-01", "2026-08-31"]);
     expect(of("last7days")).toEqual(["2026-09-01", "2026-09-07"]);
+  });
+  it("빠른 기간과 기간 필터의 같은 이름은 같은 범위다 — '이번 주' 는 둘 다 월요일부터", () => {
+    // 일요일: 주를 일요일부터 세면 다음 주로 넘어간다
+    const now = new Date(2026, 8, 13);
+    for (const { id, range } of quickRanges(now)) {
+      const [start, end] = resolvePeriod(id, now)!;
+      expect([id, ...range.map(toDateString)]).toEqual([id, toDateString(start), toDateString(new Date(end.getTime() - 1))]);
+    }
   });
 });
 
@@ -395,6 +403,12 @@ describe("DateRangeField — 세 단위가 같은 규칙", () => {
 });
 
 describe("DateFilterInput 이 새 입력을 쓴다", () => {
+  it("'비어 있음' 은 날짜 칸 대신 안내만 둔다", () => {
+    render(<DateFilterInput field={field("isEmpty", undefined)} />);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("비어 있는 값만")).toBeTruthy();
+  });
+
   const field = (operator: string, value: unknown, onChange = vi.fn()): FilterField => ({
     id: "ordered_at", header: "주문일", variant: "date", operator: operator as never, operatorOptions: ["betweenInclusive", "equals"] as never,
     value, onChange, onOperatorChange: vi.fn(), meta: {},

@@ -34,7 +34,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`kokotable/engine`](#kokotableengine) | 550 | [api-engine.md](api-engine.md) |
 | [`kokotable/table`](#kokotabletable) | 124 | [api-table.md](api-table.md) |
 | [`kokotable/table/virtual`](#kokotabletablevirtual) | 6 | [api-table-virtual.md](api-table-virtual.md) |
-| [`kokotable/renderers/core`](#kokotablerendererscore) | 359 | [api-renderers-core.md](api-renderers-core.md) |
+| [`kokotable/renderers/core`](#kokotablerendererscore) | 360 | [api-renderers-core.md](api-renderers-core.md) |
 
 쪽 크기(기본 30) · 필터 거는 때 · 칸 정렬(`cellAlign`) · 쪽 크기 목록(`pageSizeOptions`)은 `KokoProvider`의 `defaults`로 바꿉니다([덮어쓰기와 확장](customization.md)).
 
@@ -66,7 +66,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`KokoColumn`](api-kokotable.md#kokocolumn) | 타입 | 열 하나. | [열 정의 › 공통 열 내보내기](column-definition.md#공통-열-내보내기) |
 | [`KokoColumnGroup`](api-kokotable.md#kokocolumngroup) | 타입 | 여러 열을 머리글 하나 아래 묶는다(다단 머리글) |  |
 | [`KokoColumnInput`](api-kokotable.md#kokocolumninput) | 타입 | `defineColumns` 배열의 한 칸 — 열, 열 묶음, 또는 직접 쓴 TanStack 열 정의 |  |
-| [`KokoTableInstance`](api-kokotable.md#kokotableinstance) | 타입 | `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [내보내기 › 조건에 맞는 전체를 엑셀로 받기](guides/export.md#조건에-맞는-전체를-엑셀로-받기) |
+| [`KokoTableInstance`](api-kokotable.md#kokotableinstance) | 타입 | `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [내보내기 › 버튼을 직접 만들어 전체를 엑셀로 받기](guides/export.md#버튼을-직접-만들어-전체를-엑셀로-받기) |
 | [`KokoTableOptions`](api-kokotable.md#kokotableoptions) | 타입 | `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지. | [Node 백엔드 API › runTableRequest](guides/backend-node-api.md#runtablerequest) |
 | [`LoadedOptions`](api-kokotable.md#loadedoptions) | 타입 | `load(fn)` 의 결과 — 표가 처음 그려질 때 한 번 부르고 그 표가 살아 있는 동안 결과를 쓴다. |  |
 | [`OptionItem`](api-kokotable.md#optionitem) | 타입 | 선택지 하나 — `value` 는 그 열의 값 타입을 따른다. |  |
@@ -234,7 +234,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`CoreMeta`](api-engine.md#coremeta) | 타입 | 코어 슬라이스 — 이 모듈이 소유하는 키. |  |
 | [`CsvOptions`](api-engine.md#csvoptions) | 타입 | `toCsv` 의 옵션이다 |  |
 | [`DATE_GROUPING_TRANSFORMS`](api-engine.md#date_grouping_transforms) | 값 | 날짜 · 시각 열에 고를 수 있는 단위 — 짧은 구간부터 |  |
-| [`DATE_OPERATORS`](api-engine.md#date_operators) | 값 | 백엔드가 받는 날짜 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다. |  |
+| [`DATE_OPERATORS`](api-engine.md#date_operators) | 값 | 백엔드의 날짜 필터가 받는 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다. |  |
 | [`DEFAULT_DESCRIBE_LABELS`](api-engine.md#default_describe_labels) | 값 | 필터 값 문구의 기본 한국어 라벨 — `(없음)`·`예`/`아니오`·`외 N개` 등, `labels` 를 주지 않으면 이것을 쓴다. |  |
 | [`DEFAULT_GROUP_BATCH_SIZE`](api-engine.md#default_group_batch_size) | 값 | 서버 그룹핑 "더 보기" 한 배치 — 사용자가 고르지 않는 값이다. |  |
 | [`DEFAULT_MAX_PAGE_SIZE`](api-engine.md#default_max_page_size) | 값 | `pageSize` 상한 기본값 — 앱 기본 쪽 크기(`options.pageSize`)가 더 크면 그쪽 |  |
@@ -249,8 +249,8 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`DateBound`](api-engine.md#datebound) | 타입 | 날짜 범위의 한쪽 끝 — `YYYY-MM-DD` 문자열이나 Date, `null` 이면 그쪽이 열린 범위다. |  |
 | [`DateFilterMeta`](api-engine.md#datefiltermeta) | 타입 | 열 meta 의 날짜 필터 슬라이스 — `dateFilterMode`(범위 입력 방식)를 담는다. |  |
 | [`DateFilterMode`](api-engine.md#datefiltermode) | 타입 | 날짜 열 필터의 범위 입력 방식 — `month` · `quarter` · `year` 는 그 기간 하나를 골라 범위로 채우고, `range` 는 시작·끝 날짜를 직접 넣는다. |  |
-| [`DateFilterValue`](api-engine.md#datefiltervalue) | 타입 | `YYYY-MM-DD`(또는 Date) 하나 · 범위 `[lo, hi]` · `inPeriod` 토큰 |  |
-| [`DateOperator`](api-engine.md#dateoperator) | 타입 | 날짜 필터 연산자 — 비교, 범위(`between` · `betweenInclusive` · `dateBetween`), 상대 기간(`inPeriod`). |  |
+| [`DateFilterValue`](api-engine.md#datefiltervalue) | 타입 | `YYYY-MM-DD`(또는 Date) 하나 · 범위 `[lo, hi]` · `inPeriod` 토큰 · `isEmpty` 방향 boolean |  |
+| [`DateOperator`](api-engine.md#dateoperator) | 타입 | 날짜 필터 연산자 — 비교, 범위(`between` · `betweenInclusive` · `dateBetween`), 상대 기간(`inPeriod`), 비어 있음(`isEmpty`). |  |
 | [`DateProps`](api-engine.md#dateprops) | 타입 | `date` 열의 props — 공통 칸에 `withTime`(시각까지) 을 더한 것이다. |  |
 | [`DependentFilterMeta`](api-engine.md#dependentfiltermeta) | 타입 | 상위 열 값에 매인 선택지 — 항목의 `parent` 가 상위 열의 값이다 |  |
 | [`DependentFilterSlice`](api-engine.md#dependentfilterslice) | 타입 | `ColumnMeta` 슬라이스 |  |
@@ -555,7 +555,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`formatLocalDate`](api-engine.md#formatlocaldate) | 함수 | 로컬 `YYYY-MM-DD`. |  |
 | [`formatLocaleDate`](api-engine.md#formatlocaledate) | 함수 | `Date` → 로캘 날짜(·시각) 문자열 |  |
 | [`formatLocaleNumber`](api-engine.md#formatlocalenumber) | 함수 | 숫자 → 로캘 문자열. |  |
-| [`formatRowForExport`](api-engine.md#formatrowforexport) | 함수 | 행 하나를 컬럼 순서의 문자열 배열로 — XLSX/PDF 어댑터가 셀 값을 만들 때 쓴다 | [내보내기 › 조건에 맞는 전체를 엑셀로 받기](guides/export.md#조건에-맞는-전체를-엑셀로-받기) |
+| [`formatRowForExport`](api-engine.md#formatrowforexport) | 함수 | 행 하나를 컬럼 순서의 문자열 배열로 — XLSX/PDF 어댑터가 셀 값을 만들 때 쓴다 | [내보내기 › 버튼을 직접 만들어 전체를 엑셀로 받기](guides/export.md#버튼을-직접-만들어-전체를-엑셀로-받기) |
 | [`formatValueForExport`](api-engine.md#formatvalueforexport) | 함수 | 값을 내보내기용 문자열로 — 포맷터가 없을 때의 기본 |  |
 | [`getValue`](api-engine.md#getvalue) | 함수 | dot-path 값 추출 (lodash `get` 대체 — 코어는 의존성 0 을 유지한다). | [코어 폴더 지도 › 열과 행 정의 찾기](source-map.md#열과-행-정의-찾기) |
 | [`groupDepth`](api-engine.md#groupdepth) | 함수 | 트리의 최대 깊이 (그룹 레벨 수) |  |
@@ -769,7 +769,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`KokoRegionPropsMap`](api-table-props.md#kokoregionpropsmap) | 타입 | 화면이 구역마다 |  |
 | [`KokoTable`](api-table-components.md#kokotable) | 컴포넌트 · 값 | 선택한 키트의 부품으로 표를 그린다. | [KokoTable props](guides/table-screen.md) |
 | [`KokoTableComponents`](api-table-props.md#kokotablecomponents) | 타입 | 기본 HTML과 공유하는 부품 및 표 내부의 행·상태 부품. |  |
-| [`KokoTableInstance`](api-table-props.md#kokotableinstance) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [내보내기 › 조건에 맞는 전체를 엑셀로 받기](guides/export.md#조건에-맞는-전체를-엑셀로-받기) |
+| [`KokoTableInstance`](api-table-props.md#kokotableinstance) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [내보내기 › 버튼을 직접 만들어 전체를 엑셀로 받기](guides/export.md#버튼을-직접-만들어-전체를-엑셀로-받기) |
 | [`KokoTableJsonOptions`](api-table-props.md#kokotablejsonoptions) | 타입 | 직렬화 꼴의 표 옵션 — `useKokoTable` 옵션의 JSON 부분. |  |
 | [`KokoTableLabelsInput`](api-table-props.md#kokotablelabelsinput) | 타입 | Provider 에 넘기는 부분 덮어쓰기 |  |
 | [`KokoTableOptions`](api-table-props.md#kokotableoptions) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지. | [Node 백엔드 API › runTableRequest](guides/backend-node-api.md#runtablerequest) |
@@ -894,6 +894,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`EditFormField`](api-renderers-core.md#editformfield) | 타입 | 편집 창의 칸 하나 — 라벨 위, 입력 아래로 그린다. |  |
 | [`EditingCellRef`](api-renderers-core.md#editingcellref) | 타입 | 편집기가 열린 칸 — 행 id 와 열 id |  |
 | [`EditingOptions`](api-renderers-core.md#editingoptions) | 타입 | 편집 설정 — 표 옵션 `edit` 와 같은 꼴(`TableEdit`). |  |
+| [`ExportFormat`](api-renderers-core.md#exportformat) | 타입 | 내보낼 형식 — CSV 말고는 어댑터에 변환 함수가 있어야 한다. |  |
 | [`ExpressionValidation`](api-renderers-core.md#expressionvalidation) | 타입 | `validateExpression` 의 결과다 |  |
 | [`FilterInputKind`](api-renderers-core.md#filterinputkind) | 타입 | 날짜와 시각은 같은 입력을 쓰고, custom은 앱이 그린다. |  |
 | [`FilterModalSearch`](api-renderers-core.md#filtermodalsearch) | 타입 | 모달이 요구하는 최소 검색 상태 — 검색·취소·초기화가 각각 부르는 메서드 |  |

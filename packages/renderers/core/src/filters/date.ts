@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FilterField } from "../../../../core/src/columnFilters/filter";
 import { dateFilterModeOf } from "../../../../core/src/columns/dateMeta";
 import { PERIOD_TOKENS } from "../../../../core/src/filters/date";
+import { isValuelessOperator } from "../../../../core/src/filters/operators";
 import { DEFAULT_UI_LABELS, periodLabel, type KokoUiLabels } from "../labels";
 import { useTableLabels } from "../provider";
 import { slotClass } from "../slots";
@@ -65,14 +66,13 @@ export const startOfMonth = (d: Date): Date => new Date(d.getFullYear(), d.getMo
  */
 export const addMonths = (d: Date, n: number): Date => new Date(d.getFullYear(), d.getMonth() + n, 1);
 
-/** 빠른 기간 — 범위 달력 위의 칩. 서버 토큰(inPeriod)이 아니라 구체 날짜를 채운다. `id` 는 같은 뜻의 기간 토큰이다
+/** 빠른 기간 — 범위 달력 위의 칩. 서버 토큰(inPeriod)이 아니라 구체 날짜를 채운다. `id` 는 같은 뜻의 기간 토큰이고 범위도 그것과 같다(이번 주는 월요일부터)
  * @param now - 상대 기간을 계산할 기준 시각.
  * @param ui - 칩 문구를 읽을 UI 라벨 (`period*`). 주지 않으면 기본 한국어.
  */
 export function quickRanges(now = new Date(), ui: KokoUiLabels = DEFAULT_UI_LABELS): Array<{ id: string; label: string; range: [Date, Date] }> {
   const today = startOfDay(now);
-  const dow = today.getDay();
-  const weekStart = addDays(today, -dow);
+  const weekStart = addDays(today, -((today.getDay() + 6) % 7));
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
   const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
   const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
@@ -216,8 +216,8 @@ export function isDateRangeField(field: FilterField): boolean {
   return (field.variant === "date" || field.variant === "datetime") && DATE_RANGE_OPERATORS.has(field.operator);
 }
 
-/** 날짜 필터의 입력 모양 — 월/분기/년 선택 · 상대 기간 토큰 · 날짜 한 칸 · 범위 두 칸 */
-export type DateFilterMode = "period" | "token" | "single" | "range";
+/** 날짜 필터의 입력 모양 — 월/분기/년 선택 · 상대 기간 토큰 · 날짜 한 칸 · 범위 두 칸 · 값 없음(비어 있음) */
+export type DateFilterMode = "period" | "token" | "single" | "range" | "valueless";
 
 /** `useDateFilter` 의 결과 — 모양과 칸마다의 글자 · 확정 동작. */
 export interface UseDateFilterReturn {
@@ -225,6 +225,8 @@ export interface UseDateFilterReturn {
   mode: DateFilterMode;
   /** 월/분기/년 모드 — `mode === "period"` 일 때만. */
   periodMode: PeriodMode | null;
+  /** 값 없는 연산자(`mode === "valueless"`)일 때 칸 대신 띄울 안내. */
+  valuelessHint: string;
   /** 날짜 한 칸의 글자(`YYYY-MM-DD` 또는 빈 글자). */
   single: string;
   /** 범위 시작 글자. */
@@ -278,11 +280,13 @@ export function useDateFilter(field: FilterField): UseDateFilterReturn {
     setSingleText(range ? "" : asText(field.value));
   }, [field.value]);
 
-  const mode: DateFilterMode = periodMode ? "period" : isPeriod ? "token" : isRange ? "range" : "single";
+  const mode: DateFilterMode = isValuelessOperator(field.operator) ? "valueless"
+    : periodMode ? "period" : isPeriod ? "token" : isRange ? "range" : "single";
 
   return {
     mode,
     periodMode,
+    valuelessHint: ui.emptyOnlyHint,
     single,
     from,
     to,

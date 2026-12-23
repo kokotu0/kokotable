@@ -41,7 +41,8 @@ describe("연산자 이름 — 백엔드 목록과 1:1", () => {
   it("text/number/date/boolean/relation/linear 는 백엔드 목록과 집합이 같다", () => {
     expect([...textKind.operatorNames].sort()).toEqual([...TEXT_OPERATORS].sort());
     expect([...numberKind.operatorNames].sort()).toEqual([...NUMBER_OPERATORS].sort());
-    expect([...dateKind.operatorNames].sort()).toEqual([...DATE_OPERATORS].sort());
+    // isEmpty 는 백엔드가 날짜 필터보다 먼저 처리해 그 목록에 없다
+    expect([...dateKind.operatorNames].sort()).toEqual([...DATE_OPERATORS, "isEmpty"].sort());
     expect(booleanKind.operatorNames).toEqual([...BOOLEAN_OPERATORS]);
     expect([...relationKind.operatorNames].sort()).toEqual([...RELATION_OPERATORS].sort());
     expect([...linearKind.operatorNames].sort()).toEqual([...LINEAR_OPERATORS].sort());

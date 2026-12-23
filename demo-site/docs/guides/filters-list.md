@@ -27,7 +27,7 @@ const columns = defineColumns<Order>([
 | 고른 값을 뺀 나머지 | `notInArray` | 제외 | `["완료", "취소"]` |
 | 고른 값 하나와 같은 행 | `equals` | 같음 | `"완료"` |
 | 고른 값 하나와 다른 행 | `notEquals` | 다름 | `"완료"` |
-| 두 값 사이에 있는 행 | `between` | 범위(초과·미만) | `["GOLD", "VIP"]` |
+| 두 값 사이에 있는 행 | `between` | 범위 | `["GOLD", "VIP"]` |
 
 - 메뉴에는 `inArray`와 `notInArray`만 나옵니다. 나머지는 `filter.operators`에 적어야 합니다.
 - `in`과 `inArrayFilter`는 `inArray`와, `notIn`은 `notInArray`와 같습니다.
@@ -114,7 +114,7 @@ const columns = defineColumns<Order>([
 
 ## 두 값 사이 찾기 — `between`
 
-여러 개를 고르는 필터에 `operators: ["between"]`을 주면, 고른 두 값 사이에 있는 행을 찾습니다. 메뉴에는 ‘범위(초과·미만)’로 나오지만, 목록 필터에서는 고른 두 값도 **포함합니다**.
+여러 개를 고르는 필터에 `operators: ["between"]`을 주면, 고른 두 값 사이에 있는 행을 찾습니다. 고른 두 값도 **포함합니다**. 숫자와 날짜의 `between`은 양끝을 빼므로 서로 다릅니다.
 
 순서는 목록에 적은 순서가 아니라 저장된 값의 글자 순서입니다. 그래서 `GOLD`와 `VIP` 사이에는 `NORMAL`도 들어갑니다.
 

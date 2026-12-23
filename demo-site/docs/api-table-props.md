@@ -192,7 +192,8 @@ interface EditFormDialogProps<T extends RowData>
 | `row?` | `Row<T> \| null` | 미기재 | 고칠 행 — 없으면 새 행. |
 | `title?` | `string` | 미기재 | 제목 — 없으면 `labels.ui.editDialogTitle` · `createDialogTitle`. |
 | `onSubmit` | `(changes: ReadonlyArray<readonly [columnId: string, value: unknown]>) => void \| Promise<unknown>` | 해당 없음 (필수) | 저장 — 바뀐 칸(새 행이면 입력한 칸)을 받는다. Promise 면 기다린다. |
-| `onClose` | `() => void` | 해당 없음 (필수) | 닫기. |
+| `onClose` | `() => void` | 해당 없음 (필수) | 닫기 — 저장이 끝났거나 바뀐 것이 없을 때. |
+| `onCancel?` | `() => void` | 미기재 | 저장하지 않고 닫기 — '취소' · Escape · 창 밖 누르기. 없으면 `onClose`. |
 | `EditCellComponent?` | `ComponentType<CellEditorProps<T>>` | 미기재 | 칸 편집기를 바꿔 끼운다 — 표의 `EditCellComponent` 와 같다. |
 
 관련: [`CellEditorProps`](api-renderers-core.md#celleditorprops)
@@ -226,12 +227,14 @@ interface ExportButtonsProps<T extends RowData> extends UseExportOptions<T>
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `label?` | `ReactNode` | `내려받기 아이콘만` | 단추 글 |
+| `all?` | `boolean` | `false` | 조건에 맞는 전체 행을 내보내는 줄도 둔다. 누르면 전체 행을 한 번 더 조회하므로(서버 모드) 서버가 그만큼 큰 쪽을 받아 줄 때 켠다. `KokoTable` · `TableRoot` 안이거나 `table` 에 `useKokoTable` 이 준 표를 넘겼을 때 쓴다 — 그 밖에는 `fetchAll` 도 넘긴다. |
 | `formatLabels?` | `{ csv?: string; xlsx?: string; pdf?: string; print?: string }` | 미기재 | 형식 이름 — 언어와 무관한 낱말이라 문구 묶음에 두지 않았다 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `className?` | `string` | 미기재 | 단추에 더할 class. |
 | `table` | `Table<T> \| DataTable<T>` | 해당 없음 (필수) | 내보낼 표 — TanStack 인스턴스 또는 `useDataTable` 결과. |
 | `adapter?` | `ExportAdapter<T> \| undefined` | 미기재 | XLSX · PDF · 인쇄 어댑터 — 변환은 앱 몫이다. 렌더마다 새로 만들지 않게 메모해 둔다. |
 | `fileName?` | `string \| undefined` | `"export"` | 내려받을 파일 이름(확장자 제외). |
 | `csvOptions?` | `CsvOptions \| undefined` | 미기재 | CSV 옵션 — 구분자 · BOM 등. 포맷터는 Provider 것이 기본이다. |
+| `fetchAll?` | `(() => Promise<T[]>) \| undefined` | 미기재 | 조건에 맞는 전체 행을 받는 함수 — 표의 `fetchAll`. 있어야 `exportAll` 이 동작한다. |
 
 관련: [`UseExportOptions`](api-renderers-core.md#useexportoptions) · [`DataTable`](api-engine.md#datatable) · [`ExportAdapter`](api-engine.md#exportadapter) · [`CsvOptions`](api-engine.md#csvoptions)
 
@@ -273,13 +276,13 @@ interface FilterModalButtonProps<T extends RowData> extends Omit<FilterModalProp
 | `tooltip?` | `string` | 미기재 | 설명 미기재 |
 | `labels?` | `Partial<{ search: string; cancel: string; reset: string; }> \| undefined` | 미기재 | 설명 미기재 |
 | `search` | `FilterModalSearch<T>` | 해당 없음 (필수) | 설명 미기재 |
+| `className?` | `string \| undefined` | 미기재 | 설명 미기재 |
 | `source?` | `AnyFilterSource<T> \| undefined` | 미기재 | 필드를 읽을 곳 — 없으면 `search` |
 | `title?` | `ReactNode` | 미기재 | 설명 미기재 |
 | `direction?` | `"column" \| "grid" \| undefined` | 미기재 | 설명 미기재 |
 | `gridCols?` | `Partial<GridColsConfig> \| GridColCount \| undefined` | 미기재 | 설명 미기재 |
 | `children?` | `ReactNode` | 미기재 | 설명 미기재 |
 | `closeOnReset?` | `boolean \| undefined` | 미기재 | 설명 미기재 |
-| `className?` | `string \| undefined` | 미기재 | 설명 미기재 |
 
 관련: [`FilterModalSearch`](api-renderers-core.md#filtermodalsearch) · [`AnyFilterSource`](api-engine.md#anyfiltersource) · [`GridColsConfig`](api-renderers-core.md#gridcolsconfig) · [`GridColCount`](api-renderers-core.md#gridcolcount)
 
@@ -736,9 +739,10 @@ interface OperatorMenuProps
 | `operator` | `FilterOperator` | 해당 없음 (필수) | 설명 미기재 |
 | `options` | `readonly FilterOperator[]` | 해당 없음 (필수) | 설명 미기재 |
 | `onChange` | `(operator: FilterOperator) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `variant?` | `FilterVariant` | 미기재 | 필드의 입력 종류 — 종류에 따라 뜻이 다른 연산자의 이름을 고른다. |
+| `className?` | `string` | 미기재 | 단추에 더할 class. |
 
-관련: [`FilterOperator`](api-kokotable.md#filteroperator)
+관련: [`FilterOperator`](api-kokotable.md#filteroperator) · [`FilterVariant`](api-kokotable.md#filtervariant)
 
 ### `PaginationProps`
 

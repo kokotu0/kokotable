@@ -369,7 +369,7 @@ type KokoColumnInput<T extends RowData> = KokoColumn<T> | KokoColumnGroup<T> | (
 
 ### `KokoTableInstance`
 
-타입 · `packages/core/src/options/types.ts` · 안내: [내보내기 › 조건에 맞는 전체를 엑셀로 받기](guides/export.md#조건에-맞는-전체를-엑셀로-받기)
+타입 · `packages/core/src/options/types.ts` · 안내: [내보내기 › 버튼을 직접 만들어 전체를 엑셀로 받기](guides/export.md#버튼을-직접-만들어-전체를-엑셀로-받기)
 
 `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다
 
@@ -1022,12 +1022,12 @@ interface TableEdit<T>
 |---|---|---|---|
 | `mode?` | `"cell" \| "row" \| "modal"` | 미기재 | `"cell"` 칸 하나(기본) · `"row"` 행 전체를 입력으로 · `"modal"` 행 두 번 누름으로 편집 창 |
 | `activate?` | `EditActivate` | 미기재 | 칸 편집으로 들어가는 몸짓 — 없으면 앱 기본값(`defaults.editActivate`), 그것도 없으면 `"doubleClick"` |
-| `onCommit?` | `(value: unknown, row: T, columnId: string) => void \| Promise<unknown>` | 미기재 | 값 확정 — 자기 `edit.onCommit` 이 없는 열에서 불린다(열의 것이 이긴다). Promise 면 기다리는 동안 칸을 흐리게, 거부되면 되돌리고 오류를 보인다 |
-| `onCancel?` | `(row: T) => void` | 미기재 | 편집 취소 |
+| `onCommit?` | `(value: unknown, row: T, columnId: string) => void \| Promise<unknown>` | 미기재 | 값 확정 — 자기 `edit.onCommit` 이 없는 열에서 불린다(열의 것이 이긴다). Promise 면 기다리는 동안 칸을 흐리게, 거부되면 되돌리고 오류를 보인다. 칸 편집에서 이것 없이 `onSave` 만 주면 고친 칸 하나를 담은 `onSave(patch, row)` 를 대신 부른다. |
+| `onCancel?` | `(row: T) => void` | 미기재 | 편집 취소 — 칸 · 행 편집을 그만두거나, 기본 편집 창을 저장하지 않고 닫을 때 |
 | `onEditRow?` | `(row: T) => void` | 미기재 | row · modal 방식에서 편집에 들어갈 때 |
 | `rowId?` | `string \| null` | 미기재 | row 방식에서 편집 중인 행 id (제어형). 없으면 행 두 번 누름이 정한다 |
 | `enabled?` | `(row: T) => boolean` | 미기재 | 행마다 편집을 허락할지 — `false` 인 행은 칸이 입력으로 바뀌지 않고(늘 입력 · 스위치 칸도 보기로), 행 · 편집 창 편집에도 들어가지 않는다. 없으면 모든 행. 예: `enabled: (row) => row.status !== "완료"` |
-| `onSave?` | `(patch: Partial<T>, row: T) => void \| Promise<unknown>` | 미기재 | 행 저장 — row 방식의 '저장' 단추와 편집 창의 '저장'이 부른다. `patch` 에는 **바뀐 칸만** 담긴다(점 경로 열은 그 모양대로 중첩). 이것을 주면 row 방식은 칸마다 확정하지 않고 모았다가 저장 때 한 번에 넘긴다. Promise 면 기다리는 동안 단추를 막고, 거부되면 편집을 닫지 않고 오류를 보인다. 없으면 편집 창은 바뀐 칸마다 `onCommit`(없으면 원본에 직접 쓰기)을 부른다. |
+| `onSave?` | `(patch: Partial<T>, row: T) => void \| Promise<unknown>` | 미기재 | 행 저장 — row 방식의 '저장' 단추와 편집 창의 '저장'이 부른다. 칸 편집은 `onCommit` 이 없을 때 고친 칸마다 부른다. `patch` 에는 **바뀐 칸만** 담긴다(점 경로 열은 그 모양대로 중첩). 이것을 주면 row 방식은 칸마다 확정하지 않고 모았다가 저장 때 한 번에 넘긴다. Promise 면 기다리는 동안 단추를 막고, 거부되면 편집을 닫지 않고 오류를 보인다. 없으면 편집 창은 바뀐 칸마다 `onCommit`(없으면 원본에 직접 쓰기)을 부른다. |
 | `onCreate?` | `(values: Partial<T>) => void \| Promise<unknown>` | 미기재 | 새 행 — 주면 표 위에 '추가' 단추가 생기고, 같은 편집 창을 빈 값으로 연다. `values` 는 입력한 칸만 담는다. 행을 실제로 넣는 것(자료 배열 · 서버 요청 뒤 다시 조회)은 앱 몫이다. Promise 규칙은 `onSave` 와 같다. |
 | `onDelete?` | `(row: T) => void \| Promise<unknown>` | 미기재 | 행 삭제 — 주면 행 끝에 '삭제' 단추가 생기고, 확인 창을 거쳐 부른다. 지우는 것은 앱 몫이다 |
 | `actions?` | `boolean` | 미기재 | 행 끝 글자 단추('수정' · '삭제', 편집 중 '저장' · '취소') — 기본은 `onSave` · `onCreate` · `onDelete` 가운데 하나라도 있으면 켠다. '수정'은 row · modal 방식에서만, '삭제'는 `onDelete` 가 있을 때만 보인다. 행 작업 열(`rowActions`)이 있으면 그 앞에 놓인다. |
