@@ -272,3 +272,14 @@ Node, Rust, Java 서버로 켜는 법은 [저장소 README](https://github.com/k
 <!-- example: theming/override -->
 
 쓰는 법: [테마](theming.md) · [덮어쓰기와 확장](customization.md)
+
+## 아직 없는 기능
+
+도입하기 전에 확인하세요. 1.0.0에는 아래 기능이 없습니다.
+
+| 기능 | 대신 쓸 수 있는 것 |
+|---|---|
+| 부모와 자식이 있는 트리 데이터 펼치기 | [그룹핑](guides/grouping.md), [행 펼치기](guides/rows.md#펼치기--detail) |
+| 행을 끌어 순서 바꾸기 | 없음 |
+| 스크롤하면 다음 페이지를 이어 받기 | [페이지 · 가상화](guides/pagination-virtualization.md) |
+| 셀 여러 개를 골라 복사하고 붙여 넣기 | [한 행 복사](guides/export.md#클립보드) |

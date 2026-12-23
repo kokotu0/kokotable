@@ -52,6 +52,25 @@ import "@mantine/core/styles.layer.css";
 @import "kokotable/theme.css";
 ```
 
+<a id="tailwind-빌드-연결하기"></a>
+
+이 두 줄은 앱의 빌드에 Tailwind CSS가 연결되어 있어야 동작합니다. Tailwind CSS를 처음 넣는 Vite 앱이라면 플러그인을 설치하고 설정에 추가하세요. 빠뜨리면 오류 없이 빌드되지만 표에 모양이 나오지 않습니다.
+
+```bash
+npm i -D @tailwindcss/vite@4
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+
+export default defineConfig({ plugins: [react(), tailwindcss()] });
+```
+
+Vite가 아닌 앱은 [Tailwind CSS 설치 안내](https://tailwindcss.com/docs/installation)를 보세요.
+
 <a id="화면에-보이는-부분만-그리기"></a>
 
 ### 4. 행이 아주 많을 때

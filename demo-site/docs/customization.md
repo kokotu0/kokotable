@@ -89,6 +89,10 @@ export function AppTables({ children }: { children: ReactNode }) {
 | `cellOverflow` | 셀보다 긴 내용을 자를지(`"hidden"`). 너비를 조절하는 표는 항상 말줄임표로 자릅니다. | `"visible"` |
 | `skeletonRows` · `dimWhileLoading` | 첫 조회 때 보여 줄 빈 행 수, 다시 조회할 때 표를 흐리게 할지 | `5` · `false` |
 | `groupedColumnMode` | 묶은 열을 숨기거나(`"remove"`) 앞으로 옮기거나(`"reorder"`) 그대로 둡니다(`false`). | `"remove"` |
+| `groupRowLayout` | 그룹 줄의 집계값을 열마다 놓거나(`"columns"`) 한 셀에 모읍니다(`"inline"`). | `"columns"` |
+| `groupCount` | 그룹 이름 옆의 건수. 항상(`"always"`), 두 건 이상일 때만(`"multiple"`), 보이지 않게(`"never"`) | `"always"` |
+| `groupedLeafCells` | 묶은 열을 본문에 남겼을 때 데이터 행에도 그 값을 보일지(`"show"`), 비울지(`"hide"`) | `"show"` |
+| `resizeHandleVisibility` | 열 너비를 끄는 자리를 마우스를 올릴 때(`"hover"`) 또는 항상(`"always"`) 표시 | `"hover"` |
 | `paginationTotal` | 전체 건수를 `1–30 / 1,332건`(`"range"`)이나 `1,332건`(`"count"`)으로 표시 | `"range"` |
 | `paginationJumpTo` | 페이지 번호를 입력해 이동하는 버튼 | `false` |
 | `compactFilters` | 복잡한 필터를 한 줄로 줄이고 누르면 펼칠지 | `true` |

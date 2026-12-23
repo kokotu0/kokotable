@@ -157,6 +157,7 @@ export function OrdersPivot({ rows }: { rows: Order[] }) {
 | `density` · `maxHeight` · `stickyHeader` · `cellOverflow` | 일반 표와 같은 [모양 설정](../customization.md#내장-기본값-확인하기). 첫 열은 스크롤해도 그대로 보입니다. |
 | `formatValue` | 셀에 표시할 글자를 직접 만드는 함수 |
 | `corner` · `totalLabel` | 왼쪽 위 셀의 내용 · 합계의 이름(기본값 “합계”) |
+| `valueLabels` · `rowLabels` | 값과 행 기준의 이름을 바꿉니다. 예: `valueLabels={{ amount_SUM: "매출" }}`, `rowLabels={["상태"]}` |
 | `renderHeader` · `renderHeaderActions` | 헤더를 직접 그리는 함수와, 헤더에 앱의 버튼을 더하는 함수. 뒤의 함수가 받는 값은 [`PivotHeaderContext`](../api-table-props.md#pivotheadercontext)에 있습니다. |
 | `columnMenuItems` · `rowMenuItems` | 헤더 메뉴와 행 우클릭 메뉴의 항목. [일반 표와 쓰는 법이 같습니다](menus.md). |
 | `getRowProps` · `headerCellProps` | 행과 헤더 셀에 붙일 속성을 돌려주는 함수 |
