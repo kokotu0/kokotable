@@ -371,6 +371,8 @@ async function learning(page, base) {
   const check = async (slug, group) => {
     await expect.poll(() => new URL(page.url()).hash).toBe("#/docs/" + slug);
     await expect(position).toContainText(group);
+    // 길 안내는 바로 바뀌고 글은 받은 뒤에 온다. 그 사이에는 앞 글의 제목에 초점이 남아 있다
+    await expect(page.locator("[aria-busy]")).toHaveCount(0);
     await expect(page.locator(".doc-body h1").first()).toBeFocused();
     await fits(page);
   };
@@ -425,6 +427,9 @@ async function learning(page, base) {
       await check(slug, group);
       await pager.getByRole("button", { name: /이전/ }).press("Space");
       await expect.poll(() => new URL(page.url()).hash).toBe("#/docs/" + previous);
+      // 글은 여는 대로 받는다 — 앞 글이 뜬 뒤에 넘겨야 돌아온 글의 제목으로 초점이 간다
+      await expect(page.locator("[aria-busy]")).toHaveCount(0);
+      await expect(page.locator(".doc-body h1").first()).toBeFocused();
       await next();
       await check(slug, group);
     }
