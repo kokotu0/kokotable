@@ -270,16 +270,23 @@ export interface DetailPanelRowContext<T extends RowData = unknown> {
   content: ReactNode;
 }
 
-/** 집계 결과, 함수 후보와 변경 알림을 지정한다. */
+/** 그룹 줄의 집계값 하나 — `components.AggregateChip` 이 받는다. `useAggregateChip(props)` 가 표시할 글과 메뉴를 돌려준다. */
 export interface AggregateChipProps {
+  /** 지금 보이는 집계 함수. */
   aggFn: AggregationId;
+  /** 그 함수의 값. 단위를 붙이기 전의 숫자나 글자다. */
   value: ReactNode;
+  /** 다른 함수로 바꾼다. 고를 함수가 하나뿐이면 없다. */
   onChangeAggFn?(fn: AggregationId): void;
+  /** 바꿀 수 있는 함수. */
   options?: AggregationId[];
+  /** 함수의 이름과 계산을 찾을 목록. 없으면 Provider 의 것. */
   registry?: Registry<AggregationDef>;
+  /** 집계한 열의 이름 — 접근성 이름 "금액 합계: ₩1,234" 의 앞부분. */
   columnLabel?: string;
   /** 집계한 열의 정의. 합계 · 최대처럼 열과 단위가 같은 값은 이 열의 표기(통화 · 단위 · 날짜)로 적는다. */
   column?: ColumnMetaSource;
+  /** 덧붙일 class. */
   className?: string;
 }
 

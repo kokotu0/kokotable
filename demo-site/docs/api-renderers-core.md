@@ -4719,7 +4719,7 @@ function toggleAggregation(spec: AggregationSpec, columnId: string, fn: Aggregat
 
 ### `useAggregateChip`
 
-훅 · `packages/renderers/core/src/grouping/aggregateChip.ts`
+훅 · `packages/renderers/core/src/grouping/aggregateChip.ts` · 안내: [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기)
 
 집계 칩 하나의 상태 — `"합계: 1,234"` 의 글·접근명·색과 함수 바꾸기 메뉴.
 

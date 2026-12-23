@@ -20,6 +20,7 @@
 
 - **날짜 열의 `min` · `max`** — 집계 메뉴에도 나온다. `agg: "max"` 면 그룹의 마지막 날이다.
 - **사용자 집계의 `inheritFormat: true`** — 결과를 열의 통화 · 단위 · 날짜로 적는다. 없으면 예전처럼 숫자다.
+- **`AggregateChipProps` 타입**(`kokotable/table`) — `components.AggregateChip` 을 바꾸는 부품이 받는 속성. `useAggregateChip(props)` 에 그대로 넘기면 단위가 붙은 글자가 나온다. [안내](demo-site/docs/guides/aggregation.md#칩-대신-숫자만-보이기)
 - **손가락으로 쓰는 기기** — `kokotable/theme.css` · `kokotable/styles.css` 에 누르는 자리(세로 40px), 입력칸 글자 16px, 폭 손잡이 선이 들어 있다. `@media (pointer: coarse)` 안이라 마우스 화면은 그대로다. 칸 오류 문구는 칸 안에도 나온다.
   shadcn 레지스트리로 복사한 표는 앱 CSS 에 `@import "kokotable/touch.css";` 한 줄을 더한다. [안내](demo-site/docs/guides/phone.md)
 - **`<ExportButtons all />`** — 조건에 맞는 전체를 내보내는 항목. 내보내지 못하면 단추 옆에 오류 문구가 나온다.

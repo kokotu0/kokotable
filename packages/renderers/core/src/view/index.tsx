@@ -20,7 +20,7 @@ export { useTableRoot } from "./rootContext";
 // 앱 글이 부르는 엔진 도구 — 포맷 전 값 읽기 · 피벗 축 맞바꾸기
 export { extractRowValues, transposePivot } from "kokotable/engine";
 export type {
-  KokoTableComponents, KokoClassNames, EmptyStateProps, LoadingFallbackProps, GroupRowRenderContext, DetailPanelRowContext,
+  KokoTableComponents, KokoClassNames, EmptyStateProps, LoadingFallbackProps, GroupRowRenderContext, DetailPanelRowContext, AggregateChipProps,
 } from "./kit";
 export type { KokoTableSlotProps } from "./slots";
 export {

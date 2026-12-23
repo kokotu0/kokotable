@@ -1,6 +1,6 @@
 # kokotable/table — props와 타입
 
-`kokotable/table`에서 가져오는 이름 71개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotabletable)을 보세요.
+`kokotable/table`에서 가져오는 이름 72개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotabletable)을 보세요.
 
 앱 코드가 한 import 줄로 쓰는 이름입니다. 표 만들기(`defineColumns` · `useKokoTable`), `KokoProvider` · `KokoTable` · `TableRoot`, 자리에 놓는 부품이 여기 있습니다. 키트 모양은 `KokoProvider`의 `renderer`에 `kokotable/renderers/<키트>`의 렌더러(`muiRenderer` 등)를 넘겨 고릅니다. 안내: [KokoTable props](guides/table-screen.md) · [덮어쓰기와 확장](customization.md) · [테마](theming.md).
 
@@ -24,6 +24,29 @@ interface AddRowButtonProps<T extends RowData>
 |---|---|---|---|
 | `table` | `Table<T>` | 해당 없음 (필수) | 열을 읽을 표. |
 | `onCreate` | `(values: Partial<T>) => void \| Promise<unknown>` | 해당 없음 (필수) | 새 행 — 입력한 칸만 담긴 값. 넣는 것은 앱 몫이다. |
+
+### `AggregateChipProps`
+
+타입 · `packages/renderers/core/src/view/kit.tsx` · 안내: [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기)
+
+그룹 줄의 집계값 하나 — `components.AggregateChip` 이 받는다. `useAggregateChip(props)` 가 표시할 글과 메뉴를 돌려준다.
+
+```ts
+interface AggregateChipProps
+```
+
+| 속성 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `aggFn` | `AggregationId` | 해당 없음 (필수) | 지금 보이는 집계 함수. |
+| `value` | `ReactNode` | 해당 없음 (필수) | 그 함수의 값. 단위를 붙이기 전의 숫자나 글자다. |
+| `onChangeAggFn?` | `(fn: AggregationId) => void` | 미기재 | 다른 함수로 바꾼다. 고를 함수가 하나뿐이면 없다. |
+| `options?` | `AggregationId[]` | 미기재 | 바꿀 수 있는 함수. |
+| `registry?` | `Registry<AggregationDef>` | 미기재 | 함수의 이름과 계산을 찾을 목록. 없으면 Provider 의 것. |
+| `columnLabel?` | `string` | 미기재 | 집계한 열의 이름 — 접근성 이름 "금액 합계: ₩1,234" 의 앞부분. |
+| `column?` | `ColumnMetaSource` | 미기재 | 집계한 열의 정의. 합계 · 최대처럼 열과 단위가 같은 값은 이 열의 표기(통화 · 단위 · 날짜)로 적는다. |
+| `className?` | `string` | 미기재 | 덧붙일 class. |
+
+관련: [`AggregationId`](api-kokotable.md#aggregationid) · [`Registry`](api-engine.md#registry) · [`AggregationDef`](api-kokotable.md#aggregationdef) · [`ColumnMetaSource`](api-engine.md#columnmetasource)
 
 ### `AppliedFiltersButtonProps`
 
@@ -629,7 +652,7 @@ interface KokoTableComponents extends RendererComponents
 | `Row` | `ComponentType<DetailedHTMLProps<HTMLAttributes<HTMLTableRowElement>, HTMLTableRowElement>>` | 해당 없음 (필수) | 행. |
 | `Button` | `ComponentType<DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>>` | 해당 없음 (필수) | 정렬·검색·메뉴·쪽 이동 단추. |
 
-관련: [`RendererComponents`](api-renderers-core.md#renderercomponents) · [`EmptyStateProps`](api-table-props.md#emptystateprops) · [`LoadingFallbackProps`](api-table-props.md#loadingfallbackprops) · [`GroupRowRenderContext`](api-table-props.md#grouprowrendercontext) · [`DetailPanelRowContext`](api-table-props.md#detailpanelrowcontext) · [`RendererTextInputProps`](api-renderers-core.md#renderertextinputprops) · [`CellEditorProps`](api-renderers-core.md#celleditorprops) · [`RendererAppearance`](api-renderers-core.md#rendererappearance) · [`RendererState`](api-renderers-core.md#rendererstate)
+관련: [`RendererComponents`](api-renderers-core.md#renderercomponents) · [`EmptyStateProps`](api-table-props.md#emptystateprops) · [`LoadingFallbackProps`](api-table-props.md#loadingfallbackprops) · [`GroupRowRenderContext`](api-table-props.md#grouprowrendercontext) · [`DetailPanelRowContext`](api-table-props.md#detailpanelrowcontext) · [`AggregateChipProps`](api-table-props.md#aggregatechipprops) · [`RendererTextInputProps`](api-renderers-core.md#renderertextinputprops) · [`CellEditorProps`](api-renderers-core.md#celleditorprops) · [`RendererAppearance`](api-renderers-core.md#rendererappearance) · [`RendererState`](api-renderers-core.md#rendererstate)
 
 ### `KokoTableInstance`
 

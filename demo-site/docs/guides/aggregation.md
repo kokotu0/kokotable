@@ -51,6 +51,26 @@
 
 <!-- example: aggregation/client-only -->
 
+### 칩 대신 숫자만 보이기
+
+집계값은 `합계: ₩46,000` 모양의 칩으로 나옵니다. 모양을 바꾸려면 `AggregateChip` 컴포넌트를 바꿉니다. `useAggregateChip`에 받은 속성을 그대로 넘기면 단위가 붙은 글자를 돌려줍니다.
+
+```tsx check
+import { useAggregateChip } from "kokotable/renderers/core";
+import { KokoTable, type AggregateChipProps, type KokoTableInstance } from "kokotable/table";
+
+function Total(props: AggregateChipProps) {
+  const chip = useAggregateChip(props);
+  return <b aria-label={chip.ariaLabel}>{chip.valueText}</b>;   // ₩46,000
+}
+
+export function Orders<T>({ table }: { table: KokoTableInstance<T> }) {
+  return <KokoTable table={table} components={{ AggregateChip: Total }} />;
+}
+```
+
+이렇게 바꾸면 값을 눌러 함수를 바꾸는 메뉴도 사라집니다. 함수는 열 헤더 메뉴나 그룹 설정에서 바꿀 수 있습니다. 메뉴를 직접 그리려면 `chip.options`의 `label`과 `select()`를 쓰세요.
+
 <a id="표-맨-아래-합계-줄-footer"></a>
 <a id="합계-문구-넣기"></a>
 

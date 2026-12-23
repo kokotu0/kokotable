@@ -32,7 +32,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 |---|---|---|
 | [`kokotable`](#kokotable) | 110 | [api-kokotable.md](api-kokotable.md) |
 | [`kokotable/engine`](#kokotableengine) | 550 | [api-engine.md](api-engine.md) |
-| [`kokotable/table`](#kokotabletable) | 124 | [api-table.md](api-table.md) |
+| [`kokotable/table`](#kokotabletable) | 125 | [api-table.md](api-table.md) |
 | [`kokotable/table/virtual`](#kokotabletablevirtual) | 6 | [api-table-virtual.md](api-table-virtual.md) |
 | [`kokotable/renderers/core`](#kokotablerendererscore) | 363 | [api-renderers-core.md](api-renderers-core.md) |
 
@@ -66,7 +66,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`KokoColumn`](api-kokotable.md#kokocolumn) | 타입 | 열 하나. | [열 정의 › 공통 열 내보내기](column-definition.md#공통-열-내보내기) |
 | [`KokoColumnGroup`](api-kokotable.md#kokocolumngroup) | 타입 | 여러 열을 머리글 하나 아래 묶는다(다단 머리글) |  |
 | [`KokoColumnInput`](api-kokotable.md#kokocolumninput) | 타입 | `defineColumns` 배열의 한 칸 — 열, 열 묶음, 또는 직접 쓴 TanStack 열 정의 |  |
-| [`KokoTableInstance`](api-kokotable.md#kokotableinstance) | 타입 | `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [내보내기 › 버튼을 직접 만들어 전체를 엑셀로 받기](guides/export.md#버튼을-직접-만들어-전체를-엑셀로-받기) |
+| [`KokoTableInstance`](api-kokotable.md#kokotableinstance) | 타입 | `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기) |
 | [`KokoTableOptions`](api-kokotable.md#kokotableoptions) | 타입 | `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지. | [Node 백엔드 API › runTableRequest](guides/backend-node-api.md#runtablerequest) |
 | [`LoadedOptions`](api-kokotable.md#loadedoptions) | 타입 | `load(fn)` 의 결과 — 표가 처음 그려질 때 한 번 부르고 그 표가 살아 있는 동안 결과를 쓴다. |  |
 | [`OptionItem`](api-kokotable.md#optionitem) | 타입 | 선택지 하나 — `value` 는 그 열의 값 타입을 따른다. |  |
@@ -720,6 +720,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 |---|---|---|---|
 | [`AddRowButton`](api-table-components.md#addrowbutton) | 컴포넌트 · 값 | 표 위 '추가' — 편집 창을 빈 값으로 연다. | [애드온 › 컴포넌트 목록](guides/addons.md#컴포넌트-목록) |
 | [`AddRowButtonProps`](api-table-props.md#addrowbuttonprops) | 타입 | '추가' 단추의 props. |  |
+| [`AggregateChipProps`](api-table-props.md#aggregatechipprops) | 타입 | 그룹 줄의 집계값 하나 — `components.AggregateChip` 이 받는다. | [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기) |
 | [`AppliedFiltersButton`](api-table-components.md#appliedfiltersbutton) | 컴포넌트 · 값 | 적용 조건 단추 — 걸린 조건 수 배지, 누르면 조건 창. | [애드온 › 적용된 조건 보기 — AppliedFiltersButton](guides/addons.md#적용된-조건-보기--appliedfiltersbutton) |
 | [`AppliedFiltersButtonProps`](api-table-props.md#appliedfiltersbuttonprops) | 타입 | 현재 조건 요약 단추와 초안 적용 동작. |  |
 | [`CardContent`](api-table-components.md#cardcontent) | 컴포넌트 · 값 | 표 인스턴스 없이 조회 결과를 카드 격자로 표시한다. | [모양 바꾸기 › 카드 그리기 — CardContent](guides/shapes.md#카드-그리기--cardcontent) |
@@ -769,7 +770,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`KokoRegionPropsMap`](api-table-props.md#kokoregionpropsmap) | 타입 | 화면이 구역마다 |  |
 | [`KokoTable`](api-table-components.md#kokotable) | 컴포넌트 · 값 | 선택한 키트의 부품으로 표를 그린다. | [KokoTable props](guides/table-screen.md) |
 | [`KokoTableComponents`](api-table-props.md#kokotablecomponents) | 타입 | 기본 HTML과 공유하는 부품 및 표 내부의 행·상태 부품. |  |
-| [`KokoTableInstance`](api-table-props.md#kokotableinstance) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [내보내기 › 버튼을 직접 만들어 전체를 엑셀로 받기](guides/export.md#버튼을-직접-만들어-전체를-엑셀로-받기) |
+| [`KokoTableInstance`](api-table-props.md#kokotableinstance) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기) |
 | [`KokoTableJsonOptions`](api-table-props.md#kokotablejsonoptions) | 타입 | 직렬화 꼴의 표 옵션 — `useKokoTable` 옵션의 JSON 부분. |  |
 | [`KokoTableLabelsInput`](api-table-props.md#kokotablelabelsinput) | 타입 | Provider 에 넘기는 부분 덮어쓰기 |  |
 | [`KokoTableOptions`](api-table-props.md#kokotableoptions) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지. | [Node 백엔드 API › runTableRequest](guides/backend-node-api.md#runtablerequest) |
@@ -1133,7 +1134,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`toDateString`](api-renderers-core.md#todatestring) | 값 | Date 를 로컬 시간 기준 `YYYY-MM-DD` 문자열로 바꾼다 |  |
 | [`toRegistry`](api-renderers-core.md#toregistry) | 함수 | 배열 · 레지스트리 · undefined 를 모두 레지스트리로 (배열은 `base` 위에 add) |  |
 | [`toggleAggregation`](api-renderers-core.md#toggleaggregation) | 함수 | 명세에서 함수 하나를 켜거나 끈다. |  |
-| [`useAggregateChip`](api-renderers-core.md#useaggregatechip) | 훅 | 집계 칩 하나의 상태 — `"합계: 1,234"` 의 글·접근명·색과 함수 바꾸기 메뉴. |  |
+| [`useAggregateChip`](api-renderers-core.md#useaggregatechip) | 훅 | 집계 칩 하나의 상태 — `"합계: 1,234"` 의 글·접근명·색과 함수 바꾸기 메뉴. | [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기) |
 | [`useAggregationChips`](api-renderers-core.md#useaggregationchips) | 훅 | 집계 함수 선택 칩의 상태 — 컬럼별로 어떤 집계를 그룹 헤더에 띄울지 토글한다. |  |
 | [`useAggregations`](api-renderers-core.md#useaggregations) | 훅 | 현재 Provider 의 집계 레지스트리 — core 전역 `aggregations`(내장 세트) 위에 `registries.aggregations`(Provider `aggregations`) 를 얹은 것. | [확장 계약 설계 › Registry 직접 쓰기](extension-design.md#registry-직접-쓰기) |
 | [`useCell`](api-renderers-core.md#usecell) | 훅 | 본문 칸 하나의 상태 — 정렬 · 고정 · 편집(열림 · 늘 입력 · 기다리는 확정) · 오류 · 툴팁과 `koko-cell` class. | [기본 HTML과 직접 조립하기 › 영역마다 쓰는 훅](guides/headless.md#영역마다-쓰는-훅) |

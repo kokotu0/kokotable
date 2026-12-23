@@ -371,7 +371,7 @@ type KokoColumnInput<T extends RowData> = KokoColumn<T> | KokoColumnGroup<T> | (
 
 ### `KokoTableInstance`
 
-타입 · `packages/core/src/options/types.ts` · 안내: [내보내기 › 버튼을 직접 만들어 전체를 엑셀로 받기](guides/export.md#버튼을-직접-만들어-전체를-엑셀로-받기)
+타입 · `packages/core/src/options/types.ts` · 안내: [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기)
 
 `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다
 
