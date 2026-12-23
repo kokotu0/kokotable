@@ -1,7 +1,7 @@
-import { Component, lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LibraryDocs, type DocPage, type DocSearchItem } from "@hq/library-docs";
-import { DOC_MENU, loadDoc, loadDocs, navOf, sectionsOf } from "./docsData";
+import { DOC_MENU, DOC_NAV, hasDoc, loadDoc, loadDocs, loadedDoc, navOf, sectionsOf } from "./docsData";
 import { docHref } from "./links";
 import { Landing } from "./Landing";
 import { Nav } from "./Nav";
@@ -69,12 +69,27 @@ function navigate(id: string) {
   else window.scrollTo({ top: 0, behavior: "instant" });
 }
 
-export function SiteDocs({ slug = "", anchor, home, pending }: { slug?: string; anchor?: string; home?: ReactNode; pending?: boolean }) {
+export function SiteDocs({ slug = "", anchor, home }: { slug?: string; anchor?: string; home?: ReactNode }) {
   const activeId = navOf(slug, anchor)?.slug ?? (slug || HOME);
   // LibraryDocs 는 activeId 가 ""일 때만 home 을 그리므로, 첫 화면은 children 으로 직접 그린다
   const homePage = home ?? <Landing />;
   // 화면 코드(DocsPage)를 기다렸다가 글을 받으면 왕복이 한 번 더 든다 — 둘을 같이 받기 시작한다
   if (activeId !== HOME) void loadDoc(slug);
+  // 목록 · 이전 · 다음은 바로 새 글을 가리키고, 본문만 새 글을 받을 때까지 앞 글을 남긴다 — 글을 넘길 때마다 '불러오는 중' 이 깜박이지 않게.
+  // 이미 받은 글은 기다리지 않는다. 첫 화면(주소 없음)에서 온 것이면 남길 앞 글이 없다
+  const target = useMemo(() => ({ slug, anchor }), [slug, anchor]);
+  const deferred = useDeferredValue(target);
+  const shown = deferred.slug && hasDoc(slug) && loadedDoc(slug) === undefined ? deferred : target;
+  const waiting = activeId !== HOME && shown !== target;
+  useEffect(() => {
+    // '이전 · 다음' 이 바로 열리게 옆 글을 한가할 때 받아 둔다. 큰 API 참조와 데이터 절약 모드는 뺀다
+    const at = DOC_NAV.findIndex(item => item.slug === slug);
+    if (at < 0 || waiting || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const timer = setTimeout(() => {
+      for (const near of [DOC_NAV[at + 1], DOC_NAV[at - 1]]) if (near && !/^api(-|$)/.test(near.slug)) void loadDoc(near.slug);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [slug, waiting]);
   const root = useRef<HTMLDivElement>(null);
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   const [items, setItems] = useState<DocSearchItem[]>();
@@ -95,7 +110,7 @@ export function SiteDocs({ slug = "", anchor, home, pending }: { slug?: string; 
   }, [activeId]);
 
   return (
-    <div ref={root} aria-busy={pending || undefined} onKeyDown={(event) => {
+    <div ref={root} aria-busy={waiting || undefined} onKeyDown={(event) => {
       // 공통 단축키는 네이티브 dialog만 건너뛴다. 전체화면과 MUI 창 뒤의 검색은 열지 않는다.
       if ((event.key === "/" || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k"))
         && document.querySelector('[aria-modal="true"]')) event.stopPropagation();
@@ -112,9 +127,9 @@ export function SiteDocs({ slug = "", anchor, home, pending }: { slug?: string; 
         activeId={activeId} onNavigate={navigate} home={homePage}
       >
         {activeId === HOME ? homePage : (
-          <DocBoundary slug={slug}>
+          <DocBoundary slug={shown.slug}>
             <Suspense fallback={<div className="page-loading">문서를 불러오는 중…</div>}>
-              <DocsPage slug={slug} anchor={anchor} />
+              <DocsPage slug={shown.slug} anchor={shown.anchor} />
             </Suspense>
           </DocBoundary>
         )}

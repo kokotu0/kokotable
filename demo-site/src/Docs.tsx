@@ -5,7 +5,7 @@ import { Marked } from "marked";
 import { apiSlug, availableSlug } from "./availableDocs";
 import { BASE, REPO, STORYBOOK, docHref } from "./links";
 import { ExampleBoundary } from "./ExampleBoundary";
-import { createSlugger, hasDoc, headingText, loadDoc, navOf, repoFileOf, unescapeHtml } from "./docsData";
+import { createSlugger, hasDoc, headingText, loadDoc, loadedDoc, navOf, repoFileOf, unescapeHtml } from "./docsData";
 import { storyInTitle, storyMatch } from "./storyLinks";
 import { docImageSrc } from "./docImages";
 import { DOCS_DIR, docSlugOf } from "./docPaths";
@@ -166,8 +166,7 @@ const DOC_LINK = 'a[href^="#/docs/"]:not([data-target])';
 
 export default function DocsPage({ slug, anchor }: { slug: string; anchor?: string }) {
   // 글을 받는 동안은 바깥 Suspense 가 앞 글이나 안내를 보인다
-  const text = loadDoc(slug);
-  const raw = text && use(text);
+  const raw = hasDoc(slug) ? loadedDoc(slug) ?? use(loadDoc(slug)!) : undefined;
   const { html } = useMemo(
     () => render(raw ?? `# 문서를 찾을 수 없습니다\n\n\`${slug}\` 문서가 없습니다. [개발 이유](README.md)로 돌아가세요.`, raw === undefined ? "README" : slug),
     [raw, slug],
@@ -244,6 +243,18 @@ export default function DocsPage({ slug, anchor }: { slug: string; anchor?: stri
   );
 }
 
+// 다른 글로 넘어가기 시작했을 때 초점이 있던 곳. 주소를 읽는 쪽(main.tsx)은 같은 사건에서 받은 글을 바로 그리므로 그보다 먼저(capture) 적는다
+let leftFrom: Element | null = null;
+for (const type of ["popstate", "hashchange"]) window.addEventListener(type, () => { leftFrom = document.activeElement; }, true);
+/**
+ * 글을 받는 동안 사용자가 다른 곳으로 초점을 옮겼는가 — 그랬으면 늦게 온 글이 초점을 빼앗지 않는다.
+ * 앞 글 안에 있던 초점은 그 글과 함께 사라져 `body` 로 간다. 옮긴 것이 아니다.
+ */
+const movedOn = () => {
+  const now = document.activeElement;
+  return !!leftFrom && !!now && now !== leftFrom && now !== document.body;
+};
+
 /** 초점은 한 번만 옮기고, 늦게 그려지는 예제 · 그림이 글을 늘리면 다음 조작 전까지 위치만 맞춘다. */
 function useAnchorScroll(
   articleRef: React.RefObject<HTMLElement | null>,
@@ -302,7 +313,7 @@ function useAnchorScroll(
     else if (anchor) jump(document.getElementById(anchor));
     else {
       const title = articleRef.current?.querySelector("h1");
-      if (title) {
+      if (title && !movedOn()) {
         title.tabIndex = -1;
         title.focus({ preventScroll: true });
       }

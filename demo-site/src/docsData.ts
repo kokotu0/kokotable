@@ -19,10 +19,14 @@ const loaders = new Map(Object.entries(files).flatMap(([path, load]): Array<[str
   return sourceSlug(target) === slug ? [[target, async () => availableMarkdown(slug, await load())]] : [];
 }));
 const texts = new Map<string, Promise<string>>();
+const loaded = new Map<string, string>();
 const failed = new Set<string>();
 
 /** 그런 글이 있는가 — 글을 받지 않고 답한다 */
 export const hasDoc = (slug: string) => loaders.has(slug);
+
+/** 이미 받은 글 — 기다리지 않고 바로 그린다. 아직이면 `undefined` */
+export const loadedDoc = (slug: string) => loaded.get(slug);
 
 /** 글 하나. 없는 글이면 `undefined`. 같은 글은 한 번만 받는다 — 받지 못한 글은 `forgetFailedDocs` 뒤에 다시 받는다 */
 export function loadDoc(slug: string): Promise<string> | undefined {
@@ -30,7 +34,10 @@ export function loadDoc(slug: string): Promise<string> | undefined {
   if (!load) return undefined;
   let text = texts.get(slug);
   if (!text) {
-    text = load();
+    text = load().then((raw) => {
+      loaded.set(slug, raw);
+      return raw;
+    });
     text.catch(() => failed.add(slug));
     texts.set(slug, text);
   }
