@@ -57,7 +57,7 @@ export const GroupingSettingsButton = replaceable("GroupingSettingsButton", func
       >
         <SlidersIcon />
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-auto max-w-[520px] flex-col gap-3 p-3">
+      <PopoverContent align="end" className="flex w-auto max-w-[min(520px,var(--radix-popover-content-available-width,100vw))] flex-col gap-3 p-3">
         {s.showMode && (
           <div>
             <p className="mb-1 text-xs text-muted-foreground">{ui.groupedColumnMode}</p>
