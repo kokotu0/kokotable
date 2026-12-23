@@ -54,9 +54,14 @@ export function looseEquals(a: unknown, b: unknown): boolean {
   return String(a) === String(b);
 }
 
-function evaluateCondition(item: unknown, condition: RelationCondition): boolean {
-  const itemValue = getValue(item, condition.column);
+/** 경로가 닿는 값들 — 목록을 지나면 그 안의 것마다 하나다(서버는 이어진 행 하나만 맞아도 맞다고 본다). */
+function valuesAt(current: unknown, keys: string[]): unknown[] {
+  if (keys.length === 0 || current == null) return [current];
+  if (Array.isArray(current)) return current.flatMap((entry) => valuesAt(entry, keys));
+  return valuesAt((current as Record<string, unknown>)[keys[0]!], keys.slice(1));
+}
 
+function evaluateCondition(itemValue: unknown, condition: RelationCondition): boolean {
   // isNull 계열을 제외하면 NULL 셀은 SQL 3값 논리상 어떤 비교도 참이 되지 않는다
   // (`NULL != 'x'` 도 NULL 이라 notEquals/notContains 로도 살아나지 않는다)
   if (condition.operator === "isNull") {
@@ -82,10 +87,11 @@ function evaluateCondition(item: unknown, condition: RelationCondition): boolean
   }
 }
 
-/** 앱 이름(열 필터와 같은 `…OrEqualTo`) → 계약 이름(`…OrEqual`). 네 백엔드의 관계 조건은 계약 이름만 받는다 */
-const CONTRACT_CONDITION_OPERATOR = new Map<string, RelationCondition["operator"]>([
-  ["greaterThanOrEqualTo", "greaterThanOrEqual"],
-  ["lessThanOrEqualTo", "lessThanOrEqual"],
+/** 앱 이름(열 필터와 같은 `…OrEqualTo`, 「값 있음」 `isNotNull`) → 계약의 조건. 네 백엔드가 모두 받는 것은 계약 이름뿐이다 */
+const CONTRACT_CONDITION = new Map<string, Partial<RelationCondition>>([
+  ["greaterThanOrEqualTo", { operator: "greaterThanOrEqual" }],
+  ["lessThanOrEqualTo", { operator: "lessThanOrEqual" }],
+  ["isNotNull", { operator: "isNull", value: false }],
 ]);
 
 /**
@@ -94,14 +100,14 @@ const CONTRACT_CONDITION_OPERATOR = new Map<string, RelationCondition["operator"
  */
 export function toContractRelationValue<V>(value: V): V {
   const groups = (value as RelationFilterValue | null)?.groups;
-  if (!Array.isArray(groups) || !groups.some((g) => g.conditions?.some((c) => CONTRACT_CONDITION_OPERATOR.has(c?.operator)))) return value;
+  if (!Array.isArray(groups) || !groups.some((g) => g.conditions?.some((c) => CONTRACT_CONDITION.has(c?.operator)))) return value;
   return {
     ...value,
     groups: groups.map((group) => Array.isArray(group.conditions) ? {
       ...group,
       conditions: group.conditions.map((c) => {
-        const operator = CONTRACT_CONDITION_OPERATOR.get(c?.operator);
-        return operator ? { ...c, operator } : c;
+        const contract = CONTRACT_CONDITION.get(c?.operator);
+        return contract ? { ...c, ...contract } : c;
       }),
     } : group),
   };
@@ -115,7 +121,8 @@ function relationItems(row: unknown, columnId: string): unknown[] | null {
 /** 그룹 하나를 만족하는 자식이 하나라도 있는가 (그룹 내 조건은 AND) */
 function groupMatches(items: unknown[], group: RelationConditionGroup): boolean {
   if (!group.conditions || group.conditions.length === 0) return true; // 빈 그룹은 항상 참
-  return items.some((item) => group.conditions.every((c) => evaluateCondition(item, c)));
+  return items.some((item) =>
+    group.conditions.every((c) => valuesAt(item, c.column.split(".")).some((value) => evaluateCondition(value, c))));
 }
 
 /**

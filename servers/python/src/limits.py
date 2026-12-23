@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Optional
 from koko_table_server.errors import HTTPException
 
 if TYPE_CHECKING:
+    from .pivot.types import PivotSpec
     from .request import TableRequest
 
 #: 관계 hop 기본 상한 — `a.b.c.col` (점 3개) 까지.
@@ -26,6 +27,12 @@ DEFAULT_MAX_PATH_DEPTH = 3
 
 #: OFFSET 상한 — 드라이버 정수 범위를 넘는 OFFSET 이 500(OverflowError)이 되지 않게.
 MAX_OFFSET = 2**53
+
+#: 피벗 값 하나에 함께 적을 수 있는 집계 수 — 함수가 여섯이다.
+MAX_PIVOT_AGGS = 6
+
+#: 요청 하나의 필터 목록 길이를 모두 더한 상한 — SQLite 는 SQL 하나에 변수 32,766개까지 받는다.
+MAX_FILTER_VALUES = 30_000
 
 
 @dataclass(frozen=True)
@@ -50,6 +57,14 @@ class TableLimits:
         max_column_filters: `columnFilters` 와 필터 단계 하나의 항목 수 상한.
         max_sorting · max_grouping: `sorting` · `grouping` 항목 수 상한.
         max_relation_groups · max_relation_conditions: 관계 조건 값의 그룹 수, 그룹 하나의 조건 수 상한.
+        max_linear_terms: 선형 필터의 `terms` 항목 수 상한.
+        max_relation_lookups: 연결된 행을 찾는 조건 수 상한 — 요청 전체에서 센다. `items.sku` 같은 점 경로 · 관계 · 선형 필터마다
+            하나이고, 모두 맞아야 하는 `hasAll` 의 그룹과 선형 항목은 하나씩 더 센다.
+        max_filter_id_columns: `name|memo` 처럼 필터 하나가 함께 보는 열 수 상한.
+        max_virtual_columns: `virtualColumns` 항목 수 상한.
+        max_pivot_axis_columns · max_pivot_value_columns: 피벗 축 하나의 열 수, 값으로 쓰는 열 수 상한.
+        max_pivot_subtotals: 피벗 `subtotals` 의 조합 수 `(행 단계+1)×(열 단계+1)−1` 상한 — 조합마다
+            조건에 맞는 행 전체를 다시 묶는 쿼리가 하나씩 돈다.
     """
 
     max_page_size: Optional[int] = None
@@ -63,6 +78,13 @@ class TableLimits:
     max_grouping: int = 10
     max_relation_groups: int = 20
     max_relation_conditions: int = 50
+    max_linear_terms: int = 100
+    max_relation_lookups: int = 30
+    max_filter_id_columns: int = 20
+    max_virtual_columns: int = 100
+    max_pivot_axis_columns: int = 20
+    max_pivot_value_columns: int = 20
+    max_pivot_subtotals: int = 35
 
 
 DEFAULT_LIMITS = TableLimits()
@@ -81,10 +103,15 @@ def check_filter_json_size(request_json: Optional[str], limits: TableLimits) -> 
         raise _reject(f"filter_json 이 너무 크다 ({size} 바이트, 최대 {limits.max_filter_json_bytes})")
 
 
+def _cap(size: int, where: str, cap: int) -> None:
+    if size > cap:
+        raise _reject(f"{where}: 항목이 너무 많다 ({size}개, 최대 {cap})")
+
+
 def _count(items: Any, where: str, cap: int) -> None:
     """항목 수 상한 — 큰 목록은 SQL 이 감당하지 못한다(SQLite 는 식 깊이 · 변수 수에서 500)."""
-    if isinstance(items, list) and len(items) > cap:
-        raise _reject(f"{where}: 항목이 너무 많다 ({len(items)}개, 최대 {cap})")
+    if isinstance(items, list):
+        _cap(len(items), where, cap)
 
 
 def _check_text(value: Any, where: str, depth: int = 0) -> None:
@@ -107,19 +134,27 @@ def _check_text(value: Any, where: str, depth: int = 0) -> None:
         _check_text(value.model_dump(), where, depth + 1)
 
 
-def _check_relation(value: Any, limits: TableLimits, where: str) -> None:
-    """관계 조건 값 — 그룹 수, 그룹마다 조건 수."""
-    if not isinstance(value, dict):
-        return
-    groups = value.get("groups")
+def _check_relation(column_filter: Any, operator: str, limits: TableLimits, where: str) -> int:
+    """관계 · 선형 필터의 그룹 · 조건 · 항목 수. 이 필터가 그리고(AND)로 거는 `EXISTS` 수를 돌려준다.
+
+    PostgreSQL 은 그리고로 이은 `EXISTS` 를 모두 조인으로 펴서, 50개면 행이 몇 없어도 계획을 세우는 데만 십수 초가 걸린다.
+    """
+    value = column_filter.value if isinstance(column_filter.value, dict) else {}
+    groups, terms = (value[key] if isinstance(value.get(key), list) else [] for key in ("groups", "terms"))
     _count(groups, where, limits.max_relation_groups)
-    for group in groups if isinstance(groups, list) else []:
+    _count(terms, where, limits.max_linear_terms)
+    for group in groups:
         if isinstance(group, dict):
             _count(group.get("conditions"), where, limits.max_relation_conditions)
+    # `a|b` 와 hasAny 의 그룹, 하나만 맞아도 되는 항목은 또는(OR)이라 조인으로 펴지지 않는다
+    if not operator.startswith(("has", "linear")) and ("." not in column_filter.id or "|" in column_filter.id):
+        return 0
+    any_term = value.get("match_all") is False and operator != "linearExact" and value.get("mode") != "exact"
+    return 1 + (len(groups) if operator == "hasAll" else 0 if any_term else len(terms))
 
 
-def _check_value(value: Any, limits: TableLimits, where: str, depth: int = 0) -> None:
-    """필터 값 안의 리스트 길이·문자열 길이를 재귀로 본다 (관계·linear 값은 dict/list 중첩)."""
+def _check_value(value: Any, limits: TableLimits, where: str, depth: int = 0) -> int:
+    """필터 값 안의 리스트 길이·문자열 길이를 재귀로 본다 (관계·linear 값은 dict/list 중첩). 리스트 길이의 합을 돌려준다."""
     if depth > 8:
         raise _reject(f"{where}: 필터 값이 너무 깊게 중첩돼 있다")
     if isinstance(value, str):
@@ -128,13 +163,12 @@ def _check_value(value: Any, limits: TableLimits, where: str, depth: int = 0) ->
     elif isinstance(value, (list, tuple, set)):
         if len(value) > limits.max_in_list:
             raise _reject(f"{where}: 값 목록이 너무 길다 ({len(value)}개, 최대 {limits.max_in_list})")
-        for item in value:
-            _check_value(item, limits, where, depth + 1)
+        return len(value) + sum(_check_value(item, limits, where, depth + 1) for item in value)
     elif isinstance(value, dict):
         if len(value) > limits.max_in_list:
             raise _reject(f"{where}: 값이 너무 크다 ({len(value)}개 키, 최대 {limits.max_in_list})")
-        for item in value.values():
-            _check_value(item, limits, where, depth + 1)
+        return sum(_check_value(item, limits, where, depth + 1) for item in value.values())
+    return 0
 
 
 def enforce_request_limits(request: "TableRequest", limits: TableLimits) -> None:
@@ -160,24 +194,30 @@ def enforce_request_limits(request: "TableRequest", limits: TableLimits) -> None
             raise _reject(f"groupExpansion.limit 이 너무 크다 ({expansion.limit}, 최대 {cap})")
         if expansion.offset > MAX_OFFSET or expansion.limit > MAX_OFFSET:
             raise _reject("groupExpansion 의 offset/limit 이 너무 크다")
+        _count(expansion.path, "groupExpansion.path", limits.max_grouping)
 
     _count(request.columnFilters, "columnFilters", limits.max_column_filters)
     for stage in request.filterStages:
         _count(stage.columnFilters, "filterStages", limits.max_column_filters)
     _count(request.sorting, "sorting", limits.max_sorting)
     _count(request.grouping, "grouping", limits.max_grouping)
+    _count(list(request.virtualColumns or {}), "virtualColumns", limits.max_virtual_columns)
     _check_text(request.globalFilter, "globalFilter")
 
     if len(request.globalFilter or "") > limits.max_text_length:
         raise _reject(f"globalFilter 가 너무 길다 ({len(request.globalFilter)}자, 최대 {limits.max_text_length})")
 
+    lookups = values = 0
     for batch in (request, *request.filterStages):
         for column_filter in batch.columnFilters:
             where = f"columnFilters[{column_filter.id!s:.60}]"
-            _check_relation(column_filter.value, limits, where)
-            _check_value(column_filter.value, limits, where)
+            _count(column_filter.id.split("|"), where, limits.max_filter_id_columns)
+            lookups += _check_relation(column_filter, batch.columnFilterFns.get(column_filter.id, ""), limits, where)
+            values += _check_value(column_filter.value, limits, where)
+            _cap(values, "columnFilters 의 목록 값", max(limits.max_in_list, MAX_FILTER_VALUES))
             _check_text(column_filter.id, where)
             _check_text(column_filter.value, where)
+    _cap(lookups, "columnFilters 의 연결된 행 조건", limits.max_relation_lookups)
 
     for alias, definition in (request.virtualColumns or {}).items():
         _check_text(alias, f"virtualColumns[{alias!s:.60}]")
@@ -191,4 +231,27 @@ def enforce_request_limits(request: "TableRequest", limits: TableLimits) -> None
             _check_text(getattr(request, field), field)
 
 
-__all__ = ["DEFAULT_LIMITS", "MAX_OFFSET", "TableLimits", "check_filter_json_size", "enforce_request_limits"]
+def enforce_pivot_limits(spec: "PivotSpec", limits: TableLimits) -> None:
+    """클라이언트가 보낸 피벗 스펙의 크기 — 넘으면 HTTPException(400). 쿼리를 하나도 돌리기 전에 불린다."""
+    for i, axis in enumerate(spec.axes):
+        _count(axis, f"spec.axes[{i}]", limits.max_pivot_axis_columns)
+    # 같은 열은 한 번만 집계하므로 열로 센다
+    _count(list({value.source for value in spec.values}), "spec.values", limits.max_pivot_value_columns)
+    for i, value in enumerate(spec.values):
+        _count(value.aggs, f"spec.values[{i}].aggs", MAX_PIVOT_AGGS)
+    combinations = (len(spec.rows) + 1) * (len(spec.columns) + 1) - 1
+    if spec.subtotals and combinations > limits.max_pivot_subtotals:
+        raise _reject(
+            f"spec.subtotals: 소계 조합이 너무 많다 ({combinations}개, 최대 {limits.max_pivot_subtotals}). "
+            "행이나 열의 단계를 줄이세요"
+        )
+
+
+__all__ = [
+    "DEFAULT_LIMITS",
+    "MAX_OFFSET",
+    "TableLimits",
+    "check_filter_json_size",
+    "enforce_pivot_limits",
+    "enforce_request_limits",
+]

@@ -18,7 +18,7 @@
 
 <a id="구현별-실행기-찾기"></a>
 
-고정 사례는 모두 386건입니다. 서버는 386건을 모두, 브라우저는 그중 318건을 검사합니다. 나머지 68건은 숨긴 열이나 삭제 표시처럼 서버에만 있는 규칙입니다.
+고정 사례는 모두 405건입니다. 서버는 405건을 모두, 브라우저는 그중 326건을 검사합니다. 나머지 79건은 숨긴 열이나 삭제 표시처럼 서버에만 있는 규칙입니다.
 
 | 구현 | 실행하는 곳 | HTTP로도 실행 |
 |---|---|---|
@@ -97,14 +97,14 @@ CI에서는 `conformance`(Python), `server-node`, `server-rust`, `server-java` �
 | `global` · `global-fields` | 11 · 7 | 전역 검색, 검색할 열 목록 |
 | `sorting` · `pagination` | 13 · 7 | 여러 열 정렬, 빈 값과 동점의 순서, 페이지 |
 | `relation` | 13 (3) | 1:N 필터에서 부모를 한 번만 세기, `hasChild` |
-| `relation-regressions` | 14 (10) | 관계 조건의 값 형식, 선형 필터 |
+| `relation-regressions` | 16 (11) | 관계 조건의 값 형식, 선형 필터 |
 | `soft-delete` · `computed` | 4 (0) · 4 | 삭제 표시가 있는 행, 계산 열 |
 | `virtual` · `virtual-regressions` | 7 · 24 (20) | 식 열의 식, 이름이 겹치는 식 열, 날짜 함수 |
 | `grouping` | 33 (32) | 그룹 목록, 펼친 그룹의 행, 묶는 단위, 빈 값 그룹 |
 | `aggregation` · `custom-aggregation` | 7 · 4 (3) | 내장 집계, 직접 만든 집계 |
 | `pivot` · `pivot-regressions` | 13 (12) · 7 | 평균과 소계, 날짜와 숫자 구간, 빈 축 |
 | `contract-requests` · `query-regressions` | 18 (5) · 4 | 프런트엔드가 실제로 만든 요청, 예전에 고친 오류 |
-| `invalid` · `limits` | 19 (2) · 17 (6) | 허용하지 않은 열과 단위, 항목 수 상한 |
+| `invalid` · `limits` | 19 (2) · 34 (13) | 허용하지 않은 열과 단위, 항목 수와 피벗 크기의 상한 |
 
 <a id="2-케이스-꼴"></a>
 <a id="6-케이스-더하기"></a>

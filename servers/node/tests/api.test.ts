@@ -249,6 +249,16 @@ describe("큰 표와 다른 도구가 만든 SQLite 파일", () => {
     expect(body.data.every((row) => JSON.stringify(row.items) === '[{"sku":"a"},{"sku":"b"}]')).toBe(true);
   });
 
+  // 값마다 앞의 값을 모두 견주면 10만 개에 수십 초가 걸리고 그동안 다른 요청도 멈춘다
+  it("피벗 축의 값이 10만 개여도 금방 답한다", { timeout: 10_000 }, async () => {
+    const db = seeded.db;
+    await sql`CREATE TABLE many_labels (idx INTEGER PRIMARY KEY, code TEXT)`.execute(db);
+    await sql`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100000) INSERT INTO many_labels SELECT i, 'A-' || i FROM n`.execute(db);
+    const table = defineTable({ name: "many_labels", columns: { idx: { type: "integer" }, code: { type: "text" } } });
+    const { dimensions } = await runPivot(db, table, { spec: { axes: [[{ source: "code" }], []], values: [{ agg: "COUNT", source: "idx" }] } });
+    expect(dimensions[0]!.values).toHaveLength(100_000);
+  });
+
   it("소수 초 여섯 자리로 저장한 시각도 같은 시각으로 거른다", async () => {
     const db = seeded.db;
     await sql`CREATE TABLE moments (idx INTEGER PRIMARY KEY, at TEXT)`.execute(db);

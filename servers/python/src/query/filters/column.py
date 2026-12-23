@@ -519,7 +519,14 @@ class ColumnFilterMixin:
                 prop = getattr(column, "property", None)
                 target = getattr(getattr(prop, "mapper", None), "class_", None)
                 live = self._live_criteria(prop, target, path) if target is not None else None
-                return self._relation_filter.apply(column, filter_fn, value, self.query, live=live)
+                return self._relation_filter.apply(
+                    column,
+                    filter_fn,
+                    value,
+                    self.query,
+                    live=live,
+                    nested_live=lambda prop, target, sub: self._live_criteria(prop, target, f"{path}.{sub}"),
+                )
             if column_type == "relation":
                 # 관계 자체에 스칼라 연산자(contains 등)를 걸면 관계 속성이 CAST 로 내려가 500 이었다
                 raise ValueError(

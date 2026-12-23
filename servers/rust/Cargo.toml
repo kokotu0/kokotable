@@ -30,7 +30,7 @@ libsqlite3-sys = { version = ">=0.30.1, <0.41.0", default-features = false }
 regex = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1.0.151", features = ["preserve_order"] }
 indexmap = { version = "2", features = ["serde"] }
 axum = { version = "0.8.9", optional = true, default-features = false, features = ["json", "tokio", "http1"] }
 

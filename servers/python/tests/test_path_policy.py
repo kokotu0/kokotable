@@ -19,6 +19,7 @@ from typing import Any, Iterator, List, Optional
 
 import pytest
 from pydantic import BaseModel, NaiveDatetime
+from pydantic import Field as ResponseField
 from sqlalchemy import create_engine, func
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Field, Relationship, Session, SQLModel, select
@@ -52,8 +53,10 @@ class SecUser(SQLModel, table=True):
     email: str
     password_hash: str
     deleted: bool = False
+    manager_idx: Optional[int] = Field(default=None, foreign_key="kts_sec_user.idx")
     tenant: Optional[SecTenant] = Relationship(back_populates="users")
     posts: List["SecPost"] = Relationship(back_populates="author")
+    reports: List["SecUser"] = Relationship()
 
 
 class SecPost(SQLModel, table=True):
@@ -70,6 +73,10 @@ class SecPost(SQLModel, table=True):
     comments: List["SecComment"] = Relationship(back_populates="post")
     summary: Optional["SecSummary"] = Relationship(sa_relationship_kwargs={"uselist": False})
 
+    @property
+    def note_length(self) -> int:
+        return len(self.secret_note)
+
 
 class SecSummary(SQLModel, table=True):
     __tablename__ = "kts_sec_summary"
@@ -84,7 +91,7 @@ class SecComment(SQLModel, table=True):
     idx: Optional[int] = Field(default=None, primary_key=True)
     post_idx: int = Field(foreign_key="kts_sec_post.idx")
     body: str
-    internal_note: str = ""
+    internal_note: str = Field(default="", exclude=True)
     deleted: bool = False
     post: Optional[SecPost] = Relationship(back_populates="comments")
 
@@ -120,6 +127,25 @@ class PostTitleOnly(BaseModel):
 
     idx: int
     title: str
+
+
+class AuthorHiding(BaseModel):
+    model_config = {"from_attributes": True}
+
+    idx: int
+    password_hash: str = ResponseField(exclude=True)
+
+
+class PostHiding(BaseModel):
+    """The server reads these fields, the client never gets them (`exclude=True`)."""
+
+    model_config = {"from_attributes": True}
+
+    idx: int
+    title: str
+    secret_note: str = ResponseField(exclude=True)
+    note_length: int = ResponseField(exclude=True)
+    author: Optional[AuthorHiding] = None
 
 
 POSTS = TableQuery(SecPost, PostOut, relationship_deleted_columns={"comments": "deleted"})
@@ -236,6 +262,38 @@ FORBIDDEN_REQUESTS = {
 def test_paths_outside_the_response_model_are_400(db: Session, case: str) -> None:
     detail = rejected(POSTS, db, FORBIDDEN_REQUESTS[case])
     assert "허용되지 않은 컬럼 경로" in detail
+
+
+EXCLUDED_FIELD_REQUESTS = {
+    "filter": flt("secret_note", "internal-1"),
+    "filter through a relationship": flt("author.password_hash", "$2b$a", "startsWith"),
+    "sort": req(sorting=[{"id": "secret_note", "desc": False}]),
+    "group": req(grouping=["secret_note"]),
+    "aggregate": req(grouping=["title"], aggregation={"secret_note": ["max"]}),
+    "formula": req(virtualColumns={"x": {"expr": "{secret_note}", "type": "string"}}),
+    "formula on a response-only field": req(virtualColumns={"x": {"expr": "{note_length} * 1", "type": "number"}}),
+    "formula behind an alias of the same name": req(
+        virtualColumns={
+            "note_length": {"expr": "{title}", "type": "string"},
+            "a": {"expr": "{note_length} * 1", "type": "number"},
+        }
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(EXCLUDED_FIELD_REQUESTS))
+def test_fields_excluded_from_the_response_are_400(db: Session, case: str) -> None:
+    """`Field(exclude=True)` keeps a field out of `data` - naming it must not bring the value back."""
+    assert "허용되지 않" in rejected(TableQuery(SecPost, PostHiding), db, EXCLUDED_FIELD_REQUESTS[case])
+
+
+def test_excluded_fields_are_not_searched_and_open_with_extra_paths(db: Session) -> None:
+    assert TableQuery(SecPost, PostHiding).run(db, req(globalFilter="internal")).data == []
+    opened = TableQuery(SecPost, PostHiding, extra_paths=["secret_note"])
+    assert idxs(opened.run(db, EXCLUDED_FIELD_REQUESTS["filter"])) == [1]
+    # without a response model the rows are the table's own - `internal_note` is excluded there
+    rejected(TableQuery(SecComment), db, flt("internal_note", "x1"))
+    assert idxs(TableQuery(SecComment).run(db, flt("body", "hello"))) == [1]
 
 
 def test_vc_alias_cannot_shadow_a_forbidden_physical_column(db: Session) -> None:
@@ -488,6 +546,72 @@ def test_has_child_does_not_count_deleted_children(db: Session) -> None:
     assert POSTS.run(db, flt("comments", value, "hasAny")).data == []
 
 
+@pytest.mark.parametrize(
+    ("model", "relation", "column", "value", "expected"),
+    [
+        (SecPost, "comments", "post.author.email", "alice@a", [1]),
+        (SecTenant, "users", "posts.title", "a_b 제목", [2]),
+        (SecTenant, "users", "posts.title", "deleted post", []),
+    ],
+)
+def test_relation_condition_follows_every_hop(db: Session, model, relation, column, value, expected) -> None:
+    """A condition that crosses more relations sees only connected, live rows - like the dotted path filter."""
+    path = f"{relation}.{column}"
+    table = TableQuery(model, extra_paths=[relation, path])
+    groups = {"groups": [{"conditions": [{"column": column, "operator": "equals", "value": value}]}]}
+    assert idxs(table.run(db, flt(path, value))) == expected
+    assert idxs(table.run(db, flt(relation, groups, "hasAny"))) == expected
+
+
+def test_relation_condition_may_come_back_to_the_same_table(db: Session) -> None:
+    """bob reports to alice: the author of a report's posts is bob, so alice's own email must not match."""
+    db.get(SecUser, 2).manager_idx = 1
+    db.commit()
+    table = TableQuery(SecUser, extra_paths=["reports", "reports.posts.author.email"])
+
+    def managers(email: str) -> List[int]:
+        groups = {"groups": [{"conditions": [{"column": "posts.author.email", "operator": "equals", "value": email}]}]}
+        return idxs(table.run(db, flt("reports", groups, "hasAny")))
+
+    assert managers("bob@b") == [1]
+    assert managers("alice@a") == []
+
+
+def test_relation_conditions_across_one_to_one_share_a_lookup(db: Session) -> None:
+    """Fifty conditions on the same author are one EXISTS - apart, PostgreSQL planned them for over a minute."""
+    conditions = [{"column": "post.author.email", "operator": "contains", "value": "a"}] * 50
+    comments = TableQuery(SecPost, extra_paths=["comments", "comments.post.author.email"])
+    request = flt("comments", {"groups": [{"conditions": conditions}]}, "hasAny")
+    builder = QueryBuilder(SecPost, request=request)
+    builder.path_policy = comments.path_policy
+    sql = str(builder.apply_table_request().query)
+    assert sql.count("EXISTS") == 3  # comments, post, author
+    assert idxs(comments.run(db, request)) == [1]
+
+    # lists stay apart: a different post may satisfy each condition
+    db.add(SecPost(idx=5, tenant_idx=1, author_idx=1, title="second"))
+    db.commit()
+    titles = [{"column": "posts.title", "operator": "equals", "value": title} for title in ("100% 진짜", "second")]
+    tenants = TableQuery(SecTenant, extra_paths=["users", "users.posts.title"])
+    assert idxs(tenants.run(db, flt("users", {"groups": [{"conditions": titles}]}, "hasAny"))) == [1]
+    titles.append({"column": "posts.title", "operator": "equals", "value": "a_b 제목"})  # bob's post, not alice's
+    assert tenants.run(db, flt("users", {"groups": [{"conditions": titles}]}, "hasAny")).data == []
+
+
+def test_relation_condition_reads_a_missing_row_as_empty(db: Session) -> None:
+    """No summary row means the text is empty, as in the client."""
+    db.add(SecSummary(post_idx=1, text="short"))
+    db.commit()
+    table = TableQuery(SecUser, extra_paths=["posts", "posts.summary.text"])
+
+    def authors(empty: bool) -> List[int]:
+        groups = {"groups": [{"conditions": [{"column": "summary.text", "operator": "isNull", "value": empty}]}]}
+        return idxs(table.run(db, flt("posts", groups, "hasAny")))
+
+    assert authors(True) == [2]
+    assert authors(False) == [1]
+
+
 def test_grouping_through_a_to_many_relation_skips_deleted_children(db: Session) -> None:
     nodes = POSTS.run(db, req(grouping=["comments.body"])).groups.nodes
     assert {n.group_value for n in nodes} == {"hello", "hey"}
@@ -620,6 +744,22 @@ def test_configured_limits(db: Session) -> None:
     rejected(table, db, flt("idx", [1, 2, 3, 4], "inArray"))
     assert "너무 깊다" in rejected(table, db, flt("author.email", "alice@a"))
     assert table.run(db, req(pagination={"pageIndex": 0, "pageSize": 100})).meta.total_count == 3
+    # lookups add up over the whole request: two dotted filters and hasChild
+    lookups = TableQuery(SecPost, PostOut, limits=TableLimits(max_relation_lookups=2))
+    dotted = [{"id": "author.email", "value": "a"}, {"id": "comments.body", "value": "h"}]
+    assert idxs(lookups.run(db, req(columnFilters=dotted))) == [1]
+    stage = {"columnFilters": [{"id": "comments", "value": True}], "columnFilterFns": {"comments": "hasChild"}}
+    assert "3개, 최대 2" in rejected(lookups, db, req(columnFilters=dotted, filterStages=[stage]))
+    # pivots read the declared caps, not the defaults
+    pivots = TableQuery(SecPost, PostOut, limits=TableLimits(max_pivot_subtotals=2))
+    spec = PivotSpec(
+        axes=([ColumnSpec(source="title")], [ColumnSpec(source="author_idx")]),
+        values=[ValueSpec(agg=AggFunc.COUNT, source="idx")],
+        subtotals=True,
+    )
+    with pytest.raises(HTTPException) as exc:
+        pivots.pivot(db, spec)
+    assert exc.value.status_code == 400 and "3개, 최대 2" in exc.value.detail
 
 
 def test_negative_paging_is_rejected_by_the_schema() -> None:

@@ -5,16 +5,18 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+import time
+from datetime import datetime, timedelta, timezone
 from typing import Any, List, Optional
+from zoneinfo import ZoneInfo
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, NaiveDatetime
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel
+from sqlmodel import Field, Session, SQLModel
 
-from koko_table_server import HTTPException, TableQuery, TableRequest
+from koko_table_server import HTTPException, TableQuery, TableRequest, response_to_json
 from koko_table_server.sqlite_compat import register_sqlite_functions
 
 from .models import Order, OrderStatus
@@ -283,3 +285,150 @@ def test_explicit_now_still_wins_over_the_clock() -> None:
         assert start == datetime(2020, 6, 1)
     finally:
         period.set_now(None)
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# SQLModel 의 `datetime` 열
+# 시간대 없는 값을 거부하는 타입(UTCDateTime)이라 날짜 조건마다 500 이었다. 시간대 없는 열과 답이 같아야 한다.
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+class Visit(SQLModel, table=True):
+    """같은 시각을 두 열에 둔다 — `aware` 는 UTC 로 저장된다."""
+
+    __tablename__ = "kts_visit"
+
+    idx: int = Field(primary_key=True)
+    naive: Optional[NaiveDatetime] = None
+    aware: Optional[datetime] = None
+
+
+VISITS = TableQuery(Visit)
+SEOUL = ZoneInfo("Asia/Seoul")
+
+
+@pytest.fixture()
+def visits() -> Session:
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    register_sqlite_functions(engine)
+    SQLModel.metadata.create_all(engine)
+    night, morning = datetime(2026, 1, 31, 23, 59, 59), datetime(2026, 2, 1, 9, 30)
+    times = [night, datetime(2026, 2, 1), morning, datetime(2026, 2, 2), None]
+    with Session(engine) as session:
+        session.add_all(
+            Visit(idx=idx, naive=at, aware=at and at.replace(tzinfo=timezone.utc)) for idx, at in enumerate(times, 1)
+        )
+        session.commit()
+        yield session
+
+
+@pytest.mark.parametrize("column", ["naive", "aware"])
+@pytest.mark.parametrize(
+    "operator, value, expected",
+    [
+        ("equals", "2026-02-01", [2, 3]),
+        ("equals", "2026-02-01T09:30:00Z", [3]),
+        ("notEquals", "2026-02-01T09:30:00", [1, 2, 4]),
+        ("lessThanOrEqualTo", "2026-02-01", [1, 2, 3]),
+        ("greaterThan", "2026-02-01", [4]),
+        ("between", ["2026-01-31", "2026-02-02"], [2, 3]),
+        ("betweenInclusive", ["2026-02-01", None], [2, 3, 4]),
+        ("inPeriod", "thisMonth", [2, 3, 4]),
+        ("inArray", ["2026-02-01T09:30:00", "EMPTY"], [3, 5]),
+    ],
+)
+def test_date_filters_on_a_datetime_column(visits: Session, monkeypatch, column, operator, value, expected) -> None:
+    monkeypatch.setattr("koko_table_server.query.filters.date._now", lambda: datetime(2026, 2, 10))
+    response = VISITS.run(
+        visits,
+        request(
+            columnFilters=[{"id": column, "value": value}],
+            columnFilterFns={column: operator},
+            pagination={"pageIndex": 0, "pageSize": 10},
+        ),
+    )
+    assert sorted(idxs(response)) == expected
+
+
+@pytest.mark.parametrize("column", ["naive", "aware"])
+@pytest.mark.parametrize("process_zone, clock", [("Asia/Seoul", None), ("UTC", lambda: datetime.now(SEOUL))])
+def test_today_on_a_datetime_column_starts_at_local_midnight(
+    visits: Session, monkeypatch, process_zone, clock, column
+) -> None:
+    """한국 시각으로 도는 서버의 오늘은 한국의 자정부터다 — UTC 로 저장한 열도 같은 순간에서 자른다."""
+    from koko_table_server.query.filters import date as period
+
+    monkeypatch.setenv("TZ", process_zone)
+    time.tzset()
+    period.set_now(clock)
+    try:
+        midnight = datetime.now(SEOUL).replace(hour=0, minute=0, second=0, microsecond=0)
+        around = [midnight + timedelta(minutes=m) for m in (-30, 30, 23 * 60 + 30, 24 * 60 + 30)]
+        visits.add_all(Visit(idx=idx, naive=at.replace(tzinfo=None), aware=at) for idx, at in enumerate(around, 11))
+        visits.commit()
+        today = request(columnFilters=[{"id": column, "value": "today"}], columnFilterFns={column: "inPeriod"})
+        assert sorted(idxs(VISITS.run(visits, today))) == [12, 13]
+    finally:
+        period.set_now(None)
+        monkeypatch.undo()
+        time.tzset()
+
+
+@pytest.mark.parametrize("column", ["naive", "aware"])
+def test_groups_and_formulas_on_a_datetime_column(visits: Session, column) -> None:
+    def opened(path: list, **grouping):
+        return VISITS.run(
+            visits,
+            request(
+                grouping=[column],
+                groupExpansion={"path": [{"key": column, "value": v} for v in path], "offset": 0, "limit": 10},
+                **grouping,
+            ),
+        )
+
+    by_day = {"groupingTransforms": {column: "date"}}
+    assert [(node.group_value, node.count) for node in opened([], **by_day).groups.nodes] == [
+        ("2026-01-31", 1),
+        ("2026-02-01", 2),
+        ("2026-02-02", 1),
+        (None, 1),
+    ]
+    assert sorted(idxs(opened(["2026-02-01"], **by_day))) == [2, 3]
+
+    # 응답의 그룹 값을 그대로 돌려보내면 그 그룹이 열린다
+    values = [node["group_value"] for node in response_to_json(opened([]))["groups"]["nodes"]]
+    assert idxs(opened([values[2]])) == [3]
+    assert idxs(opened(["2026-02-01T09:30:00"])) == [3]
+
+    days = VISITS.run(
+        visits,
+        request(
+            virtualColumns={"v": {"expr": f"EXTRACT('day', {{{column}}})", "type": "number"}},
+            pagination={"pageIndex": 0, "pageSize": 10},
+        ),
+    )
+    assert {row.idx: row.v for row in days.data} == {1: 31, 2: 1, 3: 1, 4: 2, 5: None}
+
+
+class VisitPart(SQLModel, table=True):
+    """기본 키가 두 열인 표."""
+
+    __tablename__ = "kts_visit_part"
+
+    visit: int = Field(primary_key=True)
+    part: int = Field(primary_key=True)
+    at: Optional[datetime] = None
+
+
+def test_formula_value_is_the_sql_value_with_a_composite_key(visits: Session) -> None:
+    """보이는 값이 거르는 값과 같다 — 기본 키가 둘이어도 SQL 이 계산한 값을 읽는다."""
+    visits.add_all([VisitPart(visit=1, part=1), VisitPart(visit=1, part=2, at=datetime(2026, 2, 1, tzinfo=timezone.utc))])
+    visits.commit()
+    rows = TableQuery(VisitPart).run(
+        visits,
+        request(
+            virtualColumns={"v": {"expr": "EXTRACT('day', {at})", "type": "number"}},
+            sorting=[{"id": "part", "desc": False}],
+        ),
+    )
+    assert [(row.part, row.v) for row in rows.data] == [(1, None), (2, 1)]

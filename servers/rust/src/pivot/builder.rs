@@ -2,7 +2,7 @@
 //!
 //! 뜻은 Python `PivotBuilder.execute_long` 과 같다 — 값은 늘 실수(없으면 0), 축 값의 정수 꼴 실수는 정수로.
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use sea_query::{Alias, Expr, ExprTrait, NullOrdering, Order, Query};
 use serde::Deserialize;
 use serde_json::Value;
@@ -14,7 +14,7 @@ use super::types::{
 };
 use crate::db::{Db, Dialect, Hint};
 use crate::errors::TableError;
-use crate::limits::enforce_source_limits;
+use crate::limits::{enforce_pivot_limits, enforce_source_limits};
 use crate::query::builder::source_conditions;
 use crate::query::filters::common::py_str;
 use crate::query::{Ctx, Target, custom};
@@ -176,6 +176,7 @@ async fn execute(
     request: Option<&SourceRequest>,
 ) -> Result<PivotLongResult, TableError> {
     let table = ctx.table;
+    enforce_pivot_limits(spec)?;
     let page = validate_spec(spec)?;
     let source = request.cloned().unwrap_or_default();
     enforce_source_limits(table, &source)?;
@@ -398,13 +399,8 @@ async fn execute(
         .iter()
         .zip(names.iter())
         .map(|(column, name)| {
-            let mut seen: Vec<Value> = Vec::new();
-            for fact in &facts {
-                let raw = fact.dim_values.get(name).cloned().unwrap_or(Value::Null);
-                if !seen.contains(&raw) {
-                    seen.push(raw);
-                }
-            }
+            let seen: IndexSet<&Value> =
+                facts.iter().map(|fact| fact.dim_values.get(name).unwrap_or(&Value::Null)).collect();
             DimensionMeta {
                 source: name.clone(),
                 transform: column.transform,
@@ -412,7 +408,7 @@ async fn execute(
                 kind: resolved[&column.source].1.as_str().into(),
                 values: seen
                     .into_iter()
-                    .map(|raw| DimensionValue { label: dimension_label(column.transform, &raw), raw })
+                    .map(|raw| DimensionValue { label: dimension_label(column.transform, raw), raw: raw.clone() })
                     .collect(),
             }
         })

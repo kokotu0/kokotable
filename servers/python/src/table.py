@@ -28,7 +28,7 @@ from typing import (
 )
 
 from koko_table_server.errors import HTTPException
-from koko_table_server.limits import DEFAULT_LIMITS, TableLimits
+from koko_table_server.limits import DEFAULT_LIMITS, TableLimits, enforce_pivot_limits
 from koko_table_server.query import QueryBuilder
 from koko_table_server.query.builder import AUTO, DEFAULT_DELETED_COLUMN, _has_column, as_conditions
 from koko_table_server.query.grouping.aggregate import GroupAggregation, group_registry
@@ -239,6 +239,7 @@ class TableQuery(Generic[M, R]):
         """
         from koko_table_server.pivot import PivotBuilder
 
+        enforce_pivot_limits(spec, self.limits)
         paths = _spec_paths(spec)
         builder = self.builder(
             session, request, load_deleted=load_deleted, paginate=False, where=where, pivot_paths=paths

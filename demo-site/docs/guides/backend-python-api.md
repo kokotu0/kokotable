@@ -330,7 +330,18 @@ result = PivotBuilder(session).from_query(select(sales)).pivot(spec).execute_lon
 | `export_table_request_schema()` · `export_table_request_schema_json()` | 요청 형식의 JSON Schema를 딕셔너리나 문자열로 돌려줍니다. |
 | `CONTRACT_VERSION` · `__version__` | [계약 번호와 릴리스 번호](../backend-contract.md#버전--릴리스-번호와-계약-번호) |
 
-`set_now`는 서버 전체에 적용됩니다. 서버를 시작할 때 한 번만 호출하세요. 서버의 시간대는 UTC인데 한국 시각으로 "오늘"을 계산하려면 시간대 정보를 뺀 한국 시각을 돌려주는 함수를 넘깁니다.
+`set_now`는 서버 전체에 적용됩니다. 서버를 시작할 때 한 번만 호출하세요. 서버의 시간대는 UTC인데 한국 시각으로 "오늘"을 계산하려면 한국 시각을 돌려주는 함수를 넘깁니다.
+
+```python
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from koko_table_server.query.filters.date import set_now
+
+set_now(lambda: datetime.now(ZoneInfo("Asia/Seoul")))
+```
+
+`ZoneInfo`가 붙인 시간대는 떼지 마세요. 떼면 UTC로 저장한 `datetime` 열에서는 데이터베이스의 자정부터 셉니다.
 
 ## 연결된 행을 읽는 쿼리 줄이기
 

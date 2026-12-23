@@ -26,7 +26,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, List, Optional, Tuple, cast
 
-from sqlalchemy import Date, DateTime, asc, desc, func
+from sqlalchemy import asc, desc, func
 from sqlalchemy.orm import RelationshipProperty
 from sqlmodel import select
 from sqlmodel.sql._expression_select_cls import SelectOfScalar
@@ -38,6 +38,7 @@ from koko_table_server.errors import HTTPException
 from koko_table_server.request import GroupExpansion, GroupState, Pagination
 from koko_table_server.serialize import GroupNode, GroupsResult
 
+from ..filters.coerce import datetime_param, python_type
 from ..filters.column import _coerce_enum_filter_value
 from .aggregate import AggMixin
 from .transforms import path_value_fits, transform_expr, unit_mismatch
@@ -308,9 +309,11 @@ class GroupMixin(AggMixin):
                 # 응답의 ISO 문자열을 열 타입에 맞춰 묶어야 SQLite 에 저장한 공백 구분 시각과도 일치한다.
                 if isinstance(value, str):
                     try:
-                        if isinstance(column.type, DateTime):
+                        if python_type(column) is datetime:
                             value = datetime.fromisoformat(value)
-                        elif isinstance(column.type, Date):
+                            if value.tzinfo is None:
+                                value = datetime_param(column, value)
+                        elif python_type(column) is date:
                             value = date.fromisoformat(value)
                     except ValueError as exc:
                         raise HTTPException(status_code=400, detail="그룹 날짜를 해석할 수 없습니다.") from exc

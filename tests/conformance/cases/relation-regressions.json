@@ -59,6 +59,20 @@
       "expect": {"ids": [7, 8, 14], "rowCount": 3}
     },
     {
+      "case": "관계 조건 isNull 에 false — 값이 있는 자식이 있는 행(화면의 「값 있음」이 보내는 꼴)",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "isNull", "value": false}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14], "rowCount": 12}
+    },
+    {
+      "case": "N:1 관계 조건 isNull 에 false — 지역이 없는 고객의 주문 5 · 11 은 빠진다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "customer", "value": {"groups": [{"conditions": [{"column": "region", "operator": "isNull", "value": false}]}]}}], "columnFilterFns": {"customer": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14], "rowCount": 12}
+    },
+    {
       "case": "선형 — 관계는 값의 relation 에서 읽는다(필터 id 는 관계 이름이 아니어도 된다)",
       "table": "orders",
       "modes": ["client", "server"],

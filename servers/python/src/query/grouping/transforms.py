@@ -10,12 +10,11 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime
 from typing import Any, Dict
 
 from sqlalchemy import (
     BigInteger,
-    Date,
-    DateTime,
     Float,
     Integer,
     Numeric,
@@ -28,6 +27,7 @@ from sqlalchemy.sql.expression import extract
 from koko_table_server.errors import HTTPException
 
 from ...pivot.date import year_month_expr, year_quarter_expr
+from ..filters.coerce import python_type
 
 DATE_TRANSFORMS = {"date", "year_month", "year_quarter", "year"}
 # 시각 글자의 앞 몇 자 — 날짜 열에는 시각이 없어 400
@@ -42,7 +42,7 @@ RANGE_UNITS: Dict[str, int] = {
 
 
 def _is_date(column: Any) -> bool:
-    return isinstance(getattr(column, "type", None), (Date, DateTime))
+    return python_type(column) in (date, datetime)
 
 
 def _is_number(column: Any) -> bool:
@@ -60,7 +60,7 @@ def transform_expr(key: str, column: Any, transform: str) -> Any:
         if transform == "year_month":
             return year_month_expr(column)
         return year_quarter_expr(column)
-    if transform in TIME_TRANSFORMS and isinstance(getattr(column, "type", None), DateTime):
+    if transform in TIME_TRANSFORMS and python_type(column) is datetime:
         # SQLite 는 'T' 로, PostgreSQL 은 공백으로 날짜와 시각을 잇는다 — 공백으로 맞춘다
         return func.replace(func.substr(cast(column, String), 1, TIME_TRANSFORMS[transform]), "T", " ")
     unit = RANGE_UNITS.get(transform)

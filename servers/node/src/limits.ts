@@ -1,4 +1,5 @@
 import { badRequest } from "./errors.js";
+import type { PivotSpec } from "./pivot/types.js";
 import type { TableRequest } from "./request.js";
 
 /** 요청 하나가 시킬 수 있는 일의 상한 — 넘으면 400(Python `TableLimits` 와 같은 기본값). */
@@ -17,18 +18,25 @@ const DEFAULT_LIMITS = { maxPageSize: null, maxGroupExpansionLimit: null, maxInL
 const MAX_OFFSET = 2 ** 53;
 
 /** 항목 수 상한 — 모든 백엔드가 같은 수 · 같은 문구다. */
-const MAX_ITEMS = { columnFilters: 100, stageFilters: 100, sorting: 20, grouping: 10, relationGroups: 20, relationConditions: 50 };
+const MAX_ITEMS = {
+  columnFilters: 100, stageFilters: 100, sorting: 20, grouping: 10, relationGroups: 20, relationConditions: 50, linearTerms: 100,
+  relationLookups: 30, filterValues: 30_000, filterIdColumns: 20, virtualColumns: 100,
+  pivotAxisColumns: 20, pivotValueColumns: 20, pivotAggs: 6, pivotSubtotals: 35,
+};
 
-function checkCount(where: string, items: readonly unknown[], max: number): void {
-  if (items.length > max) throw badRequest(`${where}: 항목이 너무 많다 (${items.length}개, 최대 ${max})`);
+function checkSize(where: string, size: number, max: number): void {
+  if (size > max) throw badRequest(`${where}: 항목이 너무 많다 (${size}개, 최대 ${max})`);
 }
+
+const checkCount = (where: string, items: readonly unknown[], max: number): void => checkSize(where, items.length, max);
 
 /** NUL 문자는 PostgreSQL 이 받지 못한다(글자에 넣을 수 없다) — DB 오류 500 이 아니라 400. */
 export function checkText(where: string, text: string): void {
   if (text.includes("\u0000")) throw badRequest(`${where}: 문자열에 NUL 문자를 넣을 수 없다`);
 }
 
-function checkValue(value: unknown, limits: Required<TableLimits>, where: string, depth = 0): void {
+/** 값 안의 목록 · 글자 길이. 목록 길이의 합을 돌려준다 — SQLite 는 SQL 하나에 변수 32,766개까지라 요청 전체에서도 센다. */
+function checkValue(value: unknown, limits: Required<TableLimits>, where: string, depth = 0): number {
   if (depth > 8) throw badRequest(`${where}: 필터 값이 너무 깊게 중첩돼 있다`);
   if (typeof value === "string") {
     checkText(where, value);
@@ -36,7 +44,7 @@ function checkValue(value: unknown, limits: Required<TableLimits>, where: string
     if (length > limits.maxTextLength) throw badRequest(`${where}: 문자열이 너무 길다 (${length}자, 최대 ${limits.maxTextLength})`);
   } else if (Array.isArray(value)) {
     if (value.length > limits.maxInList) throw badRequest(`${where}: 값 목록이 너무 길다 (${value.length}개, 최대 ${limits.maxInList})`);
-    for (const item of value) checkValue(item, limits, where, depth + 1);
+    return value.reduce<number>((sum, item) => sum + checkValue(item, limits, where, depth + 1), value.length);
   } else if (value !== null && typeof value === "object") {
     // 관계 조건 — 그룹 수 · 그룹마다 조건 수
     const groups = (value as { groups?: unknown }).groups;
@@ -49,7 +57,33 @@ function checkValue(value: unknown, limits: Required<TableLimits>, where: string
     }
     const entries = Object.values(value);
     if (entries.length > limits.maxInList) throw badRequest(`${where}: 값이 너무 크다 (${entries.length}개 키, 최대 ${limits.maxInList})`);
-    for (const item of entries) checkValue(item, limits, where, depth + 1);
+    return entries.reduce<number>((sum, item) => sum + checkValue(item, limits, where, depth + 1), 0);
+  }
+  return 0;
+}
+
+const listed = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+
+/**
+ * 이 필터가 그리고(AND)로 거는 `EXISTS` 수. PostgreSQL 은 그리고로 이은 `EXISTS` 를 모두 조인으로 펴서, 50개면 행이 몇 없어도
+ * 계획을 세우는 데만 십수 초가 걸린다. `a|b` 와 hasAny 의 그룹, 하나만 맞아도 되는 항목은 또는(OR)이라 펴지지 않는다.
+ */
+function relationLookups(id: string, operator: string, value: unknown): number {
+  if (!/^(has|linear)/.test(operator) && (!id.includes(".") || id.includes("|"))) return 0;
+  const { groups, terms, mode, match_all } = (value ?? {}) as { groups?: unknown; terms?: unknown; mode?: unknown; match_all?: unknown };
+  const anyTerm = match_all === false && operator !== "linearExact" && mode !== "exact";
+  return 1 + listed(operator === "hasAll" ? groups : anyTerm ? [] : terms).length;
+}
+
+/** 피벗 스펙의 크기 상한 — 소계는 단계 조합마다 조건에 맞는 행 전체를 다시 묶는다. 문구는 Python `enforce_pivot_limits` 와 같다. */
+export function enforcePivotLimits(spec: PivotSpec): void {
+  spec.axes.forEach((axis, i) => checkCount(`spec.axes[${i}]`, axis, MAX_ITEMS.pivotAxisColumns));
+  // 같은 열은 한 번만 집계하므로 열로 센다
+  checkCount("spec.values", [...new Set(spec.values.map((value) => value.source))], MAX_ITEMS.pivotValueColumns);
+  spec.values.forEach((value, i) => checkCount(`spec.values[${i}].aggs`, value.aggs ?? [], MAX_ITEMS.pivotAggs));
+  const combinations = (spec.axes[0].length + 1) * (spec.axes[1].length + 1) - 1;
+  if (spec.subtotals && combinations > MAX_ITEMS.pivotSubtotals) {
+    throw badRequest(`spec.subtotals: 소계 조합이 너무 많다 (${combinations}개, 최대 ${MAX_ITEMS.pivotSubtotals}). 행이나 열의 단계를 줄이세요`);
   }
 }
 
@@ -67,23 +101,35 @@ export function enforceLimits(request: TableRequest, partial: TableLimits | unde
     const cap = limits.maxGroupExpansionLimit ?? limits.maxPageSize;
     if (cap != null && expansion.limit > cap) throw badRequest(`groupExpansion.limit 이 너무 크다 (${expansion.limit}, 최대 ${cap})`);
     if (expansion.offset > MAX_OFFSET || expansion.limit > MAX_OFFSET) throw badRequest("groupExpansion 의 offset/limit 이 너무 크다");
+    checkCount("groupExpansion.path", expansion.path, MAX_ITEMS.grouping);
   }
   checkCount("columnFilters", request.columnFilters, MAX_ITEMS.columnFilters);
   for (const stage of request.filterStages ?? []) checkCount("filterStages", stage.columnFilters, MAX_ITEMS.stageFilters);
   checkCount("sorting", request.sorting, MAX_ITEMS.sorting);
   checkCount("grouping", request.grouping, MAX_ITEMS.grouping);
+  checkCount("virtualColumns", Object.keys(request.virtualColumns), MAX_ITEMS.virtualColumns);
   checkText("globalFilter", request.globalFilter);
   const globalLength = [...request.globalFilter].length;
   if (globalLength > limits.maxTextLength) throw badRequest(`globalFilter 가 너무 길다 (${globalLength}자, 최대 ${limits.maxTextLength})`);
-  for (const filter of request.columnFilters) checkValue(filter.value, limits, `columnFilters[${filter.id.slice(0, 60)}]`);
+  let lookups = 0;
+  let values = 0;
+  const checkFilter = (id: string, value: unknown, filterFns: Record<string, string> = {}, where: string): void => {
+    checkCount(where, id.split("|"), MAX_ITEMS.filterIdColumns);
+    checkCount(where, listed((value as { terms?: unknown } | null | undefined)?.terms), MAX_ITEMS.linearTerms);
+    lookups += relationLookups(id, Object.hasOwn(filterFns, id) ? filterFns[id]! : "", value);
+    values += checkValue(value, limits, where);
+    checkSize("columnFilters 의 목록 값", values, Math.max(limits.maxInList, MAX_ITEMS.filterValues));
+  };
+  for (const { id, value } of request.columnFilters) checkFilter(id, value, request.columnFilterFns, `columnFilters[${id.slice(0, 60)}]`);
   for (const stage of request.filterStages ?? []) {
     const seen = new Set<string>();
     for (const { id, value } of stage.columnFilters) {
       if (!id.trim() || seen.has(id)) throw badRequest("filterStages: 같은 단계에 빈 열 ID나 중복된 열 ID가 있다");
       seen.add(id);
-      checkValue(value, limits, `filterStages.columnFilters[${id.slice(0, 60)}]`);
+      checkFilter(id, value, stage.columnFilterFns, `filterStages.columnFilters[${id.slice(0, 60)}]`);
     }
   }
+  checkSize("columnFilters 의 연결된 행 조건", lookups, MAX_ITEMS.relationLookups);
   for (const [alias, def] of Object.entries(request.virtualColumns)) {
     checkText(`virtualColumns[${alias.slice(0, 60)}]`, def.expr);
     if ([...def.expr].length > limits.maxTextLength) throw badRequest(`virtualColumns[${alias.slice(0, 60)}]: 수식이 너무 길다 (최대 ${limits.maxTextLength}자)`);

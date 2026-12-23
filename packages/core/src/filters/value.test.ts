@@ -181,6 +181,20 @@ describe("relation — 그룹 내 AND, 그룹 간 OR/AND", () => {
     expect(matchRelation(empty, "items", { groups: [] }, "hasAny")).toBe(false);
   });
 
+  it("조건 경로가 목록을 지나면 그 안의 하나만 맞아도 맞는다 — Python 서버와 같다", () => {
+    const order = { items: [{ product: { tags: [{ name: "red" }, { name: "blue" }] } }, { product: null }] };
+    const tag = (operator: "equals" | "isNull", value: string | boolean) =>
+      matchRelation(order, "items", groups({ conditions: [{ column: "product.tags.name", operator, value }] }), "hasAny");
+    expect(tag("equals", "blue")).toBe(true);
+    expect(tag("equals", "green")).toBe(false);
+    expect(tag("isNull", false)).toBe(true);
+    expect(tag("isNull", true)).toBe(true); // 제품이 없는 품목
+    order.items.pop();
+    expect(tag("isNull", true)).toBe(false);
+    order.items = [{ product: { tags: [] } }];
+    expect(tag("isNull", true)).toBe(false);
+  });
+
   it("크기 비교는 열 필터 이름(…OrEqualTo)과 계약 이름(…OrEqual)이 같은 판정 · 같은 요청이다", () => {
     const app = groups({ conditions: [{ column: "quantity", operator: "greaterThanOrEqualTo", value: 5 }, { column: "quantity", operator: "lessThanOrEqualTo", value: 7 }] });
     const wire = groups({ conditions: [{ column: "quantity", operator: "greaterThanOrEqual", value: 5 }, { column: "quantity", operator: "lessThanOrEqual", value: 7 }] });
@@ -197,6 +211,18 @@ describe("relation — 그룹 내 AND, 그룹 간 OR/AND", () => {
     }
     // 바꿀 것이 없으면 같은 참조를 둔다(요청 메모가 깨지지 않게)
     expect(relationKind.operators.hasAny!.serialize!(wire)).toBe(wire);
+  });
+
+  it("「값 있음」(isNotNull)은 네 서버가 받는 꼴(값이 false 인 isNull)로 실리고 판정이 같다", () => {
+    const app = groups({ conditions: [{ column: "name", operator: "isNotNull", value: true }] });
+    const wire = groups({ conditions: [{ column: "name", operator: "isNull", value: false }] });
+    for (const kind of [relationKind, relationTreeKind(new Map())]) {
+      expect(kind.operators.hasAny!.serialize!(app)).toEqual(wire);
+    }
+    for (const value of [app, wire]) {
+      expect(matchRelation(row, "items", value, "hasAny")).toBe(true);
+      expect(matchRelation({ items: [{ name: null, quantity: 1 }] }, "items", value, "hasAny")).toBe(false);
+    }
   });
 });
 

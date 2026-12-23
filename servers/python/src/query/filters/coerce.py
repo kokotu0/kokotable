@@ -13,10 +13,13 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, Float, Numeric, String, literal
+import sqlmodel
+from sqlalchemy import BigInteger, DateTime, Float, Numeric, String, literal
 
 _INTEGER_TEXT = re.compile(r"[+-]?\d+")
 _INT64 = 2**63
+# sqlmodel 이 `datetime` 칸에 쓰는 타입 — 0.0.44 까지는 없다
+_UTC_DATETIME = getattr(sqlmodel, "UTCDateTime", ())
 
 
 def python_type(column: Any) -> Optional[type]:
@@ -27,10 +30,11 @@ def python_type(column: Any) -> Optional[type]:
     try:
         kind = col_type.python_type
     except (NotImplementedError, AttributeError):
-        return None
+        kind = object
     if kind is object:
-        # sqlmodel 의 AutoString 은 TypeDecorator 라 파이썬 타입이 object 다 — 속의 String 을 본다
-        return str if isinstance(getattr(col_type, "impl", col_type), String) else None
+        # sqlmodel 의 AutoString · UTCDateTime 은 TypeDecorator 라 파이썬 타입을 모른다 — 속의 타입을 본다
+        impl = getattr(col_type, "impl", col_type)
+        return str if isinstance(impl, String) else datetime if isinstance(impl, DateTime) else None
     return kind
 
 
@@ -79,14 +83,22 @@ def number_param(value: Any) -> Any:
 
 
 def to_datetime(value: Any) -> datetime:
-    """ISO 시각 — 'Z' · 오프셋은 떼고 벽시계 값을 그대로 쓴다 (열이 시간대 없는 시각이다)."""
+    """ISO 시각 — 'Z' · 오프셋은 열을 아는 `datetime_param` 이 뗀다."""
     if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
+        return value
     if isinstance(value, date):
         return datetime(value.year, value.month, value.day)
     if not isinstance(value, str):
         raise ValueError(f"시각 컬럼에 넣을 수 없는 값: {value!r}")
-    return datetime.fromisoformat(value.strip().replace("Z", "+00:00")).replace(tzinfo=None)
+    return datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+
+
+def datetime_param(column: Any, value: datetime) -> Any:
+    """시각을 열에 맞춰 묶는다 — 'Z' · 오프셋은 떼고 벽시계 값을 그대로 쓴다 (열이 시간대 없는 시각이다)."""
+    if not isinstance(getattr(column, "type", None), _UTC_DATETIME):
+        return value.replace(tzinfo=None)
+    # UTC 열은 시간대 없는 값을 거부한다 — DB 의 벽시계(SQLite 는 UTC, PostgreSQL 은 세션 시간대)로 견줘 날짜 묶기와 같은 날로 본다
+    return value if value.tzinfo else literal(value, DateTime())
 
 
 def coerce_value(column: Any, value: Any) -> Any:
@@ -102,7 +114,7 @@ def coerce_value(column: Any, value: Any) -> Any:
         return number_param(to_number(value))
     try:
         if kind is datetime:
-            return to_datetime(value)
+            return datetime_param(column, to_datetime(value))
         if kind is date:
             return to_datetime(value).date()
     except ValueError as e:

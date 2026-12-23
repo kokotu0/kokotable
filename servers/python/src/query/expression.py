@@ -697,8 +697,10 @@ def _value_kind(column: Any) -> str:
         return "unknown"
     if getattr(col_type, "enum_class", None) is not None or getattr(col_type, "enums", None):
         return "other"
+    from .filters.coerce import python_type
+
     try:
-        kind = col_type.python_type  # sqlmodel 의 AutoString 같은 TypeDecorator 도 파이썬 타입은 안다
+        kind = python_type(column) or col_type.python_type
     except (NotImplementedError, AttributeError):
         return "unknown"
     if kind is datetime:

@@ -17,7 +17,8 @@ Defaults (when no `allowed_paths` is given):
 - **with a response model** — the response model's fields that map to model attributes,
   recursing into nested pydantic models for relationships (bounded by `max_depth`), plus
   the response model's `computed_field` names. Whatever the client already receives in
-  `data` is what it may filter, sort, group and aggregate on.
+  `data` is what it may filter, sort, group and aggregate on - so `Field(exclude=True)`
+  fields are out.
 - **without a response model** — the root model's own columns (and hybrid properties);
   for a selectable source (subquery/CTE), its columns. No relationship traversal: rows are
   returned as-is, so those columns are already exposed, but related tables are not.
@@ -216,11 +217,18 @@ def _source_attribute(model: Any, name: str, info: Any) -> Optional[str]:
     return None
 
 
+def _excluded_fields(model: Any) -> Set[str]:
+    """`Field(exclude=True)` 필드 — 응답에 실리지 않으니 필터 · 정렬 · 식으로도 값을 캘 수 없어야 한다."""
+    return {name for name, info in (getattr(model, "model_fields", None) or {}).items() if info.exclude}
+
+
 def _derive(model: Any, response_model: Optional[type], prefix: str, hops_left: int, out: Set[str]) -> None:
     if response_model is None:
-        out.update(prefix + name for name in column_names(model))
+        out.update(prefix + name for name in column_names(model) - _excluded_fields(model))
         return
     for name, info in (getattr(response_model, "model_fields", None) or {}).items():
+        if info.exclude:
+            continue
         attr = _source_attribute(model, name, info)
         if attr is None:
             continue
@@ -244,10 +252,10 @@ def response_computed_names(response_model: Optional[type]) -> Set[str]:
 
 
 def response_field_names(response_model: Optional[type]) -> Set[str]:
-    """응답 모델의 선언 필드 + computed_field 이름."""
+    """응답에 실리는 선언 필드 + computed_field 이름."""
     if response_model is None:
         return set()
-    names = set(getattr(response_model, "model_fields", None) or {})
+    names = set(getattr(response_model, "model_fields", None) or {}) - _excluded_fields(response_model)
     return names | response_computed_names(response_model)
 
 
@@ -578,10 +586,7 @@ class ColumnInspector:
         """
         from .expression import ExpressionParser
 
-        extra_names: set[str] = set()
-        if response_model:
-            extra_names |= set(getattr(response_model, "model_fields", {}).keys())
-            extra_names |= set(getattr(response_model, "model_computed_fields", {}).keys())
+        extra_names = response_field_names(response_model)
         relationships = set(getattr(getattr(self._inspector, "relationships", None), "keys", lambda: [])())
         for alias, vc_def in mapping.items():
             # 표의 열 · 관계와 같은 이름이면 그 이름이 가상 열을 가리킨다 — soft delete 열(`deleted`)을

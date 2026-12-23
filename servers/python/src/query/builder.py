@@ -3,7 +3,7 @@ from typing import Any, Dict, Generic, Iterable, List, Mapping, Optional, Sequen
 
 from koko_table_server.errors import HTTPException
 from pydantic import BaseModel
-from sqlalchemy import func
+from sqlalchemy import func, tuple_
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.sql import ClauseElement, FromClause
 from sqlmodel import Session, SQLModel, select
@@ -644,29 +644,30 @@ class QueryBuilder(
 
         거르고 정렬한 **바로 그 SQL 식**을 읽는다. 파이썬으로 다시 계산하면 날짜(epoch 의 시간대 ·
         날짜가 없는 행)와 참거짓 · NULL 이 거르는 값과 어긋났다. 목록 쿼리는 엔티티(`select(Model)`)라
-        식을 함께 싣지 못해, 받은 행의 기본 키로 한 번 더 읽는다. 기본 키가 하나가 아니면 None — 파이썬 폴백.
+        식을 함께 싣지 못해, 받은 행의 기본 키로 한 번 더 읽는다. 기본 키가 없으면 None — 파이썬 폴백.
         """
         exprs = self.column_inspector.sql_row_virtuals()
         if not exprs or not rows:
             return None
         mapper = sa_inspect(self.model, raiseerr=False)
-        primary_key = getattr(mapper, "primary_key", ())
-        if getattr(self.model, "c", None) is not None or len(primary_key) != 1:
+        keys = getattr(mapper, "primary_key", ())
+        if getattr(self.model, "c", None) is not None or not keys:
             return None
-        key = primary_key[0]
-        attribute = mapper.get_property_by_column(key).key
-        ids = [getattr(row, attribute, None) for row in rows]
+        attributes = [mapper.get_property_by_column(key).key for key in keys]
+        ids = [tuple(getattr(row, attribute, None) for attribute in attributes) for row in rows]
         labels = {alias: f"__vc_{i}" for i, alias in enumerate(exprs)}
         # 이 빌더의 쿼리(조인 · 조건 포함)에서 쪽 나눔 · 정렬만 뗀다 — 식이 기대는 조인 별칭이 그대로 있다
         base = self.query.order_by(None).limit(None).offset(None)
         base = base.add_columns(*(expr.label(labels[alias]) for alias, expr in exprs.items()))
-        values: Dict[Any, Dict[str, Any]] = {}
-        wanted = list(dict.fromkeys(i for i in ids if i is not None))
+        values: Dict[tuple, Dict[str, Any]] = {}
+        wanted = list(dict.fromkeys(i for i in ids if None not in i))
         for start in range(0, len(wanted), 500):
-            rows_query = base.where(key.in_(wanted[start : start + 500])).subquery()
-            columns = [rows_query.c[key.name], *(rows_query.c[label] for label in labels.values())]
+            chunk = wanted[start : start + 500]
+            found = keys[0].in_([i[0] for i in chunk]) if len(keys) == 1 else tuple_(*keys).in_(chunk)
+            rows_query = base.where(found).subquery()
+            columns = [rows_query.c[name] for name in (*(key.name for key in keys), *labels.values())]
             for row in session.execute(select(*columns)):
-                values[row[0]] = dict(zip(labels, row[1:]))
+                values[tuple(row[: len(keys)])] = dict(zip(labels, row[len(keys) :]))
         return [values.get(i, {}) for i in ids]
 
     def fill_virtual_columns(self, rows: Sequence[Any], sql_values: Optional[List[Dict[str, Any]]] = None) -> None:

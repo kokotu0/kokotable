@@ -1,6 +1,7 @@
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import { sql, type RawBuilder, type SqlBool, type Kysely } from "kysely";
 import { badRequest, pyRepr, pyStr } from "../errors.js";
+import { enforcePivotLimits } from "../limits.js";
 import { prepareScope } from "../query/builder.js";
 import type { Field, Scope, RunOptions } from "../query/scope.js";
 import { assertContract, normalizeRequest, type SourceRequest } from "../request.js";
@@ -97,6 +98,7 @@ function validatePivotBody(body: unknown): { request: SourceRequest; spec: Pivot
   validateSpec ??= new Ajv2020({ strict: false }).compile(pivotSpecSchema);
   if (!validateSpec(spec)) throw badRequest("spec: 피벗 스펙이 올바르지 않습니다");
   const typed = spec as PivotSpec;
+  enforcePivotLimits(typed);
   const grouping = typed.row_grouping as { enabled?: boolean; group_columns?: string[] } | null | undefined;
   if (grouping?.enabled) {
     for (const column of grouping.group_columns ?? []) {
@@ -227,11 +229,7 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
   }
 
   const dimensions = dims.map((dim) => {
-    const seen: unknown[] = [];
-    for (const fact of facts) {
-      const raw = fact.dim_values[dim.name];
-      if (!seen.some((value) => Object.is(value, raw))) seen.push(raw);
-    }
+    const seen = [...new Set(facts.map((fact) => fact.dim_values[dim.name]))];
     return {
       source: dim.name,
       transform: dim.transform,
