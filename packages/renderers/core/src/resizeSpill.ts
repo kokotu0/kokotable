@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import type { ColumnSizingState, RowData, Table } from "@tanstack/react-table";
+import { explicitWidth } from "./columns/pinning";
 import { isDisplayColumnId } from "./displayColumnIds";
 
 /** 폭 조절 스필 — `"right"` 는 끄는 열의 오른쪽 열이 내주고 왼쪽 열은 움직이지 않는다. `"none"` 은 지금(브라우저가 비례 재분배) */
@@ -80,10 +81,11 @@ export function useColumnResizeSpill<T extends RowData>(
      * `columnSizing` 에 없다고 다 못 박으면 `size` 를 선언한 열까지 **그려진 폭**으로 덮어쓴다.
      * 고정 레이아웃은 남는 폭을 비례 배분하므로 그려진 폭은 선언 폭과 다르고, 그 값을 박는 순간
      * 선언 폭의 합이 바뀌어 **배분 비율이 통째로 달라진다** — 손대지 않은 왼쪽 열까지 움직인다.
+     * 선언 여부는 `columnDef.size` 로 알 수 없다 — TanStack 이 기본값 150 을 채워 둔다.
      */
     const freeze: ColumnSizingState = {};
     for (const column of leaf) {
-      if (sizing[column.id] !== undefined || column.columnDef.size !== undefined) continue;
+      if (explicitWidth(column, table) !== undefined) continue;
       const width = rendered.get(column.id);
       if (width) freeze[column.id] = width;
     }

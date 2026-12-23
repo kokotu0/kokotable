@@ -524,8 +524,8 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
         <TableElement
           data-slot="table"
           className="w-full caption-bottom text-sm"
-          // 고정 레이아웃도 틀을 채운다 — 열 폭 합이 더 넓을 때만 그 폭(가로 스크롤). 열 가상화는 채움 칸과 맞춰 폭을 못박는다
-          style={fixedLayout ? { tableLayout: "fixed", width: columnLayout ? table.getTotalSize() : "100%", minWidth: table.getTotalSize() } : undefined}
+          // 고정 레이아웃도 틀을 채운다 — 그려진 열의 폭 합이 더 넓을 때만 그 폭(가로 스크롤). 묶어서 빠진 열은 세지 않는다. 열 가상화는 채움 칸과 맞춰 폭을 못박는다
+          style={fixedLayout ? { tableLayout: "fixed", width: columnLayout ? table.getTotalSize() : "100%", minWidth: columnLayout ? table.getTotalSize() : leafColumns.reduce((sum, column) => sum + column.getSize(), 0) } : undefined}
         >
           {columnLayout ? (
             // 열 가상화는 채움 칸과 폭 합을 맞춰야 해 늘 colgroup 으로 폭을 못박는다

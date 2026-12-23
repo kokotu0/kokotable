@@ -221,6 +221,15 @@ describe("화면 props", () => {
     expect(screen.getByRole("radio", { name: /빼기/ }).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("본문에서 빠진 묶은 열의 폭은 표 최소 폭에 세지 않는다", () => {
+    const width = (container: HTMLElement) => container.querySelector<HTMLElement>("table")!.style.minWidth;
+    const flat = render(<Screen options={{ key: "min-width-flat" }} />);
+    const all = parseFloat(width(flat.container));
+    flat.unmount();
+    const grouped = render(<Screen options={{ key: "min-width-grouped", features: { group: true }, initial: { groupBy: ["channel"] } }} />);
+    expect(all - parseFloat(width(grouped.container))).toBe(150);
+  });
+
   it("groupedColumnMode prop 이 묶기 설정의 처음 값이 된다", () => {
     render(<Screen options={{ key: "grouped-mode", features: { group: true }, initial: { groupBy: ["channel"] } }} groupedColumnMode="reorder" />);
     fireEvent.click(within(screen.getByTestId("grouping-bar")).getByRole("button", { name: "그룹 설정" }));
