@@ -192,6 +192,67 @@ describe("row 방식 저장 · 취소", () => {
   });
 });
 
+describe("onSave 만 준 칸 편집", () => {
+  const openCell = (text: string) => {
+    fireEvent.doubleClick(screen.getByText(text));
+    return screen.getByDisplayValue(text);
+  };
+
+  it("고친 칸 하나를 onSave(patch, row) 로 넘기고 원본 행은 건드리지 않는다", () => {
+    const onSave = vi.fn();
+    const rows = makeRows();
+    render(<Table edit={{ onSave }} rows={rows} />);
+    const input = openCell("가게");
+    fireEvent.change(input, { target: { value: "상점" } });
+    fireEvent.blur(input);
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ customer: { name: "상점" } }, expect.objectContaining({ idx: 1 }));
+    expect(rows[0]!.customer.name).toBe("가게");
+  });
+
+  it("거부되면 값을 되돌리고 칸에 까닭을 단다", async () => {
+    render(<Table edit={{ onSave: () => Promise.reject(new Error("이미 있는 이름입니다")) }} />);
+    const input = openCell("사과");
+    fireEvent.change(input, { target: { value: "배" } });
+    await act(async () => { fireEvent.blur(input); });
+    expect(screen.getByText("사과").closest("td")!.title).toBe("이미 있는 이름입니다");
+  });
+
+  it("onCommit 이 있으면 그것만 부른다", () => {
+    const onSave = vi.fn();
+    const onCommit = vi.fn();
+    render(<Table edit={{ onSave, onCommit }} />);
+    const input = openCell("사과");
+    fireEvent.change(input, { target: { value: "풋사과" } });
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe("편집 창의 취소", () => {
+  const open = (edit: KokoTableOptions<Row>["edit"]) => {
+    render(<Table edit={{ mode: "modal", ...edit }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    return screen.getByRole("dialog");
+  };
+
+  it("'취소' 와 Escape 는 onCancel 을 그 행으로 부른다", () => {
+    const onCancel = vi.fn();
+    fireEvent.click(button(open({ onSave: () => {}, onCancel }), "취소"));
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ idx: 1 }));
+    fireEvent.click(button(rowOf("배"), "수정"));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onCancel).toHaveBeenLastCalledWith(expect.objectContaining({ idx: 2 }));
+  });
+
+  it("저장했거나 바꾼 것이 없으면 부르지 않는다", () => {
+    const onCancel = vi.fn();
+    fireEvent.click(button(open({ onSave: () => {}, onCancel }), "저장"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+});
+
 describe("행 id 가 순번인 표의 row 방식 저장", () => {
   interface Bare { code: string; name: string }
   const bareColumns = defineColumns<Bare>([

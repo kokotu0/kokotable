@@ -596,7 +596,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
         ? renderEditDialog(editing.modalRow, editing.closeModal)
         : (
           <EditFormDialog
-            key={editing.modalRow.id} table={table} row={editing.modalRow} onClose={editing.closeModal}
+            key={editing.modalRow.id} table={table} row={editing.modalRow} onClose={editing.closeModal} onCancel={editing.cancelModal}
             onSubmit={(changes) => editing.saveValues(editing.modalRow!, changes)} EditCellComponent={EditCellComponent}
           />
         ))}

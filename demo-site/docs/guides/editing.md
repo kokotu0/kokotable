@@ -6,7 +6,7 @@
 
 | 상황 | 방식 | 표 옵션 |
 |---|---|---|
-| 목록에서 값 하나만 빠르게 고칩니다. | 셀 편집(기본) | `onCommit` |
+| 목록에서 값 하나만 빠르게 고칩니다. | 셀 편집(기본) | `onCommit` 또는 `onSave` |
 | 한 행의 여러 값을 표 안에서 함께 고칩니다. | 행 편집 | `mode: "row"`, `onSave` |
 | 고칠 값이 많거나 새 행도 입력합니다. | 편집 창 | `mode: "modal"`, `onSave`, `onCreate` |
 | 발주서처럼 처음부터 입력칸이 보여야 합니다. | 셀 편집 | `activate: "always"`, `onCommit` |
@@ -166,9 +166,9 @@ const table = useKokoTable({
 | `activate` | 셀 편집을 시작하는 동작. `"doubleClick"`, `"singleClick"`, `"always"`. 셀 편집에서만 씁니다. | `"doubleClick"` |
 | `enabled(row)` | `false`를 돌려준 행은 고칠 수 없습니다. **삭제**는 막지 않습니다. | 모든 행 |
 | `onCommit(value, row, columnId)` | 셀의 값을 저장합니다. | 없음 |
-| `onSave(patch, row)` | 행의 바뀐 값을 한 번에 저장합니다. | 없음 |
+| `onSave(patch, row)` | 행의 바뀐 값을 한 번에 저장합니다. 셀 편집에서 `onCommit`이 없으면 셀을 고칠 때마다 호출합니다. | 없음 |
 | `onCreate(values)` · `onDelete(row)` | 행을 추가하거나 삭제합니다. | 없음 |
-| `onCancel(row)` · `onEditRow(row)` | `onCancel`은 셀이나 행 편집을 취소했을 때, `onEditRow`는 행 편집이나 편집 창을 열 때 호출합니다. 편집 창을 취소할 때는 `onCancel`을 호출하지 않습니다. | 없음 |
+| `onCancel(row)` · `onEditRow(row)` | `onCancel`은 저장하지 않고 편집을 끝냈을 때, `onEditRow`는 행 편집이나 편집 창을 열 때 호출합니다. [직접 만든 창](#편집-창)은 왜 닫혔는지 알 수 없어 `onCancel`을 호출하지 않습니다. | 없음 |
 | `actions` | 행 끝의 버튼을 보여 줄지 | `onSave`, `onCreate`, `onDelete` 중 하나라도 있으면 `true` |
 | `rowId` | 편집 중인 행의 ID를 앱이 직접 관리할 때 씁니다. | 표가 관리 |
 
@@ -178,7 +178,7 @@ const table = useKokoTable({
 
 ## 저장한 값이 표에 나오려면
 
-표는 저장 함수가 있으면 데이터를 직접 고치지 않습니다. 앱이 새 데이터를 넘겨야 합니다. 셀 편집은 `onCommit`만 저장 함수로 봅니다. `onSave`만 적으면 저장 함수를 부르지 않고 행 객체를 직접 고치므로 `onCommit`을 적으세요.
+표는 저장 함수가 있으면 데이터를 직접 고치지 않습니다. 앱이 새 데이터를 넘겨야 합니다.
 
 | 데이터 모드 | 저장 함수에서 할 일 |
 |---|---|

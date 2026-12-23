@@ -17,8 +17,10 @@ export interface EditFormDialogProps<T extends RowData> {
   title?: string;
   /** 저장 — 바뀐 칸(새 행이면 입력한 칸)을 받는다. Promise 면 기다린다. */
   onSubmit: (changes: ReadonlyArray<readonly [columnId: string, value: unknown]>) => void | Promise<unknown>;
-  /** 닫기. */
+  /** 닫기 — 저장이 끝났거나 바뀐 것이 없을 때. */
   onClose: () => void;
+  /** 저장하지 않고 닫기 — '취소' · Escape · 창 밖 누르기. 없으면 `onClose`. */
+  onCancel?: () => void;
   /** 칸 편집기를 바꿔 끼운다 — 표의 `EditCellComponent` 와 같다. */
   EditCellComponent?: ComponentType<CellEditorProps<T>>;
 }
@@ -27,14 +29,14 @@ const noop = () => {};
 
 /** 열 선언으로 만든 편집 창 — 수정과 새 행이 같은 창을 쓴다. */
 export const EditFormDialog = replaceable("EditFormDialog", function EditFormDialog<T extends RowData>({
-  table, row, title, onSubmit, onClose, EditCellComponent,
+  table, row, title, onSubmit, onClose, onCancel = onClose, EditCellComponent,
 }: EditFormDialogProps<T>) {
   const labels = useTableLabels().ui;
   const form = useEditForm({ table, row, onSubmit, onClose, optionLabels: labels });
   const Editor = (EditCellComponent ?? EditCell) as ComponentType<CellEditorProps<T> & RendererAppearance>;
   const heading = title ?? (form.creating ? labels.createDialogTitle : labels.editDialogTitle);
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !form.saving) onClose(); }}>
+    <Dialog open onOpenChange={(open) => { if (!open && !form.saving) onCancel(); }}>
       <DialogContent className="sm:max-w-md" data-koko-edit-form={form.creating ? "create" : "edit"}>
         <DialogHeader>
           <DialogTitle>{heading}</DialogTitle>
@@ -64,7 +66,7 @@ export const EditFormDialog = replaceable("EditFormDialog", function EditFormDia
           })}
           {form.error && <p role="alert" className="text-sm text-destructive">{form.error}</p>}
           <DialogFooter className="flex justify-end gap-2">
-            <Button type="button" variant="outline" disabled={form.saving} onClick={onClose}>{labels.rowCancel}</Button>
+            <Button type="button" variant="outline" disabled={form.saving} onClick={onCancel}>{labels.rowCancel}</Button>
             <Button type="submit" disabled={form.saving} data-koko-edit-save="">
               {form.saving ? labels.saving : labels.rowSave}
             </Button>

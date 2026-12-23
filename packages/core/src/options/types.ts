@@ -133,9 +133,12 @@ export interface TableEdit<T> {
   mode?: "cell" | "row" | "modal";
   /** 칸 편집으로 들어가는 몸짓 — 없으면 앱 기본값(`defaults.editActivate`), 그것도 없으면 `"doubleClick"` */
   activate?: EditActivate;
-  /** 값 확정 — 자기 `edit.onCommit` 이 없는 열에서 불린다(열의 것이 이긴다). Promise 면 기다리는 동안 칸을 흐리게, 거부되면 되돌리고 오류를 보인다 */
+  /**
+   * 값 확정 — 자기 `edit.onCommit` 이 없는 열에서 불린다(열의 것이 이긴다). Promise 면 기다리는 동안 칸을 흐리게, 거부되면 되돌리고 오류를 보인다.
+   * 칸 편집에서 이것 없이 `onSave` 만 주면 고친 칸 하나를 담은 `onSave(patch, row)` 를 대신 부른다.
+   */
   onCommit?(value: unknown, row: T, columnId: string): void | Promise<unknown>;
-  /** 편집 취소 */
+  /** 편집 취소 — 칸 · 행 편집을 그만두거나, 기본 편집 창을 저장하지 않고 닫을 때 */
   onCancel?(row: T): void;
   /** row · modal 방식에서 편집에 들어갈 때 */
   onEditRow?(row: T): void;
@@ -147,7 +150,8 @@ export interface TableEdit<T> {
    */
   enabled?(row: T): boolean;
   /**
-   * 행 저장 — row 방식의 '저장' 단추와 편집 창의 '저장'이 부른다. `patch` 에는 **바뀐 칸만** 담긴다(점 경로 열은 그 모양대로 중첩).
+   * 행 저장 — row 방식의 '저장' 단추와 편집 창의 '저장'이 부른다. 칸 편집은 `onCommit` 이 없을 때 고친 칸마다 부른다.
+   * `patch` 에는 **바뀐 칸만** 담긴다(점 경로 열은 그 모양대로 중첩).
    * 이것을 주면 row 방식은 칸마다 확정하지 않고 모았다가 저장 때 한 번에 넘긴다. Promise 면 기다리는 동안 단추를 막고, 거부되면 편집을 닫지 않고 오류를 보인다.
    * 없으면 편집 창은 바뀐 칸마다 `onCommit`(없으면 원본에 직접 쓰기)을 부른다.
    */

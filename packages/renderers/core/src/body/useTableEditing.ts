@@ -94,7 +94,9 @@ export interface UseTableEditingReturn<T extends RowData> {
   modalRow: Row<T> | null;
   /** 편집 창을 닫는다. */
   closeModal: () => void;
-  /** 값 확정 — 열의 `edit.onCommit` → 표의 `edit.onCommit` → 원본에 직접 쓰기 순. Promise 면 기다리는 칸·오류를 기록한다. */
+  /** 저장하지 않고 편집 창을 닫는다 — `onCancel` 을 부른다. */
+  cancelModal: () => void;
+  /** 값 확정 — 열의 `edit.onCommit` → 표의 `edit.onCommit` → (칸 편집) 표의 `edit.onSave` → 원본에 직접 쓰기 순. Promise 면 기다리는 칸·오류를 기록한다. */
   commit: (value: unknown, row: Row<T>, columnId: string) => void;
   /** 행 편집 진입(row/modal 모드의 행 두 번 누름). 저장하지 않은 값이 모인 다른 행이 목록에 있으면 열지 않는다. */
   enterRowEdit: (row: Row<T>) => void;
@@ -195,8 +197,8 @@ function withKey<V>(map: ReadonlyMap<string, V>, key: string, value: V | undefin
 /**
  * 표 하나의 인라인 편집 상태 — 열린 칸 · 편집 행 · 편집 창 행 · 기다리는 확정 · 확정 오류와 확정 함수.
  *
- * 확정은 `editing.onCommit` 이 있으면 그것만, 없으면 열의 `edit.onCommit`, 그것도 없으면 원본 행에 직접 쓰고
- * `notifyRowEdited` 로 다시 계산시킨다. `onCommit` 이 Promise 를 돌려주면 그동안 칸은 고친 값을 흐리게 그리고,
+ * 확정은 열의 `edit.onCommit`, 없으면 표의 `onCommit`, 칸 편집이면 그다음 `onSave`(고친 칸 하나)로 간다. 셋 다 없으면
+ * 원본 행에 직접 쓰고 `notifyRowEdited` 로 다시 계산시킨다. Promise 를 돌려주면 그동안 칸은 고친 값을 흐리게 그리고,
  * 거부되면 칸에 오류 문구(`labels.ui.commitFailed` 또는 오류의 글)를 단다. 자료가 바뀌면(페이지 · 재조회) 비운다.
  * 행 id 가 순번인 표는 고치던 자리에 다른 기록이 오면 모은 값을 버리고 행 편집을 닫는다.
  *
@@ -293,6 +295,8 @@ export function useTableEditing<T extends RowData>({
       result = editSpec.onCommit(value, row.original, columnId);
     } else {
       if (editing?.onCommit) result = editing.onCommit(value, row, columnId);
+      // 저장 함수를 줬는데 부르지 않고 행만 고치면 저장된 것처럼 보인다
+      else if (editing?.mode === "cell" && latest.current?.onSave) result = latest.current.onSave(patchOf<T>([[columnId, value]]), row.original);
       else {
         // 열 id 는 열의 key(`customer.name` 같은 점 경로)라 경로대로 넣는다
         // 식 열 값을 얹은 행(클라이언트 모드)은 복사본이라 원본 행을 고친다
@@ -398,10 +402,14 @@ export function useTableEditing<T extends RowData>({
   }, [table, editing, renderEditDialog]);
 
   const closeModal = useCallback(() => setModalRow(null), []);
+  const cancelModal = useCallback(() => {
+    setModalRow(null);
+    if (modalRow) editing?.onCancel?.(modalRow);
+  }, [modalRow, editing]);
   const isRowEditing = (rowId: string) => editing?.mode === "row" && editingRowId === rowId;
 
   return {
-    editing, editingCell, setEditingCell, editingRowId, setInternalEditingRowId, modalRow, closeModal,
+    editing, editingCell, setEditingCell, editingRowId, setInternalEditingRowId, modalRow, closeModal, cancelModal,
     commit, enterRowEdit, pendingCells, commitErrors, isRowEditing,
     draftCells, rowButtons, saveRow, cancelRow, saveValues, deleteRow, savingRowId, rowErrors,
   };
