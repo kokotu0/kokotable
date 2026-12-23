@@ -7,11 +7,13 @@ import type { TableRequest } from "../contract";
 import { PAGE_SIZE_ALL } from "../defaults";
 import { definitionTableOptions, useDefinitionSearch, useDefinitionTable, useGroupBatchSize } from "../definition/useDefinition";
 import { resolveDefinitionMode } from "../definition/types";
+import { useColumnLoads } from "../hooks/useColumnLoads";
 import { useServerTableData } from "./useServerTableData";
 import { useInfiniteRows } from "./useInfiniteRows";
 import { firstPageRequest } from "../pagination/infinite";
+import { useLastPage } from "../pagination/usePagination";
 import { useServerGrouping } from "./useServerGrouping";
-import { useRequestCache } from "./requestCache";
+import { useRequestCache, type RequestCache } from "./requestCache";
 
 const EMPTY_GROUPING: string[] = [];
 
@@ -19,6 +21,8 @@ const EMPTY_GROUPING: string[] = [];
 export interface ServerTableBundle<T extends RowData> extends TableBundle<T> {
   /** 이 번들은 서버 모드임을 나타낸다. */
   readonly mode: "server";
+  /** 표의 요청 관리자 — 피벗이 같이 써서 `table.refetch()` 때 함께 다시 묻는다 */
+  readonly cache: RequestCache;
 }
 
 /**
@@ -43,6 +47,7 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
     );
   }
 
+  definition = useColumnLoads(definition)[0];
   const { search, urlSync, history } = useDefinitionSearch(definition);
 
   // 응답 가공은 목록·그룹 확장·전체 조회가 같은 함수를 거친다
@@ -84,26 +89,7 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
   const getRowId = useMemo(() => definitionTableOptions(definition).getRowId!, [definition]);
   const { data: serverData, more } = useInfiniteRows<T>({ enabled: infinite, request: rootRequest, first: firstData, queryFn, queryKey, getRowId });
 
-  /**
-   * URL·프리셋에서 되살아난 페이지가 **총 건수를 넘으면** 마지막 페이지로 되돌린다.
-   *
-   * 조건이 좁아진 링크를 열면 빈 표가 뜨고 사용자는 데이터가 없다고 읽는다. 총 건수를 아는 곳이 여기라
-   * 여기서 고친다. **되돌림이 다시 조회를 부르는 루프**를 막으려고 셋을 지킨다 —
-   * 조회가 끝난 뒤에만 보고(`isLoading` 중에는 total 이 옛 값이다), 0건이면 손대지 않고(필터 결과가 빈 것은 정상),
-   * 같은 (total·pageSize) 로는 한 번만 고친다.
-   */
-  const clampedRef = useRef<string | null>(null);
-  const { pageIndex, pageSize } = search.params.pagination;
-  const total = serverData.total;
-  useEffect(() => {
-    if (infinite || serverData.isLoading || total <= 0 || pageSize <= 0) return;
-    const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1);
-    if (pageIndex <= lastPage) { clampedRef.current = null; return; }
-    const key = `${total}:${pageSize}:${pageIndex}`;
-    if (clampedRef.current === key) return;
-    clampedRef.current = key;
-    search.setPageIndex(lastPage);
-  }, [infinite, serverData.isLoading, total, pageSize, pageIndex, search]);
+  useLastPage(search, serverData, infinite);
 
   const group = useServerGrouping<T>({
     request: search.request,
@@ -187,6 +173,7 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
     (): ServerTableBundle<T> => ({
       definition,
       mode: "server",
+      cache,
       search,
       data,
       tanstack: table,
@@ -199,6 +186,6 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
       setTableColumns,
       fetchAllRows,
     }),
-    [definition, search, data, table, grouping, more, urlSync, history, tableColumns, setTableColumns, fetchAllRows],
+    [definition, cache, search, data, table, grouping, more, urlSync, history, tableColumns, setTableColumns, fetchAllRows],
   );
 }

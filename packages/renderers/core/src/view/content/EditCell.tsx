@@ -21,7 +21,7 @@ function DateEdit({ value, withTime, onCommit, onCancel, autoFocus, persistent, 
   inputProps?: Record<string, unknown>;
 }) {
   const labels = useTableLabels();
-  const { boxRef, date, time, setTime, commit, onDateChange, onKeyDown } = useDateEditInput({
+  const { boxRef, date, time, setTime, commit, invalidDate, invalidTime, onDateChange, onKeyDown } = useDateEditInput({
     value, withTime, onCommit, onCancel, autoFocus, persistent, cancelUnchanged,
   });
   return (
@@ -43,8 +43,9 @@ function DateEdit({ value, withTime, onCommit, onCancel, autoFocus, persistent, 
         type="date"
         aria-label={labels.ui.editDateInput}
         value={date}
+        aria-invalid={invalidDate || undefined}
         onChange={(event) => onDateChange(event.target.value)}
-        className="h-7 min-w-0 grow basis-32 px-1.5"
+        className={cn("h-7 min-w-0 grow basis-32 px-1.5", invalidDate && "border-destructive!")}
         {...inputProps}
       />
       {withTime && (
@@ -52,8 +53,9 @@ function DateEdit({ value, withTime, onCommit, onCancel, autoFocus, persistent, 
           type="time"
           aria-label={labels.ui.editTimeInput}
           value={time}
+          aria-invalid={invalidTime || undefined}
           onChange={(event) => setTime(event.target.value)}
-          className="h-7 min-w-0 grow basis-24 px-1.5"
+          className={cn("h-7 min-w-0 grow basis-24 px-1.5", invalidTime && "border-destructive!")}
         />
       )}
     </div>
@@ -66,7 +68,7 @@ function ChoiceFrame({ label, autoFocus, cancelOnClickAway, onCancel, children }
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // 줄 편집에서는 글자 칸의 autoFocus 를 뺏지 않는다(뺏기면 그 칸의 onBlur 가 그대로인 값을 확정한다)
+    // 줄 편집에서는 글자 칸의 autoFocus 를 뺏지 않는다
     if (!autoFocus || !cancelOnClickAway) return;
     const root = box.current;
     const target = root?.querySelector<HTMLElement>("[aria-pressed='true']") ?? root?.querySelector<HTMLElement>("button");
@@ -177,11 +179,12 @@ export const EditCell = replaceable("EditCell", function EditCell<T extends RowD
       type={input.inputType}
       aria-label={labels.ui.editInput}
       value={local}
+      aria-invalid={input.invalid || undefined}
       onChange={(event) => setLocal(event.target.value)}
       onBlur={input.commit}
       onKeyDown={input.onKeyDown}
       onClick={(event) => event.stopPropagation()}
-      style={style} className={cn("h-7 px-1.5", className)}
+      style={style} className={cn("h-7 px-1.5", input.invalid && "border-destructive!", className)}
       {...extra}
     />
   );

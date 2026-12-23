@@ -72,6 +72,7 @@ React Router 같은 라우터로 이동하려면 `<KokoTable contentProps={{ onN
 6. `chip`이나 `link`로 감쌉니다.
 
 - 비었다고 보는 값은 `null`, `undefined`, `""`입니다. `0`은 빈 값이 아닙니다.
+- 날짜 열의 값은 `"2026-01-02"` 같은 글자, `Date`, 밀리초 숫자(`Date.now()`의 값)를 읽습니다. 날짜만 적은 글자는 어느 시간대에서 봐도 그날로 나옵니다.
 - `options`에 없는 값은 저장된 그대로 보여 줍니다. 목록을 서버에서 받는 동안에는 셀을 비워 둡니다.
 - 참거짓 열은 `참`, `거짓`으로 보여 줍니다. `KokoProvider`의 `labels.ui.booleanTrue`와 `labels.ui.booleanFalse`로 바꿉니다.
 

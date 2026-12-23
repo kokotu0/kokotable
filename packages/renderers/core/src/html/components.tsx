@@ -57,8 +57,8 @@ function DateEditor<T>(props: EditProps<T>) {
     if (!e.currentTarget.contains(e.relatedTarget)) input.commit();
   }} onKeyDown={e => { if (!e.nativeEvent.isComposing) input.onKeyDown(e); }}>
     <input aria-label="날짜 편집" type="date" className={props.className} style={props.style}
-      value={input.date} onChange={e => input.onDateChange(e.target.value)} />
-    {withTime && <input aria-label="시간 편집" type="time" value={input.time} onChange={e => input.setTime(e.target.value)} />}
+      value={input.date} aria-invalid={input.invalidDate || undefined} onChange={e => input.onDateChange(e.target.value)} />
+    {withTime && <input aria-label="시간 편집" type="time" value={input.time} aria-invalid={input.invalidTime || undefined} onChange={e => input.setTime(e.target.value)} />}
   </div>;
 }
 
@@ -72,7 +72,7 @@ function EditInput<T>(props: EditProps<T>) {
     onKeyDown={input.onCancelKey} onBlur={props.cancelOnClickAway && !props.persistent ? props.onCancel : undefined}>
     {input.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
   </select>;
-  return <input {...shared} type={input.inputType} value={input.local} onChange={e => input.setLocal(e.target.value)}
+  return <input {...shared} type={input.inputType} value={input.local} aria-invalid={input.invalid || undefined} onChange={e => input.setLocal(e.target.value)}
     onBlur={input.commit} onKeyDown={e => { if (!e.nativeEvent.isComposing) input.onKeyDown(e); }} />;
 }
 

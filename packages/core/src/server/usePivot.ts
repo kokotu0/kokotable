@@ -2,14 +2,17 @@
 /**
  * `usePivot` — 표와 같은 조건(쪽 · 정렬 · 묶기는 빼고)으로 교차표를 센다. 두 모드 같은 뜻이다.
  *
- * 클라이언트 모드는 조건에 맞는 전체 행(`table.fetchAll()`)을 브라우저가 센다(`runClientPivot`).
- * 서버 모드는 `getPivot` 에 `{ request: conditions(table.request), spec }` 을 보내 긴 꼴 응답을 받는다.
+ * 클라이언트 모드는 조건에 맞는 전체 행을 브라우저가 센다(`runClientPivot`). 행이 바뀌면 그 렌더에서 다시 센다.
+ * 서버 모드는 `getPivot` 에 `{ request: conditions(table.request), spec }` 을 보내 긴 꼴 응답을 받는다. 표를 다시 받으면 함께 다시 묻는다.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { LabelResolver } from "../columns/labels";
+import { filterAndSortRows } from "../client/runClientQuery";
+import { flattenColumnDefs, selectOptionsOf } from "../columns/read";
+import { useRowEdits } from "../hooks/useTableData";
 import { conditions, type TableConditions } from "../options/conditions";
-import { bundleOf } from "../options/instance";
+import { bundleOf, useSameList } from "../options/instance";
 import type { KokoTableInstance } from "../options/types";
 import {
   axisKeyOf, valueKeyOf, type PivotShowAs, contractAggOf, expandPivotSpec, pivotAxisLabel, pivotSpecAtDepth, runClientPivot, type PivotAggFunc, type PivotAxisNode, type PivotColumnSpec, type PivotDepth, type PivotPath, type PivotResult, type PivotSpec,
@@ -23,6 +26,7 @@ import { decodePivotView, encodePivotView, pivotParamKey } from "../pivot/viewUr
 import type { FilterStage } from "../contract";
 import { serverPivotResultFromLong, type ServerPivotLongResponse } from "./serverPivot";
 import { stableKey, useCachedRequest, useRequestCache } from "./requestCache";
+import type { ServerTableBundle } from "./useServerTable";
 
 /** 서버 피벗을 묻는 함수 — 표와 같은 조건과 피벗 명세를 받아 긴 꼴 응답을 돌려준다 */
 export type PivotServerFn = (
@@ -98,6 +102,13 @@ export interface PivotState {
 export interface PivotStep {
   value: unknown;
   label: string;
+}
+
+/** 센 결과 — 그것을 센 보기와 함께 둔다. 새 갈래를 세는 동안 앞 결과가 보이면 들어가기 · 칸 조건 · 차트도 앞 보기로 읽는다 */
+interface Counted {
+  result: PivotResult;
+  view: PivotSpec;
+  steps: ViewState["path"];
 }
 
 interface ViewState {
@@ -203,25 +214,48 @@ export function usePivot<T extends RowData>(
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, [param, axesKey, inputKey, options.onSpecChange]);
-  const cache = useRequestCache();
-  // 결과는 그것을 센 보기와 함께 둔다 — 새 갈래를 세는 동안 앞 결과가 보이면 들어가기 · 칸 조건 · 차트도 앞 보기로 읽는다
+  const server = table.mode === "server";
+  const { definition } = bundleOf(table);
+  // 표가 첫 자료를 받기 전에는 세지 않는다. 표가 실패해도 피벗은 따로 센다 — 옛 결과를 다 센 것으로 두지 않게
+  const ready = table.status !== "loading";
   const steps = state.path;
-  const query = useCachedRequest<{ result: PivotResult; view: PivotSpec; steps: ViewState["path"] }>({
+  // 서버 표의 요청 관리자를 같이 쓴다 — `table.refetch()` · `invalidateTables` 가 비우면 피벗도 다시 묻는다
+  const ownCache = useRequestCache();
+  const cache = (bundleOf(table) as Partial<ServerTableBundle<T>>).cache ?? ownCache;
+  const id = useId();
+  const scope = stableKey(["koko-pivot", id, definition.key, table.mode]);
+  const query = useCachedRequest<{ response: ServerPivotLongResponse; view: PivotSpec; steps: ViewState["path"] }>({
     cache,
-    scope: stableKey(["koko-pivot", bundleOf(table).definition.key, table.mode]),
+    scope,
     request: { where, spec: view },
-    // 표가 첫 자료를 받기 전에는 세지 않는다 — 클라이언트 모드의 fetchAll 이 빈 행을 세게 된다
-    enabled: table.status === "ready" || table.status === "refreshing",
-    fetcher: async (signal) => {
-      if (table.mode === "client") {
-        return { result: runClientPivot(await table.fetchAll(), view, { columns, labelOf }), view, steps };
-      }
-      const body = { request: where, spec: toServerSpec(view) };
-      const response = await getPivot!(body, { signal });
-      return { result: serverPivotResultFromLong(response, view, { columns, labelOf }), view, steps };
-    },
+    enabled: server && ready,
+    fetcher: async (signal) => ({ response: await getPivot!({ request: where, spec: toServerSpec(view) }, { signal }), view, steps }),
   });
-  const shown = query.data;
+  // 센 결과는 기억하지 않고 행 · 응답 · 열 · 불러온 선택지에서 바로 낸다 — 효과에서 다시 세면 rows 를 렌더마다 새로 만드는 앱이 끝없이 다시 그린다
+  const asked = query.data;
+  const rows = server || !ready ? undefined : definition.data;
+  const edits = useRowEdits(rows);
+  const [recounts, recount] = useReducer((n: number) => n + 1, 0);
+  const { virtualColumns } = table.request;
+  const optionLists = useSameList(flattenColumnDefs(columns).map(selectOptionsOf));
+  const viewKey = server ? "" : stableKey([where, view]);
+  const counted = useMemo((): { data?: Counted; error?: unknown } => {
+    const labels = { columns, labelOf };
+    try {
+      if (asked) return { data: { result: serverPivotResultFromLong(asked.response, asked.view, labels), view: asked.view, steps: asked.steps } };
+      if (!rows) return {};
+      const { now, globalFilterFields } = definition;
+      const matched = filterAndSortRows(rows, columns, { ...where, virtualColumns }, { now, globalFilterFields });
+      return { data: { result: runClientPivot(matched, view, labels), view, steps } };
+    } catch (error) {
+      return { error };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, rows, edits, recounts, columns, virtualColumns, optionLists, viewKey]);
+  // 다시 세는 동안이나 세지 못했을 때는 같은 표의 앞 결과를 둔다
+  const last = useRef<{ scope: string; data: Counted }>(undefined);
+  if (counted.data) last.current = { scope, data: counted.data };
+  const shown = counted.data ?? (last.current?.scope === scope ? last.current.data : undefined);
   const shownView = shown?.view ?? view;
   const shownLength = { rows: shownView.path?.rows?.length ?? 0, columns: shownView.path?.columns?.length ?? 0 };
   const shownSteps = shown?.steps ?? state.path;
@@ -238,8 +272,8 @@ export function usePivot<T extends RowData>(
   const orderKey = stableKey(input.columnOrder);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const result = useMemo(() => shown && orderPivotColumns(shown.result, { ...spec, columnOrder: input.columnOrder }), [shown, orderKey]);
-  const error = query.error as Error | undefined;
-  const status = error !== undefined ? "error" : query.data === undefined ? "loading" : query.isFetching ? "refreshing" : "ready";
+  const error = (query.error ?? counted.error) as Error | undefined;
+  const status = error !== undefined ? "error" : shown === undefined ? "loading" : query.isFetching || !ready ? "refreshing" : "ready";
   return {
     setRowSort: (rowSort) => {
       if (shown && rowSort?.leafKey !== undefined && !rowSort.column) {
@@ -256,7 +290,7 @@ export function usePivot<T extends RowData>(
       ...input, values: input.values.map(value => valueKeyOf(value) === key ? { ...value, showAs } : value),
     }),
     spec: input, setSpec: change,
-    result, status, error, refetch: query.refetch,
+    result, status, error, refetch: server ? query.refetch : recount,
     depth: { rows: view.axes[0].length, columns: view.axes[1].length },
     levels: { rows: spec.axes[0].map((axis) => levelName(columns, axis)), columns: spec.axes[1].map((axis) => levelName(columns, axis)) },
     path: { rows: shownSteps.rows.slice(0, shownLength.rows), columns: shownSteps.columns.slice(0, shownLength.columns) },

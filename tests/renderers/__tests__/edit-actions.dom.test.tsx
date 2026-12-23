@@ -56,6 +56,21 @@ describe("행 끝 글자 단추", () => {
     expect((button(rowOf("배"), "수정") as HTMLButtonElement).disabled).toBe(true);
     expect((button(rowOf("사과"), "수정") as HTMLButtonElement).disabled).toBe(false);
   });
+
+  it("브라우저가 읽지 못한 글(`1-2`)이 남은 칸이 있으면 '저장' 은 그 칸을 알리고 닫지 않는다", () => {
+    const onSave = vi.fn();
+    render(<Table edit={{ mode: "row", onSave }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const qty = screen.getByDisplayValue<HTMLInputElement>("3");
+    const report = vi.spyOn(qty, "reportValidity");
+    fireEvent.change(qty, { target: { value: "" } });
+    Object.defineProperty(qty, "validity", { value: { badInput: true } });
+    fireEvent.blur(qty);
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "저장" })).toBeTruthy();
+  });
 });
 
 describe("row 방식 저장 · 취소", () => {
@@ -110,6 +125,114 @@ describe("row 방식 저장 · 취소", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "저장" })); });
     expect(screen.getByRole("alert").textContent).toBe("이름이 겹칩니다");
     expect(screen.getByRole("button", { name: "저장" })).toBeTruthy();
+  });
+
+  const type = (from: string, to: string) => {
+    const input = screen.getByDisplayValue(from);
+    fireEvent.change(input, { target: { value: to } });
+    fireEvent.blur(input);
+  };
+
+  it("저장하지 않은 값이 있으면 다른 행을 두 번 눌러도 열지 않고 그 값을 지킨다", () => {
+    const onSave = vi.fn();
+    render(<Table edit={{ mode: "row", onSave }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    type("사과", "풋사과");
+    fireEvent.doubleClick(screen.getByText("배"));
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave).toHaveBeenCalledWith({ name: "풋사과" }, expect.objectContaining({ idx: 1 }));
+  });
+
+  it("고친 값이 없으면 다른 행을 두 번 눌러 바로 옮겨 간다", () => {
+    render(<Table edit={{ mode: "row", onSave: () => {} }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    // 다른 행을 누르면 초점이 먼저 칸을 벗어난다 — 고친 것은 없다
+    fireEvent.blur(screen.getByDisplayValue("사과"));
+    fireEvent.doubleClick(screen.getByText("배"));
+    expect(screen.getByDisplayValue("배")).toBeTruthy();
+    expect(screen.getByText("사과")).toBeTruthy();
+  });
+
+  it("고치던 행이 목록에서 사라졌으면 다른 행을 열 수 있다", () => {
+    const edit = { mode: "row", onSave: () => {} } as const;
+    const view = render(<Table edit={edit} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    type("사과", "풋사과");
+    view.rerender(<Table edit={edit} rows={makeRows().slice(1)} />);
+    fireEvent.doubleClick(screen.getByText("배"));
+    expect(screen.getByDisplayValue("배")).toBeTruthy();
+  });
+
+  it("앞 행의 저장이 늦게 끝나도 그사이 연 행에서 치던 값을 지킨다", async () => {
+    let finish!: () => void;
+    render(<Table edit={{ mode: "row", onSave: () => new Promise<void>((done) => { finish = done; }) }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    type("사과", "풋사과");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    fireEvent.keyDown(screen.getByDisplayValue("풋사과"), { key: "Escape" });
+    fireEvent.doubleClick(screen.getByText("배"));
+    type("배", "돌배");
+    await act(async () => { finish(); });
+    expect(screen.getByDisplayValue("돌배")).toBeTruthy();
+  });
+
+  it("저장을 기다리는 동안 같은 행에서 더 고친 값도 지키고, 더 고친 것이 없으면 닫는다", async () => {
+    const finish: Array<() => void> = [];
+    const onSave = vi.fn((_patch: Partial<Row>, _row: Row) => new Promise<void>((done) => { finish.push(done); }));
+    render(<Table edit={{ mode: "row", onSave }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    type("사과", "풋사과");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    type("3", "9");
+    await act(async () => { finish[0]!(); });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave.mock.calls[1]![0]).toEqual({ name: "풋사과", qty: 9 });
+    await act(async () => { finish[1]!(); });
+    expect(screen.queryByRole("button", { name: "저장" })).toBeNull();
+  });
+});
+
+describe("행 id 가 순번인 표의 row 방식 저장", () => {
+  interface Bare { code: string; name: string }
+  const bareColumns = defineColumns<Bare>([
+    { type: "text", key: "code", header: "코드" },
+    { type: "text", key: "name", header: "품명", edit: true },
+  ]);
+  const makeBare = (): Bare[] => ["사과", "배", "감", "귤"].map((name, i) => ({ code: `c${i}`, name }));
+
+  function BareTable({ rows, onSave }: { rows: Bare[]; onSave: (patch: Partial<Bare>, row: Bare) => void }) {
+    const table = useKokoTable<Bare>({ rows, columns: bareColumns, initial: { pageSize: 2 }, edit: { mode: "row", onSave } });
+    return <KokoTable table={table} />;
+  }
+  /** 첫 행(c0)을 열어 이름을 고친다 */
+  const editFirst = () => {
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    const input = screen.getByDisplayValue("사과");
+    fireEvent.change(input, { target: { value: "풋사과" } });
+    fireEvent.blur(input);
+  };
+
+  it.each([
+    ["쪽을 넘기면", () => fireEvent.click(screen.getByLabelText("다음 페이지"))],
+    ["정렬하면", () => { for (let i = 0; i < 2; i += 1) fireEvent.click(screen.getByRole("button", { name: "코드" })); }],
+  ])("%s 그 자리에 온 다른 기록에 저장하지 않는다", (_when, move) => {
+    const onSave = vi.fn();
+    render(<BareTable rows={makeBare()} onSave={onSave} />);
+    editFirst();
+    move();
+    expect(screen.queryByText("c0")).toBeNull();
+    for (const save of screen.queryAllByRole("button", { name: "저장" })) fireEvent.click(save);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByDisplayValue("풋사과")).toBeNull();
+  });
+
+  it("같은 기록이 새 객체로 다시 오면 치던 값을 지킨다", () => {
+    const onSave = vi.fn();
+    const view = render(<BareTable rows={makeBare()} onSave={onSave} />);
+    editFirst();
+    view.rerender(<BareTable rows={makeBare()} onSave={onSave} />);
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave).toHaveBeenCalledWith({ name: "풋사과" }, expect.objectContaining({ code: "c0" }));
   });
 });
 

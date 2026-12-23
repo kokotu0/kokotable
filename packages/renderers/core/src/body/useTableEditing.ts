@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Row, RowData, Table } from "@tanstack/react-table";
 import type { EditActivate } from "../../../../core/src/defaults";
 import type { TableEdit } from "../../../../core/src/options/types";
@@ -9,6 +9,7 @@ import { flattenColumnDefs } from "../../../../core/src/columns/read";
 import type { TableDefinition } from "../../../../core/src/definition/types";
 import { notifyRowEdited } from "../../../../core/src/client/rowEdits";
 import { sourceRowOf } from "../../../../core/src/formulaColumns/evaluate";
+import { rowIdField } from "../../../../core/src/rows/rowId";
 import { setValue } from "../../../../core/src/utils/getValue";
 import { useTableLabels } from "../provider";
 import { cellStateKey } from "./cellState";
@@ -95,7 +96,7 @@ export interface UseTableEditingReturn<T extends RowData> {
   closeModal: () => void;
   /** 값 확정 — 열의 `edit.onCommit` → 표의 `edit.onCommit` → 원본에 직접 쓰기 순. Promise 면 기다리는 칸·오류를 기록한다. */
   commit: (value: unknown, row: Row<T>, columnId: string) => void;
-  /** 행 편집 진입(row/modal 모드의 행 두 번 누름). */
+  /** 행 편집 진입(row/modal 모드의 행 두 번 누름). 저장하지 않은 값이 모인 다른 행이 목록에 있으면 열지 않는다. */
   enterRowEdit: (row: Row<T>) => void;
   /** 기다리는 확정 중인 칸 → 고친 값. 키는 `cellStateKey(rowId, columnId)`. */
   pendingCells: ReadonlyMap<string, unknown>;
@@ -168,9 +169,23 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
   return !!value && typeof (value as { then?: unknown }).then === "function";
 }
 
+/**
+ * 자료가 바뀐 뒤 같은 행 id 에 다른 기록이 왔나 — 행 id 가 순번(하위 행은 `부모.순번`)일 때만 그럴 수 있다.
+ * 다시 조회하면 같은 기록도 새 객체로 오므로 내용으로 견준다.
+ */
+function isOtherRecord<T extends RowData>(before: Row<T>, after: Row<T>): boolean {
+  if (rowIdField(after.original) === after.id || after.id.split(".").pop() !== String(after.index)) return false;
+  try {
+    return JSON.stringify(before.original) !== JSON.stringify(after.original);
+  } catch {
+    // 글로 바꿀 수 없는 값(BigInt · 순환 참조)이 든 행
+    return before.original !== after.original;
+  }
+}
+
 /** 지도에서 키 하나를 바꾼 새 지도 — 값이 `undefined` 면 뺀다. 바뀐 것이 없으면 같은 지도 */
 function withKey<V>(map: ReadonlyMap<string, V>, key: string, value: V | undefined): ReadonlyMap<string, V> {
-  if (value === undefined && !map.has(key)) return map;
+  if (map.get(key) === value) return map;
   const next = new Map(map);
   if (value === undefined) next.delete(key);
   else next.set(key, value);
@@ -183,6 +198,7 @@ function withKey<V>(map: ReadonlyMap<string, V>, key: string, value: V | undefin
  * 확정은 `editing.onCommit` 이 있으면 그것만, 없으면 열의 `edit.onCommit`, 그것도 없으면 원본 행에 직접 쓰고
  * `notifyRowEdited` 로 다시 계산시킨다. `onCommit` 이 Promise 를 돌려주면 그동안 칸은 고친 값을 흐리게 그리고,
  * 거부되면 칸에 오류 문구(`labels.ui.commitFailed` 또는 오류의 글)를 단다. 자료가 바뀌면(페이지 · 재조회) 비운다.
+ * 행 id 가 순번인 표는 고치던 자리에 다른 기록이 오면 모은 값을 버리고 행 편집을 닫는다.
  *
  * @param options - 표 · 편집 설정 · 편집 창 그리기.
  */
@@ -264,9 +280,9 @@ export function useTableEditing<T extends RowData>({
   // 정체성이 매 렌더 바뀌면 셀 메모가 무력해진다
   const commit = useCallback((value: unknown, row: Row<T>, columnId: string) => {
     const key = cellStateKey(row.id, columnId);
-    // row 방식 + onSave — 칸마다 확정하지 않고 모은다('저장' 때 바뀐 것만 넘긴다)
+    // row 방식 + onSave — 칸마다 확정하지 않고 바뀐 값만 모은다('저장' 때 넘긴다)
     if (editing?.mode === "row" && latest.current?.onSave && editingRowRef.current === row.id) {
-      setDrafts(withKey(draftRef.current, key, value));
+      setDrafts(withKey(draftRef.current, key, changed(row, columnId, value) ? value : undefined));
       return;
     }
     setCommitErrors((prev) => withKey(prev, key, undefined));
@@ -322,6 +338,19 @@ export function useTableEditing<T extends RowData>({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
+  const editedRow = useRef<Row<T> | undefined>(undefined);
+  // 행 id 가 순번이면 쪽 · 정렬이 바뀔 때 같은 id 에 다른 기록이 온다 — 모은 값이 그 기록에 저장되지 않게 그리기 전에 닫는다
+  useLayoutEffect(() => {
+    const before = editedRow.current;
+    const row = editingRowId === null ? undefined : table.getCoreRowModel().rowsById[editingRowId];
+    // 다시 받는 동안처럼 그 자리가 비면 앞 기록을 기억해 둔다
+    if (row || editingRowId === null) editedRow.current = row;
+    if (!row || before?.id !== row.id || !latest.current?.onSave || !isOtherRecord(before, row)) return;
+    setRowErrors((prev) => withKey(prev, row.id, undefined));
+    closeRow();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingRowId, tableData]);
+
   const saveRow = useCallback((row: Row<T>) => {
     const onSave = latest.current?.onSave;
     if (!onSave) return closeRow();
@@ -332,11 +361,16 @@ export function useTableEditing<T extends RowData>({
     }
     if (changes.length === 0) return closeRow();
     setRowErrors((prev) => withKey(prev, row.id, undefined));
+    const saved = draftRef.current;
     const result = onSave(patchOf<T>(changes), row.original);
     if (!isPromiseLike(result)) return closeRow();
     setSavingRowId(row.id);
     result.then(
-      () => { setSavingRowId(null); closeRow(); },
+      () => {
+        setSavingRowId(null);
+        // 기다리는 동안 다른 행을 열었거나 더 고쳤으면 닫지 않는다 — 닫으면 그 값이 사라진다
+        if (draftRef.current === saved) closeRow();
+      },
       (error: unknown) => {
         setSavingRowId(null);
         setRowErrors((prev) => withKey(prev, row.id, errorMessageOf(error, commitFailedLabel)));
@@ -355,10 +389,13 @@ export function useTableEditing<T extends RowData>({
 
   const enterRowEdit = useCallback((row: Row<T>) => {
     if (editing?.canEdit && !editing.canEdit(row)) return;
+    // 다른 행을 열면 모아 둔 값이 사라진다 — 저장이나 취소를 먼저 하게 둔다. 그 행이 목록에서 사라졌으면 할 수 없으니 연다
+    if (editing?.mode === "row" && draftRef.current.size > 0 && editingRowRef.current !== row.id
+      && table.getCoreRowModel().rowsById[editingRowRef.current ?? ""]) return;
     editing?.onEditRow?.(row);
     if (editing?.mode === "row" && editing.rowId === undefined) setInternalEditingRowId(row.id);
     if (editing?.mode === "modal" && renderEditDialog) setModalRow(row);
-  }, [editing, renderEditDialog]);
+  }, [table, editing, renderEditDialog]);
 
   const closeModal = useCallback(() => setModalRow(null), []);
   const isRowEditing = (rowId: string) => editing?.mode === "row" && editingRowId === rowId;

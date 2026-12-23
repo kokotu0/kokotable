@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { SearchState, TableSearch } from "./search";
+import { correctedFrom } from "../pagination/usePagination";
 
 /** `useSearchHistory` 가 돌려주는 검색 이력 조작이다 — 적용했던 조건으로 뒤로/앞으로 가고, 갈 수 있는지와 쌓인 수를 알려 준다. */
 export interface SearchHistory {
@@ -57,7 +58,21 @@ export function useSearchHistory<T extends RowData>(
       return;
     }
     const current = stackRef.current[indexRef.current];
-    if (current && sameState(current, search.params)) return;
+    if (current && sameState(current, search.params)) {
+      stackRef.current[indexRef.current] = search.params;
+      return;
+    }
+    // 표가 쪽만 옮겼으면 지금 자리를 고친다 — 쌓으면 뒤로 가도 사라진 쪽에서 다시 옮겨져 그 앞으로 못 간다
+    const { pagination } = search.params;
+    if (current && correctedFrom.get(pagination) === current.pagination && sameState({ ...current, pagination }, search.params)) {
+      // 앞뒤 칸이 이제 같은 자리면 하나로 — 뒤로 · 앞으로 가도 그대로인 칸이 남지 않게
+      const isSame = (at: number) => !!stackRef.current[at] && sameState(stackRef.current[at], search.params);
+      stackRef.current[indexRef.current] = search.params;
+      if (isSame(indexRef.current + 1)) stackRef.current.splice(indexRef.current + 1, 1);
+      if (isSame(indexRef.current - 1)) stackRef.current.splice(--indexRef.current, 1);
+      setVersion((v) => v + 1);
+      return;
+    }
 
     // 새 조건은 현재 위치 뒤를 잘라내고 쌓는다 (브라우저 히스토리와 같은 규약)
     const next = [...stackRef.current.slice(0, indexRef.current + 1), search.params];

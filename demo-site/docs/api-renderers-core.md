@@ -2139,8 +2139,8 @@ interface UseEditInputOptions<T>
 | `row` | `T` | 해당 없음 (필수) | 원본 행 — 함수 꼴 선택지를 좁힐 때 쓴다. |
 | `onCommit` | `(value: unknown) => void` | 해당 없음 (필수) | 값 확정. |
 | `onCancel?` | `() => void` | 미기재 | 편집 취소(Escape). |
-| `persistent?` | `boolean` | 미기재 | 늘 떠 있는 입력 — 값이 그대로면 확정하지 않는다. |
-| `cancelOnClickAway?` | `boolean` | 미기재 | 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 확정하지 않고 취소한다. 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다. |
+| `persistent?` | `boolean` | 미기재 | 늘 떠 있는 입력 — 값이 그대로면 취소하지 않는다. |
+| `cancelOnClickAway?` | `boolean` | 미기재 | 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 취소해 칸을 닫는다. 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다. |
 
 관련: [`EditSpec`](api-engine.md#editspec)
 
@@ -2678,7 +2678,7 @@ interface UseTableEditingReturn<T extends RowData>
 | `modalRow` | `Row<T> \| null` | 해당 없음 (필수) | modal 모드에서 편집 창이 열린 행 — 없으면 `null`. |
 | `closeModal` | `() => void` | 해당 없음 (필수) | 편집 창을 닫는다. |
 | `commit` | `(value: unknown, row: Row<T>, columnId: string) => void` | 해당 없음 (필수) | 값 확정 — 열의 `edit.onCommit` → 표의 `edit.onCommit` → 원본에 직접 쓰기 순. Promise 면 기다리는 칸·오류를 기록한다. |
-| `enterRowEdit` | `(row: Row<T>) => void` | 해당 없음 (필수) | 행 편집 진입(row/modal 모드의 행 두 번 누름). |
+| `enterRowEdit` | `(row: Row<T>) => void` | 해당 없음 (필수) | 행 편집 진입(row/modal 모드의 행 두 번 누름). 저장하지 않은 값이 모인 다른 행이 목록에 있으면 열지 않는다. |
 | `pendingCells` | `ReadonlyMap<string, unknown>` | 해당 없음 (필수) | 기다리는 확정 중인 칸 → 고친 값. 키는 `cellStateKey(rowId, columnId)`. |
 | `commitErrors` | `ReadonlyMap<string, string>` | 해당 없음 (필수) | 거부된 확정의 칸 → 오류 문구. 키는 `cellStateKey(rowId, columnId)`. |
 | `isRowEditing` | `(rowId: string) => boolean` | 해당 없음 (필수) | 이 행이 row 모드로 편집 중인가. |
@@ -5104,8 +5104,8 @@ function useEditInput<T>(props: UseEditInputOptions<T>): UseEditInputReturn
 | `props.row` | `T` | 해당 없음 (필수) | 원본 행 — 함수 꼴 선택지를 좁힐 때 쓴다. |
 | `props.onCommit` | `(value: unknown) => void` | 해당 없음 (필수) | 값 확정. |
 | `props.onCancel?` | `(() => void) \| undefined` | 미기재 | 편집 취소(Escape). |
-| `props.persistent?` | `boolean \| undefined` | `false` | 늘 떠 있는 입력 — 값이 그대로면 확정하지 않는다. |
-| `props.cancelOnClickAway?` | `boolean \| undefined` | `false` | 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 확정하지 않고 취소한다. 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다. |
+| `props.persistent?` | `boolean \| undefined` | `false` | 늘 떠 있는 입력 — 값이 그대로면 취소하지 않는다. |
+| `props.cancelOnClickAway?` | `boolean \| undefined` | `false` | 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 취소해 칸을 닫는다. 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다. |
 
 반환: `UseEditInputReturn`
 

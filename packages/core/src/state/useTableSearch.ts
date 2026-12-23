@@ -13,6 +13,7 @@ import { defaultGlobalFilterFields } from "../globalFilter/applyGlobalFilter";
 import { normalizeSearchText } from "../utils/compare";
 import { usePagination } from "../pagination/usePagination";
 import { useColumnFilters } from "../columnFilters/useColumnFilters";
+import { useColumnLoads } from "../hooks/useColumnLoads";
 import { expandSorting } from "../sorting/expandSorting";
 import { deriveAggregation } from "../grouping/aggregate";
 import { isGroupingTransform, type GroupingTransform } from "../grouping/transforms";
@@ -105,7 +106,7 @@ export function useTableSearch<T extends RowData>(
     alwaysSendAggregation = false,
     globalFilterFields,
     infinite = false,
-  } = options;
+  } = useColumnLoads(options)[0];
   // auto 모드는 앱 기본 debounce(300ms) 를, button 모드의 applyOnChange 컬럼(클릭형)은 즉시(0) 를 기본으로 한다
   const debounceMs = debounceOption ?? (searchMode === "auto" ? getTableDefaults().debounceMs : 0);
 
@@ -201,12 +202,15 @@ export function useTableSearch<T extends RowData>(
     (partial: SearchStatePatch | ((state: SearchState) => SearchStatePatch)) => {
       const patch = (state: SearchState) =>
         applySearchStatePatch(state, typeof partial === "function" ? partial(state) : partial);
-      const nextParams = patch(paramsRef.current);
+      const paramsBefore = paramsRef.current;
+      const nextParams = patch(paramsBefore);
       paramsRef.current = nextParams;
-      setParamsState(nextParams);
-      const nextDraft = patch(draftRef.current);
+      // 뒤로 미룬 조작(`startTransition`)이 끼어 있으면 그 위에 다시 얹는다 — 아니면 `partial` 을 또 부르지 않는다
+      setParamsState((state) => (state === paramsBefore ? nextParams : patch(state)));
+      const draftBefore = draftRef.current;
+      const nextDraft = patch(draftBefore);
       draftRef.current = nextDraft;
-      setDraftState(nextDraft);
+      setDraftState((state) => (state === draftBefore ? nextDraft : patch(state)));
     },
     [],
   );

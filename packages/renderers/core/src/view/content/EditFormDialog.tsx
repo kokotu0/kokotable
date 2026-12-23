@@ -164,7 +164,12 @@ export function RowEditActions<T extends RowData>({ row }: { row: Row<T> }) {
       <>
         <Button size="sm" className={size} disabled={saving} data-row-edit="save"
           // 입력의 blur 확정이 먼저 돌도록 누름은 click 에서 받는다
-          onClick={() => ctx.saveRow(row)}
+          onClick={(event) => {
+            // 숫자나 날짜로 읽지 못한 글은 저장할 값에 없다 — 닫아 버리지 않고 그 칸을 알린다
+            const unreadable = Array.from(event.currentTarget.closest("tr")?.querySelectorAll("input") ?? []).find((input) => input.validity.badInput);
+            if (unreadable) unreadable.reportValidity();
+            else ctx.saveRow(row);
+          }}
         >
           {saving ? labels.saving : labels.rowSave}
         </Button>

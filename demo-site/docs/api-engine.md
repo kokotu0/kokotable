@@ -5506,11 +5506,11 @@ function columnVisibility<T extends RowData>(column: TableColumnDef<T, any>): Co
 
 함수 · `packages/core/src/utils/compare.ts`
 
-두 값 비교 — 양쪽이 숫자로 읽히면 숫자로, 아니면 소문자 trim 문자열로.
+두 값의 앞뒤 — 정렬 · 그룹 · 피벗 축의 순서다. 숫자는 크기로 견주고, 숫자로 시작하는 글자는 그 숫자로 먼저 견준다(9 · 10 · 10A · 11).
+그 밖의 글자는 소문자로 바꾸고 앞뒤 공백을 지워 견준다.
 
 한쪽이 `Date` 인스턴스면 **시각**으로 비교한다 — `String(Date)` 는
 `"Sat Mar 01 2025 …"` 라 ISO 문자열 셀과 섞이면 문자열 순서로 밀려났다.
-상대편을 날짜로 읽을 수 없을 때만 문자열 비교로 떨어진다.
 
 ```ts
 function compareValues(a: unknown, b: unknown): number

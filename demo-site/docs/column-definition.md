@@ -124,7 +124,7 @@ export const columns = defineColumns<Order>([
 |---|---|
 | 저장된 값을 그대로 보여 줄 때 | `options: ["대기", "완료"]` |
 | 저장된 값과 보여 줄 이름이 다를 때 | `options: [{ value: "VIP", label: "최우수" }]` |
-| 서버에서 목록을 받을 때 | `options: load(fetchCustomers)`. 표마다 한 번만 호출합니다. |
+| 서버에서 목록을 받을 때 | `options: load(fetchCustomers)`. 표마다 한 번만 호출합니다. 함수가 쓰는 값이 바뀔 때 다시 받으려면 열을 `useMemo`로 감싸고 그 값을 의존성에 넣으세요. |
 | 앞에서 고른 값에 따라 목록이 줄어들 때 | `options: cascade({ … })`([종속 필터](guides/filters-cascade.md)) |
 | 더 이상 쓰지 않는 값일 때 | `{ value: "OLD", label: "예전 등급", inactive: true }` |
 

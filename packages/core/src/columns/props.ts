@@ -117,11 +117,19 @@ export type OptionValue<V> = unknown extends V
   ? unknown
   : NonNullable<V> extends ReadonlyArray<infer E> ? NonNullable<E> : NonNullable<V>;
 
+// `load(fn)` 을 만든 차례 — 표가 앞에 그린 뒤에 새로 만든 것인지 가린다 (`hooks/useColumnLoads`)
+const made = new WeakMap<object, number>();
+let count = 0;
+export const madeAt = (loader: object): number => made.get(loader) ?? Infinity;
+export const loadsMade = (): number => count;
+
 /** 목록을 돌려주는 함수를 선택지로 — 앱이 쓰는 데이터 도구(fetch · react-query)를 그대로 부른다
  * @param fn - 선택지 배열을 동기 또는 비동기로 반환하는 로더.
  */
 export function load<I extends OptionItem<unknown>>(fn: () => readonly I[] | Promise<readonly I[]>): LoadedOptions<I> {
-  return { kind: "load", load: fn };
+  const loader: LoadedOptions<I> = { kind: "load", load: fn };
+  made.set(loader, ++count);
+  return loader;
 }
 
 /** 위아래로 이어진 선택지 — `levels`(한 열이 단계 필드마다 거름) 또는 `dependsOn`(상위 열 값으로 좁힘)

@@ -497,7 +497,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`columnMetaOf`](api-engine.md#columnmetaof) | 함수 | 테이블 인스턴스에서 우리 `ColumnMeta` **전체**를 꺼낸다 |  |
 | [`columnValueKind`](api-engine.md#columnvaluekind) | 함수 | 선택지까지 본 데이터 종류 — `enum`(별칭 `select`)이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로. |  |
 | [`columnVisibility`](api-engine.md#columnvisibility-1) | 함수 | 컬럼 표시 — 미지정이면 `"visible"` | [애드온 › 컴포넌트 목록](guides/addons.md#컴포넌트-목록) |
-| [`compareValues`](api-engine.md#comparevalues) | 함수 | 두 값 비교 — 양쪽이 숫자로 읽히면 숫자로, 아니면 소문자 trim 문자열로. |  |
+| [`compareValues`](api-engine.md#comparevalues) | 함수 | 두 값의 앞뒤 — 정렬 · 그룹 · 피벗 축의 순서다. |  |
 | [`computedAccessorOf`](api-engine.md#computedaccessorof) | 함수 | 열의 계산 accessor — 앱이 넣은 `accessorFn` 이면 그것, key 경로를 읽기만 하는 기본 accessor 면 `undefined`. |  |
 | [`contentSource`](api-engine.md#contentsource-1) | 함수 | 콘텐츠 구역 — 데이터에서 직접. |  |
 | [`contentSourceFromTable`](api-engine.md#contentsourcefromtable) | 함수 | 콘텐츠 구역 — 테이블 인스턴스에서. |  |

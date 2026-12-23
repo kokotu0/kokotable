@@ -13,9 +13,11 @@ import type { AggregationSpec } from "../grouping/aggregate";
 import { runClientQuery } from "../client/runClientQuery";
 import { DEFAULT_GROUP_BATCH_SIZE, PAGE_SIZE_ALL, getTableDefaults } from "../defaults";
 import { useClientInfinite, useClientMore } from "../pagination/infinite";
+import { useLastPage } from "../pagination/usePagination";
 import { useAppDefaults } from "../options/appDefaults";
 import { useTableSearch } from "../state/useTableSearch";
 import { useTableData } from "../hooks/useTableData";
+import { useColumnLoads } from "../hooks/useColumnLoads";
 import { useDataTable } from "../hooks/useDataTable";
 import { useGrouping } from "../grouping/useGrouping";
 import { useAggregationRegistry } from "../grouping/aggregationRegistry";
@@ -227,8 +229,8 @@ function duplicateIdField(rows: ReadonlyArray<unknown>): string | undefined {
 const rowIdWarned = new Set<string>();
 
 /**
- * 선택·펼침을 켰는데 행 id 가 순번이면 한 번 경고한다 — 쪽을 넘기거나 정렬·재조회로 순번이 바뀌면
- * 고른 행·펼친 행이 다른 행으로 옮겨 간다. 읽기 전용 화면은 문제가 없어 보지 않는다.
+ * 선택·펼침·행 편집을 켰는데 행 id 가 순번이면 한 번 경고한다 — 쪽을 넘기거나 정렬·재조회로 순번이 바뀌면
+ * 고른 행·펼친 행이 다른 행으로 옮겨 가고, 저장하지 않은 행 편집은 버린다. 읽기 전용 화면은 문제가 없어 보지 않는다.
  * 자료가 와야 `id` 칸이 있는지 알 수 있어 행이 없으면 아직 판단하지 않는다.
  *
  * 열 정의가 아니라 **조립할 때** 본다 — 행 id 를 정하는 앱 기본값(`<KokoProvider defaults={{ rowId }}>`)은 렌더 때에야 안다.
@@ -245,13 +247,13 @@ function warnIfRowIdIsIndex<T extends RowData>(definition: TableDefinition<T>, r
     );
     return;
   }
-  if (!definition.row?.select && !definition.row?.detail) return;
+  if (!definition.row?.select && !definition.row?.detail && definition.edit?.mode !== "row") return;
   if (!hasIndexIds(rows)) return;
   rowIdWarned.add(definition.key);
   console.warn(
-    `[koko-table] "${definition.key}": 선택·펼침을 켰는데 행 id 가 쪽 안 순번입니다 — ` +
+    `[koko-table] "${definition.key}": 선택·펼침·행 편집을 켰는데 행 id 가 쪽 안 순번입니다 — ` +
       "표 옵션 `rowId`(또는 앱 기본 `<KokoProvider defaults={{ rowId }}>`)를 주거나 자료에 `id` 칸을 두세요. " +
-      "순번이면 정렬·재조회 뒤 고른 행이 다른 행으로 옮겨 가고, 쪽을 넘길 때 선택을 지웁니다.",
+      "순번이면 정렬·재조회 뒤 고른 행이 다른 행으로 옮겨 가고, 쪽을 넘길 때 선택과 저장하지 않은 행 편집을 버립니다.",
   );
 }
 
@@ -418,6 +420,7 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
     );
   }
 
+  definition = useColumnLoads(definition)[0];
   const { search, urlSync, history } = useDefinitionSearch(definition);
 
   // 사용 중 묶기 도구만 꺼도 현재 묶음과 요청은 그대로 유지한다.
@@ -440,6 +443,7 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
     grouping: groupingColumns,
   });
 
+  useLastPage(search, data, infinite);
   const more = useClientMore(infinite, data.rows.length, data.total, infiniteKey, open);
 
   const rowCount = data.meta?.row_count;

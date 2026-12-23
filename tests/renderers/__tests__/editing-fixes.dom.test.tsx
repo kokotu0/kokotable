@@ -193,6 +193,52 @@ describe("칸 오류의 접근 이름", () => {
   });
 });
 
+describe("브라우저가 읽지 못한 글", () => {
+  function Harness({ onCommit }: { onCommit: (value: unknown) => void }) {
+    const columns = useMemo(() => buildColumns<Row>([
+      helper.number({ key: "amount", header: "금액" }).setEdit(true),
+      helper.date({ key: "ordered_at", header: "주문일" }).setEdit(true),
+    ]), []);
+    const { table, data } = useScreen({ columns, data: makeRows(1) });
+    return <TableContent table={table} content={contentSource(data)} editing={{ mode: "cell", onCommit }} />;
+  }
+
+  /** 브라우저는 숫자 칸의 `1-2` 와 덜 채운 날짜를 빈 글자로 넘기고 badInput 으로만 알린다 — jsdom 에는 그런 글을 칠 수 없다 */
+  const empty = (input: HTMLElement, badInput: boolean) => {
+    fireEvent.change(input, { target: { value: "" } });
+    Object.defineProperty(input, "validity", { configurable: true, value: { badInput } });
+  };
+
+  it.each([
+    ["숫자", "100", "값 입력"],
+    ["날짜", "2025-01-05", "날짜 입력"],
+  ])("%s 칸은 지운 것으로 보지 않는다 — 저장하지 않고 연 채로 알린다", (_kind, shown, label) => {
+    const onCommit = vi.fn();
+    render(<Harness onCommit={onCommit} />);
+    const open = () => {
+      act(() => { fireEvent.doubleClick(screen.getByText(shown)); });
+      return screen.getByLabelText<HTMLInputElement>(label);
+    };
+    let input = open();
+    const report = vi.spyOn(input, "reportValidity");
+    empty(input, true);
+    fireEvent.blur(input);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(report).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(input, { key: "Escape" });
+
+    // 정말 비운 칸은 null 로 저장한다
+    input = open();
+    empty(input, false);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onCommit.mock.calls.map(([value]) => value)).toEqual([null]);
+  });
+});
+
 describe("확정 콜백 없는 표", () => {
   /** 콜백 없이 칸 편집만 켠 클라이언트 표 — 행 배열은 처음 한 번 만든 것을 그대로 쓴다 */
   function Harness({ initial }: { initial: Partial<SearchState> }) {
@@ -344,5 +390,45 @@ describe("줄 편집과 날짜 칸", () => {
     const date = within(row).getByLabelText("날짜 입력");
     act(() => { fireEvent.keyDown(date!, { key: "Escape" }); });
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("onSave 없는 줄 편집 — 칸마다 onCommit", () => {
+  /** 고친 값을 모으기만 하고 표에 되돌려 주지 않는 앱 */
+  function Harness({ onCommit }: { onCommit: (value: unknown, row: Row, columnId: string) => void }) {
+    const columns = useMemo(() => buildColumns<Row>([
+      helper.text({ key: "customer", header: "거래처" }).setEdit(true),
+      helper.text({ key: "memo", header: "메모" }).setEdit(true),
+      helper.number({ key: "amount", header: "금액" }).setEdit(true),
+    ]), []);
+    const { table, data } = useScreen({ columns, data: makeRows(1) });
+    return <TableContent table={table} content={contentSource(data)} editing={{ mode: "row", onCommit }} />;
+  }
+
+  const type = (from: string, to: string) => {
+    const input = screen.getByDisplayValue(from);
+    fireEvent.change(input, { target: { value: to } });
+    fireEvent.blur(input);
+  };
+
+  it("고치지 않은 칸은 확정하지 않는다 — 빈 칸이 \"\" 로 바뀌지 않는다", () => {
+    const onCommit = vi.fn();
+    render(<Harness onCommit={onCommit} />);
+    act(() => { fireEvent.doubleClick(screen.getByText("거래처 1")); });
+    const inputs = [...screen.getAllByRole("textbox"), screen.getByRole("spinbutton")];
+    expect(inputs).toHaveLength(3);
+    for (const input of inputs) act(() => { input.focus(); });
+    fireEvent.keyDown(inputs[1]!, { key: "Enter" });
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("고친 값은 알리고, 원래 값으로 되돌린 것도 알린다", () => {
+    const onCommit = vi.fn();
+    render(<Harness onCommit={onCommit} />);
+    act(() => { fireEvent.doubleClick(screen.getByText("거래처 1")); });
+    type("거래처 1", "거래처 9");
+    type("거래처 9", "거래처 1");
+    fireEvent.blur(screen.getByDisplayValue("거래처 1"));
+    expect(onCommit.mock.calls.map(([value, , columnId]) => [columnId, value])).toEqual([["customer", "거래처 9"], ["customer", "거래처 1"]]);
   });
 });

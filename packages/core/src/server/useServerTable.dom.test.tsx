@@ -309,6 +309,7 @@ describe("되살아난 페이지가 총 건수를 넘으면 마지막 페이지�
   it("4페이지에서 열었는데 13건뿐이면 2페이지(index 1)로 내려간다", async () => {
     const { result } = renderHook(() => useServerTable<Row>(defn(3, 13)));
     await waitFor(() => expect(result.current.search.params.pagination.pageIndex).toBe(1));
+    expect(result.current.search.draft.pagination.pageIndex).toBe(1);
   });
 
   it("범위 안이면 건드리지 않는다", async () => {
@@ -321,6 +322,19 @@ describe("되살아난 페이지가 총 건수를 넘으면 마지막 페이지�
     const { result } = renderHook(() => useServerTable<Row>(defn(2, 0)));
     await waitFor(() => expect(result.current.data.isLoading).toBe(false));
     expect(result.current.search.params.pagination.pageIndex).toBe(2);
+  });
+
+  it("받는 중에는 옛 총 건수로 옮기지 않는다 — 13건이던 조건에서 35건인 조건의 4페이지로 가도 그대로다", async () => {
+    const definition = defineTable<Row>({
+      ...defn(0, 13), key: "clamp-loading",
+      server: { queryFn: async (request) => ({ data: [], meta: { total_count: request.globalFilter ? 13 : 35 } }) },
+      initial: { globalFilter: "가", pagination: { pageIndex: 0, pageSize: 10 } },
+    });
+    const { result } = renderHook(() => useServerTable<Row>(definition));
+    await waitFor(() => expect(result.current.data.total).toBe(13));
+    act(() => result.current.search.patchParams({ globalFilter: "", pagination: { pageIndex: 3, pageSize: 10 } }));
+    await waitFor(() => expect(result.current.data.total).toBe(35));
+    expect(result.current.search.params.pagination.pageIndex).toBe(3);
   });
 });
 

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject, type SyntheticEvent } from "react";
 import type { EditKind, EditSpec, SelectOption } from "../../../../core/src/types/column";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -42,6 +42,12 @@ export function joinDateValue(original: unknown, date: string, time: string, wit
   return `${date}${separator}${clock}`;
 }
 
+/** 브라우저가 읽지 못한 글(숫자 칸의 `1-2`, 덜 채운 날짜)이 남은 입력인가 — 값은 빈 글자로 오지만 지운 것이 아니다 */
+const isUnreadable = (target: EventTarget | undefined): target is HTMLInputElement => {
+  const input = target as HTMLInputElement | undefined;
+  return input?.value === "" && !!input.validity?.badInput;
+};
+
 /** 참거짓 칸의 값 → 켜짐 */
 const isOn = (value: unknown): boolean => value === true || value === "true";
 
@@ -64,10 +70,10 @@ export interface UseEditInputOptions<T> {
   onCommit: (value: unknown) => void;
   /** 편집 취소(Escape). */
   onCancel?: () => void;
-  /** 늘 떠 있는 입력 — 값이 그대로면 확정하지 않는다. */
+  /** 늘 떠 있는 입력 — 값이 그대로면 취소하지 않는다. */
   persistent?: boolean;
   /**
-   * 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 확정하지 않고 취소한다.
+   * 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 취소해 칸을 닫는다.
    * 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다.
    */
   cancelOnClickAway?: boolean;
@@ -89,8 +95,13 @@ export interface UseEditInputReturn {
   options: SelectOption[];
   /** 참거짓 칸이 켜져 있나. */
   checked: boolean;
-  /** 글자 · 숫자 확정 — 숫자 칸은 빈 글자면 `null`, 숫자가 아니면 원래 값. 늘 입력에서 그대로면 하지 않는다. */
-  commit: () => void;
+  /**
+   * 글자 · 숫자 확정 — 숫자 칸은 빈 글자면 `null`, 숫자가 아니면 원래 값. 고친 것이 없으면 하지 않는다.
+   * 입력의 `onBlur` 에 그대로 단다 — 브라우저가 숫자로 읽지 못한 글(`1-2`)은 값이 빈 글자로 오므로, 이벤트의 입력을 보고 가려 확정하지 않는다.
+   */
+  commit: (event?: SyntheticEvent) => void;
+  /** 브라우저가 읽지 못한 글이 남아 확정하지 않았나 — 입력의 `aria-invalid` 에 단다. */
+  invalid: boolean;
   /** 고르기 — 고른 값을 보이고 바로 확정한다. */
   select: (next: string) => void;
   /** 참거짓 바꾸기 — 원래 값이 글자면 글자(`"true"`)로 확정한다. */
@@ -114,16 +125,27 @@ export function useEditInput<T>({
   const [local, setLocal] = useState(initial);
   // 값이 밖에서 바뀌면 따라간다 — 렌더 중에 맞춘다. effect 로 하면 늦게 돈 effect 가 그 사이 친 글자를 옛 값으로 덮는다
   const [seen, setSeen] = useState(initial);
+  /** 마지막으로 확정한 글 — 값을 모으기만 하고 되돌려 주지 않는 앱에는 원래 값으로 되돌린 것도 알려야 한다 */
+  const committed = useRef(initial);
   if (seen !== initial) {
     setSeen(initial);
     setLocal(initial);
+    committed.current = initial;
   }
   const isNumber = spec.kind === "number";
+  const [invalid, setInvalid] = useState(false);
 
-  const commit = () => {
-    if (persistent && local === initial) return;
+  const commit = (event?: SyntheticEvent) => {
+    // 지운 것으로 보고 null 을 저장하면 원래 값이 사라진다 — 친 글을 남겨 두고 고치게 한다
+    const unreadable = isUnreadable(event?.target);
+    setInvalid(unreadable);
+    if (unreadable) return;
     // 칸을 열었다 그냥 나가면 고친 것이 없다 — 확정하면 빈 칸(null)이 "" 로 바뀌고 저장 요청이 나간다
-    if (cancelOnClickAway && local === initial) return onCancel?.();
+    if (local === initial && committed.current === initial) {
+      if (cancelOnClickAway && !persistent) onCancel?.();
+      return;
+    }
+    committed.current = local;
     if (isNumber) {
       if (local.trim() === "") return onCommit(null);
       const parsed = Number(local);
@@ -141,10 +163,14 @@ export function useEditInput<T>({
     if (event.nativeEvent?.isComposing || event.keyCode === 229) return;
     if (event.key === "Enter") {
       event.preventDefault();
-      commit();
+      commit(event);
+      if (isUnreadable(event.target)) event.target.reportValidity();
     } else if (event.key === "Escape") {
       event.preventDefault();
       setLocal(initial);
+      setInvalid(false);
+      // 원래 빈 칸이면 local 이 그대로라 남은 글이 화면에서 지워지지 않는다
+      if (isUnreadable(event.target)) event.target.value = "";
       onCancel?.();
     }
   };
@@ -158,6 +184,8 @@ export function useEditInput<T>({
     options: spec.kind === "select" ? resolveOptions(spec, row) : [],
     checked: isOn(value),
     commit,
+    // 읽을 수 있는 글로 고치면 local 이 찬다
+    invalid: invalid && local === "",
     select,
     toggle: (next) => onCommit(typeof value === "string" ? String(next) : next),
     onKeyDown,
@@ -198,8 +226,12 @@ export interface UseDateEditInputReturn {
   setDate: (next: string) => void;
   /** 시각 글을 바꾼다. */
   setTime: (next: string) => void;
-  /** 확정 — 바뀌지 않았으면 (늘 입력이 아닐 때) 취소, 같은 글을 두 번 확정하지 않는다. */
+  /** 확정 — 바뀌지 않았으면 (늘 입력이 아닐 때) 취소, 같은 글을 두 번 확정하지 않는다. 덜 채운 날짜 · 시각이 남았으면 하지 않는다. */
   commit: (nextDate?: string, nextTime?: string) => void;
+  /** 날짜를 덜 채워 확정하지 않았나 — 날짜 입력의 `aria-invalid` 에 단다. */
+  invalidDate: boolean;
+  /** 시각을 덜 채워 확정하지 않았나 — 시각 입력의 `aria-invalid` 에 단다. */
+  invalidTime: boolean;
   /** 날짜 입력이 바뀜 — 글만 바꾸고 확정은 Enter · 포커스 이탈에서 한다. */
   onDateChange: (next: string) => void;
   /** 감싸는 요소의 키 — Enter 확정, Escape 되돌리고 취소. 위로 번지지 않게 막는다. */
@@ -232,7 +264,14 @@ export function useDateEditInput({
     if (autoFocus) boxRef.current?.querySelector<HTMLInputElement>("input")?.focus();
   }, [autoFocus]);
 
+  const [invalid, setInvalid] = useState(false);
+  const unreadable = () => Array.from(boxRef.current?.querySelectorAll("input") ?? []).filter(isUnreadable);
+
   const commit = (nextDate = date, nextTime = time) => {
+    // 덜 채운 날짜를 지운 것으로 보지 않는다(위 useEditInput 과 같은 까닭)
+    const incomplete = unreadable().length > 0;
+    setInvalid(incomplete);
+    if (incomplete) return;
     const stamp = `${nextDate} ${withTime ? nextTime : ""}`;
     const unchanged = nextDate === initial.date && (!withTime || nextTime === initial.time);
     if (unchanged || committed.current === stamp) {
@@ -250,14 +289,21 @@ export function useDateEditInput({
     setDate,
     setTime,
     commit,
+    invalidDate: invalid && date === "",
+    invalidTime: invalid && time === "",
     // 고르는 순간 확정하지 않는다 — 날짜 칸에 연도를 치면 글자마다 온전한 날짜(0002-…)가 와서 매번 저장됐다.
     // 확정은 Enter · 포커스 이탈(달력을 닫고 나갈 때)에서
     onDateChange: setDate,
     onKeyDown: (event) => {
       event.stopPropagation();
       if (event.nativeEvent?.isComposing || event.keyCode === 229) return;
-      if (event.key === "Enter") { event.preventDefault(); commit(); }
-      else if (event.key === "Escape") { event.preventDefault(); setDate(initial.date); setTime(initial.time); onCancel?.(); }
+      if (event.key === "Enter") { event.preventDefault(); commit(); unreadable()[0]?.reportValidity(); }
+      else if (event.key === "Escape") {
+        event.preventDefault();
+        setDate(initial.date); setTime(initial.time); setInvalid(false);
+        for (const input of unreadable()) input.value = "";
+        onCancel?.();
+      }
     },
   };
 }

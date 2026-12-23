@@ -94,12 +94,15 @@ describe("patchImmediate — 준 칸만 바로 적용하고 미적용 입력은 
       });
     });
     act(() => { result.current.setFilter("channel", "쿠팡"); });
+    let calls = 0;
     act(() => {
-      result.current.patchImmediate((state) => ({
-        columnFilters: state.columnFilters.filter((f) => f.id !== "vc_1"),
-        columnFilterFns: { vc_1: undefined },
-      }));
+      result.current.patchImmediate((state) => {
+        calls += 1;
+        return { columnFilters: state.columnFilters.filter((f) => f.id !== "vc_1"), columnFilterFns: { vc_1: undefined } };
+      });
     });
+    // 그릴 때 또 부르지 않는다 — 앱의 함수가 이벤트 값을 읽을 수 있다
+    expect(calls).toBe(2);
     expect(result.current.params.columnFilters).toEqual([]);
     expect(result.current.draft.columnFilters).toEqual([{ id: "channel", value: "쿠팡" }]);
     expect("vc_1" in result.current.params.columnFilterFns).toBe(false);

@@ -1,4 +1,4 @@
-import { compareValues } from "../utils/compare";
+import { compareBound } from "../utils/compare";
 
 /**
  * "비어 있음"을 선택지로 쓰는 센티널 값.
@@ -114,6 +114,6 @@ export function matchBooleanFilter(cell: unknown, value: unknown): boolean {
 export function matchListBetween(cellValue: unknown, filterValue: unknown): boolean {
   if (!Array.isArray(filterValue) || filterValue.length !== 2) return true;
   const [lo, hi] = filterValue as [unknown, unknown];
-  return compareValues(cellValue, lo) >= 0 && compareValues(cellValue, hi) <= 0;
+  return compareBound(cellValue, lo) >= 0 && compareBound(cellValue, hi) <= 0;
 }
 

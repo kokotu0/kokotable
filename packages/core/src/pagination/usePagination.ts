@@ -1,6 +1,8 @@
-import { useCallback, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
+import type { RowData } from "@tanstack/react-table";
 import type { Pagination } from "./types";
-import type { SearchState } from "../state/search";
+import type { SearchState, TableSearch } from "../state/search";
+import type { TableData } from "../types/data";
 
 export function usePagination(
   paramsRef: RefObject<SearchState>,
@@ -22,4 +24,35 @@ export function usePagination(
   );
 
   return { setPagination, setPageIndex, setPageSize };
+}
+
+/** `useLastPage` 가 옮긴 쪽 → 옮기기 전의 쪽. 사용자가 고른 것이 아니라서 검색 이력이 새로 쌓지 않는다 */
+export const correctedFrom = new WeakMap<Pagination, Pagination>();
+
+/** 같은 (total·pageSize) 로 잇달아 옮기는 횟수의 상한 — 없는 쪽을 계속 되돌려 놓는 앱과 끝없이 다투지 않는다 */
+const MAX_CORRECTIONS = 10;
+
+/**
+ * 지금 페이지가 **총 건수를 넘으면** 마지막 페이지로 옮긴다 — 두 모드의 조립이 같이 쓴다.
+ *
+ * 마지막 페이지의 행을 다 지우거나 조건이 좁아진 링크를 열면 빈 표가 뜨고 사용자는 데이터가 없다고 읽는다.
+ * 조회가 끝난 뒤에만 보고(`isLoading` 중에는 total 이 옛 값이다), 0건이면 손대지 않는다(필터 결과가 빈 것은 정상).
+ */
+export function useLastPage<T extends RowData>(search: TableSearch<T>, { total, isLoading }: TableData<T>, infinite: boolean): void {
+  const done = useRef({ of: "", count: 0 });
+  const { params: { pagination }, draft: { pagination: draftPagination }, patchImmediate } = search;
+  // 그리기 전에 옮긴다 — 빈 표가 한 번 비치지 않게
+  useLayoutEffect(() => {
+    const { pageIndex, pageSize } = pagination;
+    if (infinite || isLoading || total <= 0 || pageSize <= 0) return;
+    const of = `${total}:${pageSize}`;
+    const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1);
+    if (done.current.of !== of || pageIndex < lastPage) done.current = { of, count: 0 };
+    if (pageIndex <= lastPage || done.current.count >= MAX_CORRECTIONS) return;
+    done.current.count += 1;
+    const corrected = { pageIndex: lastPage, pageSize };
+    correctedFrom.set(corrected, pagination);
+    // 그사이 앱이 다른 쪽을 골랐으면 그대로 둔다
+    patchImmediate(({ pagination: now }) => (now === pagination || now === draftPagination ? { pagination: corrected } : {}));
+  }, [infinite, isLoading, total, pagination, draftPagination, patchImmediate]);
 }

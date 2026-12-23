@@ -35,7 +35,8 @@ function notify(loader: LoadedOptions<OptionItem<unknown>>): void {
  * 실패하면 선택지 없이(값 그대로) 그리고, 다음 마운트에서 다시 부른다.
  */
 export function startOptionsLoad(loader: LoadedOptions<OptionItem<unknown>>): void {
-  if (states.get(loader)?.status === "loading") return;
+  const before = states.get(loader);
+  if (before?.status === "loading") return;
   let result: readonly OptionItem<unknown>[] | Promise<readonly OptionItem<unknown>[]>;
   try {
     result = loader.load();
@@ -54,7 +55,8 @@ export function startOptionsLoad(loader: LoadedOptions<OptionItem<unknown>>): vo
     () => { states.set(loader, { status: "error" }); notify(loader); },
   );
   states.set(loader, { status: "loading", promise });
-  notify(loader);
+  // 처음 부르는 것은 부르기 전부터 '불러오는 중' 으로 보인다
+  if (before) notify(loader);
 }
 
 /** 불러오기가 끝나거나 바뀌면 부른다 — 돌려준 함수로 끊는다 */

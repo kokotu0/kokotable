@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import type { TableColumnDefs } from "../types/column";
 import { useTableSearch } from "../state/useTableSearch";
 import { useTableData } from "./useTableData";
 import { useDataTable } from "./useDataTable";
+import { cellText } from "../columns/cellDecor";
+import { load } from "../columns/props";
+import { selectOptionsOf } from "../columns/read";
 import {
   toContentSource, toFilterSource, toPaginationSource, toSelectionSource, toSortSource,
 } from "../adapters/sources";
@@ -60,6 +63,27 @@ describe("세 구역 모두 테이블 인스턴스 하나만으로 성립한다"
       toFilterSource(result.current.table).getFilterFields()[0]!.onChange("도담");
     });
     expect(result.current.search.draft.columnFilters).toEqual([{ id: "customer", value: "도담" }]);
+  });
+});
+
+describe("선택지 load(fn)", () => {
+  it("열을 렌더마다 만들어도 한 번만 부르고, 칸과 필터가 같은 목록을 본다", async () => {
+    const fetchCustomers = vi.fn(async () => [{ value: "acme", label: "ACME Corp" }]);
+    let renders = 0;
+    const { result } = renderHook(() => {
+      // 끝없이 다시 그리면 시험도 끝나지 않는다
+      if (++renders > 50) throw new Error("다시 그리기가 끝나지 않습니다");
+      const inline: TableColumnDefs<Row> = [{
+        header: "묶음", columns: [{ accessorFn: (row) => row.customer, header: "거래처", meta: { optionsLoad: load(() => fetchCustomers()) } }],
+      }, { id: "header:거래처", accessorKey: "customer", header: "코드", meta: { optionsLoad: load(() => fetchCustomers()) } }];
+      const search = useTableSearch<Row>({ columns: inline });
+      const data = useTableData<Row>({ columns: inline, request: search.request, data: rows });
+      const table = useDataTable<Row>({ columns: inline, search, data });
+      const cells = table.getAllLeafColumns().map((column) => cellText(column.columnDef, "acme"));
+      return [...cells, selectOptionsOf(search.getFilterFields()[0])?.at(-1)?.label];
+    });
+    await waitFor(() => expect(result.current).toEqual(["ACME Corp", "ACME Corp", "ACME Corp"]));
+    expect(fetchCustomers).toHaveBeenCalledTimes(2);
   });
 });
 
