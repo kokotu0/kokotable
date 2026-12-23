@@ -5,7 +5,7 @@ import { Marked } from "marked";
 import { apiSlug, availableSlug } from "./availableDocs";
 import { BASE, REPO, STORYBOOK, docHref } from "./links";
 import { ExampleBoundary } from "./ExampleBoundary";
-import { createSlugger, hasDoc, headingText, loadDoc, loadedDoc, navOf, repoFileOf, unescapeHtml } from "./docsData";
+import { createSlugger, hasDoc, headingText, loadDoc, navOf, repoFileOf, unescapeHtml } from "./docsData";
 import { storyInTitle, storyMatch } from "./storyLinks";
 import { docImageSrc } from "./docImages";
 import { DOCS_DIR, docSlugOf } from "./docPaths";
@@ -165,8 +165,10 @@ export function render(raw: string, from: string) {
 const DOC_LINK = 'a[href^="#/docs/"]:not([data-target])';
 
 export default function DocsPage({ slug, anchor }: { slug: string; anchor?: string }) {
-  // 글을 받는 동안은 바깥 Suspense 가 앞 글이나 안내를 보인다
-  const raw = hasDoc(slug) ? loadedDoc(slug) ?? use(loadDoc(slug)!) : undefined;
+  // 글을 받는 동안은 바깥 Suspense 가 앞 글이나 안내를 보인다. 이미 받은 글이라도 `use` 를 건너뛰지 않는다 —
+  // 처음 그리다 멈춘 자리를 React 가 이어 그릴 때 `use` 가 빠지면 훅의 차례가 어긋나 오류(#520)가 난다
+  const text = loadDoc(slug);
+  const raw = text && use(text);
   const { html } = useMemo(
     () => render(raw ?? `# 문서를 찾을 수 없습니다\n\n\`${slug}\` 문서가 없습니다. [개발 이유](README.md)로 돌아가세요.`, raw === undefined ? "README" : slug),
     [raw, slug],

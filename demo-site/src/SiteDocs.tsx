@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LibraryDocs, type DocPage, type DocSearchItem } from "@hq/library-docs";
-import { DOC_MENU, DOC_NAV, hasDoc, loadDoc, loadDocs, loadedDoc, navOf, sectionsOf } from "./docsData";
+import { DOC_MENU, DOC_NAV, hasDoc, isLoaded, loadDoc, loadDocs, navOf, sectionsOf } from "./docsData";
 import { docHref } from "./links";
 import { Landing } from "./Landing";
 import { Nav } from "./Nav";
@@ -79,7 +79,7 @@ export function SiteDocs({ slug = "", anchor, home }: { slug?: string; anchor?: 
   // 이미 받은 글은 기다리지 않는다. 첫 화면(주소 없음)에서 온 것이면 남길 앞 글이 없다
   const target = useMemo(() => ({ slug, anchor }), [slug, anchor]);
   const deferred = useDeferredValue(target);
-  const shown = deferred.slug && hasDoc(slug) && loadedDoc(slug) === undefined ? deferred : target;
+  const shown = deferred.slug && hasDoc(slug) && !isLoaded(slug) ? deferred : target;
   const waiting = activeId !== HOME && shown !== target;
   useEffect(() => {
     // '이전 · 다음' 이 바로 열리게 옆 글을 한가할 때 받아 둔다. 큰 API 참조와 데이터 절약 모드는 뺀다
