@@ -182,6 +182,7 @@ export interface UsePivotReturn {
   showTotal: boolean;
   /** 아래 합계 줄을 그리는가 */
   showTotalRow: boolean;
+  /** 행 축의 단계마다 그 단계의 노드. */
   rowLevels: PivotAxisNode[][];
   /** 열 헤더 단계 — 머리 줄마다 그 단계의 노드 */
   levels: PivotAxisNode[][];

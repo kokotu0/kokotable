@@ -26,6 +26,7 @@ export interface PivotChartProps extends PivotChartOptions {
   onResolvedMark?: (mark: PivotChartMark | undefined) => void;
   /** 그릴 값 키 — 없으면 결과의 첫 값 */
   valueKey?: string;
+  /** 눈금 · 범례 · 툴팁의 이름을 직접 그린다. */
   renderLabel?: PivotTableProps["renderLabel"];
   /** 값 글 — 막대 끝 · 툴팁. 기본은 앱 로캘의 천 단위 */
   formatValue?: (value: number) => string;
@@ -39,6 +40,7 @@ export interface PivotChartProps extends PivotChartOptions {
   maxHeight?: number | string;
   /** 히트맵으로 대신할 때 표에 넘길 props */
   heatmapProps?: Omit<PivotTableProps, "pivot" | "result" | "valueKey" | "heatmap">;
+  /** 차트에 더할 class. */
   className?: string;
 }
 

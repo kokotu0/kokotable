@@ -62,7 +62,9 @@ function SectionTitle({ children, extra }: { children: ReactNode; extra?: ReactN
 
 /** 적용한 조건과 편집 중인 조건의 비교 기준. */
 export interface FilterStatusContentProps<T extends RowData> {
+  /** 조건을 읽을 검색 상태. */
   search: FilterStatusSearch<T>;
+  /** 조건에 이름을 붙일 열 정의. 없으면 검색 상태의 열. */
   columns?: TableColumnDefs<T>;
   /** 초안(아직 검색하지 않은 값)과 견줄지 */
   compareDraft?: boolean;
@@ -151,9 +153,16 @@ export const FilterStatusContent = replaceable("FilterStatusContent", function F
 export interface AppliedFiltersButtonProps<T extends RowData> extends FilterStatusContentProps<T> {
   /** 있으면 초안이 남았을 때 '초안으로 검색' 단추가 생긴다 (`search.apply`) */
   onApply?: () => void;
+  /** 조건 창의 제목. */
   title?: ReactNode;
+  /** 단추의 도움말이자 접근성 이름. */
   tooltip?: string;
+  /**
+   * 아직 검색하지 않은 조건이 남으면 배지를 경고 색으로 칠할지.
+   * @default true
+   */
   highlightDirty?: boolean;
+  /** 단추에 더할 class. */
   className?: string;
 }
 

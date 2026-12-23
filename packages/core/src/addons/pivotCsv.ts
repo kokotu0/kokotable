@@ -4,16 +4,37 @@ import { toCsv } from "./exportData";
 
 /** CSV에 표시할 값과 행 머리 · 소계 · 총계 · 접힘 설정. */
 export interface PivotCsvOptions {
+  /** 내보낼 값 키와 그 순서. 없으면 결과의 값 전부. */
   valueKeys?: string[];
+  /** 값 키 → 머리에 쓸 이름. 없으면 값 키 그대로. */
   valueLabels?: Record<string, string>;
+  /** 행 축 단계의 머리 이름. 없으면 원본 필드 경로. */
   rowLabels?: readonly string[];
+  /**
+   * 행 이름을 한 칸에 모을지(`"compact"`) 단계마다 한 칸씩 나눌지(`"tabular"`).
+   * @default "compact"
+   */
   layout?: "compact" | "tabular";
+  /** 소계 줄의 자리. `"off"` 면 소계를 뺀다. */
   subtotalPosition?: "top" | "bottom" | "off";
+  /**
+   * 행마다 오른쪽 끝에 합계를 둘지.
+   * @default true
+   */
   showRowTotal?: boolean;
+  /**
+   * 맨 아래에 열마다의 합계 줄을 둘지.
+   * @default true
+   */
   showColumnTotal?: boolean;
+  /**
+   * 합계 칸의 이름.
+   * @default "합계"
+   */
   totalLabel?: string;
   /** 전체 출력용 표시 서식. 생략하면 원래 숫자를 보존한다. */
   formatValue?: (value: unknown, context: { valueKey: string; leafKey?: string; row?: PivotRowNode; total: boolean }) => string | number;
+  /** 접은 행의 키 — 그 아래 단계는 내보내지 않는다. */
   collapsed?: ReadonlySet<string>;
 }
 

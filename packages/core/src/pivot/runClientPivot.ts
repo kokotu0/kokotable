@@ -65,7 +65,12 @@ export interface PivotValueFormat extends NumberFormat {
 
 /** 피벗 셀에 넣을 값 하나 — `source` 컬럼에 집계 함수 `agg` 를 적용하고, 값 키는 `alias` 나 `source_AGG` 다. */
 export interface PivotValueSpec {
+  /**
+   * 값 대신 보일 계산 — 합계 대비 비율, 누계, 차이, 순위.
+   * @default "value"
+   */
   showAs?: PivotShowAs;
+  /** 단위 · 소수 자리 · 백분율 표시. */
   format?: PivotValueFormat;
   /** 기존 두 값의 키로 계산한다. 결과에는 별도 alias를 준다. */
   ratio?: { numerator: string; denominator: string; scope: "cell" | "row" | "column" | "grand" };
@@ -101,18 +106,25 @@ export type PivotColumnRef = Record<string, string | number | boolean | null>;
 
 /** 특정 열이나 합계의 집계 값에 적용하는 수치 또는 비율 조건. */
 export interface PivotValueFilter {
+  /** 견줄 값의 키(`amount_SUM` 또는 `alias`). */
   valueKey: string;
+  /** 견줄 열. 없으면 행 합계. */
   column?: PivotColumnRef;
+  /** 비교 연산자. `top_pct` · `bottom_pct` 는 위 · 아래에서 몇 퍼센트까지인지 본다. */
   operator: HavingOperator | "top_pct" | "bottom_pct";
+  /** 견줄 숫자. 비율 연산자면 퍼센트(0~100). */
   value: number;
 }
 
 /** 행 축 또는 집계 값에 적용하는 정렬 기준 한 개. */
 export interface PivotSort {
+  /** 이름순으로 세울 행 축의 키. `valueKey` 와 함께 적지 않는다. */
   axis?: string;
   /** 생략하면 행 축, 지정하면 열 경로나 행 합계를 비교한다. */
   valueKey?: string;
+  /** 값을 볼 열. 없으면 행 합계. */
   column?: PivotColumnRef;
+  /** 오름차순 또는 내림차순. */
   direction: "asc" | "desc";
 }
 
@@ -155,13 +167,17 @@ export interface PivotSpec {
 
 /** 피벗 축마다 보일 깊이(1 부터). 축 길이보다 크면 축 전부 */
 export interface PivotDepth {
+  /** 행 축에서 보일 단계 수. */
   rows?: number;
+  /** 열 축에서 보일 단계 수. */
   columns?: number;
 }
 
 /** 피벗 축마다 들어간 갈래 — 위 단계부터의 축 값 */
 export interface PivotPath {
+  /** 행 축에서 들어간 값 — 위 단계부터. */
   rows?: readonly unknown[];
+  /** 열 축에서 들어간 값 — 위 단계부터. */
   columns?: readonly unknown[];
 }
 
@@ -289,10 +305,15 @@ export interface PivotRowNode extends PivotAxisNode {
 export interface PivotResult {
   /** 들어간 열 갈래의 원본 값. 아래 단계 머리에서도 전체 열 경로를 만든다. */
   columnPath?: readonly unknown[];
+  /** 값 키 → 걸려 있는 값 보기 방식(비율 · 누계 …). */
   showAs?: Record<string, PivotShowAs>;
+  /** 집계 조건을 걸어 센 결과인가 — 합계가 보이는 행의 합과 다를 수 있다. */
   hasHaving?: boolean;
+  /** 이 결과에 걸린 행 정렬. */
   rowSort?: PivotSpec["rowSort"];
+  /** 값 키 → 표시 형식. */
   formats?: Record<string, PivotValueFormat>;
+  /** 값 하나를 그 값 키의 형식으로 적는다. 형식이 없으면 `undefined`. */
   formatValue?(key: string, value: unknown, locale?: string): string | undefined;
   /** 행 축의 계층 트리. */
   rows: PivotRowNode[];

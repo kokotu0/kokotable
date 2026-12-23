@@ -332,7 +332,10 @@ type ManagedColumnKey =
 
 type DistributiveOmit<U, K extends PropertyKey> = U extends unknown ? Omit<U, K> : never;
 
-/** `setProps` — 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `sortingFn` …)을 그대로 넘기는 길 */
+/**
+ * `setProps` — 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길.
+ * `sortingFn` · `filterFn` 은 받아도 쓰지 않는다 — 정렬과 필터는 서버와 같은 규칙으로 표가 한다.
+ */
 export type PassThroughProps<T extends RowData> = DistributiveOmit<Partial<TableColumnDef<T, any>>, ManagedColumnKey>;
 
 /**

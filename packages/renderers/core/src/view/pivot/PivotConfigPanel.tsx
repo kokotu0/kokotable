@@ -62,14 +62,21 @@ export interface PivotConfigPanelProps<T extends RowData = unknown> {
    * @default true
    */
   collapsible?: boolean;
+  /** 접힘 — 주면 앱이 정한다. */
   collapsed?: boolean;
+  /**
+   * 접은 채 시작할지.
+   * @default false
+   */
   defaultCollapsed?: boolean;
+  /** 접거나 폈을 때. */
   onCollapsedChange?: (collapsed: boolean) => void;
   /**
    * 접혔을 때의 띠 — `"vertical"` 세로 띠(옆에 둔 패널) · `"horizontal"` 가로 띠(위에 둔 패널) · `"auto"` 넓은 화면은 세로, 좁은 화면은 가로.
    * @default "auto"
    */
   collapsedDirection?: "auto" | "vertical" | "horizontal";
+  /** 패널에 더할 class. */
   className?: string;
 }
 

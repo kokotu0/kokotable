@@ -185,14 +185,31 @@ function TopFilterLayoutBody(props: TopFilterLayoutProps) {
 export interface SideFilterLayoutProps extends TableLayoutProps, CollapsibleFilterProps {
   /** 패널 폭(px) @default 280 */
   filterWidth?: number;
+  /**
+   * 접었을 때의 세로 탭 폭(px).
+   * @default 44
+   */
   collapsedWidth?: number;
+  /**
+   * 접고 펼 때 폭을 부드럽게 바꿀지. 좁은 화면에서는 쓰지 않는다.
+   * @default false
+   */
   collapseTransition?: boolean;
   /** 패널 자리 @default "right" */
   filterPosition?: "left" | "right";
   /** 안쪽 변을 끌어 폭을 바꾼다 */
   resizable?: boolean;
+  /**
+   * 끌어 줄일 수 있는 가장 좁은 폭(px).
+   * @default 200
+   */
   minWidth?: number;
+  /**
+   * 끌어 넓힐 수 있는 가장 넓은 폭(px).
+   * @default 640
+   */
   maxWidth?: number;
+  /** 폭이 바뀔 때마다 — 끄는 동안에도 부른다. */
   onFilterWidthChange?: (width: number) => void;
 }
 

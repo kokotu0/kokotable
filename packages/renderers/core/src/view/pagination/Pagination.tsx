@@ -22,9 +22,13 @@ export interface PaginationProps<T extends RowData> extends UsePaginationOptions
   pageSizeWidth?: number;
   /** 위아래 여백을 뺀다. */
   dense?: boolean;
+  /** 위아래 여백을 정하는 밀도. 없으면 Provider 기본값. */
   density?: Density;
+  /** 가장 바깥 요소의 style. */
   style?: import("react").CSSProperties;
+  /** 페이지 줄의 자리에 더할 속성. */
   slotProps?: Pick<KokoTableSlotProps, "pagination">;
+  /** 가장 바깥 요소에 더할 class. */
   className?: string;
   /** 무한 스크롤 — `table.more`. 있으면 쪽 번호 대신 받은 건수와 이어 받기 상태를 그린다 */
   more?: TableMore;

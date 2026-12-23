@@ -312,11 +312,17 @@ function embedLink(href: string | false | undefined): string | undefined {
  * 셀 그리기 · 계산 열처럼 함수가 필요한 열은 클라이언트 모듈에서 `useKokoTable` 로 만들어 `table` 로 넘긴다.
  */
 export interface KokoColumnJson {
+  /** 열의 종류. */
   type: "text" | "number" | "date" | "boolean";
+  /** 행의 필드 경로 — `customer.name` 처럼 점으로 이을 수 있다. */
   key: string;
+  /** 헤더에 보일 이름. */
   header: string;
+  /** 처음 너비(px). */
   size?: number;
+  /** 끌어 줄일 수 있는 가장 좁은 너비(px). */
   minSize?: number;
+  /** 끌어 넓힐 수 있는 가장 넓은 너비(px). */
   maxSize?: number;
   /** 숫자는 기본 right */
   align?: "left" | "center" | "right";

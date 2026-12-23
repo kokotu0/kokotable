@@ -70,12 +70,15 @@ export interface PivotState {
   readonly spec?: PivotSpec;
   /** 명세를 바꾼다. 훅에 `onSpecChange` 를 줬으면 그리로 나가고, 없으면 훅이 기억한다. */
   setSpec?(next: PivotSpec): void;
+  /** 행 정렬을 바꾼다. `undefined` 면 푼다. */
   setRowSort?(sort: PivotSpec["rowSort"]): void;
+  /** 값 하나의 보기 방식을 바꾼다. */
   setShowAs?(valueKey: string, mode: PivotShowAs): void;
   /** 교차표 — 아직 없으면 `undefined`. 조건이 바뀌어 다시 세는 동안은 앞의 결과를 둔다 */
   readonly result: PivotResult | undefined;
   /** `"loading"` 첫 계산 · `"refreshing"` 앞 결과를 둔 채 다시 셈 · `"error"` · `"ready"` */
   readonly status: "loading" | "refreshing" | "error" | "ready";
+  /** 세지 못한 까닭. 없으면 `undefined`. */
   readonly error: Error | undefined;
   /** 다시 센다 — 오류 뒤 '다시 시도' (표 객체의 `refetch` 와 같은 이름) */
   refetch(): void;
@@ -100,7 +103,9 @@ export interface PivotState {
 
 /** 들어간 갈래의 한 단계 — 축 값과 보일 이름 */
 export interface PivotStep {
+  /** 들어간 갈래의 축 값(변환한 값). */
   value: unknown;
+  /** 화면에 보일 이름. */
   label: string;
 }
 

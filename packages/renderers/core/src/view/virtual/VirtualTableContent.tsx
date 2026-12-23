@@ -20,7 +20,15 @@ export interface VirtualizeColumnsOptions { overscan?: number }
 
 /** 가상화한 본문의 높이와 행·열 범위 설정. */
 export interface VirtualTableContentProps<T extends RowData> extends TableContentProps<T> {
+  /**
+   * 보이는 행만 그릴지, 또는 그 세부 설정.
+   * @default true
+   */
   virtualize?: boolean | VirtualizeOptions;
+  /**
+   * 보이는 열만 그릴지, 또는 그 세부 설정.
+   * @default false
+   */
   virtualizeColumns?: boolean | VirtualizeColumnsOptions;
   /** 스크롤 상자 높이 — 가상화는 높이가 정해진 상자 안에서만 뜻이 있다 */
   maxHeight: number | string;

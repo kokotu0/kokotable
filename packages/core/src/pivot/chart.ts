@@ -14,6 +14,7 @@ export interface PivotChartOptions {
 
 /** `planChart` 의 결과 — 그릴 모양과 긴 꼴 자료 */
 export interface PivotChartPlan {
+  /** 그릴 모양. */
   mark: PivotChartMark;
   /** 지정한 모양이면 추천과 달리 음수가 있어도 쌓는 등 그대로 그린다 */
   explicit?: true;

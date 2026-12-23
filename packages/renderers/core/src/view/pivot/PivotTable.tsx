@@ -21,10 +21,15 @@ import { usePivotTableModel } from "./pivotTableModel";
 
 /** 생성된 결과의 값 머리. 합계에서는 열 키와 열 경로가 없다. */
 export interface PivotHeaderContext {
+  /** 지금 피벗 결과. */
   result: PivotResult;
+  /** 이 헤더의 값 키. */
   valueKey: string;
+  /** 열의 키. 합계 열이면 `null`. */
   leafKey: string | null;
+  /** 열의 원래 값. 합계 열에는 없다. */
   column?: PivotColumnRef;
+  /** 헤더에 보이는 이름. */
   label: string;
 }
 
@@ -54,6 +59,7 @@ export interface PivotTableProps extends PivotTableBodyProps, KokoPivotDefaults 
    * `pivot` 을 주면 그 안의 명세를 쓰므로 주지 않아도 된다. 둘 다 주면 이것이 이긴다.
    */
   spec?: PivotSpec;
+  /** 헤더에서 정렬 · 열 순서 · 조건을 바꿨을 때 새 명세를 받는다. */
   onSpecChange?: (next: PivotSpec) => void;
   /** 머리를 끌어 같은 부모 아래의 열을 옮긴다. 없으면 `defaults.features.columnDrag`. */
   columnDrag?: boolean;
@@ -68,22 +74,31 @@ export interface PivotTableProps extends PivotTableBodyProps, KokoPivotDefaults 
     label: string;
     node?: PivotAxisNode;
   }) => ReactNode;
+  /** 값 키 → 화면에 보일 이름. */
   valueLabels?: Record<string, string>;
+  /** 셀의 값 글을 직접 만든다. */
   formatValue?: (value: unknown, ctx: PivotFormatContext) => string;
   /** 행 합계 열과 열 합계 줄을 함께 켜고 끈다. `showRowTotal` · `showColumnTotal` 이 우선한다. */
   showTotal?: boolean;
   /** 칸 나눔 머리 이름. 없으면 피벗의 단계 이름을 쓴다. */
   rowLabels?: readonly string[];
+  /** 표 상자의 최대 높이. 넘치면 안에서 스크롤한다. */
   maxHeight?: number | string;
+  /** 접은 행의 키 — 주면 앱이 정한다. */
   collapsed?: ReadonlySet<string>;
+  /** 행을 접거나 폈을 때. */
   onCollapsedChange?: (next: ReadonlySet<string>) => void;
   /** 왼쪽 위 모서리 칸 */
   corner?: ReactNode;
+  /** 합계 줄과 합계 열의 이름. */
   totalLabel?: string;
+  /** 표 상자에 더할 class. */
   className?: string;
   /** 이 피벗에서만 바꿀 표, 행, 칸, 열 머리, 접기 단추. */
   components?: Partial<Pick<RendererComponents, "Table" | "Row" | "Cell" | "HeaderCell" | "Button">>;
+  /** 이 피벗에서만 바꿀 자리별 모양. */
   pivotStyles?: RendererPivotStyles;
+  /** 피벗의 자리마다 더할 속성. */
   slotProps?: KokoPivotSlotProps;
   /**
    * 칸을 누를 때 — 행(합계 줄이면 `null`) · 열 leaf 키(합계 열이면 `null`) · 값, 그리고 `pivot` 을 줬으면
@@ -96,9 +111,13 @@ export interface PivotTableProps extends PivotTableBodyProps, KokoPivotDefaults 
 
 /** 누른 피벗 칸 */
 export interface PivotCellClick {
+  /** 누른 셀의 행. 합계 줄이면 `null`. */
   row: PivotRowNode | null;
+  /** 누른 셀의 열 키. 합계 열이면 `null`. */
   leafKey: string | null;
+  /** 셀의 값(형식을 붙이기 전). */
   value: unknown;
+  /** 누른 값의 키. */
   valueKey?: string;
   /** 그 칸의 원본 행 조건 — `pivot` 이 없거나 조건으로 못 적는 칸(해 없는 월 등)이면 `null` */
   filter: FilterStage[] | null;

@@ -9,8 +9,11 @@ import { CheckIcon, FilterIcon } from "../../icons";
 
 /** 현재 연산자와 선택 가능한 연산자 및 변경 동작. */
 export interface OperatorMenuProps {
+  /** 지금 연산자. */
   operator: FilterOperator;
+  /** 고를 수 있는 연산자. 하나뿐이면 누를 수 없는 아이콘만 둔다. */
   options: readonly FilterOperator[];
+  /** 고른 연산자를 받는다. */
   onChange: (operator: FilterOperator) => void;
   /** 필드의 입력 종류 — 종류에 따라 뜻이 다른 연산자의 이름을 고른다. */
   variant?: FilterVariant;

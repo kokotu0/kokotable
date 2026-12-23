@@ -9,6 +9,7 @@ import { ProgressBar } from "../kit";
 
 /** 카드의 자료 원천, 반응형 열 수와 행 그리기 함수. */
 export interface CardContentProps<T extends RowData> {
+  /** 행을 읽을 표 또는 조회 상태. */
   source: Parameters<typeof useContentState<T>>[0];
   /**
    * 카드 하나 — 메서드 꼴이라 `TableRoot` 안에서 `source` 없이 써도 행 타입을 적은 함수(`(row: Order) => …`)를 받는다.
@@ -17,6 +18,7 @@ export interface CardContentProps<T extends RowData> {
   renderCard?(row: T, index: number): ReactNode;
   /** 12칸 격자에서 카드 하나가 차지하는 폭. 생략한 구간에는 바로 앞 구간의 폭을 쓴다. */
   columns?: { xs?: number; sm?: number; md?: number; lg?: number };
+  /** 조건에 맞는 행이 없을 때의 문구. */
   emptyMessage?: ReactNode;
   /** 무한 스크롤 — `table.more`. 카드 끝이 보이면 다음 행을 받는다 */
   more?: TableMore;

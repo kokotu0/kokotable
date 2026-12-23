@@ -11,7 +11,9 @@ import { valuesByKey, type PivotState } from "./usePivot";
 
 /** 앱이 전체 자료를 집계한 뒤 자른 첫 행 축 그룹과 전체 그룹 수. */
 export interface PivotPage {
+  /** 이 쪽의 첫 행 그룹만 담은 결과. 소계와 총계는 전체 기준이어야 한다. */
   result: PivotResult;
+  /** 첫 행 축의 전체 그룹 수 — 쪽 수를 정한다. */
   groupCount: number;
 }
 
@@ -20,16 +22,22 @@ export type PivotAction = "query" | "copy" | "csv" | "xlsx" | "print" | "fullscr
 
 /** 앱 전용 서버 연동. key에는 검색 조건, 모델, 자료와 권한 버전을 포함한다. */
 export interface PagedPivotOptions {
+  /** 검색 조건 · 자료 · 권한이 바뀌면 달라지는 글 — 달라지면 다시 조회한다. */
   key: string;
+  /** 지금 피벗 명세. */
   spec: PivotSpec;
+  /** 머리에서 정렬 · 열 순서 · 조건을 바꿨을 때 새 명세를 받는다. */
   onSpecChange(next: PivotSpec): void;
   /**
    * 처음 페이지 크기(첫 행 그룹 수). 사용자가 바꾼 크기는 이 값이 바뀔 때까지 유지된다.
    * @default `KokoProvider defaults.pageSize`, 없으면 30
    */
   pageSize?: number;
+  /** 한 쪽을 조회한다. `page` 는 0부터다. */
   getPage(request: { spec: PivotSpec; page: number; pageSize: number; signal: AbortSignal }): Promise<PivotPage>;
+  /** 쪽을 나누지 않은 전체를 조회한다 — CSV · 엑셀 · 인쇄가 쓴다. 없으면 전체 내보내기를 할 수 없다. */
   getAll?(request: { spec: PivotSpec; signal: AbortSignal }): Promise<PivotPage>;
+  /** 조회나 출력을 허락할지. 없으면 모두 허락한다. */
   can?(action: PivotAction, spec: PivotSpec): boolean;
 }
 

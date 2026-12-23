@@ -13,23 +13,31 @@ export type PivotSeriesColor = (series: { key: string; label: string; other?: bo
 export interface UsePivotChartModelOptions {
   /** `pivot.chart(valueKey)` 의 결과 */
   plan: PivotChartPlan | undefined;
-  /** 값 글 — 없으면 앱 로캘의 천 단위(소수 둘째 자리까지) */
+  /** 값의 표시 형식을 읽을 피벗 결과 */
   result?: PivotResult;
+  /** 그릴 값의 키. 없으면 결과의 첫 값. */
   valueKey?: string;
+  /** 값 글 — 없으면 앱 로캘의 천 단위(100 미만은 소수 둘째 자리까지). */
   formatValue?: (value: number) => string;
+  /** 계열마다 색을 정한다. 없으면 `--koko-chart-1`…`8`. */
   seriesColor?: PivotSeriesColor;
 }
 
 /** 차트의 계열 하나 */
 export interface PivotChartSeries {
+  /** 계열의 키. */
   key: string;
+  /** 범례에 보일 이름. */
   label: string;
+  /** 계열의 CSS 색. */
   color: string;
+  /** 색 수를 넘은 갈래를 모은 '기타' 인가. */
   other: boolean;
 }
 
 /** 차트의 눈금(가로축) 하나와 계열별 값 */
 export interface PivotChartTick {
+  /** 눈금의 키. */
   key: string;
   /** 위 단계 이름까지 붙인 이름("2026년 4분기") */
   label: string;
@@ -45,7 +53,9 @@ export interface PivotChartTick {
 export interface PivotChartModel {
   /** 그릴 모양 — `"empty"` 는 그릴 값이 없음 */
   mark: PivotChartMark | "empty";
+  /** 색으로 나뉜 계열. */
   series: PivotChartSeries[];
+  /** 가로축의 눈금과 계열별 값. */
   ticks: PivotChartTick[];
   /** 값 축의 범위 — 0 을 늘 포함한다. 쌓는 모양은 눈금마다의 합 기준 */
   domain: [number, number];
@@ -55,6 +65,7 @@ export interface PivotChartModel {
   legend: boolean;
   /** 쌓지 않은 까닭 · 접은 갈래 · 히트맵 안내 — 화면 문구 */
   notes: string[];
+  /** 값을 화면 글로 — 없는 값은 `—`. */
   format(value: number | null | undefined): string;
   /** 값 축 눈금 글 — 1만 이상은 줄여 쓴다 */
   formatAxis(value: number): string;

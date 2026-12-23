@@ -13,9 +13,16 @@ import { FormulaColumnDialog } from "./FormulaColumnDialog";
 
 /** `FormulaColumnSection` 의 props — 화면의 식 열 상태(`useTableScreen().virtualColumns.state`)와 필터 입력 여부. */
 export interface FormulaColumnSectionProps<T extends RowData = RowData> {
+  /** 식 열의 상태와 바꾸는 함수. */
   virtualColumns: UseVirtualColumnsReturn<T>;
+  /** 식에서 쓸 수 있는 필드. 없으면 표의 열. */
   fields?: ReadonlyArray<VirtualColumnField>;
+  /**
+   * 카드마다 그 열의 필터 입력칸을 둘지.
+   * @default false
+   */
   enableFilter?: boolean;
+  /** 추가 칸의 글. 없으면 `labels.ui` 의 문구. */
   addLabel?: ReactNode;
   /** 필터 슬롯의 반응형 칸 폭. 지정하면 같은 격자 안에 카드와 추가 단추를 놓는다. */
   gridSize?: Record<string, number>;
@@ -26,6 +33,7 @@ export interface FormulaColumnSectionProps<T extends RowData = RowData> {
   inGrid?: boolean;
   /** 격자에서 카드 한 칸의 폭 class. 직접 지정하면 gridSize보다 우선한다. */
   itemClassName?: string;
+  /** 구역에 더할 class. */
   className?: string;
 }
 

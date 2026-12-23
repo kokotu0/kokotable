@@ -2691,8 +2691,8 @@ interface KokoAppContextValue
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `defaults?` | `KokoTableAppDefaults` | 미기재 | 설명 미기재 |
-| `fetch?` | `typeof fetch` | 미기재 | 설명 미기재 |
+| `defaults?` | `KokoTableAppDefaults` | 미기재 | 모든 표의 기본값. |
+| `fetch?` | `typeof fetch` | 미기재 | JSON 꼴 표 옵션의 주소를 부를 때 쓸 `fetch`. |
 
 관련: [`KokoTableAppDefaults`](api-engine.md#kokotableappdefaults)
 
@@ -3364,7 +3364,8 @@ type PassOperator = "auto" | "custom";
 
 타입 · `packages/core/src/columns/props.ts`
 
-`setProps` — 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `sortingFn` …)을 그대로 넘기는 길
+`setProps` — 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길.
+`sortingFn` · `filterFn` 은 받아도 쓰지 않는다 — 정렬과 필터는 서버와 같은 규칙으로 표가 한다.
 
 ```ts
 type PassThroughProps<T extends RowData> = DistributiveOmit<Partial<TableColumnDef<T, any>>, ManagedColumnKey>;
@@ -3398,16 +3399,16 @@ interface PivotCsvOptions
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `valueKeys?` | `string[]` | 미기재 | 설명 미기재 |
-| `valueLabels?` | `Record<string, string>` | 미기재 | 설명 미기재 |
-| `rowLabels?` | `readonly string[]` | 미기재 | 설명 미기재 |
-| `layout?` | `"compact" \| "tabular"` | 미기재 | 설명 미기재 |
-| `subtotalPosition?` | `"top" \| "bottom" \| "off"` | 미기재 | 설명 미기재 |
-| `showRowTotal?` | `boolean` | 미기재 | 설명 미기재 |
-| `showColumnTotal?` | `boolean` | 미기재 | 설명 미기재 |
-| `totalLabel?` | `string` | 미기재 | 설명 미기재 |
+| `valueKeys?` | `string[]` | 미기재 | 내보낼 값 키와 그 순서. 없으면 결과의 값 전부. |
+| `valueLabels?` | `Record<string, string>` | 미기재 | 값 키 → 머리에 쓸 이름. 없으면 값 키 그대로. |
+| `rowLabels?` | `readonly string[]` | 미기재 | 행 축 단계의 머리 이름. 없으면 원본 필드 경로. |
+| `layout?` | `"compact" \| "tabular"` | `"compact"` | 행 이름을 한 칸에 모을지(`"compact"`) 단계마다 한 칸씩 나눌지(`"tabular"`). |
+| `subtotalPosition?` | `"top" \| "bottom" \| "off"` | 미기재 | 소계 줄의 자리. `"off"` 면 소계를 뺀다. |
+| `showRowTotal?` | `boolean` | `true` | 행마다 오른쪽 끝에 합계를 둘지. |
+| `showColumnTotal?` | `boolean` | `true` | 맨 아래에 열마다의 합계 줄을 둘지. |
+| `totalLabel?` | `string` | `"합계"` | 합계 칸의 이름. |
 | `formatValue?` | `(value: unknown, context: { valueKey: string; leafKey?: string; row?: PivotRowNode; total: boolean }) => string \| number` | 미기재 | 전체 출력용 표시 서식. 생략하면 원래 숫자를 보존한다. |
-| `collapsed?` | `ReadonlySet<string>` | 미기재 | 설명 미기재 |
+| `collapsed?` | `ReadonlySet<string>` | 미기재 | 접은 행의 키 — 그 아래 단계는 내보내지 않는다. |
 
 관련: [`PivotRowNode`](api-kokotable.md#pivotrownode)
 
@@ -4102,7 +4103,7 @@ interface ServerPivotLongOptions<T = unknown>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `columns?` | `import("../types/column").TableColumnDefs<T>` | 미기재 | 설명 미기재 |
+| `columns?` | `import("../types/column").TableColumnDefs<T>` | 미기재 | 표의 열 정의 — 선택지가 있는 축의 값에 이름을 붙인다. |
 | `labelOf?` | `LabelResolver` | 미기재 | 변환 없는 축의 값 → 라벨. `undefined` 면 서버가 준 라벨을 쓴다 |
 | `rowOrder?` | `"value" \| "response"` | `"value"` | 행 순서 — `ServerPivotOptions.rowOrder` 와 같다 |
 

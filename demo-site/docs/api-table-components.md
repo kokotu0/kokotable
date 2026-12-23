@@ -43,15 +43,15 @@ function AppliedFiltersButton<T extends RowData>(props: AppliedFiltersButtonProp
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `AppliedFiltersButtonProps<T>` | 해당 없음 (필수) | 속성은 [`AppliedFiltersButtonProps`](api-table-props.md#appliedfiltersbuttonprops) |
-| `props.search` | `FilterStatusSearch<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `props.columns?` | `TableColumnDefs<T> \| undefined` | 미기재 | 설명 미기재 |
+| `props.search` | `FilterStatusSearch<T>` | 해당 없음 (필수) | 조건을 읽을 검색 상태. |
+| `props.columns?` | `TableColumnDefs<T> \| undefined` | 미기재 | 조건에 이름을 붙일 열 정의. 없으면 검색 상태의 열. |
 | `props.compareDraft?` | `boolean \| undefined` | `true` | 초안(아직 검색하지 않은 값)과 견줄지 |
 | `props.showImmediate?` | `boolean \| undefined` | 미기재 | 정렬 · 그룹 · 쪽 — 단추 없이 바로 걸리는 조건 |
 | `props.onApply?` | `(() => void) \| undefined` | 미기재 | 있으면 초안이 남았을 때 '초안으로 검색' 단추가 생긴다 (`search.apply`) |
-| `props.title?` | `ReactNode` | 미기재 | 설명 미기재 |
-| `props.tooltip?` | `string \| undefined` | 미기재 | 설명 미기재 |
-| `props.highlightDirty?` | `boolean \| undefined` | `true` | 설명 미기재 |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.title?` | `ReactNode` | 미기재 | 조건 창의 제목. |
+| `props.tooltip?` | `string \| undefined` | 미기재 | 단추의 도움말이자 접근성 이름. |
+| `props.highlightDirty?` | `boolean \| undefined` | `true` | 아직 검색하지 않은 조건이 남으면 배지를 경고 색으로 칠할지. |
+| `props.className?` | `string \| undefined` | 미기재 | 단추에 더할 class. |
 
 반환: `JSX.Element`
 
@@ -70,10 +70,10 @@ function CardContent<T extends RowData>(props: CardContentProps<T>): JSX.Element
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `CardContentProps<T>` | 해당 없음 (필수) | 속성은 [`CardContentProps`](api-table-props.md#cardcontentprops) |
-| `props.source` | `AnyContentSource<T>` | 해당 없음 (필수) | 설명 미기재 |
+| `props.source` | `AnyContentSource<T>` | 해당 없음 (필수) | 행을 읽을 표 또는 조회 상태. |
 | `props.renderCard?` | `((row: T, index: number) => ReactNode) \| undefined` | 미기재 | 카드 하나 — 메서드 꼴이라 `TableRoot` 안에서 `source` 없이 써도 행 타입을 적은 함수(`(row: Order) => …`)를 받는다. 없으면 `source` 가 표일 때 열 선언으로 만든 기본 카드(첫 열은 제목, 나머지는 이름표 · 값, 칸 그리기는 표와 같다). |
 | `props.columns?` | `{ xs?: number; sm?: number; md?: number; lg?: number; } \| undefined` | `{ xs: 12, sm: 6, md: 4, lg: 3 }` | 12칸 격자에서 카드 하나가 차지하는 폭. 생략한 구간에는 바로 앞 구간의 폭을 쓴다. |
-| `props.emptyMessage?` | `ReactNode` | 미기재 | 설명 미기재 |
+| `props.emptyMessage?` | `ReactNode` | 미기재 | 조건에 맞는 행이 없을 때의 문구. |
 | `props.more?` | `TableMore \| undefined` | 미기재 | 무한 스크롤 — `table.more`. 카드 끝이 보이면 다음 행을 받는다 |
 
 반환: `JSX.Element`
@@ -93,10 +93,10 @@ function ColumnVisibilityMenu<T extends RowData>(props: ColumnVisibilityMenuProp
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `ColumnVisibilityMenuProps<T>` | 해당 없음 (필수) | 속성은 [`ColumnVisibilityMenuProps`](api-table-props.md#columnvisibilitymenuprops) |
-| `props.table` | `Table<T>` | 해당 없음 (필수) | 설명 미기재 |
+| `props.table` | `Table<T>` | 해당 없음 (필수) | 열을 보이고 숨길 표. |
 | `props.label?` | `ReactNode` | 미기재 | 단추 글 — `null` 이면 아이콘만. 기본 `labels.ui.columnsButton` |
 | `props.onReset?` | `(() => void) \| undefined` | 미기재 | 있으면 맨 아래에 "기본값으로 초기화" 항목이 생긴다 |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.className?` | `string \| undefined` | 미기재 | 단추에 더할 class. |
 
 반환: `JSX.Element`
 
@@ -158,7 +158,7 @@ function DateRangeField(props: {
 
 ### `DeleteConfirmDialog`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/content/EditFormDialog.tsx`
+컴포넌트 · 값 · `packages/renderers/core/src/view/content/EditFormDialog.tsx` · 안내: [편집 › 편집 창](guides/editing.md#편집-창)
 
 삭제 확인 — 되돌릴 수 없는 일이라 한 번 묻는다.
 
@@ -178,7 +178,7 @@ function DeleteConfirmDialog(props: DeleteConfirmDialogProps): JSX.Element
 
 ### `EditFormDialog`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/content/EditFormDialog.tsx`
+컴포넌트 · 값 · `packages/renderers/core/src/view/content/EditFormDialog.tsx` · 안내: [편집 › 편집 창](guides/editing.md#편집-창)
 
 열 선언으로 만든 편집 창 — 수정과 새 행이 같은 창을 쓴다.
 
@@ -245,7 +245,7 @@ function FilterArea<T extends RowData>(props: FilterAreaProps<T>): JSX.Element
 
 ### `FilterInput`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/filter/FilterInput.tsx`
+컴포넌트 · 값 · `packages/renderers/core/src/view/filter/FilterInput.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
 
 필드 하나를 그린다. 열의 직접 설정, 앱 입력기, kind 편집기, 내장 입력 순서로 고른다.
 
@@ -276,7 +276,7 @@ function FilterModalButton<T extends RowData>(props: FilterModalButtonProps<T>):
 |---|---|---|---|
 | `props` | `FilterModalButtonProps<T>` | 해당 없음 (필수) | 속성은 [`FilterModalButtonProps`](api-table-props.md#filtermodalbuttonprops) |
 | `props.label?` | `ReactNode` | 미기재 | 단추 글자 — 없으면 아이콘 단추 |
-| `props.tooltip?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.tooltip?` | `string \| undefined` | 미기재 | 단추의 도움말이자 접근성 이름. |
 
 반환: `JSX.Element`
 
@@ -295,8 +295,8 @@ function FilterStatusContent<T extends RowData>(props: FilterStatusContentProps<
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `FilterStatusContentProps<T>` | 해당 없음 (필수) | 속성은 [`FilterStatusContentProps`](api-table-props.md#filterstatuscontentprops) |
-| `props.search` | `FilterStatusSearch<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `props.columns?` | `TableColumnDefs<T> \| undefined` | 미기재 | 설명 미기재 |
+| `props.search` | `FilterStatusSearch<T>` | 해당 없음 (필수) | 조건을 읽을 검색 상태. |
+| `props.columns?` | `TableColumnDefs<T> \| undefined` | 미기재 | 조건에 이름을 붙일 열 정의. 없으면 검색 상태의 열. |
 | `props.compareDraft?` | `boolean \| undefined` | `true` | 초안(아직 검색하지 않은 값)과 견줄지 |
 | `props.showImmediate?` | `boolean \| undefined` | `true` | 정렬 · 그룹 · 쪽 — 단추 없이 바로 걸리는 조건 |
 
@@ -317,14 +317,14 @@ function FormulaColumnSection<T extends RowData>(props: FormulaColumnSectionProp
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `FormulaColumnSectionProps<T>` | 해당 없음 (필수) | 속성은 [`FormulaColumnSectionProps`](api-table-props.md#formulacolumnsectionprops) |
-| `props.virtualColumns` | `UseVirtualColumnsReturn<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `props.fields?` | `readonly VirtualColumnField[] \| undefined` | 미기재 | 설명 미기재 |
-| `props.enableFilter?` | `boolean \| undefined` | `false` | 설명 미기재 |
-| `props.addLabel?` | `ReactNode` | 미기재 | 설명 미기재 |
+| `props.virtualColumns` | `UseVirtualColumnsReturn<T>` | 해당 없음 (필수) | 식 열의 상태와 바꾸는 함수. |
+| `props.fields?` | `readonly VirtualColumnField[] \| undefined` | 미기재 | 식에서 쓸 수 있는 필드. 없으면 표의 열. |
+| `props.enableFilter?` | `boolean \| undefined` | `false` | 카드마다 그 열의 필터 입력칸을 둘지. |
+| `props.addLabel?` | `ReactNode` | 미기재 | 추가 칸의 글. 없으면 `labels.ui` 의 문구. |
 | `props.gridSize?` | `Record<string, number> \| undefined` | 미기재 | 필터 슬롯의 반응형 칸 폭. 지정하면 같은 격자 안에 카드와 추가 단추를 놓는다. |
 | `props.inGrid?` | `boolean \| undefined` | `!!gridSize` | 필터 구역이 격자면 카드를 그 격자의 칸으로 바로 낸다(`display: contents`) — 감싸면 카드 여럿이 한 칸에 몰린다. |
 | `props.itemClassName?` | `string \| undefined` | `inGrid ? gridSpanClass(gridSize) : undefined` | 격자에서 카드 한 칸의 폭 class. 직접 지정하면 gridSize보다 우선한다. |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.className?` | `string \| undefined` | 미기재 | 구역에 더할 class. |
 
 반환: `JSX.Element`
 
@@ -343,14 +343,14 @@ function GroupingBar<T extends RowData>(props: GroupingBarProps<T>): JSX.Element
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `GroupingBarProps<T>` | 해당 없음 (필수) | 속성은 [`GroupingBarProps`](api-table-props.md#groupingbarprops) |
-| `props.grouping` | `string[]` | 해당 없음 (필수) | 설명 미기재 |
-| `props.onChange` | `(grouping: string[]) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `props.columns` | `TableColumnDefs<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `props.placeholder?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.grouping` | `string[]` | 해당 없음 (필수) | 묶은 열 ID — 위 단계부터. |
+| `props.onChange` | `(grouping: string[]) => void` | 해당 없음 (필수) | 묶는 열이 바뀌면 새 목록을 받는다. |
+| `props.columns` | `TableColumnDefs<T>` | 해당 없음 (필수) | 묶을 열을 고를 열 정의. `group` 을 켠 열만 나온다. |
+| `props.placeholder?` | `string \| undefined` | 미기재 | 아무것도 묶지 않았을 때의 안내 글. |
 | `props.firstAddLabel?` | `string \| undefined` | 미기재 | 첫 묶기 전까지 + 단추에 함께 보일 글. |
 | `props.enableDrag?` | `boolean \| undefined` | `true` | 칩 끌어 옮기기 · 머리 칸 끌어 놓기 |
 | `props.extra?` | `ReactNode` | 미기재 | 오른쪽 끝 — 그룹 설정 단추 자리 |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.className?` | `string \| undefined` | 미기재 | 막대에 더할 class. |
 | `props.transforms?` | `Readonly<Record<string, GroupingTransform>> \| undefined` | 미기재 | 열마다 지금 쓰는 묶는 단위 — 칩에 단위를 붙인다 |
 
 반환: `JSX.Element`
@@ -370,17 +370,17 @@ function GroupingSettingsButton<T extends RowData>(props: GroupingSettingsButton
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `GroupingSettingsButtonProps<T>` | 해당 없음 (필수) | 속성은 [`GroupingSettingsButtonProps`](api-table-props.md#groupingsettingsbuttonprops) |
-| `props.columns` | `TableColumnDefs<T>` | 해당 없음 (필수) | 설명 미기재 |
+| `props.columns` | `TableColumnDefs<T>` | 해당 없음 (필수) | 집계 함수를 고를 열 정의. |
 | `props.value?` | `AggregationSpec \| undefined` | 미기재 | 설명 미기재 |
 | `props.onChange?` | `((value: AggregationSpec) => void) \| undefined` | 미기재 | 설명 미기재 |
 | `props.serverOnly?` | `boolean \| undefined` | 미기재 | 서버가 못 하는 함수는 점선으로 |
 | `props.registry?` | `Registry<AggregationDef> \| undefined` | 미기재 | 설명 미기재 |
 | `props.columnIds?` | `string[] \| undefined` | 미기재 | 설명 미기재 |
-| `props.groupedColumnMode?` | `GroupedColumnMode \| undefined` | 미기재 | 설명 미기재 |
-| `props.onGroupedColumnModeChange?` | `((mode: GroupedColumnMode) => void) \| undefined` | 미기재 | 설명 미기재 |
-| `props.batchSize?` | `number \| undefined` | 미기재 | 설명 미기재 |
-| `props.onBatchSizeChange?` | `((size: number) => void) \| undefined` | 미기재 | 설명 미기재 |
-| `props.tooltip?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.groupedColumnMode?` | `GroupedColumnMode \| undefined` | 미기재 | 묶은 열을 어디에 둘지. |
+| `props.onGroupedColumnModeChange?` | `((mode: GroupedColumnMode) => void) \| undefined` | 미기재 | 묶은 열의 자리를 바꿨을 때. 없으면 그 칸이 나오지 않는다. |
+| `props.batchSize?` | `number \| undefined` | 미기재 | 그룹 안에서 한 번에 보일 행 수. |
+| `props.onBatchSizeChange?` | `((size: number) => void) \| undefined` | 미기재 | 한 번에 보일 행 수를 바꿨을 때. 없으면 그 칸이 나오지 않는다. |
+| `props.tooltip?` | `string \| undefined` | 미기재 | 단추의 도움말이자 접근성 이름. |
 | `props.transforms?` | `Readonly<Record<string, GroupingTransform>> \| undefined` | 미기재 | 열마다 지금 쓰는 묶는 단위 |
 | `props.onTransformChange?` | `((columnId: string, transform: GroupingTransform \| null) => void) \| undefined` | 미기재 | 묶는 단위 변경(`null` = 그대로) — 없으면 묶는 단위 칸이 안 보인다 |
 | `props.cascade?` | `Readonly<Record<string, CascadeGrouping>> \| undefined` | 미기재 | 통합 열마다 지금 쓰는 묶는 방식 |
@@ -431,8 +431,8 @@ function KokoProvider<T extends RowData = unknown>(props: KokoProviderProps<T>):
 | `props.locale?` | `"ko" \| "en" \| undefined` | 미기재 | 영어를 고르면 영문 문구 위에 앱의 문구를 얹는다. |
 | `props.labels?` | `KokoTableLabelsInput \| undefined` | 미기재 | 표시 문구 — 준 키만 바뀐다(`EN_LABELS` 를 주면 영어). |
 | `props.classNames?` | `Partial<Record<KokoSlot \| KokoExtraSlot, string>> \| undefined` | 미기재 | 자리마다 덧붙일 Tailwind class. |
-| `props.slotProps?` | `KokoTableSlotProps<T> \| undefined` | 미기재 | 설명 미기재 |
-| `props.pivotSlotProps?` | `Partial<Record<"cell" \| "row" \| "headerCell" \| "totalRow", RendererAppearance>> \| undefined` | 미기재 | 설명 미기재 |
+| `props.slotProps?` | `KokoTableSlotProps<T> \| undefined` | 미기재 | 모든 표의 자리마다 더할 속성. |
+| `props.pivotSlotProps?` | `Partial<Record<"cell" \| "row" \| "headerCell" \| "totalRow", RendererAppearance>> \| undefined` | 미기재 | 모든 피벗의 자리마다 더할 속성. |
 | `props.children?` | `ReactNode` | 미기재 | 설정을 적용할 영역. |
 | `props.renderer?` | `Renderer \| undefined` | 미기재 | 렌더러 — 부품 · 구역 모양 · 감싸개. 안쪽 Provider 의 렌더러가 이긴다. |
 | `props.components?` | `Partial<KokoTableComponents> \| undefined` | 미기재 | 렌더러 위에 덮을 부품. |
@@ -507,9 +507,9 @@ function OperatorMenu(props: OperatorMenuProps): JSX.Element
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `OperatorMenuProps` | 해당 없음 (필수) | 속성은 [`OperatorMenuProps`](api-table-props.md#operatormenuprops) |
-| `props.operator` | `FilterOperator` | 해당 없음 (필수) | 설명 미기재 |
-| `props.options` | `readonly FilterOperator[]` | 해당 없음 (필수) | 설명 미기재 |
-| `props.onChange` | `(operator: FilterOperator) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `props.operator` | `FilterOperator` | 해당 없음 (필수) | 지금 연산자. |
+| `props.options` | `readonly FilterOperator[]` | 해당 없음 (필수) | 고를 수 있는 연산자. 하나뿐이면 누를 수 없는 아이콘만 둔다. |
+| `props.onChange` | `(operator: FilterOperator) => void` | 해당 없음 (필수) | 고른 연산자를 받는다. |
 | `props.variant?` | `FilterVariant \| undefined` | 미기재 | 필드의 입력 종류 — 종류에 따라 뜻이 다른 연산자의 이름을 고른다. |
 | `props.className?` | `string \| undefined` | 미기재 | 단추에 더할 class. |
 
@@ -549,7 +549,7 @@ function PivotChart(props: PivotChartProps): JSX.Element
 |---|---|---|---|
 | `props` | `PivotChartProps` | 해당 없음 (필수) | 속성은 [`PivotChartProps`](api-table-props.md#pivotchartprops) |
 | `props.pivot?` | `PivotState \| undefined` | 미기재 | `usePivot` 의 결과 — 세는 중 · 오류를 그리고, 히트맵 추천이면 칸을 색칠한 표로 대신한다 |
-| `props.renderLabel?` | `((item: { kind: "row" \| "column" \| "tick" \| "legend" \| "tooltip"; key: string; label: string; node?: PivotAxisNode; }) => ReactNode) \| undefined` | 미기재 | 설명 미기재 |
+| `props.renderLabel?` | `((item: { kind: "row" \| "column" \| "tick" \| "legend" \| "tooltip"; key: string; label: string; node?: PivotAxisNode; }) => ReactNode) \| undefined` | 미기재 | 눈금 · 범례 · 툴팁의 이름을 직접 그린다. |
 | `props.plan?` | `PivotChartPlan \| undefined` | 미기재 | 이미 만든 추천(`planChart` · `pivot.chart()`) — `pivot` 을 주면 쓰지 않는다 |
 | `props.valueKey?` | `string \| undefined` | 미기재 | 그릴 값 키 — 없으면 결과의 첫 값 |
 | `props.mark?` | `PivotChartMark \| undefined` | 미기재 | 지정하지 않으면 모양을 추천한다 |
@@ -562,7 +562,7 @@ function PivotChart(props: PivotChartProps): JSX.Element
 | `props.height?` | `number \| undefined` | `280` | 세로 막대 · 선 · 면적 차트의 높이(px). |
 | `props.maxHeight?` | `string \| number \| undefined` | 미기재 | 가로 막대 목록이 길면 이 높이에서 스크롤 |
 | `props.heatmapProps?` | `Omit<PivotTableProps, "heatmap" \| "pivot" \| "result" \| "valueKey"> \| undefined` | 미기재 | 히트맵으로 대신할 때 표에 넘길 props |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.className?` | `string \| undefined` | 미기재 | 차트에 더할 class. |
 
 반환: `JSX.Element`
 
@@ -594,11 +594,11 @@ function PivotConfigPanel<T extends RowData>(props: PivotConfigPanelProps<T>): J
 | `props.initialSpec?` | `PivotSpec \| undefined` | 미기재 | 「초기화」의 목적지 — 없으면 처음 받은 `spec` |
 | `props.title?` | `ReactNode` | 미기재 | 머리 제목 — 기본 "피벗 설정" |
 | `props.collapsible?` | `boolean \| undefined` | `true` | 접기 단추. |
-| `props.collapsed?` | `boolean \| undefined` | 미기재 | 설명 미기재 |
-| `props.defaultCollapsed?` | `boolean \| undefined` | `false` | 설명 미기재 |
-| `props.onCollapsedChange?` | `((collapsed: boolean) => void) \| undefined` | 미기재 | 설명 미기재 |
+| `props.collapsed?` | `boolean \| undefined` | 미기재 | 접힘 — 주면 앱이 정한다. |
+| `props.defaultCollapsed?` | `boolean \| undefined` | `false` | 접은 채 시작할지. |
+| `props.onCollapsedChange?` | `((collapsed: boolean) => void) \| undefined` | 미기재 | 접거나 폈을 때. |
 | `props.collapsedDirection?` | `"auto" \| "vertical" \| "horizontal" \| undefined` | `"auto"` | 접혔을 때의 띠 — `"vertical"` 세로 띠(옆에 둔 패널) · `"horizontal"` 가로 띠(위에 둔 패널) · `"auto"` 넓은 화면은 세로, 좁은 화면은 가로. |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.className?` | `string \| undefined` | 미기재 | 패널에 더할 class. |
 | `props.criteria?` | `boolean \| undefined` | 미기재 | 특정 열·합계 조건, 우선순위 정렬과 기간 비교를 편집한다. |
 | `props.result?` | `PivotResult \| undefined` | 미기재 | 적용된 결과의 열 선택지. 없으면 pivot.result를 쓴다. |
 
@@ -619,11 +619,11 @@ function PivotCriteria(props: PivotCriteriaProps): JSX.Element
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `PivotCriteriaProps` | 해당 없음 (필수) | 속성은 [`PivotCriteriaProps`](api-table-props.md#pivotcriteriaprops) |
-| `props.spec` | `PivotSpec` | 해당 없음 (필수) | 설명 미기재 |
-| `props.onSpecChange` | `(next: PivotSpec) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `props.spec` | `PivotSpec` | 해당 없음 (필수) | 고칠 피벗 명세. |
+| `props.onSpecChange` | `(next: PivotSpec) => void` | 해당 없음 (필수) | 바꾼 명세를 받는다. |
 | `props.result?` | `PivotResult \| undefined` | 미기재 | 고를 열을 읽을 결과 |
 | `props.header?` | `{ leafKey: string \| null; valueKey: string; } \| undefined` | 미기재 | 이 열과 값의 집계 조건만 고친다 |
-| `props.valueLabels?` | `Record<string, string> \| undefined` | 미기재 | 설명 미기재 |
+| `props.valueLabels?` | `Record<string, string> \| undefined` | 미기재 | 값 키 → 화면에 보일 이름. |
 | `props.having?` | `boolean \| undefined` | `true` | 집계 조건을 표시할지. |
 
 반환: `JSX.Element`
@@ -643,7 +643,7 @@ function PivotTable(props: PivotTableInternalProps): JSX.Element
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `PivotTableInternalProps` | 해당 없음 (필수) | 설명 미기재 |
-| `props.slotProps?` | `Partial<Record<"cell" \| "row" \| "headerCell" \| "totalRow", RendererAppearance>> \| undefined` | 미기재 | 설명 미기재 |
+| `props.slotProps?` | `Partial<Record<"cell" \| "row" \| "headerCell" \| "totalRow", RendererAppearance>> \| undefined` | 미기재 | 피벗의 자리마다 더할 속성. |
 | `props.components?` | `Partial<Pick<RendererComponents, "Button" \| "Cell" \| "Table" \| "HeaderCell" \| "Row">> \| undefined` | 미기재 | 이 피벗에서만 바꿀 표, 행, 칸, 열 머리, 접기 단추. |
 | `props.pivot?` | `PivotState \| undefined` | 미기재 | `usePivot` 의 결과 그대로 — `<PivotTable pivot={pivot} />`. 표(`<KokoTable table={table} />`)와 같은 꼴이다. 세는 중 · 오류와 '다시 시도', 단계가 둘 이상인 축의 깊이 고르기와 빵 부스러기("전체 › 서울"), 머리를 눌러 들어가기, 칸 조건(`onCellClick` 의 `filter`)을 피벗이 맡는다. |
 | `props.result?` | `PivotResult \| undefined` | 미기재 | 이미 센 교차표 — 배열을 `runClientPivot` 으로 센 것처럼 `usePivot` 없이 그릴 때. `pivot` 을 주면 쓰지 않는다 |
@@ -667,18 +667,18 @@ function PivotView<T extends RowData>(props: PivotViewProps<T>): JSX.Element
 | `props.spec?` | `PivotSpec \| undefined` | 미기재 | 피벗 명세 — 값 이름("금액 합계")과 모서리 칸을 만든다. 없으면 값 키를 그대로 쓴다 |
 | `props.table?` | `KokoTableInstance<T> \| undefined` | 미기재 | 값 · 축 이름을 읽을 표(열 머리) — `fields` 를 주면 그것이 이긴다 |
 | `props.detailTable?` | `KokoTableOptions<T> \| undefined` | 미기재 | 원본 표 옵션. 누른 칸의 조건을 현재 표 검색 뒤에 추가한다. |
-| `props.fields?` | `readonly PivotField[] \| undefined` | 미기재 | 설명 미기재 |
+| `props.fields?` | `readonly PivotField[] \| undefined` | 미기재 | 값과 축의 이름을 찾을 필드 목록. |
 | `props.view?` | `PivotViewMode \| undefined` | 미기재 | 보기 — 주면 제어 |
-| `props.defaultView?` | `PivotViewMode \| undefined` | `"table"` | 설명 미기재 |
-| `props.onViewChange?` | `((view: PivotViewMode) => void) \| undefined` | 미기재 | 설명 미기재 |
+| `props.defaultView?` | `PivotViewMode \| undefined` | `"table"` | 처음 보기. |
+| `props.onViewChange?` | `((view: PivotViewMode) => void) \| undefined` | 미기재 | 표와 차트를 바꿨을 때. |
 | `props.valueKey?` | `string \| undefined` | 미기재 | 그릴 값 키 — 주면 제어. 없으면 첫 값 |
-| `props.onValueKeyChange?` | `((valueKey: string) => void) \| undefined` | 미기재 | 설명 미기재 |
+| `props.onValueKeyChange?` | `((valueKey: string) => void) \| undefined` | 미기재 | 그릴 값을 바꿨을 때. |
 | `props.chartMark?` | `"auto" \| PivotChartMark \| undefined` | 미기재 | 차트 종류 — "auto" 면 값 · 축에 맞게 추천 |
-| `props.defaultChartMark?` | `"auto" \| PivotChartMark \| undefined` | `"auto"` | 설명 미기재 |
-| `props.onChartMarkChange?` | `((mark: PivotChartMark \| "auto") => void) \| undefined` | 미기재 | 설명 미기재 |
+| `props.defaultChartMark?` | `"auto" \| PivotChartMark \| undefined` | `"auto"` | 처음 차트 종류. |
+| `props.onChartMarkChange?` | `((mark: PivotChartMark \| "auto") => void) \| undefined` | 미기재 | 차트 종류를 바꿨을 때. |
 | `props.chartX?` | `"rows" \| "columns" \| undefined` | 미기재 | 차트의 가로축 — 행 그룹("rows")과 열 그룹("columns") 중 하나 |
-| `props.defaultChartX?` | `"rows" \| "columns" \| undefined` | `"rows"` | 설명 미기재 |
-| `props.onChartXChange?` | `((x: "rows" \| "columns") => void) \| undefined` | 미기재 | 설명 미기재 |
+| `props.defaultChartX?` | `"rows" \| "columns" \| undefined` | `"rows"` | 처음 가로축. |
+| `props.onChartXChange?` | `((x: "rows" \| "columns") => void) \| undefined` | 미기재 | 가로축을 바꿨을 때. |
 | `props.output?` | `PivotOutputOptions \| undefined` | 미기재 | 전체 그룹 파일과 인쇄. 쪽을 받는 경우 조회 함수를 반드시 연결한다. |
 | `props.fullscreen?` | `boolean \| undefined` | 미기재 | 결과 전체 화면 전환 |
 | `props.exportable?` | `boolean \| undefined` | `false` | 결과 표의 CSV와 칸 선택 복사 단추를 보인다. |
@@ -691,7 +691,7 @@ function PivotView<T extends RowData>(props: PivotViewProps<T>): JSX.Element
 | `props.tableProps?` | `Omit<PivotTableProps, "pivot" \| "result" \| "valueKey"> \| undefined` | 미기재 | 표에 넘길 props(`pivot` · `valueKey` 빼고) |
 | `props.paginationProps?` | `Omit<PaginationProps<unknown>, "table" \| "source" \| "unit"> \| undefined` | 미기재 | 그룹 페이지 넘김에 넘길 props — 일반 표의 `Pagination` 과 같다. 크기 후보 · 문구 · 이동 입력의 기본은 `KokoProvider defaults` |
 | `props.chartProps?` | `Omit<PivotChartProps, "pivot" \| "valueKey" \| "plan" \| "mark" \| "x" \| "onSwap" \| "onResolvedMark"> \| undefined` | 미기재 | 차트에 넘길 props(`pivot` · `valueKey` 빼고) |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.className?` | `string \| undefined` | 미기재 | 가장 바깥 요소에 더할 class. |
 
 반환: `JSX.Element`
 
@@ -710,16 +710,16 @@ function PresetBar(props: PresetBarProps): JSX.Element
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `PresetBarProps` | 해당 없음 (필수) | 속성은 [`PresetBarProps`](api-table-props.md#presetbarprops) |
-| `props.presets` | `Presets` | 해당 없음 (필수) | 설명 미기재 |
-| `props.allowSave?` | `boolean \| undefined` | `true` | 설명 미기재 |
-| `props.allowManage?` | `boolean \| undefined` | `true` | 설명 미기재 |
-| `props.scopes?` | `PresetScope[] \| undefined` | `["user", "shared"]` | 설명 미기재 |
-| `props.canModify?` | `((preset: TablePreset) => boolean) \| undefined` | 미기재 | 설명 미기재 |
+| `props.presets` | `Presets` | 해당 없음 (필수) | `usePresets` 의 결과. |
+| `props.allowSave?` | `boolean \| undefined` | `true` | 지금 조건을 저장하는 단추를 둘지. |
+| `props.allowManage?` | `boolean \| undefined` | `true` | 칩마다 덮어쓰기 · 이름 바꾸기 · 기본 · 지우기 메뉴를 둘지. |
+| `props.scopes?` | `PresetScope[] \| undefined` | `["user", "shared"]` | 저장할 때 고를 수 있는 범위. |
+| `props.canModify?` | `((preset: TablePreset) => boolean) \| undefined` | 미기재 | 그 프리셋을 고치거나 지울 수 있는지. 없으면 모두 고칠 수 있다. |
 | `props.saveVariant?` | `"button" \| "icon" \| undefined` | `"icon"` | 저장 단추 모양 |
 | `props.showDefaultMark?` | `boolean \| undefined` | `true` | 기본 프리셋 칩의 ★ 표시. 앱이 시작 조건을 따로 정해 ★ 가 뜻이 없을 때 끈다 |
-| `props.messages?` | `Partial<PresetBarMessages> \| undefined` | 미기재 | 설명 미기재 |
-| `props.actions?` | `ReactNode` | 미기재 | 설명 미기재 |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.messages?` | `Partial<PresetBarMessages> \| undefined` | 미기재 | 막대의 문구를 일부만 바꾼다. |
+| `props.actions?` | `ReactNode` | 미기재 | 막대 끝에 놓을 단추. |
+| `props.className?` | `string \| undefined` | 미기재 | 막대에 더할 class. |
 
 반환: `JSX.Element`
 
@@ -793,9 +793,9 @@ function SelectionBar<T extends RowData>(props: SelectionBarProps<T>): JSX.Eleme
 |---|---|---|---|
 | `props` | `SelectionBarProps<T>` | 해당 없음 (필수) | 속성은 [`SelectionBarProps`](api-table-props.md#selectionbarprops) |
 | `props.renderActions?` | `((selectedRows: T[]) => ReactNode) \| undefined` | 미기재 | 선택한 행을 받아 작업 단추를 그린다 |
-| `props.children?` | `ReactNode` | 미기재 | 설명 미기재 |
+| `props.children?` | `ReactNode` | 미기재 | 작업 단추 뒤에 더 놓을 것. |
 | `props.actionsAlign?` | `"start" \| "end" \| undefined` | `"start"` | 작업 단추 자리 |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.className?` | `string \| undefined` | 미기재 | 막대에 더할 class. |
 | `props.keepMounted?` | `boolean \| undefined` | 미기재 | 선택이 없을 때도 작업 부품의 상태를 유지한다. |
 | `props.showDeselect?` | `boolean \| undefined` | `true` | 오른쪽 끝 "해제" 단추를 그릴지 (기본 `true`) — 끄면 부분 선택의 체크 상자가 해제로 바뀐다. |
 
@@ -816,8 +816,8 @@ function ShareMenu(props: ShareMenuProps): JSX.Element
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `props` | `ShareMenuProps` | 해당 없음 (필수) | 속성은 [`ShareMenuProps`](api-table-props.md#sharemenuprops) |
-| `props.variant?` | `"button" \| "icon" \| undefined` | `"icon"` | 설명 미기재 |
-| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+| `props.variant?` | `"button" \| "icon" \| undefined` | `"icon"` | 아이콘만 둘지 글자도 붙일지. |
+| `props.className?` | `string \| undefined` | 미기재 | 단추에 더할 class. |
 
 반환: `JSX.Element`
 

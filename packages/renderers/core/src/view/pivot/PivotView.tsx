@@ -33,24 +33,38 @@ export interface PivotViewProps<T extends RowData = unknown> {
   table?: KokoTableInstance<T>;
   /** 원본 표 옵션. 누른 칸의 조건을 현재 표 검색 뒤에 추가한다. */
   detailTable?: KokoTableOptions<T>;
+  /** 값과 축의 이름을 찾을 필드 목록. */
   fields?: readonly PivotField[];
   /** 보기 — 주면 제어 */
   view?: PivotViewMode;
-  /** @default "table" */
+  /**
+   * 처음 보기.
+   * @default "table"
+   */
   defaultView?: PivotViewMode;
+  /** 표와 차트를 바꿨을 때. */
   onViewChange?: (view: PivotViewMode) => void;
   /** 차트 종류 — "auto" 면 값 · 축에 맞게 추천 */
   chartMark?: PivotChartMark | "auto";
-  /** @default "auto" */
+  /**
+   * 처음 차트 종류.
+   * @default "auto"
+   */
   defaultChartMark?: PivotChartMark | "auto";
+  /** 차트 종류를 바꿨을 때. */
   onChartMarkChange?: (mark: PivotChartMark | "auto") => void;
   /** 차트의 가로축 — 행 그룹("rows")과 열 그룹("columns") 중 하나 */
   chartX?: "rows" | "columns";
-  /** @default "rows" */
+  /**
+   * 처음 가로축.
+   * @default "rows"
+   */
   defaultChartX?: "rows" | "columns";
+  /** 가로축을 바꿨을 때. */
   onChartXChange?: (x: "rows" | "columns") => void;
   /** 그릴 값 키 — 주면 제어. 없으면 첫 값 */
   valueKey?: string;
+  /** 그릴 값을 바꿨을 때. */
   onValueKeyChange?: (valueKey: string) => void;
   /** 결과에서 선택한 값의 보기 방식을 바꾼다 */
   showAsPicker?: boolean;
@@ -76,6 +90,7 @@ export interface PivotViewProps<T extends RowData = unknown> {
   paginationProps?: Omit<PaginationProps<RowData>, "table" | "source" | "unit">;
   /** 차트에 넘길 props(`pivot` · `valueKey` 빼고) */
   chartProps?: Omit<PivotChartProps, "pivot" | "plan" | "valueKey" | "mark" | "x" | "onSwap" | "onResolvedMark">;
+  /** 가장 바깥 요소에 더할 class. */
   className?: string;
 }
 

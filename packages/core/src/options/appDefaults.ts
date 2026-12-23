@@ -40,7 +40,9 @@ export interface KokoTableAppDefaults {
 
 /** 코어 컨텍스트에 실리는 값 — 기본값과 JSON 꼴 표 옵션의 주소가 쓰는 `fetch` */
 export interface KokoAppContextValue {
+  /** 모든 표의 기본값. */
   defaults?: KokoTableAppDefaults;
+  /** JSON 꼴 표 옵션의 주소를 부를 때 쓸 `fetch`. */
   fetch?: typeof fetch;
 }
 

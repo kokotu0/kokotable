@@ -25,6 +25,7 @@ export interface PivotField {
   id: string;
   /** 화면에 보일 이름 */
   label: string;
+  /** 값의 종류 — 고를 수 있는 집계와 변환을 정한다. */
   type: PivotFieldType;
   /** 행 · 열 축에 둘 수 있는가.
    * @default true
@@ -47,6 +48,7 @@ export type PivotAxisName = "rows" | "columns";
 export interface UsePivotConfigOptions<T extends RowData = unknown> {
   /** 지금 명세 — 훅은 상태를 들지 않는다(바꾼 명세는 `onChange` 로) */
   spec: PivotSpec;
+  /** 바꾼 명세를 받는다. */
   onChange: (spec: PivotSpec) => void;
   /** 고를 거리를 만들 표 — 열 정의에서 필드를 뽑는다. `fields` 를 주면 그것이 이긴다 */
   table?: KokoTableInstance<T>;
@@ -60,7 +62,9 @@ export interface UsePivotConfigOptions<T extends RowData = unknown> {
 
 /** 선택지 하나 */
 export interface PivotConfigOption<V extends string = string> {
+  /** 고르면 넘길 값. */
   value: V;
+  /** 화면에 보일 이름. */
   label: string;
   /** 다른 항목이 이미 써서 고를 수 없음 */
   disabled?: boolean;
@@ -70,7 +74,9 @@ export interface PivotConfigOption<V extends string = string> {
 export interface PivotAxisItem {
   /** 목록 안의 키 — 필드와 변환 */
   key: string;
+  /** 이 단계의 명세(필드 · 변환 · 거르기). */
   spec: PivotColumnSpec;
+  /** 고른 필드. 목록에 없는 필드면 `undefined`. */
   field: PivotField | undefined;
   /** "주문일(연-월)" */
   label: string;
@@ -84,33 +90,47 @@ export interface PivotAxisItem {
 export interface PivotValueItem {
   /** 값 키(`amount_SUM`) — 결과의 `valueKeys` 와 같다 */
   key: string;
+  /** 이 값의 명세(필드 · 집계 · 형식). */
   spec: PivotValueSpec;
+  /** 고른 필드. 목록에 없는 필드면 `undefined`. */
   field: PivotField | undefined;
   /** "금액 합계" */
   label: string;
+  /** 고를 수 있는 필드. */
   fieldOptions: PivotConfigOption[];
+  /** 이 필드에 쓸 수 있는 집계. */
   aggOptions: PivotConfigOption<Lowercase<PivotAggFunc>>[];
 }
 
 /** 집계 조건 하나 */
 export interface PivotHavingItem {
+  /** 집계 조건의 명세. */
   spec: PivotHaving;
   /** 비교할 값의 키 */
   valueKey: string;
+  /** 조건을 걸 수 있는 값. */
   valueOptions: PivotConfigOption[];
+  /** 고를 수 있는 비교 연산자. */
   operatorOptions: PivotConfigOption<HavingOperator>[];
 }
 
 /** `usePivotConfig` 의 결과 — 그릴 목록과 바꾸는 함수 */
 export interface UsePivotConfigReturn {
+  /** 지금 명세. */
   spec: PivotSpec;
+  /** 고를 수 있는 필드 전부. */
   fields: readonly PivotField[];
+  /** 필드를 id 로 찾는다. */
   field(id: string): PivotField | undefined;
   /** 필드 이름 — 없으면 id */
   fieldLabel(id: string): string;
+  /** 행 축의 단계 — 위에서 아래로. */
   rows: PivotAxisItem[];
+  /** 열 축의 단계 — 위에서 아래로. */
   columns: PivotAxisItem[];
+  /** 집계 값 목록. */
   values: PivotValueItem[];
+  /** 집계 조건 목록. */
   having: PivotHavingItem[];
   /** 축에 더 넣을 거리가 있는가 */
   canAdd(axis: PivotAxisName): boolean;
@@ -120,16 +140,23 @@ export interface UsePivotConfigReturn {
   addOptions: PivotConfigOption[];
   /** `source` 를 주지 않으면 아직 안 쓴 필드부터 고른다 */
   add(axis: PivotAxisName, source?: string): void;
+  /** 축에서 단계 하나를 뺀다. */
   remove(axis: PivotAxisName, index: number): void;
+  /** 축 안에서 단계의 순서를 바꾼다. */
   move(axis: PivotAxisName, from: number, to: number): void;
+  /** 단계의 필드를 바꾼다. */
   setField(axis: PivotAxisName, index: number, source: string): void;
+  /** 단계의 값 거르기를 바꾼다. `undefined` 면 지운다. */
   setAxisFilter(axis: PivotAxisName, index: number, filter: PivotColumnSpec["filter"]): void;
   /** `moveField` 로 그 구역에 놓을 수 있는가 — 마지막 값, 계산 값, 이미 쓴 필드는 옮기지 못한다 */
   canMoveField(from: PivotAxisName | "values", index: number, to: PivotAxisName | "values"): boolean;
+  /** 행 · 열 · 값 사이로 옮긴다. `position` 이 없으면 맨 뒤. */
   moveField(from: PivotAxisName | "values", index: number, to: PivotAxisName | "values", position?: number): void;
+  /** 단계의 변환을 바꾼다(날짜의 연 · 월, 숫자의 구간 …). */
   setTransform(axis: PivotAxisName, index: number, transform: ColumnTransform): void;
   /** 행과 열을 맞바꾼다(깊이도 함께) */
   swap(): void;
+  /** 값을 더 넣을 거리가 있는가. */
   canAddValue: boolean;
   /** 값은 하나는 남는다 */
   canRemoveValue: boolean;
@@ -137,19 +164,31 @@ export interface UsePivotConfigReturn {
   addValueOptions: PivotConfigOption[];
   /** `source` 를 주지 않으면 숫자 필드의 합계부터 고른다 */
   addValue(source?: string): void;
+  /** 두 값으로 계산하는 비율 값을 더한다. */
   addRatio(): void;
+  /** 비율 값의 분자 · 분모 · 기준을 바꾼다. */
   setRatio(index: number, patch: Partial<NonNullable<PivotValueSpec["ratio"]>>): void;
+  /** 값 하나를 뺀다. */
   removeValue(index: number): void;
+  /** 값의 순서를 바꾼다. */
   moveValue(from: number, to: number): void;
+  /** 값이 집계할 필드를 바꾼다. */
   setValueField(index: number, source: string): void;
+  /** 행 정렬을 바꾼다. `undefined` 면 푼다. */
   setRowSort(sort: PivotSpec["rowSort"]): void;
+  /** 맨 위 단계에서 남길 행 수를 정한다. `undefined` 면 모두 남긴다. */
   setTopN(limit: PivotSpec["topN"]): void;
+  /** 값의 단위 · 소수 자리 · 백분율 표시를 바꾼다. */
   setFormat(index: number, format: PivotValueSpec["format"]): void;
+  /** 값 보기 방식을 바꾼다. */
   setShowAs(index: number, mode: NonNullable<PivotValueSpec["showAs"]>): void;
+  /** 값의 집계 함수를 바꾼다. */
   setValueAgg(index: number, agg: PivotAggFunc): void;
   /** `valueKey` 를 주지 않으면 첫 값에 건다 */
   addHaving(valueKey?: string): void;
+  /** 집계 조건 하나를 지운다. */
   removeHaving(index: number): void;
+  /** 집계 조건의 연산자 · 숫자 · 값을 바꾼다. */
   setHaving(index: number, patch: Partial<Pick<PivotHaving, "operator" | "value">> & { valueKey?: string }): void;
   /** 처음 명세(`initialSpec`)로 */
   reset(): void;

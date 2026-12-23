@@ -306,6 +306,7 @@ export interface ServerPivotLongResponse {
 
 /** `serverPivotResultFromLong` 의 옵션 — 축 값 라벨 바꾸기와 행 순서를 정한다. */
 export interface ServerPivotLongOptions<T = unknown> {
+  /** 표의 열 정의 — 선택지가 있는 축의 값에 이름을 붙인다. */
   columns?: import("../types/column").TableColumnDefs<T>;
   /** 변환 없는 축의 값 → 라벨. `undefined` 면 서버가 준 라벨을 쓴다 */
   labelOf?: LabelResolver;
