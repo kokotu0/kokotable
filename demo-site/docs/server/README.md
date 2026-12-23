@@ -327,7 +327,7 @@ orders = TableQuery(Order, OrderRow, aggregations=[p90])
 
 ### GraphQL, 웹소켓, 메시지 큐
 
-`response_to_json(response)`은 REST와 같은 형식의 딕셔너리를 돌려줍니다. 다른 전송 방식에서도 이 값을 그대로 보내면 됩니다. GraphQL 연결 예는 [GraphQL 로 붙이기](../graphql.md)에 있습니다.
+`response_to_json(response)`은 REST와 같은 형식의 딕셔너리를 돌려줍니다. 다른 전송 방식에서도 이 값을 그대로 보내면 됩니다. GraphQL 연결 예는 [GraphQL로 붙이기](../graphql.md)에 있습니다.
 
 표의 필터와 열 배치를 저장하는 기능은 이 패키지에 없습니다. 앱에서 만드는 방법은 [서버에 프리셋 저장하기](docs/preset-api.md)에 있습니다.
 

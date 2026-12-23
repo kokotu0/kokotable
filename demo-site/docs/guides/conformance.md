@@ -58,7 +58,9 @@ sh tests/conformance/conformance-pg.sh -- sh servers/rust/scripts/conformance-ht
 
 CI에서는 `conformance`(Python), `server-node`, `server-rust`, `server-java` 작업이 이 시험을 실행합니다.
 
-## 4. 실패를 읽는 법
+<a id="4-실패를-읽는-법"></a>
+
+## 실패를 읽는 법
 
 실패한 사례마다 기대값, 받은 값, 요청을 출력합니다. 아래는 참인 행이 없는 그룹에서 `count_true`가 0이 아니라 `null`로 온 경우입니다.
 

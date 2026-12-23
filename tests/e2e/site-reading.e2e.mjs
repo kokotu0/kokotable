@@ -453,7 +453,7 @@ async function learning(page, base) {
     assert.deepEqual(pages.slice(contract, contract + 14), [
       "백엔드 고르기와 계약", "백엔드 모듈이 하는 일", "가장 작은 백엔드", "Python 백엔드", "Python 백엔드 API", "Node 백엔드", "Node 백엔드 API",
       "Rust 백엔드", "Rust 백엔드 API", "Java 백엔드", "Java 백엔드 API",
-      "GraphQL 로 붙이기", "서버에 프리셋 저장하기", "공통 시험 묶음",
+      "GraphQL로 붙이기", "서버에 프리셋 저장하기", "공통 시험 묶음",
     ]);
     const active = list.locator('.docs-page[aria-current="page"]');
     await expect(active).toHaveText("고급 예제");

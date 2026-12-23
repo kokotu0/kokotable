@@ -133,7 +133,7 @@ const catalog: [string, [string, string][]][] = [
     ["guides/backend-rust-api", "Rust 백엔드 API"],
     ["guides/backend-java", "Java 백엔드"],
     ["guides/backend-java-api", "Java 백엔드 API"],
-    ["graphql", "GraphQL 로 붙이기"],
+    ["graphql", "GraphQL로 붙이기"],
     ["server/docs/preset-api", "서버에 프리셋 저장하기"],
     ["guides/conformance", "공통 시험 묶음"],
   ]],

@@ -1,4 +1,4 @@
-# GraphQL 로 붙이기
+# GraphQL로 붙이기
 
 서버가 REST 대신 GraphQL을 쓰면 표마다 조회 필드를 하나 만들어 서버 모드에 연결합니다. 필드는 조회 조건(`TableRequest`)을 받아 결과(`TableResponse`)를 돌려줍니다. 두 값의 내용은 REST와 같습니다.
 

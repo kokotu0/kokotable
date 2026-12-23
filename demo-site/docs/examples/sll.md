@@ -63,7 +63,9 @@ const table = useKokoTable({ rows, columns, initial: { sort: "startsAt" } });
 | 결과 대기 | 그 시간이 지났는데 승자가 없음 |
 | 종료 | 승자가 있음 |
 
-## 서버나 n8n 에서 돌리기
+<a id="서버나-n8n-에서-돌리기"></a>
+
+## 서버나 n8n에서 돌리기
 
 여러 사람이 보는 화면이라면 브라우저마다 외부 API를 호출하지 말고 한 곳에서 받아 나눠 주세요. `fetchSllMatches`는 `fetch`만 쓰므로 Node 18 이상과 n8n에서도 동작합니다.
 
