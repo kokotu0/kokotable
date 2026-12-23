@@ -735,6 +735,15 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
       release(50);
     });
 
+    it("폭을 정하지 않은 열은 그려진 폭으로 못 박고 오른쪽 이웃만 내준다", () => {
+      const drawn = vi.spyOn(HTMLTableCellElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 203 } as DOMRect);
+      render(<Spill spill="right" sizing={{}} />);
+      drag("channel", 50);
+      release(50);
+      expect(sizing()).toEqual({ customer: 203, channel: 253, amount: 153, ordered_at: 203, memo: 203, ref_idx: 203 });
+      drawn.mockRestore();
+    });
+
     it('기본("none")은 지금과 같다 — 끄는 열만 바뀐다', () => {
       render(<Spill />);
       drag("channel", 30);
