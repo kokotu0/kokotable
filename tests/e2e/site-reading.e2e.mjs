@@ -27,7 +27,7 @@ export const codeFixtures = {
   enforce: "pre",
   transform(code, id) {
     if (id.endsWith("/demo-site/src/docsData.ts")) {
-      return `${code}\nDOCS["copy-fixture"] = ${JSON.stringify(fixture)};`;
+      return `${code}\nloaders.set("copy-fixture", async () => ${JSON.stringify(fixture)});`;
     }
   },
 };

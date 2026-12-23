@@ -1,9 +1,10 @@
 import "./theme";
-import { lazy, StrictMode, Suspense, useEffect, useState } from "react";
+import { lazy, StrictMode, Suspense, useEffect, useState, useTransition } from "react";
 import { createRoot } from "react-dom/client";
 import { KitTheme } from "./kits";
 import { SiteDocs } from "./SiteDocs";
 import { readSiteHash } from "./availableDocs";
+import { forgetFailedDocs } from "./docsData";
 
 const initialHash = readSiteHash();
 // 공유 · 임베드 페이지 — 문서 사이트를 싣지 않는다(노션 iframe 안에서 가볍게)
@@ -15,8 +16,14 @@ const SharePage = lazy(() => import("./SharePage"));
  */
 function useRoute() {
   const [hash, setHash] = useState(initialHash);
+  // 새 글을 받는 동안 앞 글을 그대로 둔다 — 글을 넘길 때마다 '불러오는 중' 이 깜박이지 않게
+  const [pending, startTransition] = useTransition();
   useEffect(() => {
-    const on = () => setHash(readSiteHash());
+    const on = () => {
+      const next = readSiteHash();
+      forgetFailedDocs();
+      startTransition(() => setHash(next));
+    };
     window.addEventListener("hashchange", on);
     // 모드 변경으로 쿼리 문자열까지 달라진 방문 기록은 hashchange 없이 돌아오기도 한다.
     window.addEventListener("popstate", on);
@@ -25,11 +32,11 @@ function useRoute() {
       window.removeEventListener("popstate", on);
     };
   }, []);
-  if (/^#\/share\/?$/.test(hash)) return { page: "share" as const };
+  if (/^#\/share\/?$/.test(hash)) return { page: "share" as const, pending };
   const match = /^#\/docs(?:\/([\w./-]+))?(?:#(.*))?$/.exec(hash);
   return match
-    ? { page: "docs" as const, slug: match[1]?.replace(/\/+$/, "") || "README", anchor: decodeAnchor(match[2]) }
-    : { page: "landing" as const };
+    ? { page: "docs" as const, slug: match[1]?.replace(/\/+$/, "") || "README", anchor: decodeAnchor(match[2]), pending }
+    : { page: "landing" as const, pending };
 }
 
 function decodeAnchor(raw: string | undefined): string | undefined {
@@ -48,7 +55,7 @@ function App() {
     <KitTheme>
       {route.page === "share"
         ? <Suspense fallback={null}><SharePage /></Suspense>
-        : <SiteDocs slug={route.slug} anchor={route.anchor} />}
+        : <SiteDocs slug={route.slug} anchor={route.anchor} pending={route.pending} />}
     </KitTheme>
   );
 }
