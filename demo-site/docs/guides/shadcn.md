@@ -30,6 +30,8 @@ npm i kokotable@1.0.0 @tanstack/react-table@8 tailwindcss@4 class-variance-autho
 @import "kokotable/theme.css";
 ```
 
+앱에 Tailwind CSS를 처음 넣는다면 [빌드에도 연결](../install.md#tailwind-빌드-연결하기)하세요. 연결하지 않으면 표에 모양이 나오지 않습니다.
+
 <a id="들여오기"></a>
 
 ### 레지스트리에서 복사하기

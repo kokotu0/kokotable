@@ -146,6 +146,8 @@ if (!table.group.expand.isExpanded(path)) table.group.expand.toggle(path);
 | `"reorder"` | 본문 맨 앞으로 옮깁니다. |
 | `false` | 원래 위치에 둡니다. |
 
+그룹 줄의 집계값을 한 셀에 모으거나 건수를 숨기는 설정은 [모양 기본값](../customization.md#내장-기본값-확인하기)의 `groupRowLayout`과 `groupCount`에 있습니다.
+
 <a id="통합-열-묶는-방식"></a>
 
 ## 두 필드를 합친 열로 묶기

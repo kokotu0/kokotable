@@ -21,6 +21,8 @@ npm i kokotable@1.0.0 @tanstack/react-table@8 tailwindcss@4
 @import "kokotable/theme.css";
 ```
 
+앱에 Tailwind CSS를 처음 넣는다면 [빌드에도 연결](../install.md#tailwind-빌드-연결하기)하세요. 연결하지 않으면 표에 모양이 나오지 않습니다.
+
 ## 기본 사용법
 
 앱 최상위에서 `KokoProvider`에 렌더러 `tailwindRenderer`를 한 번 넘깁니다. 렌더러는 화면 키트를 표에 연결하는 객체입니다. 그 아래의 모든 표가 Tailwind CSS 모양이 됩니다.

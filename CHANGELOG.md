@@ -12,7 +12,7 @@
 ### 표 선언 — 옛 → 새
 
 표는 훅 하나(`useKokoTable`)로 만들고 화면은 `<KokoTable table={table} />` 로 그린다. 필수는 자료 칸(`rows` 나 `getRows` 중 하나)과 `columns` 둘이고,
-사용자가 표에서 하는 일(정렬 · 필터 · 묶기 · 열 메뉴 · 끌기 · 폭 조절 · 보이기 · 적용 조건)은 켜짐이 기본이라 `features` 로 끄기만 한다.
+사용자가 표에서 하는 일(정렬 · 필터 · 열 메뉴 · 끌기 · 폭 조절 · 보이기 · 적용 조건)은 켜짐이 기본이라 `features` 로 끄기만 한다. 묶기만 꺼짐이 기본이다.
 서버로 가는 요청 · 주소(`tp=`) · 저장된 프리셋 · 표 기억의 모양은 바뀌지 않는다.
 
 | 옛 | 새 |
@@ -25,7 +25,7 @@
 | `search: { mode: "auto" \| "button", debounceMs }` | `apply: "instant" \| "button"`, `debounceMs` 는 Provider 기본값 |
 | `globalFilterFields` | `searchIn`(요청에도 실려 서버가 같은 열을 본다 — 계약 0.101.0) |
 | `initial: { pagination, sorting, columnFilters, globalFilter, grouping }` · `initialOperators` | `initial: { page, pageSize, sort: "-price", filters, search, groupBy, expand }` · `initial.operators` |
-| `grouping: { enabled, initial, initialExpandDepth, batchSize, aggregation }` | 켜짐이 기본(`features: { group: false }` 로 끔) · `initial.groupBy` · `initial.expand` · Provider `defaults.groupBatchSize` · 열의 `agg` |
+| `grouping: { enabled, initial, initialExpandDepth, batchSize, aggregation }` | 묶기만 꺼짐이 기본(표에 `features: { group: true }`, 묶을 열에 `group: true` 로 켬) · `initial.groupBy` · `initial.expand` · Provider `defaults.groupBatchSize` · 열의 `agg` |
 | `row: { id, select, detail, actions, numbers }` | `rowId` · `select`(`select.actions(rows, table)`) · `detail` · `rowActions` · `rowNumbers` |
 | `features.filterStatus` · `columnVisibilityMenu` · `globalFilter` · `virtualColumns` · `virtualize` | `features.appliedFilters` · `columnVisibility` · `search` + `KokoTable searchPlacement` · 표 옵션 `formulaColumns` · `VirtualKokoTable` props |
 | `features.density` · `cellAlign` · `groupedColumnMode` · `columnResizeMode` | `KokoTable density` · `groupedColumnMode` props와 Provider `defaults` |
@@ -67,6 +67,9 @@
 | peer `@tanstack/react-query` · 안쪽 `QueryClientProvider`(`EnsureQueryClient`) | 없앰 — 앱이 다른 데 쓰면 그대로 두어도 된다 |
 
 ### 프런트 — 손대야 하는 것
+
+> 이 절의 일부 항목은 1.0 을 만드는 중간의 이름(`defineTable` · `TableScreen` · `KokoTableProvider` · `kokotable/mui` · `h.text` · `createColumnHelper` · `row: { … }`)으로 적혀 있다.
+> 1.0.0 에는 이 이름들이 없다. 최종 이름은 위의 [표 선언 — 옛 → 새](#표-선언--옛--새)를 따른다. `kokotable/erp` 진입점도 1.0.0 패키지에 없다.
 
 - **MUI · Mantine 앱은 Tailwind 없이 `kokotable/styles.css` 하나를 불러온다.** 표 화면 유틸리티를 미리 만든 CSS로, 앱 전체 Preflight 없이
   표가 그리는 요소(`koko-*` class 안)만 초기화한다. 앱 시작 파일에서 `import "kokotable/styles.css";`(Mantine 은 `@mantine/core/styles.layer.css` 보다 먼저).
@@ -136,7 +139,7 @@
   `urlSync.fallback` 에 자기 디코더를 끼운다(docs/guides/presets-url.md 3.4). 공개 이름 목록 `tests/api/*.txt` 는 맨 윗줄에 `# <진입점> 1.0` 을 단다.
 - `kokotable/mui` 가 그리기 도우미를 내보내지 않는다: `pinnedSx` · `groupRowBgColor` · `groupRowHoverColor` · `GROUP_ROW_TINT_STEP` ·
   `GROUP_ROW_TINT_MAX_DEPTH` · `COLUMN_DRAG_TYPE` · `GROUP_DRAG_COLUMN_TYPE` · `GROUP_DRAG_INDEX_TYPE`. 그룹 행 색은 테마 글자색을 따른다(docs/theming.md).
-- **행의 칸이 표 정의의 `row` 묶음으로 모였다**(docs/row-definition.md). 옛 자리는 없어졌다:
+- **행의 칸이 표 정의의 `row` 묶음으로 모였다**(docs/guides/rows.md). 옛 자리는 없어졌다:
   `getRowId` → `row.id`, `features.selection` → `row.select`(`selectOnRowClick` → `onRowClick`, `canSelect` → `can`),
   `features.expand` + `TableScreen slots.detailPanel` → `row.detail: { render, can, expandAll }`(`canExpand` → `can`),
   `features.rowActions` · `TableScreen slots.rowActions` → `row.actions`(작업 목록 `[{ id, label, onClick }]` 이면 오른쪽 클릭 메뉴에도 붙는다),

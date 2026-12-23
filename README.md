@@ -51,6 +51,8 @@ npm i kokotable@1.0.0 @tanstack/react-table@8
 @import "kokotable/theme.css";
 ```
 
+Tailwind CSS를 처음 넣는 앱은 [빌드에도 연결](demo-site/docs/install.md#tailwind-빌드-연결하기)해야 표에 모양이 나옵니다.
+
 가져올 수 있는 경로와 지원 버전은 [설치와 의존성](demo-site/docs/install.md)에 있습니다.
 
 ## 빠른 시작

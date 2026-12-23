@@ -11,6 +11,9 @@
 
 | 증상 | 원인과 해결 | 더 읽기 |
 |---|---|---|
+| 표는 나오는데 필터가 세로로 늘어서고 모양이 없습니다(MUI · Mantine · 기본 HTML). | CSS를 불러오지 않았습니다. 앱 시작 파일에 `import "kokotable/styles.css";`를 넣으세요. Mantine은 CSS가 하나 더 있습니다. | [CSS 불러오기](install.md#css-불러오기) |
+| 표는 나오는데 모양이 없습니다(shadcn/ui · Tailwind CSS). | 앱의 빌드에 Tailwind CSS가 연결되지 않았습니다. Vite 앱은 `@tailwindcss/vite` 플러그인을 추가하세요. | [빌드에 연결하기](install.md#tailwind-빌드-연결하기) |
+| 버튼과 입력칸이 고른 UI 라이브러리의 모양이 아닙니다. | `KokoProvider`가 없거나 `renderer`를 넘기지 않았습니다. 이때는 오류 없이 기본 HTML로 그립니다. | [시작하기](getting-started.md#화면에-표-띄우기) |
 | 표가 느리고 셀이 계속 다시 그려집니다. | 컴포넌트 안에서 열을 매번 새로 만들고 있습니다. `columns`를 컴포넌트 밖으로 옮기거나 `useMemo`로 감싸세요. | [시작하기](getting-started.md) |
 | “rows 와 getRows 는 둘 중 하나만 줍니다” | 두 옵션을 함께 넘겼습니다. 배열이면 `rows`, 서버 조회 함수면 `getRows` 하나만 넘기세요. | [클라이언트 · 서버 고르기](guides/data-modes.md) |
 | “자료 칸이 없습니다” | ‘자료 칸’은 `rows`와 `getRows`를 말합니다. 둘 다 빠뜨렸습니다. 데이터를 받는 중이라면 `rows: undefined`를 넘기세요. | [클라이언트 · 서버 고르기](guides/data-modes.md) |
@@ -42,7 +45,7 @@
 | 상태 | 원인과 해결 |
 |---|---|
 | `Failed to fetch` | 서버가 꺼져 있거나 주소가 틀렸습니다. 콘솔에 CORS 오류가 있으면 [개발 서버 프록시](guides/server-quickstart.md#프론트와-백엔드-잇기)를 설정하세요. |
-| 401 | 로그인이 풀렸거나 인증 헤더가 빠졌습니다. [인증 헤더 넣기](customization.md#서버-요청에-인증-추가하기)를 보세요. |
+| 401 | 로그인이 풀렸거나 인증 헤더가 빠졌습니다. `getRows`를 쓰면 [로그인 정보 보내기](guides/server-quickstart.md#로그인-정보-보내기)를, `options.endpoint`를 쓰면 [서버 요청에 인증 추가하기](customization.md#서버-요청에-인증-추가하기)를 보세요. |
 | 404 | `getRows`가 호출하는 주소와 서버의 주소가 다릅니다. |
 | 400 `허용되지 않은 컬럼 경로` | 서버가 허용하지 않은 필드(열)로 조회했습니다. 필드 이름의 철자를 확인하고, 맞다면 서버의 응답 모델에 그 필드를 추가하세요([조회할 수 있는 열](guides/server-quickstart.md#조회할-수-있는-열과-행-제한하기)). |
 
