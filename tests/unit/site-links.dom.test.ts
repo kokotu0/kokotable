@@ -18,7 +18,7 @@ it("목차는 읽는 순서의 열 묶음이고 항목 하나가 글 한 편이�
       "guides/computed-columns", "guides/formula-columns", "guides/rows"],
     ["편집 · 내보내기 · 상태", "guides/editing", "examples/editing", "guides/menus", "guides/export", "examples/export", "guides/presets-url", "guides/addons"],
     ["화면 · 키트 · 테마", "guides/screens", "guides/mui", "guides/shadcn", "guides/tailwind", "guides/mantine",
-      "guides/table-screen", "guides/shapes", "theming", "examples/styling", "customization", "guides/headless"],
+      "guides/table-screen", "guides/phone", "guides/shapes", "theming", "examples/styling", "customization", "guides/headless"],
     ["예제", "examples/minimal", "examples/advanced", "examples/seoul", "examples/music", "examples/sll"],
     ["백엔드", "backend-contract", "guides/backend-modules", "server/examples/minimal/README", "server/README", "guides/backend-python-api",
       "guides/backend-node", "guides/backend-node-api", "guides/backend-rust", "guides/backend-rust-api",
@@ -48,7 +48,7 @@ it("목차는 읽는 순서의 열 묶음이고 항목 하나가 글 한 편이�
 
 it("목록에 원문을 한 번씩 싣는다", () => {
   const slugs = DOC_NAV.map(page => page.slug);
-  expect(slugs).toHaveLength(93);
+  expect(slugs).toHaveLength(94);
   expect(slugs.sort()).toEqual(Object.keys(DOCS).sort());
   for (const slug of Object.keys(DOCS)) {
     expect(repoFileOf(slug)).toBe(`demo-site/docs/${slug}.md`);
