@@ -76,6 +76,8 @@ MenuPatch
 MenuPosition
 OPERATOR_LABELS
 PeriodMode
+PinOffset
+PinOffsets
 PivotAxisItem
 PivotAxisName
 PivotBodyRow
@@ -310,6 +312,7 @@ useLinearTargetPicker
 useLoadedText
 useMonthCalendar
 useMultiSelectFilter
+useNarrowPins
 useNumberFilter
 useNumberListFilter
 useOperatorMenu
