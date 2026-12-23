@@ -33,6 +33,7 @@ import {
   useColumnResizeSpill,
   useKokoHeadlessConfig,
   useRowContextMenu,
+  useNarrowPins,
   useStickyHeadOffsets,
   useTableBody,
   type CellContentOptions,
@@ -60,7 +61,6 @@ import { SkeletonCell, TableEmptyState, TableErrorState } from "./TableErrorFall
 import { PointMenu } from "./menuItems";
 import { cellRenderers, useCellRenderers } from "./cellRenderers";
 import { UNIT, padding, pinStyle, PadCell, BodyCell, type BodyCellConfig } from "./BodyCell";
-import { useNarrowPins } from "../../columns/pinning";
 import { LeafRow, type LeafRowConfig } from "./LeafRow";
 import { GROUP_ROW_BG, groupTint, renderGroupRow } from "../grouping/groupRow";
 

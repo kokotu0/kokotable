@@ -4,12 +4,11 @@ import { cn } from "../../elements/controls";
 import { type KokoTableComponents, useTableSlots, resolveSlotValue } from "../kit";
 import { type ComponentPropsWithRef, type CSSProperties, type ReactNode } from "react";
 import { type Column, type RowData, type Table } from "@tanstack/react-table";
-import { explicitWidth, groupRowState, resolveCellAlign, useAggregations, useTableBody } from "kokotable/renderers/core";
+import { explicitWidth, groupRowState, resolveCellAlign, useAggregations, useTableBody, type PinOffsets } from "kokotable/renderers/core";
 import { Spinner, titleWhenCut, useSlotClass } from "../kit";
 import { ChevronDownIcon, ChevronRightIcon } from "../icons";
 import { renderAggregateCellContent } from "./AggregateChip";
 import type { TableContentInternalProps, TableContentProps } from "../content/TableContent";
-import type { PinOffsets } from "../../columns/pinning";
 import { UNIT, ALIGN, JUSTIFY, padding, pinStyle, PadCell } from "../content/BodyCell";
 
 // 그룹 행의 단계 색 — 앱 테마의 주요 색(`--koko-primary`, 키트마다 앱 테마에서 읽음)을 바탕에 섞어 불투명하게:
