@@ -9,6 +9,7 @@ import { Spinner, titleWhenCut, useSlotClass } from "../kit";
 import { ChevronDownIcon, ChevronRightIcon } from "../icons";
 import { renderAggregateCellContent } from "./AggregateChip";
 import type { TableContentInternalProps, TableContentProps } from "../content/TableContent";
+import type { PinOffsets } from "../../columns/pinning";
 import { UNIT, ALIGN, JUSTIFY, padding, pinStyle, PadCell } from "../content/BodyCell";
 
 // 그룹 행의 단계 색 — 앱 테마의 주요 색(`--koko-primary`, 키트마다 앱 테마에서 읽음)을 바탕에 섞어 불투명하게:
@@ -42,9 +43,11 @@ interface GroupRowOptions<T extends RowData> {
   virtual: TableContentInternalProps<T>["virtual"];
   groupRowHeight: TableContentProps<T>["groupRowHeight"];
   aggregationRegistry: ReturnType<typeof useAggregations>;
+  /** 좁은 자리에서 붙여 둘 고정 열 — 없으면 고정한 그대로 */
+  pins?: PinOffsets;
 }
 
-export function renderGroupRow<T extends RowData>({ Custom, group, table, body, virtual, groupRowHeight, aggregationRegistry }: GroupRowOptions<T>) {
+export function renderGroupRow<T extends RowData>({ Custom, group, table, body, virtual, groupRowHeight, aggregationRegistry, pins }: GroupRowOptions<T>) {
   const { spec, columnCount, columnSlots, widthsFromColgroup, aggregateSelection, selectAggregate } = body;
   const { cellAlign } = body.resolved;
   const { node, depth, expanded, toggle } = group;
@@ -132,10 +135,10 @@ export function renderGroupRow<T extends RowData>({ Custom, group, table, body, 
     const style: CSSProperties = {
       ...padding(spec), paddingTop: 4, paddingBottom: 4,
       ...(width !== undefined ? { width, minWidth: width } : null),
-      ...pinStyle(merged ? firstColumn : column, 1),
+      ...pinStyle(merged ? firstColumn : column, 1, pins),
     };
     // 고정 칸은 sticky 라 줄의 (불투명한) 단계 색을 그대로 물려받는다
-    const pinnedBg = column.getIsPinned() ? "bg-inherit" : undefined;
+    const pinnedBg = (pins ? pins.has(column.id) : column.getIsPinned()) ? "bg-inherit" : undefined;
     const kind = group.cellKind(column);
     if (kind === "value") {
       return (

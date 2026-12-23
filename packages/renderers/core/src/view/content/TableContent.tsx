@@ -60,6 +60,7 @@ import { SkeletonCell, TableEmptyState, TableErrorState } from "./TableErrorFall
 import { PointMenu } from "./menuItems";
 import { cellRenderers, useCellRenderers } from "./cellRenderers";
 import { UNIT, padding, pinStyle, PadCell, BodyCell, type BodyCellConfig } from "./BodyCell";
+import { useNarrowPins } from "../../columns/pinning";
 import { LeafRow, type LeafRowConfig } from "./LeafRow";
 import { GROUP_ROW_BG, groupTint, renderGroupRow } from "../grouping/groupRow";
 
@@ -226,15 +227,22 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
     ? (typeof groupBoundary === "string" ? groupBoundary : "color-mix(in oklab, var(--foreground,var(--color-foreground)) 24%, transparent)")
     : null;
 
+  // 고정한 열이 좁은 화면을 다 덮으면 첫 데이터 열만 붙인다 — 값이 같으면 참조를 지켜 칸 메모를 깨지 않는다
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const measuredPins = useNarrowPins(table, scrollRef);
+  const pinsKey = measuredPins && [...measuredPins.keys()].join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pins = useMemo(() => measuredPins, [pinsKey]);
+
   const cellConfig = useMemo<BodyCellConfig<T>>(() => ({
     table, editing, fieldErrors, spec, cellAlign, cellOverflow, widthsFromColgroup, resizingEnabled, EditCellComponent,
-    cellOptions, baseRegistry: cellRenderers, pinLayoutKey, boundaryLeaf: body.boundaryLeaf, boundaryColor,
+    cellOptions, baseRegistry: cellRenderers, pinLayoutKey, pins, boundaryLeaf: body.boundaryLeaf, boundaryColor,
     blankCells: blankLeafCells,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
     table, editing.editing, editing.commit, editing.pendingCells, editing.commitErrors, editing.draftCells, editing.enterRowEdit, editing.rowButtons, fieldErrors,
     spec, cellAlign, cellOverflow, widthsFromColgroup, resizingEnabled, EditCellComponent, cellOptions, cellRegistry,
-    pinLayoutKey, body.boundaryLeaf, boundaryColor, blankLeafCells,
+    pinLayoutKey, pins, body.boundaryLeaf, boundaryColor, blankLeafCells,
   ]);
 
   // 열린 칸은 그 행과 칸에만 넘겨 다른 행의 메모를 유지한다.
@@ -275,7 +283,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
       onExpandGroupToDepth, renderGroupValue, groupLevels: groupExpand?.levels,
       onContextMenu: (event, ctx) => openRowMenu(event, { table, group: ctx }),
     }, virtualIndex);
-    return renderGroupRow({ Custom: GroupRow, group, table, body, virtual, groupRowHeight, aggregationRegistry });
+    return renderGroupRow({ Custom: GroupRow, group, table, body, virtual, groupRowHeight, aggregationRegistry, pins });
   };
 
   /**
@@ -419,7 +427,6 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
 
   // ── 폭 조절 · 끌기 · 다단 머리 ──
   const outerRef = useRef<HTMLDivElement | null>(null);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const setContainer = useCallback((node: HTMLDivElement | null) => {
     scrollRef.current = node;
     if (typeof containerRef === "function") containerRef(node);
@@ -478,6 +485,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
       onAggregationChange={onAggregationChange}
       onOpenFilter={onOpenFilter}
       renderHeader={renderHeader}
+      pins={pins}
       cellAlign={cellAlign}
     />
   );
@@ -491,7 +499,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
       style={{
         ...padding(spec),
         ...(columnLayout ? { width: header.column.getSize(), minWidth: header.column.getSize() } : null),
-        ...pinStyle(header.column, 1),
+        ...pinStyle(header.column, 1, pins),
         ...footerClass.style, ...extra?.style,
       }}
       className={footerClass(
@@ -522,6 +530,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
       <div
         ref={setContainer}
         data-koko-dimmed={dimmed ? "" : undefined}
+        data-koko-pins={pins ? (pins.size ? "first" : "none") : undefined}
         style={{ maxHeight: containerMaxHeight, ...tableClass.style }}
         className={tableClass(
           body.classNames.table,

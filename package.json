@@ -59,6 +59,7 @@
       "default": "./dist/renderers/mantine/src/index.js"
     },
     "./theme.css": "./theme.css",
+    "./touch.css": "./touch.css",
     "./styles.css": "./dist/styles.css"
   },
   "files": [
@@ -67,6 +68,7 @@
     "README.md",
     "LICENSE",
     "theme.css",
+    "touch.css",
     "LICENSE-THIRD-PARTY.md"
   ],
   "publishConfig": {

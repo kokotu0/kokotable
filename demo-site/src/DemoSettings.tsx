@@ -112,7 +112,7 @@ export function DemoSettings() {
   const backendHint = unavailable.length ? `${unavailable.join(" · ")} API 주소가 설정되지 않았습니다.` : undefined;
   const ready = !!DEMO_APIS[backend];
   const chipHint = ready ? modeHint : `${BACKEND_LABEL[backend]} API 주소가 설정되지 않았습니다. 데모 서버 주소를 확인하세요.`;
-  const runtime = [mode === "server" ? "서버" : "클라이언트", ...(STATIC_SITE ? [] : [BACKEND_LABEL[backend]]), RENDERER_LABEL[renderer]].join(" · ");
+  const runtime = [mode === "server" ? "서버" : "클라이언트", ...(STATIC_SITE ? [] : [BACKEND_LABEL[backend]])];
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   return (
@@ -131,7 +131,7 @@ export function DemoSettings() {
           <circle cx="7" cy="6" r="2" /><circle cx="13" cy="14" r="2" />
         </svg>
         <span className="sr-only">데모 설정 </span>
-        <span className="demo-chip-value">{runtime}</span>
+        <span className="demo-chip-value"><span className="demo-chip-runtime">{runtime.join(" · ")} · </span>{RENDERER_LABEL[renderer]}</span>
         {!ready && <>{" "}<span className="demo-chip-warn">API 미설정</span></>}
       </button>
       <dialog

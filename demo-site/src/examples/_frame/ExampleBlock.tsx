@@ -701,7 +701,7 @@ function Stats({ mode, recorder, resource, pivot }: { mode: ExampleMode; recorde
         {v.state === "ok" && (
           <>
             <code>GET /{resource}/all</code> <b>{formatReceived(v.value)}</b> · <b>{formatMs(v.value.ms)}</b> ·{" "}
-            {v.value.body.length.toLocaleString()}행 — 그 뒤 조작은 요청 없이 브라우저가 계산
+            {v.value.body.length.toLocaleString()}행<span className="ex-stats-more"> — 그 뒤 조작은 요청 없이 브라우저가 계산</span>
           </>
         )}
         {v.state === "error" && "전체 행을 받지 못했습니다"}

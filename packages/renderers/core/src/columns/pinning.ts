@@ -1,7 +1,8 @@
 'use client';
-import { useCallback } from "react";
+import { useCallback, useEffect, useState, type RefObject } from "react";
 import type { Column, RowData, Table } from "@tanstack/react-table";
 import { pinColumnGroup } from "../columnOrder";
+import { isDisplayColumnId } from "../displayColumnIds";
 
 /**
  * 앱이 행 바탕을 `tr` 이 아닌 곳(칸마다 등)에서 칠할 때 고정 칸에 한 겹 더 얹을 색을 담는 CSS 변수.
@@ -36,6 +37,56 @@ export function columnPinOffset<T extends RowData>(column: Column<T, unknown>): 
     offset: isLeft ? column.getStart("left") : column.getAfter("right"),
     boundary: isLeft ? column.getIsLastColumn("left") : column.getIsFirstColumn("right"),
   };
+}
+
+/** 붙여 둘 열과 그 자리 — 열 id → `PinOffset`. 없는 열은 고정했어도 붙이지 않는다. */
+export type PinOffsets = ReadonlyMap<string, PinOffset>;
+
+/** 고정하지 않은 열에 남겨 둘 자리(px) — 보이는 너비의 1/3. 넓은 화면에서는 200px 이면 넉넉하다 */
+const scrollRoom = (width: number): number => Math.min(width / 3, 200);
+
+/**
+ * 고정한 열이 표를 거의 다 덮을 때 붙여 둘 열 — 왼쪽에 고정한 데이터 열 가운데 첫 열 하나만 남기고, 그것도 넓으면 모두 푼다.
+ * 휴대폰에서 번호 · 선택 · 고정 열이 화면을 채우면 가로로 밀어도 나머지 열이 나오지 않는다. 고정 상태는 바꾸지 않아 넓어지면 돌아온다.
+ * 첫 열이 여러 열의 공통 헤더 아래에 있으면 남기지 않는다 — 공통 헤더는 밀리고 열만 남아 머리와 본문이 어긋난다.
+ *
+ * @param table - 표 인스턴스.
+ * @param width - 표가 보이는 너비(px). 아직 모르면 0.
+ * @returns 붙여 둘 열의 자리. `undefined` 면 고정한 그대로 그린다.
+ */
+export function narrowPinOffsets<T extends RowData>(table: Table<T>, width: number): PinOffsets | undefined {
+  if (width <= 0) return undefined;
+  const left = table.getLeftVisibleLeafColumns();
+  const right = table.getRightVisibleLeafColumns();
+  if (left.length + right.length === 0) return undefined;
+  if (width - table.getLeftTotalSize() - table.getRightTotalSize() >= scrollRoom(width)) return undefined;
+  const first = left.find((column) => !isDisplayColumnId(column.id));
+  const kept = new Map<string, PinOffset>();
+  const alone = !first?.parent || first.parent.getLeafColumns().filter((column) => column.getIsVisible()).length === 1;
+  if (first && alone && width - first.getSize() >= scrollRoom(width)) kept.set(first.id, { side: "left", offset: 0, boundary: true });
+  return kept;
+}
+
+/**
+ * 스크롤 상자의 너비를 재어 `narrowPinOffsets` 를 돌려준다. 고정한 열이 없으면 재지 않는다.
+ *
+ * @param table - 표 인스턴스.
+ * @param ref - 표를 담은 스크롤 상자.
+ */
+export function useNarrowPins<T extends RowData>(table: Table<T>, ref: RefObject<HTMLElement | null>): PinOffsets | undefined {
+  const [width, setWidth] = useState(0);
+  const pinning = table.getState().columnPinning;
+  const pinned = !!(pinning.left?.length || pinning.right?.length);
+  useEffect(() => {
+    const node = ref.current;
+    if (!pinned || !node || typeof ResizeObserver === "undefined") return undefined;
+    const measure = () => setWidth(node.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [pinned, ref]);
+  return pinned ? narrowPinOffsets(table, width) : undefined;
 }
 
 /** `headerGroupPinOffset` 이 읽는 헤더의 꼴 — TanStack `Header` 가 그대로 맞는다. */

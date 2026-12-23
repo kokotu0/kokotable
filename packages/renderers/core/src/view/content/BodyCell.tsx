@@ -18,6 +18,7 @@ import {
   type EditingCellRef,
   type UseTableEditingReturn,
 } from "kokotable/renderers/core";
+import type { PinOffsets } from "../../columns/pinning";
 import { useSlotClass } from "../kit";
 
 export const UNIT = 8;
@@ -33,8 +34,9 @@ export function padding(spec: DensitySpec, indent = 0): CSSProperties {
   };
 }
 
-export function pinStyle<T extends RowData>(column: Column<T, unknown>, zIndex: number): CSSProperties | undefined {
-  const pin = columnPinOffset(column);
+/** 고정한 칸의 sticky 자리. `pins` 를 주면 거기 있는 열만 붙인다(좁은 화면에서 고정을 푼 표) */
+export function pinStyle<T extends RowData>(column: Column<T, unknown>, zIndex: number, pins?: PinOffsets): CSSProperties | undefined {
+  const pin = pins ? pins.get(column.id) : columnPinOffset(column);
   if (!pin) return undefined;
   return {
     position: "sticky", zIndex, [pin.side]: pin.offset,
@@ -63,6 +65,8 @@ export interface BodyCellConfig<T extends RowData> {
   cellOptions: CellContentOptions<T>;
   baseRegistry: CellContentOptions<T>["registry"];
   pinLayoutKey: string;
+  /** 좁은 자리에서 붙여 둘 고정 열 — 없으면 고정한 그대로 */
+  pins?: PinOffsets;
   boundaryLeaf: ReadonlySet<string>;
   boundaryColor: string | null;
   blankCells: ReadonlySet<string>;
@@ -120,7 +124,7 @@ function BodyCellInner<T extends RowData>({ cell, row, indent, rowEditing, editi
     ...padding(spec, indent),
     ...(width !== undefined ? { width, minWidth: width, ...(resizingEnabled ? { maxWidth: width } : null) } : null),
     ...(ellipsis && !widthsFromColgroup ? { maxWidth: width ?? 200 } : null),
-    ...pinStyle(column, 1),
+    ...pinStyle(column, 1, config.pins),
     ...(boundaryColor && boundaryLeaf.has(column.id) ? { borderRightWidth: 1, borderRightStyle: "solid", borderRightColor: boundaryColor } : null),
   };
   const inner = state.editor
@@ -162,6 +166,8 @@ function BodyCellInner<T extends RowData>({ cell, row, indent, rowEditing, editi
       )}
     >
       {inner}
+      {/* 마우스가 없으면 올려 볼 수 없다 — 손가락으로 쓰는 기기에서만 보인다(touch.css). 읽기 프로그램은 title 로 읽는다 */}
+      {error.hasError && error.message && <span aria-hidden="true" className="koko-cell-error hidden text-xs leading-tight whitespace-normal text-destructive pointer-coarse:block">{error.message}</span>}
     </CellElement>
   );
 }

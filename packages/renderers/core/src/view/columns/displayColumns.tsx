@@ -16,15 +16,22 @@ import { NativeCheckbox, pointAnchorStyle } from "../kit";
 import { RowEditActions } from "../content/EditFormDialog";
 import { ChevronDownIcon, ChevronRightIcon, ChevronsUpDownIcon, EllipsisVerticalIcon } from "../icons";
 
+/** 체크 상자(16px)를 눌리는 자리로 감싼다 — 조금 빗나가도 골라지고, 빗나간 누름이 행 누름으로 번지지 않는다 */
+function HitArea({ children }: { children: ReactNode }) {
+  return <label className="-m-2.5 inline-flex p-2.5 align-middle" onClick={(event) => event.stopPropagation()}>{children}</label>;
+}
+
 function SelectAllCheckbox<T extends RowData>({ table }: { table: Table<T> }) {
   const control = useSelectAllControl(table);
   return (
-    <NativeCheckbox
-      aria-label={control.ariaLabel}
-      checked={control.checked}
-      indeterminate={control.indeterminate}
-      onChange={control.onChange}
-    />
+    <HitArea>
+      <NativeCheckbox
+        aria-label={control.ariaLabel}
+        checked={control.checked}
+        indeterminate={control.indeterminate}
+        onChange={control.onChange}
+      />
+    </HitArea>
   );
 }
 
@@ -32,26 +39,30 @@ function SelectRowControl<T extends RowData>({ row, table }: { row: Row<T>; tabl
   const control = useSelectRowControl(row, table);
   if (!control.multi) {
     return (
-      <input
-        type="radio"
+      <HitArea>
+        <input
+          type="radio"
+          aria-label={control.ariaLabel}
+          checked={control.checked}
+          disabled={control.disabled}
+          onChange={control.onChange}
+          // 행 클릭 선택(`selectOnRowClick`)과 겹치면 두 번 토글된다
+          onClick={control.onClick}
+          className="size-4 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+        />
+      </HitArea>
+    );
+  }
+  return (
+    <HitArea>
+      <NativeCheckbox
         aria-label={control.ariaLabel}
         checked={control.checked}
         disabled={control.disabled}
         onChange={control.onChange}
-        // 행 클릭 선택(`selectOnRowClick`)과 겹치면 두 번 토글된다
         onClick={control.onClick}
-        className="size-4 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
       />
-    );
-  }
-  return (
-    <NativeCheckbox
-      aria-label={control.ariaLabel}
-      checked={control.checked}
-      disabled={control.disabled}
-      onChange={control.onChange}
-      onClick={control.onClick}
-    />
+    </HitArea>
   );
 }
 

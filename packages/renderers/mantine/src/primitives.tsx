@@ -37,11 +37,12 @@ export function SingleSelect({ triggerProps, menuStyle, menuClassName, value, it
 
 
 export function Button({ variant, size, className, ...props }: ButtonProps) {
+  // Mantine 단추는 넘친 것을 자른다 — 아이콘 단추에는 자를 글이 없으니 풀어 손가락이 닿는 자리(touch.css)를 살린다
   const appearance = variant === "ghost" ? "subtle" : variant === "outline" ? "outline" : "filled";
   return (
     <EnsureProvider>
       <MantineButton radius="md" type="button" variant={appearance} color={variant === "destructive" ? "red" : undefined}
-        size={size === "sm" ? "xs" : "sm"} className={cn("shrink-0", size === "icon" && "w-9 px-0!", className)} classNames={{ label: "gap-1.5" }}
+        size={size === "sm" ? "xs" : "sm"} className={cn("shrink-0", size === "icon" && "w-9 overflow-visible! px-0!", className)} classNames={{ label: "gap-1.5" }}
         {...props} />
     </EnsureProvider>
   );

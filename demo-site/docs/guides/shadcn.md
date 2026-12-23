@@ -45,6 +45,12 @@ npx shadcn@4.24.1 add https://kokotu0.github.io/kokotable/r/koko-renderer.json
 npm i kokotable@1.1.1 @tanstack/react-table@8
 ```
 
+휴대폰에서도 쓰는 앱이면 앱의 기본 CSS에 한 줄을 더합니다. 손가락으로 누르는 영역과 입력칸의 글자 크기를 [휴대폰에 맞춥니다](phone.md). npm으로 설치한 앱은 `kokotable/theme.css`에 들어 있어 필요 없습니다.
+
+```css
+@import "kokotable/touch.css";
+```
+
 보이는 행만 그리는 가상 스크롤은 따로 설치합니다.
 
 ```bash

@@ -107,6 +107,7 @@ const catalog: [string, [string, string][]][] = [
     ["guides/tailwind", "Tailwind CSS 화면"],
     ["guides/mantine", "Mantine 화면"],
     ["guides/table-screen", "KokoTable props"],
+    ["guides/phone", "휴대폰 화면"],
     ["guides/shapes", "모양 바꾸기"],
     ["theming", "테마"],
     ["examples/styling", "스타일 갤러리"],

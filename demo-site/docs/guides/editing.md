@@ -79,7 +79,7 @@ const table = useKokoTable({
 
 ### 저장하는 동안과 실패했을 때
 
-`onCommit`이 Promise를 돌려주면 끝날 때까지 셀이 흐려집니다. 실패하면 값이 원래대로 돌아가고 셀이 빨갛게 바뀝니다. 마우스를 올리면 오류의 `message`가 나옵니다. 그래서 값을 거절할 때도 `throw new Error("수량은 5 이상")`처럼 적으면 됩니다.
+`onCommit`이 Promise를 돌려주면 끝날 때까지 셀이 흐려집니다. 실패하면 값이 원래대로 돌아가고 셀이 빨갛게 바뀝니다. 마우스를 올리면 오류의 `message`가 나오고, 휴대폰에서는 셀 안에 나옵니다. 그래서 값을 거절할 때도 `throw new Error("수량은 5 이상")`처럼 적으면 됩니다.
 
 <!-- example: editing/pending-commit -->
 
@@ -172,7 +172,7 @@ const table = useKokoTable({
 | `actions` | 행 끝의 버튼을 보여 줄지 | `onSave`, `onCreate`, `onDelete` 중 하나라도 있으면 `true` |
 | `rowId` | 편집 중인 행의 ID를 앱이 직접 관리할 때 씁니다. | 표가 관리 |
 
-모든 표의 시작 동작은 `<KokoProvider defaults={{ editActivate: "singleClick" }}>`로 정합니다.
+모든 표의 시작 동작은 `<KokoProvider defaults={{ editActivate: "singleClick" }}>`로 정합니다. 휴대폰에서 자주 고치는 표라면 한 번에 열리는 `"singleClick"`이 편합니다.
 
 <a id="저장-함수-선택하기"></a>
 
