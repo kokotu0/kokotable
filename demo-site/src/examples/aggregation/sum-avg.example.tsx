@@ -23,11 +23,11 @@ const CHANNELS = ["온라인", "매장", "전화"];
 export default function Example({ source, opts }: ExampleProps<OrderRow>) {
   const columns = useMemo(() => defineColumns<OrderRow>([
     { type: "text", key: "channel", group: true, header: "채널", options: CHANNELS },
-    { type: "text", key: "order_no", header: "주문번호", size: 210 },
+    { type: "number", key: "amount", header: "금액", size: 210, agg: opts.average ? ["sum", "avg"] : "sum", cell: { format: { currency: "KRW" } } }, // 숫자 열은 합계
+    { type: "number", key: "quantity", header: "수량", size: 140, agg: opts.quantity ? "sum" : undefined },
     { type: "text", key: "status", group: true, header: "상태", align: "center", options: STATUS, agg: "count_distinct" }, // 글자 열은 고유 개수
-    { type: "date", key: "ordered_at", group: true, header: "주문일" },
-    { type: "number", key: "quantity", header: "수량", size: 140, agg: opts.quantity ? "sum" : undefined }, // 숫자 열은 합계
-    { type: "number", key: "amount", header: "금액", size: 260, agg: opts.average ? ["sum", "avg"] : "sum" },
+    { type: "date", key: "ordered_at", group: true, header: "주문일", agg: "max" }, // 날짜 열은 가장 늦은 날
+    { type: "text", key: "order_no", header: "주문번호", size: 210 },
   ]), [opts.average, opts.quantity]);
   const table = useKokoTable({
     features: { group: true },

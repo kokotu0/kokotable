@@ -206,7 +206,7 @@ export { TableSlotsProvider, useTableSlots, resolveSlotValue, mergeSlotProps, ty
 import type { ComponentType } from "react";
 import type { Table, Column, Row, RowData } from "@tanstack/react-table";
 import type { AggregationId, AggregationDef } from "kokotable";
-import type { AggregateResult, GroupTreeNode } from "kokotable/engine";
+import type { AggregateResult, ColumnMetaSource, GroupTreeNode } from "kokotable/engine";
 import type { Registry } from "kokotable/renderers/core";
 import type { RendererComponents } from "kokotable/renderers/core";
 
@@ -278,6 +278,8 @@ export interface AggregateChipProps {
   options?: AggregationId[];
   registry?: Registry<AggregationDef>;
   columnLabel?: string;
+  /** 집계한 열의 정의. 합계 · 최대처럼 열과 단위가 같은 값은 이 열의 표기(통화 · 단위 · 날짜)로 적는다. */
+  column?: ColumnMetaSource;
   className?: string;
 }
 

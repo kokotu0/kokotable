@@ -19,6 +19,7 @@
 - `applies(dataType)` — 어떤 컬럼 타입에 후보로 뜨는가 (`AggregationChips`·그룹 행 칩)
 - `compute(values, ctx)` — 클라이언트 모드 계산. NULL 은 SQL 처럼 무시하는 것이 규약
 - `server` — 백엔드가 계산할 수 있으면 true. 서버 그룹핑 화면은 이것만 고르게 한다
+- `inheritFormat` — 결과를 열의 표기(통화 · 단위 · 날짜 …)로 찍는다
 - `format` — 칩에 찍을 문자열 (미지정 시 숫자 규칙: 정수 천 단위, 소수 2자리)
 
 ```ts
@@ -33,6 +34,7 @@ interface AggregationDef
 | `applies` | `(dataType?: ColumnDataType) => boolean` | 해당 없음 (필수) | 이 데이터 타입에 집계를 제공할 수 있는지 판정한다. |
 | `compute` | `(values: unknown[], ctx: AggregateContext) => unknown` | 해당 없음 (필수) | 값 목록과 집계 문맥으로 결과를 계산한다. |
 | `server?` | `boolean` | 미기재 | 서버에서도 지원하는 집계인지 여부. |
+| `inheritFormat?` | `boolean` | 미기재 | 결과가 열의 값과 같은 단위인가 — 참이면 열의 표기(통화 · 단위 · 소수 자릿수 · 날짜 · 선택지 라벨)로 보여 준다. 합계 · 최대 · 분위수처럼 금액에서 금액이 나오는 함수에 켠다. 개수 · 비율처럼 단위가 바뀌면 두지 않는다. `format` 이 있으면 그쪽을 쓴다. |
 | `format?` | `(value: unknown, locale?: string) => string` | 미기재 | 집계 결과를 표시 문자열로 바꾼다. `locale` 은 표의 숫자 로캘(없으면 앱 기본). |
 
 관련: [`AggregationId`](api-kokotable.md#aggregationid) · [`ColumnDataType`](api-engine.md#columndatatype) · [`AggregateContext`](api-engine.md#aggregatecontext)

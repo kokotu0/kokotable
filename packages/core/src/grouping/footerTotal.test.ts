@@ -67,6 +67,18 @@ describe("pageTotal / footerTotal", () => {
     expect(pageTotal(ctx, "amount", "sum")).toBeNull();
   });
 
+  it("바닥 글자는 그 열의 통화 · 단위를 따르고, 개수에는 붙이지 않는다", () => {
+    const table = {
+      ...rowsOf([1000, 2500, 3]),
+      getColumn: (id: string) => (id === "amount" ? { columnDef: { meta: { dataType: "number", format: { currency: "KRW" } } } } : undefined),
+    };
+    expect(footerTotal("amount")({ table })).toBe("₩3,503");
+    expect(footerTotal("amount", "count")({ table })).toBe("3");
+    expect(footerTotal("amount", "sum", (value) => `${value}원`)({ table })).toBe("3503원");
+    // 표기를 정하지 않은 열의 평균은 그룹 줄처럼 2자리까지
+    expect(footerTotal("amount", "avg")({ table: rowsOf([1, 1, 2]) })).toBe("1.33");
+  });
+
   it("노드에 그 집계가 없으면 null(빈 칸)", () => {
     const ctx = { table: rowsOf([1]), page: { groups: [node(1, { sum: 10 }), node(1, { max: 3 })] } };
     expect(pageTotal(ctx, "amount", "sum")).toBeNull();

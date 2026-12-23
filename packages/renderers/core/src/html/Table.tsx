@@ -201,7 +201,7 @@ function Screen<T>({ bundle, caption }: { bundle: TableBundle<T>; caption?: Reac
               <td colSpan={body.columnCount} style={padding}>
                 <Button aria-label={group.toggleLabel} aria-expanded={group.expanded} onClick={group.toggle}>{group.expanded ? "−" : "+"}</Button>
                 {group.value} {group.showCount && group.countText}
-                {group.inlineAggregates.map(a => <span key={a.key}> {a.fnLabel} {a.valueText}</span>)}
+                {group.inlineAggregates.map(a => <span key={a.key}> {a.columnLabel} {a.fnLabel} {a.valueText}</span>)}
               </td>
             </tr>;
           }

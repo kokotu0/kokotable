@@ -3506,25 +3506,30 @@ function forgetDisplayColumns(order: readonly string[] | undefined): string[] | 
 
 ### `formatAggValue`
 
-함수 · `packages/renderers/core/src/grouping/aggregateChip.ts`
+함수 · `packages/core/src/grouping/aggregateText.ts`
 
-칩에 찍을 값 문자열.
-정의에 `format` 이 있으면 그것(내장 `ratio` 는 퍼센트). 없으면 정수는 천 단위 구분, 소수는 최대 2자리, 그 외는 문자열 그대로.
+집계 값의 글자 — 그룹 줄의 칩 · 한 줄 그룹 · 합계 줄이 모두 이것을 쓴다.
+
+1. 정의에 `format` 이 있으면 그것(내장 `ratio` 는 퍼센트).
+2. 결과가 열의 값과 같은 단위인 함수(`inheritFormat` — 합계 · 평균 · 최소 · 최대 …)는 열의 표기를 따른다.
+   금액 열의 합계는 `₩46,000`, 날짜 열의 최대는 `2026-11-30`.
+3. 그 밖(개수 등)은 숫자 규칙 — 정수는 천 단위 구분, 소수는 최대 2자리. 숫자가 아니면 글자 그대로.
 
 ```ts
-function formatAggValue(value: unknown, fn?: AggregationId, registry?: Registry<AggregationDef>, locale?: string): string
+function formatAggValue(value: unknown, fn?: AggregationId, registry?: Registry<AggregationDef>, locale?: string, column?: ColumnMetaSource): string
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `value` | `unknown` | 해당 없음 (필수) | 화면에 표시할 집계 결과 값. |
-| `fn?` | `AggregationId` | 미기재 | 속성은 [`AggregationId`](api-kokotable.md#aggregationid) |
-| `registry?` | `Registry<AggregationDef>` | `defaultAggregations` | 속성은 [`Registry`](api-engine.md#registry) |
+| `value` | `unknown` | 해당 없음 (필수) | 화면에 표시할 집계 결과 값. 없으면 빈 글자. |
+| `fn?` | `AggregationId` | 미기재 | 집계 함수 id. |
+| `registry?` | `Registry<AggregationDef>` | `aggregations` | 집계 레지스트리. 안 주면 앱 전체 기본(`aggregations`). |
 | `locale?` | `string` | 미기재 | 숫자 로캘. 안 주면 앱 기본. |
+| `column?` | `ColumnMetaSource` | 미기재 | 집계한 열의 정의(`column.columnDef`). 안 주면 열의 표기를 쓰지 않는다. |
 
 반환: `string`
 
-관련: [`AggregationId`](api-kokotable.md#aggregationid) · [`Registry`](api-engine.md#registry) · [`AggregationDef`](api-kokotable.md#aggregationdef)
+관련: [`AggregationId`](api-kokotable.md#aggregationid) · [`Registry`](api-engine.md#registry) · [`AggregationDef`](api-kokotable.md#aggregationdef) · [`ColumnMetaSource`](api-engine.md#columnmetasource)
 
 ### `formatConditionValue`
 
@@ -4222,8 +4227,8 @@ function reorderList<T>(list: readonly T[], from: number, to: number): T[]
 
 집계 셀 내용 모델. 그릴 것이 없으면 `null`.
 
-우선순위: `aggRenderOf(column)` → 카테고리형은 `count`·`count_distinct` + 사용자 집계(`applies` 참)만, boolean 은
-`applies("boolean")` 인 것만 (내장: `count_true`·`count`·`count_distinct`·`ratio`) → 칩
+우선순위: `aggRenderOf(column)` → 카테고리형과 boolean 은 `applies(열 종류)` 인 것만(집계 메뉴가 내놓는 후보와 같다.
+내장: 카테고리형 `count`·`count_distinct`·`ratio`·`mode`, boolean `count_true`·`count`·`count_distinct`·`ratio`) → 칩
 (선택된 함수 = `selection[columnId]`, 없으면 첫 값. 함수가 둘 이상이면 칩을 눌러 바꾼다).
 대상은 `aggregationOf(column).enabled` / `aggRenderOf(column)` 이 있거나 `node.aggregates[columnId]` 가 있는 컬럼뿐이다.
 
@@ -4734,6 +4739,7 @@ function useAggregateChip(props: UseAggregateChipOptions): UseAggregateChipRetur
 | `props.options?` | `AggregationId[] \| undefined` | 미기재 | 메뉴에 올릴 함수. 미지정 시 레지스트리 전체 |
 | `props.columnLabel?` | `string \| undefined` | 미기재 | 접근성 라벨 접두 — "금액 합계: 1,234" 처럼 컬럼 이름을 앞에 붙인다 |
 | `props.registry?` | `Registry<AggregationDef> \| undefined` | 미기재 | 집계 레지스트리 — 미지정 시 Provider(`useAggregations()`) |
+| `props.column?` | `ColumnMetaSource` | 미기재 | 집계한 열의 정의(`column.columnDef`) — 합계 · 최대처럼 열과 단위가 같은 값을 열의 표기(통화 · 단위 · 날짜)로 찍는다 |
 
 반환: `UseAggregateChipReturn`
 

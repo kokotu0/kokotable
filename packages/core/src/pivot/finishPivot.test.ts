@@ -1,4 +1,5 @@
 import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import { planChart } from "./chart";
 import { expect, it } from "vitest";
 import { runClientPivot, type PivotShowAs, type PivotSpec } from "./runClientPivot";
@@ -74,6 +75,24 @@ it("열 단위를 물려받고 계산 값에는 지정한 서식을 우선한다
     expect(result.formatValue?.("rate", .25, "ko-KR")).toBe("25.0%");
     expect(planChart(result, spec, { valueKey: "rate", mark: "stackedBar" }).mark).toBe("groupedBar");
   }
+});
+
+it("날짜 열의 최대는 칸과 같은 날짜로 적는다 — 개수와 순위는 숫자 그대로", () => {
+  const rows = [
+    { r: "a", at: new Date(2026, 10, 2, 8, 5) }, { r: "a", at: new Date(2026, 10, 30, 23, 49) },
+  ];
+  const dated = defineColumns<{ r: string; at: Date }>([
+    { type: "text", key: "r", header: "행" },
+    { type: "date", key: "at", header: "주문시각", withTime: true },
+  ]);
+  const result = runClientPivot(rows, {
+    axes: [[{ source: "r" }], []],
+    values: [{ source: "at", agg: "max" }, { source: "at", agg: "count" }],
+  }, { columns: dated });
+  const [max, count] = result.valueKeys as [string, string];
+  expect(result.formatValue?.(max, result.grandTotal[max])).toBe("2026-11-30 23:49");
+  expect(result.formatValue?.(max, "2026-01-02T08:05:00")).toBe("2026-01-02 08:05");
+  expect(result.formatValue?.(count, 2)).toBeUndefined();
 });
 
 it("열 값 정렬만 서버로 보내고, 상위와 하위 행은 첫 단계에서 고른다", () => {

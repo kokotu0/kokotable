@@ -17,6 +17,7 @@ export const controls: ExampleControl[] = [
 const p90 = defineAggregation({
   id: "p90", label: "90분위", shortLabel: "P90", server: true,
   applies: (type) => type === "number",
+  inheritFormat: true, // 금액의 분위수도 금액이다 — 열의 ₩ 를 물려받는다
   compute(values) {
     const sorted = values.filter((v): v is number => typeof v === "number").sort((a, b) => a - b);
     return sorted[Math.floor(sorted.length * 0.9)] ?? null;
@@ -27,10 +28,10 @@ aggregations.register({ ...p90, applies: () => false });
 
 const columns = defineColumns<OrderRow>([
   { type: "text", key: "channel", group: true, header: "채널", options: ["온라인", "매장", "전화"] },
-  { type: "text", key: "order_no", header: "주문번호", size: 200 },
+  { type: "number", key: "amount", header: "금액", size: 210, agg: ["p90", "sum"], cell: { format: { currency: "KRW" } } },
   { type: "text", key: "status", group: true, header: "상태", options: ["대기", "진행", "완료", "취소"] },
   { type: "date", key: "ordered_at", group: true, header: "주문일" },
-  { type: "number", key: "amount", header: "금액", size: 220, agg: ["p90", "sum"] },
+  { type: "text", key: "order_no", header: "주문번호", size: 200 },
 ]);
 
 export default function Example({ source, opts }: ExampleProps<OrderRow>) {

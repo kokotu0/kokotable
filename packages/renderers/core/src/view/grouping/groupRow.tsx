@@ -102,7 +102,7 @@ export function renderGroupRow<T extends RowData>({ Custom, group, table, body, 
             {groupValue(false)}
             {group.inlineAggregates.map((aggregate) => (
               <span key={aggregate.key} className="text-xs text-muted-foreground">
-                {aggregate.columnId} {aggregate.fnLabel} {aggregate.valueText}
+                {aggregate.columnLabel} {aggregate.fnLabel} {aggregate.valueText}
               </span>
             ))}
           </div>
@@ -140,14 +140,17 @@ export function renderGroupRow<T extends RowData>({ Custom, group, table, body, 
     const pinnedBg = (pins ? pins.has(column.id) : column.getIsPinned()) ? "bg-inherit" : undefined;
     const kind = group.cellKind(column);
     if (kind === "value") {
+      // 묶은 열이 본문에 없으면 첫 열이 그룹 이름을 대신 맡는다 — 그 열의 집계가 이름에 가려 사라지지 않게 같은 칸에 둔다
+      const own = column.id === group.groupColumnId ? null : aggregateContent(column);
       return (
         <td
           key={column.id} data-column-id={column.id} data-group-cell="value" colSpan={merged ? leading + 1 : undefined}
           style={style} className={cn("align-middle", pinnedBg)}
         >
-          <div className="flex min-w-0 items-center gap-1" style={{ paddingLeft: depth * 2 * UNIT }}>
+          <div className={cn("flex min-w-0 items-center gap-1", own ? "flex-wrap" : undefined)} style={{ paddingLeft: depth * 2 * UNIT }}>
             {toggleButton}
             {groupValue(beforeAggregate)}
+            {own ? <div className="ml-auto flex max-w-full min-w-0 items-center">{own}</div> : null}
           </div>
         </td>
       );

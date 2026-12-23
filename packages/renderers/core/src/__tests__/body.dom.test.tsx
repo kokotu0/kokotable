@@ -331,7 +331,7 @@ describe("그룹 행 상태", () => {
     expect(group.rowProps["data-index"]).toBe(3);
     expect(group.rowProps.tabIndex).toBe(0);
     expect(group.inlineAggregates).toEqual([
-      { key: "amount-sum", columnId: "amount", fn: "sum", fnLabel: expect.any(String), valueText: "1,234.5" },
+      { key: "amount-sum", columnId: "amount", columnLabel: "금액", fn: "sum", fnLabel: expect.any(String), valueText: "1,234.5" },
     ]);
     group.toggle();
     expect(onToggleGroup).toHaveBeenCalledTimes(1);

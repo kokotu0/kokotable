@@ -1,7 +1,7 @@
 import { calendarComparison, orderPivotColumns, pivotCriteria, sanitizePivotAnalysis } from "./analysis";
 import { columnKey } from "../columnFilters/deriveOperators";
-import { formatNumberText, hasNumberFormat, numberFormatOf } from "../columns/cellDecor";
-import { flattenColumnDefs } from "../columns/read";
+import { cellText, formatNumberText, hasNumberFormat, numberFormatOf } from "../columns/cellDecor";
+import { columnDataType, flattenColumnDefs, type ColumnMetaSource } from "../columns/read";
 import { formatLocaleNumber } from "../defaults";
 import type { TableColumnDefs } from "../types/column";
 import type { PivotAxisNode, PivotColumnSpec, PivotResult, PivotRowNode, PivotSpec, PivotValueFormat } from "./runClientPivot";
@@ -24,16 +24,22 @@ export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: Ta
   spec = { ...analysis, axes: spec.axes };
   const bySource = new Map(flattenColumnDefs(columns ?? []).map(c => [columnKey(c), c]));
   const formats = new Map<string, PivotValueFormat>();
+  // 날짜 열의 최소 · 최대는 숫자 표기가 아니라 그 열의 날짜 표기로 적는다
+  const dates = new Map<string, ColumnMetaSource>();
   spec.values.forEach(({ source, agg, showAs, ratio, format }, i) => {
     const percent = spec.compare?.mode === "pct" || showAs && ["row", "column", "grand", "parent"].includes(showAs);
     const inherit = !ratio && !agg.toLowerCase().startsWith("count") && showAs !== "rank";
     const f: PivotValueFormat = percent ? { decimals: format?.decimals, percent: true }
       : format ?? (inherit ? numberFormatOf(bySource.get(source)) : {});
     if (f.percent || hasNumberFormat(f)) formats.set(result.valueKeys[i]!, f);
+    const column = bySource.get(source);
+    const dataType = column && columnDataType(column);
+    if (inherit && (!showAs || showAs === "value") && !spec.compare && (dataType === "date" || dataType === "datetime")) dates.set(result.valueKeys[i]!, column);
   });
-  if (formats.size) {
-    result.formats = Object.fromEntries(formats);
+  if (formats.size) result.formats = Object.fromEntries(formats);
+  if (formats.size || dates.size) {
     result.formatValue = (key, value, locale) => {
+      if (dates.has(key)) return cellText(dates.get(key), value, undefined, locale);
       const f = formats.get(key);
       if (!f) return undefined;
       if (!numeric(value)) return "";

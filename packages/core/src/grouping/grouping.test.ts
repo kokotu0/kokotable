@@ -281,6 +281,19 @@ describe("count / count_true — 타입에 맞는 개수", () => {
     expect(serverAggregationKeys()).toContain("count");
   });
 
+  it("최소 · 최대는 숫자와 날짜 컬럼에 뜨고, 빈 글자는 빼고 센다", () => {
+    for (const fn of ["min", "max"]) {
+      expect(aggregationKeysFor("date")).toContain(fn);
+      expect(aggregationKeysFor("datetime")).toContain(fn);
+      expect(aggregationKeysFor("enum")).not.toContain(fn);
+      expect(aggregationKeysFor("text")).not.toContain(fn);
+    }
+    const days = ["2026-11-30", "", "2026-01-02", null];
+    expect(aggregateValues(days, "min")).toBe("2026-01-02");
+    expect(aggregateValues(days, "max")).toBe("2026-11-30");
+    expect(aggregateValues(["", null], "min")).toBeNull();
+  });
+
   it("count_true 는 boolean 컬럼에만 뜬다 — 텍스트에 걸면 서버가 캐스팅에 실패한다", () => {
     expect(aggregateValues([true, false, "true", 1, null], "count_true")).toBe(3);
     expect(aggregationKeysFor("boolean")).toContain("count_true");

@@ -2399,10 +2399,10 @@ interface FooterTotalContext<T = unknown>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `table` | `{ getRowModel(): { rows: Array<{ getValue(columnId: string): unknown }> } }` | 해당 없음 (필수) | TanStack 표 — 묶지 않았을 때 지금 쪽의 행을 읽는다. |
+| `table` | `{ getRowModel(): { rows: Array<{ getValue(columnId: string): unknown }> }; getColumn?(columnId: string): { columnDef: ColumnMetaSource } \| undefined; }` | 해당 없음 (필수) | TanStack 표 — 묶지 않았을 때 지금 쪽의 행을 읽고, 합계를 낼 열의 표기를 찾는다. |
 | `page?` | `FooterPage<T>` | 미기재 | 렌더러가 실은 이 쪽의 모양. 없으면 묶지 않은 것으로 본다. |
 
-관련: [`FooterPage`](api-engine.md#footerpage)
+관련: [`ColumnMetaSource`](api-engine.md#columnmetasource) · [`FooterPage`](api-engine.md#footerpage)
 
 ### `FooterTotalFn`
 
@@ -6538,6 +6538,7 @@ function flattenGroups<T extends RowData>(nodes: Array<GroupTreeNode<T>>, option
 함수 · `packages/core/src/grouping/footerTotal.ts`
 
 바닥 줄 칸 — 열의 `footer` 에 그대로 넣는다. `pageTotal` 을 글자로 낸다(셀 수 없으면 빈 칸).
+합계 · 최소 · 최대 · 평균은 그 열의 표기(통화 · 단위 · 소수 자릿수)를 따른다. 자릿수가 없으면 소수는 2자리까지.
 
 ```ts
 { type: "number", key: "amount", header: "금액", agg: "sum", props: { footer: footerTotal("amount") } }
@@ -6551,7 +6552,7 @@ function footerTotal<T = unknown>(columnId: string, fn?: FooterTotalFn, format?:
 |---|---|---|---|
 | `columnId` | `string` | 해당 없음 (필수) | 열 id. |
 | `fn?` | `FooterTotalFn` | `"sum"` | 집계 함수. 기본 `"sum"`. |
-| `format?` | `(value: number) => string` | 미기재 | 값 → 글자. 기본은 표의 로캘(`<KokoProvider defaults={{ locale }}>`)로 쓴 숫자. |
+| `format?` | `(value: number) => string` | 미기재 | 값 → 글자. 기본은 열의 표기와 표의 로캘(`<KokoProvider defaults={{ locale }}>`)로 쓴 숫자. |
 
 반환: `(ctx: FooterTotalContext<T>) => string`
 

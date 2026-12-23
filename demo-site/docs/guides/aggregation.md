@@ -18,11 +18,12 @@
 함수가 하나면 이름을, 여러 개면 배열을 적습니다. 값은 주문을 [그룹으로 묶었을 때](grouping.md) 그룹 줄에 나옵니다. 함수가 여러 개면 처음에는 첫 번째 값이 보이고, 그 값을 누르면 다른 함수로 바꿀 수 있습니다.
 
 ```tsx no-check
-{ type: "number", key: "amount", header: "금액", agg: ["sum", "avg"] },
+{ type: "number", key: "amount", header: "금액", agg: ["sum", "avg"], cell: { format: { currency: "KRW" } } },
 { type: "text", key: "status", header: "상태", agg: "count_distinct" },
+{ type: "date", key: "ordered_at", header: "주문일", agg: "max" },   // 그룹의 마지막 주문일
 ```
 
-사용자는 열 헤더 메뉴나 그룹 설정(톱니 버튼)에서 함수를 더하거나 뺄 수 있습니다. 집계 메뉴에 나오지 않게 하려면 열에 `agg: false`를 적습니다. 사용자가 고른 함수를 다음 방문 때도 유지하려면 `remember: { include: ["aggregation"] }`을 지정합니다([프리셋 · URL · 기억](presets-url.md)).
+사용자는 열 헤더 메뉴나 그룹 설정(톱니 버튼)에서 함수를 더하거나 뺄 수 있습니다. 날짜 열과 선택지가 없는 글자 열은 `agg`를 적어야 이 메뉴에 나옵니다. 집계 메뉴에 나오지 않게 하려면 열에 `agg: false`를 적습니다. 사용자가 고른 함수를 다음 방문 때도 유지하려면 `remember: { include: ["aggregation"] }`을 지정합니다([프리셋 · URL · 기억](presets-url.md)).
 
 <a id="내장-함수"></a>
 
@@ -31,7 +32,7 @@
 | 이름 | 뜻 | 쓸 수 있는 열 | 서버 모드 |
 |---|---|---|---|
 | `sum` · `avg` | 합계 · 평균 | 숫자 | 가능 |
-| `min` · `max` | 최솟값 · 최댓값 | 숫자 | 가능 |
+| `min` · `max` | 최솟값 · 최댓값. 날짜는 가장 이른 날과 가장 늦은 날입니다. | 숫자와 날짜 | 가능 |
 | `count` | 값이 있는 행의 수 | 모든 열 | 가능 |
 | `count_distinct` | 중복을 뺀 값의 수 | 모든 열 | 가능 |
 | `count_true` | 참인 행의 수 | 참거짓 | 가능 |
@@ -39,6 +40,8 @@
 | `mode` | 가장 많이 나온 값 | 숫자와 참거짓을 뺀 열 | 불가 |
 | `ratio` | 전체 행 중 값이 있는 행의 비율 | 모든 열 | 불가 |
 
+- 결과는 그 열의 셀과 같은 모양으로 나옵니다. 셀이 `₩12,000`이면 합계도 `₩46,000`이고, 날짜 열의 최댓값은 `2026-11-30`입니다. 개수와 비율에는 단위를 붙이지 않습니다.
+- 셀을 `cell.render`로 직접 그리는 열은 `cell.format`도 함께 적으세요. 그룹 줄과 합계 줄은 `format`을 보고 단위를 붙입니다.
 - 빈 값은 빼고 계산합니다. 그래서 `count`는 그룹 이름 옆의 `(12)`보다 작을 수 있습니다. 괄호 안의 숫자는 빈 값도 포함한 행의 수입니다.
 - 평균은 단계가 여럿이어도 항상 원래 행에서 계산합니다. 아래 단계의 평균을 다시 평균 내지 않습니다.
 
@@ -60,7 +63,7 @@
 { type: "number", key: "amount", header: "금액", total: "sum" },
 ```
 
-`sum`, `count`, `min`, `max`, `avg` 중 하나를 쓸 수 있습니다.
+`sum`, `count`, `min`, `max`, `avg` 중 하나를 쓸 수 있습니다. `count`는 모든 열에, 나머지는 숫자 열에 씁니다. 값에는 그 열의 통화나 단위가 붙습니다.
 
 <!-- example: aggregation/footer -->
 
@@ -93,6 +96,7 @@ import { defineAggregation } from "kokotable";
 const p90 = defineAggregation({
   id: "p90", label: "90분위", shortLabel: "P90",
   applies: (type) => type === "number",
+  inheritFormat: true,
   compute(values) {
     const sorted = values.filter((v): v is number => typeof v === "number").sort((a, b) => a - b);
     return sorted[Math.floor(sorted.length * 0.9)] ?? null;
@@ -104,7 +108,8 @@ const p90 = defineAggregation({
 |---|---|
 | `applies(type)` | 어떤 종류의 열에서 고를 수 있는지 정합니다. |
 | `compute(values, ctx)` | 그룹의 값을 받아 결과를 돌려줍니다. 빈 값도 들어오므로 직접 걸러야 합니다. |
-| `format(value)` | 화면에 표시할 글자를 만듭니다. 생략하면 숫자 형식을 씁니다. |
+| `inheritFormat` | `true`면 결과에 열의 통화, 단위, 날짜 형식을 씁니다. 금액에서 금액이 나오는 계산에 켭니다. |
+| `format(value)` | 화면에 표시할 글자를 직접 만듭니다. 둘 다 생략하면 숫자 형식을 씁니다. |
 | `server` | 서버에도 같은 함수가 있으면 `true`로 둡니다. |
 
 <a id="표에-함수-등록하기"></a>

@@ -1068,7 +1068,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`filterInputKindOfVariant`](api-renderers-core.md#filterinputkindofvariant) | 함수 | variant 의 기본 입력 종류 — kind 가 없는 컬럼과 editor 없는 kind 의 마지막 폴백. |  |
 | [`filterStatusLabel`](api-renderers-core.md#filterstatuslabel) | 함수 | 미적용 상태의 문구 — "변경" · "추가" · "제거". |  |
 | [`forgetDisplayColumns`](api-renderers-core.md#forgetdisplaycolumns) | 함수 | 저장용 순서 — 표시 전용 열은 구조라 기억하지 않는다 |  |
-| [`formatAggValue`](api-renderers-core.md#formataggvalue) | 함수 | 칩에 찍을 값 문자열. |  |
+| [`formatAggValue`](api-renderers-core.md#formataggvalue) | 함수 | 집계 값의 글자 — 그룹 줄의 칩 · 한 줄 그룹 · 합계 줄이 모두 이것을 쓴다. |  |
 | [`formatConditionValue`](api-renderers-core.md#formatconditionvalue) | 함수 | 필터 값 하나를 사람이 읽는 문자열로. |  |
 | [`formatDateDigits`](api-renderers-core.md#formatdatedigits) | 함수 | 숫자만 남겨 `YYYY-MM-DD` 모양으로 — 입력 중간 상태도 `2026-0` 처럼 보여 준다 |  |
 | [`groupRowState`](api-renderers-core.md#grouprowstate) | 함수 | `useGroupRow` 와 같은 계산을 훅 없이 — 그룹 행을 반복문 안에서 그리는 렌더러용(`ctx.labels` 를 준다). |  |

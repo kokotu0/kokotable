@@ -3,7 +3,8 @@ import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { AggFnKey, AggregationDef, AggregationId } from "../../../../core/src/grouping/aggregate";
 import type { Registry } from "../../../../core/src/registry";
 import { aggregations as defaultAggregations, aggregationLabel } from "../../../../core/src/grouping/aggregate";
-import { formatLocaleNumber } from "../../../../core/src/defaults";
+import { formatAggValue } from "../../../../core/src/grouping/aggregateText";
+import type { ColumnMetaSource } from "../../../../core/src/columns/read";
 import { useAppDefaults } from "../../../../core/src/options/appDefaults";
 import { layerRegistry } from "../cells";
 import { useKokoHeadlessConfig, useTableLabels } from "../provider";
@@ -55,29 +56,7 @@ export function aggIconKey(fn: AggregationId): AggIconKey {
   return Object.prototype.hasOwnProperty.call(AGG_CHIP_COLORS, fn) ? (fn as AggFnKey) : "sum";
 }
 
-/**
- * 칩에 찍을 값 문자열.
- * 정의에 `format` 이 있으면 그것(내장 `ratio` 는 퍼센트). 없으면 정수는 천 단위 구분, 소수는 최대 2자리, 그 외는 문자열 그대로.
- *
- * @param value - 화면에 표시할 집계 결과 값.
- * @param locale - 숫자 로캘. 안 주면 앱 기본.
- */
-export function formatAggValue(
-  value: unknown, fn?: AggregationId, registry: Registry<AggregationDef> = defaultAggregations, locale?: string,
-): string {
-  if (value === null || value === undefined) return "";
-  const format = fn ? registry.get(fn)?.format : undefined;
-  if (format) return format(value, locale);
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) return String(value);
-    if (fn === "ratio") return `${formatLocaleNumber(value * 100, { maximumFractionDigits: 1 }, locale)}%`;
-    return Number.isInteger(value)
-      ? formatLocaleNumber(value, undefined, locale)
-      : formatLocaleNumber(value, { maximumFractionDigits: 2 }, locale);
-  }
-  if (typeof value === "string") return value;
-  return String(value);
-}
+export { formatAggValue };
 
 /** `useAggregateChip` 의 입력 — 집계 함수·값과, 함수를 바꾸는 콜백·메뉴 후보. */
 export interface UseAggregateChipOptions {
@@ -93,6 +72,8 @@ export interface UseAggregateChipOptions {
   registry?: Registry<AggregationDef>;
   /** 접근성 라벨 접두 — "금액 합계: 1,234" 처럼 컬럼 이름을 앞에 붙인다 */
   columnLabel?: string;
+  /** 집계한 열의 정의(`column.columnDef`) — 합계 · 최대처럼 열과 단위가 같은 값을 열의 표기(통화 · 단위 · 날짜)로 찍는다 */
+  column?: ColumnMetaSource;
 }
 
 /** 집계 칩 메뉴의 항목 하나. */
@@ -152,7 +133,7 @@ export interface UseAggregateChipReturn {
  * @param options - 집계 함수·값·바꾸기 콜백.
  */
 export function useAggregateChip({
-  aggFn, value, onChangeAggFn, options, columnLabel, registry: givenRegistry,
+  aggFn, value, onChangeAggFn, options, columnLabel, registry: givenRegistry, column,
 }: UseAggregateChipOptions): UseAggregateChipReturn {
   const labels = useTableLabels();
   const provided = useAggregations();
@@ -166,7 +147,7 @@ export function useAggregateChip({
   const labelOf = (fn: AggregationId) => aggLabels[fn] ?? aggregationLabel(fn, registry);
   const fnLabel = labelOf(aggFn);
   const valueText = typeof value === "string" || typeof value === "number" || value === null || value === undefined
-    ? formatAggValue(value, aggFn, registry, locale)
+    ? formatAggValue(value, aggFn, registry, locale, column)
     : null;
   const ariaLabel = `${columnLabel ? `${columnLabel} ` : ""}${fnLabel}${
     valueText !== null && valueText !== "" ? `: ${valueText}` : ""

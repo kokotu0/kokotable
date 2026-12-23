@@ -1,6 +1,7 @@
 import type { GroupTreeNode } from "./grouping";
+import type { ColumnMetaSource } from "../columns/read";
 import { aggregateRows } from "./aggregate";
-import { formatLocaleNumber } from "../defaults";
+import { formatAggValue } from "./aggregateText";
 import { tableLocaleOf } from "../tableLocale";
 
 /**
@@ -14,8 +15,11 @@ export interface FooterPage<T = unknown> {
 
 /** `footerTotal` · `pageTotal` 이 읽는 footer 문맥 — TanStack footer 문맥에 렌더러가 `page` 를 더한 것. */
 export interface FooterTotalContext<T = unknown> {
-  /** TanStack 표 — 묶지 않았을 때 지금 쪽의 행을 읽는다. */
-  table: { getRowModel(): { rows: Array<{ getValue(columnId: string): unknown }> } };
+  /** TanStack 표 — 묶지 않았을 때 지금 쪽의 행을 읽고, 합계를 낼 열의 표기를 찾는다. */
+  table: {
+    getRowModel(): { rows: Array<{ getValue(columnId: string): unknown }> };
+    getColumn?(columnId: string): { columnDef: ColumnMetaSource } | undefined;
+  };
   /** 렌더러가 실은 이 쪽의 모양. 없으면 묶지 않은 것으로 본다. */
   page?: FooterPage<T>;
 }
@@ -88,6 +92,7 @@ export function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn: F
 
 /**
  * 바닥 줄 칸 — 열의 `footer` 에 그대로 넣는다. `pageTotal` 을 글자로 낸다(셀 수 없으면 빈 칸).
+ * 합계 · 최소 · 최대 · 평균은 그 열의 표기(통화 · 단위 · 소수 자릿수)를 따른다. 자릿수가 없으면 소수는 2자리까지.
  *
  * ```ts
  * { type: "number", key: "amount", header: "금액", agg: "sum", props: { footer: footerTotal("amount") } }
@@ -95,7 +100,7 @@ export function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn: F
  *
  * @param columnId - 열 id.
  * @param fn - 집계 함수. 기본 `"sum"`.
- * @param format - 값 → 글자. 기본은 표의 로캘(`<KokoProvider defaults={{ locale }}>`)로 쓴 숫자.
+ * @param format - 값 → 글자. 기본은 열의 표기와 표의 로캘(`<KokoProvider defaults={{ locale }}>`)로 쓴 숫자.
  */
 export function footerTotal<T = unknown>(
   columnId: string,
@@ -105,6 +110,7 @@ export function footerTotal<T = unknown>(
   return (ctx) => {
     const value = pageTotal(ctx, columnId, fn);
     if (value === null) return "";
-    return format ? format(value) : formatLocaleNumber(value, undefined, tableLocaleOf(ctx.table));
+    return format ? format(value)
+      : formatAggValue(value, fn, undefined, tableLocaleOf(ctx.table), ctx.table.getColumn?.(columnId)?.columnDef);
   };
 }

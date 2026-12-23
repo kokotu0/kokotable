@@ -51,7 +51,7 @@ export function flattenVisibleRows(rows: PivotRowNode[], collapsed: ReadonlySet<
   return pivotDisplayRows(rows, collapsed).map(item => item.row);
 }
 
-/** 피벗 칸 기본 서식 — 정수는 천 단위 구분, 소수는 2자리, 빈 값은 빈 글
+/** 피벗 칸 기본 서식 — 천 단위 구분, 소수는 2자리, 빈 값은 빈 글
  * @param value - 칸 값.
  * @param _ctx - 어느 칸인지(`formatValue` 자리에 그대로 넘길 수 있게 둔다).
  * @param locale - 숫자 로캘. 안 주면 앱 기본.
@@ -59,7 +59,7 @@ export function flattenVisibleRows(rows: PivotRowNode[], collapsed: ReadonlySet<
 export function defaultPivotFormat(value: unknown, _ctx?: PivotFormatContext, locale?: string): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "number") {
-    return Number.isInteger(value) ? formatLocaleNumber(value, undefined, locale) : value.toFixed(2);
+    return formatLocaleNumber(value, Number.isInteger(value) ? undefined : { minimumFractionDigits: 2, maximumFractionDigits: 2 }, locale);
   }
   return String(value);
 }
