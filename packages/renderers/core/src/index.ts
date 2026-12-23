@@ -275,7 +275,7 @@ export {
 
 // ── screen ──
 export {
-  downloadCsvText, useExport, type UseExportOptions,
+  downloadCsvText, type ExportFormat, useExport, type UseExportOptions,
 } from "./screen/export";
 export {
   type FilterModalSearch, filterStatusLabel, type FilterStatusSearch, useFilterModal, useFilterModalTrigger,

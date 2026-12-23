@@ -145,7 +145,7 @@ return <KokoTable table={table} contentProps={{ maxHeight: 600 }} />;
 ### 함께 쓸 때
 
 - **그룹**: 묶은 동안에는 페이지로 나누고, 풀면 다시 이어 받습니다.
-- **행 선택**: 머리의 전체 선택은 지금까지 받은 행만 고릅니다. 내보내기의 **전체**는 받지 않은 행까지 내보냅니다.
+- **행 선택**: 머리의 전체 선택은 지금까지 받은 행만 고릅니다. 내보내기 버튼의 [`all`](export.md#내보내기-단추--exportbuttons)은 받지 않은 행까지 내보냅니다.
 - **행이 수천 개까지 늘어나는 표**: `KokoTable` 대신 아래의 [`VirtualKokoTable`](#가상화--virtualkokotable)을 쓰면 보이는 행만 그립니다. 표 옵션은 같습니다.
 
 <a id="6-가상화--kokotablemuivirtual"></a>

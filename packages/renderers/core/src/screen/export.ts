@@ -18,14 +18,21 @@ export interface UseExportOptions<T extends RowData> {
   fileName?: string;
   /** CSV 옵션 — 구분자 · BOM 등. 포맷터는 Provider 것이 기본이다. */
   csvOptions?: CsvOptions;
+  /** 조건에 맞는 전체 행을 받는 함수 — 표의 `fetchAll`. 있어야 `exportAll` 이 동작한다. */
+  fetchAll?: () => Promise<T[]>;
 }
+
+/** 내보낼 형식 — CSV 말고는 어댑터에 변환 함수가 있어야 한다. */
+export type ExportFormat = "csv" | "xlsx" | "pdf" | "print";
 
 /** `useExport` 가 돌려주는 것 — 코어 `TableExport` 에 내려받기 · 어댑터 호출 · 진행 상태를 더했다. */
 export interface UseExportReturn<T extends RowData> extends TableExport<T> {
-  /** 어댑터 작업(XLSX · PDF · 인쇄)이 진행 중인가 — 단추를 끌 때. */
+  /** 전체 행을 받거나 어댑터(XLSX · PDF · 인쇄)가 일하는 중인가 — 단추를 끌 때. */
   busy: boolean;
-  /** 마지막 어댑터 작업의 오류. 없으면 null. */
+  /** 마지막 내보내기의 오류. 없으면 null. */
   error: unknown;
+  /** 전체 행을 받을 수 있나(`fetchAll`). */
+  canExportAll: boolean;
   /** 고른 행 수(다른 쪽에서 고른 행 포함) — "선택 행만" 단추의 수 · 비활성 판단. */
   selectedCount: number;
   /** XLSX 어댑터가 있나. */
@@ -44,6 +51,8 @@ export interface UseExportReturn<T extends RowData> extends TableExport<T> {
   exportPdf: (data?: ExtractedTableData<T>) => Promise<void>;
   /** 인쇄 어댑터를 부른다 (없으면 무시). */
   print: (data?: ExtractedTableData<T>) => Promise<void>;
+  /** 조건에 맞는 전체 행을 받아 그 형식으로 내보낸다. 받지 못하면 `error` 에 남긴다. */
+  exportAll: (format: ExportFormat) => Promise<void>;
 }
 
 const EMPTY_ADAPTER: ExportAdapter<never> = {};
@@ -54,7 +63,7 @@ const EMPTY_ADAPTER: ExportAdapter<never> = {};
  * @param options - 표 · 어댑터 · 파일 이름 · CSV 옵션.
  */
 export function useExport<T extends RowData>(options: UseExportOptions<T>): UseExportReturn<T> {
-  const { table, adapter = EMPTY_ADAPTER as ExportAdapter<T>, fileName = "export", csvOptions } = options;
+  const { table, adapter = EMPTY_ADAPTER as ExportAdapter<T>, fileName = "export", csvOptions, fetchAll } = options;
   const formatters = useExportFormatters();
   const exp = useTableExport(table, adapter, { formatters });
   const [busy, setBusy] = useState(false);
@@ -96,10 +105,17 @@ export function useExport<T extends RowData>(options: UseExportOptions<T>): UseE
     [runAdapter, adapter, getData],
   );
 
+  const exportAll = useCallback((format: ExportFormat) => runAdapter(fetchAll && (async () => {
+    const data = getData({ rows: await fetchAll() });
+    if (format === "csv") downloadCsv(data);
+    else await { xlsx: adapter.toXlsx, pdf: adapter.toPdf, print: adapter.print }[format]?.(data);
+  })), [runAdapter, fetchAll, getData, downloadCsv, adapter]);
+
   return {
     ...exp,
     busy,
     error,
+    canExportAll: !!fetchAll,
     // 지금 쪽만 세면 다른 쪽에서 고른 행이 빠진다 — `getSelectedData` 와 같은 기억을 센다
     selectedCount: toSelectionSource(table).getSelectedRows().length,
     canXlsx: !!adapter.toXlsx,
@@ -110,6 +126,7 @@ export function useExport<T extends RowData>(options: UseExportOptions<T>): UseE
     exportXlsx,
     exportPdf,
     print,
+    exportAll,
   };
 }
 

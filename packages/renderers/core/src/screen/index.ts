@@ -36,7 +36,7 @@ export type {
 
 // ── 내보내기 ──
 export { useExport } from "./export";
-export type { UseExportOptions, UseExportReturn } from "./export";
+export type { ExportFormat, UseExportOptions, UseExportReturn } from "./export";
 
 // ── 프리셋 ──
 export { usePresetBar, useSavePresetForm, usePresetNameForm, presetMessages } from "./presets";

@@ -14,13 +14,20 @@ import { ExportButtons, KokoTable } from "kokotable/table";
 <KokoTable table={table} toolbarRight={<ExportButtons fileName="orders" />} />
 ```
 
-버튼을 누르면 형식을 고르는 메뉴가 열립니다. 처음에는 **CSV**만 있고, 변환 함수를 연결하면 **Excel**, **PDF**, **Print**가 더해집니다. 행을 골랐다면 고른 행만 내보내는 항목도 나옵니다.
+버튼을 누르면 형식을 고르는 메뉴가 열립니다. 처음에는 **CSV**만 있고, 변환 함수를 연결하면 **Excel**, **PDF**, **Print**가 더해집니다.
 
-> 이 버튼은 **지금 페이지의 행**이나 **고른 행**만 내보냅니다. 조건에 맞는 전체를 내보내려면 [버튼을 직접 만드세요](#내보낼-행-고르기).
+처음에는 **지금 페이지의 행**을 내보냅니다. 행을 골랐다면 고른 행만 내보내는 항목이 더 나옵니다. 조건에 맞는 전체도 내보내려면 `all`을 켜세요. 누를 때 전체 행을 한 번 더 조회하므로 [서버가 허용하는 크기](#서버-모드에서-전체-받기)를 먼저 확인하세요.
+
+```tsx
+<ExportButtons fileName="orders" all />
+```
+
+내보내지 못하면 버튼 옆에 오류의 `message`가 나옵니다.
 
 | 속성 | 뜻 |
 |---|---|
 | `fileName` | 파일 이름(확장자 제외). 기본값은 `"export"`입니다. |
+| `all` | 조건에 맞는 전체를 내보내는 항목을 더할지. 기본값은 `false`입니다. |
 | `label` | 버튼에 쓸 글. 없으면 아이콘만 나옵니다. |
 | `adapter` | [엑셀, PDF, 인쇄](#xlsx--pdf--exportadapter)를 연결합니다. |
 | `formatLabels` | 메뉴에 나오는 이름을 바꿉니다. 예: `{ csv: "CSV 내려받기" }` |
@@ -64,9 +71,9 @@ function download(name: string, text: string) {
 
 <a id="서버에서-조건에-맞는-전체-행-받기"></a>
 
-### 조건에 맞는 전체를 엑셀로 받기
+### 버튼을 직접 만들어 전체를 엑셀로 받기
 
-행을 모두 받은 뒤 파일로 바꾸는 버튼을 만듭니다.
+`ExportButtons`의 메뉴 대신 버튼 하나로 바로 받게 하려면, 행을 모두 받은 뒤 파일로 바꾸는 버튼을 만듭니다.
 
 ```tsx
 import { extractTableData, type KokoTableInstance } from "kokotable";
@@ -191,7 +198,7 @@ const pdfAdapter: ExportAdapter<Order> = {
 
 ## 클립보드
 
-행을 우클릭하고 **행 복사**를 누르면 보이는 셀이 탭으로 이어져 복사됩니다. 스프레드시트에 붙이면 셀마다 나뉘어 들어갑니다.
+행을 우클릭하고 **행 복사**를 누르면 보이는 셀이 탭으로 이어져 복사됩니다. 스프레드시트에 붙이면 셀마다 나뉘어 들어갑니다. 우클릭 메뉴가 없는 아이폰에서도 쓰려면 아래처럼 선택 막대에 버튼을 두세요.
 
 <!-- example: export/row-copy -->
 
