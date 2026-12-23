@@ -25,7 +25,7 @@ kokotable로 할 수 있는 일을 예제로 하나씩 보여 주는 글입니�
 
 ### 서버 모드를 내 컴퓨터에서 켜기
 
-공개 사이트의 예제는 모두 브라우저에서 계산합니다. 서버가 조회하는 모습과 요청, 응답, SQL을 보려면 데모 서버를 내 컴퓨터에서 켜세요. Node.js 24와 [uv](https://docs.astral.sh/uv/getting-started/installation/)가 필요합니다. 명령은 macOS와 Linux 기준이고, Windows에서는 WSL에서 실행합니다.
+공개 사이트의 예제는 모두 브라우저에서 계산합니다. 서버 모드로만 여는 편집 예제도 브라우저가 서버 대신 답합니다. 서버가 조회하는 모습과 요청, 응답, SQL을 보려면 데모 서버를 내 컴퓨터에서 켜세요. Node.js 24와 [uv](https://docs.astral.sh/uv/getting-started/installation/)가 필요합니다. 명령은 macOS와 Linux 기준이고, Windows에서는 WSL에서 실행합니다.
 
 1. 저장소를 받아 설치합니다.
 

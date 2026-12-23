@@ -1,4 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
+import type { TableColumnDefs, TableRequest, TableResponse } from "kokotable";
+import { runClientQuery } from "kokotable/engine";
 import type { DemoResource, DemoSchema } from "../_shared/contract";
 import { DEMO_APIS, useDemoSettings } from "../../siteMode";
 
@@ -185,6 +187,33 @@ function useShared<K extends string, V>(loader: ReturnType<typeof createSharedLo
 export function useAllRows(resource: DemoResource, enabled: boolean) {
   const api = DEMO_APIS[useDemoSettings().backend];
   return useShared(allRows, `${api}/${resource}/all`, enabled && !!api);
+}
+
+/**
+ * 서버 없이 올린 사이트의 서버 모드 예제 — 올려 둔 전체 행을 받아, 서버에 보낼 요청에 브라우저가 대신 답한다.
+ * 클라이언트 모드와 같은 엔진이라 조건의 뜻이 서버와 같다. 묶은 요청의 그룹(`groups`)은 답하지 않는다.
+ */
+export async function answerInBrowser(resource: DemoResource, api: string, request: TableRequest, columns: TableColumnDefs<object>, signal: AbortSignal): Promise<Measured<TableResponse<unknown>>> {
+  const key = `${api}/${resource}/all`;
+  allRows.ensure(key);
+  const rows = await new Promise<object[]>((resolve, reject) => {
+    const settle = () => {
+      const now = allRows.get(key);
+      if (signal.aborted) reject(signal.reason);
+      else if (now.state === "ok") resolve(now.value.body as object[]);
+      else if (now.state === "error") reject(now.error);
+      else return;
+      stop();
+    };
+    const unsubscribe = allRows.subscribe(settle);
+    const stop = () => { unsubscribe(); signal.removeEventListener("abort", settle); };
+    signal.addEventListener("abort", settle, { once: true });
+    settle();
+  });
+  const started = performance.now();
+  const result = runClientQuery(rows, columns, request);
+  const body: TableResponse<unknown> = { data: result.rows, meta: { total_count: result.total }, groups: null };
+  return { body, bytes: 0, bytesSource: "본문", decodedBytes: 0, ms: performance.now() - started };
 }
 
 /** 데이터 모델 패널 — `/schema` 를 쪽마다 한 번 받는다 */

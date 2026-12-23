@@ -5,7 +5,7 @@ import type { ExampleProps, ExampleMeta, ExampleControl, OrderRow } from "../_sh
 export const meta: ExampleMeta = {
   title: "결과 타입 세 가지 — 숫자, 문자열, 참/거짓",
   try: "'여러 개' 카드에서 '참'을 고르세요. 수량이 1이 아닌 주문만 남습니다.",
-  modes: ["server"],
+  modes: ["server", "client"],
   resource: "orders",
 };
 
