@@ -18,29 +18,29 @@ const loaders = new Map(Object.entries(files).flatMap(([path, load]): Array<[str
   const target = availableSlug(slug);
   return sourceSlug(target) === slug ? [[target, async () => availableMarkdown(slug, await load())]] : [];
 }));
-const texts = new Map<string, Promise<string>>();
-const loaded = new Map<string, string>();
+/** 받은 글에는 `status` · `value` 를 적는다 — React 의 `use` 가 이것을 보고 기다리지 않고 바로 읽는다 */
+type DocText = Promise<string> & { status?: string; value?: string };
+const texts = new Map<string, DocText>();
 const failed = new Set<string>();
 
 /** 그런 글이 있는가 — 글을 받지 않고 답한다 */
 export const hasDoc = (slug: string) => loaders.has(slug);
 
-/** 이미 받은 글 — 기다리지 않고 바로 그린다. 아직이면 `undefined` */
-export const loadedDoc = (slug: string) => loaded.get(slug);
+/** 이미 받은 글인가 — 기다리지 않고 바로 그릴 수 있다 */
+export const isLoaded = (slug: string) => texts.get(slug)?.status === "fulfilled";
 
 /** 글 하나. 없는 글이면 `undefined`. 같은 글은 한 번만 받는다 — 받지 못한 글은 `forgetFailedDocs` 뒤에 다시 받는다 */
 export function loadDoc(slug: string): Promise<string> | undefined {
   const load = loaders.get(slug);
   if (!load) return undefined;
-  let text = texts.get(slug);
-  if (!text) {
-    text = load().then((raw) => {
-      loaded.set(slug, raw);
-      return raw;
-    });
-    text.catch(() => failed.add(slug));
-    texts.set(slug, text);
-  }
+  const known = texts.get(slug);
+  if (known) return known;
+  const text: DocText = load();
+  text.then(
+    (value) => { Object.assign(text, { status: "fulfilled", value }); },
+    () => failed.add(slug),
+  );
+  texts.set(slug, text);
   return text;
 }
 
