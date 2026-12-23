@@ -3,7 +3,11 @@
  * 별도 설치한 Playwright 의 node_modules 를 NODE_PATH 에 주고 npm run site:theme.
  */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, rmdirSync } from "node:fs";
 import { createRequire } from "node:module";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { build, preview } from "vite";
 import { chooseDemo, chooseMode, demoChip, demoDialog } from "./site-runtimes.e2e.mjs";
 import { checkReading, codeFixtures } from "./site-reading.e2e.mjs";
@@ -1285,13 +1289,37 @@ export async function checkTheme(browser, base) {
   assert.deepEqual(failed, []);
 }
 
-if (import.meta.main) {
+/**
+ * 사이트 빌드는 2GB 남짓을 쓴다. 따로 띄워 끝나면 메모리를 돌려주고, 함께 도는 두 묶음(site-theme-vm.sh)은
+ * KOKO_SITE_LOCK 폴더로 차례를 지켜 빌드가 겹치지 않게 한다.
+ */
+async function buildApart() {
+  const lock = process.env.KOKO_SITE_LOCK;
+  for (;;) {
+    try {
+      if (lock) mkdirSync(lock);
+      break;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      await sleep(500);
+    }
+  }
+  try {
+    execFileSync(process.execPath, [fileURLToPath(import.meta.url), process.argv[2], "--build"], { stdio: "inherit" });
+  } finally {
+    if (lock) rmdirSync(lock);
+  }
+}
+
+if (import.meta.main && process.argv.includes("--build")) {
+  await build(config);
+} else if (import.meta.main) {
   // 주소가 없는 백엔드를 칩과 창이 어떻게 막는지 보려고, 런타임 시험이 아니면 Rust 주소를 비워 짓는다
   if (!process.argv.includes("--runtimes")) {
     process.env.VITE_DEMO_RUST_API = "";
     process.env.VITE_DEMO_JAVA_API ||= "http://127.0.0.1:8768";
   }
-  await build(config);
+  await buildApart();
   const site = await preview({ ...config, preview: { host: "127.0.0.1", port: 0, open: false } });
   try {
     const browser = await chromium.launch();

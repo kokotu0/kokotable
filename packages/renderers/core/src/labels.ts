@@ -277,14 +277,14 @@ export interface KokoUiLabels {
   totalCount: (formatted: string) => string;
   /** 쪽을 끈 표가 일부만 받았을 때 — 숫자는 로캘 포맷이 끝난 문자열: `partialRows("1,000", "1,234")` → "1,000 / 전체 1,234건" */
   partialRows: (shown: string, total: string) => string;
-  /** 무한 스크롤 — 서버가 전체 건수를 주지 않을 때의 받은 수: `loadedRows("90")` → "90건" */
-  loadedRows: (shown: string) => string;
+  /** 무한 스크롤 — 서버가 전체 건수를 주지 않을 때의 받은 수: `loadedRows("90")` → "90건". 이 줄부터 `allRowsLoaded` 까지는 1.1 에 더해, 빼면 기본 문구를 쓴다 */
+  loadedRows?: (shown: string) => string;
   /** 무한 스크롤 — 다음 행을 직접 받는 단추 */
-  loadMoreRows: string;
+  loadMoreRows?: string;
   /** 무한 스크롤 — 다음 행을 받지 못했을 때 */
-  loadMoreFailed: string;
+  loadMoreFailed?: string;
   /** 무한 스크롤 — 끝까지 받았을 때 */
-  allRowsLoaded: string;
+  allRowsLoaded?: string;
   /** 페이지 크기 드롭다운 접근명 */
   rowsPerPage: string;
   /** 페이지 크기 선택지 — `pageSizeOption(30)` → "30행" */
@@ -1370,6 +1370,16 @@ export function periodLabel(ui: KokoUiLabels, token: string): string {
   return typeof label === "string" ? label : token;
 }
 
+/** 1.1 에 더한 문구 — 앱이 1.0 에서 만든 묶음에는 없을 수 있어 `KokoUiLabels` 에서는 빼도 된다 */
+const ADDED_UI_KEYS = ["loadedRows", "loadMoreRows", "loadMoreFailed", "allRowsLoaded"] as const;
+type ResolvedUiLabels = KokoUiLabels & Required<Pick<KokoUiLabels, (typeof ADDED_UI_KEYS)[number]>>;
+
+/** 기본 문구와 합쳐 빈 곳이 없는 라벨 묶음 — `useTableLabels()` 가 돌려준다 */
+export interface ResolvedTableLabels extends KokoTableLabels {
+  /** 표 UI 전체의 문구. */
+  ui: ResolvedUiLabels;
+}
+
 /** 해석된 라벨 — Provider 가 기본값과 병합해 내려준다 */
 export interface KokoTableLabels {
   /** 연산자 ID별 표시 문구. */
@@ -1402,14 +1412,18 @@ export const DEFAULT_LABELS: KokoTableLabels = {
   ui: DEFAULT_UI_LABELS,
 };
 
-/** 라벨 묶음 위에 부분 덮어쓰기를 병합한다 — `operators`·`aggregations`·`aggregationsShort`·`ui` 마다 준 키만 바뀐다. */
-export function mergeLabels(base: KokoTableLabels, input?: KokoTableLabelsInput): KokoTableLabels {
-  if (!input) return base;
+const isResolved = (labels: KokoTableLabels): labels is ResolvedTableLabels => ADDED_UI_KEYS.every((key) => labels.ui[key] !== undefined);
+
+/** 라벨 묶음 위에 부분 덮어쓰기를 병합한다 — `operators`·`aggregations`·`aggregationsShort`·`ui` 마다 준 키만 바뀐다. 묶음에 빠진 새 문구는 기본 문구로 채운다. */
+export function mergeLabels(base: KokoTableLabels, input?: KokoTableLabelsInput): ResolvedTableLabels {
+  if (!input && isResolved(base)) return base;
+  const ui: KokoUiLabels = { ...base.ui, ...input?.ui };
+  const added = Object.fromEntries(ADDED_UI_KEYS.map((key) => [key, ui[key] ?? DEFAULT_UI_LABELS[key]]));
   return {
-    operators: { ...base.operators, ...input.operators },
-    aggregations: { ...base.aggregations, ...input.aggregations } as Record<AggFnKey, string>,
-    aggregationsShort: { ...base.aggregationsShort, ...input.aggregationsShort } as Record<AggFnKey, string>,
-    ui: { ...base.ui, ...input.ui },
+    operators: { ...base.operators, ...input?.operators },
+    aggregations: { ...base.aggregations, ...input?.aggregations } as Record<AggFnKey, string>,
+    aggregationsShort: { ...base.aggregationsShort, ...input?.aggregationsShort } as Record<AggFnKey, string>,
+    ui: { ...ui, ...added } as ResolvedUiLabels,
   };
 }
 

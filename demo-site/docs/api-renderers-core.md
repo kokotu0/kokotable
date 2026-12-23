@@ -771,7 +771,7 @@ interface KokoHeadlessConfig
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `labels` | `KokoTableLabels` | 해당 없음 (필수) | 표시 문구 묶음(한국어 기본, `EN_LABELS` 로 영어). |
+| `labels` | `ResolvedTableLabels` | 해당 없음 (필수) | 표시 문구 묶음(한국어 기본, `EN_LABELS` 로 영어). |
 | `defaults` | `KokoTableDefaults` | 해당 없음 (필수) | 표 전체 기본값 — 쪽 크기 후보 · 검색 debounce · 열 끌기 같은 것. |
 | `registries` | `KokoTableRegistries` | 해당 없음 (필수) | 셀 렌더러 · 집계 · 내보내기 포맷터 레지스트리. |
 | `onOpenFilter?` | `OpenFilterHandler` | 미기재 | 열 메뉴의 "필터 열기" 동작 — 있을 때만 그 항목이 보인다. |
@@ -3755,10 +3755,10 @@ function mergeHeadlessConfig(base: KokoHeadlessConfig, input: Omit<KokoHeadlessP
 
 함수 · `packages/renderers/core/src/labels.ts`
 
-라벨 묶음 위에 부분 덮어쓰기를 병합한다 — `operators`·`aggregations`·`aggregationsShort`·`ui` 마다 준 키만 바뀐다.
+라벨 묶음 위에 부분 덮어쓰기를 병합한다 — `operators`·`aggregations`·`aggregationsShort`·`ui` 마다 준 키만 바뀐다. 묶음에 빠진 새 문구는 기본 문구로 채운다.
 
 ```ts
-function mergeLabels(base: KokoTableLabels, input?: KokoTableLabelsInput): KokoTableLabels
+function mergeLabels(base: KokoTableLabels, input?: KokoTableLabelsInput): ResolvedTableLabels
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
@@ -3766,7 +3766,7 @@ function mergeLabels(base: KokoTableLabels, input?: KokoTableLabelsInput): KokoT
 | `base` | `KokoTableLabels` | 해당 없음 (필수) | 설명 미기재 |
 | `input?` | `KokoTableLabelsInput` | 미기재 | 속성은 [`KokoTableLabelsInput`](api-table-props.md#kokotablelabelsinput) |
 
-반환: `KokoTableLabels`
+반환: `ResolvedTableLabels`
 
 관련: [`KokoTableLabelsInput`](api-table-props.md#kokotablelabelsinput)
 
@@ -6218,10 +6218,10 @@ function useTableDefaults(): KokoTableDefaults
 지금 문구 묶음 — 연산자 · UI · 집계 이름. Provider 가 없으면 한국어 기본.
 
 ```ts
-function useTableLabels(): KokoTableLabels
+function useTableLabels(): ResolvedTableLabels
 ```
 
-반환: `KokoTableLabels`
+반환: `ResolvedTableLabels`
 
 ### `useTableMemory`
 

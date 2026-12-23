@@ -3,9 +3,12 @@ import { mkdir, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { demoKits, hasRegistry } from "../../scripts/renderers.mjs";
+import pkg from "../../package.json" with { type: "json" };
 import { copyBoth, runCopied } from "./site-copy.e2e.mjs";
 import { chooseDemo, chooseMode, demoChip, demoDialog, inspectCode } from "./site-runtimes.e2e.mjs";
 
+// 문서의 설치 명령은 지금 판을 적는다 — 판을 올리고 글을 빠뜨리면 여기서 걸린다
+const packageSpec = `kokotable@${pkg.version}`;
 // 기다리는 한도(ms) — 뜻은 site-theme.e2e.mjs 와 같다
 const expect = createRequire(import.meta.url)("playwright/test").expect.configure({ timeout: Number(process.env.KOKO_SITE_WAIT) || 5000 });
 const role = (root, type, name) => root.getByRole(type, { name, exact: true });
@@ -138,7 +141,7 @@ async function refused(page, block) {
 async function codeAndSearch(page, base, contrast) {
   await page.goto(base);
   const terminal = page.locator(".hero-install .code-block").first();
-  const command = "npm i kokotable@1.1.0 @tanstack/react-table@8";
+  const command = `npm i ${packageSpec} @tanstack/react-table@8`;
   assert.equal(await copyBlock(page, terminal), command);
   await shot(page, "home", terminal);
   await refused(page, terminal);
@@ -535,13 +538,14 @@ export async function rendererGuides(page, base) {
     const headings = page.locator(".doc-body h2[id]");
     await expect(headings).toHaveCount(topics.length);
     assert.deepEqual(await headings.evaluateAll((items) => items.map((h) => h.textContent.replace(/^#/, "").trim())), topics);
-    const install = page.locator('.doc-body .code-block[data-language="bash"]').filter({ hasText: "npm i kokotable@1.1.0" }).first();
-    assert.match(await copyBlock(page, install), /npm i kokotable@1\.1\.0 @tanstack\/react-table@8/);
+    const install = page.locator('.doc-body .code-block[data-language="bash"]').filter({ hasText: "npm i kokotable@" }).first();
+    const copied = await copyBlock(page, install);
+    assert(copied.includes(`npm i ${packageSpec} @tanstack/react-table@8`), copied);
     if (kit === "shadcn") {
       const cli = page.locator('.doc-body .code-block[data-language="bash"]').filter({ hasText: "npx shadcn@4.24.1 add" }).first();
       const commands = await copyBlock(page, cli);
       assert(commands.includes("https://kokotu0.github.io/kokotable/r/koko-renderer.json"));
-      assert(commands.includes("npm i kokotable@1.1.0 @tanstack/react-table@8"));
+      assert(commands.includes(`npm i ${packageSpec} @tanstack/react-table@8`));
     }
     guides[kit] = {};
     for (const component of ["Orders", "HighlightedOrders", "CustomOrders"]) {

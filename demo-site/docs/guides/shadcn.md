@@ -20,7 +20,7 @@ shadcn/ui를 쓰는 앱에 맞는 화면 키트입니다. 설치 방법은 두 �
 React 19.2 이상과 Tailwind CSS 4를 쓰는 앱에서 다음 명령을 실행합니다.
 
 ```bash
-npm i kokotable@1.1.0 @tanstack/react-table@8 tailwindcss@4 class-variance-authority
+npm i kokotable@1.1.1 @tanstack/react-table@8 tailwindcss@4 class-variance-authority
 ```
 
 그다음 앱의 기본 CSS에서 표의 스타일을 불러옵니다.
@@ -42,14 +42,14 @@ shadcn/ui를 쓰는 앱 폴더에서 다음 명령을 실행합니다. 표에 �
 
 ```bash
 npx shadcn@4.24.1 add https://kokotu0.github.io/kokotable/r/koko-renderer.json
-npm i kokotable@1.1.0 @tanstack/react-table@8
+npm i kokotable@1.1.1 @tanstack/react-table@8
 ```
 
 보이는 행만 그리는 가상 스크롤은 따로 설치합니다.
 
 ```bash
 npx shadcn@4.24.1 add https://kokotu0.github.io/kokotable/r/koko-table-virtual.json
-npm i kokotable@1.1.0 @tanstack/react-virtual@3
+npm i kokotable@1.1.1 @tanstack/react-virtual@3
 ```
 
 <a id="새-앱-만들기"></a>

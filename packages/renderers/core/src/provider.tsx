@@ -11,7 +11,7 @@ import {
   type KokoProviderDefaults, type KokoTableDefaults, type KokoTableRegistries, type OpenFilterHandler,
 } from "./config";
 import { KokoAppContext, type KokoAppContextValue, type KokoTableAppDefaults } from "../../../core/src/options/appDefaults";
-import { DEFAULT_LABELS, mergeLabels, type KokoTableLabels, type KokoTableLabelsInput } from "./labels";
+import { DEFAULT_LABELS, mergeLabels, type KokoTableLabelsInput, type ResolvedTableLabels } from "./labels";
 import { headlessColumnMenuRegistry, type ColumnMenuItemDef, type ColumnMenuPatch } from "./menus/columnMenu";
 import { headlessRowMenuRegistry, type RowMenuItemDef, type RowMenuPatch } from "./menus/rowMenu";
 import type { HeaderDef } from "./columns/headerTypes";
@@ -38,7 +38,7 @@ export interface KokoHeadlessMenusInput {
  */
 export interface KokoHeadlessConfig {
   /** 표시 문구 묶음(한국어 기본, `EN_LABELS` 로 영어). */
-  labels: KokoTableLabels;
+  labels: ResolvedTableLabels;
   /** 표 전체 기본값 — 쪽 크기 후보 · 검색 debounce · 열 끌기 같은 것. */
   defaults: KokoTableDefaults;
   /** 셀 렌더러 · 집계 · 내보내기 포맷터 레지스트리. */
@@ -53,7 +53,7 @@ export interface KokoHeadlessConfig {
 
 /** Provider 가 없을 때의 설정 — 한국어 문구 · 내장 기본값 · 빈 레지스트리. */
 export const DEFAULT_HEADLESS_CONFIG: KokoHeadlessConfig = {
-  labels: DEFAULT_LABELS,
+  labels: mergeLabels(DEFAULT_LABELS),
   defaults: DEFAULT_TABLE_DEFAULTS,
   registries: {
     cells: createRegistry<CellRendererDef>(),
@@ -206,7 +206,7 @@ export function useKokoHeadlessConfig(): KokoHeadlessConfig {
 }
 
 /** 지금 문구 묶음 — 연산자 · UI · 집계 이름. Provider 가 없으면 한국어 기본. */
-export function useTableLabels(): KokoTableLabels {
+export function useTableLabels(): ResolvedTableLabels {
   return useContext(KokoHeadlessContext).labels;
 }
 
