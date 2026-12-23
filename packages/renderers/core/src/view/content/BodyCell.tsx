@@ -16,9 +16,9 @@ import {
   type CellEditorProps,
   type DensitySpec,
   type EditingCellRef,
+  type PinOffsets,
   type UseTableEditingReturn,
 } from "kokotable/renderers/core";
-import type { PinOffsets } from "../../columns/pinning";
 import { useSlotClass } from "../kit";
 
 export const UNIT = 8;

@@ -42,8 +42,11 @@ export function columnPinOffset<T extends RowData>(column: Column<T, unknown>): 
 /** 붙여 둘 열과 그 자리 — 열 id → `PinOffset`. 없는 열은 고정했어도 붙이지 않는다. */
 export type PinOffsets = ReadonlyMap<string, PinOffset>;
 
-/** 고정하지 않은 열에 남겨 둘 자리(px) — 보이는 너비의 1/3. 넓은 화면에서는 200px 이면 넉넉하다 */
-const scrollRoom = (width: number): number => Math.min(width / 3, 200);
+/**
+ * 고정하지 않은 열에 남겨 둘 자리(px) — 보이는 너비의 절반. 넓은 화면에서는 200px 이면 넉넉하다.
+ * 절반보다 좁으면 초점이나 링크가 가운데로 옮긴 칸까지 고정 열이 덮는다.
+ */
+const scrollRoom = (width: number): number => Math.min(width / 2, 200);
 
 /**
  * 고정한 열이 표를 거의 다 덮을 때 붙여 둘 열 — 왼쪽에 고정한 데이터 열 가운데 첫 열 하나만 남기고, 그것도 넓으면 모두 푼다.

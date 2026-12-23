@@ -32,8 +32,8 @@ export const codeFixtures = {
   },
 };
 
-const publicPages = 93;
-// 목록에는 글 93편과 맨 위 '개요'(첫 화면)가 있다
+const publicPages = 94;
+// 목록에는 글 94편과 맨 위 '개요'(첫 화면)가 있다
 const navEntries = publicPages + 1;
 
 async function shot(page, name, focus) {
