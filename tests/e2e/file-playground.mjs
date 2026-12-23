@@ -36,7 +36,7 @@ try {
     const violations = [];
     page.on("pageerror", err => violations.push(err.message));
     page.on("console", msg => { if (msg.text().includes(marker)) violations.push("console"); });
-    const font = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css";
+    const font = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css";
     await page.route(font, route => route.abort());
     page.on("request", req => {
       if (req.url() === font && req.method() === "GET") return;

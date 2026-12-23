@@ -1,7 +1,10 @@
 import { expect, it } from "vitest";
-import { DOC_MENU, DOC_NAV, navOf, DOCS, EXAMPLE_PAGES, docOf, repoFileOf, sectionsOf } from "../../demo-site/src/docsData";
+import { DOC_MENU, DOC_NAV, navOf, EXAMPLE_PAGES, loadDocs, repoFileOf, sectionsOf } from "../../demo-site/src/docsData";
 import { readRouteHash } from "../../demo-site/src/links";
 import { docSlugOf } from "../../demo-site/src/docPaths";
+
+const DOCS = await loadDocs();
+const docOf = (slug: string): string | undefined => DOCS[slug];
 
 it("목차는 읽는 순서의 열 묶음이고 항목 하나가 글 한 편이다", () => {
   const groups: [string, ...string[]][] = [

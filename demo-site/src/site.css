@@ -417,6 +417,9 @@ article h1:focus { outline: none; }
 .ex-sample th { background: #111827; }
 
 .page-loading { padding: 80px 20px; text-align: center; color: var(--text-muted); }
+.page-loading button { min-height: 40px; margin-left: 8px; }
+/* 다음 글을 받는 동안 앞 글을 흐리게 — 금방 끝나면(0.25초) 보이지 않는다 */
+[aria-busy="true"] .docs-main { opacity: .5; transition: opacity .2s .25s; }
 
 .footer { border-top: 1px solid var(--line); padding: 28px 0; font-size: 14px; color: var(--text-muted); }
 .footer .wrap > p { flex-basis: 100%; margin: 0; }

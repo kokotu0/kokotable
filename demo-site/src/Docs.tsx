@@ -1,11 +1,11 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiExample } from "@hq/library-docs";
 import { Marked } from "marked";
 import { apiSlug, availableSlug } from "./availableDocs";
 import { BASE, REPO, STORYBOOK, docHref } from "./links";
 import { ExampleBoundary } from "./ExampleBoundary";
-import { createSlugger, docOf, headingText, navOf, repoFileOf, unescapeHtml } from "./docsData";
+import { createSlugger, hasDoc, headingText, loadDoc, navOf, repoFileOf, unescapeHtml } from "./docsData";
 import { storyInTitle, storyMatch } from "./storyLinks";
 import { docImageSrc } from "./docImages";
 import { DOCS_DIR, docSlugOf } from "./docPaths";
@@ -57,7 +57,7 @@ export function rewriteHref(href: string, from = "README"): string | undefined {
   const repoPath = resolveRepoPath(fromDir, path);
   if (repoPath === undefined) return undefined;
   const slug = docSlugOf(repoPath);
-  if (slug && docOf(availableSlug(slug)) !== undefined) {
+  if (slug && hasDoc(availableSlug(slug))) {
     const target = availableSlug(slug);
     if (target !== slug && !slug.startsWith("api-")) return undefined;
     return docHref(target, anchor);
@@ -165,7 +165,9 @@ export function render(raw: string, from: string) {
 const DOC_LINK = 'a[href^="#/docs/"]:not([data-target])';
 
 export default function DocsPage({ slug, anchor }: { slug: string; anchor?: string }) {
-  const raw = docOf(slug);
+  // 글을 받는 동안은 바깥 Suspense 가 앞 글이나 안내를 보인다
+  const text = loadDoc(slug);
+  const raw = text && use(text);
   const { html } = useMemo(
     () => render(raw ?? `# 문서를 찾을 수 없습니다\n\n\`${slug}\` 문서가 없습니다. [개발 이유](README.md)로 돌아가세요.`, raw === undefined ? "README" : slug),
     [raw, slug],

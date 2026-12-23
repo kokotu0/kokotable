@@ -1,7 +1,7 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LibraryDocs, type DocPage, type DocSearchItem } from "@hq/library-docs";
-import { DOC_MENU, docOf, navOf, sectionsOf } from "./docsData";
+import { DOC_MENU, loadDoc, loadDocs, navOf, sectionsOf } from "./docsData";
 import { docHref } from "./links";
 import { Landing } from "./Landing";
 import { Nav } from "./Nav";
@@ -13,8 +13,31 @@ const DocsPage = lazy(() => import("./Docs"));
 const HOME = "overview";
 const pages: DocPage[] = [
   { id: HOME, group: "처음 읽는 글", title: "개요", searchText: "" },
-  ...DOC_MENU.map(({ slug, group, title }) => ({ id: slug, group, title, searchText: docOf(slug) ?? "" })),
+  // 찾을 글(searchText)은 문서 찾기를 처음 열 때 받아 `items` 로 넣는다
+  ...DOC_MENU.map(({ slug, group, title }) => ({ id: slug, group, title, searchText: "" })),
 ];
+
+async function searchItems(): Promise<DocSearchItem[]> {
+  const texts = await loadDocs();
+  return pages.flatMap(page => page.id === HOME || page.id.includes("#") ? [] : sectionsOf({ ...page, searchText: texts[page.id]! }));
+}
+
+/** 글이나 화면 코드를 받지 못했을 때 — 새 판이 올라가 옛 파일이 사라졌거나 연결이 끊겼다. 다른 글로 가면 다시 시도한다 */
+class DocBoundary extends Component<{ slug: string; children: ReactNode }, { slug: string; failed: boolean }> {
+  state = { slug: this.props.slug, failed: false };
+  static getDerivedStateFromError = () => ({ failed: true });
+  static getDerivedStateFromProps(props: { slug: string }, state: { slug: string }) {
+    return props.slug === state.slug ? null : { slug: props.slug, failed: false };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="page-loading" role="alert">
+        글을 불러오지 못했습니다. <button type="button" onClick={() => location.reload()}>다시 불러오기</button>
+      </div>
+    );
+  }
+}
 
 // 본문 절의 초점과 스크롤은 그대로 두고 목록 안에서만 현재 글을 드러낸다.
 function revealPage(list: HTMLElement | null) {
@@ -46,13 +69,16 @@ function navigate(id: string) {
   else window.scrollTo({ top: 0, behavior: "instant" });
 }
 
-export function SiteDocs({ slug = "", anchor, home }: { slug?: string; anchor?: string; home?: ReactNode }) {
+export function SiteDocs({ slug = "", anchor, home, pending }: { slug?: string; anchor?: string; home?: ReactNode; pending?: boolean }) {
   const activeId = navOf(slug, anchor)?.slug ?? (slug || HOME);
   // LibraryDocs 는 activeId 가 ""일 때만 home 을 그리므로, 첫 화면은 children 으로 직접 그린다
   const homePage = home ?? <Landing />;
+  // 화면 코드(DocsPage)를 기다렸다가 글을 받으면 왕복이 한 번 더 든다 — 둘을 같이 받기 시작한다
+  if (activeId !== HOME) void loadDoc(slug);
   const root = useRef<HTMLDivElement>(null);
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   const [items, setItems] = useState<DocSearchItem[]>();
+  const finding = useRef(false);
   // 공통 머리줄에 제품 도구를 넣는 prop이 없어 같은 줄 끝에 포털로 붙인다.
   useLayoutEffect(() => setToolbar(root.current!.querySelector<HTMLElement>(".nav-inner")), []);
   useLayoutEffect(() => {
@@ -69,15 +95,16 @@ export function SiteDocs({ slug = "", anchor, home }: { slug?: string; anchor?: 
   }, [activeId]);
 
   return (
-    <div ref={root} onKeyDown={(event) => {
+    <div ref={root} aria-busy={pending || undefined} onKeyDown={(event) => {
       // 공통 단축키는 네이티브 dialog만 건너뛴다. 전체화면과 MUI 창 뒤의 검색은 열지 않는다.
       if ((event.key === "/" || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k"))
         && document.querySelector('[aria-modal="true"]')) event.stopPropagation();
     }} onFocusCapture={(event) => {
       if (event.target.closest(".docs-drawer-head")) revealPage(event.target.closest(".docs-drawer"));
-      // API 원문까지 절로 나누는 비용은 처음 찾기를 열 때만 든다.
-      if (!items && event.target.closest(".search-panel")) {
-        setItems(pages.flatMap(page => page.id === HOME || page.id.includes("#") ? [] : sectionsOf(page)));
+      // 모든 글을 받아 절로 나누는 비용은 처음 찾기를 열 때만 든다. 받는 동안은 글 제목으로 찾는다.
+      if (!items && !finding.current && event.target.closest(".search-panel")) {
+        finding.current = true;
+        searchItems().then(setItems).catch(() => { finding.current = false; });
       }
     }}>
       <LibraryDocs
@@ -85,9 +112,11 @@ export function SiteDocs({ slug = "", anchor, home }: { slug?: string; anchor?: 
         activeId={activeId} onNavigate={navigate} home={homePage}
       >
         {activeId === HOME ? homePage : (
-          <Suspense fallback={<div className="page-loading">문서를 불러오는 중…</div>}>
-            <DocsPage slug={slug} anchor={anchor} />
-          </Suspense>
+          <DocBoundary slug={slug}>
+            <Suspense fallback={<div className="page-loading">문서를 불러오는 중…</div>}>
+              <DocsPage slug={slug} anchor={anchor} />
+            </Suspense>
+          </DocBoundary>
         )}
       </LibraryDocs>
       {toolbar && createPortal(<Nav />, toolbar)}
