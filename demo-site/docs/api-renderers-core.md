@@ -1,6 +1,6 @@
 # API 참조 — `kokotable/renderers/core`
 
-`kokotable/renderers/core`에서 가져오는 이름 359개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotablerendererscore)을 보세요.
+`kokotable/renderers/core`에서 가져오는 이름 362개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotablerendererscore)을 보세요.
 
 기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).
 
@@ -1058,6 +1058,34 @@ const OPERATOR_LABELS: Partial<Record<FilterOperator, string>>
 ```ts
 type PeriodMode = "month" | "quarter" | "year";
 ```
+
+### `PinOffset`
+
+타입 · `packages/renderers/core/src/columns/pinning.ts`
+
+고정 열 칸의 sticky 자리 — 어느 쪽에 몇 px 떨어져 붙는지와 고정 묶음의 경계 칸인지.
+
+```ts
+interface PinOffset
+```
+
+| 속성 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `side` | `"left" \| "right"` | 해당 없음 (필수) | 붙는 쪽. |
+| `offset` | `number` | 해당 없음 (필수) | `left`(왼쪽 고정) 또는 `right`(오른쪽 고정) 값(px). |
+| `boundary` | `boolean` | 해당 없음 (필수) | 고정 묶음의 마지막(왼쪽) · 첫(오른쪽) 열인가 — 경계선을 긋는 칸이다. |
+
+### `PinOffsets`
+
+타입 · `packages/renderers/core/src/columns/pinning.ts`
+
+붙여 둘 열과 그 자리 — 열 id → `PinOffset`. 없는 열은 고정했어도 붙이지 않는다.
+
+```ts
+type PinOffsets = ReadonlyMap<string, PinOffset>;
+```
+
+관련: [`PinOffset`](api-renderers-core.md#pinoffset)
 
 ### `PivotAxisItem`
 
@@ -3044,6 +3072,8 @@ function columnPinOffset<T extends RowData>(column: Column<T, unknown>): PinOffs
 | `column` | `Column<T, unknown>` | 해당 없음 (필수) | 대상 열. |
 
 반환: `PinOffset \| undefined`
+
+관련: [`PinOffset`](api-renderers-core.md#pinoffset)
 
 ### `columnResizeHandlers`
 
@@ -5547,6 +5577,25 @@ function useMultiSelectFilter(field: FilterField): UseMultiSelectFilterReturn
 반환: `UseMultiSelectFilterReturn`
 
 관련: [`FilterField`](api-engine.md#filterfield) · [`UseMultiSelectFilterReturn`](api-renderers-core.md#usemultiselectfilterreturn)
+
+### `useNarrowPins`
+
+훅 · `packages/renderers/core/src/columns/pinning.ts`
+
+스크롤 상자의 너비를 재어 `narrowPinOffsets` 를 돌려준다. 고정한 열이 없으면 재지 않는다.
+
+```ts
+function useNarrowPins<T extends RowData>(table: Table<T>, ref: RefObject<HTMLElement | null>): PinOffsets | undefined
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `table` | `Table<T>` | 해당 없음 (필수) | 표 인스턴스. |
+| `ref` | `RefObject<HTMLElement \| null>` | 해당 없음 (필수) | 표를 담은 스크롤 상자. |
+
+반환: `PinOffsets \| undefined`
+
+관련: [`PinOffsets`](api-renderers-core.md#pinoffsets)
 
 ### `useNumberFilter`
 

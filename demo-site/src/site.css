@@ -482,12 +482,11 @@ article h1:focus { outline: none; }
 }
 @media (max-width: 760px) {
   .library-docs .docs-crumb { padding-top: 14px; }
-  /* 찾기 — 글 목록으로 거르는 칸이 결과 자리의 절반을 차지한다. 종류만 한 줄로 두고 결과를 바로 보인다 */
+  /* 찾기 — 거르는 칸이 결과 자리의 절반을 차지한다. 분류와 글을 한 줄씩 옆으로 밀게 두고 결과를 바로 보인다 */
   .library-docs .search-panel { height: min(620px, 78dvh); }
-  .library-docs .search-panel > .search-filters { flex-wrap: nowrap; max-height: none; scrollbar-width: none; }
-  .library-docs .search-panel > .search-filters button { flex: none; white-space: nowrap; }
-  .library-docs .search-body { grid-template-rows: minmax(0, 1fr); }
-  .library-docs .search-body .search-filters { display: none; }
+  .library-docs .search-panel .search-filters { display: flex; flex-wrap: nowrap; max-height: none; padding-block: 6px; overflow: auto hidden; scrollbar-width: none; }
+  .library-docs .search-panel .search-filters button { flex: none; width: auto; white-space: nowrap; }
+  .library-docs .search-body { grid-template-rows: auto minmax(0, 1fr); }
   /* 옵션 표 — 셀 속 코드가 한 줄을 지키면 설명 열이 화면 밖으로 밀린다. 띄어쓰기에서 나누고, 이름 하나는 자르지 않는다 */
   .doc-body td:not(.ex *) code { white-space: normal; overflow-wrap: break-word; }
   .doc-body :is(th, td):not(.ex *) { padding-inline: 9px; }

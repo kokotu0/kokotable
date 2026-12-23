@@ -34,7 +34,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`kokotable/engine`](#kokotableengine) | 550 | [api-engine.md](api-engine.md) |
 | [`kokotable/table`](#kokotabletable) | 124 | [api-table.md](api-table.md) |
 | [`kokotable/table/virtual`](#kokotabletablevirtual) | 6 | [api-table-virtual.md](api-table-virtual.md) |
-| [`kokotable/renderers/core`](#kokotablerendererscore) | 359 | [api-renderers-core.md](api-renderers-core.md) |
+| [`kokotable/renderers/core`](#kokotablerendererscore) | 362 | [api-renderers-core.md](api-renderers-core.md) |
 
 쪽 크기(기본 30) · 필터 거는 때 · 칸 정렬(`cellAlign`) · 쪽 크기 목록(`pageSizeOptions`)은 `KokoProvider`의 `defaults`로 바꿉니다([덮어쓰기와 확장](customization.md)).
 
@@ -938,6 +938,8 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`MenuPosition`](api-renderers-core.md#menuposition) | 타입 | 화면 위 좌표(px) — 우클릭 자리에 메뉴를 열 때 쓴다. |  |
 | [`OPERATOR_LABELS`](api-renderers-core.md#operator_labels) | 값 | 연산자 한국어 라벨 — 없는 것은 키를 그대로 보여준다. |  |
 | [`PeriodMode`](api-renderers-core.md#periodmode) | 타입 | 월/분기/년 선택 모드 — 컬럼 `meta.dateFilterMode`. |  |
+| [`PinOffset`](api-renderers-core.md#pinoffset) | 타입 | 고정 열 칸의 sticky 자리 — 어느 쪽에 몇 px 떨어져 붙는지와 고정 묶음의 경계 칸인지. |  |
+| [`PinOffsets`](api-renderers-core.md#pinoffsets) | 타입 | 붙여 둘 열과 그 자리 — 열 id → `PinOffset`. |  |
 | [`PivotAxisItem`](api-renderers-core.md#pivotaxisitem) | 타입 | 축의 한 단계 — 화면이 그릴 값과 선택지 |  |
 | [`PivotAxisName`](api-renderers-core.md#pivotaxisname) | 타입 | 피벗 축 — 행(`axes[0]`) · 열(`axes[1]`). |  |
 | [`PivotBodyRow`](api-renderers-core.md#pivotbodyrow) | 타입 | 본문 줄 하나 — 보이는 행 목록에서의 위치와 행 노드, 접기 상태. |  |
@@ -1172,6 +1174,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`useLoadedText`](api-renderers-core.md#useloadedtext) | 훅 | 무한 스크롤의 건수 글 — "90 / 전체 1,332건". |  |
 | [`useMonthCalendar`](api-renderers-core.md#usemonthcalendar) | 훅 | 한 달 달력(앞뒤 화살표가 달린 한 장)의 상태 — 머리를 누르면 달 고르기, 한 번 더 누르면 연 고르기로 올라가고, 고르면 그만큼 내려온다. |  |
 | [`useMultiSelectFilter`](api-renderers-core.md#usemultiselectfilter) | 훅 | 다중 선택 필터의 상태. |  |
+| [`useNarrowPins`](api-renderers-core.md#usenarrowpins) | 훅 | 스크롤 상자의 너비를 재어 `narrowPinOffsets` 를 돌려준다. |  |
 | [`useNumberFilter`](api-renderers-core.md#usenumberfilter) | 훅 | 숫자 필터(한 칸 · 범위 · 값 없음)의 상태. |  |
 | [`useNumberListFilter`](api-renderers-core.md#usenumberlistfilter) | 훅 | 여러 번호 필터(`inArray` · `notInArray` …)의 상태 — 붙여 넣은 목록은 쉼표 · 줄바꿈으로 쪼개 칩으로 만든다. |  |
 | [`useOperatorMenu`](api-renderers-core.md#useoperatormenu) | 훅 | 필터 연산자 전환 메뉴의 상태 — 열림 · 줄 목록 · 고르기 · 문구. |  |

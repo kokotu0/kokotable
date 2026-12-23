@@ -81,7 +81,7 @@ export {
   type RowMenuItemsFn,
 } from "./columns/menuItems";
 export {
-  columnPinOffset, explicitWidth, headerGroupPinOffset, useColumnPinning,
+  columnPinOffset, explicitWidth, headerGroupPinOffset, type PinOffset, type PinOffsets, useColumnPinning, useNarrowPins,
 } from "./columns/pinning";
 export {
   clampWidth, columnResizeHandlers, type ResizeHandleBinding, useResizeWidth,

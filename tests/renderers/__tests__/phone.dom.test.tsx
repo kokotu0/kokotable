@@ -63,8 +63,8 @@ describe("좁은 화면의 고정 열", () => {
     expect(stuck()).toContain("amount");
   });
 
-  it("첫 열도 화면의 2/3 를 넘으면 모두 푼다", () => {
-    width = 220;
+  it("첫 열도 화면의 절반을 넘으면 모두 푼다 — 가운데로 옮긴 칸까지 덮지 않게", () => {
+    width = 300;
     render(<Table />);
     expect(stuck()).toEqual([]);
   });

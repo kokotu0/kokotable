@@ -8,9 +8,8 @@ import type { Column, Header, RowData, Table } from "@tanstack/react-table";
 import { headerMetaOf, type AggregationSpec, type SortSource } from "kokotable/engine";
 import {
   columnPinOffset, headerGroupPinOffset, useHeaderCell, useRenderer,
-  type CellAlign, type ColumnDropTarget, type ColumnMenuItemsFn, type HeaderDef, type RenderHeaderContext,
+  type CellAlign, type ColumnDropTarget, type ColumnMenuItemsFn, type HeaderDef, type PinOffsets, type RenderHeaderContext,
 } from "kokotable/renderers/core";
-import type { PinOffsets } from "../../columns/pinning";
 import { useSlotClass } from "../kit";
 import { LayersIcon } from "../icons";
 import { ColumnMenu } from "./ColumnMenu";

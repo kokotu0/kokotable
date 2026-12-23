@@ -46,9 +46,9 @@ export type {
   UseColumnVisibilityOptions, UseColumnVisibilityReturn, ColumnVisibilityItem,
 } from "./useColumnVisibility";
 export {
-  useColumnPinning, columnPinOffset, headerGroupPinOffset, explicitWidth, ROW_TONE_VAR,
+  useColumnPinning, columnPinOffset, headerGroupPinOffset, explicitWidth, useNarrowPins, ROW_TONE_VAR,
 } from "./pinning";
-export type { UseColumnPinningReturn, PinOffset, PinnableHeader } from "./pinning";
+export type { UseColumnPinningReturn, PinOffset, PinOffsets, PinnableHeader } from "./pinning";
 export { useResizeWidth, clampWidth, useColumnResize, columnResizeHandlers } from "./resize";
 export type {
   UseResizeWidthOptions, ResizeHandleBinding, UseColumnResizeReturn, ColumnResizeHandlers,
