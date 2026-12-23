@@ -64,6 +64,45 @@ useKokoTable({ rows: ORDERS, columns, initial: { sort: ["status", "-amount"] } }
 
 `expandsTo`는 화면에 보이는 값과 정렬 기준이 다를 때 씁니다. 위 예에서 지역 헤더를 누르면 시·도로 먼저 정렬하고, 같은 시·도 안에서 시·군으로 정렬합니다. [종속 필터](filters-cascade.md)를 쓰는 열에는 단계 필드가 자동으로 들어갑니다.
 
+### 정한 순서로 정렬하기
+
+상태를 ‘대기, 진행, 완료’처럼 업무 순서로 정렬할 때도 `expandsTo`를 씁니다. 순서를 숫자로 계산하는 열을 만들어 숨기고, 상태 열이 그 열로 정렬하게 합니다.
+
+```tsx
+const STATUS_ORDER: Record<string, number> = { 대기: 0, 진행: 1, 완료: 2 };
+
+const columns = defineColumns<Order>([
+  { type: "text", key: "status", header: "상태", sort: { expandsTo: ["status_order"] } },
+  { type: "number", id: "status_order", header: "상태 순서", hidden: "always", filter: false,
+    value: (row) => STATUS_ORDER[row.status] ?? null },
+]);
+```
+
+상태 헤더를 누르면 대기, 진행, 완료 순서로 놓입니다. 목록에 없는 상태는 맨 뒤로 갑니다. [그룹으로 묶었을 때](grouping.md#순서와-건수) 그룹이 놓이는 순서는 바뀌지 않습니다.
+
+서버 모드에서는 서버에도 `status_order`가 있어야 합니다. Python이라면 데이터베이스 모델에 아래처럼 더하고, 응답 모델에 `status_order: Optional[int]`를 둡니다. 다른 서버에서는 [계산 열](computed-columns.md#서버-모드에서는)과 같은 방법으로 등록합니다.
+
+```python
+from sqlalchemy import case
+from sqlalchemy.ext.hybrid import hybrid_property
+
+STATUS_ORDER = {"대기": 0, "진행": 1, "완료": 2}
+
+class Order(SQLModel, table=True):
+    model_config = {"ignored_types": (hybrid_property,)}
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    status: str
+
+    @hybrid_property
+    def status_order(self) -> Optional[int]:
+        return STATUS_ORDER.get(self.status)
+
+    @status_order.inplace.expression
+    @classmethod
+    def _status_order(cls):
+        return case(STATUS_ORDER, value=cls.status)
+```
+
 연결된 행을 보여 주는 열(`relation`, `linear`)과 여러 값을 모은 열(`composite`), 표시만 하는 열(`display`)은 처음부터 정렬이 꺼져 있습니다([열 정의](../column-definition.md)).
 
 <a id="4-머리-없이-정렬하기--sortcontrol"></a>
@@ -87,7 +126,8 @@ useKokoTable({ rows: ORDERS, columns, initial: { sort: ["status", "-amount"] } }
 ## 값의 순서
 
 - 숫자 열은 크기순, 날짜 열은 시간순입니다. 클라이언트 모드의 날짜는 `2026-11-28` 같은 ISO 형식이나 `Date` 객체여야 합니다.
-- **빈 값**은 오름차순이든 내림차순이든 맨 뒤에 옵니다.
+- **빈 값**(`null`, `undefined`)은 오름차순이든 내림차순이든 맨 뒤에 옵니다. 빈 글자(`""`)는 글자로 보므로 오름차순에서 맨 앞에 옵니다.
+- **비교 방법은 바꿀 수 없습니다.** 정렬은 서버와 같은 규칙으로 표가 직접 하므로, TanStack Table의 `sortingFn`을 적어도 쓰이지 않습니다. 순서를 바꾸려면 [순서를 계산하는 열](#정한-순서로-정렬하기)을 만드세요.
 - 텍스트의 순서와 값이 같은 행의 순서는 두 모드가 다를 수 있습니다([클라이언트 / 서버 의미 일치](../client-server-parity.md#다른-점)).
 
 <a id="서버가-정렬을-거절하는-경우"></a>

@@ -43,7 +43,7 @@ export const columns = defineColumns<Order>([
 
 ### 링크
 
-`link.to`는 `/`, `?`, `#`로 시작하는 앱 안의 주소를 돌려주어야 합니다. 다른 주소면 링크 없이 글자만 보여 줍니다. 외부 사이트로 보내려면 `external: true`를 더하세요. 이때는 `http`와 `https` 주소도 링크가 됩니다.
+`link.to`는 `/`, `?`, `#`로 시작하는 앱 안의 주소를 돌려주어야 합니다. 다른 주소면 링크 없이 글자만 보여 줍니다. 외부 사이트로 보내려면 `external: true`를 더하세요. 이때는 `http`와 `https` 주소도 링크가 됩니다. 셀을 직접 그릴 때는 `kokotable`의 `safeLinkHref(주소, { allowExternal: true })`로 같은 검사를 할 수 있습니다. 쓸 수 없는 주소면 `undefined`를 돌려줍니다.
 
 React Router 같은 라우터로 이동하려면 `<KokoTable contentProps={{ onNavigate: (href) => navigate(href) }}>`로 함수를 넘깁니다. 링크 열이 비어 있으면 `-`를 보여 줍니다.
 

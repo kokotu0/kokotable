@@ -210,6 +210,6 @@ export const width: number | undefined = customOf(columns[0])?.exportWidth;
 
 ## TanStack 옵션 쓰기 — `props`
 
-위 옵션으로 안 되는 설정은 `props`에 TanStack Table의 열 옵션을 그대로 적습니다. 예를 들어 `props: { enableHiding: false }`는 사용자가 그 열을 숨기지 못하게 합니다. `props`는 다른 옵션보다 나중에 적용됩니다.
+위 옵션으로 안 되는 설정은 `props`에 TanStack Table의 열 옵션을 그대로 적습니다. 예를 들어 `props: { enableHiding: false }`는 사용자가 그 열을 숨기지 못하게 합니다. `props`는 다른 옵션보다 나중에 적용됩니다. `sortingFn`과 `filterFn`은 적어도 쓰이지 않습니다. 정렬과 필터는 서버와 같은 규칙으로 표가 직접 하기 때문입니다.
 
 다음: [셀 정의](cell-definition.md)

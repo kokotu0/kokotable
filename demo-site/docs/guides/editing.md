@@ -144,6 +144,8 @@ const table = useKokoTable({
 }} />
 ```
 
+모든 표의 편집 창이나 삭제 확인 창을 앱의 것으로 바꾸려면 [렌더러의 `parts`](../customization.md#부품-하나-바꾸기)에서 `EditFormDialog`와 `DeleteConfirmDialog`를 바꾸세요. 받는 속성은 [컴포넌트 API](../api-table-components.md)에 있습니다.
+
 `<TableRoot>`로 직접 배치한 화면에서는 **추가** 버튼도 직접 놓습니다. `<AddRowButton table={table.tanstack} onCreate={…} />`를 원하는 자리에 두세요.
 
 ### `onSave` 없이 행 편집 쓰기

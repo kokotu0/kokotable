@@ -358,6 +358,32 @@ describe("useKokoTable — 말하듯 적는 처음 상태와 나눠진 조작", 
   });
 });
 
+describe("useKokoTable — 정한 순서로 정렬", () => {
+  type Order = { idx: number; status: string };
+  const ORDER: Record<string, number> = { 대기: 0, 진행: 1, 완료: 2 };
+  const rows: Order[] = ["완료", "보류", "대기", "진행", "완료", "대기"].map((status, idx) => ({ idx, status }));
+  // 정렬 안내서의 예와 같은 선언
+  const ordered = defineColumns<Order>([
+    { type: "text", key: "status", header: "상태", group: true, sort: { expandsTo: ["status_order"] } },
+    { type: "number", id: "status_order", header: "상태 순서", hidden: "always", filter: false,
+      value: (row) => ORDER[row.status] ?? null },
+  ]);
+
+  it("순서를 계산하는 숨긴 열로 정렬하고, 목록에 없는 값은 맨 뒤다", () => {
+    const { result } = renderHook(() => useKokoTable({ rows, columns: ordered, initial: { sort: "status" } }));
+    expect(result.current.rows.map((row) => row.status)).toEqual(["대기", "대기", "진행", "완료", "완료", "보류"]);
+    act(() => result.current.sort.set("-status"));
+    expect(result.current.rows.map((row) => row.status)).toEqual(["완료", "완료", "진행", "대기", "대기", "보류"]);
+    expect(result.current.request.sorting).toEqual([{ id: "status_order", desc: true }]);
+    expect(result.current.sort.by).toEqual(["-status"]);
+  });
+
+  it("그룹의 순서는 값의 순서 그대로다", () => {
+    const { result } = renderHook(() => useKokoTable({ rows, columns: ordered, initial: { sort: "status", groupBy: ["status"] } }));
+    expect(result.current.group.items.map((item) => item.type === "group" && item.node.path[0]!.value)).toEqual(["대기", "보류", "완료", "진행"]);
+  });
+});
+
 describe("useKokoTable — getRows 결과 꼴", () => {
   it("{ rows, total } — total 이 전체 건수, 없으면 받은 수", async () => {
     const withTotal = renderHook(() => useKokoTable<Row>({ getRows: async () => ({ rows: ALL.slice(0, 2), total: 40 }), columns }));

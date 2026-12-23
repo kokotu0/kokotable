@@ -67,6 +67,7 @@ import { MultiSelectFilterInput } from "kokotable/table";
 ```tsx
 table.filters.set("paid", false);
 table.filters.set("paid", ["false", "EMPTY"]);   // 거짓이거나 값이 없는 행
+table.apply();                                   // 적용 시점이 "button"일 때
 ```
 
 그 밖의 값을 넣으면 두 모드 모두 오류 화면이 나옵니다.

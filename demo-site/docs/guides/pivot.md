@@ -54,7 +54,13 @@ export function OrdersPivot({ rows }: { rows: Order[] }) {
 | `depth` | 처음에 몇 단계까지 보여 줄지 정합니다. 예: `{ rows: 1 }` |
 | `path` | 처음에 어느 그룹 안을 보여 줄지 정합니다. 예: `{ rows: ["온라인"] }` |
 
-`agg`에는 `sum`(합계), `count`(개수), `avg`(평균), `min`(최솟값), `max`(최댓값), `count_distinct`(중복을 뺀 개수)를 쓸 수 있습니다.
+`agg`에는 여섯 가지를 쓸 수 있습니다. 열의 종류에 따라 고를 수 있는 것이 다릅니다. [직접 만든 집계 함수](aggregation.md#직접-만든-함수로-집계하기--defineaggregation)는 피벗에 쓸 수 없습니다.
+
+| 열 | `agg`에 쓸 수 있는 것 |
+|---|---|
+| 숫자 | `sum`(합계) · `avg`(평균) · `min`(최솟값) · `max`(최댓값) · `count`(개수) · `count_distinct`(중복을 뺀 개수) |
+| 날짜 | `min` · `max` · `count` · `count_distinct` |
+| 그 밖의 열 | `count` · `count_distinct` |
 
 값마다 이름이 하나씩 붙습니다. 정렬이나 조건에서 값을 가리킬 때 이 이름을 씁니다. 기본 이름은 `amount_SUM`처럼 필드와 집계를 이은 것이고, `alias`로 바꿀 수 있습니다.
 

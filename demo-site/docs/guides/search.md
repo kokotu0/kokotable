@@ -46,7 +46,12 @@ useKokoTable({
 
 0.3초는 `<KokoProvider defaults={{ debounceMs: 500 }}>`처럼 바꿀 수 있습니다.
 
-코드에서는 `table.search.set("매장")`으로 검색하고 `table.search.text`로 지금 검색어를 읽습니다. 처음부터 검색어를 넣어 두려면 `initial: { search: "매장" }`을 씁니다.
+코드에서는 `table.search.set("매장")`으로 검색창의 글자를 바꾸고 `table.search.text`로 읽습니다. 적용 시점이 `"button"`이면 이어서 `table.apply()`를 호출해야 찾습니다. 처음부터 검색어를 넣어 두려면 `initial: { search: "매장" }`을 씁니다.
+
+```tsx
+table.search.set("매장");
+table.apply();   // apply: "instant"인 표에는 필요 없습니다
+```
 
 <a id="검색창-끄기--놓을-곳--featuressearch--searchplacement"></a>
 <a id="검색창을-툴바로-옮기기"></a>

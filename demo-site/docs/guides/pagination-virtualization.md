@@ -132,15 +132,19 @@ return <KokoTable table={table} contentProps={{ maxHeight: 600 }} />;
 ### 받는 사이 데이터가 바뀌면
 
 - **행이 추가되면** 같은 행이 다음 요청에 또 올 수 있습니다. 표가 행 ID로 겹친 행을 뺍니다. 데이터에 `id`가 없으면 [`rowId`](rows.md)를 정하세요.
-- **행이 지워져 전체 건수가 줄면** 건너뛴 행이 생길 수 있어, 지금까지 받은 곳을 처음부터 다시 받습니다. 서버가 `total`을 주지 않으면 줄어든 것을 알 수 없어 다시 받지 않습니다.
+- **행이 지워져 전체 건수가 줄면** 건너뛴 행이 생길 수 있어, 지금까지 받은 곳을 처음부터 다시 받습니다.
+- **추가와 삭제가 같은 수로 일어나면** 전체 건수가 그대로라 알아채지 못합니다. 빠짐없이 봐야 하는 화면에는 페이지 번호를 쓰거나 `table.refetch()`를 호출하세요.
 - **다시 받는 동안에는** 앞서 받은 행을 그대로 보여 주고, 다 받으면 한 번에 바꿉니다. 중간에 실패해도 앞서 받은 행이 남습니다.
-
-서버가 `total`을 주지 않으면 한 페이지보다 적게 올 때 끝으로 봅니다. 같은 행만 세 번 이어서 와도 멈춥니다.
-- **추가와 삭제가 같은 수로 일어나면** 전체 건수가 그대로라 알아채지 못합니다. 빠짐없이 봐야 하는 화면에는 페이지 번호를 쓰거나 `table.refetch()`를 부르세요.
 
 `table.refetch()`는 지금까지 받은 곳을 모두 다시 받습니다. 많이 내린 표에서는 요청이 그만큼 여러 번 나갑니다.
 
-서버가 `total`을 주지 않으면 `pageSize`보다 적은 행이 올 때까지 받습니다. 이때는 전체 건수를 알 수 없어 `90건`처럼 받은 수만 보여 줍니다.
+### 서버가 전체 건수를 주지 않으면
+
+서버가 `total`을 주지 않아도 이어 받을 수 있습니다. 다만 세 가지가 달라집니다.
+
+- `pageSize`보다 적은 행이 오면 끝으로 봅니다. 같은 행만 세 번 이어서 와도 멈춥니다.
+- 전체 건수 대신 `90건`처럼 받은 수만 보여 줍니다.
+- 행이 지워진 것을 알 수 없어 처음부터 다시 받지 않습니다.
 
 ### 함께 쓸 때
 
@@ -187,7 +191,9 @@ return <VirtualKokoTable table={table} maxHeight={600} />;
 | `estimateRowHeight` | 예상하는 행 높이(px). 그린 뒤에는 실제 높이를 씁니다. | 37 |
 | `virtualizeColumns` | 열도 보이는 것만 그립니다. | `false` |
 
-`maxHeight`를 적지 않으면 `contentProps.maxHeight`, `layoutProps.fillHeight`, `KokoProvider`의 `defaults.maxHeight` 순서로 찾고, 모두 없을 때 520을 씁니다.
+[`TableRoot`로 직접 배치한 화면](table-screen.md#위치-옮기기--tableroot)에서는 `TableContent` 자리에 `VirtualTableContent`를 놓습니다. 이때는 `maxHeight`를 꼭 적어야 합니다.
+
+`VirtualKokoTable`에 `maxHeight`를 적지 않으면 `contentProps.maxHeight`, `layoutProps.fillHeight`, `KokoProvider`의 `defaults.maxHeight` 순서로 찾고, 모두 없을 때 520을 씁니다.
 
 <a id="보이는-열만-그리기"></a>
 
