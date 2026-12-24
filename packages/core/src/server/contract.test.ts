@@ -192,7 +192,7 @@ async function captureRequests(): Promise<Captured[]> {
   return captured;
 }
 
-/** 정의 훅(`useServerTable`) 경로 — 최상위 그룹 조회와 fetchAllRows(pagination 없음) */
+/** 정의 훅(`useServerTable`) 경로 — 최상위 그룹 조회와 묶은 표의 fetchAllRows(나눠 받는 첫 요청) */
 async function captureDefinitionRequests(): Promise<Captured[]> {
   const log: TableRequest[] = [];
   const definition = defineTable<Row>({
@@ -264,7 +264,7 @@ describe("백엔드 TableRequest 계약 (JSON Schema 검증)", () => {
     expect(byName["12-virtual-columns"]!.groupExpansion).toBeUndefined();
     expect(byName["13-pageSize-0"]!.pagination).toEqual({ pageIndex: 0, pageSize: 0 });
     expect(byName["16-definition-grouping-roots"]!.groupExpansion).toEqual({ path: [], offset: 50, limit: 50 });
-    expect(byName["17-definition-fetchAllRows"]!.pagination).toEqual({ pageIndex: 0, pageSize: 999999 });
+    expect(byName["17-definition-fetchAllRows"]!.pagination).toEqual({ pageIndex: 0, pageSize: 50000 });
     expect(byName["18-number-filter"]!.columnFilters).toContainEqual({ id: "amount", value: 10 });
     expect(byName["18-number-filter"]!.columnFilterFns?.amount).toBe("greaterThanOrEqualTo");
 

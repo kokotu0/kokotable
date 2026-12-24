@@ -3364,7 +3364,7 @@ function editingOf<T extends RowData>(definition: Pick<TableDefinition<T>, "colu
 
 ### `errorStatus`
 
-함수 · `packages/renderers/core/src/body/status.ts`
+함수 · `packages/core/src/server/transport.ts`
 
 axios(`response.status`)·fetch 래퍼(`status`) 양쪽에서 HTTP 상태를 읽는다
 

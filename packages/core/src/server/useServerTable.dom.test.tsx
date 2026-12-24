@@ -8,6 +8,7 @@ import { defineTable } from "../definition/types";
 import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
 import type { TableQueryFn } from "../types/data";
 import { groupRows, runClientQuery } from "kokotable/engine";
+import { useKokoTable } from "../options/useKokoTable";
 import { useServerTable } from "./useServerTable";
 
 interface Row {
@@ -544,5 +545,145 @@ describe("전체 행 내보내기(fetchAllRows) 취소", () => {
     void result.current.fetchAllRows().catch(() => undefined);
     await waitFor(() => expect(exports).toHaveLength(2));
     expect(exports[0]!.signal.aborted).toBe(false);
+  });
+});
+
+describe("전체 행 내보내기(fetchAllRows) — 행이 많으면 50,000건씩 나눠 받는다", () => {
+  const MANY: Row[] = Array.from({ length: 120_000 }, (_, i) => ({ idx: i + 1, status: "S1", amount: i }));
+
+  /** `rowsAt(몇 번째 내보내기 요청, 요청)` 이 그때의 자료를 준다 — 받는 사이 바뀌는 자료를 흉내 낸다 */
+  async function exportFrom(
+    rowsAt: (call: number, request: TableRequest) => Row[],
+    options: { id?: (row: Row, index: number) => string; total?: (rows: Row[]) => number | null; cap?: number; grouping?: string[] } = {},
+  ) {
+    const log: TableRequest[] = [];
+    let exporting = false;
+    const queryFn: TableQueryFn<Row> = async (request) => {
+      if (request.grouping?.length) return { data: [], meta: { total_count: 1 }, groups: { nodes: [] } };
+      if (exporting) log.push(request);
+      const { pageIndex, pageSize } = request.pagination!;
+      if (options.cap && pageSize > options.cap && pageSize < 999999) throw new Error("400");
+      const rows = exporting ? rowsAt(log.length, request) : MANY;
+      return {
+        data: rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize),
+        meta: { total_count: options.total ? options.total(rows) : rows.length },
+      };
+    };
+    const { result } = renderHook(() => useServerTable<Row>(defineTable<Row>({
+      key: "export-blocks", columns, server: { queryFn },
+      row: { id: options.id ?? ((row) => String(row.idx)) },
+      ...(options.grouping && { grouping: { enabled: true, initial: options.grouping } }),
+    })));
+    await waitFor(() => expect(result.current.data.isInitialLoading).toBe(false));
+    exporting = true;
+    const rows = await result.current.fetchAllRows();
+    return { ids: rows.map((row) => row.idx), pages: log.map((request) => [request.pagination!.pageIndex, request.pagination!.pageSize]) };
+  }
+  const ids = (rows: Row[]) => rows.map((row) => row.idx);
+  const BLOCKS = [[0, 50_000], [1, 49_999], [2, 49_998]];
+  const WHOLE = [0, 999999];
+
+  it("차례로 받아 같은 순서로 잇는다", async () => {
+    expect(await exportFrom(() => MANY)).toEqual({ ids: ids(MANY), pages: BLOCKS });
+  });
+
+  it("묶은 표는 건수가 그룹 수라 늘 나눠 받는다", async () => {
+    expect(await exportFrom(() => MANY, { grouping: ["status"] })).toEqual({ ids: ids(MANY), pages: BLOCKS });
+  });
+
+  it.each([
+    ["앞에 행이 끼면", [{ idx: 0, status: "S1", amount: 0 }, ...MANY]],
+    ["앞 행이 지워지면", MANY.slice(1)],
+    ["앞 행이 지워지면서 끝에 하나가 더해져 건수가 같으면", [...MANY.slice(1), { idx: 120_001, status: "S1", amount: 0 }]],
+    ["건수는 같고 뒤의 행이 앞으로 옮겨 오면", [MANY[110_000]!, ...MANY.filter((_, i) => i !== 110_000)]],
+  ])("받는 사이 %s 빠지거나 겹치지 않게 한 번에 다시 받는다", async (_name, after) => {
+    const { ids: got, pages } = await exportFrom((call) => (call === 1 ? MANY : after));
+    expect(got).toEqual(ids(after));
+    expect(pages).toEqual([[0, 50_000], [1, 49_999], WHOLE]);
+  });
+
+  it("순번이 행 id 면 겹침을 알 수 없어 한 번에 받는다", async () => {
+    expect(await exportFrom(() => MANY, { id: (_row, index) => String(index) })).toEqual({ ids: ids(MANY), pages: [[0, 50_000], WHOLE] });
+  });
+
+  it("50,000건은 거절하고 전체(999999)만 따로 받는 서버에서도 전처럼 받는다", async () => {
+    expect(await exportFrom(() => MANY, { cap: 1000 })).toEqual({ ids: ids(MANY), pages: [[0, 50_000], WHOLE] });
+  });
+
+  it("건수를 모르는 서버에는 전처럼 한 번에 묻는다", async () => {
+    expect(await exportFrom(() => MANY, { total: () => null })).toEqual({ ids: ids(MANY), pages: [WHOLE] });
+  });
+
+  it("나눠 받다가 실패하면 그 오류를 그대로 낸다", async () => {
+    await expect(exportFrom((call) => { if (call > 1) throw new Error("504"); return MANY; })).rejects.toThrow("504");
+  });
+
+  const failure = (status: number) => Object.assign(new Error(String(status)), { status });
+
+  it("첫 요청이 과부하 · 로그인 오류로 실패하면 더 큰 요청을 보내지 않고 그 오류를 낸다", async () => {
+    let asked = 0;
+    await expect(exportFrom(() => { asked += 1; throw failure(503); })).rejects.toThrow("503");
+    expect(asked).toBe(1);
+  });
+
+  it("서버가 뒤의 쪽 크기만 거절해도 한 번에 받는다", async () => {
+    const { ids: got, pages } = await exportFrom((_call, request) => { if (request.pagination!.pageSize === 49_999) throw failure(400); return MANY; });
+    expect(got).toEqual(ids(MANY));
+    expect(pages).toEqual([[0, 50_000], [1, 49_999], WHOLE]);
+  });
+
+  /** 첫 묶음을 손으로 풀 때까지 붙잡는다. signal 은 보지 않는다 */
+  function held(from: Row[]) {
+    const asked: number[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const getRows = async (request: TableRequest) => {
+      const { pageIndex, pageSize } = request.pagination!;
+      if (pageSize > 1000) { asked.push(pageIndex); if (pageIndex === 0) await gate; }
+      return { rows: from.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize), total: from.length };
+    };
+    return { asked, release, getRows };
+  }
+  const open = (getRows: ReturnType<typeof held>["getRows"], options: object = {}) => renderHook(
+    (props: { getRows: typeof getRows }) => useKokoTable<Row>({ key: "export-held", columns, rowId: (row) => String(row.idx), ...options, ...props }), { initialProps: { getRows } });
+
+  it("받는 사이 화면이 사라지면 signal 을 넘기지 않는 앱에서도 나머지를 묻지 않는다", async () => {
+    const { asked, release, getRows } = held(MANY);
+    const { result, unmount } = open(getRows);
+    await waitFor(() => expect(result.current.total).toBe(MANY.length));
+    const outcome = result.current.fetchAll().then(() => "resolved", (error: Error) => error.name);
+    unmount();
+    release();
+    expect([await outcome, asked]).toEqual(["AbortError", [0]]);
+  });
+
+  it("앞의 내보내기는 새 것이 시작돼도 signal 을 넘기지 않으면 끝까지 받는다", async () => {
+    const { release, getRows } = held(MANY);
+    const { result } = open(getRows);
+    await waitFor(() => expect(result.current.total).toBe(MANY.length));
+    const both = [result.current.fetchAll(), result.current.fetchAll()];
+    release();
+    expect((await Promise.all(both)).map((rows) => rows.length)).toEqual([MANY.length, MANY.length]);
+  });
+
+  it("받는 사이 getRows 가 다른 자료의 함수로 바뀌어도 시작한 함수로 끝까지 받는다", async () => {
+    const first = held(MANY);
+    const second = held(MANY.map((row) => ({ ...row, status: "S2" })));
+    const { result, rerender } = open(first.getRows);
+    await waitFor(() => expect(result.current.total).toBe(MANY.length));
+    const all = result.current.fetchAll();
+    rerender({ getRows: second.getRows });
+    first.release();
+    expect(new Set((await all).map((row) => row.status))).toEqual(new Set(["S1"]));
+    expect([first.asked, second.asked]).toEqual([[0, 1, 2], []]);
+  });
+
+  it("행 id 함수를 지운 표(`getRowId: undefined`)는 전처럼 한 번에 받는다", async () => {
+    const { asked, release, getRows } = held(MANY);
+    release();
+    const { result } = open(getRows, { rowId: undefined, tanstack: { getRowId: undefined } });
+    await waitFor(() => expect(result.current.total).toBe(MANY.length));
+    expect((await result.current.fetchAll()).length).toBe(MANY.length);
+    expect(asked).toEqual([0]);
   });
 });

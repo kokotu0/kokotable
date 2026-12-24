@@ -57,8 +57,6 @@ export function useKokoTable<T extends RowData>(options: KokoTableOptions<T>): K
         "칸마다 조립 훅이 달라 이어 쓸 수 없습니다. React key 를 바꿔 컴포넌트를 새로 마운트하세요.",
     );
   }
-  const latest = useRef(options);
-  latest.current = options;
   const tableRef = useRef<KokoTableInstance<T>>(undefined);
 
   // 위에서 자료 칸을 고정했으므로 갈래마다 같은 훅이 같은 순서로 불린다
@@ -67,9 +65,11 @@ export function useKokoTable<T extends RowData>(options: KokoTableOptions<T>): K
     const rows = options.rows;
     source = rows === undefined ? { mode: "client", data: NO_ROWS, status: LOADING_STATUS } : { mode: "client", data: rows };
   } else {
+    // 이 렌더의 함수를 쥔다 — 나눠 받는 `fetchAll()` 이 도중에 다른 자료를 주는 함수로 넘어가지 않게
+    const getRows = options.getRows as GetRows<T>;
     const server: TableServerOptions<T> = {
       // 짧은 결과 꼴은 여기서 계약 꼴로 바꾼다 — 행 · 묶음 펼치기 · 내보내기가 같은 함수를 거친다
-      queryFn: async (request, ctx) => toTableResponse(await (latest.current.getRows as GetRows<T>)(request, ctx)),
+      queryFn: async (request, ctx) => toTableResponse(await getRows(request, ctx)),
       keepPreviousData: true,
     };
     source = { mode: "server", server };

@@ -17,7 +17,7 @@ from koko_table_server.request import PAGE_SIZE_ALL
 from .aggregations import p90
 from .models import Customer, CustomerRow, Order, OrderItem, OrderLineRow, OrderRow, Product, ProductRow
 
-# 놀이터의 '조건 전체 내보내기'(fetchAllRows)는 쪽 크기 PAGE_SIZE_ALL 한 번으로 3만 건을 받는다 —
+# 놀이터의 '조건 전체 내보내기'(fetchAllRows)와 '전체' 쪽 크기는 PAGE_SIZE_ALL 로 묻는다(5만 건이 넘는 내보내기는 5만 건씩) —
 # 상한을 그 값에 맞춰 둔다. 그보다 큰 쪽 크기는 여전히 400
 LIMITS = TableLimits(max_page_size=PAGE_SIZE_ALL)
 

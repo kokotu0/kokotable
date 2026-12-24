@@ -28,3 +28,13 @@ function postJson<R>(url: string, body: unknown, signal: AbortSignal, fetchImpl:
 export function postRequest<T>(url: string, fetchImpl: typeof fetch): GetRows<T> {
   return (request: TableRequest, { signal }: { signal: AbortSignal }) => postJson<TableResponse<T>>(url, request, signal, fetchImpl);
 }
+
+/** axios(`response.status`)·fetch 래퍼(`status`) 양쪽에서 HTTP 상태를 읽는다
+ * @param error - 실패 원인을 담은 오류.
+ */
+export function errorStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const e = error as { status?: unknown; response?: { status?: unknown } };
+  const status = e.status ?? e.response?.status;
+  return typeof status === "number" ? status : undefined;
+}

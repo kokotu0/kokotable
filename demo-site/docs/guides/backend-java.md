@@ -210,7 +210,7 @@ var result = TableQuery.run(db, Tables.orders, body, options);
 | 순서 | 이름 | 뜻 | 기본값 |
 |---|---|---|---|
 | 1 | `now` | "최근 7일" 같은 기간의 기준 시각 | 현재 시각 |
-| 2 | `maxPageSize` | `pageSize`의 상한. 정하면 전체 행 조회도 거절합니다. | `null`(없음) |
+| 2 | `maxPageSize` | `pageSize`의 상한. 정하면 전체 행 조회(`pageSize: 999999`)도 거절합니다. | `null`(없음) |
 | 3 | `loadDeleted` | `true`면 삭제된 행도 조회 | `false` |
 | 4 | `scope` | 서버가 추가하는 행 조건 | 없음 |
 | 5 | `statements` | 실행한 SQL을 받을 목록. 디버깅할 때 씁니다. | `null` |

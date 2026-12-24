@@ -3,7 +3,7 @@ import { useCallback, useMemo, useEffect, useRef } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { TableData, TableQueryFn } from "../types/data";
 import type { TableBundle, TableBundleGrouping, TableDefinition } from "../definition/types";
-import type { TableRequest } from "../contract";
+import type { TableRequest, TableResponse } from "../contract";
 import { PAGE_SIZE_ALL } from "../defaults";
 import { definitionTableOptions, useDefinitionSearch, useDefinitionTable, useGroupBatchSize } from "../definition/useDefinition";
 import { resolveDefinitionMode } from "../definition/types";
@@ -14,8 +14,70 @@ import { firstPageRequest } from "../pagination/infinite";
 import { useLastPage } from "../pagination/usePagination";
 import { useServerGrouping } from "./useServerGrouping";
 import { useRequestCache, type RequestCache } from "./requestCache";
+import { hasUnknownTotal } from "./wire";
+import { errorStatus } from "./transport";
 
 const EMPTY_GROUPING: string[] = [];
+
+/**
+ * 전체 조회를 나눠 받는 크기 — 한 번에 다 물으면 서버가 응답을 통째로 메모리에 만든다(30만 행에 몇 GB).
+ * 더 잘게 나누면 메모리는 더 줄지만, 색인이 없는 정렬은 요청마다 전체를 다시 줄 세워 CPU 가 그만큼 는다.
+ */
+const FETCH_ALL_BLOCK = 50_000;
+
+/** 서버가 쪽 크기를 거절한 것으로 볼 오류인가 — 과부하(503) · 로그인(401) 에 더 큰 요청을 또 보내지 않는다. 상태를 모르면 첫 요청만 그렇게 본다 */
+function refusesSize(error: unknown, first: boolean): boolean {
+  const status = errorStatus(error);
+  return status === undefined ? first : status === 400 || status === 413 || status === 422;
+}
+
+/**
+ * 전체 행을 `FETCH_ALL_BLOCK` 씩 차례로 받는다. 받는 사이 자료가 바뀌어 빠지거나 겹친 행이 있을 수 있으면 `undefined` —
+ * 부르는 쪽이 한 번에 다시 묻는다. 건수를 모르거나 행 id 가 순번뿐이라 알아볼 수 없을 때, 서버가 이 크기를 받지 않을 때도 그렇다.
+ * 행의 값만 바뀐 것은 알 수 없다 — 앞뒤 묶음이 서로 다른 때의 값일 수 있다.
+ *
+ * 쪽 크기를 하나씩 줄여(50000 · 49999 · 49998 …) 앞에서 받은 끝 행이 다음 응답의 머리에 다시 오게 한다 —
+ * 그 행이 다르면 앞쪽이 밀린 것이다. 앞 행이 지워지고 뒤에 하나가 더해져 건수가 그대로일 때는 이것으로만 안다.
+ */
+async function fetchInBlocks<T extends RowData>(
+  request: TableRequest, queryFn: TableQueryFn<T>, signal: AbortSignal, getRowId: (row: T, index: number) => string,
+  closed: () => boolean,
+): Promise<T[] | undefined> {
+  const rows: T[] = [];
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  let total: number | undefined;
+  for (let pageIndex = 0; total === undefined || rows.length < total; pageIndex += 1) {
+    const pageSize = FETCH_ALL_BLOCK - pageIndex;
+    let part: TableResponse<T>;
+    try {
+      part = await queryFn({ ...request, pagination: { pageIndex, pageSize } }, { signal });
+    } catch (error) {
+      if (signal.aborted || !refusesSize(error, pageIndex === 0)) throw error;
+      return undefined;
+    }
+    // `getRows` 가 signal 을 넘기지 않으면 요청은 끝까지 온다 — 화면이 사라졌으면 남은 것을 더 묻지 않는다
+    if (closed()) throw new DOMException("화면이 사라져 전체 조회를 멈췄습니다", "AbortError");
+    const answered = hasUnknownTotal(part.meta) ? undefined : part.meta?.total_count;
+    if (answered == null || (total !== undefined && answered !== total)) return undefined;
+    total = answered;
+    const data = part.data ?? [];
+    let at = pageIndex * pageSize;
+    for (const row of data) {
+      // 순번을 늘 0 으로 준다 — 순번이 행 id 인 표는 바로 겹쳐서 드러난다
+      const id = getRowId(row, 0);
+      if (at < rows.length ? ids[at] !== id : seen.has(id)) return undefined;
+      if (at === rows.length) {
+        rows.push(row);
+        ids.push(id);
+        seen.add(id);
+      }
+      at += 1;
+    }
+    if (data.length < pageSize && rows.length < total) return undefined;
+  }
+  return rows;
+}
 
 /** `useServerTable` 의 결과 — 클라이언트 조립과 같은 `TableBundle`. `KokoTableScreen` 에 그대로 넘긴다. */
 export interface ServerTableBundle<T extends RowData> extends TableBundle<T> {
@@ -118,14 +180,24 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
 
   const { table, tableColumns, setTableColumns } = useDefinitionTable({ definition, search, data });
 
+  // 적은 줄 알면 전처럼 한 번에 묻는다. 묶은 표의 건수는 그룹 수라 행이 얼마인지 모른다
+  const many = grouped || (!hasUnknownTotal(serverData.meta) && serverData.total > FETCH_ALL_BLOCK);
+  const exportRef = useRef({ getRowId, many });
+  exportRef.current = { getRowId, many };
+
   /**
    * 진행 중인 전체 조회. 새 내보내기가 앞의 것을 끊고, 화면이 사라지면 남은 것을 끊는다 —
    * 전체 조회는 크고 느려서 버려진 요청이 서버와 브라우저에 그대로 남으면 비용이 크다.
    */
   const exportAbortRef = useRef<AbortController | null>(null);
-  useEffect(() => () => {
-    exportAbortRef.current?.abort();
-    exportAbortRef.current = null;
+  const closedRef = useRef(false);
+  useEffect(() => {
+    closedRef.current = false;
+    return () => {
+      closedRef.current = true;
+      exportAbortRef.current?.abort();
+      exportAbortRef.current = null;
+    };
   }, []);
 
   const fetchAllRows = useCallback(async (): Promise<T[]> => {
@@ -142,6 +214,10 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
     const controller = new AbortController();
     exportAbortRef.current = controller;
     try {
+      const { getRowId: idOf, many: split } = exportRef.current;
+      // 엔진 옵션으로 `getRowId: undefined` 를 준 표는 순번이 행 id 다
+      const joined = split && idOf ? await fetchInBlocks(request, queryFn, controller.signal, idOf, () => closedRef.current) : undefined;
+      if (joined) return joined;
       const response = await queryFn(request, { signal: controller.signal });
       const rows = response.data ?? [];
       const total = response.meta?.total_count;

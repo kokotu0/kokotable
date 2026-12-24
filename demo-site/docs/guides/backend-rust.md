@@ -248,7 +248,7 @@ async fn query_orders(
 
 | 필드 | 뜻 | 기본값 |
 |---|---|---|
-| `max_page_size` | `pageSize`의 상한. 정하면 전체 행 조회도 거절합니다. | 없음 |
+| `max_page_size` | `pageSize`의 상한. 정하면 전체 행 조회(`pageSize: 999999`)도 거절합니다. | 없음 |
 | `max_group_expansion_limit` | 그룹을 펼칠 때 한 번에 받는 수 | `max_page_size`와 같음 |
 | `max_in_list` | 필터 값에 든 목록의 길이 | 10,000 |
 | `max_text_length` | 필터 문자열, 검색어, 식 열의 수식 길이 | 1,000자 |

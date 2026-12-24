@@ -334,7 +334,7 @@ app.post("/api/orders/query", async (req, res) => {
 |---|---|---|
 | `where` | 서버가 추가하는 행 조건 | 없음 |
 | `loadDeleted` | `true`면 삭제된 행도 조회 | `false` |
-| `limits.maxPageSize` | `pageSize`의 상한. 정하면 전체 행 조회(`fetchAll`)도 400이 되므로, 전체 내보내기가 필요하면 주소를 따로 만드세요. | 없음 |
+| `limits.maxPageSize` | `pageSize`의 상한. 정하면 전체 행 조회(`pageSize: 999999`)도 400이 되므로, 전체 내보내기가 필요하면 주소를 따로 만드세요. | 없음 |
 | `limits.maxGroupExpansionLimit` | 그룹을 펼칠 때 한 번에 받는 수 | `maxPageSize`와 같음 |
 | `limits.maxInList` | 필터 값에 든 목록의 길이 | 10,000 |
 | `limits.maxTextLength` | 필터 문자열, 검색어, 식 열의 수식 길이 | 1,000자 |

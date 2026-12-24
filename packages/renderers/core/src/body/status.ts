@@ -5,17 +5,10 @@ import { toContentSource } from "../../../../core/src/adapters/sources";
 import { isPositionalRow, rowIdField } from "../../../../core/src/rows/rowId";
 import type { ContentStatus } from "../../../../core/src/types/sources";
 import type { AnyContentSource } from "../../../../core/src/types/table";
+import { errorStatus } from "../../../../core/src/server/transport";
 import { useTableLabels } from "../provider";
 
-/** axios(`response.status`)·fetch 래퍼(`status`) 양쪽에서 HTTP 상태를 읽는다
- * @param error - 실패 원인을 담은 오류.
- */
-export function errorStatus(error: unknown): number | undefined {
-  if (!error || typeof error !== "object") return undefined;
-  const e = error as { status?: unknown; response?: { status?: unknown } };
-  const status = e.status ?? e.response?.status;
-  return typeof status === "number" ? status : undefined;
-}
+export { errorStatus };
 
 /** 오류가 HTTP 400(서버가 필터·요청을 해석하지 못함)인지 본다 — `errorStatus` 로 상태를 읽는다.
  * @param error - 실패 원인을 담은 오류.

@@ -4315,7 +4315,7 @@ interface TableBundle<T extends RowData>
 | `request` | `TableRequest` | 해당 없음 (필수) | = `search.request` |
 | `tableColumns` | `TableColumnDefs<T>` | 해당 없음 (필수) | 3층(TanStack)에 실린 컬럼. 기본은 `definition.columns` 이고, 렌더러가 `setTableColumns` 로 표시 전용 열·식 열을 끼운 목록(또는 그 변환)을 등록하면 그것이 된다. |
 | `setTableColumns` | `(columns: TableColumnDefs<T> \| TableColumnsTransform<T> \| null) => void` | 해당 없음 (필수) | 3층 컬럼 등록 — `null` 이면 `definition.columns` 로 되돌린다. - **목록**을 넣으면 그 목록이 그대로 3층 컬럼이 된다. - **변환 함수** `(base) => columns` 를 넣으면 렌더마다 `definition.columns` 에 적용한 결과가 3층 컬럼이 된다. 정의의 컬럼이 렌더마다 새로 만들어져도(인라인 정의) 상태를 다시 쓰지 않으므로 무한 렌더에 빠지지 않고, 셀 렌더러는 늘 최신 클로저를 쓴다. `KokoTableScreen` 이 이쪽을 쓴다. 함수 참조가 바뀔 때만 다시 등록된다. |
-| `fetchAllRows` | `() => Promise<T[]>` | 해당 없음 (필수) | 현재 조건의 **전체 행**(페이지 무시). 내보내기용 — 클라이언트 모드는 필터·정렬 결과, 서버 모드는 첫 쪽·쪽 크기 `PAGE_SIZE_ALL`(999999)로, 묶음·집계를 빼고 한 번 더 조회한 응답이다. 서버가 알려 준 전체 건수보다 적게 오면 오류를 던진다. |
+| `fetchAllRows` | `() => Promise<T[]>` | 해당 없음 (필수) | 현재 조건의 **전체 행**(페이지 무시). 내보내기용 — 클라이언트 모드는 필터·정렬 결과, 서버 모드는 첫 쪽·쪽 크기 `PAGE_SIZE_ALL`(999999)로, 묶음·집계를 빼고 한 번 더 조회한 응답이다. 50,000건이 넘거나 묶은 표면 50,000건씩 차례로 받아 잇고, 받는 사이 자료가 바뀌면 한 번에 다시 받는다. 서버가 알려 준 전체 건수보다 적게 오면 오류를 던진다. |
 
 관련: [`TableMode`](api-engine.md#tablemode) · [`TableSearch`](api-engine.md#tablesearch) · [`TableData`](api-engine.md#tabledata) · [`DataTable`](api-engine.md#datatable) · [`TableMore`](api-kokotable.md#tablemore) · [`UrlSync`](api-engine.md#urlsync) · [`SearchHistory`](api-engine.md#searchhistory) · [`TableRequest`](api-kokotable.md#tablerequest) · [`TableColumnDefs`](api-kokotable.md#tablecolumndefs)
 

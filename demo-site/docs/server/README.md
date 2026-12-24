@@ -252,7 +252,7 @@ app.include_router(table_query_router(
 
 | 설정 | 기본값 | 대상 |
 |---|---|---|
-| `max_page_size` | 없음 | `pageSize`. 정하면 전체 행 조회(`fetchAll`)도 400이 되므로, 전체 내보내기가 필요하면 파일을 만들어 주는 주소를 따로 만드세요. |
+| `max_page_size` | 없음 | `pageSize`. 정하면 전체 행 조회(`pageSize: 999999`)도 400이 되므로, 전체 내보내기가 필요하면 파일을 만들어 주는 주소를 따로 만드세요. |
 | `max_group_expansion_limit` | `max_page_size`와 같음 | 그룹을 펼칠 때 한 번에 받는 수 |
 | `max_column_filters` | 100 | 필터 수. 단계별 필터는 단계마다 |
 | `max_filter_id_columns` | 20 | `name\|memo`처럼 필터 하나가 함께 보는 열 수 |

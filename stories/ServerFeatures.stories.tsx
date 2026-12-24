@@ -195,7 +195,7 @@ function ExportScreen() {
   return (
     <Stack spacing={2}>
       <Guide>
-        <code>table.fetchAll()</code> 는 지금 조건(필터·정렬·전역검색)으로 <b>첫 쪽, 쪽 크기 999999</b>(<code>PAGE_SIZE_ALL</code>)를 한 번 더 조회한다(로그의 <code>pagination: {"{ pageIndex: 0, pageSize: 999999 }"}</code>).
+        <code>table.fetchAll()</code> 는 지금 조건(필터·정렬·전역검색)으로 <b>첫 쪽, 쪽 크기 999999</b>(<code>PAGE_SIZE_ALL</code>)를 한 번 더 조회한다(50,000건이 넘으면 나눠 받는다. 로그의 <code>pagination: {"{ pageIndex: 0, pageSize: 999999 }"}</code>).
         받은 행을 <code>extractExportData({"{ columns, rows, columnVisibility, columnOrder }"})</code> 에 넘기면 보이는 열·순서대로 머리글이 잡히고 <code>toCsv</code> 가 문자열을 만든다.
         열 보이기로 숨긴 열은 CSV 에서도 빠진다. 필터를 걸고 다시 눌러 보라.
       </Guide>
