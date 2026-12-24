@@ -47,7 +47,7 @@ from typing import (
 from kokotable_server.marks import Secret, marked
 from kokotable_server.tree import Node
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, func
+from sqlalchemy import ColumnElement, FromClause, func
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.ext.hybrid import HybridExtensionType
 from sqlalchemy.inspection import inspect as sa_inspect
@@ -68,7 +68,7 @@ from .expression import nan_float
 
 def is_selectable(model: Any) -> bool:
     """subquery/CTE 소스인가 — 컬럼이 속성이 아니라 `.c` 에 있다."""
-    return getattr(model, "c", None) is not None
+    return isinstance(model, FromClause)  # `.c` 가 있는지로 보면 `c` 라는 열을 가진 모델도 걸린다
 
 
 def _mapper(model: Any):

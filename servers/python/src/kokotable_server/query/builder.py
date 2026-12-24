@@ -583,7 +583,7 @@ class QueryBuilder(
             return None
         mapper = sa_inspect(self.model, raiseerr=False)
         keys = getattr(mapper, "primary_key", ())
-        if getattr(self.model, "c", None) is not None or not keys:
+        if is_selectable(self.model) or not keys:
             return None
         attributes = [mapper.get_property_by_column(key).key for key in keys]
         ids = [tuple(getattr(row, attribute, None) for attribute in attributes) for row in rows]

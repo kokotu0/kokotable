@@ -1,4 +1,4 @@
-"""DB 의 이름이 필드 이름과 다른 열 — `code = Field(sa_column=Column("doc_code"))`. 요청은 필드 이름으로 말한다."""
+"""열의 이름 — DB 의 이름이 필드 이름과 다른 열(`code = Field(sa_column=Column("doc_code"))`)과 SQLAlchemy 가 쓰는 이름의 열. 요청은 필드 이름으로 말한다."""
 
 from typing import Iterator, List, Optional
 
@@ -29,6 +29,14 @@ class Document(Base, table=True):
     maker_idx: Optional[int] = Field(default=None, sa_column=Column("doc_maker", ForeignKey("maker.maker_id")))
 
     maker: Optional[Maker] = Relationship()
+
+
+class Sample(Base, table=True):
+    """a · b · c — `c` 는 서브쿼리가 제 열을 담아 두는 이름이기도 하다"""
+
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    a: str
+    c: int
 
 
 class MakerRow(SQLModel):
@@ -114,3 +122,13 @@ def test_a_select_of_columns(db: Session) -> None:
     table = TableQuery(select(Document.code, Document.qty.label("amount")))
     asked = request(sorting=[{"id": "amount", "desc": True}], **filters(("code", "equals", "가")))
     assert [tuple(row) for row in table.run(db, asked).data] == [("가", 5), ("가", 1)]
+
+
+def test_a_model_with_a_column_named_c(db: Session) -> None:
+    """그런 모델을 서브쿼리로 보아 표를 선언할 수 없었다."""
+    db.add_all([Sample(a="가", c=2), Sample(a="가", c=3)])
+    db.commit()
+    table = TableQuery(select(Sample))
+    assert [row.c for row in table.run(db, request(sorting=[{"id": "c", "desc": True}])).data] == [3, 2]
+    groups = table.run(db, request(grouping=["a"], aggregation={"c": ["sum"]})).groups
+    assert [(node.group_value, node.aggregates) for node in groups.nodes] == [("가", {"c": {"sum": 5}})]
