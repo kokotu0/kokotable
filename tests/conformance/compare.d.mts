@@ -7,7 +7,7 @@ export interface ConformanceExpect {
   rows?: Array<Record<string, unknown>>;
   groups?: Array<{ path?: Array<{key: string; value: unknown}>; value: unknown; count: number; aggregates?: Record<string, Record<string, unknown>> }>;
   pivot?: Array<{ dims: Record<string, unknown>; values: Record<string, number> }>;
-  error?: { status: number; detailPrefix?: string; detailContains?: string };
+  error?: { status: number; detail?: string; detailPrefix?: string; detailContains?: string };
   /** 응답 `meta.globalFilterFields`(집합) — 전역 검색이 실제로 본 열 */
   globalFilterFields?: string[];
 }

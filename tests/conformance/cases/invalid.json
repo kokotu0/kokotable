@@ -1134,6 +1134,13 @@
       "modes": ["server"],
       "request": {"grouping": ["status"], "aggregation": {"items": ["count"]}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "집계할 수 없는 열 — 'items'"}}
+    },
+    {
+      "case": "계약에 없는 칸이 있으면 400 — 문구에 자리와 칸의 이름이 있다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"paginaton": {"pageIndex": 0, "pageSize": 5}},
+      "expect": {"error": {"status": 400, "detail": "request: 계약(table-request.schema.json)에 맞지 않는다 — / must NOT have additional properties ('paginaton')"}}
     }
   ]
 }

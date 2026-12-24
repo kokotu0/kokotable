@@ -28,13 +28,14 @@ describe("공통 시험 묶음 — 케이스 파일 모양", () => {
     expect(keys.filter((key, i) => keys.indexOf(key) !== i)).toEqual([]);
   });
 
-  it("폐지된 묶음은 스키마에서도 거절하고 나머지는 계약을 따른다", () => {
+  it("폐지된 묶음과 모르는 칸은 스키마에서도 거절하고 나머지는 계약을 따른다", () => {
     for (const c of CASES) {
       const units = c.request.groupingTransforms ?? {};
       const obsolete = Object.values(units).some(unit => String(unit).startsWith("quantile:"));
       if (obsolete) expect(c.expect.error?.status).toBe(400);
+      const unknownKey = c.expect.error?.detail?.includes("must NOT have additional properties") ?? false;
       const valid = validateRequest(c.request);
-      expect(valid, c.area + " / " + c.case + " " + ajv.errorsText(validateRequest.errors)).toBe(!obsolete);
+      expect(valid, c.area + " / " + c.case + " " + ajv.errorsText(validateRequest.errors)).toBe(!obsolete && !unknownKey);
       if (obsolete) {
         expect(validateRequest.errors?.some(error => error.instancePath.startsWith("/groupingTransforms/"))).toBe(true);
         expect(validateRequest({ ...c.request, groupingTransforms: {} })).toBe(true);
