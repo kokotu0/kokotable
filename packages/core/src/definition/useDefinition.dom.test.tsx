@@ -407,12 +407,16 @@ describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
     expect(seen.size).toBe(3);
   });
 
-  it("선택을 나중에 켜도 행 id 가 순번이라는 경고를 낸다", () => {
+  it.each<[string, Partial<TableDefinition<Row>>]>([
+    ["선택을", { row: { select: true } }],
+    ["펼침을", { row: { detail: { render: () => null } } }],
+    ["행 편집을", { edit: { mode: "row" } }],
+  ])("%s 나중에 켜도 행 id 가 순번이라는 경고를 낸다", (name, on) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const data = [{ customer: "a" }, { customer: "b" }] as Row[];
-    const { rerender } = renderHook(({ select }) => useClientTable(defineTable<Row>({ key: "late-select", columns, data, row: { select } })), { initialProps: { select: false } });
+    const { rerender } = renderHook(({ extra }) => useClientTable(defineTable<Row>({ key: `late-${name}`, columns, data, ...extra })), { initialProps: { extra: {} as Partial<TableDefinition<Row>> } });
     expect(warn).not.toHaveBeenCalled();
-    rerender({ select: true });
+    rerender({ extra: on });
     expect(warn).toHaveBeenCalledTimes(1);
   });
 });
