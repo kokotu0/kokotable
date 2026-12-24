@@ -126,6 +126,19 @@ def test_a_filter_on_the_inner_list_chooses_lines_too(db: Session) -> None:
     assert nodes(db, ["lines.product"], wanted, **legs) == {"의자": (2, {"lines.qty": {"sum": 12}, "lines.parts.qty": {"sum": 14}})}
 
 
+def test_one_aggregation_does_not_change_another(db: Session) -> None:
+    """목록마다 제 줄만 고른다 — 다른 목록이나 안쪽 목록의 값을 함께 물어도 합이 그대로다."""
+    db.add_all([Note(shipment_idx=1, kind="전화"), Note(shipment_idx=1, kind="방문")])
+    db.commit()
+    apart = filters(("lines.product", "equals", "의자"), ("lines.qty", "greaterThan", 8))  # 1번의 서로 다른 줄
+    for beside in ({}, {"lines.qty": ["sum"]}, {"lines.parts.qty": ["sum"]}):
+        assert nodes(db, ["status"], {"notes.idx": ["count"], **beside}, **apart)["완료"][1]["notes.idx"] == {"count": 2}
+
+    inner = filters(("lines.parts.code", "equals", "다리"), ("lines.parts.qty", "lessThan", 2))  # 1번은 같은 줄의 서로 다른 부품
+    for beside in ({}, {"lines.parts.qty": ["sum"]}):
+        assert nodes(db, ["status"], {"lines.qty": ["sum"], **beside}, **inner)["완료"][1]["lines.qty"] == {"sum": 6}
+
+
 @pytest.mark.parametrize("key", ["buyer.balance", "buyer", "lines", "lines.parts"])
 def test_what_cannot_be_added_is_400(db: Session, key: str) -> None:
     """하나만 연결된 행의 값과 관계 자체는 집계하지 않는다 — 전에는 말없이 빠졌다."""
@@ -188,6 +201,22 @@ def test_a_line_value_beside_an_order_value(db: Session) -> None:
     found = facts(db, ["status"], ["amount", "lines.qty", "lines.parts.qty"])
     assert found == {("완료",): [3, 21, 24], ("대기",): [7, 3, 0]}
     assert pivot(db, ["status"], ["amount", "lines.qty"]).total_source_rows == 4
+
+
+def test_a_line_value_does_not_choose_the_orders_of_a_pivot(db: Session) -> None:
+    """두 필터를 서로 다른 줄이 맞춘 주문은 표에도 묶기에도 나온다 — 피벗의 값에 줄의 수량을 더해도 빠지지 않는다."""
+    apart = request(**filters(("lines.product", "equals", "의자"), ("lines.qty", "greaterThan", 8)))
+    assert facts(db, ["status"], ["amount"], request=apart) == {("완료",): [1]}
+    assert facts(db, ["status"], ["amount", "lines.qty"], request=apart) == {("완료",): [1, 0]}
+    assert facts(db, ["lines.product"], ["amount"], request=apart) == {}  # 축이면 그 줄이 둘 다 맞아야 한다
+
+
+def test_a_pivot_keeps_a_matching_order_without_lines(db: Session) -> None:
+    """4번은 줄이 없고 상태로 맞는다. 줄이 없는 것은 상품이 빈 줄이 아니다."""
+    either = request(**filters(("status|lines.product", "equals", "대기")))
+    assert facts(db, ["lines.product"], ["amount"], request=either) == {("선반",): [3], (None,): [4]}
+    assert facts(db, ["status"], ["amount", "lines.qty"], request=either) == {("대기",): [7, 3]}
+    assert facts(db, ["lines.product"], ["amount"], request=request(**filters(("lines.product", "isEmpty", True)))) == {}
 
 
 def test_every_subtotal_counts_the_order_again_from_the_source(db: Session) -> None:

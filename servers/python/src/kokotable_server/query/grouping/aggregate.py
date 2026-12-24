@@ -126,7 +126,7 @@ class _GroupValues(TypeDecorator):
 
 #: 목록을 펼친 원본에 함께 싣는 기본 키 — 뒤에 순번과 목록의 경로가 붙는다(`__koko_key1.lines`). 표의 행은 경로가 비었다
 ROW_KEY = "__koko_key"
-#: 이 줄의 값을 더하는가 — 집계가 읽는 목록에 필터를 걸었을 때만 싣는다
+#: 이 줄의 값을 더하는가 — 집계가 읽는 목록에 필터를 걸었을 때만, 목록마다 싣는다(`__koko_added.lines`)
 ADDED = "__koko_added"
 
 
@@ -139,7 +139,7 @@ def row_keys(columns: Mapping[str, Any]) -> dict[str, list]:
     return keys
 
 
-def _inside(path: str, outer: str) -> bool:
+def inside(path: str, outer: str) -> bool:
     return not outer or path == outer or path.startswith(f"{outer}.")
 
 
@@ -160,11 +160,11 @@ class Once:
             return
         numbers = {}
         for path in keys:
-            if all(_inside(path, other) for other in keys):
+            if all(inside(path, other) for other in keys):
                 continue  # 가장 안쪽 목록의 행은 겹치지 않는다
-            owner = [key for outer, found in keys.items() if _inside(path, outer) for key in found]
-            if path and ADDED in source.c:
-                owner.append(source.c[ADDED])
+            owner = [key for outer, found in keys.items() if inside(path, outer) for key in found]
+            if f"{ADDED}.{path}" in source.c:
+                owner.append(source.c[f"{ADDED}.{path}"])
             numbers[path] = func.row_number().over(partition_by=[*by, *owner]).label(f"__koko_first{len(numbers)}")
         rows = select(*source.c, *numbers.values())
         self.rows = (rows if where is None else rows.where(where)).subquery()
@@ -175,8 +175,8 @@ class Once:
             conditions = [first[path] == 1] if path in first else []
             if path:
                 conditions.append(found[0].is_not(None))  # 줄이 없는 주문의 빈 줄은 값이 아니다
-                if ADDED in self.columns:
-                    conditions.append(self.columns[ADDED])
+                if f"{ADDED}.{path}" in self.columns:
+                    conditions.append(self.columns[f"{ADDED}.{path}"])
             self._first[path] = and_(*conditions)
 
     def first(self, name: str) -> Any:

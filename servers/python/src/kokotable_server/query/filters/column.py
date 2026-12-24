@@ -12,8 +12,8 @@ import math
 from typing import TYPE_CHECKING, Any, cast
 
 from kokotable_server.errors import HTTPException
-from kokotable_server.query.scope import PathInfo, relationship_property
-from sqlalchemy import ColumnElement, not_, or_
+from kokotable_server.query.scope import PathInfo, primary_key, relationship_property
+from sqlalchemy import ColumnElement, and_, not_, or_
 
 from ...request import (
     FILTER_OPERATOR,
@@ -424,7 +424,12 @@ class ColumnFilterMixin:
             )
             if exists is not None:
                 return exists
-        return condition(self._column(info.path))
+        column = self._column(info.path)
+        joined = [path for path in self._lists() if info.path.startswith(f"{path}.")]
+        if joined and self.joins[joined[-1]].isouter:
+            # 줄이 없는 주문의 빈 줄은 값이 빈 줄이 아니다
+            return and_(primary_key(self.joins[joined[-1]].alias)[0].is_not(None), condition(column))
+        return condition(column)
 
     def _any_of_condition(
         self: "QueryBuilder",
