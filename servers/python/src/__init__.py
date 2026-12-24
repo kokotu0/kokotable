@@ -11,7 +11,6 @@ envelope the frontend expects.
     response = orders.run(session, TableRequest(...))
 """
 
-from koko_table_server._compat import alias_modules as _alias_modules
 from koko_table_server.contract import (
     CONTRACT_VERSION,
     StrictTableRequest,
@@ -117,5 +116,3 @@ __all__ = [
     "response_to_json",
     "register_sqlite_functions",
 ]
-
-_alias_modules()

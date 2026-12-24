@@ -16,12 +16,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 @pytest.fixture(scope="module")
 def client() -> TestClient:
-    from importlib import import_module
+    from examples.app import app
 
-    from examples import app as minimal
-
-    assert import_module("examples.minimal.app") is minimal
-    return TestClient(minimal.app)
+    return TestClient(app)
 
 
 def query(client: TestClient, body: dict) -> dict:
