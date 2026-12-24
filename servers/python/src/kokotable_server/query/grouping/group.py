@@ -331,7 +331,11 @@ class GroupMixin(AggMixin):
 
         extras = [(col, label) for col, label in gs.extra_columns if label == next_label] + self._row_keys()
         filtered_subquery = self._build_filtered_subquery(self._statement(), extras)
-        once = Once(filtered_subquery, [filtered_subquery.c[next_label]])
+        # 집계 (AggMixin) — 타입 안전 검증 포함
+        # 묶는 단위로 묶었으면 원래 열도 이 단계의 집계에서 뺀다 — 클라이언트처럼 묶은 열 자신은 집계하지 않는다
+        skipped = {next_label, gs.original_name_map[next_label]} | AGGREGATION_SKIPPED_KEYS
+        added = [name for name in self.request.aggregation or {} if name not in skipped]
+        once = Once(filtered_subquery, [filtered_subquery.c[next_label]], added)
         sub_col = once.columns[next_label]
 
         # 정렬 — 빈 그룹(NULL)은 방향과 상관없이 맨 뒤. DB 기본에 맡기면 SQLite 는
@@ -340,9 +344,6 @@ class GroupMixin(AggMixin):
         sort_desc = gs.sort_desc.get(next_label, False)
         order = desc(sub_col).nulls_last() if sort_desc else asc(sub_col).nulls_last()
 
-        # 집계 (AggMixin) — 타입 안전 검증 포함
-        # 묶는 단위로 묶었으면 원래 열도 이 단계의 집계에서 뺀다 — 클라이언트처럼 묶은 열 자신은 집계하지 않는다
-        skipped = {next_label, gs.original_name_map[next_label]}
         agg_exprs = self._build_aggregate_expressions(once, skipped)
 
         return (

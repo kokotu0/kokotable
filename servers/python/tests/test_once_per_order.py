@@ -3,12 +3,14 @@
 씨앗의 금액: 완료 1(의자 1 · 책상 9) · 2(의자 5 · 의자 6), 대기 3(선반 3) · 4(줄 없음).
 """
 
-from typing import Any, List
+from typing import Any, List, Optional
 
 import pytest
-from sqlmodel import Session, select
+from sqlalchemy import ForeignKeyConstraint
+from sqlalchemy.orm import registry
+from sqlmodel import Relationship, Session, SQLModel, create_engine, select
 
-from kokotable_server import GroupAggregation, HTTPException, PivotSpec, TableQuery, response_to_json
+from kokotable_server import Field, GroupAggregation, HTTPException, PivotSpec, TableQuery, response_to_json
 
 from .fields import fields
 from .lists import Note, Shipment, filters, request, shipments_db, shipments_statements  # noqa: F401  fixture `db` · `statements`
@@ -56,6 +58,42 @@ def test_a_group_by_a_line_column_adds_each_order_once(db: Session) -> None:
         "책상": (1, {"amount": {"sum": 1, "avg": 1, "min": 1, "max": 1, "count": 1, "count_distinct": 1}, "lines.qty": {"sum": 9}}),
         "선반": (1, {"amount": {"sum": 3, "avg": 3, "min": 3, "max": 3, "count": 1, "count_distinct": 1}, "lines.qty": {"sum": 3}}),
     }
+
+
+def test_only_the_values_of_the_order_pay_for_choosing_a_line(db: Session, statements: List[str]) -> None:
+    """건수와 줄의 값만 물으면 주문의 첫 줄을 고르지 않는다 — 그 일이 묶기를 서너 배 느리게 했다."""
+    assert nodes(db, ["lines.product"], {}) == {"의자": (2, {}), "책상": (1, {}), "선반": (1, {})}
+    assert nodes(db, ["lines.product"], {"lines.qty": ["sum"]})["의자"] == (2, {"lines.qty": {"sum": 12}})
+    assert facts(db, ["lines.product"], ["lines.qty"]) == {("의자",): [12], ("책상",): [9], ("선반",): [3], (None,): [0]}
+    assert not [sql for sql in statements if "row_number" in sql.lower()]
+    nodes(db, ["lines.product"], {"amount": ["sum"]})
+    assert "row_number" in statements[-1].lower()
+
+
+def test_an_order_with_a_key_of_two_columns_is_counted_once() -> None:
+    class Tables(SQLModel, registry=registry()):
+        pass
+
+    class Slip(Tables, table=True):
+        day: int = Field(primary_key=True)
+        no: int = Field(primary_key=True)
+        lines: List["SlipLine"] = Relationship()
+
+    class SlipLine(Tables, table=True):
+        __table_args__ = (ForeignKeyConstraint(["day", "no"], ["slip.day", "slip.no"]),)
+        idx: Optional[int] = Field(default=None, primary_key=True)
+        day: int
+        no: int
+        product: str
+
+    engine = create_engine("sqlite://")
+    Tables.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add_all([Slip(day=1, no=1), Slip(day=2, no=1)])
+        session.add_all([SlipLine(day=day, no=1, product="의자") for day in (1, 1, 2)])
+        session.commit()
+        page = TableQuery(select(Slip), request=fields(Slip, "*", "lines.*")).run(session, request(grouping=["lines.product"]))
+        assert [(node.group_value, node.count) for node in page.groups.nodes] == [("의자", 2)]
 
 
 def test_line_values_under_a_group_of_orders(db: Session) -> None:

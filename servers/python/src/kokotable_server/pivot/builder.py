@@ -123,7 +123,7 @@ class PivotBuilder:
 
         def level(kept: List[int], page_cond: Any = None) -> Select:
             """`kept` 번째 축으로만 묶은 문장 — 목록을 펼쳤으면 묶는 값마다 주문을 한 번씩 고르는 일도 다시 한다."""
-            once = Once(self._cte, [group_exprs[i] for i in kept], page_cond)
+            once = Once(self._cte, [group_exprs[i] for i in kept], [source for source, _ in aggs], page_cond)
             # 별칭을 SQL 이름으로 쓰면 `amount@@SUM` 같은 별칭이 집계 칸과 겹친다
             axes = [self._axis(all_col_specs[i], once.columns).label(f"d{i}") for i in kept]
             values = [self._agg(once.value(source), agg_fn).label(f"{source}@@{agg_fn.value}") for source, agg_fn in aggs]
@@ -143,7 +143,7 @@ class PivotBuilder:
             paged = next((i for i, cs in enumerate(spec.rows) if cs.source == page_spec.group_column), 0)
             # 고른 열의 값만 더하므로 그 열도 묶는 값이다 — 주문의 첫 줄이 다른 열의 줄이면 그 주문이 빠진다
             by = [paged, *(i for i, cs in enumerate(all_col_specs) if i >= len(spec.rows) and cs.result_name in sort_column)]
-            once = Once(self._cte, [group_exprs[i] for i in by])
+            once = Once(self._cte, [group_exprs[i] for i in by], [spec.sort.value] if spec.sort else [])
             axis = self._axis(spec.rows[paged], once.columns).label("d0")
             keys_query = select(axis).select_from(once.rows).group_by(axis)
             if spec.sort is not None:

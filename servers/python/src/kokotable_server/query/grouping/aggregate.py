@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 import re
 import typing
-from collections.abc import Callable, Iterable, Mapping, Set
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import datetime
 from types import MappingProxyType
@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import JSON, and_, case, func, select, type_coerce
 from sqlalchemy import cast as sa_cast
+from sqlalchemy.sql import visitors
 from sqlalchemy.types import Boolean, Date, DateTime, Float, Integer, Numeric, TypeDecorator
 
 from ..expression import translate_computed_field
@@ -150,29 +151,44 @@ class Once:
     줄로 펼치면 주문 한 건이 줄 수만큼 놓여, 그대로 더하면 주문의 금액이 줄 수만큼 불어난다. 값의 주인은 경로가 지나는
     마지막 목록의 행이고, 지나는 목록이 없으면 표의 행이다. 묶는 값(`by`)마다 주인의 첫 줄에만 값을 남긴다. 그래서
     소계처럼 묶는 값이 다른 문장은 저마다 새로 만들고, 행을 줄이는 조건(`where`)은 첫 줄을 고르기 전에 건다.
-    펼친 목록이 없으면 원본을 그대로 쓴다 — `where` 는 부르는 쪽이 건다.
+    첫 줄은 `values`(집계할 열)의 주인만 고르고, 그 일에 필요한 열만 싣는다. 줄 자신의 값과 건수에는 고를 것이 없다.
+    고를 것이 없으면 원본을 그대로 쓴다 — `where` 는 부르는 쪽이 건다.
     """
 
-    def __init__(self, source: Any, by: Iterable[Any], where: Any = None):
+    def __init__(self, source: Any, by: Sequence[Any], values: Iterable[str], where: Any = None):
         self.rows, self.columns = source, source.c
         self._first: dict[str, Any] = {}  # {주인의 경로: 그 값을 더할 줄의 조건}
-        keys = row_keys(source.c)
-        if not keys:
-            return
+        self._keys = keys = row_keys(source.c)
+        values = {name for name in values if name in source.c}
+        owners = {self._owner(name) for name in values}
         numbers = {}
         for path in keys:
             if all(inside(path, other) for other in keys):
                 continue  # 가장 안쪽 목록의 행은 겹치지 않는다
+            # 열이 여럿인 기본 키는 COUNT(DISTINCT) 로 셀 수 없어 건수도 첫 줄로 센다
+            if path not in owners and (path or len(keys[path]) == 1):
+                continue
             owner = [key for outer, found in keys.items() if inside(path, outer) for key in found]
             if f"{ADDED}.{path}" in source.c:
                 owner.append(source.c[f"{ADDED}.{path}"])
             numbers[path] = func.row_number().over(partition_by=[*by, *owner]).label(f"__koko_first{len(numbers)}")
-        rows = select(*source.c, *numbers.values())
-        self.rows = (rows if where is None else rows.where(where)).subquery()
-        selected = list(self.rows.c)
-        self.columns = dict(zip(source.c.keys(), selected))
-        first = dict(zip(numbers, selected[len(self.columns) :]))
-        for path, found in row_keys(self.columns).items():
+        first: dict[str, Any] = {}
+        if numbers:
+            used = {element for clause in by for element in visitors.iterate(clause)}
+            kept = {
+                name: column
+                for name, column in source.c.items()
+                if column in used or name in values or name.startswith((ROW_KEY, ADDED))
+            }
+            rows = select(*kept.values(), *numbers.values())
+            self.rows = (rows if where is None else rows.where(where)).subquery()
+            selected = list(self.rows.c)
+            self.columns = dict(zip(kept, selected))
+            first = dict(zip(numbers, selected[len(kept) :]))
+            self._keys = row_keys(self.columns)
+        for path, found in self._keys.items():
+            if path not in owners and path not in first:
+                continue
             conditions = [first[path] == 1] if path in first else []
             if path:
                 conditions.append(found[0].is_not(None))  # 줄이 없는 주문의 빈 줄은 값이 아니다
@@ -180,10 +196,15 @@ class Once:
                     conditions.append(self.columns[f"{ADDED}.{path}"])
             self._first[path] = and_(*conditions)
 
+    def _owner(self, name: str) -> str | None:
+        """열 `name` 의 값을 가진 행의 경로 — 펼친 목록이 없으면 None."""
+        owners = [path for path in self._keys if not path or (name.startswith(f"{path}.") and not reduced(name))]
+        return max(owners, key=len) if owners else None
+
     def first(self, name: str) -> Any:
         """열 `name` 의 값을 더할 줄의 조건 — 펼친 목록이 없으면 None."""
-        owners = [path for path in self._first if not path or (name.startswith(f"{path}.") and not reduced(name))]
-        return self._first[max(owners, key=len)] if owners else None
+        owner = self._owner(name)
+        return None if owner is None else self._first[owner]
 
     def value(self, name: str) -> Any:
         """집계할 열 — 더하지 않을 줄에서는 NULL 이라 내장 집계가 모두 건너뛴다."""
@@ -192,7 +213,9 @@ class Once:
 
     def count(self) -> Any:
         """표의 행(주문)의 수 — 펼친 줄의 수가 아니다."""
-        return func.count(case((self._first[""], 1))) if self._first else func.count()
+        if not self._keys:
+            return func.count()
+        return func.count(case((self._first[""], 1)) if "" in self._first else func.distinct(self._keys[""][0]))
 
 
 class AggMixin:
