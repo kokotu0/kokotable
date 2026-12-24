@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useMemo, useState } from "react";
-import { defineColumns, type KokoTableInstance, type TableColumnDefs, type TableRequest, type TableResponse } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns, type KokoTableInstance, type TableColumnDefs, type TableRequest, type TableResponse } from "kokotable";
 import { useDataTable, useGrouping, useTableData, useTableSearch, type AggregationSpec } from "kokotable/engine";
 import { contentSource, sortSource } from "kokotable/engine";
 import { KokoTable, TableContent, useKokoTable } from "#kit";
@@ -18,12 +16,11 @@ interface Row {
   quantity: number;
 }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "channel", header: "채널" }),
-  helper.text({ key: "region", header: "지역" }),
-  helper.number({ key: "amount", header: "금액" }),
-  helper.number({ key: "quantity", header: "수량" }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "channel", header: "채널" },
+  { type: "text", key: "region", header: "지역" },
+  { type: "number", key: "amount", header: "금액" },
+  { type: "number", key: "quantity", header: "수량" },
 ]);
 
 const CHANNELS = ["쿠팡", "네이버", "자사몰", "오프라인"];
@@ -128,9 +125,9 @@ describe("그룹값 렌더 훅", () => {
 });
 
 it("위 그룹의 행이 늦게 들어와도 아래 그룹의 행에서 치던 입력이 그대로다", () => {
-  const editable = buildColumns<Row>([
-    helper.text({ key: "channel", header: "채널", group: true }),
-    helper.text({ key: "region", header: "지역" }).setEdit(true),
+  const editable = defineColumns<Row>([
+    { type: "text", key: "channel", header: "채널", group: true },
+    { type: "text", key: "region", header: "지역", edit: true },
   ]);
   let toggle!: (index: number) => void;
   function Harness() {

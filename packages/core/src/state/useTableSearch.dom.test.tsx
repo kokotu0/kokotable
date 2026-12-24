@@ -22,7 +22,7 @@ const columns: TableColumnDefs<Row> = [
     id: "status",
     header: "상태",
     meta: { dataType: "enum" },
-    filter: { variant: "select", operators: ["inArray", "notInArray"], applyOnChange: true },
+    filter: { variant: "select", operators: ["inArray", "notInArray"], apply: "instant" },
   },
   { id: "memo", header: "메모", filter: { hidden: true } },
   { id: "내부용", header: "내부", meta: { visibility: "never" } },
@@ -227,14 +227,14 @@ describe("draft / params / apply", () => {
     expect(result.current.isDirty).toBe(false);
   });
 
-  it("applyOnChange 컬럼은 값 변경 즉시 반영된다", () => {
+  it('apply: "instant" 컬럼은 값 변경 즉시 반영된다', () => {
     const { result } = renderHook(() => useTableSearch<Row>({ columns }));
     act(() => result.current.setFilter("status", ["완료"]));
     expect(result.current.params.columnFilters).toEqual([{ id: "status", value: ["완료"] }]);
     expect(result.current.isDirty).toBe(false);
   });
 
-  it("applyOnChange 가 없는 컬럼은 button 모드(기본)에서 draft 에만 쌓인다", () => {
+  it("apply 가 없는 컬럼은 button 모드(기본)에서 draft 에만 쌓인다", () => {
     const { result } = renderHook(() => useTableSearch<Row>({ columns }));
     expect(result.current.searchMode).toBe("button");
     act(() => result.current.setFilter("customer", "도"));
@@ -428,15 +428,15 @@ describe("세 구역 — 필터 / 콘텐츠 / 페이지네이션", () => {
 });
 
 // ─────────────────────────────────────────────────────────────
-// 검색 debounce — applyOnChange 가 글자마다 조회를 내지 않게
+// 검색 debounce — 즉시 거는 칸이 글자마다 조회를 내지 않게
 // ─────────────────────────────────────────────────────────────
 
 describe("검색 debounce", () => {
   const debouncedColumns: TableColumnDefs<Row> = [
-    { id: "customer", header: "거래처", meta: { dataType: "text" }, filter: { applyOnChange: true, debounceMs: 300 } },
+    { id: "customer", header: "거래처", meta: { dataType: "text" }, filter: { apply: "instant", debounceMs: 300 } },
     // 컬럼 단위 값 없음 — 옵션 기본값을 따른다
-    { id: "amount", header: "금액", meta: { dataType: "number" }, filter: { applyOnChange: true } },
-    { id: "status", header: "상태", meta: { dataType: "enum" }, filter: { variant: "select", applyOnChange: true, debounceMs: 100 } },
+    { id: "amount", header: "금액", meta: { dataType: "number" }, filter: { apply: "instant" } },
+    { id: "status", header: "상태", meta: { dataType: "enum" }, filter: { variant: "select", apply: "instant", debounceMs: 100 } },
   ];
 
   beforeEach(() => { vi.useFakeTimers(); });
@@ -692,8 +692,8 @@ describe("searchMode — 표 단위 검색 방식", () => {
     expect(typeof buttonFields.find((f) => f.id === "status")?.apply).toBe("function");
   });
 
-  it("auto 모드에서 컬럼이 applyOnChange: false 를 명시하면 그 컬럼만 버튼을 기다린다", () => {
-    const cols: TableColumnDefs<Row> = [...columns, { id: "slow", header: "느린 조건", filter: { applyOnChange: false } }];
+  it('auto 모드에서 컬럼이 apply: "button" 을 명시하면 그 컬럼만 버튼을 기다린다', () => {
+    const cols: TableColumnDefs<Row> = [...columns, { id: "slow", header: "느린 조건", filter: { apply: "button" } }];
     const { result } = renderHook(() => useTableSearch<Row>({ columns: cols, searchMode: "auto", debounceMs: 0 }));
     act(() => result.current.setFilter("slow", "x"));
     act(() => { vi.advanceTimersByTime(10); });

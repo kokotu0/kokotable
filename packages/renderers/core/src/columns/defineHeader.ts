@@ -6,14 +6,14 @@ import { createRegistry, type Registry } from "../registry";
 import type { KokoTableLabels } from "../labels";
 import type { HeaderCapabilities, HeaderContext, HeaderDef, HeaderDefMeta, HeaderRules } from "./headerTypes";
 
-/** 헤더 정의 — 타입을 좁혀 주는 항등 함수. Provider `headers[]` 나 `setHeader({ label, def })` 에 넣는다
+/** 헤더 정의 — 타입을 좁혀 주는 항등 함수. Provider `headers[]` 나 열의 `header: { label, def }` 에 넣는다
  * @param def - 헤더 정의.
  */
 export function defineHeader<T extends RowData = any>(def: HeaderDef<T>): HeaderDef<T> {
   return def;
 }
 
-/** 코어 `headerMetaOf` 의 `header` 를 `HeaderDef<T>` 로 좁힌 것 — `setHeader({ label, def })` 가 남긴 정의 참조
+/** 코어 `headerMetaOf` 의 `header` 를 `HeaderDef<T>` 로 좁힌 것 — 열의 `header: { label, def }` 가 남긴 정의 참조
  * @param columnDef - 메타를 읽을 열 정의.
  */
 export function headerDefOf<T extends RowData = any>(columnDef: { meta?: unknown } | undefined): HeaderDefMeta<T> {
@@ -22,7 +22,7 @@ export function headerDefOf<T extends RowData = any>(columnDef: { meta?: unknown
 }
 
 /**
- * 적용 순서: `setHeader({ label, def })`(id 또는 정의) > Provider `headers[]` 중 `when` 이 참인 첫 정의 > 내장 기본.
+ * 적용 순서: 열의 `header: { label, def }`(id 또는 정의) > Provider `headers[]` 중 `when` 이 참인 첫 정의 > 내장 기본.
  * 문자열 id 는 Provider 정의 → 내장 레지스트리 순으로 찾고, 없으면 기본이다.
  *
  * @param ctx - 헤더 문맥.
@@ -127,7 +127,7 @@ export const headlessCompactHeader: HeaderDef<any> = {
   slots: { menuTrigger: () => null, resizeHandle: () => null, pinIndicator: () => null },
 };
 
-/** 화면 키트와 무관한 내장 헤더 정의 — `setHeader({ label, def: "compact" })` 처럼 id 로 고른다. */
+/** 화면 키트와 무관한 내장 헤더 정의 — 열의 `header: { label, def: "compact" }` 처럼 id 로 고른다. */
 export const headlessHeaderRegistry: Registry<HeaderDef<any>> = createRegistry<HeaderDef<any>>([
   headlessDefaultHeader, headlessCompactHeader,
 ]);

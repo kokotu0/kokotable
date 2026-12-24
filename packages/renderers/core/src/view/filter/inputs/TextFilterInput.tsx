@@ -5,7 +5,8 @@ import { cn } from "../../../elements/controls";
 import { useRef } from "react";
 import type { FilterField } from "kokotable/engine";
 import { useRenderer, rendererTextInputProps, useTextFilter } from "kokotable/renderers/core";
-import { afterMenu, useSlotClass } from "../../kit";
+import { afterMenu } from "../../kit";
+import { useFilterInputClass } from "../filterInputClass";
 import { PlusIcon } from "../../icons";
 import { OperatorMenu } from "./OperatorMenu";
 
@@ -17,7 +18,7 @@ export const TextFilterInput = replaceable("TextFilterInput", function TextFilte
   const { buttonVariants } = useVariants();
   const text = useTextFilter(field);
   const { TextInput } = useRenderer().components;
-  const slot = useSlotClass("filterInput", { columnId: field.id, value: field.value, error: text.invalid, disabled: field.disabled });
+  const slot = useFilterInputClass({ columnId: field.id, value: field.value, error: text.invalid, disabled: field.disabled });
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 

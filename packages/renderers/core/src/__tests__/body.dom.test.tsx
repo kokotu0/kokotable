@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, type ReactNode } from "react";
 import type { Cell, Row as TanRow, Table } from "@tanstack/react-table";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../../core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../../core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../../core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch, type TableColumnDef } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
 import type { FlatItem } from "../../../../core/src/grouping/grouping";
@@ -22,8 +21,6 @@ interface Row {
   customer: string;
   amount: number;
 }
-
-const helper = createColumnHelper<Row>();
 
 function SelectBox({ row, table }: { row: TanRow<Row>; table: Table<Row> }) {
   const control = useSelectRowControl(row, table);
@@ -59,9 +56,9 @@ function makeColumns(): TableColumnDefs<Row> {
   return [
     expand,
     select,
-    ...buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" }),
-      helper.number({ key: "amount", header: "금액" }).setEdit({ enabled: true }),
+    ...defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처" },
+      { type: "number", key: "amount", header: "금액", edit: { enabled: true } },
     ]),
   ];
 }
@@ -295,9 +292,9 @@ describe("그룹 행 상태", () => {
     let captured: ReturnType<typeof groupRowState<Row>> | undefined;
     const onToggleGroup = vi.fn();
     function Probe() {
-      const columns = useMemo(() => buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }),
-        helper.number({ key: "amount", header: "금액" }),
+      const columns = useMemo(() => defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처" },
+        { type: "number", key: "amount", header: "금액" },
       ]), []);
       const search = useTableSearch<Row>({ columns });
       const tableData = useTableData<Row>({ columns, request: search.request, data: DATA });

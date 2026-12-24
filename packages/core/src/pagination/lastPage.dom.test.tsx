@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { createElement, startTransition, useEffect, useLayoutEffect, useState } from "react";
-import { defineColumns, type TableRequest } from "@koko-table/core";
+import { defineColumns, type TableRequest } from "kokotable";
 import { runClientQuery } from "kokotable/engine";
 import { useKokoTable } from "../options/useKokoTable";
 import type { KokoTableInstance, KokoTableOptions } from "../options/types";

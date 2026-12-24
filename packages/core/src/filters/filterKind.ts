@@ -8,6 +8,7 @@
 import type { ReactNode } from "react";
 import type { FilterOperator, FilterVariant } from "./operators";
 import type { FilterRender, FilterLayout } from "../columnFilters/filter";
+import type { ApplyMode } from "../options/types";
 import type { SelectOption } from "../types/column";
 
 /** `operators[op].client` 가 받는 행 문맥 */
@@ -56,7 +57,7 @@ export interface FilterDescribeContext {
   /** 선택지 라벨 — 선택형 필터가 값 대신 라벨을 보일 때 (`meta.selectOptions`) */
   options?: readonly SelectOption[];
   /** 관계 컬럼의 하위 컬럼 라벨 (`meta.relationColumns`) */
-  relationColumns?: ReadonlyArray<{ key: string; label: string }>;
+  relationColumns?: ReadonlyArray<{ key: string; header: string }>;
   /** 배열 값이 이보다 길면 앞부분만 (기본 5) */
   maxListItems?: number;
 }
@@ -213,15 +214,13 @@ export interface FilterSpecCommon<V = unknown> {
   render?: FilterRender<V>;
   /** 필터 UI 에서 완전히 제외 */
   hidden?: boolean;
-  /** @deprecated 입력해도 무시됨. 배치는 `layout` 을 쓴다. */
-  detail?: boolean;
   /** 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 */
   layout?: FilterLayout;
   /** 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) */
   allowEmpty?: boolean;
-  /** 값 변경 즉시 조회 */
-  applyOnChange?: boolean;
-  /** `applyOnChange` 의 지연(ms) */
+  /** 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 */
+  apply?: ApplyMode;
+  /** 즉시 조회의 지연(ms) */
   debounceMs?: number;
   /**
    * 입력 UI 힌트. kind 가 있으면 **editor 선택에만** 쓰인다 (enum kind 의 select/multiSelect 구분 등).
@@ -258,8 +257,8 @@ export type RegisteredFilterSpec = {
 
 /**
  * 등록되지 않은 kind 객체를 **인라인**으로 쓸 때 — 좁힐 근거가 없으므로 연산자·기본값을 여기서 줄 수 없다.
- * 연산자·기본값을 주려면 (1) `FilterKindRegistry` 를 병합하거나 (2) `filterSpec(kind, spec)` /
- * `ColumnBuilder.setFilter({ kind, … })` 처럼 kind 가 제네릭 인자로 잡히는 자리를 쓴다(`CheckedFilterSpec`).
+ * 연산자·기본값을 주려면 (1) `FilterKindRegistry` 를 병합하거나 (2) kind 가 제네릭 인자로 잡히는
+ * `filterSpec(kind, spec)` 을 쓴다(`CheckedFilterSpec`).
  * (TS 는 객체 리터럴 안에서 한 속성의 타입을 다른 속성의 값으로 좁히지 못한다 — 등록이 그 대체다.)
  */
 export interface UnregisteredFilterSpec extends FilterSpecCommon<any> {

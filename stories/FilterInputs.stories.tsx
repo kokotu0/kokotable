@@ -136,8 +136,8 @@ export const 관계: Story = {
       variant="relation"
       meta={{
         relationColumns: [
-          { key: "name", label: "품목명" },
-          { key: "quantity", label: "수량", type: "number" },
+          { key: "name", header: "품목명" },
+          { key: "quantity", header: "수량", type: "number" },
         ],
       }}
       initialValue={{ groups: [{ conditions: [{ column: "name", operator: "equals", value: "볼트" }] }] }}

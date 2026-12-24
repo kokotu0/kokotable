@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FilterField } from "kokotable/engine";
 import { useRelationFilter, useTreePicker, type RelationValueInput } from "kokotable/renderers/core";
 import { SingleSelect, useSlotClass } from "../../kit";
+import { useFilterInputClass } from "../filterInputClass";
 import { PlusIcon, SlidersIcon, TrashIcon, XIcon } from "../../icons";
 import { OperatorMenu } from "./OperatorMenu";
 import { TreePicker } from "./TreeFilterInput";
@@ -97,7 +98,7 @@ export const RelationFilterInput = replaceable("RelationFilterInput", function R
   const triggerRef = useRef<HTMLButtonElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState({ offset: 0, width: 0 });
-  const slot = useSlotClass("filterInput", { columnId: field.id });
+  const slot = useFilterInputClass({ columnId: field.id });
   const popoverSlot = useSlotClass("filterPopover", { columnId: field.id });
   const { structural, summary, value, innerColumns } = rel;
   const name = typeof field.header === "string" ? field.header : field.id;
@@ -161,7 +162,7 @@ export const RelationFilterInput = replaceable("RelationFilterInput", function R
                       <SingleSelect
                         label={rel.texts.childColumn} value={String(condition.column)} className="min-w-0"
                         onValueChange={value => rel.changeColumn(groupIndex, conditionIndex, value)}
-                        items={innerColumns.map(item => ({ value: String(item.key), label: item.label }))}
+                        items={innerColumns.map(item => ({ value: String(item.key), label: item.header }))}
                       />
                       <SingleSelect
                         label={rel.texts.operator} value={String(condition.operator)} className="min-w-0"

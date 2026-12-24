@@ -1,5 +1,5 @@
 /**
- * 필터 연산자 — 백엔드 `servers/python/src/request.py` 와 1:1 대응한다.
+ * 필터 연산자 — 백엔드 `servers/python/src/kokotable_server/request.py` 와 1:1 대응한다.
  *
  * 새 연산자는 프론트와 서버에 함께 추가한다.
  */
@@ -90,7 +90,7 @@ export const LINEAR_OPERATORS = ["linearExact", "linearContains", "linearExists"
 /**
  * variant → 연산자 후보. `FilterSpec.operators` 미지정 시의 기본값이다.
  *
- * 위의 `*_OPERATORS` 는 **백엔드 검증 목록**(`servers/python/src/request.py` 와 같은 순서)이고,
+ * 위의 `*_OPERATORS` 는 **백엔드 검증 목록**(`servers/python/src/kokotable_server/request.py` 와 같은 순서)이고,
  * 이 표는 **UI 노출 순서**다. 둘을 같은 배열로 쓰면 안 된다 —
  * 검증 목록의 첫 항목은 아무 의미가 없는데, 이 표는 **첫 항목이 기본 연산자**이기
  * 때문이다. 텍스트의 기본 연산자는 공백을 무시하는 `fuzzy` 다.

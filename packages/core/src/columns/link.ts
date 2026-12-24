@@ -1,10 +1,10 @@
 /**
- * 링크 슬라이스 `LinkMeta { link }` — 쓰는 길은 셀 정의의 `setCell({ link })` 하나다.
+ * 링크 슬라이스 `LinkMeta { link }` — 쓰는 길은 열의 `cell: { link }` 하나다.
  * 읽는 곳: mui `content/cellValue.tsx`(`link` 슬롯이 감싼다 → `TableContent` 가 클릭을 `onNavigate` 로 잇는다).
  */
-import type { ColumnMetaSource } from "../read";
+import type { ColumnMetaSource } from "./read";
 
-/** 링크 칸의 선언 — 행에서 앱 안 경로를 만드는 `to` 와 외부 URL 허용 여부 `external`. `setCell({ link })` 로 쓴다 */
+/** 링크 칸의 선언 — 행에서 앱 안 경로를 만드는 `to` 와 외부 URL 허용 여부 `external`. 열의 `cell: { link }` 로 쓴다 */
 export interface LinkSpec {
   /**
    * 링크 대상 — "/" 로 시작하는 앱 안 절대 경로(또는 `?…`·`#…`)를 반환해야 한다.

@@ -5,16 +5,14 @@
  */
 import { describe, expect, it } from "vitest";
 import { renderHook } from "@testing-library/react";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import { FilterValueError } from "./applyColumnFilters";
 import type { TableRequest } from "../contract";
 import { useTableData } from "../hooks/useTableData";
 
 interface Row { idx: number; name: string | null }
 
-const h = createColumnHelper<Row>();
-const columns = buildColumns<Row>([h.text({ key: "name", header: "이름" })]);
+const columns = defineColumns<Row>([{ type: "text", key: "name", header: "이름" }]);
 const rows: Row[] = [{ idx: 1, name: "배추김치" }, { idx: 2, name: null }];
 
 function requestWith(value: string): TableRequest {

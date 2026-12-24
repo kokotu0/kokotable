@@ -91,7 +91,7 @@ export const LOADING_STATUS: ClientTableStatus = { isLoading: true, isInitialLoa
 /** `remember` 는 저장 이름이 있어야 한다 — `urlSync` 는 주소 파라미터(`paramKey`, 기본 `tp`)를 쓰므로 `key` 가 없어도 된다 */
 export function checkNamedFeatures(options: { key?: string; remember?: unknown }): void {
   if (options.remember && !options.key) {
-    throw new Error(`[koko-table] useKokoTable: remember 는 저장할 이름이 필요합니다 — key 를 주세요 (예: key: "orders").`);
+    throw new Error(`[kokotable] useKokoTable: remember 는 저장할 이름이 필요합니다 — key 를 주세요 (예: key: "orders").`);
   }
 }
 
@@ -99,7 +99,7 @@ export function checkNamedFeatures(options: { key?: string; remember?: unknown }
 export function checkSearchIn<T extends RowData>(searchIn: readonly string[] | undefined, columns: TableColumnDefs<T>): void {
   if (searchIn === undefined) return;
   if (searchIn.length === 0) {
-    throw new Error("[koko-table] searchIn: [] 은 쓰지 않습니다 — 위쪽 검색창을 없애려면 features: { search: false } 를 쓰세요.");
+    throw new Error("[kokotable] searchIn: [] 은 쓰지 않습니다 — 위쪽 검색창을 없애려면 features: { search: false } 를 쓰세요.");
   }
   const byKey = new Map(flattenColumnDefs(columns).map((column) => [columnKey(column), column] as const));
   for (const id of searchIn) {
@@ -108,7 +108,7 @@ export function checkSearchIn<T extends RowData>(searchIn: readonly string[] | u
     if (!column || isVirtualColumn(column)) continue;
     const kind = resolveDataKind(column);
     if (kind !== "text") {
-      throw new Error(`[koko-table] searchIn: "${id}" 는 ${kind} 열이라 글자로 찾을 수 없습니다 — 글자 열만 넣으세요.`);
+      throw new Error(`[kokotable] searchIn: "${id}" 는 ${kind} 열이라 글자로 찾을 수 없습니다 — 글자 열만 넣으세요.`);
     }
   }
 }

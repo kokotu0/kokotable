@@ -123,6 +123,11 @@
           "target": "components/kokotable/filter-input.tsx"
         },
         {
+          "path": "view/filter/filterInputClass.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/filter-input-class.tsx"
+        },
+        {
           "path": "view/filter/inputs/TextFilterInput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-text.tsx"

@@ -7,7 +7,7 @@ async function readJson<R>(response: Response, url: string): Promise<R> {
     const body = await response.text().catch(() => "");
     // 화면이 `status` 로 400(조건을 해석하지 못함)과 다른 실패를 가른다 — errorStatus()
     throw Object.assign(
-      new Error(`[koko-table] ${url} 이 ${response.status} 로 답했습니다${body ? ": " + body.slice(0, 300) : ""}`),
+      new Error(`[kokotable] ${url} 이 ${response.status} 로 답했습니다${body ? ": " + body.slice(0, 300) : ""}`),
       { status: response.status },
     );
   }

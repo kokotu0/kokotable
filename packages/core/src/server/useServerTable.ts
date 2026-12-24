@@ -104,7 +104,7 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
   const server = definition.server;
   if (resolveDefinitionMode(definition) !== "server" || !server) {
     throw new Error(
-      `[koko-table] useServerTable("${definition.key}"): 서버 모드 정의(\`server.queryFn\`)가 아닙니다 — ` +
+      `[kokotable] useServerTable("${definition.key}"): 서버 모드 정의(\`server.queryFn\`)가 아닙니다 — ` +
         "클라이언트 모드는 useClientTable 로 조립합니다.",
     );
   }
@@ -223,7 +223,7 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
       const total = response.meta?.total_count;
       if (total != null && rows.length < total) {
         throw new Error(
-          `[koko-table] "${definition.key}": 조건에 맞는 ${total}건 가운데 ${rows.length}건만 받아 전체 행을 돌려줄 수 없습니다 — ` +
+          `[kokotable] "${definition.key}": 조건에 맞는 ${total}건 가운데 ${rows.length}건만 받아 전체 행을 돌려줄 수 없습니다 — ` +
             "서버의 쪽 크기 상한에 걸린 것입니다. 상한을 올리거나 파일을 만들어 주는 주소를 따로 두세요.",
         );
       }

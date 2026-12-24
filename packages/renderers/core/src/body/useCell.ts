@@ -39,7 +39,7 @@ export interface UseCellOptions<T extends RowData> {
   draftCells?: ReadonlyMap<string, unknown>;
   /** 셀 단위 검증 오류 — `fieldErrors[rowId][columnId]`. */
   fieldErrors?: FieldErrors;
-  /** 표 전체 셀 정렬(열의 `setAlign` 이 우선). */
+  /** 표 전체 셀 정렬(열의 `align` 이 우선). */
   cellAlign?: CellAlign;
   /** 값을 그리지 않을 열 — 그룹 모드에서 묶인 열의 말단 칸(`groupedLeafCells: "hide"`). */
   blankCells?: ReadonlySet<string>;
@@ -97,7 +97,7 @@ export interface UseCellReturn<T extends RowData> {
   error: CellErrorInfo;
   /** 값을 비울 칸인가(편집기는 그대로 그린다). */
   blank: boolean;
-  /** 열이 말줄임을 선언했나(`setSizing({ ellipsis })`). */
+  /** 열이 말줄임을 선언했나(`cell: { ellipsis }`). */
   ellipsis: boolean;
   /** 칸 툴팁 글 — 오류가 없고 편집 중이 아니고 비운 칸이 아닐 때만 부른다. 없으면 `undefined`. */
   getTooltipText: () => string | undefined;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import type { PivotResult } from "@koko-table/core";
+import type { PivotResult } from "kokotable";
 import { runClientPivot } from "kokotable/engine";
 import { SearchField, PivotTable, SearchBar, SideFilterLayout, TopFilterLayout } from "#kit";
 import { rows, useScreen } from "./fixture";

@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useState } from "react";
 import { localizeOptions, type OptionLabels } from "../../../../core/src/columns/optionLabels";
-import { relationColumnsOf } from "../../../../core/src/columns/presets/relation";
+import { relationColumnsOf } from "../../../../core/src/columns/relation";
 import { selectOptionsOf } from "../../../../core/src/columns/read";
 import { describeFilter } from "../../../../core/src/filters/describe";
 import type { FilterField } from "../../../../core/src/columnFilters/filter";

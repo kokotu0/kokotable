@@ -1,6 +1,6 @@
 /**
  * 내장 필터 kind — 전부 `defineFilterKind` 로 정의하고 전역 `filterKinds` 에 등록한다.
- * helper 프리셋·`ColumnBuilder` 가 `filter.kind` 에 이것을 넣는다(dogfooding).
+ * `defineColumns` 가 `filter.kind` 에 이것을 넣는다(dogfooding).
  */
 import type { AnyFilterKind, FilterVariant } from "../../types";
 import { filterKinds } from "../kind";
@@ -57,7 +57,7 @@ declare module "../filterKind" {
 }
 
 /**
- * variant → 내장 kind. `ColumnBuilder.setFilter({ variant })` / `dataType` 유추가 kind 를 함께 붙이는 표.
+ * variant → 내장 kind. 열의 `filter: { variant }` 와 `dataType` 유추가 kind 를 함께 붙이는 표.
  * `custom` 은 kind 가 없다(호출부가 `render` 로 값 해석을 전담).
  */
 export const BUILTIN_KIND_BY_VARIANT: Partial<Record<FilterVariant, AnyFilterKind>> = {

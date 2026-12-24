@@ -11,7 +11,7 @@ import type { RowData } from "@tanstack/react-table";
 import type { SelectOption, TableColumnDefs } from "../types/column";
 import { columnKey } from "../columnFilters/deriveOperators";
 import { flattenColumnDefs, selectOptionsOf } from "../columns/read";
-import { cascadeLevelsOf } from "../columns/presets/cascade";
+import { cascadeLevelsOf } from "../columns/cascade";
 import type { LabelResolver } from "../columns/labels";
 
 /** 통합 열의 그룹 방식 — 단계마다 한 겹(`levels`) 또는 가장 깊은 단계 하나(`leaf`) */

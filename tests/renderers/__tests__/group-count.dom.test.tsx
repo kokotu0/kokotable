@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { useMemo } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch, type FlatItem } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
 import { KokoProvider, TableContent } from "#kit";
@@ -16,10 +15,9 @@ import { type GroupCountDisplay } from "kokotable/renderers/core";
 
 interface Row { idx: number; channel: string; amount: number }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "channel", header: "채널" }).setGroup(true),
-  helper.number({ key: "amount", header: "금액" }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "channel", header: "채널", group: true },
+  { type: "number", key: "amount", header: "금액" },
 ]);
 
 // 쿠팡 2건 · 네이버 1건 — 그룹은 값 순이라 네이버가 먼저

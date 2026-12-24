@@ -3,7 +3,7 @@ import { flexRender, type Cell, type RowData } from "@tanstack/react-table";
 import { CELL_OPTION_LABELS, cellDecorOf, cellPlaceholderOf } from "../../../../core/src/columns/cellDecor";
 import type { OptionLabels } from "../../../../core/src/columns/optionLabels";
 import { columnMetaOf } from "../../../../core/src/columnFilters/deriveOperators";
-import { linkOf, safeLinkHref } from "../../../../core/src/columns/presets/link";
+import { linkOf, safeLinkHref } from "../../../../core/src/columns/link";
 import { columnValueKind } from "../../../../core/src/columns/read";
 import { createRegistry, isRegistry, toRegistry, type Registry } from "../../../../core/src/registry";
 import { isEmptyCellValue, type CellContext, type CellRendererDef } from "../cells";
@@ -26,7 +26,7 @@ function warnUnsafeLink(columnId: string, href: unknown): void {
   if (unsafeLinkWarned.has(columnId) || typeof console === "undefined" || !isDevelopment()) return;
   unsafeLinkWarned.add(columnId);
   console.warn(
-    `[koko-table] 링크 열 "${columnId}": 안전하지 않은 주소라 링크 없이 글자만 그립니다 (${JSON.stringify(String(href)).slice(0, 120)}). ` +
+    `[kokotable] 링크 열 "${columnId}": 안전하지 않은 주소라 링크 없이 글자만 그립니다 (${JSON.stringify(String(href)).slice(0, 120)}). ` +
       '`to` 는 "/" 로 시작하는 앱 안 경로(또는 ?…·#…)를 돌려줘야 합니다. 외부 http(s) 주소는 `cell: { link: { to, external: true } }`.',
   );
 }
@@ -95,7 +95,7 @@ export function resolveCellRenderer<T extends RowData>(
     if (!best || order < best.order || (order === best.order && index < best.index)) best = { def, order, index };
   });
   if (best) return best.def;
-  // 선택지가 있는 글자 열은 `enum` 렌더러에 닿는다 — 헬퍼는 enum 열을 만들지 않는다
+  // 선택지가 있는 글자 열은 `enum` 렌더러에 닿는다 — `defineColumns` 는 enum 열을 만들지 않는다
   const dataType = columnValueKind(ctx.column.columnDef);
   const byType = defs.find((def) => def.id === dataType && !def.when);
   return byType ?? undefined;
@@ -149,7 +149,7 @@ export function renderCellContent<T extends RowData>(
   }
 
   const baseContext = cell.getContext();
-  // 선택지 문구를 컨텍스트에 실어 보낸다 — 코어의 기본 셀·`setCell` 렌더러가 라벨을 이 문구로 그린다
+  // 선택지 문구를 컨텍스트에 실어 보낸다 — 코어의 기본 셀과 열의 `cell` 렌더러가 라벨을 이 문구로 그린다
   const context = {
     ...baseContext,
     ...(override ? { getValue: () => override.value, renderValue: () => override.value } : {}),

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { textKind } from "kokotable/engine";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
@@ -9,11 +9,11 @@ import { KokoProvider, PivotTable } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
 import { RendererProvider } from "kokotable/renderers/core";
 import { FilterInput } from "#kit";
-import { helper, rows, type Row } from "./fixture";
+import { rows, type Row } from "./fixture";
 
 const definition = tableOptions<Row>({
   key: "renderer-mui", data: rows, row: { id: (row) => String(row.idx) },
-  columns: buildColumns<Row>([helper.text({ key: "customer", header: "거래처", edit: true })]),
+  columns: defineColumns<Row>([{ type: "text", key: "customer", header: "거래처", edit: true }]),
   features: { columnMenu: true },
 });
 

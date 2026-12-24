@@ -6,8 +6,7 @@
  * 서버는 응답 모델의 계산 필드 / SQL 식으로, 클라이언트는 accessorFn 으로 두었을 때 답이 같아야 한다.
  */
 import { describe, expect, it } from "vitest";
-import { createColumnHelper } from "../columns/helper";
-import { buildColumns } from "../columns/ColumnBuilder";
+import { defineColumns } from "../columns/defineColumns";
 import { runClientQuery } from "./runClientQuery";
 import { groupRows, paginateTopGroups } from "../grouping/groupRows";
 import { computedAccessorOf, createRowValueReader } from "./rowValue";
@@ -29,35 +28,31 @@ const LINES: Line[] = [
   { idx: 3, unit_price: 200, quantity: 2, order: { customer: { name: "이바다", grade: "GOLD" } } },
 ];
 
-const h = createColumnHelper<Line>();
-const columns = buildColumns<Line>([
-  h.number({ key: "unit_price", header: "단가", group: true }),
-  h.number({ key: "quantity", header: "수량" }),
-  h.number({ key: "lineTotal", header: "품목 금액", group: true, agg: { aggregations: ["sum"] } })
-    .setProps({ accessorFn: (row) => row.unit_price * row.quantity }),
-  h.text({ key: "customerLabel", header: "고객 표시", group: true })
-    .setProps({ accessorFn: (row) => `${row.order.customer.name} (${row.order.customer.grade})` }),
+const columns = defineColumns<Line>([
+  { type: "number", key: "unit_price", header: "단가", group: true },
+  { type: "number", key: "quantity", header: "수량" },
+  { type: "number", id: "lineTotal", header: "품목 금액", group: true, agg: "sum", value: (row) => row.unit_price * row.quantity },
+  { type: "text", id: "customerLabel", header: "고객 표시", group: true, value: (row) => `${row.order.customer.name} (${row.order.customer.grade})` },
 ]);
 
 const lineTotalOf = (row: Line) => row.unit_price * row.quantity;
 const labelOf = (row: Line) => `${row.order.customer.name} (${row.order.customer.grade})`;
 
 describe("계산 열을 알아보는 규칙", () => {
-  it("key 경로를 읽기만 하는 빌더 열은 계산 열이 아니다", () => {
-    expect(computedAccessorOf(h.text({ key: "order.customer.name", header: "고객" }).build())).toBeUndefined();
-    expect(computedAccessorOf(h.number({ key: "quantity", header: "수량" }).build())).toBeUndefined();
+  it("key 경로를 읽기만 하는 열은 계산 열이 아니다", () => {
+    expect(computedAccessorOf(defineColumns<Line>([{ type: "text", key: "order.customer.name", header: "고객" }])[0]!)).toBeUndefined();
+    expect(computedAccessorOf(defineColumns<Line>([{ type: "number", key: "quantity", header: "수량" }])[0]!)).toBeUndefined();
   });
 
-  it("setProps 로 넣은 accessorFn 과 직접 쓴 정의의 accessorFn 은 계산 열이다", () => {
-    const built = h.number({ key: "lineTotal", header: "품목 금액" })
-      .setProps({ accessorFn: lineTotalOf }).build();
+  it("value 로 준 계산과 직접 쓴 정의의 accessorFn 은 계산 열이다", () => {
+    const built = defineColumns<Line>([{ type: "number", id: "lineTotal", header: "품목 금액", value: lineTotalOf }])[0]!;
     const raw: TableColumnDef<Line> = { id: "lineTotal", header: "품목 금액", accessorFn: lineTotalOf };
     expect(computedAccessorOf(built)?.(LINES[2])).toBe(400);
     expect(computedAccessorOf(raw)?.(LINES[2])).toBe(400);
   });
 
   it("계산 열이 없으면 읽는 길은 경로 읽기 그대로다", () => {
-    const read = createRowValueReader(buildColumns<Line>([h.number({ key: "quantity", header: "수량" })]));
+    const read = createRowValueReader(defineColumns<Line>([{ type: "number", key: "quantity", header: "수량" }]));
     expect(read(LINES[0], "quantity")).toBe(2);
     expect(read(LINES[0], "order.customer.name")).toBe("김하늘");
   });

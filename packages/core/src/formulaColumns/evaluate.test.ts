@@ -3,8 +3,7 @@
  * 서버가 400 을 낼 식은 같은 문구의 `FilterValueError` 로 거절하는지 본다(뜻은 서버 `expression.py` 의 SQL 번역).
  */
 import { describe, expect, it } from "vitest";
-import { createColumnHelper } from "../columns/helper";
-import { buildColumns } from "../columns/ColumnBuilder";
+import { defineColumns } from "../columns/defineColumns";
 import { runClientQuery } from "../client/runClientQuery";
 import { FilterValueError } from "../columnFilters/applyColumnFilters";
 import { groupRows } from "../grouping/groupRows";
@@ -25,13 +24,12 @@ const ROWS: Order[] = [
   { idx: 3, name: "다", amount: null, qty: 2, ordered_at: "2026-02-15T12:00:00" },
 ];
 
-const h = createColumnHelper<Order>();
-const columns = buildColumns<Order>([
-  h.number({ key: "idx", header: "번호" }),
-  h.text({ key: "name", header: "이름" }),
-  h.number({ key: "amount", header: "금액" }),
-  h.number({ key: "qty", header: "수량" }),
-  h.date({ key: "ordered_at", header: "주문", withTime: true }),
+const columns = defineColumns<Order>([
+  { type: "number", key: "idx", header: "번호" },
+  { type: "text", key: "name", header: "이름" },
+  { type: "number", key: "amount", header: "금액" },
+  { type: "number", key: "qty", header: "수량" },
+  { type: "date", key: "ordered_at", header: "주문", withTime: true },
 ]);
 
 const run = (request: TableRequest) => runClientQuery(ROWS, columns, request);

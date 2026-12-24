@@ -2,7 +2,7 @@ import { choices, openSelect, selectedLabel } from "./selectMenu";
 // 표시 문구 — 쪽 크기 '전체', 묶었을 때의 그룹 단위(두 모드), EN_LABELS 에서 선택 바·단계 펼침·적용 조건 창이 영어
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { PAGE_SIZE_ALL } from "@koko-table/core";
+import { PAGE_SIZE_ALL } from "kokotable";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { type ExpandState, type SelectionSource } from "kokotable/engine";

@@ -119,7 +119,7 @@ export function missingDescriptions(details = collectApiDetails()) {
 /** 진입점마다 한 줄 소개 — 문서 'API 목록' 의 절 머리 */
 const ENTRY_NOTES = {
   kokotable: "표를 선언하는 데 쓰는 이름입니다. 표 훅(`useKokoTable` — `rows` 면 클라이언트, `getRows` 면 서버) · 피벗 훅(`usePivot`), 열 정의(`defineColumns`), 옵션 · 표 객체 타입, 계약 타입, 확장(`defineAggregation` · `defineFilterKind` · `defineExportFormatter`), 프리셋, 내보내기가 여기 있습니다. 안내: [컬럼 정의](column-definition.md) · [셀 정의](cell-definition.md) · [행 다루기](guides/rows.md) · [핵심 개념](concepts.md).",
-  "kokotable/engine": "렌더러나 프리셋 팩을 만들거나 표를 손으로 조립할 때 쓰는 이름입니다. 조립 훅(`useTableSearch` · `useTableData` · `useGrouping` · `useUrlSync`), 상태 codec, 필터 엔진, 연산자 표, 클라이언트 파이프라인, 소스 어댑터, meta 접근자(`…Of`), 구조 값 열의 세터가 여기 있습니다. 배열로 [피벗 교차표](guides/pivot.md)를 만들 때는 여기서 `runClientPivot`을 가져옵니다. 안내: [확장 계약 설계](extension-design.md).",
+  "kokotable/engine": "렌더러를 만들거나 표를 손으로 조립할 때 쓰는 이름입니다. 조립 훅(`useTableSearch` · `useTableData` · `useGrouping` · `useUrlSync`), 상태 codec, 필터 엔진, 연산자 표, 클라이언트 파이프라인, 소스 어댑터, meta 접근자(`…Of`)가 여기 있습니다. 배열로 [피벗 교차표](guides/pivot.md)를 만들 때는 여기서 `runClientPivot`을 가져옵니다. 안내: [확장 계약 설계](extension-design.md).",
   "kokotable/table": "앱 코드가 한 import 줄로 쓰는 이름입니다. 표 만들기(`defineColumns` · `useKokoTable`), `KokoProvider` · `KokoTable` · `TableRoot`, 자리에 놓는 부품이 여기 있습니다. 키트 모양은 `KokoProvider`의 `renderer`에 `kokotable/renderers/<키트>`의 렌더러(`muiRenderer` 등)를 넘겨 고릅니다. 안내: [KokoTable props](guides/table-screen.md) · [덮어쓰기와 확장](customization.md) · [테마](theming.md).",
   "kokotable/table/virtual": "행이 많은 표를 가상화해 그리는 표 화면입니다. 안내: [페이지 · 가상화](guides/pagination-virtualization.md).",
   "kokotable/renderers/core": "기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).",
@@ -158,7 +158,7 @@ function renderTaskIndex(details, reference) {
     `| 앱 전체 기본값 바꾸기 | ${mui("KokoProvider")} | ${mui("KokoProviderDefaults")} · ${mui("KokoProviderProps")} |`,
     `| 많은 행·열 가상화하기 | ${api("kokotable/table/virtual", "VirtualKokoTable")} | ${api("kokotable/table/virtual", "VirtualKokoTableProps")} · ${api("kokotable/table/virtual", "VirtualTableContentProps")} |`,
     "",
-    "렌더러나 팩을 확장한다면 [엔진 전체 참조](api-engine.md)에서 시작하세요. 여러 진입점이 같은 선언을 내보내면 처음 내보내는 진입점의 절로 연결합니다. 그래서 아래 이름 수는 진입점마다 센 것이고, 같은 선언이 여러 진입점에 함께 들어갈 수 있습니다.", "",
+    "렌더러를 확장한다면 [엔진 전체 참조](api-engine.md)에서 시작하세요. 여러 진입점이 같은 선언을 내보내면 처음 내보내는 진입점의 절로 연결합니다. 그래서 아래 이름 수는 진입점마다 센 것이고, 같은 선언이 여러 진입점에 함께 들어갈 수 있습니다.", "",
   ];
 }
 

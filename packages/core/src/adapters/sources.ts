@@ -87,7 +87,6 @@ export function filterSourceFromTable<T extends RowData>(table: Table<T>): Filte
           operatorOptions: resolveOperatorOptions(def),
           // kind 별 값 타입으로 좁혀진 render 를 필드 계약(unknown) 으로 넘긴다
           render: def.filter?.render as FilterRender | undefined,
-          detail: def.filter?.detail,
         });
       }
       return fields;

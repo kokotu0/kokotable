@@ -84,7 +84,7 @@ export interface TableDefaults {
    */
   columnResizeMode?: "onChange" | "onEnd" | "guide";
   /**
-   * 사용자 설정 기억 기본 — 정의 최상위 `remember`(·`features.remember`)가 없을 때 `KokoTableScreen` 이 쓴다
+   * 사용자 설정 기억 기본 — 정의에 `remember` 가 없을 때 `KokoTableScreen` 이 쓴다
    * @default 없음
    */
   remember?: TableRememberOption;

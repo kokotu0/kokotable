@@ -30,9 +30,6 @@
       "kokotable/table/virtual": [
         "./packages/table-virtual.ts"
       ],
-      "@koko-table/core": [
-        "./packages/core/src/index.ts"
-      ],
       "kokotable/renderers/mui": [
         "./packages/renderers/mui/src/index.ts"
       ],

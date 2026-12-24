@@ -1,15 +1,13 @@
 // 텍스트 필터 — 또는·그리고·제외는 입력칸 끝 버튼의 메뉴로. 칩 줄이 없어 필드가 한 줄이다.
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch } from "kokotable/engine";
 import { FilterArea } from "#kit";
 
 interface Row { idx: number; customer: string }
-const h = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([h.text({ key: "customer", header: "거래처" })]);
+const columns: TableColumnDefs<Row> = defineColumns<Row>([{ type: "text", key: "customer", header: "거래처" }]);
 
 function Harness() {
   const search = useTableSearch<Row>({ columns });
@@ -112,8 +110,7 @@ describe("텍스트 · 숫자 필터 — 치는 동안 값을 넘긴다(조회 �
 
   it("숫자 범위 칸은 '1.' · '-' 를 치는 중에도 글자를 지우지 않고, 수가 되면 넘긴다", () => {
     interface NRow { idx: number; amount: number }
-    const nh = createColumnHelper<NRow>();
-    const ncols: TableColumnDefs<NRow> = buildColumns<NRow>([nh.number({ key: "amount", header: "금액" })]);
+    const ncols: TableColumnDefs<NRow> = defineColumns<NRow>([{ type: "number", key: "amount", header: "금액" }]);
     function NumberHarness() {
       const search = useTableSearch<NRow>({ columns: ncols });
       return (

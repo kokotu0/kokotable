@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { type TableColumnDefs, type TableRowContext } from "@koko-table/core";
+import { type TableColumnDefs, type TableRowContext } from "kokotable";
 import { configureTableDefaults } from "../../../packages/core/src/defaults";
 import { tableOptions, type TableDefinition } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";

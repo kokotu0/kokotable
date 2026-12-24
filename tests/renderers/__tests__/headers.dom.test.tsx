@@ -1,17 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { TableOptions } from "@tanstack/react-table";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { contentSource, sortSource } from "kokotable/engine";
 import { KokoProvider, TableContent, defineHeader, type HeaderDef } from "#kit";
 import { defaultHeader, compactHeader } from "../../../packages/renderers/core/src/view/headers/defaultHeader";
 import { rows, useScreen, type Row } from "./fixture";
 
-const helper = createColumnHelper<Row>();
-
 function Table({ columns, tableOptions, ...rest }: {
-  columns?: ReturnType<typeof buildColumns<Row>>;
+  columns?: ReturnType<typeof defineColumns<Row>>;
   tableOptions?: Partial<TableOptions<Row>>;
 } & Partial<Omit<React.ComponentProps<typeof TableContent<Row>>, "table" | "content" | "sort">>) {
   const { table, data, search } = useScreen({ columns, data: rows, tableOptions });
@@ -146,11 +143,11 @@ describe("defineHeader — 적용 순서", () => {
   it("meta.header(id 또는 정의) > Provider headers 중 when 이 참인 첫 정의 > 기본", () => {
     const provided = defineHeader<Row>({ id: "provided", when: (ctx) => ctx.column.id !== "memo", rules: { canHide: () => false } });
     const inline: HeaderDef<Row> = defineHeader<Row>({ id: "inline", rules: { canHide: () => true } });
-    const columns = buildColumns<Row>([
-      helper.text({ key: "customer", header: { label: "거래처", def: inline } }),
-      helper.number({ key: "amount", header: { label: "금액", def: "compact" } }),
-      helper.text({ key: "memo", header: "메모" }),
-      helper.text({ key: "channel", header: "채널", options: [] }),
+    const columns = defineColumns<Row>([
+      { type: "text", key: "customer", header: { label: "거래처", def: inline } },
+      { type: "number", key: "amount", header: { label: "금액", def: "compact" } },
+      { type: "text", key: "memo", header: "메모" },
+      { type: "text", key: "channel", header: "채널", options: [] },
     ]);
     render(
       <KokoProvider headers={[provided]}>
@@ -231,10 +228,10 @@ describe("헤더 툴팁 — 컬럼 설명이 정렬 안내를 이긴다", () => 
 
   it("컬럼 툴팁이 있으면 그것만 뜬다", () => {
     vi.useFakeTimers();
-    const columns = buildColumns<Row>([
-      helper.text({ key: "customer", header: { label: "거래처", tooltip: "발주서의 거래처명" } }),
+    const columns = defineColumns<Row>([
+      { type: "text", key: "customer", header: { label: "거래처", tooltip: "발주서의 거래처명" } },
       // Probe 가 읽는 컬럼 — 없으면 TanStack 이 경고를 찍는다
-      helper.number({ key: "amount", header: "금액" }),
+      { type: "number", key: "amount", header: "금액" },
     ]);
     render(<Table columns={columns} />);
     expect(screen.getByRole("button", { name: "거래처" })).toBeTruthy();
@@ -256,15 +253,15 @@ describe("헤더 툴팁 — 컬럼 설명이 정렬 안내를 이긴다", () => 
   });
 });
 
-// 컬럼이 setSort({ descFirst }) 로 선언해도 검색 상태 경로가 무시했다
-describe("정렬 첫 방향 — setSort({ descFirst })", () => {
+// 컬럼이 sort: { descFirst } 로 선언해도 검색 상태 경로가 무시했다
+describe("정렬 첫 방향 — sort: { descFirst }", () => {
   const sorting = () => JSON.parse(screen.getByTestId("sorting").textContent!);
   const click = (columnId: string) =>
     act(() => { fireEvent.click(th(columnId).querySelector(".koko-header-sort") as HTMLElement); });
 
   it("descFirst 컬럼은 내림 → 오름 → 해제 로 돈다", () => {
-    const columns = buildColumns<Row>([
-      helper.number({ key: "amount", header: "금액" }).setSort({ descFirst: true }),
+    const columns = defineColumns<Row>([
+      { type: "number", key: "amount", header: "금액", sort: { descFirst: true } },
     ]);
     render(<Table columns={columns} />);
     click("amount");

@@ -3,8 +3,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import { cascade, load } from "../index";
 import { tableOptions } from "../definition/types";
 import { useClientTable } from "../definition/useDefinition";
@@ -15,8 +14,6 @@ interface Row {
   product: string;
 }
 
-const h = createColumnHelper<Row>();
-
 const fetchItems = vi.fn(async () => [
   { value: "p1", label: "모자", parent: "의류" },
   { value: "p2", label: "셔츠", parent: "의류" },
@@ -25,9 +22,9 @@ const fetchItems = vi.fn(async () => [
 
 function makeDefinition() {
   const items = load(() => fetchItems());
-  const columns = buildColumns<Row>([
-    h.text({ key: "category", header: "분류", options: [{ value: "의류", label: "의류" }, { value: "식품", label: "식품" }] }),
-    h.text({ key: "product", header: "상품", options: cascade({ dependsOn: "category", items }) }),
+  const columns = defineColumns<Row>([
+    { type: "text", key: "category", header: "분류", options: [{ value: "의류", label: "의류" }, { value: "식품", label: "식품" }] },
+    { type: "text", key: "product", header: "상품", options: cascade({ dependsOn: "category", items }) },
   ]);
   return tableOptions<Row>({
     key: "cascade-load",

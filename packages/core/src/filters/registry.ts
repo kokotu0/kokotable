@@ -63,7 +63,7 @@ export function resolveDataKind<T extends RowData>(column?: TableColumnDef<T>): 
   if (kindDataKind) return kindDataKind;
 
   // `filter.variant` 가 가상 경로(관계·선형)면 dataType 보다 먼저 판정한다.
-  // `ColumnBuilder` 는 dataType 을 항상 채우기 때문에(`ColumnIsRelation` 도 "text"),
+  // `defineColumns` 는 dataType 을 항상 채우기 때문에(`ColumnIsRelation` 도 "text"),
   // dataType 을 먼저 보면 관계 필터가 텍스트 fuzzy 폴백으로 떨어져 hasChild 가
   // 0건, hasAny/hasAll 이 조건을 무시하는 결함이 있었다.
   if (column?.filter?.variant === "relation") return "relation";

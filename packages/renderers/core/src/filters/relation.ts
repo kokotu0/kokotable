@@ -1,16 +1,20 @@
 'use client';
 import { splitCascadePath } from "../../../../core/src/filters/kinds/cascade";
-import { useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import {
   isValuelessConditionOperator,
   newRelationCondition,
   relationColumnsOf,
   relationConditionDefaultValue,
   relationConditionOperators,
-} from "../../../../core/src/columns/presets/relation";
+  relationOptionsOf,
+} from "../../../../core/src/columns/relation";
+import { isOptionsLoading, loadedItemsOf, startOptionsLoad, subscribeOptionsLoad } from "../../../../core/src/columns/options";
+import { isLoadedOptions, type LoadedOptions } from "../../../../core/src/columns/props";
+import type { RelationField } from "../../../../core/src/columns/defineColumns";
 import { DEFAULT_DESCRIBE_LABELS, describeScalar } from "../../../../core/src/filters/describe";
 import type { FilterField } from "../../../../core/src/columnFilters/filter";
-import type { RelationConditionOperator, RelationInnerColumn } from "../../../../core/src/columns/presets/relation";
+import type { RelationConditionOperator, RelationInnerOption } from "../../../../core/src/columns/relation";
 import type { RelationCondition, RelationFilterValue } from "../../../../core/src/filters/relation";
 import type { KokoTableLabels, KokoUiLabels } from "../labels";
 import { useTableLabels } from "../provider";
@@ -54,8 +58,18 @@ export function relationOperatorLabel(labels: KokoTableLabels, operator: Relatio
   }
 }
 
-const optionsForDescribe = (column?: RelationInnerColumn) =>
-  column?.options?.map((option) => ({ value: String(option.value), label: option.label }));
+/** 하위 컬럼의 `load(fn)` */
+const loaderOf = (column?: RelationField) => (isLoadedOptions(column?.options) ? column.options as LoadedOptions<RelationInnerOption> : undefined);
+
+// `load(fn)` 마다 제 함수 — 나무 칸은 받은 목록을 이 함수로 기억하므로, 같은 fn 으로 새로 만든 `load` 는 다시 부른다
+const treeLoads = new WeakMap<LoadedOptions<RelationInnerOption>, NonNullable<RelationValueInput["load"]>>();
+function treeLoadOf(loader: LoadedOptions<RelationInnerOption>) {
+  let run = treeLoads.get(loader);
+  if (!run) treeLoads.set(loader, (run = async () => [...await loader.load()]));
+  return run;
+}
+
+const isPickable = (column: RelationField, value: unknown) => relationOptionsOf(column).some((option) => String(option.value) === value);
 
 /**
  * 조건 한 줄 요약 — "옵션명 포함 샤워".
@@ -66,21 +80,22 @@ const optionsForDescribe = (column?: RelationInnerColumn) =>
  */
 export function describeRelationCondition(
   condition: RelationCondition,
-  columns: RelationInnerColumn[],
+  columns: readonly RelationField[],
   operatorLabel: (operator: RelationConditionOperator) => string,
   valueLabels: Pick<KokoUiLabels, "valueNone" | "valueYes" | "valueNo">,
 ): string {
   const column = columns.find((c) => c.key === condition.column);
-  const head = `${column?.label ?? condition.column} ${operatorLabel(condition.operator)}`;
+  const head = `${column?.header ?? condition.column} ${operatorLabel(condition.operator)}`;
   if (isValuelessConditionOperator(condition.operator)) return head;
   const labels = { ...DEFAULT_DESCRIBE_LABELS, empty: valueLabels.valueNone, yes: valueLabels.valueYes, no: valueLabels.valueNo };
   if (column?.type === "tree") {
     // 경로 값은 단계 라벨을 이어 보인다("식품 › 사과")
-    const labelOf = (segment: string) => column.options?.find((option) => String(option.value) === segment)?.label ?? segment;
+    const labelOf = (segment: string) => relationOptionsOf(column).find((option) => String(option.value) === segment)?.label ?? segment;
     const paths = (Array.isArray(condition.value) ? condition.value : [condition.value]).map((path) => splitCascadePath(String(path)).map(labelOf).join(" › "));
     return `${head} ${paths.length ? paths.join(", ") : labels.empty}`;
   }
-  return `${head} ${describeScalar(condition.value, { options: optionsForDescribe(column), labels })}`;
+  const options = relationOptionsOf(column).map((option) => ({ value: String(option.value), label: option.label }));
+  return `${head} ${describeScalar(condition.value, { options, labels })}`;
 }
 
 /** 관계 조건 값 칸의 모양 — 하위 컬럼 `type` 이 정한다. 값 없는 연산자면 `none`. */
@@ -93,7 +108,7 @@ export interface RelationValueInput {
   options: Array<{ value: string; label: string; parent?: string }>;
   /** `tree` 칸의 고른 경로 목록. */
   paths?: string[];
-  /** `tree` 칸의 선택지를 불러오는 함수(하위 컬럼 `loadOptions`) — 있으면 `options` 대신. */
+  /** `tree` 칸의 선택지를 불러오는 함수(하위 컬럼의 `load(fn)`) — 있으면 `options` 대신. */
   load?: () => Promise<Array<{ value: string | number; label: string; parent?: string | number }>>;
   /** 칸 글자 → 조건 값. */
   parse: (raw: string) => RelationCondition["value"];
@@ -108,7 +123,7 @@ export interface RelationValueInput {
  * @param ui - UI 문구.
  */
 export function relationValueInput(
-  column: RelationInnerColumn | undefined, condition: RelationCondition, ui: KokoUiLabels,
+  column: RelationField | undefined, condition: RelationCondition, ui: KokoUiLabels,
 ): RelationValueInput {
   const base = { options: [] as Array<{ value: string; label: string }>, placeholder: ui.valuePlaceholder };
   if (isValuelessConditionOperator(condition.operator)) return { ...base, type: "none", value: "", parse: () => condition.value };
@@ -128,11 +143,12 @@ export function relationValueInput(
     };
   }
   if (column?.type === "tree") {
+    const loader = loaderOf(column);
     return {
       ...base, type: "tree", value: "",
       paths: (Array.isArray(condition.value) ? condition.value : []).map(String),
-      ...(column.loadOptions ? { load: column.loadOptions } : {}),
-      options: (column.options ?? []).map((option) => ({
+      ...(loader ? { load: treeLoadOf(loader) } : {}),
+      options: relationOptionsOf(column).map((option) => ({
         value: String(option.value), label: option.label,
         ...(option.parent != null ? { parent: String(option.parent) } : {}),
       })),
@@ -140,14 +156,17 @@ export function relationValueInput(
     };
   }
   if (column?.type === "select") {
+    const value = String(condition.value ?? "");
+    const options = relationOptionsOf(column);
+    const loading = isOptionsLoading(loaderOf(column));
     return {
-      ...base, type: "select",
-      value: String(condition.value ?? ""),
-      options: (column.options ?? []).map((option) => ({ value: String(option.value), label: option.label })),
-      parse: (raw) => {
-        const picked = column.options?.find((option) => String(option.value) === raw);
-        return picked ? picked.value : raw;
-      },
+      ...base, type: "select", value,
+      options: [
+        // 아직 고르지 않았거나 라벨을 못 받은 값의 자리 — 없으면 칸이 비거나 브라우저가 첫 선택지를 고른 것처럼 보인다
+        ...((value === "" || loading) && !isPickable(column, value) ? [{ value, label: loading ? ui.optionsLoading : ui.selectPlaceholder }] : []),
+        ...options.map((option) => ({ value: String(option.value), label: option.label })),
+      ],
+      parse: (raw) => options.find((option) => String(option.value) === raw)?.value ?? raw,
     };
   }
   return { ...base, type: "text", value: String(condition.value ?? ""), parse: (raw) => raw };
@@ -156,7 +175,7 @@ export function relationValueInput(
 /** `useRelationFilter` 의 결과 — 요약 한 줄 + 팝오버 편집기(그룹 · 조건)의 상태와 동작. */
 export interface UseRelationFilterReturn {
   /** 하위 컬럼. */
-  innerColumns: RelationInnerColumn[];
+  innerColumns: readonly RelationField[];
   /** 구조 연산자(`hasChild` · `hasNotChild`)인가 — 그때는 편집기가 없고 요약만 그린다. */
   structural: boolean;
   /** 화면에 그릴 값 — 편집 중이면 편집 상태(빈 그룹 포함), 아니면 커밋된 값. */
@@ -184,11 +203,11 @@ export interface UseRelationFilterReturn {
   /** 조건을 모두 지우고 바로 조회한다. */
   clear: () => void;
   /** 하위 컬럼 찾기. */
-  columnOf: (key: string) => RelationInnerColumn | undefined;
+  columnOf: (key: string) => RelationField | undefined;
   /** 조건 연산자 문구. */
   operatorLabel: (operator: RelationConditionOperator) => string;
   /** 하위 컬럼이 허용하는 조건 연산자. */
-  operatorsFor: (column?: RelationInnerColumn) => readonly RelationConditionOperator[];
+  operatorsFor: (column?: RelationField) => readonly RelationConditionOperator[];
   /** 조건의 값 칸 모양. */
   valueInputFor: (condition: RelationCondition) => RelationValueInput;
   /** 조건 하나를 고친다. */
@@ -229,7 +248,8 @@ export interface UseRelationFilterReturn {
 export function useRelationFilter(field: FilterField): UseRelationFilterReturn {
   const labels = useTableLabels();
   const operatorLabel = (operator: RelationConditionOperator) => relationOperatorLabel(labels, operator);
-  const innerColumns = relationColumnsOf(field) ?? [];
+  const declared = relationColumnsOf(field);
+  const innerColumns = declared ?? [];
   // 값 없는 연산자(hasChild)로 바꾸면 값 자리에 `true` 가 들어온다 — 그룹 모양일 때만 읽는다
   const raw = field.value as RelationFilterValue | undefined;
   const committed = raw && Array.isArray(raw.groups) ? raw : emptyValue;
@@ -237,6 +257,17 @@ export function useRelationFilter(field: FilterField): UseRelationFilterReturn {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [editing, setEditing] = useState<RelationFilterValue | null>(null);
   const value = editing ?? committed;
+
+  // 고르기 칸의 `load(fn)` 은 편집기를 열 때 부른다 — 받아 둔 목록이 있으면 다시 부르지 않는다
+  const isOpen = !!anchor;
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    if (!isOpen) return;
+    const loaders = (declared ?? []).flatMap((column) => (column.type === "select" ? loaderOf(column) ?? [] : []));
+    const stops = loaders.map((loader) => subscribeOptionsLoad(loader, redraw));
+    for (const loader of loaders) if (!loadedItemsOf(loader)) startOptionsLoad(loader);
+    return () => { for (const stop of stops) stop(); };
+  }, [isOpen, declared]);
 
   const columnOf = (key: string) => innerColumns.find((column) => column.key === key);
   const conditions = value.groups.flatMap((group) => group.conditions ?? []);
@@ -255,8 +286,10 @@ export function useRelationFilter(field: FilterField): UseRelationFilterReturn {
     const groups = next.groups.map(group => ({
       conditions: group.conditions.filter(condition => {
         if (isValuelessConditionOperator(condition.operator)) return true;
-        const type = columnOf(condition.column)?.type;
-        if (type === "select" || type === "boolean") return true;
+        const column = columnOf(condition.column);
+        const type = column?.type;
+        if (type === "boolean") return true;
+        if (type === "select") return condition.value !== "" || isPickable(column!, "");
         if (Array.isArray(condition.value)) return condition.value.length > 0;
         if (typeof condition.value === "string") return condition.value.trim() !== "";
         return type !== "number" || typeof condition.value !== "number" || Number.isFinite(condition.value);
@@ -289,7 +322,7 @@ export function useRelationFilter(field: FilterField): UseRelationFilterReturn {
     editLabel: `${filterFieldName(field)} ${labels.ui.compactFilterEdit}`,
     clearLabel: `${filterFieldName(field)} ${labels.ui.compactFilterClear}`,
     anchor,
-    isOpen: !!anchor,
+    isOpen,
     openEditor: (el) => {
       // 열 때 커밋된 값을 복사한다 — 닫았다 열면 커밋된 것만 보인다
       setEditing(copyForEditing(committed));

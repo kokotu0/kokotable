@@ -11,9 +11,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo, useRef, useState } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch, type DataTable } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
 import { defineRenderer, htmlRenderer, useTableDefaults } from "kokotable/renderers/core";
@@ -24,19 +23,19 @@ interface CostRow { idx: number; c0: string; c1: string; c2: string; c3: string;
 const ROWS = 50;
 const DATA_COLUMNS = 8; // idx + c0..c7 = 9 열
 
-const h = createColumnHelper<CostRow>();
-
 /** 셀 렌더러 호출 수를 세는 컬럼 묶음 — 열마다 따로 센다 */
 function countingColumns(counter: { calls: number; perColumn: Record<string, number> }): TableColumnDefs<CostRow> {
   const count = (id: string) => {
     counter.calls += 1;
     counter.perColumn[id] = (counter.perColumn[id] ?? 0) + 1;
   };
-  return buildColumns<CostRow>([
-    h.number({ key: "idx", header: "번호", size: 80 }).setCell((p) => { count("idx"); return String(p.value); }),
+  return defineColumns<CostRow>([
+    { type: "number", key: "idx", header: "번호", size: 80, cell: (p) => { count("idx"); return String(p.value); } },
     ...Array.from({ length: DATA_COLUMNS }, (_, i) =>
-      h.text({ key: `c${i}` as keyof CostRow & string, header: `열 ${i}`, size: 120, edit: true })
-        .setCell((p) => { count(`c${i}`); return String(p.value ?? ""); }),
+      ({
+        type: "text" as const, key: `c${i}` as keyof CostRow & string, header: `열 ${i}`, size: 120, edit: true,
+        cell: (p: { value: unknown }) => { count(`c${i}`); return String(p.value ?? ""); },
+      }),
     ),
   ]);
 }
@@ -207,8 +206,8 @@ describe("모양을 JSX 안에 바로 적은 완성 화면", () => {
   type Row = { id: number; code: string };
   const rows: Row[] = Array.from({ length: 20 }, (_, i) => ({ id: i, code: `c${i}` }));
   let drawn = 0;
-  const columns = buildColumns<Row>([
-    createColumnHelper<Row>().text({ key: "code", header: "코드" }).setCell((p) => { drawn += 1; return String(p.value); }),
+  const columns = defineColumns<Row>([
+    { type: "text", key: "code", header: "코드", cell: (p) => { drawn += 1; return String(p.value); } },
   ]);
 
   type Look = (n: number) => { app?: Partial<KokoProviderProps>; table?: Partial<KokoTableProps<Row>> };
@@ -304,8 +303,8 @@ describe("표시 전용 열이 있는 완성 화면", () => {
   type Row = { id: number; code: string };
   const rows: Row[] = Array.from({ length: 20 }, (_, i) => ({ id: i, code: `c${i}` }));
   let drawn = 0;
-  const columns = buildColumns<Row>([
-    createColumnHelper<Row>().text({ key: "code", header: "코드" }).setCell((p) => { drawn += 1; return String(p.value); }),
+  const columns = defineColumns<Row>([
+    { type: "text", key: "code", header: "코드", cell: (p) => { drawn += 1; return String(p.value); } },
   ]);
   const heads = () => screen.getAllByRole("columnheader").length;
 

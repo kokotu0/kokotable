@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { createMemoryPresetStore, usePresets, type PresetStore, type TablePreset } from "@koko-table/core";
+import { createMemoryPresetStore, usePresets, type PresetStore, type TablePreset } from "kokotable";
 import { type PresetDensity } from "kokotable/engine";
 import { SearchField, PresetBar } from "#kit";
 import { useScreen } from "./fixture";

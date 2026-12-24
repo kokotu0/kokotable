@@ -1,19 +1,17 @@
 // 그룹핑 중 단계 펼치기는 그룹핑 바가 아니라 첫 데이터 컬럼 헤더의 아이콘으로 조작한다
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, flattenGroups } from "kokotable/engine";
 import { TableContent } from "#kit";
 import { withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
 
 interface Row { idx: number; channel: string; region: string; amount: number }
-const h = createColumnHelper<Row>();
-const base = buildColumns<Row>([
-  h.text({ key: "channel", header: "채널" }),
-  h.text({ key: "region", header: "지역" }),
-  h.number({ key: "amount", header: "금액" }),
+const base = defineColumns<Row>([
+  { type: "text", key: "channel", header: "채널" },
+  { type: "text", key: "region", header: "지역" },
+  { type: "number", key: "amount", header: "금액" },
 ]);
 const rows: Row[] = [
   { idx: 1, channel: "A", region: "서울", amount: 1 }, { idx: 2, channel: "A", region: "부산", amount: 2 },

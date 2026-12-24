@@ -1,7 +1,7 @@
 /**
  * 컬럼 정의 읽기 — 정의 시점에 확정된 값을 그대로 돌려주는 접근자.
  *
- * 읽는 쪽(훅·계약·렌더러)이 `meta?.x` 를 각자 해석하지 않게 한 곳에 둔다. 해석은 빌더(`setVisibility` 등)가
+ * 읽는 쪽(훅·계약·렌더러)이 `meta?.x` 를 각자 해석하지 않게 한 곳에 둔다. 해석은 `defineColumns` 가
  * 정의할 때 이미 끝냈다 — 여기서는 기본값만 채운다.
  */
 import type { RowData } from "@tanstack/react-table";
@@ -15,8 +15,8 @@ import type { CascadeGrouping } from "../grouping/cascade";
 import { loadedSelectOptions } from "./options";
 
 /**
- * 코어 슬라이스 — 이 모듈이 소유하는 키. `dataType`(생성자) · `visibility`(`setVisibility`) ·
- * `selectOptions`(`setOptions`) · `enableAgg`/`aggregations`(`setAgg`). 읽기는 아래 접근자.
+ * 코어 슬라이스 — 이 모듈이 소유하는 키. `dataType`(열의 `type`) · `visibility`(`hidden`) ·
+ * `selectOptions`(`options`) · `enableAgg`/`aggregations`(`agg` · `total`). 읽기는 아래 접근자.
  */
 export interface CoreMeta {
   /** 열 값의 데이터 타입. */
@@ -29,11 +29,11 @@ export interface CoreMeta {
   enableAgg?: boolean;
   /** 집계 함수 id — 내장 키는 자동완성, 레지스트리에 등록한 사용자 집계는 문자열 */
   aggregations?: AggregationId[];
-  /** 그룹 기본 묶는 단위 — `setGroup({ transform })`. 사용자가 그룹 설정에서 바꿀 수 있다 */
+  /** 그룹 기본 묶는 단위 — `group: { transform }`. 사용자가 그룹 설정에서 바꿀 수 있다 */
   groupTransform?: GroupingTransform | null;
-  /** 그룹 설정에서 고를 단위 목록 — `setGroup({ transforms })`. 없으면 열 타입의 기본 목록 */
+  /** 그룹 설정에서 고를 단위 목록 — `group: { transforms }`. 없으면 열 타입의 기본 목록 */
   groupTransforms?: readonly GroupingTransform[];
-  /** 통합 열의 기본 묶는 방식 — `setGroup({ cascade })` */
+  /** 통합 열의 기본 묶는 방식 — `group: { cascade }` */
   groupCascade?: CascadeGrouping;
   /** 처음 고정할 쪽 — `defineColumns` 의 `pin`. 표의 처음 열 고정(`columnPinning`)이 이것을 모은다 */
   pin?: "left" | "right";
@@ -69,8 +69,7 @@ export function isNeverVisible<T extends RowData>(column: TableColumnDef<T, any>
 
 /**
  * 필터 구역에서 빠지는가 — `filter.hidden` 이 **명시돼 있으면 그 값**, 없으면 `never` 여부.
- * 빌더는 `never` 의 filter 기본값을 `hidden` 으로 채우고 `filter: "visible"` 을 주면 `hidden: false` 를 명시하므로,
- * `setVisibility({ column: "never", filter: "visible" })` 열은 표에는 없어도 필터에는 남는다.
+ * `defineColumns` 는 `hidden: "always"` 열에 `filter.hidden: false` 를 적으므로 그 열은 표에는 없어도 필터에는 남는다.
  * 손으로 쓴 `meta.visibility: "never"` 정의(filter 미지정)는 지금처럼 필터도 없다.
  */
 export function isFilterHidden<T extends RowData>(column: TableColumnDef<T, any>): boolean {
@@ -81,7 +80,7 @@ export function isFilterHidden<T extends RowData>(column: TableColumnDef<T, any>
 }
 
 /**
- * 데이터 타입 — 미지정이면 `"text"`. 빌더는 생성자에서 항상 채우므로 손으로 쓴 정의만 기본값을 탄다.
+ * 데이터 타입 — 미지정이면 `"text"`. `defineColumns` 는 항상 채우므로 손으로 쓴 정의만 기본값을 탄다.
  * "선언됐는가" 자체가 판정 기준인 곳(`resolveDataKind` 의 variant 폴백, `isDataColumnDef`)은 이걸 쓰지 않는다.
  */
 export function columnDataType(column: ColumnMetaSource): ColumnDataType {
@@ -89,7 +88,7 @@ export function columnDataType(column: ColumnMetaSource): ColumnDataType {
 }
 
 /**
- * 열의 선택지(저장 모양, 값은 글자) — `setOptions` 의 고정 목록, 또는 `load(fn)` 으로 불러온 것. 없거나 아직 못 불렀으면 `undefined`.
+ * 열의 선택지(저장 모양, 값은 글자) — `options` 의 고정 목록, 또는 `load(fn)` 으로 불러온 것. 없거나 아직 못 불렀으면 `undefined`.
  * '전체' 항목이 앞에 붙어 있을 수 있다(`filter.allOption`).
  */
 export function selectOptionsOf(column: ColumnMetaSource): SelectOption[] | undefined {
@@ -107,17 +106,16 @@ export function hasSelectOptions(column: ColumnMetaSource): boolean {
 }
 
 /**
- * 선택지까지 본 데이터 종류 — `enum`(별칭 `select`)이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로.
- * 헬퍼는 `enum` 열을 만들지 않고 글자 열에 선택지를 얹으므로, enum 을 보던 곳(즉석 집계 후보 · 내보내기 포맷 id ·
+ * 선택지까지 본 데이터 종류 — `enum` 이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로.
+ * `defineColumns` 는 `enum` 열을 만들지 않고 글자 열에 선택지를 얹으므로, enum 을 보던 곳(즉석 집계 후보 · 내보내기 포맷 id ·
  * Provider 셀 렌더러 id · 그룹 행)은 이것으로 읽는다. 숫자 · 날짜 · 참거짓 열은 선택지가 있어도 그 종류다.
  */
 export function columnValueKind(column: ColumnMetaSource): ColumnDataType {
   const dataType = columnDataType(column);
-  if (dataType === "enum" || dataType === "select") return "enum";
   return dataType === "text" && hasSelectOptions(column) ? "enum" : dataType;
 }
 
-/** `setAgg(true)` 가 함수 목록 없이 불렸을 때 채우는 기본 — 숫자는 합계, 그 외는 고유 개수 */
+/** 집계 함수를 정하지 않은 열에 쓸 기본 — 숫자는 합계, 그 외는 고유 개수. 열 정의에는 저절로 들어가지 않는다 */
 export function defaultAggregationsFor(dataType: ColumnDataType): AggregationId[] {
   return dataType === "number" ? ["sum"] : ["count_distinct"];
 }
@@ -133,8 +131,7 @@ export interface ColumnAggregation {
   disabled: boolean;
   /**
    * 켜져 있을 때의 함수 목록(빈 문자열·비문자열 제거). 꺼져 있으면 `[]`.
-   * 선언값 그대로다 — 기본(`defaultAggregationsFor`)은 `setAgg` 가 정의 시점에 채우므로,
-   * `{ enableAgg: true }` 만 손으로 넣은 컬럼은 켜져 있어도 함수가 없다(명세에 실리지 않는다).
+   * 선언값 그대로다 — `{ enableAgg: true }` 만 손으로 넣은 컬럼은 켜져 있어도 함수가 없다(명세에 실리지 않는다).
    */
   functions: AggregationId[];
 }

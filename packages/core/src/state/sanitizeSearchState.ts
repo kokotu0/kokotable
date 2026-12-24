@@ -45,7 +45,7 @@ import { sanitizePagination } from "../pagination/restore";
 import { isValidFilterStages } from "../columnFilters/filterStages";
 import { columnKey, deriveOperators, resolveVariant } from "../columnFilters/deriveOperators";
 import { aggregationOf, flattenColumnDefs, groupTransformOptionsOf, isGroupableColumn, isNeverVisible } from "../columns/read";
-import { cascadeLevelsOf } from "../columns/presets/cascade";
+import { cascadeLevelsOf } from "../columns/cascade";
 import { PERIODS } from "../filters/date";
 import { resolveFilterKind } from "../filters/kind";
 import type { LinearQuantityOp } from "../filters/linear";

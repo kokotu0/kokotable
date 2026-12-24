@@ -6,13 +6,12 @@ import { cn } from "../../elements/controls";
 import type { ReactNode } from "react";
 import type { Row, RowData, Table } from "@tanstack/react-table";
 import type { TableColumnDefs, TableRowAction } from "kokotable";
-import type { TableColumnDef } from "kokotable/engine";
+import { rowContextOf, type TableColumnDef } from "kokotable/engine";
 import {
   DISPLAY_COLUMN_CONTENT_WIDTH, displayColumnId, ROW_ACTIONS_COLUMN_ID, ROW_EXPAND_COLUMN_ID, ROW_NUMBER_COLUMN_ID, ROW_SELECT_COLUMN_ID,
   canExpandRow, rowNumberText, useExpandAllControl, useExpandRowControl, useRowActions, useSelectAllControl,
   useSelectRowControl, type DisplayColumnOptions,
 } from "kokotable/renderers/core";
-import { shownActions } from "../../body/selection";
 import { NativeCheckbox, pointAnchorStyle } from "../kit";
 import { RowEditActions } from "../content/EditFormDialog";
 import { ChevronDownIcon, ChevronRightIcon, ChevronsUpDownIcon, EllipsisVerticalIcon } from "../icons";
@@ -229,7 +228,7 @@ export function rowActionsColumn<T extends RowData>(
   return displayBase<T>(id, size, {
     header: () => header,
     // 행 메모가 견준다(`TableContent` 의 rulesOf) — `show` 의 답이 바뀐 행만 다시 그리게
-    meta: { shownActions: actions && ((row: Row<T>) => shownActions(row, actions).map((action) => action.id).join()) } as object,
+    meta: { shownActions: actions && ((row: Row<T>) => actions.map((action) => action.show?.(row.original, rowContextOf(row)) ?? true).join()) } as object,
     cell: ({ row, table }) => (
       // 작업 단추의 누름이 행 클릭(선택 · 상세)과 두 번 누름(편집)으로 번지지 않게 — 포털 메뉴의 사건도 이 span 을 거친다
       <span

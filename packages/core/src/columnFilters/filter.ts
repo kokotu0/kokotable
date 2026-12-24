@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { FilterOperator, FilterVariant } from "../filters/operators";
+import type { ApplyMode } from "../options/types";
 import type { ColumnMeta } from "../types/column";
 import type {
   AnyFilterKind, CheckedFilterSpec, FilterKindRef, RegisteredFilterSpec, UnregisteredFilterSpec,
@@ -47,8 +48,6 @@ export interface FilterField<V = unknown> {
 
   /** 컬럼이 선언한 커스텀 렌더러 (`FilterSpec.render`) */
   render?: FilterRender<V>;
-  /** "상세 조건" 접이식 그룹으로 내릴 필드인가 (`FilterSpec.detail`) */
-  detail?: boolean;
   /** 배치 (`FilterSpec.layout`) — 렌더러가 그리드에서 요약 한 줄 + 팝오버로 접을지 정한다 */
   layout?: FilterLayout;
   /** "(비어 있음)" 선택지를 둘지 (`FilterSpec.allowEmpty`, 기본 false — 저장된 값이 빈 값이면 그 항목은 남는다) */
@@ -98,10 +97,8 @@ export interface FilterSpec<V = unknown> {
   defaultOperator?: FilterOperator;
   /** 커스텀 입력. 지정하면 variant 기본 렌더러 대신 이것이 쓰인다 */
   render?: FilterRender<V>;
-  /** 필터 UI 에서 완전히 제외 (`setVisibility({ filter: "hidden" })`). `column: "never"` 의 기본값은 true 이고 `filter: "visible"` 을 명시하면 false */
+  /** 필터 UI 에서 완전히 제외 — 열의 `filter: false`. `hidden: "always"` 인 열은 false 로 남아 필터만 보인다 */
   hidden?: boolean;
-  /** @deprecated 입력해도 무시됨. 배치는 `layout` 을 쓴다. */
-  detail?: boolean;
   /** 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 */
   layout?: FilterLayout;
   /**
@@ -112,10 +109,10 @@ export interface FilterSpec<V = unknown> {
    * URL·프리셋으로 복원된 EMPTY 값은 계속 동작한다.
    */
   allowEmpty?: boolean;
-  /** 값 변경 즉시 조회 — 검색 버튼을 기다리지 않는다 */
-  applyOnChange?: boolean;
+  /** 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 */
+  apply?: ApplyMode;
   /**
-   * `applyOnChange` 의 지연(ms). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다.
+   * 즉시 조회의 지연(ms). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다.
    * 컬럼 단위 값이 `TableSearchOptions.debounceMs` 보다 우선한다. 미지정·0 이면 즉시.
    */
   debounceMs?: number;

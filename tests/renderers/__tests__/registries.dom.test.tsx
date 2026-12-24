@@ -1,17 +1,16 @@
 import { useMemo } from "react";
 import { describe, expect, it } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
-import { defineAggregation, extractExportData, defineExportFormatter, toCsv, extractTableData, type TableColumnDefs } from "@koko-table/core";
+import { defineAggregation, extractExportData, defineExportFormatter, toCsv, extractTableData, type TableColumnDefs } from "kokotable";
 import { aggregations, useDataTable, useGrouping, useTableData, useTableExport, useTableSearch, type AggregationSpec } from "kokotable/engine";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { contentSource, formatRowForExport } from "kokotable/engine";
 import { KokoProvider, TableContent, defineCellRenderer } from "#kit";
 import { AggregateChip } from "../../../packages/renderers/core/src/view/grouping/AggregateChip";
 import { AggregationChips } from "../../../packages/renderers/core/src/view/grouping/AggregationChips";
 import { EN_LABELS, useAggregations, useExportFormatters } from "kokotable/renderers/core";
 import { cellRenderers, renderCellValue, useCellRenderers } from "../../../packages/renderers/core/src/view/content/cellRenderers";
-import { helper, makeColumns, rows, useScreen, type Row } from "./fixture";
+import { makeColumns, rows, useScreen, type Row } from "./fixture";
 
 // ─────────────────────────────────────────────────────────────
 // 셀 렌더러
@@ -78,9 +77,9 @@ describe("셀 렌더러 레지스트리 — 해석 순서", () => {
   });
 
   it("컬럼 cell 결과가 renderedValue 로 먼저 들어오고, 빈 값은 placeholder 슬롯이 그린다", () => {
-    const columns = buildColumns<Row>([
-      helper.number({ key: "amount", header: "금액" }).setCell(({ value }) => `#${String(value)}`),
-      helper.text({ key: "memo", header: "메모" }).setCell({ placeholder: "-" }),
+    const columns = defineColumns<Row>([
+      { type: "number", key: "amount", header: "금액", cell: ({ value }) => `#${String(value)}` },
+      { type: "text", key: "memo", header: "메모", cell: { placeholder: "-" } },
     ]);
     const registry = cellRenderers.with({
       add: [
@@ -221,8 +220,7 @@ describe("export 포맷터 레지스트리 — Provider 로 등록", () => {
 describe("export 포맷터 — Provider 문구", () => {
   it("참거짓 열은 Provider labels.ui 의 문구로 내보낸다(칸과 같은 글), Provider 밖은 정의의 '참'·'거짓'", () => {
     interface Paid { paid: boolean; note: string }
-    const h = createColumnHelper<Paid>();
-    const columns = buildColumns<Paid>([h.boolean({ key: "paid", header: "입금" }), h.text({ key: "note", header: "메모" })]);
+    const columns = defineColumns<Paid>([{ type: "boolean", key: "paid", header: "입금" }, { type: "text", key: "note", header: "메모" }]);
     const data = extractExportData({ columns, rows: [{ paid: true, note: "a" }, { paid: false, note: "b" }] });
     const { result } = renderHook(() => useExportFormatters(), {
       wrapper: ({ children }: { children: React.ReactNode }) => <KokoProvider labels={EN_LABELS}>{children}</KokoProvider>,

@@ -1,7 +1,7 @@
 /**
  * 날짜 필터 슬라이스 — `dateFilterMode`.
  *
- * 쓰는 곳: `ColumnBuilder.setFilter({ dateMode })`.
+ * 쓰는 곳: 날짜 열의 `filter: { dateMode }`.
  * 읽는 곳: mui `filter/inputs/DateFilterInput.tsx`(월·분기·년 범위 입력).
  */
 import type { DateFilterMode } from "../types/column";

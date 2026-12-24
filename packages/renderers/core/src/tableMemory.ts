@@ -537,7 +537,7 @@ export function useTableMemory<T extends RowData>(options: UseTableMemoryOptions
   }, [serialized, key, store, debounceMs]);
   useEffect(() => () => pending.current?.(), []);
 
-  // `reset*(true)` 는 빈 상태(`{}`)라 `setVisibility({ column: "hidden" })` 기본 숨김이 전부 살아났다.
+  // `reset*(true)` 는 빈 상태(`{}`)라 `hidden: true` 인 열이 전부 보였다.
   // 인자 없는 reset 은 `initialState` 로 — `useDataTable` 이 정의의 표시 기본값을 거기 싣는다
   const clear = () => {
     pending.current = null;

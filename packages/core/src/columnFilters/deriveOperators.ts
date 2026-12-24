@@ -3,7 +3,7 @@ import type { TableColumnDef, TableColumnDefs, ColumnMeta } from "../types/colum
 import type { FilterOperator, FilterVariant } from "../filters/operators";
 import { OPERATORS_BY_VARIANT } from "../filters/operators";
 import { filterKindVariant, resolveFilterKind } from "../filters/kind";
-import { cascadeLevelsOf } from "../columns/presets/cascade";
+import { cascadeLevelsOf } from "../columns/cascade";
 import { flattenColumnDefs } from "../columns/read";
 
 /** 컬럼 id — `id` 우선, 없으면 `accessorKey` */
@@ -21,9 +21,8 @@ export function inferVariant(meta?: ColumnMeta): FilterVariant {
     case "date": return "date";
     case "datetime": return "datetime";
     case "boolean": return "boolean";
-    case "enum":
-    case "select": return "select";
-    // 선택지가 있는 글자 열 — 헬퍼는 enum 열을 만들지 않고 글자 열에 선택지를 얹는다
+    case "enum": return "select";
+    // 선택지가 있는 글자 열 — `defineColumns` 는 enum 열을 만들지 않고 글자 열에 선택지를 얹는다
     default: return meta?.selectOptions !== undefined || meta?.optionsLoad !== undefined ? "select" : "text";
   }
 }

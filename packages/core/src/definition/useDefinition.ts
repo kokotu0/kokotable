@@ -141,8 +141,7 @@ export function useDefinitionSearch<T extends RowData>(definition: TableDefiniti
     initialOperators: definition.initialOperators,
   };
   // `TableSearchOptions.debounceMs` 는 1층이 지원할 때만 의미가 있다 — 없으면 무시된다
-  const debounce = definition.search?.debounceMs ?? definition.debounceMs;
-  if (debounce !== undefined) searchOptions.debounceMs = debounce;
+  if (definition.search?.debounceMs !== undefined) searchOptions.debounceMs = definition.search.debounceMs;
   if (definition.search?.mode !== undefined) searchOptions.searchMode = definition.search.mode;
   // 그룹핑 없이도 집계를 싣는다 — 옛 wire 와 맞추려는 소비자용
   if (definition.search?.alwaysSendAggregation !== undefined) {
@@ -267,7 +266,7 @@ function warnIfRowIdIsIndex<T extends RowData>(definition: TableDefinition<T>, r
   if (duplicate !== undefined) {
     rowIdWarned.add(definition.key);
     console.warn(
-      `[koko-table] "${definition.key}": 자료의 \`id\` 칸 "${duplicate}" 가 여러 행에 있어 행 id 가 겹칩니다 — ` +
+      `[kokotable] "${definition.key}": 자료의 \`id\` 칸 "${duplicate}" 가 여러 행에 있어 행 id 가 겹칩니다 — ` +
         "겹친 행은 함께 골라지고 그려지는 키도 겹칩니다. `row.id` 로 행마다 다른 id 를 주세요.",
     );
     return;
@@ -275,7 +274,7 @@ function warnIfRowIdIsIndex<T extends RowData>(definition: TableDefinition<T>, r
   if (!keepsRowState(definition) || !hasIndexIds(rows)) return;
   rowIdWarned.add(definition.key);
   console.warn(
-    `[koko-table] "${definition.key}": 선택·펼침·편집을 켰는데 행 id 가 쪽 안 순번입니다 — ` +
+    `[kokotable] "${definition.key}": 선택·펼침·편집을 켰는데 행 id 가 쪽 안 순번입니다 — ` +
       "표 옵션 `rowId`(또는 앱 기본 `<KokoProvider defaults={{ rowId }}>`)를 주거나 자료에 `id` 칸을 두세요. " +
       "순번이면 정렬·재조회 뒤 고른 행이 다른 행으로 옮겨 가고, 치던 줄의 내용이 바뀌거나 쪽을 넘기면 저장하지 않은 편집을 버립니다.",
   );
@@ -492,7 +491,7 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
   const mode = resolveDefinitionMode(definition);
   if (mode === "server") {
     throw new Error(
-      `[koko-table] useClientTable("${definition.key}"): 서버 모드 정의(server)는 useServerTable 로 조립합니다 — ` +
+      `[kokotable] useClientTable("${definition.key}"): 서버 모드 정의(server)는 useServerTable 로 조립합니다 — ` +
         "공개 훅 useKokoTable 에 getRows 를 주면 알아서 고릅니다.",
     );
   }

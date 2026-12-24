@@ -3,10 +3,9 @@ import { choices, closeSelect, openSelect, selectedLabel } from "./selectMenu";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { configureTableDefaults, getTableDefaults } from "../../../packages/core/src/defaults";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { useTableSearch, type FilterField } from "kokotable/engine";
@@ -69,9 +68,9 @@ describe("EN_LABELS · locale", () => {
       id: "flag", header: "flag", variant: "select", operator: "equals", operatorOptions: ["equals"],
       value: undefined, onChange: () => {}, onOperatorChange: () => {}, meta: column.meta,
     } as unknown as FilterField);
-    const flag = fieldOf(createColumnHelper<{ flag: boolean }>().boolean({ key: "flag", header: "flag" }).build());
+    const flag = fieldOf(defineColumns<{ flag: boolean }>([{ type: "boolean", key: "flag", header: "flag" }])[0]!);
     const status = fieldOf(
-      createColumnHelper<{ status: string }>().text({ key: "status", header: "status", options: [{ label: "Open", value: "open" }] }).build(),
+      defineColumns<{ status: string }>([{ type: "text", key: "status", header: "status", options: [{ label: "Open", value: "open" }] }])[0]!,
     );
 
     const ko = render(<><SelectFilterInput field={status} /><SelectFilterInput field={flag} /></>);
@@ -119,24 +118,23 @@ function koreanLeft(): string[] {
 }
 
 interface EnRow { idx: number; name: string; amount: number; ordered: string; active: boolean; status: string; month: string; quarter: string; items: unknown[] }
-const en = createColumnHelper<EnRow>();
-const enColumns: TableColumnDefs<EnRow> = buildColumns<EnRow>([
-  en.text({ key: "name", header: "Name" }),
-  en.number({ key: "amount", header: "Amount" }),
-  en.date({ key: "ordered", header: "Ordered" }),
-  en.boolean({ key: "active", header: "Active" }),
-  en.text({ key: "status", header: "Status", options: [{ label: "Open", value: "open" }, { label: "Closed", value: "closed" }], filter: { variant: "multiSelect" } }),
-  en.date({ key: "month", header: "Month" }).setFilter({ dateMode: "month" }),
-  en.date({ key: "quarter", header: "Quarter" }).setFilter({ dateMode: "quarter" }),
-  en.relation({
-    key: "items", header: "Items", cell: () => null,
-    innerColumns: [
-      { key: "sku", label: "SKU", type: "string" },
-      { key: "price", label: "Price", type: "number" },
-      { key: "used", label: "Used", type: "boolean" },
-      { key: "note", label: "Note", operators: ["equals", "isNull"] as Array<"equals" | "isNull"> },
+const enColumns: TableColumnDefs<EnRow> = defineColumns<EnRow>([
+  { type: "text", key: "name", header: "Name" },
+  { type: "number", key: "amount", header: "Amount" },
+  { type: "date", key: "ordered", header: "Ordered" },
+  { type: "boolean", key: "active", header: "Active" },
+  { type: "text", key: "status", header: "Status", options: [{ label: "Open", value: "open" }, { label: "Closed", value: "closed" }], filter: { variant: "multiSelect" } },
+  { type: "date", key: "month", header: "Month", filter: { dateMode: "month" } },
+  { type: "date", key: "quarter", header: "Quarter", filter: { dateMode: "quarter" } },
+  {
+    type: "relation", key: "items", header: "Items", cell: () => null,
+    fields: [
+      { key: "sku", header: "SKU", type: "text" },
+      { key: "price", header: "Price", type: "number" },
+      { key: "used", header: "Used", type: "boolean" },
+      { key: "note", header: "Note", operators: ["equals", "isNull"] as Array<"equals" | "isNull"> },
     ],
-  }),
+  },
 ]);
 
 function EnFilterArea() {

@@ -1,5 +1,5 @@
 /**
- * 선택지 슬라이스 — 어느 열에나 얹는 `options`(`setOptions`)가 남기는 것과 그것을 읽는 쪽.
+ * 선택지 슬라이스 — 어느 열에나 얹는 `options` 가 남기는 것과 그것을 읽는 쪽.
  *
  * 고정 목록은 지금처럼 `meta.selectOptions`(`columns/read.ts`)에 글자 값으로 저장된다. `load(fn)` 으로 준 목록은 열 정의에
  * 불러오는 함수만 남고(`optionsLoad`), 표가 처음 그려질 때(`useDataTable`) 한 번 불러 그 결과를 여기 가게에 둔다.

@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * 실서버 왕복 — `KOKO_LIVE_URL`(예: http://localhost:8765, koko-table-server `examples/demo_app.py`)
+ * 실서버 왕복 — `KOKO_LIVE_URL`(예: http://localhost:8765, kokotable-server `examples/demo_app.py`)
  * 이 있을 때만 돈다. `tests/contract/requests/*.json`(koko 가 실제로 만드는 요청 19종)을
  * `POST {url}/orders/query` 로 보내 응답 봉투와 의미를 단언한다. 없으면 skip.
  */

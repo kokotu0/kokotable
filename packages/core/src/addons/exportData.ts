@@ -289,7 +289,7 @@ const labelOrValue = (value: unknown, column: ExportColumn): string =>
 /**
  * 내장 포맷터 — dataType별 기본 문자열 변환.
  * 선택지가 있는 열은 칸과 같은 **라벨**을 쓴다(셀 정의: 내보내기가 라벨을 씀). 그 밖의 값은 다음과 같이 문자열로 바꾼다:
- * 문자열 날짜는 그대로, `Date` 객체만 앱 로캘(`<KokoProvider defaults={{ locale }}>`, 기본 ko-KR)로. `select` 는 `enum` 별칭.
+ * 문자열 날짜는 그대로, `Date` 객체만 앱 로캘(`<KokoProvider defaults={{ locale }}>`, 기본 ko-KR)로.
  */
 export const BUILTIN_EXPORT_FORMATTERS: readonly ExportFormatterDef[] = [
   defineExportFormatter({ id: "text", format: labelOrValue }),
@@ -313,7 +313,6 @@ export const BUILTIN_EXPORT_FORMATTERS: readonly ExportFormatterDef[] = [
   }),
   defineExportFormatter({ id: "boolean", format: labelOrValue }),
   defineExportFormatter({ id: "enum", format: labelOrValue }),
-  defineExportFormatter({ id: "select", format: labelOrValue }),
 ];
 
 /**

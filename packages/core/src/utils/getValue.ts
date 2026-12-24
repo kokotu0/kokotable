@@ -19,7 +19,7 @@ function readKeys(current: unknown, keys: string[]): unknown {
   return current;
 }
 
-// 빌더가 key 로 만든 '경로를 읽기만 하는' accessor. 조회 단계는 이것을 행 경로 읽기와 같다고 보고,
+// `defineColumns` 가 key 로 만든 '경로를 읽기만 하는' accessor. 조회 단계는 이것을 행 경로 읽기와 같다고 보고,
 // 이 표시가 없는 accessorFn(앱이 넣은 계산)만 따로 불러 값을 얻는다
 const PATH_ACCESSORS = new WeakSet<object>();
 

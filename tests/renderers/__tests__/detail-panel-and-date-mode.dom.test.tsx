@@ -2,13 +2,13 @@ import { pick } from "./selectMenu";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { contentSource } from "kokotable/engine";
 import { FilterArea, FilterInput, TableContent } from "#kit";
 import { expandColumn } from "../../../packages/renderers/core/src/view/columns/displayColumns";
 import { periodRange } from "kokotable/renderers/core";
-import { helper, makeColumns, useScreen, type Row } from "./fixture";
+import { makeColumns, useScreen, type Row } from "./fixture";
 
 describe("renderDetailPanel · getRowProps 두 번째 인자 table, getDetailPanelProps", () => {
   it("row 와 TanStack table 을 함께 받고, 패널 행·셀 props 가 얹힌다", () => {
@@ -51,9 +51,9 @@ describe("dateFilterMode 월/분기/년 선택", () => {
 
   it("month 모드: 연도·월 Select 로 [start, end] 를 넣고 검색에 반영된다", async () => {
     function Harness() {
-      const columns = useMemo(() => buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }),
-        helper.date({ key: "ordered_at", header: "주문일" }).setFilter({ dateMode: "month" }),
+      const columns = useMemo(() => defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처" },
+        { type: "date", key: "ordered_at", header: "주문일", filter: { dateMode: "month" } },
       ]), []);
       const { search, data } = useScreen({ columns });
       return (
@@ -80,9 +80,9 @@ describe("dateFilterMode 월/분기/년 선택", () => {
 
   it("quarter 모드는 분기 Select, range/미지정은 기존 날짜 두 칸", () => {
     function Harness() {
-      const columns = useMemo(() => buildColumns<Row>([
-        helper.date({ key: "ordered_at", header: "주문일" }).setFilter({ dateMode: "quarter" }),
-        helper.date({ key: "memo", header: "범위" }).setFilter({ dateMode: "range" }),
+      const columns = useMemo(() => defineColumns<Row>([
+        { type: "date", key: "ordered_at", header: "주문일", filter: { dateMode: "quarter" } },
+        { type: "date", key: "memo", header: "범위", filter: { dateMode: "range" } },
       ]), []);
       const { search } = useScreen({ columns });
       const fields = search.getFilterFields();
@@ -102,11 +102,12 @@ describe("dateFilterMode 월/분기/년 선택", () => {
 describe("hasChild / hasNotChild — 값 없는 연산자", () => {
   it("입력창을 숨기고 요청에는 value: true 가 실린다", () => {
     function Harness() {
-      const columns = useMemo(() => buildColumns<Row>([
-        helper.relation({
-          key: "items", header: "품목",
-          innerColumns: [{ key: "name", label: "품목명" }],
-          cell: () => null }),
+      const columns = useMemo(() => defineColumns<Row>([
+        {
+          type: "relation", id: "items", header: "품목", value: () => [],
+          fields: [{ key: "name", header: "품목명" }],
+          cell: () => null,
+        },
       ]), []);
       const { search } = useScreen({ columns });
       const field = search.getFilterFields()[0]!;

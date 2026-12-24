@@ -1,23 +1,21 @@
 // 컬럼 폭은 선언·드래그·고정일 때만 고정, 참조번호 필터는 equals/inArray
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
 import { contentSource } from "kokotable/engine";
 import { FilterArea } from "#kit";
 import { TableContent } from "#kit";
 import { aggregatableColumns } from "kokotable/renderers/core";
 
 interface Row { idx: number; name: string; amount: number }
-const h = createColumnHelper<Row>();
 const rows: Row[] = [{ idx: 1, name: "a", amount: 10 }, { idx: 22, name: "b", amount: 20 }, { idx: 333, name: "c", amount: 30 }];
 
 function Harness({ resizing = false }: { resizing?: boolean }) {
-  const columns = buildColumns<Row>([
-    h.number({ agg: false, cell: { chip: true }, filter: { operators: ["inArray", "equals"], defaultOperator: "inArray" }, key: "idx", header: "참조번호", visibility: { column: "visible" } }),
-    h.text({ key: "name", header: "이름" }),
-    h.number({ key: "amount", header: "금액", size: 120 }),
+  const columns = defineColumns<Row>([
+    { type: "number", agg: false, cell: { chip: true }, filter: { operators: ["inArray", "equals"], defaultOperator: "inArray" }, key: "idx", header: "참조번호" },
+    { type: "text", key: "name", header: "이름" },
+    { type: "number", key: "amount", header: "금액", size: 120 },
   ]);
   const search = useTableSearch<Row>({ columns });
   const data = useTableData<Row>({ columns, request: search.request, data: rows });
@@ -53,10 +51,10 @@ describe("컬럼 폭 — 기본 150 을 고정하지 않는다", () => {
 // 다단 헤더에서 고정 레이아웃을 유지하려면 폭의 출처가 첫 행이 아니라 <colgroup> 이어야 한다
 describe("colgroup — 선언 폭만 못박는 옵트인", () => {
   function Plain({ colgroup }: { colgroup?: boolean }) {
-    const columns = buildColumns<Row>([
-      h.number({ agg: false, cell: { chip: true }, filter: { operators: ["inArray", "equals"], defaultOperator: "inArray" }, key: "idx", header: "참조번호", visibility: { column: "visible" } }),
-      h.text({ key: "name", header: "이름" }),
-      h.number({ key: "amount", header: "금액", size: 120 }),
+    const columns = defineColumns<Row>([
+      { type: "number", agg: false, cell: { chip: true }, filter: { operators: ["inArray", "equals"], defaultOperator: "inArray" }, key: "idx", header: "참조번호" },
+      { type: "text", key: "name", header: "이름" },
+      { type: "number", key: "amount", header: "금액", size: 120 },
     ]);
     const search = useTableSearch<Row>({ columns });
     const data = useTableData<Row>({ columns, request: search.request, data: rows });
@@ -66,9 +64,9 @@ describe("colgroup — 선언 폭만 못박는 옵트인", () => {
 
   /** 다단 헤더 — 그룹 셀(colSpan)이 첫 행이라 고정 레이아웃에서 잎 폭이 뭉갠다 */
   function Grouped({ colgroup }: { colgroup?: boolean }) {
-    const leaves = buildColumns<Row>([
-      h.text({ key: "name", header: "이름" }),
-      h.number({ key: "amount", header: "금액", size: 120 }),
+    const leaves = defineColumns<Row>([
+      { type: "text", key: "name", header: "이름" },
+      { type: "number", key: "amount", header: "금액", size: 120 },
     ]);
     const columns = [{ id: "info", header: "정보", columns: leaves }] as unknown as typeof leaves;
     const search = useTableSearch<Row>({ columns: leaves });
@@ -153,9 +151,9 @@ describe("참조번호 필터 — equals 와 inArray", () => {
 
 describe("참조번호는 집계 후보가 아니다", () => {
   it("참조번호 열은 enableAgg false 라 AggregationChips 후보에서 빠지고, 금액은 남는다", () => {
-    const columns = buildColumns<Row>([
-      h.number({ agg: false, cell: { chip: true }, filter: { operators: ["inArray", "equals"], defaultOperator: "inArray" }, key: "idx", header: "참조번호", visibility: { column: "visible" } }),
-      h.number({ key: "amount", header: "금액" }),
+    const columns = defineColumns<Row>([
+      { type: "number", agg: false, cell: { chip: true }, filter: { operators: ["inArray", "equals"], defaultOperator: "inArray" }, key: "idx", header: "참조번호" },
+      { type: "number", key: "amount", header: "금액" },
     ]);
     expect(aggregatableColumns(columns).map((c) => c.id)).toEqual(["amount"]);
   });
@@ -173,9 +171,9 @@ describe("다단 헤더 sticky top — 줄마다 위 줄 높이의 누적합", (
   afterEach(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
 
   function Grouped() {
-    const leaves = buildColumns<Row>([
-      h.text({ key: "name", header: "이름" }),
-      h.number({ key: "amount", header: "금액", size: 120 }),
+    const leaves = defineColumns<Row>([
+      { type: "text", key: "name", header: "이름" },
+      { type: "number", key: "amount", header: "금액", size: 120 },
     ]);
     const columns = [{ id: "info", header: "정보", columns: leaves }] as unknown as typeof leaves;
     const search = useTableSearch<Row>({ columns: leaves });

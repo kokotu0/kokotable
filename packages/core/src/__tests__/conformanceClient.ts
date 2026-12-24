@@ -6,8 +6,7 @@
  * 계산 필드는 앱이 `accessorFn` 으로 두는 것과 같이 둔다.
  */
 import type { RowData } from "@tanstack/react-table";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns, type KokoColumnInput } from "../columns/defineColumns";
 import { FilterValueError } from "../columnFilters/applyColumnFilters";
 import { paginateRows } from "../pagination/paginateRows";
 import { filterAndSortRows } from "../client/runClientQuery";
@@ -50,34 +49,33 @@ function computedFn(expr: string): (row: Row) => unknown {
   };
 }
 
-function column(key: string, type: ColumnDecl["type"]) {
-  const h = createColumnHelper<Row>();
-  const p = { key, header: key } as never;
+function column(key: string, type: ColumnDecl["type"], value?: (row: Row) => unknown): KokoColumnInput<Row> {
+  const p = { header: key, ...(value ? { id: key, value } : { key }) } as { key: string; header: string };
   switch (type) {
     case "integer":
-    case "number": return h.number(p);
-    case "boolean": return h.boolean(p);
-    case "date": return h.date(p);
-    case "datetime": return h.date({ key, header: key, withTime: true } as never);
-    default: return h.text(p);
+    case "number": return { type: "number", ...p };
+    case "boolean": return { type: "boolean", ...p };
+    case "date": return { type: "date", ...p };
+    case "datetime": return { type: "date", ...p, withTime: true };
+    default: return { type: "text", ...p };
   }
 }
 
 function columnsOf(decl: TableDecl): TableColumnDefs<Row> {
-  const defs = [];
+  const defs: Array<KokoColumnInput<Row>> = [];
   for (const [key, col] of Object.entries(decl.columns)) if (col.exposed !== false) defs.push(column(key, col.type));
   for (const [name, relation] of Object.entries(decl.relations ?? {})) {
     if (relation.kind === "oneToMany") {
-      defs.push(createColumnHelper<Row>().relation({ key: name, header: name } as never));
+      defs.push({ type: "relation", key: name, header: name } as never);
       continue;
     }
     const target = TABLES[relation.table]!;
     for (const key of relation.columns) defs.push(column(`${name}.${key}`, target.columns[key]!.type));
   }
   for (const [key, computed] of Object.entries(decl.computed ?? {})) {
-    defs.push(column(key, computed.type).setProps({ accessorFn: computedFn(computed.expr) } as never));
+    defs.push(column(key, computed.type, computedFn(computed.expr)));
   }
-  return buildColumns<Row>(defs as never);
+  return defineColumns<Row>(defs);
 }
 
 function pick(row: Record<string, unknown>, keys: string[]): Row {

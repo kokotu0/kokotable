@@ -1,9 +1,8 @@
 import { useMemo } from "react";
 import type { TableOptions } from "@tanstack/react-table";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch, type FieldErrors } from "kokotable/engine";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
 
 export interface Row {
   idx: number;
@@ -15,19 +14,17 @@ export interface Row {
   ref_idx: number | null;
 }
 
-export const helper = createColumnHelper<Row>();
-
 export function makeColumns(): TableColumnDefs<Row> {
-  return buildColumns<Row>([
-    helper.text({ key: "customer", header: "거래처", group: true }),
-    helper.text({
-      key: "channel", header: "채널", group: true,
+  return defineColumns<Row>([
+    { type: "text", key: "customer", header: "거래처", group: true },
+    {
+      type: "text", key: "channel", header: "채널", group: true,
       options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }],
-    }),
-    helper.number({ key: "amount", header: "금액" }),
-    helper.date({ key: "ordered_at", header: "주문일" }),
-    helper.text({ key: "memo", header: "메모" }),
-    helper.number({ agg: false, cell: { chip: true }, filter: { operators: ["inArray", "equals"], defaultOperator: "inArray" }, key: "ref_idx", header: "참조", visibility: { filter: "hidden" } }),
+    },
+    { type: "number", key: "amount", header: "금액" },
+    { type: "date", key: "ordered_at", header: "주문일" },
+    { type: "text", key: "memo", header: "메모" },
+    { type: "number", key: "ref_idx", header: "참조", agg: false, cell: { chip: true }, filter: false },
   ]);
 }
 

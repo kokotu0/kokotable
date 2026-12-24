@@ -1,8 +1,7 @@
 // 헤더·본문·그룹 집계 셀의 정렬이 한 규칙을 따른다 — 기본은 표 전체 center, 컬럼 meta.align 우선, 표 옵션으로 바꿀 수 있다
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
@@ -11,12 +10,11 @@ import { resolveCellAlign } from "kokotable/renderers/core";
 import type { CellAlign } from "kokotable/renderers/core";
 
 interface Row { channel: string; status: string; amount: number; active: boolean }
-const h = createColumnHelper<Row>();
-const columns = buildColumns<Row>([
-  h.text({ key: "channel", header: "채널", options: [{ label: "A", value: "A" }] }),
-  h.text({ key: "status", header: "상태", options: [{ label: "완료", value: "완료" }] }).setAgg({ aggregations: ["count_distinct"] }),
-  h.number({ key: "amount", header: "금액" }).setAgg({ aggregations: ["sum"] }).setAlign("right"),
-  h.boolean({ key: "active", header: "사용" }).setAgg({ aggregations: ["count_true"] }),
+const columns = defineColumns<Row>([
+  { type: "text", key: "channel", header: "채널", options: [{ label: "A", value: "A" }] },
+  { type: "text", key: "status", header: "상태", options: [{ label: "완료", value: "완료" }], agg: "count_distinct" },
+  { type: "number", key: "amount", header: "금액", agg: "sum", align: "right" },
+  { type: "boolean", key: "active", header: "사용", agg: "count_true" },
 ]);
 const rows: Row[] = [{ channel: "A", status: "완료", amount: 1, active: true }, { channel: "A", status: "대기", amount: 2, active: false }];
 
@@ -42,7 +40,7 @@ describe("셀 정렬 통일", () => {
     expect(resolveCellAlign(columns[2], "left")).toBe("right");
   });
 
-  it("기본은 전부 center 이고, 헤더·집계 셀이 같은 정렬이다 (setAlign 한 금액만 right)", () => {
+  it("기본은 전부 center 이고, 헤더·집계 셀이 같은 정렬이다 (align 을 준 금액만 right)", () => {
     render(<Harness />);
     expect(headerAlign("상태")).toBe("center"); expect(aggAlign("status")).toBe("center");
     expect(headerAlign("사용")).toBe("center"); expect(aggAlign("active")).toBe("center");

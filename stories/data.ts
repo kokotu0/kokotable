@@ -15,7 +15,7 @@ export interface SalesRow {
   planned_finish_date: string | null;
   actual_process_date: string | null;
   actual_finish_date: string | null;
-  items: Array<{ name: string; quantity: number; sku_idx: number }>;
+  items: Array<{ name: string; quantity: number; unit: "EA" | "BOX"; sku_idx: number }>;
 }
 
 const CHANNELS = ["쿠팡", "네이버", "자사몰", "오프라인"];
@@ -73,7 +73,7 @@ export function makeRows(count = 120): SalesRow[] {
       actual_finish_date: null,
       items: Array.from({ length: 1 + Math.floor(random() * 3) }, () => {
         const sku = SKUS[Math.floor(random() * SKUS.length)]!;
-        return { name: sku.name, quantity: 1 + Math.floor(random() * 10), sku_idx: sku.idx };
+        return { name: sku.name, quantity: 1 + Math.floor(random() * 10), unit: sku.idx % 2 ? "EA" : "BOX", sku_idx: sku.idx };
       }),
     };
   });

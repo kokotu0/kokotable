@@ -448,7 +448,7 @@ interface GroupingSettingsButtonProps<T extends RowData> extends Partial<Omit<Ag
 타입 · `packages/renderers/core/src/columns/headerTypes.ts` · 안내: [확장 계약 설계 › 2. 헤더](extension-design.md#2-헤더)
 
 헤더 정의 하나 — 헤더 셀 내용 전체(`render`)나 일부 자리(`slots`)를 바꾸고 정렬·고정 같은 규칙(`rules`)을 정한다.
-Provider `headers[]` 에 넣거나 컬럼 `setHeader({ label, def })` 로 건다. `when` 이 참인 첫 정의가 이긴다.
+Provider `headers[]` 에 넣거나 열의 `header: { label, def }` 로 건다. `when` 이 참인 첫 정의가 이긴다.
 
 ```ts
 interface HeaderDef<T extends RowData = any>
@@ -1198,13 +1198,13 @@ interface SearchBarProps<T extends RowData = RowData> extends UseSearchBarOption
 | `start?` | `ReactNode` | 미기재 | 왼쪽 자리 — 전역 검색 칸을 검색 · 초기화 단추와 한 줄에 둔다 |
 | `slotProps?` | `Pick<KokoTableSlotProps, "searchBar">` | 미기재 | 검색 줄의 자리에 더할 속성. |
 | `className?` | `string` | 미기재 | 검색 줄에 더할 class. |
-| `search?` | `Pick<TableSearch<T>, "isDirty" \| "apply" \| "reset" \| "searchMode"> \| undefined` | 미기재 | 검색 상태 — 주면 `apply` · `reset` · `isDirty` · `searchMode` 를 여기서 읽는다. |
+| `search?` | `Pick<TableSearch<T>, "apply" \| "isDirty" \| "reset" \| "searchMode"> \| undefined` | 미기재 | 검색 상태 — 주면 `apply` · `reset` · `isDirty` · `searchMode` 를 여기서 읽는다. |
 | `onSearch?` | `(() => void) \| undefined` | 미기재 | 지금 초안으로 검색한다. |
 | `onReset?` | `(() => void) \| undefined` | 미기재 | 검색 조건을 비운다. |
 | `isDirty?` | `boolean \| undefined` | 미기재 | 아직 검색하지 않은 변경이 있나 — 있으면 검색 단추를 강조한다. |
 | `disabled?` | `boolean \| undefined` | 미기재 | 단추를 끈다. |
 | `autoApply?` | `boolean \| undefined` | 미기재 | 입력하면 바로 조회하는 방식인가(`searchMode === "auto"`) — 검색 단추 대신 '자동 조회' 안내를 둔다. |
-| `searchButton?` | `boolean \| undefined` | 미기재 | auto 방식이어도 검색 단추를 둔다 — 즉시 반영을 끈 칸(`filter.applyOnChange: false`)이 있을 때. |
+| `searchButton?` | `boolean \| undefined` | 미기재 | auto 방식이어도 검색 단추를 둔다 — 즉시 반영을 끈 칸(`filter.apply: "button"`)이 있을 때. |
 
 관련: [`UseSearchBarOptions`](api-renderers-core.md#usesearchbaroptions) · [`KokoTableSlotProps`](api-table-props.md#kokotableslotprops) · [`TableSearch`](api-engine.md#tablesearch)
 

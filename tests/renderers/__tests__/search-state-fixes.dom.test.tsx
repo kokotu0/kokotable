@@ -2,9 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useMemo } from "react";
-import { createMemoryPresetStore, usePresets, type PresetStore, type TableColumnDefs, type TablePreset } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { createMemoryPresetStore, usePresets, type PresetStore, type TableColumnDefs, type TablePreset } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch } from "kokotable/engine";
 import { PresetBar, FormulaColumnSection } from "#kit";
 import { createSearchStore, createTableMemoryStore, useSearchStore, useSearchStoreBridge, useTableMemory, useVirtualColumns, virtualColumnFields } from "kokotable/renderers/core";
@@ -16,8 +15,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 describe("createSearchStore — 둘째 표를 이을 때", () => {
   interface Row { idx: number; customer: string }
-  const helper = createColumnHelper<Row>();
-  const columns: TableColumnDefs<Row> = buildColumns<Row>([helper.text({ key: "customer", header: "거래처" })]);
+  const columns: TableColumnDefs<Row> = defineColumns<Row>([{ type: "text", key: "customer", header: "거래처" }]);
 
   function Side({ store, name }: { store: ReturnType<typeof createSearchStore>; name: string }) {
     const search = useTableSearch<Row>({ columns });
@@ -136,11 +134,10 @@ describe("PresetBar — 고칠 수 없는 프리셋의 기본 지정", () => {
 
 describe("가상 열 카드 — 연산자·지우기·미적용 입력·이름", () => {
   interface Row { idx: number; customer: string; amount: number | null; quantity: number }
-  const helper = createColumnHelper<Row>();
-  const columns: TableColumnDefs<Row> = buildColumns<Row>([
-    helper.text({ key: "customer", header: "거래처" }),
-    helper.number({ key: "amount", header: "금액" }),
-    helper.number({ key: "quantity", header: "수량" }),
+  const columns: TableColumnDefs<Row> = defineColumns<Row>([
+    { type: "text", key: "customer", header: "거래처" },
+    { type: "number", key: "amount", header: "금액" },
+    { type: "number", key: "quantity", header: "수량" },
   ]);
 
   function Harness({ initialCards = true }: { initialCards?: boolean }) {

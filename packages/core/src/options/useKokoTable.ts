@@ -17,16 +17,16 @@ type SourceKind = "rows" | "getRows";
 function kindOf<T extends RowData>(options: KokoTableOptions<T>): SourceKind {
   const { rows, getRows } = options as { rows?: unknown; getRows?: unknown };
   if (getRows !== undefined && rows !== undefined) {
-    throw new Error("[koko-table] useKokoTable: rows 와 getRows 는 둘 중 하나만 줍니다 — 행 배열이면 rows, 조건마다 부르는 함수면 getRows.");
+    throw new Error("[kokotable] useKokoTable: rows 와 getRows 는 둘 중 하나만 줍니다 — 행 배열이면 rows, 조건마다 부르는 함수면 getRows.");
   }
   if (getRows !== undefined) {
-    if (typeof getRows !== "function") throw new Error("[koko-table] useKokoTable: getRows 는 (request, { signal }) => Promise<결과> 함수여야 합니다.");
+    if (typeof getRows !== "function") throw new Error("[kokotable] useKokoTable: getRows 는 (request, { signal }) => Promise<결과> 함수여야 합니다.");
     return "getRows";
   }
   if (!("rows" in options)) {
-    throw new Error("[koko-table] useKokoTable: 자료 칸이 없습니다 — rows(행 배열, 받는 중이면 undefined)나 getRows(조건마다 부르는 함수)를 주세요.");
+    throw new Error("[kokotable] useKokoTable: 자료 칸이 없습니다 — rows(행 배열, 받는 중이면 undefined)나 getRows(조건마다 부르는 함수)를 주세요.");
   }
-  if (rows !== undefined && !Array.isArray(rows)) throw new Error("[koko-table] useKokoTable: rows 는 행 배열(받는 중이면 undefined)이어야 합니다.");
+  if (rows !== undefined && !Array.isArray(rows)) throw new Error("[kokotable] useKokoTable: rows 는 행 배열(받는 중이면 undefined)이어야 합니다.");
   return "rows";
 }
 
@@ -53,7 +53,7 @@ export function useKokoTable<T extends RowData>(options: KokoTableOptions<T>): K
   const mounted = useRef(kind);
   if (mounted.current !== kind) {
     throw new Error(
-      `[koko-table] useKokoTable("${key}"): 마운트된 뒤 자료 칸이 ${mounted.current} → ${kind} 로 바뀌었습니다 — ` +
+      `[kokotable] useKokoTable("${key}"): 마운트된 뒤 자료 칸이 ${mounted.current} → ${kind} 로 바뀌었습니다 — ` +
         "칸마다 조립 훅이 달라 이어 쓸 수 없습니다. React key 를 바꿔 컴포넌트를 새로 마운트하세요.",
     );
   }

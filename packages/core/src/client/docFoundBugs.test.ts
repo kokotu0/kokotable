@@ -6,7 +6,7 @@
  * - 그룹 순서가 그룹 열의 정렬 방향을 따름 · 점유율 분모 `totalCount` (`groupRows`)
  * - 묶었을 때 맨 위 그룹으로 쪽을 나눔 (`paginateTopGroups`)
  * - '예/아니오' 의 '(비어 있음)' 은 값 없는 행 (`matchBooleanFilter` · `matchColumnFilter`)
- * - 빌더 `setFilter({ kind })` 가 kind 의 기본 연산자를 넘김 (`deriveOperators`)
+ * - `defineColumns` 의 `filter: { kind }` 가 kind 의 기본 연산자를 넘김 (`deriveOperators`)
  */
 import { describe, expect, it } from "vitest";
 import type { TableColumnDef, TableColumnDefs } from "../types/column";
@@ -17,7 +17,7 @@ import { groupRows, paginateTopGroups } from "../grouping/groupRows";
 import { matchColumnFilter } from "../filters/registry";
 import { EMPTY_FILTER_VALUE, matchBooleanFilter } from "../filters/list";
 import { defineFilterKind } from "../filters/kind";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import { deriveOperators } from "../columnFilters/deriveOperators";
 
 const req = (r: Partial<TableRequest>): TableRequest => r;
@@ -291,7 +291,7 @@ describe("예/아니오 필터 — '(비어 있음)'(EMPTY) 은 값이 없는 �
 });
 
 // ─────────────────────────────────────────────────────────────
-// ColumnBuilder.setFilter({ kind }) — kind 의 기본 연산자
+// filter: { kind } — kind 의 기본 연산자
 // ─────────────────────────────────────────────────────────────
 
 interface PriceRow {
@@ -317,16 +317,14 @@ const priceKind = defineFilterKind({
   offered: ["gte", "between"],
 });
 
-describe("ColumnBuilder.setFilter({ kind }) — 후보를 kind 에서 채우면 기본 연산자도 kind 의 것", () => {
-  const h = createColumnHelper<PriceRow>();
-
+describe("filter: { kind } — 후보를 kind 에서 채우면 기본 연산자도 kind 의 것", () => {
   it("kind 의 defaultOperator 가 offered 의 첫째보다 앞선다", () => {
-    const column = h.number({ key: "price", header: "단가" }).setFilter({ kind: priceKind }).build();
+    const column = defineColumns<PriceRow>([{ type: "number", key: "price", header: "단가", filter: { kind: priceKind } }])[0]!;
     expect(deriveOperators([column]).price).toBe("between");
   });
 
   it("손으로 쓴 `{ filter: { kind } }` 와 결과가 같다", () => {
-    const built = h.number({ key: "price", header: "단가" }).setFilter({ kind: priceKind }).build();
+    const built = defineColumns<PriceRow>([{ type: "number", key: "price", header: "단가", filter: { kind: priceKind } }])[0]!;
     const inline: TableColumnDefs<PriceRow> = [
       { id: "price", header: "단가", meta: { dataType: "number" }, filter: { kind: priceKind } },
     ];
@@ -334,16 +332,12 @@ describe("ColumnBuilder.setFilter({ kind }) — 후보를 kind 에서 채우면 
   });
 
   it("명시한 defaultOperator 가 이긴다", () => {
-    const column = h.number({ key: "price", header: "단가" })
-      .setFilter({ kind: priceKind, defaultOperator: "gte" })
-      .build();
+    const column = defineColumns<PriceRow>([{ type: "number", key: "price", header: "단가", filter: { kind: priceKind, defaultOperator: "gte" } }])[0]!;
     expect(deriveOperators([column]).price).toBe("gte");
   });
 
   it("후보(operators)를 명시하면 그 첫째가 기본 — 기존 규칙 그대로", () => {
-    const column = h.number({ key: "price", header: "단가" })
-      .setFilter({ kind: priceKind, operators: ["gte", "between"] })
-      .build();
+    const column = defineColumns<PriceRow>([{ type: "number", key: "price", header: "단가", filter: { kind: priceKind, operators: ["gte", "between"] } }])[0]!;
     expect(deriveOperators([column]).price).toBe("gte");
   });
 });

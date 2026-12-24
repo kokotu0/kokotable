@@ -1,30 +1,29 @@
-import { choices, closeSelect, openSelect, pick } from "./selectMenu";
+import { choices, closeSelect, openSelect, pick, selectedLabel } from "./selectMenu";
 // 관계 필터 — 그리드에서 다른 필드와 같은 한 줄(요약 칸 + 편집 버튼), 조건 편집은 팝오버.
 // 조건 줄의 연산자·기본값·값 입력은 하위 컬럼 type/operators/options 가 정한다.
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { load, type TableColumnDefs } from "kokotable";
+import { defineColumns, type RelationField } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch } from "kokotable/engine";
+import { ValueInput } from "../../../packages/renderers/core/src/html/ValueInput";
 import { FilterArea } from "#kit";
 
-interface Row { idx: number; customer: string; items: Array<{ name: string; price: number }> }
-const h = createColumnHelper<Row>();
+interface Row { idx: number; customer: string; items: Array<{ name: string; price: number; grade?: string; used?: boolean; memo?: string | null; legacy?: string }> }
 
-const INNER = [
-  { key: "name", label: "옵션명", type: "string" },
-  { key: "price", label: "단가", type: "number" },
-  { key: "grade", label: "등급", type: "select", options: [{ value: "A", label: "상" }, { value: "B", label: "하" }] },
-  { key: "used", label: "사용", type: "boolean" },
-  { key: "memo", label: "메모", operators: ["equals", "isNull"] as Array<"equals" | "isNull"> },
-  { key: "legacy", label: "구필드" },
+const INNER: RelationField<keyof Row["items"][number]>[] = [
+  { key: "name", header: "옵션명", type: "text" },
+  { key: "price", header: "단가", type: "number" },
+  { key: "grade", header: "등급", type: "select", options: [{ value: "A", label: "상" }, { value: "B", label: "하" }] },
+  { key: "used", header: "사용", type: "boolean" },
+  { key: "memo", header: "메모", operators: ["equals", "isNull"] },
+  { key: "legacy", header: "구필드" },
 ];
 
 function makeColumns(): TableColumnDefs<Row> {
-  return buildColumns<Row>([
-    h.text({ key: "customer", header: "거래처" }),
-    h.relation({ key: "items", header: "품목", innerColumns: INNER, cell: () => null }),
+  return defineColumns<Row>([
+    { type: "text", key: "customer", header: "거래처" },
+    { type: "relation", key: "items", header: "품목", fields: INNER, cell: () => null },
   ]);
 }
 
@@ -334,5 +333,101 @@ describe("관계 조건을 키보드로 조회", () => {
     fireEvent.change(input, { target: { value: "125" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(JSON.stringify(onApply.mock.calls)).toContain('"value":125');
+  });
+});
+
+describe("고르기 하위 컬럼의 options: load(fn)", () => {
+  type Item = Row["items"][number];
+  function show(fetchGrades: () => Promise<Array<{ value: string | number; label: string }>>, plain = false, applied?: string) {
+    const columns = defineColumns<Row>([{ type: "relation", key: "items", header: "품목", cell: () => null,
+      fields: [{ key: "grade" satisfies keyof Item, header: "등급", type: "select", options: load(fetchGrades) }] }]);
+    const columnFilters = [{ id: "items", value: { groups: [{ conditions: [{ column: "grade", operator: "equals", value: applied }] }] } }];
+    function Table() {
+      const search = useTableSearch<Row>({ columns, initial: applied ? { columnFilters } : undefined });
+      return (
+        <>
+          {plain ? <ValueInput field={search.getFilterFields()[0]!} /> : <FilterArea source={search} direction="grid" />}
+          <span data-testid="draft">{JSON.stringify(search.draft.columnFilters)}</span>
+        </>
+      );
+    }
+    return render(<Table />);
+  }
+  const shown = () => {
+    const trigger = screen.getByLabelText("조건 값");
+    return trigger instanceof HTMLSelectElement ? trigger.selectedOptions[0]?.textContent : selectedLabel(trigger);
+  };
+  const condition = () => JSON.parse(draft())[0]?.value.groups[0].conditions[0];
+
+  it("편집기를 열 때 한 번 불러 선택지로 보이고, 고른 값은 받은 값 그대로 실린다", async () => {
+    const fetchGrades = vi.fn(async () => [{ value: 1, label: "상" }, { value: 2, label: "하" }]);
+    show(fetchGrades);
+    expect(fetchGrades).not.toHaveBeenCalled();
+    await act(async () => { openEditor(); });
+    addGroup();
+    expect(condition()).toMatchObject({ column: "grade", value: 1 });
+    await pick("조건 값", "하");
+    expect(condition()).toMatchObject({ column: "grade", value: 2 });
+    act(() => { fireEvent.click(screen.getByText("완료")); });
+    expect(summaryBox().value).toBe("등급 같음 하");
+    await act(async () => { openEditor(); });
+    expect(fetchGrades).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([["키트", false], ["HTML", true]] as const)("%s — 목록이 오기 전에 더한 조건은 고를 때까지 실리지 않는다", async (_, plain) => {
+    let answer!: (list: Array<{ value: string; label: string }>) => void;
+    show(() => new Promise((resolve) => { answer = resolve; }), plain);
+    await act(async () => { openEditor(); });
+    addGroup();
+    expect(draft()).toBe("[]");
+    expect(shown()).toBe("불러오는 중");
+    await act(async () => { answer([{ value: "A", label: "상" }, { value: "B", label: "하" }]); });
+    // 첫 선택지가 골라진 것처럼 보이면 고르지 않은 줄 모른다
+    expect(shown()).toBe("선택");
+    expect(draft()).toBe("[]");
+    if (plain) fireEvent.change(screen.getByLabelText("조건 값"), { target: { value: "A" } });
+    else await pick("조건 값", "상");
+    expect(condition()).toMatchObject({ column: "grade", value: "A" });
+  });
+
+  it.each([["키트", false], ["HTML", true]] as const)("%s — 이미 걸린 값의 칸도 목록이 오기 전에는 비지 않고 불러오는 중이라고 보인다", async (_, plain) => {
+    let answer!: (list: Array<{ value: string; label: string }>) => void;
+    show(() => new Promise((resolve) => { answer = resolve; }), plain, "B");
+    await act(async () => { openEditor(); });
+    expect(shown()).toBe("불러오는 중");
+    await act(async () => { answer([{ value: "A", label: "상" }, { value: "B", label: "하" }]); });
+    expect(shown()).toBe("하");
+    expect(condition()).toMatchObject({ column: "grade", value: "B" });
+  });
+
+  it("불러오지 못하면 다음에 편집기를 열 때 다시 부른다", async () => {
+    const fetchGrades = vi.fn(async () => [{ value: "A", label: "상" }]).mockRejectedValueOnce(new Error("끊김"));
+    show(fetchGrades);
+    await act(async () => { openEditor(); });
+    act(() => { fireEvent.click(screen.getByText("완료")); });
+    await act(async () => { openEditor(); });
+    addGroup();
+    expect(fetchGrades).toHaveBeenCalledTimes(2);
+    expect(condition()).toMatchObject({ value: "A" });
+  });
+});
+
+describe("나무 하위 컬럼의 options: load(fn)", () => {
+  it("편집기를 다시 열어도 한 번만 부르고, load(fn) 을 새로 만들면 같은 함수라도 다시 부른다", async () => {
+    const fetchNames = vi.fn(() => [{ value: "식품", label: "식품" }]);
+    const makeTree = () => defineColumns<Row>([{ type: "relation", key: "items", header: "품목", cell: () => null,
+      fields: [{ key: "name", header: "분류", type: "tree", levels: ["name"], options: load(fetchNames) }] }]);
+    function Table({ columns }: { columns: TableColumnDefs<Row> }) {
+      return <FilterArea source={useTableSearch<Row>({ columns })} direction="grid" />;
+    }
+    const open = async () => { await act(async () => { openEditor(); }); await act(async () => { addGroup(); }); };
+    const close = () => act(() => { fireEvent.click(screen.getByText("완료")); });
+    const columns = makeTree();
+    const view = render(<Table columns={columns} />);
+    await open(); close(); await open(); close();
+    expect(fetchNames).toHaveBeenCalledTimes(1);
+    view.rerender(<Table columns={makeTree()} />);
+    await open();
+    expect(fetchNames).toHaveBeenCalledTimes(2);
   });
 });

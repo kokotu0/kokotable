@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildColumns } from "../ColumnBuilder";
-import { createColumnHelper } from "../helper";
-import { safeLinkHref } from "../../index";
-import { linkOf } from "../../engine";
+import { defineColumns } from "./defineColumns";
+import { safeLinkHref } from "../index";
+import { linkOf } from "../engine";
 
 describe("safeLinkHref — 링크 셀 주소 검사", () => {
   it("앱 안 경로(/ 하나로 시작)와 ?…·#… 상대 주소는 통과한다", () => {
@@ -55,10 +54,9 @@ describe("safeLinkHref — 링크 셀 주소 검사", () => {
 
 describe("cell.link({ external })", () => {
   it("external 을 주면 meta.link.external 이 켜지고, 기본은 꺼져 있다", () => {
-    const h = createColumnHelper<{ name: string; site: string }>();
-    const [internal, external] = buildColumns([
-      h.text({ key: "name", header: "이름", cell: { link: { to: (p) => `/x/${String(p.value)}` } } }),
-      h.text({ key: "site", header: "사이트", cell: { link: { to: (p) => String(p.value), external: true } } }),
+    const [internal, external] = defineColumns<{ name: string; site: string }>([
+      { type: "text", key: "name", header: "이름", cell: { link: { to: (p) => `/x/${String(p.value)}` } } },
+      { type: "text", key: "site", header: "사이트", cell: { link: { to: (p) => String(p.value), external: true } } },
     ]);
     expect(linkOf(internal)?.external).toBeUndefined();
     expect(linkOf(external)?.external).toBe(true);

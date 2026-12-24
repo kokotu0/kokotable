@@ -73,7 +73,7 @@ export interface UseHeaderCellOptions<T extends RowData> {
   cellAlign?: CellAlign;
   /** 헤더 내용 규칙 덮어쓰기 — `defaultContent` 를 감싸거나 대체한다. */
   renderHeader?: (ctx: RenderHeaderContext<T>) => ReactNode;
-  /** 이 칸에만 쓸 헤더 정의 — `setHeader({ label, def })` 와 Provider `headers` 보다 우선. */
+  /** 이 칸에만 쓸 헤더 정의 — 열의 `header: { label, def }` 와 Provider `headers` 보다 우선. */
   headerDef?: HeaderDef<T>;
   /** 헤더 정의 목록 — 없으면 Provider `headers`. */
   headers?: ReadonlyArray<HeaderDef<T>>;
@@ -234,7 +234,7 @@ const LEADING_PROPS: LeadingProps = {
  * 열 메뉴 · 우클릭을 한곳에서 계산한다. 화면 키트는 `<th>` 에 `className` · `dragHandlers` · `onContextMenu` 를 붙이고
  * `renderContext(기본 내용)` 으로 헤더 정의의 `render`/`slots` 를 부른다.
  *
- * 정의 적용 순서: `headerDef` → `setHeader({ label, def })`(id 또는 정의) → Provider `headers[]` 중 `when` 이 참인 첫 정의 → 기본.
+ * 정의 적용 순서: `headerDef` → 열의 `header: { label, def }`(id 또는 정의) → Provider `headers[]` 중 `when` 이 참인 첫 정의 → 기본.
  *
  * @param header - 대상 TanStack 헤더.
  * @param options - 그리기 설정.

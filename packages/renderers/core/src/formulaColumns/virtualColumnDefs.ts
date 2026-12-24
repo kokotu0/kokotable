@@ -1,7 +1,7 @@
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDef, TableColumnDefs } from "../../../../core/src/types/column";
 import type { VirtualColumnSpec } from "../../../../core/src/contract";
-import { formatByDataType } from "../../../../core/src/columns/ColumnBuilder";
+import { formatByDataType } from "../../../../core/src/columns/cellDecor";
 import { cellOptionLabelsOf } from "../../../../core/src/columns/cellDecor";
 import { tableLocaleOf } from "../../../../core/src/tableLocale";
 import { DEFAULT_OPTION_LABELS } from "../../../../core/src/columns/optionLabels";
@@ -52,7 +52,7 @@ export function virtualColumnDefs<T extends RowData>(
     id: slotKey,
     header: options.names?.[slotKey] ?? name,
     accessorFn: (row) => (row as Record<string, unknown>)[slotKey],
-    // 숫자는 콤마 포맷(숫자 열 `h.number` 와 같은 규칙), 참/거짓은 글자로
+    // 숫자는 콤마 포맷(`type: "number"` 열과 같은 규칙), 참/거짓은 글자로
     // 참/거짓 문구는 표가 셀에 실어 주는 Provider 문구(`labels.ui.booleanTrue` · `booleanFalse`)를 따른다
     cell: (ctx) => {
       const value = ctx.getValue();

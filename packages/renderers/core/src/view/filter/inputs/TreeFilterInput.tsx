@@ -6,6 +6,7 @@ import { cn } from "../../../elements/controls";
 import type { FilterField } from "kokotable/engine";
 import { useTableLabels, useTreeFilter, type TreeCheckState, type UseTreeFilterReturn } from "kokotable/renderers/core";
 import { Spinner, useSlotClass } from "../../kit";
+import { useFilterInputClass } from "../filterInputClass";
 import { CheckIcon, ChevronRightIcon, ChevronsUpDownIcon, SearchIcon, XIcon } from "../../icons";
 import { OperatorMenu } from "./OperatorMenu";
 import { selectedBadges as SelectedBadges, useFieldTrigger } from "./SelectFilterInput";
@@ -30,7 +31,7 @@ function TriBox({ state }: { state: TreeCheckState }) {
 /** 한 칸에서 위 단계 ▸ 아래 단계를 펼쳐 고르는 필터 — `cascade({ levels, items, tree: true })` 열 */
 export const TreeFilterInput = replaceable("TreeFilterInput", function TreeFilterInput({ field }: { field: FilterField }) {
   const tree = useTreeFilter(field);
-  const slot = useSlotClass("filterInput", { columnId: field.id });
+  const slot = useFilterInputClass({ columnId: field.id });
   const popoverSlot = useSlotClass("filterPopover", { columnId: field.id });
   const name = typeof field.header === "string" ? field.header : field.id;
   return (

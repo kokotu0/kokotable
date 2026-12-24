@@ -59,7 +59,7 @@ function defineCellRenderer<T extends RowData = any>(def: CellRendererDef<T>): C
 
 함수 · `packages/renderers/core/src/columns/defineHeader.ts` · 안내: [덮어쓰기와 확장 › 헤더 정의하기](customization.md#헤더-정의하기)
 
-헤더 정의 — 타입을 좁혀 주는 항등 함수. Provider `headers[]` 나 `setHeader({ label, def })` 에 넣는다
+헤더 정의 — 타입을 좁혀 주는 항등 함수. Provider `headers[]` 나 열의 `header: { label, def }` 에 넣는다
 
 ```ts
 function defineHeader<T extends RowData = any>(def: HeaderDef<T>): HeaderDef<T>

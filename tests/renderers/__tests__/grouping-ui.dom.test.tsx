@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useGrouping, type AggregationSpec } from "kokotable/engine";
 import { GroupingSettingsButton } from "#kit";
 import { GroupingBar } from "#kit";
@@ -17,13 +16,12 @@ interface Row {
   ordered_at: string;
 }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "channel", header: "채널" }).setGroup(true),
-  helper.text({ key: "region", header: "지역" }).setGroup(true),
-  helper.text({ key: "status", header: "상태" }).setGroup(true),
-  helper.number({ key: "amount", header: "금액" }),
-  helper.date({ key: "ordered_at", header: "주문일" }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "channel", header: "채널", group: true },
+  { type: "text", key: "region", header: "지역", group: true },
+  { type: "text", key: "status", header: "상태", group: true },
+  { type: "number", key: "amount", header: "금액" },
+  { type: "date", key: "ordered_at", header: "주문일" },
 ]);
 
 const rows: Row[] = [
@@ -57,7 +55,7 @@ describe("GroupingBar", () => {
     expect(screen.getByText("1. 채널")).toBeTruthy();
   });
 
-  it("setGroup(true) 를 선언한 열만 후보다 — 숫자·날짜라서 빠지는 게 아니라 선언이 없어서 빠진다", () => {
+  it("group: true 를 선언한 열만 후보다 — 숫자·날짜라서 빠지는 게 아니라 선언이 없어서 빠진다", () => {
     render(<Harness />);
     act(() => { fireEvent.keyDown(screen.getByRole("button", { name: "그룹 기준 추가" }), { key: "Enter" }); });
     expect(screen.getByText("채널")).toBeTruthy();
@@ -67,13 +65,12 @@ describe("GroupingBar", () => {
 
   describe("판정은 enableGrouping === true 하나", () => {
     interface PRow { item_idx: number; qty: number; work_date: string; name: string; memo: string }
-    const h = createColumnHelper<PRow>();
-    const pcols: TableColumnDefs<PRow> = buildColumns<PRow>([
-      h.number({ key: "item_idx", header: "품목" }).setGroup(true),
-      h.number({ key: "qty", header: "수량" }),
-      h.date({ key: "work_date", header: "작업일" }).setGroup(true),
-      h.text({ key: "name", header: "이름" }),
-      h.text({ key: "memo", header: "메모" }).setGroup(false),
+    const pcols: TableColumnDefs<PRow> = defineColumns<PRow>([
+      { type: "number", key: "item_idx", header: "품목", group: true },
+      { type: "number", key: "qty", header: "수량" },
+      { type: "date", key: "work_date", header: "작업일", group: true },
+      { type: "text", key: "name", header: "이름" },
+      { type: "text", key: "memo", header: "메모", group: false },
     ]);
     function PHarness({ initial = [] as string[] }) {
       const [grouping, setGrouping] = useState<string[]>(initial);

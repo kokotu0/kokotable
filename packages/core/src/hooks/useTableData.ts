@@ -159,7 +159,7 @@ export function useTableData<T extends RowData>(
 
   if (mode === "server") {
     throw new Error(
-      "[koko-table] useTableData 는 클라이언트 모드만 계산합니다 — " +
+      "[kokotable] useTableData 는 클라이언트 모드만 계산합니다 — " +
         'useServerTableData 를 쓰거나 mode: "client" 로 두세요.',
     );
   }

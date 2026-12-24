@@ -9,7 +9,7 @@ import { flattenColumnDefs } from "../columns/read";
  * 통합 컬럼의 정렬을 실제 필드로 펼친다.
  *
  * cascade 통합 컬럼은 행에 없는 가상 열이라 그 id 를 그대로
- * 서버에 보내면 정렬이 먹지 않거나 400 이 난다. `setSort({ expandsTo })`(`sortExpandsToOf`) 에 적힌
+ * 서버에 보내면 정렬이 먹지 않거나 400 이 난다. 열의 `sort: { expandsTo }`(`sortExpandsToOf`) 에 적힌
  * 실제 필드 순서(상위 → 하위)로, 원래 항목과 **같은 방향**의 정렬 항목들로 바꾼다.
  *
  * - UI 상태(`SearchState.sorting`)는 통합 컬럼 id 를 유지한다 — 헤더의 정렬 화살표는

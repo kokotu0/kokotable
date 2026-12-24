@@ -51,7 +51,7 @@ export interface SearchState {
   aggregation?: AggregationSpec;
   /**
    * 사용자가 고른 묶는 단위 — 열 id → 단위, `null` 은 "원래 값으로". 없는 열은 열 정의의
-   * `setGroup({ transform })` 기본값을 쓴다. 요청 `groupingTransforms` 에는 지금 묶은 열만 실린다.
+   * `group: { transform }` 기본값을 쓴다. 요청 `groupingTransforms` 에는 지금 묶은 열만 실린다.
    */
   groupingTransforms?: Record<string, GroupingTransform | null>;
   /**
@@ -82,12 +82,12 @@ export interface TableSearchOptions<T extends RowData> {
   /**
    * 검색 방식. `"button"`(기본, 앱은 `<KokoProvider defaults={{ apply }}>` 로 바꾼다) 은 필터·전역검색이 draft 에만 쌓이고
    * `apply()`(검색 버튼·Enter) 를 눌러야 조회한다. `"auto"` 는 값이 바뀔 때마다 `debounceMs` 뒤 자동으로 조회한다.
-   * 컬럼 단위 `filter.applyOnChange` 는 button 모드에서 특정 컬럼만 자동으로 두는 예외이며 보통 필요 없다.
+   * 컬럼 단위 `filter.apply` 는 button 모드에서 특정 컬럼만 자동으로 두는 예외이며 보통 필요 없다.
    */
   searchMode?: SearchMode;
   /**
-   * 즉시 조회(auto 모드 · `applyOnChange` 컬럼 · `globalFilterApplyOnChange`) 의 기본 지연(ms).
-   * 미지정이면 auto 모드는 내장 300(앱은 `<KokoProvider defaults={{ debounceMs }}>`), button 모드의 `applyOnChange` 컬럼은 0(즉시).
+   * 즉시 조회(auto 모드 · `filter.apply: "instant"` 컬럼 · `globalFilterApplyOnChange`) 의 기본 지연(ms).
+   * 미지정이면 auto 모드는 내장 300(앱은 `<KokoProvider defaults={{ debounceMs }}>`), button 모드의 `apply: "instant"` 컬럼은 0(즉시).
    * 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다. 컬럼의 `filter.debounceMs` 가 우선한다.
    * 기본 0 = 즉시. 대기 중에는 `TableSearch.pendingApply` 가 true 다.
    */
@@ -196,7 +196,7 @@ export interface TableSearch<T extends RowData> extends FilterSource {
    */
   apply(): void;
   /**
-   * debounce 대기 중 (`applyOnChange` + `debounceMs`) — 입력 끝에 스피너를 그리는 용도.
+   * debounce 대기 중 (즉시 조회 + `debounceMs`) — 입력 끝에 스피너를 그리는 용도.
    * `apply()` · `reset()` · 언마운트가 대기를 취소한다.
    */
   readonly pendingApply: boolean;

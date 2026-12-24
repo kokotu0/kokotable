@@ -12,8 +12,8 @@ import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoT
 import { VirtualKokoTable } from "#kit/virtual";
 import { useKokoTable } from "kokotable";
 import { bundleOf } from "kokotable/engine";
-import { helper, makeColumns, rows, type Row } from "./fixture";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { makeColumns, rows, type Row } from "./fixture";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 
 /** 렌더 사이 참조가 같은 컬럼 배열 — 루프 테스트에서 "컬럼은 그대로, 나머지는 새 참조" 를 만들 때 쓴다 */
 const stableColumns = makeColumns();
@@ -55,12 +55,10 @@ describe("useTableMemory — 영구 숨김 열", () => {
   }) {
     const definition = useMemo(() => tableOptions<Row>({
       key: tableKey,
-      columns: buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }),
-        helper.number({ key: "amount", header: "금액" }),
-        ...(never
-          ? [helper.text({ key: "memo", header: "메모" }).setVisibility({ column: "never" })]
-          : [helper.text({ key: "memo", header: "메모" })]),
+      columns: defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처" },
+        { type: "number", key: "amount", header: "금액" },
+        { type: "text", key: "memo", header: "메모", ...(never ? { hidden: "always" as const, filter: false as const } : {}) },
       ]),
       data: rows,
     }), [never, tableKey]);
@@ -207,9 +205,9 @@ describe("useTableMemory", () => {
     vi.useRealTimers();
   });
 
-  it("TableScreen features.remember 로 켠다 (정의 key 가 기억 key)", () => {
+  it("TableScreen 은 정의의 remember 로 켠다 (정의 key 가 기억 key)", () => {
     function Screen() {
-      const definition = useMemo(() => tableOptions<Row>({ key: "screen-remember", columns: makeColumns(), data: rows, features: { remember: true } }), []);
+      const definition = useMemo(() => tableOptions<Row>({ key: "screen-remember", columns: makeColumns(), data: rows, remember: true }), []);
       const bundle = useClientTable(definition);
       return <KokoTableScreen bundle={bundle} />;
     }
@@ -259,9 +257,9 @@ describe("컬럼 구성이 바뀐 뒤의 기억", () => {
   });
 });
 
-// 가상화 화면에서 `features.remember` 가 조용히 무시된다는 보고.
+// 가상화 화면에서 `remember` 가 조용히 무시된다는 보고.
 // 배선은 `VirtualKokoTable` 이 아니라 둘이 공유하는 `KokoTableScreen` 에 있다 — 여기서 못 박는다.
-describe("VirtualTableScreen — features.remember", () => {
+describe("VirtualTableScreen — remember", () => {
   const KEY = "table-virtual-remember";
   const headerTexts = () => Array.from(document.querySelectorAll("thead th")).map((th) => th.textContent);
 
@@ -307,9 +305,8 @@ describe("VirtualTableScreen — features.remember", () => {
   });
 });
 
-// remember 는 렌더 기능 토글이 아니라 "상태를 어디에 남기나" 축이라 최상위로 올렸다.
-// features.remember 는 과도기 호환으로 계속 받는다.
-describe("remember 자리 — 최상위 · features 양립", () => {
+// remember 는 렌더 기능 토글이 아니라 "상태를 어디에 남기나" 축이라 features 가 아니라 정의의 맨 위에 적는다.
+describe("표 정의의 remember", () => {
   const KEY = "table-remember-placement";
   const headerTexts = () => Array.from(document.querySelectorAll("thead th")).map((th) => th.textContent);
 
@@ -327,32 +324,18 @@ describe("remember 자리 — 최상위 · features 양립", () => {
     render(<Screen definition={definition} />);
   };
 
-  it("최상위 remember 로 켜진다", () => {
+  it("remember 로 켜진다", () => {
     render1(tableOptions<Row>({ key: KEY, columns: makeColumns(), data: rows, remember: true }));
     expect(restored()).toBe(true);
   });
 
-  it("features.remember 도 그대로 동작한다 (과도기)", () => {
-    render1(tableOptions<Row>({ key: KEY, columns: makeColumns(), data: rows, features: { remember: true } }));
-    expect(restored()).toBe(true);
-  });
-
-  it("둘 다 있으면 최상위가 이긴다 — 최상위 false 가 features true 를 끈다", () => {
-    render1(tableOptions<Row>({
-      key: KEY, columns: makeColumns(), data: rows,
-      remember: false, features: { remember: true },
-    }));
-    expect(restored()).toBe(false);
-  });
-
-  it("최상위 include 가 features 쪽 include 를 대신한다", () => {
+  it("include 로 고른 항목만 되살린다", () => {
     tableMemoryStore.getState().patch(KEY, { columnVisibility: { memo: false }, pageSize: 50 });
     let bundle: TableBundle<Row> | undefined;
     function Probe() {
       const definition = useMemo(() => tableOptions<Row>({
         key: KEY, columns: makeColumns(), data: rows,
         remember: { include: ["pageSize"] },
-        features: { remember: { include: ["columnVisibility"] } },
       }), []);
       bundle = useClientTable(definition);
       return <KokoTableScreen bundle={bundle} />;
@@ -424,14 +407,14 @@ describe("무한 렌더 루프 방어 (kalendar K6)", () => {
     vi.useRealTimers();
   });
 
-  it("TableScreen features.remember + 기억이 있는 상태에서 부모가 렌더마다 새 정의(data)를 넘겨도 죽지 않는다", () => {
+  it("TableScreen remember + 기억이 있는 상태에서 부모가 렌더마다 새 정의(data)를 넘겨도 죽지 않는다", () => {
     vi.useFakeTimers();
     const store = createTableMemoryStore({ storage: fakeStorage(), name: "t" });
     store.getState().patch("screen-loop", { columnSizing: { customer: 240 }, columnOrder: ["amount", "customer"], columnVisibility: { memo: false }, pageSize: 50 });
     let renders = 0;
     function Screen({ tick }: { tick: number }) {
       if (++renders > 100) throw new Error("렌더 100회 초과 — 복원 루프");
-      const definition = tableOptions<Row>({ key: "screen-loop", columns: stableColumns, data: [...rows], features: { remember: true } });
+      const definition = tableOptions<Row>({ key: "screen-loop", columns: stableColumns, data: [...rows], remember: true });
       const bundle = useClientTable(definition);
       useTableMemory<Row>({ key: "screen-loop", table: bundle.tanstack, store, include: [] }); // 스토어만 공유하려고 — 저장·복원은 KokoTableScreen 몫
       return <KokoTableScreen bundle={bundle} components={{ Pagination: () => null }} />;

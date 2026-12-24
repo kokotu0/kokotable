@@ -5,9 +5,8 @@ import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo, useState } from "react";
 import { ThemeProvider, createTheme } from "@mui/material";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, sortSource } from "kokotable/engine";
 import { GroupingBar, SelectionBar, TableContent, type TableContentProps, KokoProvider } from "kokotable/table";
@@ -24,11 +23,10 @@ function Mui({ theme, children }: { theme: Parameters<typeof ThemeProvider>[0]["
 }
 
 interface Row { idx: number; channel: string; region: string; amount: number }
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "channel", header: "채널" }),
-  helper.text({ key: "region", header: "지역" }),
-  helper.number({ key: "amount", header: "금액" }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "channel", header: "채널" },
+  { type: "text", key: "region", header: "지역" },
+  { type: "number", key: "amount", header: "금액" },
 ]);
 const rows: Row[] = Array.from({ length: 6 }, (_, i) => ({
   idx: i + 1, channel: ["쿠팡", "네이버"][i % 2]!, region: ["서울", "부산"][i % 2]!, amount: (i + 1) * 1000,

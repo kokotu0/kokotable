@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
@@ -222,11 +221,10 @@ describe("행 메뉴 — 기본 세트와 copy", () => {
 
   it("Provider menus.row 로 사용자 항목을 더하고, 그룹 행에는 expand/collapse/expandToDepth 가 뜬다", () => {
     interface GRow { idx: number; channel: string; region: string; amount: number }
-    const h = createColumnHelper<GRow>();
-    const cols: TableColumnDefs<GRow> = buildColumns<GRow>([
-      h.text({ key: "channel", header: "채널" }),
-      h.text({ key: "region", header: "지역" }),
-      h.number({ key: "amount", header: "금액" }),
+    const cols: TableColumnDefs<GRow> = defineColumns<GRow>([
+      { type: "text", key: "channel", header: "채널" },
+      { type: "text", key: "region", header: "지역" },
+      { type: "number", key: "amount", header: "금액" },
     ]);
     const data: GRow[] = [
       { idx: 1, channel: "A", region: "서울", amount: 1 },

@@ -9,9 +9,10 @@ import { columnValueKind, columnVisibility, flattenColumnDefs, isFilterHidden, s
 import type { ColumnDataType, ColumnVisibility, SelectOption, TableColumnDef, TableColumnDefs } from "../types/column";
 import type { FilterOperator, FilterVariant } from "../filters/operators";
 import { columnKey, deriveOperators, resolveOperatorOptions, resolveVariant } from "../columnFilters/deriveOperators";
-import { relationColumnsOf } from "../columns/presets/relation";
+import type { RelationField } from "../columns/defineColumns";
+import { relationColumnsOf } from "../columns/relation";
 import { sortExpandsToOf } from "../sorting/sortMeta";
-import { cascadeLevelsOf } from "../columns/presets/cascade";
+import { cascadeLevelsOf } from "../columns/cascade";
 
 /** `describeColumns` 가 돌려주는 컬럼 하나의 요약이다 — 필터 종류·연산자·선택지·관계 하위 컬럼을 한 번에 담는다. */
 export interface ColumnDescription {
@@ -30,7 +31,7 @@ export interface ColumnDescription {
   /** 필터 선택지의 값·표시 이름 목록. */
   selectOptions?: SelectOption[];
   /** 관계 필터의 하위 필드 정의. */
-  relationColumns?: Array<{ key: string; label: string; type?: string }>;
+  relationColumns?: readonly RelationField[];
   /** 이 열을 정렬할 때 펼칠 실제 정렬 키 목록. */
   sortExpandsTo?: string[];
   /** 계층 필터의 단계별 필드와 연산자. */

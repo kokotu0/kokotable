@@ -1,8 +1,8 @@
 # API 참조 — `kokotable/engine`
 
-`kokotable/engine`에서 가져오는 이름 551개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
+`kokotable/engine`에서 가져오는 이름 528개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
 
-렌더러나 프리셋 팩을 만들거나 표를 손으로 조립할 때 쓰는 이름입니다. 조립 훅(`useTableSearch` · `useTableData` · `useGrouping` · `useUrlSync`), 상태 codec, 필터 엔진, 연산자 표, 클라이언트 파이프라인, 소스 어댑터, meta 접근자(`…Of`), 구조 값 열의 세터가 여기 있습니다. 배열로 [피벗 교차표](guides/pivot.md)를 만들 때는 여기서 `runClientPivot`을 가져옵니다. 안내: [확장 계약 설계](extension-design.md).
+렌더러를 만들거나 표를 손으로 조립할 때 쓰는 이름입니다. 조립 훅(`useTableSearch` · `useTableData` · `useGrouping` · `useUrlSync`), 상태 codec, 필터 엔진, 연산자 표, 클라이언트 파이프라인, 소스 어댑터, meta 접근자(`…Of`)가 여기 있습니다. 배열로 [피벗 교차표](guides/pivot.md)를 만들 때는 여기서 `runClientPivot`을 가져옵니다. 안내: [확장 계약 설계](extension-design.md).
 
 **읽는 법.** 타입은 소스에 적힌 그대로 옮겨 제네릭과 overload가 남아 있고, 상속한 속성은 이 타입에 적용된 타입 인자로 보입니다. 기본값 칸에 값이 있으면 JSDoc `@default`나 인자 초깃값입니다. `없음`은 기본값이 없다고 적힌 것, `미기재`는 기본 동작이 문서에 없는 것, `해당 없음 (필수)`는 꼭 넘겨야 하는 속성·인자입니다. Provider나 앱 기본값을 주면 여기 적힌 내장값보다 그 값이 먼저입니다.
 
@@ -70,18 +70,6 @@ type AggFnKey =
   | "stddev" | "count" | "count_distinct" | "count_true" | "ratio" | "mode";
 ```
 
-### `AggProp`
-
-타입 · `packages/core/src/columns/props.ts`
-
-`agg` — 켜고 끄기, 또는 함수 목록. 목록 없이 켜면 숫자는 `sum`, 그 밖은 `count_distinct`
-
-```ts
-type AggProp = boolean | { aggregations?: AggregationId[] };
-```
-
-관련: [`AggregationId`](api-kokotable.md#aggregationid)
-
 ### `AggRenderFn`
 
 타입 · `packages/core/src/types/column.ts`
@@ -97,7 +85,7 @@ type AggRenderFn = (values: AggRenderValues, column?: unknown) => ReactNode;
 
 ### `AggRenderMeta`
 
-타입 · `packages/core/src/columns/presets/composite.ts`
+타입 · `packages/core/src/columns/composite.ts`
 
 열 meta 의 합성 집계 슬라이스 — 그룹 행 집계 셀을 그리는 `aggRender` 를 담는다. 읽기는 `aggRenderOf`.
 
@@ -245,7 +233,7 @@ interface AiInnerColumnMeta
 
 타입 · `packages/core/src/columns/props.ts`
 
-열의 `align` 칸(= `setAlign`) — 글자면 칸 정렬, `{ cell, header }` 면 칸·머리글을 따로 정한다.
+열의 `align` 칸 — 글자면 칸 정렬, `{ cell, header }` 면 칸·머리글을 따로 정한다.
 
 ```ts
 type AlignProp = CellAlign | { cell?: CellAlign; header?: CellAlign };
@@ -386,7 +374,7 @@ const BUILTIN_AGGREGATIONS: readonly AggregationDef[]
 
 내장 포맷터 — dataType별 기본 문자열 변환.
 선택지가 있는 열은 칸과 같은 **라벨**을 쓴다(셀 정의: 내보내기가 라벨을 씀). 그 밖의 값은 다음과 같이 문자열로 바꾼다:
-문자열 날짜는 그대로, `Date` 객체만 앱 로캘(`<KokoProvider defaults={{ locale }}>`, 기본 ko-KR)로. `select` 는 `enum` 별칭.
+문자열 날짜는 그대로, `Date` 객체만 앱 로캘(`<KokoProvider defaults={{ locale }}>`, 기본 ko-KR)로.
 
 ```ts
 const BUILTIN_EXPORT_FORMATTERS: readonly ExportFormatterDef[]
@@ -410,7 +398,7 @@ const BUILTIN_FILTER_KINDS: readonly [FilterKind<"text", TextFilterValue, TextOp
 
 값 · `packages/core/src/filters/kinds/index.ts`
 
-variant → 내장 kind. `ColumnBuilder.setFilter({ variant })` / `dataType` 유추가 kind 를 함께 붙이는 표.
+variant → 내장 kind. 열의 `filter: { variant }` 와 `dataType` 유추가 kind 를 함께 붙이는 표.
 `custom` 은 kind 가 없다(호출부가 `render` 로 값 해석을 전담).
 
 ```ts
@@ -438,18 +426,6 @@ type BooleanFilterValue = boolean | "true" | "false" | typeof EMPTY_FILTER_VALUE
 ```ts
 type BooleanOperator = "equals";
 ```
-
-### `BooleanProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-`boolean` 열의 props — 공통 칸(`ColumnProps`)을 참거짓 열로 좁힌 것이다. 선택지 '참' · '거짓' 이 기본으로 붙는다
-
-```ts
-type BooleanProps<T extends RowData, K extends string = string> = ColumnProps<T, K, ValueOfKey<T, K>, "boolean">;
-```
-
-관련: [`ColumnProps`](api-engine.md#columnprops) · [`ValueOfKey`](api-engine.md#valueofkey)
 
 ### `BucketLabel`
 
@@ -524,7 +500,7 @@ const CASCADE_PATH_SEPARATOR: "\u001F"
 
 ### `CascadeFilterLevel`
 
-타입 · `packages/core/src/columns/presets/cascade.ts`
+타입 · `packages/core/src/columns/cascade.ts`
 
 통합 열이 실제로 필터를 거는 단계 필드
 
@@ -581,7 +557,7 @@ type CascadeItems<V = unknown, P = V> = ReadonlyArray<CascadeItem<V, P>> | Loade
 
 ### `CascadeMeta`
 
-타입 · `packages/core/src/columns/presets/cascade.ts`
+타입 · `packages/core/src/columns/cascade.ts`
 
 열 meta 의 단계 선택지 슬라이스 — 한 열이 필터를 거는 단계 필드(`cascadeFilterLevels`)를 담는다. 읽기는 `cascadeLevelsOf`.
 
@@ -689,7 +665,7 @@ type CellRender<T extends RowData, V = unknown> = (props: CellRenderProps<T, V>)
 
 타입 · `packages/core/src/columns/cellDecor.ts`
 
-`setCell` 객체 인자 — 칸이 보이는 법을 모두 여기 하나에
+열의 `cell` 에 적는 객체 — 칸이 보이는 법을 모두 여기 하나에
 
 ```ts
 interface CellSpec<T extends RowData, V = unknown>
@@ -739,14 +715,13 @@ interface CheckedFilterSpec extends FilterSpecCommon<any>
 | `defaultValue?` | `unknown` | 미기재 | 이 열 필터의 초기 값. |
 | `render?` | `FilterRender<any> \| undefined` | 미기재 | 커스텀 입력. 지정하면 kind.editor·variant 기본 렌더러보다 우선한다 |
 | `hidden?` | `boolean \| undefined` | 미기재 | 필터 UI 에서 완전히 제외 |
-| `detail?` | `boolean \| undefined` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout \| undefined` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean \| undefined` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
-| `applyOnChange?` | `boolean \| undefined` | 미기재 | 값 변경 즉시 조회 |
-| `debounceMs?` | `number \| undefined` | 미기재 | `applyOnChange` 의 지연(ms) |
+| `apply?` | `ApplyMode \| undefined` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
+| `debounceMs?` | `number \| undefined` | 미기재 | 즉시 조회의 지연(ms) |
 | `variant?` | `FilterVariant \| undefined` | 미기재 | 입력 UI 힌트. kind 가 있으면 **editor 선택에만** 쓰인다 (enum kind 의 select/multiSelect 구분 등). 없으면 지금의 variant 경로(연산자 후보·판정의 근거). |
 
-관련: [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`FilterVariant`](api-kokotable.md#filtervariant)
+관련: [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`ApplyMode`](api-kokotable.md#applymode) · [`FilterVariant`](api-kokotable.md#filtervariant)
 
 ### `ClientQueryOptions`
 
@@ -795,35 +770,19 @@ interface ColumnAggregation
 |---|---|---|---|
 | `enabled` | `boolean` | 해당 없음 (필수) | `enableAgg: true` — 서버 요청·클라이언트 집계 명세(`deriveAggregation`)에 싣는다 |
 | `disabled` | `boolean` | 해당 없음 (필수) | `enableAgg: false` — "집계 대상 아님" 명시. 주문번호처럼 숫자지만 합계가 뜻이 없는 컬럼이 여기 든다. 미지정(`undefined`)과 다르다 — 칩 UI 는 미지정 숫자/enum/boolean 을 즉석 집계 후보로 올리지만 명시 false 는 뺀다. |
-| `functions` | `AggregationId[]` | 해당 없음 (필수) | 켜져 있을 때의 함수 목록(빈 문자열·비문자열 제거). 꺼져 있으면 `[]`. 선언값 그대로다 — 기본(`defaultAggregationsFor`)은 `setAgg` 가 정의 시점에 채우므로, `{ enableAgg: true }` 만 손으로 넣은 컬럼은 켜져 있어도 함수가 없다(명세에 실리지 않는다). |
+| `functions` | `AggregationId[]` | 해당 없음 (필수) | 켜져 있을 때의 함수 목록(빈 문자열·비문자열 제거). 꺼져 있으면 `[]`. 선언값 그대로다 — `{ enableAgg: true }` 만 손으로 넣은 컬럼은 켜져 있어도 함수가 없다(명세에 실리지 않는다). |
 
 관련: [`AggregationId`](api-kokotable.md#aggregationid)
-
-### `ColumnDataKind`
-
-타입 · `packages/core/src/columns/props.ts`
-
-빌더가 실은 데이터 종류 — 헬퍼 메서드 이름과 같다. 종류에 따라 받는 칸이 좁혀진다
-(`filter.dateMode` 는 `"date"` 만). 저장되는 `dataType`(`ColumnDataType`)과는 다르다: 날짜는 `withTime` 으로
-`date` · `datetime` 둘이 되고, 구조 값 열은 `text` 로 저장된다.
-
-```ts
-type ColumnDataKind =
-  | "text" | "number" | "date" | "boolean"
-  | "relation" | "linear" | "composite"
-  | "display";
-```
 
 ### `ColumnDataType`
 
 타입 · `packages/core/src/types/column.ts` · 안내: [확장 계약 설계 › 셀 표시 규칙](extension-design.md#셀-표시-규칙)
 
 컬럼의 실제 데이터 타입. 필터 UI 종류(`FilterVariant`)와는 직교다.
-`"select"` 는 `"enum"` 의 별칭이다(모든 판정에서 같게 취급) — 새 코드는 `"enum"` 을 쓴다.
 
 ```ts
 type ColumnDataType =
-  | "number" | "text" | "date" | "datetime" | "boolean" | "enum" | "select";
+  | "number" | "text" | "date" | "datetime" | "boolean" | "enum";
 ```
 
 ### `ColumnDescription`
@@ -845,13 +804,13 @@ interface ColumnDescription
 | `operators` | `readonly FilterOperator[]` | 해당 없음 (필수) | 이 컬럼이 허용하는 연산자 |
 | `defaultOperator` | `FilterOperator` | 해당 없음 (필수) | 컬럼 정의에서 파생된 기본 연산자 |
 | `selectOptions?` | `SelectOption[]` | 미기재 | 필터 선택지의 값·표시 이름 목록. |
-| `relationColumns?` | `Array<{ key: string; label: string; type?: string }>` | 미기재 | 관계 필터의 하위 필드 정의. |
+| `relationColumns?` | `readonly RelationField[]` | 미기재 | 관계 필터의 하위 필드 정의. |
 | `sortExpandsTo?` | `string[]` | 미기재 | 이 열을 정렬할 때 펼칠 실제 정렬 키 목록. |
 | `cascadeFilterLevels?` | `Array<{ key: string; operator: string; operatorOptions: string[] }>` | 미기재 | 계층 필터의 단계별 필드와 연산자. |
 | `filterHidden` | `boolean` | 해당 없음 (필수) | 필터 UI 에서 빠지는 컬럼인가 (`filter.hidden` 또는 `visibility: "never"`) |
 | `visibility` | `ColumnVisibility` | 해당 없음 (필수) | 컬럼 표시 — `"never"` 는 값 보관 전용(표시·토글·AI 컨텍스트 모두 제외 대상) |
 
-관련: [`FilterVariant`](api-kokotable.md#filtervariant) · [`ColumnDataType`](api-engine.md#columndatatype) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`SelectOption`](api-engine.md#selectoption) · [`ColumnVisibility`](api-engine.md#columnvisibility)
+관련: [`FilterVariant`](api-kokotable.md#filtervariant) · [`ColumnDataType`](api-engine.md#columndatatype) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`SelectOption`](api-engine.md#selectoption) · [`RelationField`](api-kokotable.md#relationfield) · [`ColumnVisibility`](api-engine.md#columnvisibility)
 
 ### `ColumnFilterEntry`
 
@@ -868,21 +827,6 @@ interface ColumnFilterEntry<V = unknown>
 | `id` | `string` | 해당 없음 (필수) | 필터를 적용할 열 ID. |
 | `value` | `V` | 해당 없음 (필수) | 연산자에 전달할 필터 값. |
 
-### `ColumnKey`
-
-타입 · `packages/core/src/types/column.ts`
-
-컬럼 `key` 에 올 수 있는 것 — 행 타입의 키·점 경로를 **후보로 띄우되 아무 문자열도 받는다**.
-
-`(string & {})` 가 핵심이다. 그냥 `Path<T> | string` 이면 유니온이 `string` 으로 접혀 후보가 사라진다.
-행에 없는 키(표시 전용 열, 서버가 접어 보내는 기간 잎 `2026-09-19__views` 등)도 그대로 통과한다.
-
-```ts
-type ColumnKey<T> = Path<T> | (string & {});
-```
-
-관련: [`Path`](api-kokotable.md#path)
-
 ### `ColumnMeta`
 
 타입 · `packages/core/src/types/column.ts`
@@ -890,7 +834,7 @@ type ColumnKey<T> = Path<T> | (string & {});
 컬럼 메타 — 슬라이스의 합. 각 슬라이스는 자기 모듈이 쓰고 읽는다(파일 머리 표).
 
 필터 관련 항목은 `FilterSpec` 에 있다(`filter.hidden` 등). `visibility` 는 순수하게 **컬럼 표시** 여부이며
-빌더(`setVisibility`)가 정의 시점에 확정해 둔다 — 읽는 쪽은 `columns/read.ts` 의 접근자를 쓰고 다시 해석하지 않는다.
+`defineColumns` 가 정의 시점에 확정해 둔다 — 읽는 쪽은 `columns/read.ts` 의 접근자를 쓰고 다시 해석하지 않는다.
 
 ```ts
 interface ColumnMeta<Ext = {}> extends CoreMeta, HeaderMeta, CellDecorMeta, EditMeta, SortMeta, DateFilterMeta,
@@ -905,9 +849,9 @@ interface ColumnMeta<Ext = {}> extends CoreMeta, HeaderMeta, CellDecorMeta, Edit
 | `selectOptions?` | `SelectOption[] \| undefined` | 미기재 | select/multiSelect 선택지 |
 | `enableAgg?` | `boolean \| undefined` | 미기재 | 집계 활성 여부 |
 | `aggregations?` | `AggregationId[] \| undefined` | 미기재 | 집계 함수 id — 내장 키는 자동완성, 레지스트리에 등록한 사용자 집계는 문자열 |
-| `groupTransform?` | `GroupingTransform \| null \| undefined` | 미기재 | 그룹 기본 묶는 단위 — `setGroup({ transform })`. 사용자가 그룹 설정에서 바꿀 수 있다 |
-| `groupTransforms?` | `readonly GroupingTransform[] \| undefined` | 미기재 | 그룹 설정에서 고를 단위 목록 — `setGroup({ transforms })`. 없으면 열 타입의 기본 목록 |
-| `groupCascade?` | `CascadeGrouping \| undefined` | 미기재 | 통합 열의 기본 묶는 방식 — `setGroup({ cascade })` |
+| `groupTransform?` | `GroupingTransform \| null \| undefined` | 미기재 | 그룹 기본 묶는 단위 — `group: { transform }`. 사용자가 그룹 설정에서 바꿀 수 있다 |
+| `groupTransforms?` | `readonly GroupingTransform[] \| undefined` | 미기재 | 그룹 설정에서 고를 단위 목록 — `group: { transforms }`. 없으면 열 타입의 기본 목록 |
+| `groupCascade?` | `CascadeGrouping \| undefined` | 미기재 | 통합 열의 기본 묶는 방식 — `group: { cascade }` |
 | `pin?` | `"left" \| "right" \| undefined` | 미기재 | 처음 고정할 쪽 — `defineColumns` 의 `pin`. 표의 처음 열 고정(`columnPinning`)이 이것을 모은다 |
 | `align?` | `CellAlign \| undefined` | 미기재 | 셀 내용 정렬 — 렌더러가 읽는다. 미지정 시 표 기본(`cellAlign`) |
 | `headerAlign?` | `CellAlign \| undefined` | 미기재 | 헤더 정렬 — 미지정 시 `align` 을 따른다 |
@@ -924,7 +868,7 @@ interface ColumnMeta<Ext = {}> extends CoreMeta, HeaderMeta, CellDecorMeta, Edit
 | `sortExpandsTo?` | `string[] \| undefined` | 미기재 | 이 컬럼으로 정렬할 때 서버에 대신 보낼 실제 필드 (상위 → 하위) |
 | `dateFilterMode?` | `DateFilterMode \| undefined` | 미기재 | 날짜 입력에서 고를 수 있는 기간 단위. |
 | `link?` | `LinkSpec \| undefined` | 미기재 | 링크 컬럼 — `to` 는 "/" 로 시작하는 절대 경로를 반환해야 한다 |
-| `relationColumns?` | `RelationInnerColumn[] \| undefined` | 미기재 | 1:N 관계 컬럼의 하위 필드 |
+| `relationColumns?` | `readonly RelationField[] \| undefined` | 미기재 | 1:N 관계 컬럼의 하위 필드 |
 | `linearConfig?` | `Partial<LinearFilterValue> \| undefined` | 미기재 | 선형결합 필터 기본 설정 — 값에 실려 wire 로 나간다 |
 | `linearEditor?` | `LinearEditorMeta \| undefined` | 미기재 | 편집기 재료 — 화면에서만 쓴다 |
 | `aggRender?` | `AggRenderFn \| undefined` | 미기재 | 합성 집계 행 렌더러 — `({ value, columnId, allAggregates }, column)` 로 불린다 |
@@ -945,37 +889,6 @@ TanStack 쪽 `meta` 는 모듈 보강 없이 빈 타입이라 여기서 `ColumnM
 ```ts
 type ColumnMetaSource = { meta?: unknown } | undefined;
 ```
-
-### `ColumnProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-어느 데이터 종류든 받는 공통 칸. `K` 는 `key` 리터럴이라 행의 키·점 경로 후보가 뜨고 셀 값 타입 `V` 가 그것에서
-추론된다(행에 없는 키면 `unknown`).
-
-```ts
-interface ColumnProps<T extends RowData, K extends string = string, V = ValueOfKey<T, K>, D extends ColumnDataKind = ColumnDataKind> extends SizingProps
-```
-
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `key` | `K` | 해당 없음 (필수) | 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id |
-| `header` | `HeaderProp` | 해당 없음 (필수) | = `setHeader` |
-| `visibility?` | `VisibilitySpec` | 미기재 | = `setVisibility` |
-| `filter?` | `FilterProps<D>` | 미기재 | = `setFilter` |
-| `sort?` | `boolean \| SortSpec` | 미기재 | = `setSort` |
-| `group?` | `GroupProp` | 미기재 | = `setGroup` |
-| `agg?` | `AggProp` | 미기재 | = `setAgg` |
-| `options?` | `Options<OptionValue<V>>` | 미기재 | = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
-| `custom?` | `ColumnCustom` | 미기재 | = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
-| `cell?` | `CellProp<T, V, D>` | 미기재 | = `setCell` (셀 정의) |
-| `edit?` | `EditProp<T>` | 미기재 | = `setEdit` (셀 정의) |
-| `align?` | `AlignProp` | 미기재 | = `setAlign` (셀 정의) |
-| `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
-| `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
-| `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
-
-관련: [`ValueOfKey`](api-engine.md#valueofkey) · [`ColumnDataKind`](api-engine.md#columndatakind) · [`SizingProps`](api-engine.md#sizingprops) · [`HeaderProp`](api-engine.md#headerprop) · [`VisibilitySpec`](api-engine.md#visibilityspec) · [`FilterProps`](api-engine.md#filterprops) · [`SortSpec`](api-kokotable.md#sortspec) · [`AggProp`](api-engine.md#aggprop) · [`Options`](api-engine.md#options) · [`OptionValue`](api-engine.md#optionvalue) · [`ColumnCustom`](api-kokotable.md#columncustom) · [`CellProp`](api-kokotable.md#cellprop)
 
 ### `ColumnSortState`
 
@@ -1013,10 +926,10 @@ type ColumnTransform =
 
 타입 · `packages/core/src/types/column.ts`
 
-컬럼 표시 — 표 축만 말한다. 필터 축은 `filter.hidden`(`setVisibility({ filter })`) 이 따로 정한다.
+컬럼 표시 — 표 축만 말한다. 필터 축은 `filter.hidden` 이 따로 정한다. 열에서는 `hidden: true` 가 `"hidden"`, `hidden: "always"` 가 `"never"` 다.
 - `"hidden"` — 기본 숨김. 열 표시 메뉴·프리셋으로 켤 수 있다.
 - `"never"` — 영구 숨김. 토글·프리셋으로도 안 보이고 정렬·그룹·집계 후보·내보내기에서도 빠진다.
-  필터는 **기본으로 같이 꺼지지만**(고스트 필터 방지) `filter: "visible"` 을 명시하면 남는다 —
+  필터는 **기본으로 같이 꺼지지만**(고스트 필터 방지) `filter.hidden: false` 면 남는다(`hidden: "always"` 가 그렇다) —
   통합 열이 이미 보여 주는 값을 필터로만 쓰고 싶을 때.
 
 ```ts
@@ -1025,9 +938,9 @@ type ColumnVisibility = "visible" | "hidden" | "never";
 
 ### `CompositeComponent`
 
-타입 · `packages/core/src/columns/presets/composite.ts`
+타입 · `packages/core/src/columns/composite.ts`
 
-합성 열(`h.composite`)의 부품 하나 — 서버가 집계할 열 `key` 와 집계 함수 `agg`. 부품마다 숨김 집계 열이 딸려 나온다
+합성 열의 부품 하나 — 서버가 집계할 열 `key` 와 집계 함수 `agg`. 부품마다 숨김 집계 열이 딸려 나온다
 
 ```ts
 interface CompositeComponent
@@ -1037,38 +950,6 @@ interface CompositeComponent
 |---|---|---|---|
 | `key` | `string` | 해당 없음 (필수) | 복합 열을 구성하는 원본 필드 경로. |
 | `agg` | `string` | 해당 없음 (필수) | 서버 집계 함수 — `sum` / `avg` / `min` / `max` / `count_distinct` |
-
-### `CompositeProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-합성 — 여러 부품 열을 서버가 집계해 한 칸으로. 칸은 앱이 그린다
-
-```ts
-interface CompositeProps<T extends RowData, K extends string = string> extends Omit<ColumnProps<T, K, ValueOfKey<T, K>, "composite">, "cell">
-```
-
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `components` | `CompositeComponent[]` | 해당 없음 (필수) | 복합 값을 구성할 필드 목록. |
-| `cell` | `CellProp<T, ValueOfKey<T, K>, "composite">` | 해당 없음 (필수) | 복합 값을 표시할 셀 렌더러. |
-| `aggRender?` | `AggRenderFn` | 미기재 | 복합 열의 집계 결과 렌더러. |
-| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
-| `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
-| `custom?` | `ColumnCustom \| undefined` | 미기재 | = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
-| `header` | `HeaderProp` | 해당 없음 (필수) | = `setHeader` |
-| `key` | `K` | 해당 없음 (필수) | 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id |
-| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | = `setVisibility` |
-| `agg?` | `AggProp \| undefined` | 미기재 | = `setAgg` |
-| `filter?` | `FilterProps<"composite"> \| undefined` | 미기재 | = `setFilter` |
-| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | = `setSort` |
-| `group?` | `GroupProp \| undefined` | 미기재 | = `setGroup` |
-| `edit?` | `EditProp<T> \| undefined` | 미기재 | = `setEdit` (셀 정의) |
-| `align?` | `AlignProp \| undefined` | 미기재 | = `setAlign` (셀 정의) |
-| `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
-| `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
-
-관련: [`ColumnProps`](api-engine.md#columnprops) · [`ValueOfKey`](api-engine.md#valueofkey) · [`CompositeComponent`](api-engine.md#compositecomponent) · [`CellProp`](api-kokotable.md#cellprop) · [`AggRenderFn`](api-engine.md#aggrenderfn) · [`Options`](api-engine.md#options) · [`OptionValue`](api-engine.md#optionvalue) · [`ColumnCustom`](api-kokotable.md#columncustom) · [`HeaderProp`](api-engine.md#headerprop) · [`VisibilitySpec`](api-engine.md#visibilityspec) · [`AggProp`](api-engine.md#aggprop) · [`FilterProps`](api-engine.md#filterprops)
 
 ### `ContentSource`
 
@@ -1113,8 +994,8 @@ interface ContentStatus
 
 타입 · `packages/core/src/columns/read.ts`
 
-코어 슬라이스 — 이 모듈이 소유하는 키. `dataType`(생성자) · `visibility`(`setVisibility`) ·
-`selectOptions`(`setOptions`) · `enableAgg`/`aggregations`(`setAgg`). 읽기는 아래 접근자.
+코어 슬라이스 — 이 모듈이 소유하는 키. `dataType`(열의 `type`) · `visibility`(`hidden`) ·
+`selectOptions`(`options`) · `enableAgg`/`aggregations`(`agg` · `total`). 읽기는 아래 접근자.
 
 ```ts
 interface CoreMeta
@@ -1127,9 +1008,9 @@ interface CoreMeta
 | `selectOptions?` | `SelectOption[]` | 미기재 | select/multiSelect 선택지 |
 | `enableAgg?` | `boolean` | 미기재 | 집계 활성 여부 |
 | `aggregations?` | `AggregationId[]` | 미기재 | 집계 함수 id — 내장 키는 자동완성, 레지스트리에 등록한 사용자 집계는 문자열 |
-| `groupTransform?` | `GroupingTransform \| null` | 미기재 | 그룹 기본 묶는 단위 — `setGroup({ transform })`. 사용자가 그룹 설정에서 바꿀 수 있다 |
-| `groupTransforms?` | `readonly GroupingTransform[]` | 미기재 | 그룹 설정에서 고를 단위 목록 — `setGroup({ transforms })`. 없으면 열 타입의 기본 목록 |
-| `groupCascade?` | `CascadeGrouping` | 미기재 | 통합 열의 기본 묶는 방식 — `setGroup({ cascade })` |
+| `groupTransform?` | `GroupingTransform \| null` | 미기재 | 그룹 기본 묶는 단위 — `group: { transform }`. 사용자가 그룹 설정에서 바꿀 수 있다 |
+| `groupTransforms?` | `readonly GroupingTransform[]` | 미기재 | 그룹 설정에서 고를 단위 목록 — `group: { transforms }`. 없으면 열 타입의 기본 목록 |
+| `groupCascade?` | `CascadeGrouping` | 미기재 | 통합 열의 기본 묶는 방식 — `group: { cascade }` |
 | `pin?` | `"left" \| "right"` | 미기재 | 처음 고정할 쪽 — `defineColumns` 의 `pin`. 표의 처음 열 고정(`columnPinning`)이 이것을 모은다 |
 
 관련: [`ColumnDataType`](api-engine.md#columndatatype) · [`ColumnVisibility`](api-engine.md#columnvisibility) · [`SelectOption`](api-engine.md#selectoption) · [`AggregationId`](api-kokotable.md#aggregationid) · [`GroupingTransform`](api-engine.md#groupingtransform) · [`CascadeGrouping`](api-engine.md#cascadegrouping)
@@ -1350,7 +1231,7 @@ interface DateFilterMeta
 타입 · `packages/core/src/types/column.ts`
 
 날짜 열 필터의 범위 입력 방식 — `month` · `quarter` · `year` 는 그 기간 하나를 골라 범위로 채우고, `range` 는 시작·끝 날짜를 직접 넣는다.
-열에서는 `setFilter({ dateMode })` 로 정한다.
+열에서는 `filter: { dateMode }` 로 정한다.
 
 ```ts
 type DateFilterMode = "month" | "quarter" | "year" | "range";
@@ -1380,37 +1261,6 @@ type DateOperator =
   | "lessThan" | "lessThanOrEqualTo" | "greaterThan" | "greaterThanOrEqualTo"
   | "between" | "betweenInclusive" | "dateBetween" | "inPeriod" | "isEmpty";
 ```
-
-### `DateProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-`date` 열의 props — 공통 칸에 `withTime`(시각까지) 을 더한 것이다. `filter.dateMode` 는 이 열만 받는다
-
-```ts
-interface DateProps<T extends RowData, K extends string = string> extends ColumnProps<T, K, ValueOfKey<T, K>, "date">
-```
-
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `withTime?` | `boolean` | 미기재 | 시각까지 받음(dataType `datetime`). 기본 꺼짐 |
-| `key` | `K` | 해당 없음 (필수) | 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id |
-| `header` | `HeaderProp` | 해당 없음 (필수) | = `setHeader` |
-| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | = `setVisibility` |
-| `filter?` | `FilterProps<"date"> \| undefined` | 미기재 | = `setFilter` |
-| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | = `setSort` |
-| `group?` | `GroupProp \| undefined` | 미기재 | = `setGroup` |
-| `agg?` | `AggProp \| undefined` | 미기재 | = `setAgg` |
-| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
-| `custom?` | `ColumnCustom \| undefined` | 미기재 | = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
-| `cell?` | `CellProp<T, ValueOfKey<T, K>, "date"> \| undefined` | 미기재 | = `setCell` (셀 정의) |
-| `edit?` | `EditProp<T> \| undefined` | 미기재 | = `setEdit` (셀 정의) |
-| `align?` | `AlignProp \| undefined` | 미기재 | = `setAlign` (셀 정의) |
-| `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
-| `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
-| `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
-
-관련: [`ColumnProps`](api-engine.md#columnprops) · [`ValueOfKey`](api-engine.md#valueofkey) · [`HeaderProp`](api-engine.md#headerprop) · [`VisibilitySpec`](api-engine.md#visibilityspec) · [`FilterProps`](api-engine.md#filterprops) · [`SortSpec`](api-kokotable.md#sortspec) · [`AggProp`](api-engine.md#aggprop) · [`Options`](api-engine.md#options) · [`OptionValue`](api-engine.md#optionvalue) · [`ColumnCustom`](api-kokotable.md#columncustom) · [`CellProp`](api-kokotable.md#cellprop) · [`EditProp`](api-engine.md#editprop)
 
 ### `DependentFilterMeta`
 
@@ -1462,7 +1312,7 @@ interface DescribeFilterValueOptions extends DescribeOptions
 | `header?` | `string \| undefined` | 미기재 | 조건 요약에 표시할 열 이름. |
 | `labels?` | `FilterDescribeLabels \| undefined` | 미기재 | 조건 요약에서 사용할 문구. |
 | `options?` | `readonly SelectOption[] \| undefined` | 미기재 | 선택지 라벨 — 선택형 필터가 값 대신 라벨을 보일 때 (`meta.selectOptions`) |
-| `relationColumns?` | `readonly { key: string; label: string; }[] \| undefined` | 미기재 | 관계 컬럼의 하위 컬럼 라벨 (`meta.relationColumns`) |
+| `relationColumns?` | `readonly { key: string; header: string; }[] \| undefined` | 미기재 | 관계 컬럼의 하위 컬럼 라벨 (`meta.relationColumns`) |
 | `maxListItems?` | `number \| undefined` | 미기재 | 배열 값이 이보다 길면 앞부분만 (기본 5) |
 
 관련: [`DescribeOptions`](api-engine.md#describeoptions) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`FilterDescribeLabels`](api-engine.md#filterdescribelabels) · [`SelectOption`](api-engine.md#selectoption)
@@ -1478,30 +1328,6 @@ type DescribeOptions = Partial<FilterDescribeContext>;
 ```
 
 관련: [`FilterDescribeContext`](api-engine.md#filterdescribecontext)
-
-### `DisplayProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-그리기만 하는 열 — 값을 읽지 않는다. 필터·정렬·묶기·집계·선택지가 없다
-
-```ts
-interface DisplayProps<T extends RowData> extends SizingProps
-```
-
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `id` | `string` | 해당 없음 (필수) | 데이터 필드와 독립적인 표시 열 ID. |
-| `header` | `HeaderProp` | 해당 없음 (필수) | 표시 열의 머리글. |
-| `cell` | `CellProp<T, undefined, "display">` | 해당 없음 (필수) | 원본 행으로 표시 내용을 만드는 렌더러. |
-| `visibility?` | `Pick<VisibilitySpec, "column">` | 미기재 | 표시 열의 표시·숨김 규칙. |
-| `custom?` | `ColumnCustom` | 미기재 | 표시 열에 보관할 앱 메타데이터. |
-| `align?` | `AlignProp` | 미기재 | 표시 열의 셀·머리글 정렬. |
-| `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
-| `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
-| `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
-
-관련: [`SizingProps`](api-engine.md#sizingprops) · [`HeaderProp`](api-engine.md#headerprop) · [`CellProp`](api-kokotable.md#cellprop) · [`VisibilitySpec`](api-engine.md#visibilityspec) · [`ColumnCustom`](api-kokotable.md#columncustom) · [`AlignProp`](api-engine.md#alignprop)
 
 ### `EMPTY_FILTER_VALUE`
 
@@ -1589,7 +1415,7 @@ interface EditMeta
 
 타입 · `packages/core/src/columns/props.ts`
 
-열의 `edit` 칸(= `setEdit`) — `true`/`false` 로 켜고 끄거나, 편집 정의 객체를 준다(객체에서 `enabled` 를 빼면 켠다).
+열의 `edit` 칸 — `true`/`false` 로 켜고 끄거나, 편집 정의 객체를 준다(객체에서 `enabled` 를 빼면 켠다).
 
 ```ts
 type EditProp<T extends RowData> = boolean | EditSpecInput<T>;
@@ -1612,7 +1438,7 @@ interface EditSpec<T extends RowData = any>
 | `enabled` | `boolean` | 해당 없음 (필수) | 셀 편집을 허용할지 여부. |
 | `kind?` | `EditKind` | 미기재 | 값을 편집할 입력 종류. |
 | `variant?` | `"dropdown" \| "chip" \| "button"` | `"dropdown"` | 선택형 편집기의 표시 방식. |
-| `options?` | `SelectOption[] \| ((row: T, options: SelectOption[]) => SelectOption[])` | 미기재 | 고르기 목록 — 기본은 열의 선택지(`setFilter({ options })`, 참거짓 열이면 "참"·"거짓")다. 행마다 좁힐 때만 함수 `(row, options) => options` 를 준다. 배열을 주면 열 선택지 대신 그 목록을 쓴다. |
+| `options?` | `SelectOption[] \| ((row: T, options: SelectOption[]) => SelectOption[])` | 미기재 | 고르기 목록 — 기본은 열의 선택지(`options`, 참거짓 열이면 "참"·"거짓")다. 행마다 좁힐 때만 함수 `(row, options) => options` 를 준다. 배열을 주면 열 선택지 대신 그 목록을 쓴다. |
 | `color?` | `string` | `"primary"` | 칩·버튼 편집기에 적용할 MUI 색상. |
 | `size?` | `"small" \| "medium"` | `"small"` | 칩·버튼 편집기의 크기. |
 | `onCommit?` | `EditCommit<T>` | 미기재 | 이 열의 값 확정 — 있으면 표의 `edit.onCommit` 대신 이것만 불린다(좁은 것이 이긴다, 두 번 저장하지 않는다). 둘 다 없으면 `row[key]` 에 직접 반영한다 |
@@ -1864,7 +1690,7 @@ interface FilterDescribeContext
 | `header` | `string` | 해당 없음 (필수) | 조건 요약에 표시할 열 이름. |
 | `labels` | `FilterDescribeLabels` | 해당 없음 (필수) | 조건 요약에서 사용할 문구. |
 | `options?` | `readonly SelectOption[]` | 미기재 | 선택지 라벨 — 선택형 필터가 값 대신 라벨을 보일 때 (`meta.selectOptions`) |
-| `relationColumns?` | `ReadonlyArray<{ key: string; label: string }>` | 미기재 | 관계 컬럼의 하위 컬럼 라벨 (`meta.relationColumns`) |
+| `relationColumns?` | `ReadonlyArray<{ key: string; header: string }>` | 미기재 | 관계 컬럼의 하위 컬럼 라벨 (`meta.relationColumns`) |
 | `maxListItems?` | `number` | 미기재 | 배열 값이 이보다 길면 앞부분만 (기본 5) |
 
 관련: [`FilterDescribeLabels`](api-engine.md#filterdescribelabels) · [`SelectOption`](api-engine.md#selectoption)
@@ -1921,7 +1747,6 @@ interface FilterField<V = unknown>
 | `apply?` | `() => void` | 미기재 | 값을 즉시 조회에 반영한다 (검색 버튼을 거치지 않는 필터용). 미지정이면 draft 에만 쌓이고 `TableSearch.apply()` 를 기다린다. |
 | `applyOnEnter?` | `() => void` | 미기재 | 입력칸에서 Enter로 확정하면 검색 단추 방식에서도 전체 초안을 바로 조회한다. |
 | `render?` | `FilterRender<V>` | 미기재 | 컬럼이 선언한 커스텀 렌더러 (`FilterSpec.render`) |
-| `detail?` | `boolean` | 미기재 | "상세 조건" 접이식 그룹으로 내릴 필드인가 (`FilterSpec.detail`) |
 | `layout?` | `FilterLayout` | 미기재 | 배치 (`FilterSpec.layout`) — 렌더러가 그리드에서 요약 한 줄 + 팝오버로 접을지 정한다 |
 | `allowEmpty?` | `boolean` | 미기재 | "(비어 있음)" 선택지를 둘지 (`FilterSpec.allowEmpty`, 기본 false — 저장된 값이 빈 값이면 그 항목은 남는다) |
 | `disabled?` | `boolean` | 미기재 | 필터 입력을 비활성화한다. |
@@ -2147,23 +1972,6 @@ interface FilterOperatorDef<TValue, TRow = unknown>
 
 관련: [`FilterClientContext`](api-engine.md#filterclientcontext) · [`FilterDescribeContext`](api-engine.md#filterdescribecontext) · [`FilterOperator`](api-kokotable.md#filteroperator)
 
-### `FilterProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-`filter` — `FilterSpec` 에서 다른 칸이 맡는 것을 뺀 것. 숨김은 `visibility.filter`, 선택지는 `options` 가 맡는다.
-`allOption` 은 선택지 앞의 '전체' 항목(기본 켜짐), `dateMode` 는 날짜 열만.
-
-```ts
-type FilterProps<D extends ColumnDataKind = ColumnDataKind> =
-  Omit<FilterSpec<any>, "kind" | "hidden" | "detail"> & {
-    kind?: AnyFilterKind;
-    allOption?: boolean;
-  } & DateModeProp<D>;
-```
-
-관련: [`ColumnDataKind`](api-engine.md#columndatakind) · [`FilterSpec`](api-engine.md#filterspec) · [`AnyFilterKind`](api-engine.md#anyfilterkind)
-
 ### `FilterRender`
 
 타입 · `packages/core/src/columnFilters/filter.ts`
@@ -2211,15 +2019,14 @@ interface FilterSpec<V = unknown>
 | `operators?` | `readonly FilterOperator[]` | 미기재 | 미지정 시 `OPERATORS_BY_VARIANT[variant]` |
 | `defaultOperator?` | `FilterOperator` | 미기재 | 미지정 시 `operators[0]` |
 | `render?` | `FilterRender<V>` | 미기재 | 커스텀 입력. 지정하면 variant 기본 렌더러 대신 이것이 쓰인다 |
-| `hidden?` | `boolean` | 미기재 | 필터 UI 에서 완전히 제외 (`setVisibility({ filter: "hidden" })`). `column: "never"` 의 기본값은 true 이고 `filter: "visible"` 을 명시하면 false |
-| `detail?` | `boolean` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
+| `hidden?` | `boolean` | 미기재 | 필터 UI 에서 완전히 제외 — 열의 `filter: false`. `hidden: "always"` 인 열은 false 로 남아 필터만 보인다 |
 | `layout?` | `FilterLayout` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean` | 미기재 | 선택·다중선택 입력에 **"(비어 있음)" 선택지**를 둘지 (기본 false — `true` 일 때만 나온다). NOT NULL 컬럼에는 뜻이 없는 선택지라 켜지 않는다. 컬럼이 nullable 인지는 코어가 알 수 없으므로 자동 판정하지 않는다. 센티널(`EMPTY_FILTER_VALUE`) 의 의미는 그대로다 — 이 값이 정하는 것은 **선택지 노출**뿐이라, URL·프리셋으로 복원된 EMPTY 값은 계속 동작한다. |
-| `applyOnChange?` | `boolean` | 미기재 | 값 변경 즉시 조회 — 검색 버튼을 기다리지 않는다 |
-| `debounceMs?` | `number` | 미기재 | `applyOnChange` 의 지연(ms). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다. 컬럼 단위 값이 `TableSearchOptions.debounceMs` 보다 우선한다. 미지정·0 이면 즉시. |
+| `apply?` | `ApplyMode` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
+| `debounceMs?` | `number` | 미기재 | 즉시 조회의 지연(ms). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다. 컬럼 단위 값이 `TableSearchOptions.debounceMs` 보다 우선한다. 미지정·0 이면 즉시. |
 | `defaultValue?` | `V` | 미기재 | 초기값 |
 
-관련: [`FilterKindRef`](api-engine.md#filterkindref) · [`FilterVariant`](api-kokotable.md#filtervariant) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout)
+관련: [`FilterKindRef`](api-engine.md#filterkindref) · [`FilterVariant`](api-kokotable.md#filtervariant) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`ApplyMode`](api-kokotable.md#applymode)
 
 ### `FilterSpecCommon`
 
@@ -2235,14 +2042,13 @@ interface FilterSpecCommon<V = unknown>
 |---|---|---|---|
 | `render?` | `FilterRender<V>` | 미기재 | 커스텀 입력. 지정하면 kind.editor·variant 기본 렌더러보다 우선한다 |
 | `hidden?` | `boolean` | 미기재 | 필터 UI 에서 완전히 제외 |
-| `detail?` | `boolean` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
-| `applyOnChange?` | `boolean` | 미기재 | 값 변경 즉시 조회 |
-| `debounceMs?` | `number` | 미기재 | `applyOnChange` 의 지연(ms) |
+| `apply?` | `ApplyMode` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
+| `debounceMs?` | `number` | 미기재 | 즉시 조회의 지연(ms) |
 | `variant?` | `FilterVariant` | 미기재 | 입력 UI 힌트. kind 가 있으면 **editor 선택에만** 쓰인다 (enum kind 의 select/multiSelect 구분 등). 없으면 지금의 variant 경로(연산자 후보·판정의 근거). |
 
-관련: [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`FilterVariant`](api-kokotable.md#filtervariant)
+관련: [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`ApplyMode`](api-kokotable.md#applymode) · [`FilterVariant`](api-kokotable.md#filtervariant)
 
 ### `FilterSpecInput`
 
@@ -2286,14 +2092,13 @@ interface FilterSpecOf<K extends AnyFilterKind> extends FilterSpecCommon<FilterK
 | `defaultValue?` | `FilterKindValue<K>` | 미기재 | 이 열 필터의 초기 값. |
 | `render?` | `FilterRender<FilterKindValue<K>> \| undefined` | 미기재 | 커스텀 입력. 지정하면 kind.editor·variant 기본 렌더러보다 우선한다 |
 | `hidden?` | `boolean \| undefined` | 미기재 | 필터 UI 에서 완전히 제외 |
-| `detail?` | `boolean \| undefined` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout \| undefined` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean \| undefined` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
-| `applyOnChange?` | `boolean \| undefined` | 미기재 | 값 변경 즉시 조회 |
-| `debounceMs?` | `number \| undefined` | 미기재 | `applyOnChange` 의 지연(ms) |
+| `apply?` | `ApplyMode \| undefined` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
+| `debounceMs?` | `number \| undefined` | 미기재 | 즉시 조회의 지연(ms) |
 | `variant?` | `FilterVariant \| undefined` | 미기재 | 입력 UI 힌트. kind 가 있으면 **editor 선택에만** 쓰인다 (enum kind 의 select/multiSelect 구분 등). 없으면 지금의 variant 경로(연산자 후보·판정의 근거). |
 
-관련: [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`FilterKindValue`](api-engine.md#filterkindvalue) · [`FilterKindOperator`](api-engine.md#filterkindoperator) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`FilterVariant`](api-kokotable.md#filtervariant)
+관련: [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`FilterKindValue`](api-engine.md#filterkindvalue) · [`FilterKindOperator`](api-engine.md#filterkindoperator) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`ApplyMode`](api-kokotable.md#applymode) · [`FilterVariant`](api-kokotable.md#filtervariant)
 
 ### `FilterSpecOfId`
 
@@ -2330,16 +2135,6 @@ class FilterValueError
 |---|---|---|---|
 | `status` | `400` | 해당 없음 (필수) | HTTP 상태와 같은 뜻 — 늘 400. |
 | `column` | `string` | 해당 없음 (필수) | 값을 해석하지 못한 필터의 경로. |
-
-### `FilterVisibility`
-
-타입 · `packages/core/src/columns/ColumnBuilder.ts`
-
-필터 구역에서의 표시 — `"visible"`(보임) 또는 `"hidden"`(필터 구역에서 뺌). `VisibilitySpec.filter` 의 값이다
-
-```ts
-type FilterVisibility = "visible" | "hidden";
-```
 
 ### `FlatItem`
 
@@ -2592,7 +2387,7 @@ type GroupingTransforms = Record<string, GroupingTransform>;
 
 타입 · `packages/core/src/grouping/contract.ts` · 안내: [Python 백엔드 API › 응답](guides/backend-python-api.md#응답)
 
-백엔드 `servers/python/src/serialize.py` 의 `GroupsResult` 와 1:1.
+백엔드 `servers/python/src/kokotable_server/serialize.py` 의 `GroupsResult` 와 1:1.
 
 ```ts
 interface GroupsResult
@@ -2667,19 +2462,6 @@ type HeaderProp = string | { label: string; tooltip?: string; def?: HeaderDefRef
 ```ts
 const ISO_DATETIME: RegExp
 ```
-
-### `KindFilterProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-kind 객체를 주는 `setFilter` — 연산자·기본값이 그 kind 로 좁혀진다
-
-```ts
-type KindFilterProps<K extends AnyFilterKind, D extends ColumnDataKind = ColumnDataKind> =
-  Omit<FilterSpecOf<K>, "kind" | "hidden" | "detail"> & { kind: K; allOption?: boolean } & DateModeProp<D>;
-```
-
-관련: [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`ColumnDataKind`](api-engine.md#columndatakind) · [`FilterSpecOf`](api-engine.md#filterspecof)
 
 ### `KokoAppContext`
 
@@ -2782,7 +2564,7 @@ type LabelResolver = (columnId: string, value: unknown) => string | undefined;
 
 ### `LinearEditorMeta`
 
-타입 · `packages/core/src/columns/presets/linear.ts`
+타입 · `packages/core/src/columns/linear.ts`
 
 선형결합 편집기 재료 — **값이 아니다**. 요청에는 실리지 않는다.
 
@@ -2845,7 +2627,7 @@ interface LinearFilterValue
 
 ### `LinearMeta`
 
-타입 · `packages/core/src/columns/presets/linear.ts`
+타입 · `packages/core/src/columns/linear.ts`
 
 열 meta 의 선형결합 슬라이스 — 값에 실리는 기본 설정(`linearConfig`)과 화면 전용 편집기 재료(`linearEditor`)를 담는다.
 
@@ -2880,38 +2662,6 @@ type LinearOperator = "linearExact" | "linearContains" | "linearExists";
 type LinearOperatorName = "linearExact" | "linearContains" | "linearExists";
 ```
 
-### `LinearProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-선형 — 수량 조건 필터
-
-```ts
-interface LinearProps<T extends RowData, K extends string = string> extends ColumnProps<T, K, ValueOfKey<T, K>, "linear">
-```
-
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `config` | `Partial<LinearFilterValue>` | 해당 없음 (필수) | 선형 필터의 테이블·대상·측정값 연결 설정. |
-| `editor?` | `LinearEditorMeta` | 미기재 | 편집기 재료 — 대상 검색·후보·수량 사용 여부. 값에는 실리지 않는다 |
-| `filter?` | `FilterProps<"linear"> & { operators?: readonly LinearOperatorName[] }` | 미기재 | = `setFilter` |
-| `key` | `K` | 해당 없음 (필수) | 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id |
-| `header` | `HeaderProp` | 해당 없음 (필수) | = `setHeader` |
-| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | = `setVisibility` |
-| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | = `setSort` |
-| `group?` | `GroupProp \| undefined` | 미기재 | = `setGroup` |
-| `agg?` | `AggProp \| undefined` | 미기재 | = `setAgg` |
-| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
-| `custom?` | `ColumnCustom \| undefined` | 미기재 | = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
-| `cell?` | `CellProp<T, ValueOfKey<T, K>, "linear"> \| undefined` | 미기재 | = `setCell` (셀 정의) |
-| `edit?` | `EditProp<T> \| undefined` | 미기재 | = `setEdit` (셀 정의) |
-| `align?` | `AlignProp \| undefined` | 미기재 | = `setAlign` (셀 정의) |
-| `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
-| `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
-| `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
-
-관련: [`ColumnProps`](api-engine.md#columnprops) · [`ValueOfKey`](api-engine.md#valueofkey) · [`LinearFilterValue`](api-engine.md#linearfiltervalue) · [`LinearEditorMeta`](api-engine.md#lineareditormeta) · [`FilterProps`](api-engine.md#filterprops) · [`LinearOperatorName`](api-engine.md#linearoperatorname) · [`HeaderProp`](api-engine.md#headerprop) · [`VisibilitySpec`](api-engine.md#visibilityspec) · [`SortSpec`](api-kokotable.md#sortspec) · [`AggProp`](api-engine.md#aggprop) · [`Options`](api-engine.md#options) · [`OptionValue`](api-engine.md#optionvalue)
-
 ### `LinearQuantityOp`
 
 타입 · `packages/core/src/filters/linear.ts`
@@ -2924,7 +2674,7 @@ type LinearQuantityOp = "eq" | "gte" | "lte" | "gt" | "lt";
 
 ### `LinearTargetOption`
 
-타입 · `packages/core/src/columns/presets/linear.ts`
+타입 · `packages/core/src/columns/linear.ts`
 
 선형결합 대상 후보 한 건 — 화면에는 `[코드] 이름`, 값에는 `idx` 가 실린다
 
@@ -2940,7 +2690,7 @@ interface LinearTargetOption
 
 ### `LinkMeta`
 
-타입 · `packages/core/src/columns/presets/link.ts`
+타입 · `packages/core/src/columns/link.ts`
 
 열 meta 의 링크 슬라이스 — 링크 선언(`link`)을 담는다. 읽기는 `linkOf`.
 
@@ -2956,9 +2706,9 @@ interface LinkMeta
 
 ### `LinkSpec`
 
-타입 · `packages/core/src/columns/presets/link.ts`
+타입 · `packages/core/src/columns/link.ts`
 
-링크 칸의 선언 — 행에서 앱 안 경로를 만드는 `to` 와 외부 URL 허용 여부 `external`. `setCell({ link })` 로 쓴다
+링크 칸의 선언 — 행에서 앱 안 경로를 만드는 `to` 와 외부 URL 허용 여부 `external`. 열의 `cell: { link }` 로 쓴다
 
 ```ts
 interface LinkSpec
@@ -3122,18 +2872,6 @@ type NumberOperator =
   | "between" | "betweenInclusive" | "outsideRange" | "isEmpty";
 ```
 
-### `NumberProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-`number` 열의 props — 공통 칸(`ColumnProps`)을 숫자 열로 좁힌 것이다. `cell.format` 으로 숫자 표기를 정한다
-
-```ts
-type NumberProps<T extends RowData, K extends string = string> = ColumnProps<T, K, ValueOfKey<T, K>, "number">;
-```
-
-관련: [`ColumnProps`](api-engine.md#columnprops) · [`ValueOfKey`](api-engine.md#valueofkey)
-
 ### `OFFERED_OPERATORS`
 
 값 · `packages/core/src/filters/operators.ts`
@@ -3154,7 +2892,7 @@ const OFFERED_OPERATORS: Partial<Record<FilterVariant, readonly FilterOperator[]
 
 variant → 연산자 후보. `FilterSpec.operators` 미지정 시의 기본값이다.
 
-위의 `*_OPERATORS` 는 **백엔드 검증 목록**(`servers/python/src/request.py` 와 같은 순서)이고,
+위의 `*_OPERATORS` 는 **백엔드 검증 목록**(`servers/python/src/kokotable_server/request.py` 와 같은 순서)이고,
 이 표는 **UI 노출 순서**다. 둘을 같은 배열로 쓰면 안 된다 —
 검증 목록의 첫 항목은 아무 의미가 없는데, 이 표는 **첫 항목이 기본 연산자**이기
 때문이다. 텍스트의 기본 연산자는 공백을 무시하는 `fuzzy` 다.
@@ -3257,7 +2995,7 @@ interface OptionsMeta
 
 값 · `packages/core/src/filters/date.ts`
 
-상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/query/filters/date.py 와 같은 표다.
+상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/kokotable_server/query/filters/date.py 와 같은 표다.
 
 ```ts
 const PERIODS: Record<string, (now: Date) => [Date, Date]>
@@ -3379,7 +3117,7 @@ type PassOperator = "auto" | "custom";
 
 타입 · `packages/core/src/columns/props.ts`
 
-`setProps` — 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길.
+열의 `props` — 이름 붙은 칸이 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길.
 `sortingFn` · `filterFn` 은 받아도 쓰지 않는다 — 정렬과 필터는 서버와 같은 규칙으로 표가 한다.
 
 ```ts
@@ -3392,7 +3130,7 @@ type PassThroughProps<T extends RowData> = DistributiveOmit<Partial<TableColumnD
 
 타입 · `packages/core/src/filters/kinds/period.ts`
 
-상대 기간 토큰 (`thisMonth` …) — 백엔드 `servers/python/src/query/filters/date.py` 와 1:1
+상대 기간 토큰 (`thisMonth` …) — 백엔드 `servers/python/src/kokotable_server/query/filters/date.py` 와 1:1
 
 ```ts
 type PeriodFilterValue = string;
@@ -3616,7 +3354,7 @@ interface Presets
 
 ### `RELATION_CONDITION_OPERATORS`
 
-값 · `packages/core/src/columns/presets/relation.ts`
+값 · `packages/core/src/columns/relation.ts`
 
 조건 연산자 전체 — `type` 을 모르는 하위 컬럼이 받는 목록
 
@@ -3638,7 +3376,7 @@ const RELATION_OPERATORS: readonly ["hasAny", "hasAll", "hasChild", "hasNotChild
 
 ### `RELATION_OPERATORS_BY_TYPE`
 
-값 · `packages/core/src/columns/presets/relation.ts`
+값 · `packages/core/src/columns/relation.ts`
 
 하위 컬럼 타입별 조건 연산자 — **첫 번째가 기본값**이다.
 
@@ -3770,7 +3508,7 @@ interface RelationConditionGroup
 
 ### `RelationConditionOperator`
 
-타입 · `packages/core/src/columns/presets/relation.ts`
+타입 · `packages/core/src/columns/relation.ts`
 
 관계 조건 한 줄의 연산자 — `RelationCondition["operator"]` 와 같다
 
@@ -3796,31 +3534,9 @@ interface RelationFilterValue
 
 관련: [`RelationConditionGroup`](api-engine.md#relationconditiongroup)
 
-### `RelationInnerColumn`
-
-타입 · `packages/core/src/columns/presets/relation.ts`
-
-관계 열(`h.relation`)의 하위 컬럼 하나 — 조건 편집기에서 고를 필드와, 그 연산자 · 값 입력을 정하는 `type` · `operators` · `options`.
-
-```ts
-interface RelationInnerColumn
-```
-
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `key` | `string` | 해당 없음 (필수) | 관계 행 안에서 비교할 필드 경로. |
-| `label` | `string` | 해당 없음 (필수) | 관계 필드의 표시 이름. |
-| `type?` | `string` | 미기재 | 하위 컬럼 타입 — 조건 편집기의 연산자 목록·기본값·값 입력 모양을 정한다. `string` · `number` · `boolean` · `select` · `tree`(단계 경로, `levels`) · `isNull`. 모르는 값이면 전체 연산자에 기본 `equals`. |
-| `operators?` | `RelationConditionOperator[]` | 미기재 | 이 컬럼에만 허용할 연산자 (첫 번째가 기본) — 주면 `type` 표보다 우선한다 |
-| `options?` | `RelationInnerOption[]` | 미기재 | `type: "select"` 값 입력의 선택지 · `type: "tree"` 의 나무 선택지(`parent` 로 잇는다) |
-| `levels?` | `readonly string[]` | 미기재 | `type: "tree"` 의 단계 필드(자식 행 안의 경로, 위 → 아래) — 조건 값은 고른 경로 목록이고, 요청에는 경로마다 단계별 `equals` 조건 묶음으로 펴서 실린다(`expandRelationTrees`). `key` 는 조건 편집기의 이름일 뿐이다. |
-| `loadOptions?` | `() => Promise<RelationInnerOption[]>` | 미기재 | `type: "tree"` 선택지를 편집기가 열릴 때 불러온다 — 주면 `options` 대신 쓴다(한 번 불러 기억한다) |
-
-관련: [`RelationConditionOperator`](api-engine.md#relationconditionoperator) · [`RelationInnerOption`](api-engine.md#relationinneroption)
-
 ### `RelationInnerOption`
 
-타입 · `packages/core/src/columns/presets/relation.ts`
+타입 · `packages/core/src/columns/relation.ts`
 
 `type: "select"` 하위 컬럼의 값 선택지
 
@@ -3848,9 +3564,9 @@ type RelationKindValue = RelationFilterValue | boolean;
 
 ### `RelationMeta`
 
-타입 · `packages/core/src/columns/presets/relation.ts`
+타입 · `packages/core/src/columns/relation.ts`
 
-열 meta 의 관계 슬라이스 — 하위 컬럼 목록(`relationColumns`)을 담는다. 읽기는 `relationColumnsOf`, 쓰기는 `setRelationColumns`.
+열 meta 의 관계 슬라이스 — 하위 컬럼 목록(`relationColumns`)을 담는다. 읽기는 `relationColumnsOf`.
 
 ```ts
 interface RelationMeta
@@ -3858,9 +3574,9 @@ interface RelationMeta
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `relationColumns?` | `RelationInnerColumn[]` | 미기재 | 1:N 관계 컬럼의 하위 필드 |
+| `relationColumns?` | `readonly RelationField[]` | 미기재 | 1:N 관계 컬럼의 하위 필드 |
 
-관련: [`RelationInnerColumn`](api-engine.md#relationinnercolumn)
+관련: [`RelationField`](api-kokotable.md#relationfield)
 
 ### `RelationOperator`
 
@@ -3881,37 +3597,6 @@ type RelationOperator = "hasAny" | "hasAll" | "hasChild" | "hasNotChild";
 ```ts
 type RelationOperatorName = "hasAny" | "hasAll" | "hasChild" | "hasNotChild";
 ```
-
-### `RelationProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-관계 — 1:N 자식 행에 조건을 거는 필터. 연산자는 `filter.operators` 로
-
-```ts
-interface RelationProps<T extends RowData, K extends string = string> extends ColumnProps<T, K, ValueOfKey<T, K>, "relation">
-```
-
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `innerColumns` | `RelationInnerColumn[]` | 해당 없음 (필수) | 관계 필터에서 조건을 걸 수 있는 하위 필드. |
-| `filter?` | `FilterProps<"relation"> & { operators?: readonly RelationOperatorName[] }` | 미기재 | = `setFilter` |
-| `key` | `K` | 해당 없음 (필수) | 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id |
-| `header` | `HeaderProp` | 해당 없음 (필수) | = `setHeader` |
-| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | = `setVisibility` |
-| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | = `setSort` |
-| `group?` | `GroupProp \| undefined` | 미기재 | = `setGroup` |
-| `agg?` | `AggProp \| undefined` | 미기재 | = `setAgg` |
-| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
-| `custom?` | `ColumnCustom \| undefined` | 미기재 | = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
-| `cell?` | `CellProp<T, ValueOfKey<T, K>, "relation"> \| undefined` | 미기재 | = `setCell` (셀 정의) |
-| `edit?` | `EditProp<T> \| undefined` | 미기재 | = `setEdit` (셀 정의) |
-| `align?` | `AlignProp \| undefined` | 미기재 | = `setAlign` (셀 정의) |
-| `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
-| `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
-| `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
-
-관련: [`ColumnProps`](api-engine.md#columnprops) · [`ValueOfKey`](api-engine.md#valueofkey) · [`RelationInnerColumn`](api-engine.md#relationinnercolumn) · [`FilterProps`](api-engine.md#filterprops) · [`RelationOperatorName`](api-engine.md#relationoperatorname) · [`HeaderProp`](api-engine.md#headerprop) · [`VisibilitySpec`](api-engine.md#visibilityspec) · [`SortSpec`](api-kokotable.md#sortspec) · [`AggProp`](api-engine.md#aggprop) · [`Options`](api-engine.md#options) · [`OptionValue`](api-engine.md#optionvalue) · [`ColumnCustom`](api-kokotable.md#columncustom)
 
 ### `RelationTreeLevels`
 
@@ -3947,7 +3632,7 @@ const SERVER_AGG_KEYS: AggFnKey[]
 
 ### `SafeLinkHrefOptions`
 
-타입 · `packages/core/src/columns/presets/link.ts`
+타입 · `packages/core/src/columns/link.ts`
 
 `safeLinkHref` 의 옵션 — `allowExternal` 을 켜면 `http:` · `https:` 절대 URL 도 통과시킨다.
 
@@ -4047,7 +3732,7 @@ interface SearchState
 | `virtualColumns?` | `Record<string, VirtualColumnSpec>` | 미기재 | 식 열 키별 계산식과 결과 타입. |
 | `virtualColumnNames?` | `Record<string, string>` | 미기재 | 식 열 슬롯 → 사용자가 붙인 이름(헤더). 공유 링크·처음 상태로 되살려도 이름이 남게 검색 상태에 둔다. **서버 요청에는 싣지 않는다** — 요청 계약 `VirtualColumnSpec` 에 이름 자리가 없다. |
 | `aggregation?` | `AggregationSpec` | 미기재 | 그룹 집계 명세. 미지정이면 컬럼 `meta.enableAgg`/`meta.aggregations` 에서 파생한 값(`deriveAggregation`)이 그룹핑 요청에 실린다. 명시하면 그쪽이 우선한다. |
-| `groupingTransforms?` | `Record<string, GroupingTransform \| null>` | 미기재 | 사용자가 고른 묶는 단위 — 열 id → 단위, `null` 은 "원래 값으로". 없는 열은 열 정의의 `setGroup({ transform })` 기본값을 쓴다. 요청 `groupingTransforms` 에는 지금 묶은 열만 실린다. |
+| `groupingTransforms?` | `Record<string, GroupingTransform \| null>` | 미기재 | 사용자가 고른 묶는 단위 — 열 id → 단위, `null` 은 "원래 값으로". 없는 열은 열 정의의 `group: { transform }` 기본값을 쓴다. 요청 `groupingTransforms` 에는 지금 묶은 열만 실린다. |
 | `groupingCascade?` | `Record<string, CascadeGrouping>` | 미기재 | 단계 필드를 가진 통합 열(`cascade({ levels })`)의 그룹 방식 — 열 id → `"levels"`(단계마다 한 겹, 기본) · `"leaf"`(가장 깊은 단계 하나). 요청 `grouping` 에서 그 열이 단계 필드로 펴진다(`grouping/cascade`). |
 
 관련: [`TableRequest`](api-kokotable.md#tablerequest) · [`ColumnFilterEntry`](api-engine.md#columnfilterentry) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`Pagination`](api-engine.md#pagination) · [`SortEntry`](api-engine.md#sortentry) · [`VirtualColumnSpec`](api-engine.md#virtualcolumnspec) · [`AggregationSpec`](api-engine.md#aggregationspec) · [`GroupingTransform`](api-engine.md#groupingtransform) · [`CascadeGrouping`](api-engine.md#cascadegrouping)
@@ -4130,7 +3815,7 @@ interface ServerPivotLongOptions<T = unknown>
 
 타입 · `packages/core/src/server/serverPivot.ts`
 
-`koko-table-server` 의 `TableQuery.pivot` 이 주는 long 형식 응답(`PivotLongResult`).
+`kokotable-server` 의 `TableQuery.pivot` 이 주는 long 형식 응답(`PivotLongResult`).
 
 행/열 구분이 없다 — 모든 축 값 조합마다 fact 하나다. 어느 축이 행인지는 요청한 `PivotSpec` 이 정한다.
 
@@ -4189,7 +3874,7 @@ interface ServerPivotResponse
 
 타입 · `packages/core/src/columns/props.ts`
 
-폭 셋 — `setSizing` 이 받는 것과 같다
+열 폭 셋
 
 ```ts
 interface SizingProps
@@ -4330,7 +4015,7 @@ interface TableBundle<T extends RowData>
 
 `V` 의 기본값이 `any` 인 이유: `ColumnDef<T, V>` 는 `cell` 콜백 때문에 `V` 에 반변이라
 `TableColumnDef<T, number>` 가 `TableColumnDef<T, unknown>` 에 들어가지 않는다.
-helper 가 값 타입을 추론해 내놓는 컬럼을 `TableColumnDef<T>` 파라미터가 그대로 받으려면
+값 타입이 정해진 컬럼을 `TableColumnDef<T>` 파라미터가 그대로 받으려면
 
 ```ts
 type TableColumnDef<T extends RowData, V = any, Ext = {}> = ColumnDef<T, V> & {
@@ -4471,7 +4156,7 @@ interface TableSearch<T extends RowData> extends FilterSource
 | `patchImmediate` | `(partial: SearchStatePatch \| ((state: SearchState) => SearchStatePatch)) => void` | 해당 없음 (필수) | 준 칸만 **바로 적용**하고 나머지 draft(아직 검색하지 않은 필터 입력·전역 검색 글자)는 둔다 — 정렬·페이지처럼 버튼 없는 조작(식 열 카드·집계)이 쓴다. `patchParams` 는 draft 까지 params 로 맞춘다. 준 칸은 params 와 draft 에 같이 들어간다(그래서 그 칸 때문에 `isDirty` 가 튀지 않는다). `columnFilterFns` 는 얕게 병합하고 값이 `undefined` 인 키는 지운다. 함수를 주면 params 와 draft 에 **따로** 불러 각자의 값을 받는다 — 한 컬럼의 필터만 지우는 것처럼, 미적용 입력을 그대로 두고 한 칸만 고칠 때 쓴다. |
 | `patchDraft` | `(partial: Partial<SearchState>) => void` | 해당 없음 (필수) | 부분 상태를 현재 draft 와 병합한다 (`setDraft` 의 부분 버전). 적용은 `apply()` 가 한다 |
 | `apply` | `() => void` | 해당 없음 (필수) | draft → params. 대기 중인 debounce 타이머가 있으면 취소하고 **즉시** 적용한다. |
-| `pendingApply` | `boolean` | 해당 없음 (필수) | debounce 대기 중 (`applyOnChange` + `debounceMs`) — 입력 끝에 스피너를 그리는 용도. `apply()` · `reset()` · 언마운트가 대기를 취소한다. |
+| `pendingApply` | `boolean` | 해당 없음 (필수) | debounce 대기 중 (즉시 조회 + `debounceMs`) — 입력 끝에 스피너를 그리는 용도. `apply()` · `reset()` · 언마운트가 대기를 취소한다. |
 | `reset` | `() => void` | 해당 없음 (필수) | initialParams 로 복원. 연산자 오버라이드도 함께 비운다 |
 | `isDirty` | `boolean` | 해당 없음 (필수) | draft ≠ params (미적용 변경 존재) |
 | `request` | `TableRequest` | 해당 없음 (필수) | `params` + `operators` → 서버 요청 본문 |
@@ -4495,8 +4180,8 @@ interface TableSearchOptions<T extends RowData>
 | `initial?` | `Partial<SearchState>` | 미기재 | 처음 적용할 검색 상태의 부분 값. |
 | `initialOperators?` | `Record<string, FilterOperator>` | 미기재 | 컬럼 기본 연산자를 덮어쓸 초기값 |
 | `onApply?` | `(params: SearchState) => void` | 미기재 | `apply()` 직후 호출 — URL 히스토리 push 등 |
-| `searchMode?` | `SearchMode` | 미기재 | 검색 방식. `"button"`(기본, 앱은 `<KokoProvider defaults={{ apply }}>` 로 바꾼다) 은 필터·전역검색이 draft 에만 쌓이고 `apply()`(검색 버튼·Enter) 를 눌러야 조회한다. `"auto"` 는 값이 바뀔 때마다 `debounceMs` 뒤 자동으로 조회한다. 컬럼 단위 `filter.applyOnChange` 는 button 모드에서 특정 컬럼만 자동으로 두는 예외이며 보통 필요 없다. |
-| `debounceMs?` | `number` | 미기재 | 즉시 조회(auto 모드 · `applyOnChange` 컬럼 · `globalFilterApplyOnChange`) 의 기본 지연(ms). 미지정이면 auto 모드는 내장 300(앱은 `<KokoProvider defaults={{ debounceMs }}>`), button 모드의 `applyOnChange` 컬럼은 0(즉시). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다. 컬럼의 `filter.debounceMs` 가 우선한다. 기본 0 = 즉시. 대기 중에는 `TableSearch.pendingApply` 가 true 다. |
+| `searchMode?` | `SearchMode` | 미기재 | 검색 방식. `"button"`(기본, 앱은 `<KokoProvider defaults={{ apply }}>` 로 바꾼다) 은 필터·전역검색이 draft 에만 쌓이고 `apply()`(검색 버튼·Enter) 를 눌러야 조회한다. `"auto"` 는 값이 바뀔 때마다 `debounceMs` 뒤 자동으로 조회한다. 컬럼 단위 `filter.apply` 는 button 모드에서 특정 컬럼만 자동으로 두는 예외이며 보통 필요 없다. |
+| `debounceMs?` | `number` | 미기재 | 즉시 조회(auto 모드 · `filter.apply: "instant"` 컬럼 · `globalFilterApplyOnChange`) 의 기본 지연(ms). 미지정이면 auto 모드는 내장 300(앱은 `<KokoProvider defaults={{ debounceMs }}>`), button 모드의 `apply: "instant"` 컬럼은 0(즉시). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다. 컬럼의 `filter.debounceMs` 가 우선한다. 기본 0 = 즉시. 대기 중에는 `TableSearch.pendingApply` 가 true 다. |
 | `globalFilterApplyOnChange?` | `boolean` | 미기재 | `setGlobalFilter` 도 값 변경 즉시(`debounceMs` 뒤) 조회한다. 기본은 `searchMode === "auto"` — 전역검색은 Enter/검색 버튼으로 적용하는 것이 기본이다. |
 | `alwaysSendAggregation?` | `boolean` | 미기재 | 그룹핑이 없을 때도 `request.aggregation` 을 싣는다 (기본 false). 코어 기본은 "그룹핑할 때만" 이다 — 서버 `aggregation` 은 그룹 노드의 `aggregates` 를 만드는 값이라 그룹이 없으면 쓸 곳이 없다. 그룹핑 없이도 집계 명세를 요구하는 서버에 연결할 때 사용한다. |
 | `infinite?` | `boolean` | 미기재 | 무한 스크롤 표인가 — 묶지 않은 동안 쪽 번호를 0 으로 둔다. |
@@ -4544,7 +4229,7 @@ interface TextLogicTerm
 
 타입 · `packages/core/src/filters/operators.ts`
 
-필터 연산자 — 백엔드 `servers/python/src/request.py` 와 1:1 대응한다.
+필터 연산자 — 백엔드 `servers/python/src/kokotable_server/request.py` 와 1:1 대응한다.
 
 새 연산자는 프론트와 서버에 함께 추가한다.
 
@@ -4555,18 +4240,6 @@ type TextOperator =
   | "contains" | "notContains" | "startsWith" | "endsWith"
   | "fuzzy" | "empty" | "notEmpty";
 ```
-
-### `TextProps`
-
-타입 · `packages/core/src/columns/props.ts`
-
-`text` 열의 props — 공통 칸(`ColumnProps`)을 글자 열로 좁힌 것이다.
-
-```ts
-type TextProps<T extends RowData, K extends string = string> = ColumnProps<T, K, ValueOfKey<T, K>, "text">;
-```
-
-관련: [`ColumnProps`](api-engine.md#columnprops) · [`ValueOfKey`](api-engine.md#valueofkey)
 
 ### `ToggleSortOptions`
 
@@ -4603,8 +4276,8 @@ interface TransformedValue
 타입 · `packages/core/src/filters/filterKind.ts`
 
 등록되지 않은 kind 객체를 **인라인**으로 쓸 때 — 좁힐 근거가 없으므로 연산자·기본값을 여기서 줄 수 없다.
-연산자·기본값을 주려면 (1) `FilterKindRegistry` 를 병합하거나 (2) `filterSpec(kind, spec)` /
-`ColumnBuilder.setFilter({ kind, … })` 처럼 kind 가 제네릭 인자로 잡히는 자리를 쓴다(`CheckedFilterSpec`).
+연산자·기본값을 주려면 (1) `FilterKindRegistry` 를 병합하거나 (2) kind 가 제네릭 인자로 잡히는
+`filterSpec(kind, spec)` 을 쓴다(`CheckedFilterSpec`).
 (TS 는 객체 리터럴 안에서 한 속성의 타입을 다른 속성의 값으로 좁히지 못한다 — 등록이 그 대체다.)
 
 ```ts
@@ -4619,14 +4292,13 @@ interface UnregisteredFilterSpec extends FilterSpecCommon<any>
 | `defaultValue?` | `never` | 미기재 | 직접 전달한 kind에서 이 속성은 허용되지 않는다. |
 | `render?` | `FilterRender<any> \| undefined` | 미기재 | 커스텀 입력. 지정하면 kind.editor·variant 기본 렌더러보다 우선한다 |
 | `hidden?` | `boolean \| undefined` | 미기재 | 필터 UI 에서 완전히 제외 |
-| `detail?` | `boolean \| undefined` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout \| undefined` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean \| undefined` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
-| `applyOnChange?` | `boolean \| undefined` | 미기재 | 값 변경 즉시 조회 |
-| `debounceMs?` | `number \| undefined` | 미기재 | `applyOnChange` 의 지연(ms) |
+| `apply?` | `ApplyMode \| undefined` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
+| `debounceMs?` | `number \| undefined` | 미기재 | 즉시 조회의 지연(ms) |
 | `variant?` | `FilterVariant \| undefined` | 미기재 | 입력 UI 힌트. kind 가 있으면 **editor 선택에만** 쓰인다 (enum kind 의 select/multiSelect 구분 등). 없으면 지금의 variant 경로(연산자 후보·판정의 근거). |
 
-관련: [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`FilterVariant`](api-kokotable.md#filtervariant)
+관련: [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`ApplyMode`](api-kokotable.md#applymode) · [`FilterVariant`](api-kokotable.md#filtervariant)
 
 ### `UrlSync`
 
@@ -4792,7 +4464,7 @@ const VALUELESS_OPERATORS: readonly ["empty", "notEmpty", "isEmpty", "hasChild",
 타입 · `packages/core/src/types/column.ts`
 
 행 타입 `T` 에서 키 `K` 의 값 타입. **점 경로도 푼다**. 어느 쪽도 아니면 `unknown`.
-helper 프리셋이 `key` 리터럴로 `TableColumnDef<T, V>` 의 `V` 를 추론하는 데 쓴다.
+`defineColumns` 가 `key` 로 셀 값 타입을 정하는 데 쓴다.
 
 ```ts
 type ValueOfKey<T, K extends string> =
@@ -4828,24 +4500,6 @@ interface VirtualColumnSpec
 | `expr` | `string` | 해당 없음 (필수) | 식 열의 계산식 또는 문자열 템플릿. |
 | `type?` | `"number" \| "string" \| "boolean"` | 미기재 | 식 열 결과의 값 타입. |
 
-### `VisibilitySpec`
-
-타입 · `packages/core/src/columns/ColumnBuilder.ts`
-
-열의 `visibility` 칸(= `setVisibility`) — 표(`column`)와 필터 구역(`filter`)에서의 표시를 따로 정한다.
-부를 때마다 통째로 정하고, `column: "never"` 면 필터도 기본으로 숨는다.
-
-```ts
-interface VisibilitySpec
-```
-
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `column?` | `ColumnVisibility` | 미기재 | 표에서의 표시. `"hidden"` 은 기본 숨김(토글로 켤 수 있다), `"never"` 는 영구 숨김. 기본 `"visible"` |
-| `filter?` | `FilterVisibility` | 미기재 | 필터 구역에서의 표시. 기본 `"visible"` — 단 `column: "never"` 면 기본이 `"hidden"` 이다(고스트 필터 방지). `never` 인데 필터만 남기려면 `filter: "visible"` 을 명시한다 |
-
-관련: [`ColumnVisibility`](api-engine.md#columnvisibility) · [`FilterVisibility`](api-engine.md#filtervisibility)
-
 ### `WireRequestOptions`
 
 타입 · `packages/core/src/server/wire.ts`
@@ -4865,7 +4519,7 @@ interface WireRequestOptions
 
 ### `aggRenderOf`
 
-함수 · `packages/core/src/columns/presets/composite.ts`
+함수 · `packages/core/src/columns/composite.ts`
 
 합성 집계 렌더러 읽기 — 없으면 `undefined`
 
@@ -5054,27 +4708,6 @@ function applyColumnFilters<T extends RowData>(rows: T[], columns: TableColumnDe
 반환: `T[]`
 
 관련: [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) · [`TableRequest`](api-kokotable.md#tablerequest) · [`MatchContext`](api-engine.md#matchcontext)
-
-### `applyColumnProps`
-
-함수 · `packages/core/src/columns/applyProps.ts`
-
-공통 칸을 같은 이름 메서드에 정해진 순서로 넘긴다(④): `header` → 폭 → `visibility` → `options` → `filter` → `sort` →
-`group` → `agg` → `custom` → `cell` → `edit` → `align`. 준 칸만 부른다.
-
-`options` 가 `filter` 보다 먼저인 것은 선택지가 필터를 고르기로 바꾼 뒤 앱이 준 `filter.variant` 가 이기게 하려는 것이다.
-팩을 만드는 사람은 기본값을 먼저 걸고 이것으로 앱의 props 를 얹는다.
-
-```ts
-function applyColumnProps<B extends ColumnBuilder<any, any, any>>(builder: B, props: CommonProps): B
-```
-
-| 인자 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `builder` | `B` | 해당 없음 (필수) | 설정을 적용할 열 빌더. |
-| `props` | `CommonProps` | 해당 없음 (필수) | 부품에 전달할 속성. |
-
-반환: `B`
 
 ### `applyGlobalFilter`
 
@@ -5343,7 +4976,7 @@ const cascadeKind: FilterKind<"cascade", EnumFilterValue, EnumOperator, unknown>
 
 ### `cascadeLevelsOf`
 
-함수 · `packages/core/src/columns/presets/cascade.ts`
+함수 · `packages/core/src/columns/cascade.ts`
 
 단계 필드 읽기 — 없으면 `undefined`
 
@@ -5424,7 +5057,7 @@ function cellText(column: ColumnMetaSource, value: unknown, labels?: Partial<Opt
 
 함수 · `packages/core/src/columns/read.ts`
 
-데이터 타입 — 미지정이면 `"text"`. 빌더는 생성자에서 항상 채우므로 손으로 쓴 정의만 기본값을 탄다.
+데이터 타입 — 미지정이면 `"text"`. `defineColumns` 는 항상 채우므로 손으로 쓴 정의만 기본값을 탄다.
 "선언됐는가" 자체가 판정 기준인 곳(`resolveDataKind` 의 variant 폴백, `isDataColumnDef`)은 이걸 쓰지 않는다.
 
 ```ts
@@ -5486,8 +5119,8 @@ function columnMetaOf<Ext = {}>(columnDef: { meta?: unknown } | undefined): Colu
 
 함수 · `packages/core/src/columns/read.ts`
 
-선택지까지 본 데이터 종류 — `enum`(별칭 `select`)이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로.
-헬퍼는 `enum` 열을 만들지 않고 글자 열에 선택지를 얹으므로, enum 을 보던 곳(즉석 집계 후보 · 내보내기 포맷 id ·
+선택지까지 본 데이터 종류 — `enum` 이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로.
+`defineColumns` 는 `enum` 열을 만들지 않고 글자 열에 선택지를 얹으므로, enum 을 보던 곳(즉석 집계 후보 · 내보내기 포맷 id ·
 Provider 셀 렌더러 id · 그룹 행)은 이것으로 읽는다. 숫자 · 날짜 · 참거짓 열은 선택지가 있어도 그 종류다.
 
 ```ts
@@ -5794,7 +5427,7 @@ function decodeUrlSearchState(text: string, columns?: TableColumnDefs<any>, opti
 
 함수 · `packages/core/src/columns/read.ts`
 
-`setAgg(true)` 가 함수 목록 없이 불렸을 때 채우는 기본 — 숫자는 합계, 그 외는 고유 개수
+집계 함수를 정하지 않은 열에 쓸 기본 — 숫자는 합계, 그 외는 고유 개수. 열 정의에는 저절로 들어가지 않는다
 
 ```ts
 function defaultAggregationsFor(dataType: ColumnDataType): AggregationId[]
@@ -6257,7 +5890,7 @@ function expandRelationTrees(value: RelationKindValue, trees: RelationTreeLevels
 통합 컬럼의 정렬을 실제 필드로 펼친다.
 
 cascade 통합 컬럼은 행에 없는 가상 열이라 그 id 를 그대로
-서버에 보내면 정렬이 먹지 않거나 400 이 난다. `setSort({ expandsTo })`(`sortExpandsToOf`) 에 적힌
+서버에 보내면 정렬이 먹지 않거나 400 이 난다. 열의 `sort: { expandsTo }`(`sortExpandsToOf`) 에 적힌
 실제 필드 순서(상위 → 하위)로, 원래 항목과 **같은 방향**의 정렬 항목들로 바꾼다.
 
 - UI 상태(`SearchState.sorting`)는 통합 컬럼 id 를 유지한다 — 헤더의 정렬 화살표는
@@ -6907,24 +6540,6 @@ function headerMetaOf(column: ColumnMetaSource): HeaderMeta
 
 관련: [`ColumnMetaSource`](api-engine.md#columnmetasource) · [`HeaderMeta`](api-engine.md#headermeta)
 
-### `inferFilterVariant`
-
-값 · `packages/core/src/columns/ColumnBuilder.ts`
-
-`dataType` → 기본 필터 UI 종류 (`deriveOperators.inferVariant` 와 같은 표)
-
-```ts
-function inferFilterVariant(dataType: ColumnDataType): FilterVariant
-```
-
-| 인자 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `dataType` | `ColumnDataType` | 해당 없음 (필수) | 속성은 [`ColumnDataType`](api-engine.md#columndatatype) |
-
-반환: `FilterVariant`
-
-관련: [`ColumnDataType`](api-engine.md#columndatatype) · [`FilterVariant`](api-kokotable.md#filtervariant)
-
 ### `inferVariant`
 
 함수 · `packages/core/src/columnFilters/deriveOperators.ts`
@@ -7049,8 +6664,7 @@ function isEmptyBound(value: unknown): boolean
 함수 · `packages/core/src/columns/read.ts`
 
 필터 구역에서 빠지는가 — `filter.hidden` 이 **명시돼 있으면 그 값**, 없으면 `never` 여부.
-빌더는 `never` 의 filter 기본값을 `hidden` 으로 채우고 `filter: "visible"` 을 주면 `hidden: false` 를 명시하므로,
-`setVisibility({ column: "never", filter: "visible" })` 열은 표에는 없어도 필터에는 남는다.
+`defineColumns` 는 `hidden: "always"` 열에 `filter.hidden: false` 를 적으므로 그 열은 표에는 없어도 필터에는 남는다.
 손으로 쓴 `meta.visibility: "never"` 정의(filter 미지정)는 지금처럼 필터도 없다.
 
 ```ts
@@ -7331,7 +6945,7 @@ function isUnsetFilterValue(value: unknown): boolean
 
 ### `isValuelessConditionOperator`
 
-함수 · `packages/core/src/columns/presets/relation.ts`
+함수 · `packages/core/src/columns/relation.ts`
 
 값을 안 쓰는 조건 연산자 — 값 입력을 그리지 않는다
 
@@ -7417,7 +7031,7 @@ function joinCascadePath(segments: readonly unknown[]): string
 
 ### `linearConfigOf`
 
-함수 · `packages/core/src/columns/presets/linear.ts`
+함수 · `packages/core/src/columns/linear.ts`
 
 선형결합 기본 설정 읽기 — 없으면 `undefined`
 
@@ -7435,7 +7049,7 @@ function linearConfigOf(column: ColumnMetaSource): Partial<LinearFilterValue> | 
 
 ### `linearEditorOf`
 
-함수 · `packages/core/src/columns/presets/linear.ts`
+함수 · `packages/core/src/columns/linear.ts`
 
 선형결합 편집기 재료 읽기 — 없으면 `undefined`
 
@@ -7465,7 +7079,7 @@ const linearKind: FilterKind<"linear", LinearFilterValue, LinearOperator, unknow
 
 ### `linkOf`
 
-함수 · `packages/core/src/columns/presets/link.ts`
+함수 · `packages/core/src/columns/link.ts`
 
 링크 선언 읽기 — 없으면 `undefined`
 
@@ -7906,21 +7520,21 @@ function newPresetId(): string
 
 ### `newRelationCondition`
 
-함수 · `packages/core/src/columns/presets/relation.ts`
+함수 · `packages/core/src/columns/relation.ts`
 
 하위 컬럼 하나로 새 조건 한 줄 — 연산자는 그 타입의 첫 번째, 값은 그 타입의 기본값
 
 ```ts
-function newRelationCondition(column?: RelationInnerColumn): RelationCondition
+function newRelationCondition(column?: RelationField): RelationCondition
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `column?` | `RelationInnerColumn` | 미기재 | 속성은 [`RelationInnerColumn`](api-engine.md#relationinnercolumn) |
+| `column?` | `RelationField` | 미기재 | 속성은 [`RelationField`](api-kokotable.md#relationfield) |
 
 반환: `RelationCondition`
 
-관련: [`RelationInnerColumn`](api-engine.md#relationinnercolumn) · [`RelationCondition`](api-engine.md#relationcondition)
+관련: [`RelationField`](api-kokotable.md#relationfield) · [`RelationCondition`](api-engine.md#relationcondition)
 
 ### `normalizeSearchText`
 
@@ -8438,59 +8052,59 @@ function reconcileColumnOrder(currentIds: string[], storedOrder: string[]): stri
 
 ### `relationColumnsOf`
 
-함수 · `packages/core/src/columns/presets/relation.ts`
+함수 · `packages/core/src/columns/relation.ts`
 
 관계 하위 컬럼 읽기 — 없으면 `undefined`
 
 ```ts
-function relationColumnsOf(column: ColumnMetaSource): RelationInnerColumn[] | undefined
+function relationColumnsOf(column: ColumnMetaSource): readonly RelationField[] | undefined
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `column` | `ColumnMetaSource` | 해당 없음 (필수) | 속성은 [`ColumnMetaSource`](api-engine.md#columnmetasource) |
 
-반환: `RelationInnerColumn[] \| undefined`
+반환: `readonly RelationField[] \| undefined`
 
-관련: [`ColumnMetaSource`](api-engine.md#columnmetasource) · [`RelationInnerColumn`](api-engine.md#relationinnercolumn)
+관련: [`ColumnMetaSource`](api-engine.md#columnmetasource) · [`RelationField`](api-kokotable.md#relationfield)
 
 ### `relationConditionDefaultValue`
 
-함수 · `packages/core/src/columns/presets/relation.ts`
+함수 · `packages/core/src/columns/relation.ts`
 
 하위 컬럼·연산자에 맞는 기본값 —
-string `""` · number `0` · boolean `true` · select 첫 선택지 · isNull 계열 `true`.
+text `""` · number `0` · boolean `true` · select 첫 선택지 · isNull 계열 `true`.
 
 ```ts
-function relationConditionDefaultValue(column?: RelationInnerColumn, operator?: RelationConditionOperator): RelationCondition["value"]
+function relationConditionDefaultValue(column?: RelationField, operator?: RelationConditionOperator): RelationCondition["value"]
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `column?` | `RelationInnerColumn` | 미기재 | 속성은 [`RelationInnerColumn`](api-engine.md#relationinnercolumn) |
+| `column?` | `RelationField` | 미기재 | 속성은 [`RelationField`](api-kokotable.md#relationfield) |
 | `operator?` | `RelationConditionOperator` | 미기재 | 속성은 [`RelationConditionOperator`](api-engine.md#relationconditionoperator) |
 
 반환: `RelationCondition["value"]`
 
-관련: [`RelationInnerColumn`](api-engine.md#relationinnercolumn) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator) · [`RelationCondition`](api-engine.md#relationcondition)
+관련: [`RelationField`](api-kokotable.md#relationfield) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator) · [`RelationCondition`](api-engine.md#relationcondition)
 
 ### `relationConditionOperators`
 
-함수 · `packages/core/src/columns/presets/relation.ts`
+함수 · `packages/core/src/columns/relation.ts`
 
 이 하위 컬럼에 보일 연산자 — 컬럼 `operators` > `type` 표 > 전체
 
 ```ts
-function relationConditionOperators(column?: RelationInnerColumn): readonly RelationConditionOperator[]
+function relationConditionOperators(column?: RelationField): readonly RelationConditionOperator[]
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `column?` | `RelationInnerColumn` | 미기재 | 속성은 [`RelationInnerColumn`](api-engine.md#relationinnercolumn) |
+| `column?` | `RelationField` | 미기재 | 속성은 [`RelationField`](api-kokotable.md#relationfield) |
 
 반환: `readonly RelationConditionOperator[]`
 
-관련: [`RelationInnerColumn`](api-engine.md#relationinnercolumn) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator)
+관련: [`RelationField`](api-kokotable.md#relationfield) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator)
 
 ### `relationKind`
 
@@ -8864,7 +8478,7 @@ function selectOptionLabel(column: ColumnMetaSource, value: unknown): string | u
 
 함수 · `packages/core/src/columns/read.ts`
 
-열의 선택지(저장 모양, 값은 글자) — `setOptions` 의 고정 목록, 또는 `load(fn)` 으로 불러온 것. 없거나 아직 못 불렀으면 `undefined`.
+열의 선택지(저장 모양, 값은 글자) — `options` 의 고정 목록, 또는 `load(fn)` 으로 불러온 것. 없거나 아직 못 불렀으면 `undefined`.
 '전체' 항목이 앞에 붙어 있을 수 있다(`filter.allOption`).
 
 ```ts
@@ -8986,94 +8600,6 @@ function serverPivotResultFromLong<T = unknown>(response: ServerPivotLongRespons
 
 관련: [`ServerPivotLongResponse`](api-engine.md#serverpivotlongresponse) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`ServerPivotLongOptions`](api-engine.md#serverpivotlongoptions) · [`PivotResult`](api-kokotable.md#pivotresult)
 
-### `setAggRender`
-
-함수 · `packages/core/src/columns/presets/composite.ts`
-
-합성 집계 렌더러 쓰기 — `aggRenderOf` 의 짝.
-
-프리셋을 소비 앱에서 다시 정의할 때 쓰는 공개 통로다 — 렌더러가 그룹 행 집계 셀에서 읽는다.
-이 슬라이스를 쓰는 유일한 공식 방법이라, 임의 meta 키를 쓸 길은 여전히 열지 않는다.
-
-```ts
-function setAggRender<B extends ColumnBuilder<any, any, any>>(builder: B, aggRender: AggRenderFn): B
-```
-
-| 인자 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `builder` | `B` | 해당 없음 (필수) | 설정을 적용할 열 빌더. |
-| `aggRender` | `AggRenderFn` | 해당 없음 (필수) | 속성은 [`AggRenderFn`](api-engine.md#aggrenderfn) |
-
-반환: `B`
-
-관련: [`AggRenderFn`](api-engine.md#aggrenderfn)
-
-### `setLinearConfig`
-
-함수 · `packages/core/src/columns/presets/linear.ts`
-
-선형결합 기본 설정 쓰기 — `linearConfigOf` 의 짝. 값에 실려 wire 로 나가는 쪽이다.
-
-프리셋을 소비 앱에서 다시 정의할 때 쓰는 공개 통로다 — 렌더러가 읽어 필터 값의 초기 모양(relation·target_fk·quantity_field)을 만든다.
-이 슬라이스를 쓰는 유일한 공식 방법이라, 임의 meta 키를 쓸 길은 여전히 열지 않는다.
-
-```ts
-function setLinearConfig<B extends ColumnBuilder<any, any, any>>(builder: B, config: Partial<LinearFilterValue>): B
-```
-
-| 인자 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `builder` | `B` | 해당 없음 (필수) | 설정을 적용할 열 빌더. |
-| `config` | `Partial<LinearFilterValue>` | 해당 없음 (필수) | 선형 필터의 테이블·대상·측정값 연결 설정. |
-
-반환: `B`
-
-관련: [`LinearFilterValue`](api-engine.md#linearfiltervalue)
-
-### `setLinearEditor`
-
-함수 · `packages/core/src/columns/presets/linear.ts`
-
-선형결합 편집기 재료 쓰기 — `linearEditorOf` 의 짝. 값이 아니라 화면 재료다.
-
-프리셋을 소비 앱에서 다시 정의할 때 쓰는 공개 통로다 — 렌더러가 읽어 대상 검색(`searchFn`)·후보·수량 사용 여부를 정한다.
-이 슬라이스를 쓰는 유일한 공식 방법이라, 임의 meta 키를 쓸 길은 여전히 열지 않는다.
-
-```ts
-function setLinearEditor<B extends ColumnBuilder<any, any, any>>(builder: B, editor: LinearEditorMeta): B
-```
-
-| 인자 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `builder` | `B` | 해당 없음 (필수) | 설정을 적용할 열 빌더. |
-| `editor` | `LinearEditorMeta` | 해당 없음 (필수) | 속성은 [`LinearEditorMeta`](api-engine.md#lineareditormeta) |
-
-반환: `B`
-
-관련: [`LinearEditorMeta`](api-engine.md#lineareditormeta)
-
-### `setRelationColumns`
-
-함수 · `packages/core/src/columns/presets/relation.ts`
-
-관계 하위 컬럼 쓰기 — `relationColumnsOf` 의 짝.
-
-프리셋을 소비 앱에서 다시 정의할 때 쓰는 공개 통로다 — 렌더러의 조건 편집기가 읽는다.
-이 슬라이스를 쓰는 유일한 공식 방법이라, 임의 meta 키를 쓸 길은 여전히 열지 않는다.
-
-```ts
-function setRelationColumns<B extends ColumnBuilder<any, any, any>>(builder: B, columns: RelationInnerColumn[]): B
-```
-
-| 인자 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `builder` | `B` | 해당 없음 (필수) | 설정을 적용할 열 빌더. |
-| `columns` | `RelationInnerColumn[]` | 해당 없음 (필수) | 속성은 [`RelationInnerColumn`](api-engine.md#relationinnercolumn) |
-
-반환: `B`
-
-관련: [`RelationInnerColumn`](api-engine.md#relationinnercolumn)
-
 ### `sortExpandsToOf`
 
 함수 · `packages/core/src/sorting/sortMeta.ts`
@@ -9099,7 +8625,7 @@ function sortExpandsToOf(column: ColumnMetaSource): string[] | undefined
 정렬 계약 — 검색 상태에서.
 
 토글 순환은 TanStack 기본과 같다: 해제 -> 오름차순 -> 내림차순 -> 해제.
-컬럼이 `setSort({ descFirst: true })` 면 그 컬럼만 **내림차순부터** 돈다
+컬럼이 `sort: { descFirst: true }` 면 그 컬럼만 **내림차순부터** 돈다
 (해제 -> 내림 -> 오름 -> 해제). 선언하지 않은 컬럼은 지금 그대로다.
 `multi` 를 주면 기존 정렬을 유지한 채 뒤에 붙이고, 이미 정렬 중인 열은 제자리에서 바꾼다.
 
@@ -9404,7 +8930,7 @@ function toSortSource<T extends RowData>(src: AnySortSource<T>): SortSource
 
 함수 · `packages/core/src/server/wire.ts`
 
-서버에 실제로 보내는 본문 — 백엔드 `servers/python/src/request.py` 의 `TableRequest` 모양으로 맞춘다.
+서버에 실제로 보내는 본문 — 백엔드 `servers/python/src/kokotable_server/request.py` 의 `TableRequest` 모양으로 맞춘다.
 
 다음 규칙으로 요청을 만든다:
 - `grouping` 이 있으면 최상위에 `groupExpansion: { path: [], offset: pageIndex*pageSize, limit: pageSize }`

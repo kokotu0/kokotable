@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState } from "react";
-import type { TableColumnDefs } from "@koko-table/core";
+import type { TableColumnDefs } from "kokotable";
 import { contentSource } from "kokotable/engine";
 import { KokoProvider, SelectionBar, TableContent, type SelectionBarProps } from "#kit";
 import { expandColumn, rowActionsColumn, rowNumberColumn, selectionColumn, withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";

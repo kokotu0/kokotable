@@ -19,11 +19,11 @@ export function defineFilterKind<Id extends string, TValue, TOp extends string, 
 ): FilterKind<Id, TValue, TOp, TRow> {
   const operatorNames = Object.keys(def.operators) as TOp[];
   if (!(def.defaultOperator in def.operators)) {
-    throw new Error(`[koko-table] defineFilterKind("${def.id}"): defaultOperator "${def.defaultOperator}" 가 operators 에 없습니다.`);
+    throw new Error(`[kokotable] defineFilterKind("${def.id}"): defaultOperator "${def.defaultOperator}" 가 operators 에 없습니다.`);
   }
   for (const op of def.offered ?? []) {
     if (!(op in def.operators)) {
-      throw new Error(`[koko-table] defineFilterKind("${def.id}"): offered "${op}" 가 operators 에 없습니다.`);
+      throw new Error(`[kokotable] defineFilterKind("${def.id}"): offered "${op}" 가 operators 에 없습니다.`);
     }
   }
   return { ...(def as FilterKindDef<Id, TValue, TOp, TRow>), __filterKind: true as const, operatorNames };
@@ -88,7 +88,7 @@ export function createFilterKindStore(base: AnyFilterKind[] = []): FilterKindSto
   const store: FilterKindStore = {
     register(kind) {
       if (!isFilterKind(kind)) {
-        throw new Error("[koko-table] filterKinds.register: defineFilterKind 로 만든 객체만 등록할 수 있습니다.");
+        throw new Error("[kokotable] filterKinds.register: defineFilterKind 로 만든 객체만 등록할 수 있습니다.");
       }
       items.set(kind.id, kind);
     },

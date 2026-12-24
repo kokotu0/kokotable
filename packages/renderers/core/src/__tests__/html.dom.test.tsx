@@ -1,21 +1,19 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { buildColumns } from "../../../../core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../../core/src/columns/helper";
+import { defineColumns } from "../../../../core/src/columns/defineColumns";
 import { tableOptions } from "../../../../core/src/definition/types";
 import { useClientTable } from "../../../../core/src/definition/useDefinition";
 import { useTableInstance } from "kokotable/engine";
 import { HtmlTable, RendererProvider } from "kokotable/renderers/core";
 
 type Order = { product: string; status: string };
-const helper = createColumnHelper<Order>();
 const open = vi.fn();
 const commit = vi.fn();
 const definition = tableOptions<Order>({
   key: "orders", search: { mode: "button" },
-  columns: buildColumns<Order>([
-    helper.text({ key: "product", header: "상품" }).setEdit(true),
-    helper.text({ key: "status", header: "상태" }),
+  columns: defineColumns<Order>([
+    { type: "text", key: "product", header: "상품", edit: true },
+    { type: "text", key: "status", header: "상태" },
   ]),
   row: {
     id: row => row.product, select: true, detail: { render: row => row.product + " 상세" },

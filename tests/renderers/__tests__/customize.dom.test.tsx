@@ -2,9 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch, type AggregationSpec, type ContentSource } from "kokotable/engine";
 import { contentSource, sortSource } from "kokotable/engine";
 import { FilterArea, KokoProvider, Pagination, SearchBar, TableContent, type EmptyStateProps } from "#kit";
@@ -13,8 +12,6 @@ import { useKokoTableConfig } from "../../../packages/renderers/core/src/view/co
 import { type ColumnMenuItem } from "kokotable/renderers/core";
 import { rows, useScreen, type Row } from "./fixture";
 import { renderers } from "../../unit/rendererKits";
-
-const helper = createColumnHelper<Row>();
 
 function Table({ columns, data = rows, ...rest }: {
   columns?: TableColumnDefs<Row>; data?: Row[];
@@ -94,10 +91,10 @@ describe("KokoTableProvider — 컴포넌트 교체", () => {
 
 describe("KokoTableProvider — 셀·필터 렌더러 우선순위", () => {
   it("cellRenderers[dataType] 이 컬럼 cell 결과를 renderedValue 로 받아 감싼다 (컬럼 cell > provider > 기본)", () => {
-    const columns = buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" }),
-      helper.number({ key: "amount", header: "금액" }),
-      helper.number({ key: "ref_idx", header: "참조" }).setCell(({ value }) => `#${String(value)}`),
+    const columns = defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처" },
+      { type: "number", key: "amount", header: "금액" },
+      { type: "number", key: "ref_idx", header: "참조", cell: ({ value }) => `#${String(value)}` },
     ]);
     render(
       <KokoProvider
@@ -118,9 +115,9 @@ describe("KokoTableProvider — 셀·필터 렌더러 우선순위", () => {
   });
 
   it("placeholder 렌더러는 meta.placeholder 가 있는 빈 값에만 쓰인다", () => {
-    const columns = buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" }),
-      helper.text({ key: "memo", header: "메모" }).setCell({ placeholder: "-" }),
+    const columns = defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처" },
+      { type: "text", key: "memo", header: "메모", cell: { placeholder: "-" } },
     ]);
     render(
       <KokoProvider cellRenderers={[{ id: "placeholder", render: ({ renderedValue }) => <em data-testid="ph">{renderedValue}!</em> }]}>
@@ -174,11 +171,11 @@ describe("헤더 컨텍스트 메뉴 · 항목 추가/제거", () => {
     expect(onGroupingChange).toHaveBeenCalledWith([]);
   });
 
-  it("메뉴도 그룹 바와 같은 판정이다 — 선언 없는 열에는 없고, setGroup(true) 숫자에는 있다", () => {
-    const columns = buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" }),
-      helper.number({ key: "amount", header: "금액" }),
-      helper.number({ key: "ref_idx", header: "품목" }).setGroup(true),
+  it("메뉴도 그룹 바와 같은 판정이다 — 선언 없는 열에는 없고, group: true 숫자에는 있다", () => {
+    const columns = defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처" },
+      { type: "number", key: "amount", header: "금액" },
+      { type: "number", key: "ref_idx", header: "품목", group: true },
     ]);
     render(<Table columns={columns} onGroupingChange={() => {}} grouping={[]} />);
     act(() => { fireEvent.contextMenu(headerOf("금액")); });
@@ -210,18 +207,18 @@ describe("헤더 규칙 — renderHeader · headerCellProps · meta", () => {
   });
 
   it("headerCellProps 가 TableCell 에 얹힌다, meta.headerTooltip 은 툴팁, meta.align 은 셀 정렬", () => {
-    const columns = buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처", align: "center" }),
-      helper.number({ key: "amount", header: { label: "금액", tooltip: "부가세 제외" } }),
+    const columns = defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처" },
+      { type: "number", key: "amount", header: { label: "금액", tooltip: "부가세 제외" } },
     ]);
     render(<Table columns={columns} headerCellProps={(header) => ({ "data-col": header.column.id } as never)} />);
     const amountHeader = screen.getByText("금액").closest("th")!;
     expect(amountHeader.getAttribute("data-col")).toBe("amount");
     // 툴팁 문구는 열 이름을 덮지 않고 설명으로 읽힌다
     expect(within(amountHeader).getByTitle("부가세 제외")).toBeTruthy();
-    // 기본은 표 전체 center(dataType 으로 갈라 놓지 않는다), meta.align 은 그대로
+    // 기본은 표 전체 center, 숫자 열은 정의에 적힌 meta.align("right")을 따른다
     const amountCell = screen.getByText("5,000").closest("td")!;
-    expect(amountCell.className).toContain("text-center");
+    expect(amountCell.className).toContain("text-right");
     const customerCell = screen.getByText("ACME").closest("td")!;
     expect(customerCell.className).toContain("text-center");
   });
@@ -240,11 +237,10 @@ describe("행 컨텍스트 메뉴", () => {
 
   it("그룹 행은 기본 항목(이 그룹 펼치기/접기 · N단계까지 펼치기)이 뜬다", () => {
     interface GRow { idx: number; channel: string; region: string; amount: number }
-    const h = createColumnHelper<GRow>();
-    const cols: TableColumnDefs<GRow> = buildColumns<GRow>([
-      h.text({ key: "channel", header: "채널" }),
-      h.text({ key: "region", header: "지역" }),
-      h.number({ key: "amount", header: "금액" }),
+    const cols: TableColumnDefs<GRow> = defineColumns<GRow>([
+      { type: "text", key: "channel", header: "채널" },
+      { type: "text", key: "region", header: "지역" },
+      { type: "number", key: "amount", header: "금액" },
     ]);
     const data: GRow[] = [
       { idx: 1, channel: "A", region: "서울", amount: 1 },
@@ -349,10 +345,9 @@ describe("defaults · 중첩 Provider 병합", () => {
 
   it("GroupRow 슬롯으로 그룹 행 전체를 바꾼다", () => {
     interface GRow { idx: number; channel: string; amount: number }
-    const h = createColumnHelper<GRow>();
-    const cols: TableColumnDefs<GRow> = buildColumns<GRow>([
-      h.text({ key: "channel", header: "채널" }),
-      h.number({ key: "amount", header: "금액" }),
+    const cols: TableColumnDefs<GRow> = defineColumns<GRow>([
+      { type: "text", key: "channel", header: "채널" },
+      { type: "number", key: "amount", header: "금액" },
     ]);
     const data: GRow[] = [{ idx: 1, channel: "A", amount: 1 }, { idx: 2, channel: "B", amount: 2 }];
     function Harness() {

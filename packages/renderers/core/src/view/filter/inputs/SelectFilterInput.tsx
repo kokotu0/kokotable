@@ -8,6 +8,7 @@ import { defaultFilter } from "cmdk";
 import type { FilterField } from "kokotable/engine";
 import { useMultiSelectFilter, useSelectFilter, useTableLabels, type UseMultiSelectFilterReturn } from "kokotable/renderers/core";
 import { SingleSelect, Spinner, useSlotClass } from "../../kit";
+import { useFilterInputClass } from "../filterInputClass";
 import { CheckIcon, ChevronsUpDownIcon, SearchIcon, XIcon } from "../../icons";
 import { OperatorMenu } from "./OperatorMenu";
 
@@ -79,7 +80,7 @@ export const SelectFilterInput = replaceable("SelectFilterInput", function Selec
   const fieldTrigger = useFieldTrigger();
   const select = useSelectFilter(field);
   const labels = useTableLabels();
-  const slot = useSlotClass("filterInput", { columnId: field.id });
+  const slot = useFilterInputClass({ columnId: field.id });
   const popoverSlot = useSlotClass("filterPopover", { columnId: field.id });
   const [open, setOpen] = useState(false);
   const name = typeof field.header === "string" ? field.header : field.id;
@@ -250,7 +251,7 @@ export const MultiSelectFilterInput = replaceable("MultiSelectFilterInput", func
   const { buttonVariants } = useVariants();
   const multi = useMultiSelectFilter(field);
   const labels = useTableLabels();
-  const slot = useSlotClass("filterInput", { columnId: field.id });
+  const slot = useFilterInputClass({ columnId: field.id });
   const popoverSlot = useSlotClass("filterPopover", { columnId: field.id });
   const name = typeof field.header === "string" ? field.header : field.id;
   const count = multi.selected.length;

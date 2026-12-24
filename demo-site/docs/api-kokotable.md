@@ -71,7 +71,7 @@ type ApplyMode = "instant" | "button";
 프론트는 백엔드 코드를 직접 쓰지 않는다. 서버 모드를 켰을 때 wire 계약
 (`TableRequest`/`TableResponse`)으로만 호환을 보증하며, 그 계약은 이 패키지에 실린
 `contract/table-request.schema.json`(백엔드 pydantic `TableRequest` 에서 생성, `kokotable/contract/table-request.schema.json`) 이다.
-백엔드 패키지 `koko-table-server` 의 `CONTRACT_VERSION` 과 같은 값이어야 하고,
+백엔드 패키지 `kokotable-server` 의 `CONTRACT_VERSION` 과 같은 값이어야 하고,
 계약이 바뀌는 릴리스에서만 minor 를 올린다.
 
 ```ts
@@ -96,12 +96,12 @@ type CellErrors = Readonly<Record<string, Readonly<Record<string, string>>>>;
 숫자 표기 `format` 은 숫자 열(`D = "number"`)만 받는다.
 
 ```ts
-type CellProp<T extends RowData, V = unknown, D extends ColumnDataKind = ColumnDataKind> =
+type CellProp<T extends RowData, V = unknown, D extends ColumnType = ColumnType> =
   | CellRender<T, V>
   | ([D] extends ["number"] ? CellSpec<T, V> : Omit<CellSpec<T, V>, "format"> & { format?: undefined });
 ```
 
-관련: [`ColumnDataKind`](api-engine.md#columndatakind) · [`CellRender`](api-engine.md#cellrender) · [`CellSpec`](api-engine.md#cellspec)
+관련: [`ColumnType`](api-kokotable.md#columntype) · [`CellRender`](api-engine.md#cellrender) · [`CellSpec`](api-engine.md#cellspec)
 
 ### `CellRenderProps`
 
@@ -140,17 +140,20 @@ interface ColumnCustom
 
 ### `ColumnType`
 
-타입 · `packages/core/src/columns/defineColumns.ts` · 안내: [집계와 합계 줄 › 서버 모드에서 쓰기](guides/aggregation.md#서버-모드에서-쓰기)
+타입 · `packages/core/src/columns/props.ts` · 안내: [집계와 합계 줄 › 서버 모드에서 쓰기](guides/aggregation.md#서버-모드에서-쓰기)
 
 열 종류 — 값을 읽는 일곱과 그리기만 하는 `display`
 
 ```ts
-type ColumnType = keyof ColumnTypeProps<RowData, string> | "display";
+type ColumnType =
+  | "text" | "number" | "date" | "boolean"
+  | "relation" | "linear" | "composite"
+  | "display";
 ```
 
 ### `EditSpecInput`
 
-타입 · `packages/core/src/columns/ColumnBuilder.ts`
+타입 · `packages/core/src/columns/props.ts`
 
 열의 `edit` 에 적는 객체 — `enabled` 는 생략하면 true
 
@@ -939,22 +942,33 @@ interface PresetStore
 
 타입 · `packages/core/src/columns/defineColumns.ts`
 
-관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다
+관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다.
+`P` 는 관계 행 안의 필드 경로다. `defineColumns` 가 열의 `key` 에서 읽어 오타를 잡는다.
 
 ```ts
-interface RelationField
+type RelationField<P extends string = string> = {
+  // 조건 편집기에 보일 이름
+  header: string;
+  // `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다
+  options?: readonly RelationInnerOption[] | LoadedOptions<RelationInnerOption>;
+  // 이 필드에서 고를 수 있는 연산자. 없으면 `type` 에 맞는 전부.
+  operators?: readonly RelationConditionOperator[];
+} & ({
+  // 관계 행 안의 필드 경로 — 안의 목록도 지난다
+  key: P;
+  // `text` · `number` · `boolean` · `select` · `isNull` · `tree`. 없으면 연산자 전부에 기본 `equals`
+  type?: "text" | "number" | "boolean" | "select" | "isNull";
+  levels?: undefined;
+} | {
+  // 조건 편집기의 이름일 뿐이다 — 경로는 `levels` 에 적는다
+  key: P | (string & {});
+  type: "tree";
+  // 단계 필드의 경로 (위 → 아래)
+  levels?: readonly P[] | WideArray<string>;
+});
 ```
 
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `key` | `string` | 해당 없음 (필수) | 관계 행 안의 필드 경로 |
-| `header` | `string` | 해당 없음 (필수) | 조건 편집기에 보일 이름 |
-| `type?` | `"text" \| "number" \| "boolean" \| "select" \| "tree" \| "isNull"` | 미기재 | `text` · `number` · `boolean` · `select` · `tree` · `isNull`. 없으면 연산자 전부에 기본 `equals` |
-| `options?` | `readonly RelationInnerOption[] \| LoadedOptions<RelationInnerOption>` | 미기재 | `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다 |
-| `operators?` | `RelationInnerColumn["operators"]` | 미기재 | 이 필드에서 고를 수 있는 연산자. 없으면 `type` 에 맞는 전부. |
-| `levels?` | `RelationInnerColumn["levels"]` | 미기재 | `type: "tree"` 의 단계 필드 (위 → 아래) |
-
-관련: [`RelationInnerOption`](api-engine.md#relationinneroption) · [`LoadedOptions`](api-kokotable.md#loadedoptions) · [`RelationInnerColumn`](api-engine.md#relationinnercolumn)
+관련: [`RelationInnerOption`](api-engine.md#relationinneroption) · [`LoadedOptions`](api-kokotable.md#loadedoptions) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator)
 
 ### `SortKey`
 
@@ -970,7 +984,7 @@ type SortKey<T> = Path<T> | `-${Path<T>}` | (string & {});
 
 ### `SortSpec`
 
-타입 · `packages/core/src/columns/ColumnBuilder.ts`
+타입 · `packages/core/src/columns/props.ts`
 
 열의 `sort` 에 적는 객체
 
@@ -1907,7 +1921,7 @@ function planChart(result: PivotResult, spec: PivotSpec, options?: PivotChartOpt
 
 ### `safeLinkHref`
 
-함수 · `packages/core/src/columns/presets/link.ts` · 안내: [셀 정의 › 링크](cell-definition.md#링크)
+함수 · `packages/core/src/columns/link.ts` · 안내: [셀 정의 › 링크](cell-definition.md#링크)
 
 링크 셀 href 검사 — 행 값(서버 데이터)으로 만든 주소가 스크립트 실행·외부 이동이 되지 않게 한다.
 

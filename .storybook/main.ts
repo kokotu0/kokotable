@@ -36,7 +36,6 @@ const config: StorybookConfig = {
       "kokotable/engine": path.resolve(root, "../packages/core/src/engine.ts"),
       "kokotable/renderers/core": path.resolve(root, "../packages/renderers/core/index.tsx"),
       "kokotable": path.resolve(root, "../packages/core/src/index.ts"),
-      "@koko-table/core": path.resolve(root, "../packages/core/src/index.ts"),
     };
     return viteConfig;
   },

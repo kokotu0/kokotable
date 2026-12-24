@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import type { TableColumnDefs } from "../types/column";
 import {
   defineExportFormatter, escapeSpreadsheetFormula, exportFormatters, extractExportData, extractRowValues, formatExportValue,
@@ -15,14 +14,13 @@ interface Row extends Record<string, unknown> {
 }
 
 function columns(): TableColumnDefs<Row> {
-  const h = createColumnHelper<Row>();
-  return buildColumns([
-    h.number({ key: "idx", header: "번호" }),
-    h.text({ key: "name", header: "품명" }),
-    h.text({ key: "supplier.name", header: "공급처" }),
-    h.date({ key: "created_at", header: "생성일" }),
-    h.text({ key: "memo", header: "메모" }).setVisibility({ column: "hidden" }),
-    h.text({ key: "ghost", header: "" }).setVisibility({ column: "never" }),
+  return defineColumns<Row>([
+    { type: "number", key: "idx", header: "번호" },
+    { type: "text", key: "name", header: "품명" },
+    { type: "text", key: "supplier.name", header: "공급처" },
+    { type: "date", key: "created_at", header: "생성일" },
+    { type: "text", key: "memo", header: "메모", hidden: true },
+    { type: "text", key: "ghost", header: "", hidden: "always", filter: false },
     { id: "koko-select", header: "" },
   ]);
 }
@@ -102,7 +100,7 @@ describe("export 포맷터 레지스트리", () => {
   });
 
   it("내장 세트는 dataType 별로 등록돼 있고 기본 규칙(formatValueForExport)과 같은 값을 낸다", () => {
-    expect(exportFormatters.list().map((d) => d.id)).toEqual(["text", "number", "date", "datetime", "boolean", "enum", "select"]);
+    expect(exportFormatters.list().map((d) => d.id)).toEqual(["text", "number", "date", "datetime", "boolean", "enum"]);
     const data = extractExportData({ columns: columns(), rows });
     expect(data.columns?.map((c) => c.dataType)).toEqual(["number", "text", "text", "date"]);
     expect(formatExportValue(12, data.columns![0]!)).toBe("12");

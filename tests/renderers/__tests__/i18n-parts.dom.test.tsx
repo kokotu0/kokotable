@@ -2,9 +2,8 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { planChart, useKokoTable, usePagedPivot, usePivot, type PivotSpec, type PivotState, type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { planChart, useKokoTable, usePagedPivot, usePivot, type PivotSpec, type PivotState, type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, runClientPivot, serverPivotResultFromLong, sortSource } from "kokotable/engine";
 import { CardContent, ColumnVisibilityMenu, GroupingBar, KokoProvider, KokoTable, PivotChart, PivotTable, PivotView, SortControl } from "#kit";
@@ -33,12 +32,11 @@ function koreanLeft(): string[] {
 }
 
 interface Item { idx: number; name: string; channel: string; amount: number }
-const h = createColumnHelper<Item>();
-const columns: TableColumnDefs<Item> = buildColumns<Item>([
-  h.number({ key: "idx", header: "No" }),
-  h.text({ key: "name", header: "Name" }),
-  h.text({ key: "channel", header: "Channel", options: [{ label: "Web", value: "web" }, { label: "Store", value: "store" }] }),
-  h.number({ key: "amount", header: "Amount" }),
+const columns: TableColumnDefs<Item> = defineColumns<Item>([
+  { type: "number", key: "idx", header: "No" },
+  { type: "text", key: "name", header: "Name" },
+  { type: "text", key: "channel", header: "Channel", options: [{ label: "Web", value: "web" }, { label: "Store", value: "store" }] },
+  { type: "number", key: "amount", header: "Amount" },
 ]);
 const items: Item[] = [
   { idx: 1, name: "Alpha", channel: "web", amount: 100 },

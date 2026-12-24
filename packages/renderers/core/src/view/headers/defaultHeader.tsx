@@ -2,7 +2,7 @@
 import { replaceable } from "../replaceable";
 import { cn } from "../../elements/controls";
 // 공통 화면의 내장 헤더 정의 — 자리(내용 · 정렬 화살표 · 고정 표시 · 메뉴 단추 · 폭 손잡이)마다 기본 그림.
-// 앱은 `setHeader({ label, def })` 나 Provider `headers` 로 자리 일부만 바꾼다(규칙 해석은 kokotable/renderers/core).
+// 앱은 열의 `header: { label, def }` 나 Provider `headers` 로 자리 일부만 바꾼다(규칙 해석은 kokotable/renderers/core).
 import type { ReactNode, HTMLAttributes } from "react";
 import type { RowData } from "@tanstack/react-table";
 import {

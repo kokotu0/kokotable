@@ -544,12 +544,10 @@ describe("stickyHeader — 헤더 셀이 실제로 붙는다", () => {
   it("헤더 셀 position 이 sticky 다 (relative 가 덮지 않는다)", async () => {
     const { TableContent } = await import("#kit");
     const { useDataTable, useTableData, useTableSearch } = await import("kokotable/engine");
-    const { buildColumns } = await import("../../../packages/core/src/columns/ColumnBuilder");
-    const { createColumnHelper } = await import("../../../packages/core/src/columns/helper");
+    const { defineColumns } = await import("../../../packages/core/src/columns/defineColumns");
     const { contentSource } = await import("kokotable/engine");
     interface R { idx: number; name: string }
-    const h = createColumnHelper<R>();
-    const cols = buildColumns<R>([h.text({ key: "name", header: "이름" })]);
+    const cols = defineColumns<R>([{ type: "text", key: "name", header: "이름" }]);
     const data = [{ idx: 1, name: "가" }];
     function Harness({ sticky }: { sticky?: boolean }) {
       const search = useTableSearch<R>({ columns: cols });
