@@ -33,7 +33,10 @@ export function ServerCodePanel({ resource }: { resource: DemoResource }) {
       <p className="ex-note">
         모두 저장소에서 실제로 도는 파일입니다. 표 선언과 모델은 데모 서버가 쓰는 것이고, 연결과 데이터베이스는 시험이 SQLite와 PostgreSQL에서 띄워 봅니다.
         설정을 바꾸면 보이는 코드만 바뀌고, 예제의 데이터는 늘 같은 SQLite 파일에서 옵니다.
-        {code.server === "node" && <> 앱에서는 <code>../../src/index.js</code> 대신 <code>kokotable-server</code>에서 가져옵니다.</>}
+      </p>
+      <p className="ex-note">
+        내 앱으로 옮길 때는 접어 둔 파일까지 이름표의 경로대로 두고, ‘데이터베이스’ 파일이 연 것을 ‘연결’ 파일의 <code>connect</code>에 넘깁니다.
+        {code.server === "node" && <> 앱에서는 <code>src/index.js</code> 대신 <code>kokotable-server</code>에서 가져옵니다.</>}
       </p>
       {/* 설정을 바꾸면 달라지는 것부터 */}
       <h4>연결</h4>
@@ -46,6 +49,10 @@ export function ServerCodePanel({ resource }: { resource: DemoResource }) {
       <details className="ex-fold">
         <summary>모델</summary>
         <ServerFile key={code.models} path={code.models} />
+      </details>
+      <details className="ex-fold">
+        <summary>함께 옮길 파일</summary>
+        {code.helpers.map((path) => <ServerFile key={path} path={path} />)}
       </details>
     </div>
   );

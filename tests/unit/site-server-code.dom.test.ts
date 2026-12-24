@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +13,18 @@ const NAMES: Record<string, (name: string) => string> = {
 // 쓰지 않는 서버의 폴더를 지운 구성에서도 남은 것은 본다
 const servers = Object.keys(NAMES).filter((name) => existsSync(`servers/${name}/src`));
 const fileOf = (server: string, folder: string, name: string) => `servers/${server}/examples/${folder}/${NAMES[server]!(name)}`;
+
+/** 그 파일이 가져다 쓰는 저장소 안 파일. 라이브러리 자신(src/index)은 뺀다 */
+const LOCAL_IMPORTS: Record<string, (code: string, folder: string) => string[]> = {
+  python: (code, folder) => [...code.matchAll(/^from \.(\.*)([\w.]+) import/gm)]
+    .map(([, up, name]) => path.join(folder, "../".repeat(up!.length), `${name!.replaceAll(".", "/")}.py`)),
+  node: (code, folder) => [...code.matchAll(/from "(\.[^"]+)\.js"/g)].map(([, name]) => path.join(folder, `${name}.ts`)).filter((file) => !file.endsWith("src/index.ts")),
+  rust: (code, folder) => [
+    ...[...code.matchAll(/#\[path = "([^"]+)"\]/g)].map(([, name]) => path.join(folder, name!)),
+    ...[...code.matchAll(/^use super::(\w+)/gm)].map(([, name]) => fileOf("rust", "demo_shop", name!)),
+  ],
+  java: (code) => [...code.matchAll(/^import (?:static )?(examples\.(?:[a-z_]+\.)*[A-Z]\w*)/gm)].map(([, name]) => `servers/java/${name!.replaceAll(".", "/")}.java`),
+};
 
 // siteMode 는 불러올 때 주소를 읽는다 — 시험마다 주소를 정하고 새로 불러온다
 async function load(url: string) {
@@ -61,10 +74,14 @@ describe.each(servers)("%s 서버 코드", (server) => {
       fileOf(server, "connect", connection), fileOf(server, "connect", db),
       fileOf(server, "demo_shop", "tablequery"), fileOf(server, "demo_shop", "models"),
     ];
-    await waitFor(() => expect(container.querySelectorAll(".code-block")).toHaveLength(4));
+    await waitFor(() => expect(container.textContent).not.toContain("불러오는 중"));
     const shown = shownFiles(container);
-    expect(Object.keys(shown)).toEqual(expected);
-    for (const path of expected) expect(shown[path], path).toBe(readFileSync(path, "utf8"));
+    expect(Object.keys(shown).slice(0, 4)).toEqual(expected);
+    for (const [file, code] of Object.entries(shown)) {
+      expect(code, file).toBe(readFileSync(file, "utf8"));
+      // 보이는 것만 복사해도 돌아야 한다. 가져다 쓰는 파일이 빠지면 앱이 뜨지 않는다
+      for (const used of LOCAL_IMPORTS[server]!(code, path.dirname(file))) expect(Object.keys(shown), `${file} → ${used}`).toContain(used);
+    }
 
     for (const [name, value, there, reason] of [
       ["connect", "router", hasRouter, "준비된 라우터가 없어"], ["scope", "scoped", hasScope, "행을 나누는 옵션이 없습니다"],

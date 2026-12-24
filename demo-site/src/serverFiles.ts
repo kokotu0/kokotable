@@ -3,10 +3,16 @@ import { BACKEND_LABEL, STATIC_SITE, type Backend, type DemoSettings } from "./s
 // 서버 폴더의 파일을 글자 그대로 읽는다. 없는 파일은 그 서버에 없는 기능이다(servers/<언어>/examples/connect)
 const files = import.meta.glob<string>([
   "../../servers/*/examples/connect/*.{py,ts,rs,java}",
-  "../../servers/*/examples/demo_shop/{models,tablequery,Models,TableQueryDefinitions}.{py,ts,rs,java}",
+  "../../servers/*/examples/demo_shop/{models,tablequery,aggregations,Models,TableQueryDefinitions}.{py,ts,rs,java}",
+  "../../servers/*/examples/{http,p90,Http,P90}.{ts,rs,java}",
 ], { query: "?raw", import: "default" });
 
 const EXTENSION: Record<Backend, string> = { python: "py", node: "ts", rust: "rs", java: "java" };
+
+/** 위 파일들이 가져다 쓰는 파일. 이것까지 옮겨야 복사한 코드가 돈다 */
+const HELPERS: Record<Backend, string[]> = {
+  python: ["demo_shop/aggregations.py"], node: ["http.ts", "p90.ts"], rust: ["p90.rs"], java: ["Http.java", "P90.java"],
+};
 
 /** 저장소 안 주소. 파일 이름은 네 서버가 같고 Java 만 클래스 이름으로 적는다 */
 function pathOf(server: Backend, folder: "connect" | "demo_shop", name: string): string {
@@ -38,6 +44,7 @@ export function serverCode({ backend, codeServer, codeDb: db, codeConnect, codeS
     tablequery: pathOf(server, "demo_shop", "tablequery"),
     models: pathOf(server, "demo_shop", "models"),
     database: pathOf(server, "connect", db),
+    helpers: HELPERS[server].map((file) => `servers/${server}/examples/${file}`),
     connection: pathOf(server, "connect", scope === "scoped" ? `${connect}_scoped` : connect),
   };
 }

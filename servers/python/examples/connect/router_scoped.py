@@ -12,6 +12,6 @@ def my_orders(x_customer: int = Header()):
     return Order.customer_idx == x_customer
 
 
-# 앱을 만들 때 한 번 부른다. POST /orders/query 가 열린다
+# 앱을 만들 때 한 번 부른다. POST 와 GET /orders/query 가 열린다
 def connect(app: FastAPI, get_session) -> None:
     app.include_router(table_query_router(orders, get_session, scope=my_orders, prefix="/orders"))
