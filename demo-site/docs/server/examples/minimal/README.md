@@ -52,15 +52,16 @@ curl -s localhost:8000/api/orders/query -H 'content-type: application/json' \
 
 ## 내 앱에 옮기기
 
-모델과 응답 모델만 내 것으로 바꾸면 됩니다.
+모델과 응답 모델만 내 것으로 바꾸면 됩니다. 예제는 SQLModel 0.0.45 이상이 필요합니다. 그보다 낮으면 `NaiveDatetime`을 `datetime`으로 바꾸세요.
 
 | 코드 | 하는 일 | 바꿀 것 |
 |---|---|---|
 | `Customer` · `Order` | 데이터베이스 테이블입니다. 주문마다 고객 한 명이 연결됩니다. | 내 모델 |
-| `CustomerRef` · `OrderRow` | 화면에 보낼 필드입니다. **여기에 있는 필드만** 필터, 정렬, 그룹에 쓸 수 있습니다. | 화면에 필요한 필드 |
+| `CustomerRef` · `OrderRow` | 화면에 보낼 필드입니다. | 화면에 필요한 필드 |
+| `orders` | 표를 선언합니다. `request`에 적은 모델의 필드만 필터, 정렬, 그룹에 쓸 수 있습니다. 예제는 응답과 같은 `OrderRow`를 적었습니다. | 조회할 열이 응답과 다르면 `request`에 다른 모델 |
 | `engine` · `get_session` | 데이터베이스에 연결합니다. | PostgreSQL이면 `pip install "psycopg[binary]"`를 실행하고 `create_engine("postgresql+psycopg://…")`로 바꾸고 `register_sqlite_functions` 줄을 지웁니다. |
 | `CORSMiddleware` | 다른 포트에서 실행하는 화면의 요청을 허용합니다. | 화면의 주소. Vite 프록시를 쓰면 지워도 됩니다. |
-| `table_query_router(...)` | `POST /api/orders/query`를 만듭니다. | 모델과 주소 |
+| `table_query_router(...)` | `POST /api/orders/query`를 만듭니다. `scope=ALL_ROWS`는 누구에게나 모든 행을 보여 준다는 뜻입니다. | 주소와 [`scope`](../../README.md#scope-tenant-permissions) |
 
 예를 들어 `customer.grade`로는 필터를 적용할 수 있습니다. `OrderRow`에 없는 `customer_idx`로 정렬하면 서버가 400을 돌려줍니다.
 
@@ -68,6 +69,7 @@ curl -s localhost:8000/api/orders/query -H 'content-type: application/json' \
 
 ## 더 필요한 것
 
-- **사용자마다 볼 수 있는 주문이 다르다면** 라우터에 [`scope`](../../README.md#scope-tenant-permissions)를 추가하세요.
+- **사용자마다 볼 수 있는 주문이 다르다면** 라우터의 `scope`를 [조건을 만드는 함수](../../README.md#scope-tenant-permissions)로 바꾸세요.
 - **공개 API로 쓴다면** 한 번에 받을 수 있는 행 수를 [`TableLimits`](../../README.md#limits)로 제한하세요.
+- **주문을 등록하고 고치려면** [한 건 읽기와 저장](../../../guides/backend-python-api.md#한-건-읽기와-저장)을 보세요. 예제는 [`edit_app.py`](../../../../../servers/python/examples/edit_app.py)입니다.
 - **고객, 상품, 품목까지 연결한 예**는 문서 사이트의 예제가 쓰는 [`demo_shop`](../../../../../servers/python/examples/demo_shop/)에 있습니다.

@@ -38,3 +38,13 @@ export function collectDocTargets(markdown) {
   });
   return { headings, examples };
 }
+
+/**
+ * 정보 줄에 `file=저장소의 경로` 를 단 코드 블록 가운데 그 파일의 글자와 다른 것 — 글에 보이는 코드가 실제로 도는 코드이게.
+ * 파일의 한 부분을 떼어 보여도 된다. `read` 는 경로의 글을 돌려주고, 없는 파일이면 undefined 다.
+ */
+export function staleFileFences(markdown, read) {
+  return [...markdown.matchAll(/^```[^\n]*\sfile=(\S+)[^\n]*\n([\s\S]*?)^```/gm)]
+    .filter(([, file, body]) => !body.trim() || !`\n${read(file)}`.includes(`\n${body}`))
+    .map((fence) => ({ file: fence[1], line: markdown.slice(0, fence.index).split("\n").length }));
+}

@@ -189,6 +189,69 @@ const table = useKokoTable({
 
 클라이언트 모드에서 `onCommit`과 `onSave`를 모두 적지 않으면 표가 받은 행 객체를 직접 고치고 필터, 정렬, 합계를 다시 계산합니다. 시험 삼아 만들 때 편하지만 앱의 상태는 바뀐 것을 알지 못합니다.
 
+## 서버에 저장하기
+
+위의 저장 함수들은 앱의 서버에 있는 주소를 부릅니다. 준비된 백엔드 네 가지 중 Python에는 그 주소를 만드는 [`Records`](backend-python-api.md#한-건-읽기와-저장)가 있습니다. 다른 서버라면 같은 역할을 하는 주소를 직접 만드세요.
+
+먼저 요청을 보내고 서버의 오류 문구를 꺼내는 함수를 하나 만듭니다. 던진 문구는 셀이나 편집 창에 그대로 나옵니다.
+
+```ts check
+// src/send.ts
+export async function send(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) {
+  const res = await fetch(`/api/orders${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.ok) return;
+  const { detail } = await res.json().catch(() => ({ detail: null }));
+  throw new Error(typeof detail === "string" ? detail : "저장하지 못했습니다");
+}
+```
+
+표의 저장 함수에서 이 함수를 부르고, 끝나면 목록을 다시 읽습니다. `fetchOrders`는 [서버에 연결하기](server-quickstart.md#주문-조회-함수-만들기)에서 만든 조회 함수입니다.
+
+```tsx
+// 거절되었을 때도 목록을 다시 읽어야 다음 저장에 새 version이 나갑니다
+const save = async (...request: Parameters<typeof send>) => {
+  try { await send(...request); } finally { table.refetch(); }
+};
+
+const table = useKokoTable({
+  getRows: fetchOrders, columns,
+  edit: {
+    mode: "modal",
+    onSave: (patch, row) => save("PATCH", `/${row.idx}?version=${row.version}`, patch),   // 바뀐 값만 보냅니다
+    onCreate: (values) => save("POST", "", values),
+    onDelete: (row) => save("DELETE", `/${row.idx}?version=${row.version}`),
+  },
+});
+```
+
+`version`은 저장할 때마다 서버가 1씩 올리는 번호입니다. 내가 표를 연 뒤 다른 사람이 먼저 고쳤으면 서버가 409와 함께 “다른 사람이 먼저 고쳤습니다. 다시 불러온 뒤 고치세요”를 돌려주고, 그 문구가 편집 창에 나옵니다. 창을 닫고 다시 열면 그 사람이 고친 값에서 이어서 고칠 수 있습니다. **실패했을 때 목록을 다시 읽지 않으면 옛 번호가 계속 나가 몇 번을 저장해도 409입니다.**
+
+- 목록을 주는 서버의 응답 모델과 화면의 행 타입(`Order`)에 `idx`와 `version`이 있어야 합니다. 열로 보여 주지 않아도 됩니다. 목록과 저장을 한 서버에 두는 방법은 [목록과 함께 쓰기](backend-python-api.md#목록과-함께-쓰기)에 있습니다.
+- **`version`은 본문이 아니라 주소에 적습니다.** 예제 서버는 본문에 들어온 `version`을 422로 거절합니다.
+- 셀 편집의 `onCommit`에는 `version`을 빼는 편이 낫습니다. 셀 두 개를 이어서 고치면 목록을 다시 읽기 전이라 두 번째 저장이 옛 번호로 나가 409가 납니다. `send("PATCH", `/${row.idx}`, { [columnId]: value })`처럼 그 칸만 보내면 다른 칸을 덮어쓰지 않습니다.
+- `customer.name`처럼 연결된 행의 열은 이 주소로 고칠 수 없습니다. 고객 번호처럼 주문에 있는 값을 고치게 하세요.
+- 서버의 입력 모델에 적은 칸만 저장됩니다. `edit`를 켠 열은 입력 모델에도 있어야 합니다.
+
+### 품목까지 한 번에 저장하기
+
+주문 하나를 화면 전체에서 고친다면 품목 목록을 함께 보낼 수 있습니다. 서버는 품목을 번호(`idx`)로 찾습니다.
+
+```tsx
+await send("PATCH", `/${order.idx}?version=${order.version}`, {
+  lines: [
+    { idx: 3, qty: 5 },            // 3번 품목의 수량만 고칩니다
+    { product: "책상", qty: 1 },    // 번호가 없으면 새 품목입니다
+    { idx: 4, deleted: true },     // 4번 품목을 지웁니다
+  ],
+});
+```
+
+보내지 않은 품목은 그대로 남습니다. 목록에 없는 품목을 지우는 저장(`PUT`)과 전체 규칙은 [줄을 저장하는 규칙](backend-python-api.md#줄을-저장하는-규칙)에 있습니다.
+
 <a id="모아서-한-번에-저장"></a>
 
 ## 여러 행을 모아 한 번에 저장하기

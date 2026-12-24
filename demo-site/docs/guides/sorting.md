@@ -80,7 +80,7 @@ const columns = defineColumns<Order>([
 
 상태 헤더를 누르면 대기, 진행, 완료 순서로 놓입니다. 목록에 없는 상태는 맨 뒤로 갑니다. [그룹으로 묶었을 때](grouping.md#순서와-건수) 그룹이 놓이는 순서는 바뀌지 않습니다.
 
-서버 모드에서는 서버에도 `status_order`가 있어야 합니다. Python이라면 데이터베이스 모델에 아래처럼 더하고, 응답 모델에 `status_order: Optional[int]`를 둡니다. 다른 서버에서는 [계산 열](computed-columns.md#서버-모드에서는)과 같은 방법으로 등록합니다.
+서버 모드에서는 서버에도 `status_order`가 있어야 합니다. Python이라면 데이터베이스 모델에 아래처럼 더하고, `TableQuery`의 `request`와 `response` 모델에 `status_order: Optional[int]`를 둡니다. 다른 서버에서는 [계산 열](computed-columns.md#서버-모드에서는)과 같은 방법으로 등록합니다.
 
 ```python
 from sqlalchemy import case
@@ -137,5 +137,5 @@ class Order(SQLModel, table=True):
 
 서버 모드에서 다음 두 종류의 열로 정렬하면 400 오류가 납니다. 열에 `sort: false`를 적어 막으세요.
 
-- **응답에 없는 필드**: 서버의 응답 모델에 필드를 추가하면 정렬할 수 있습니다.
-- **`items.product.name`처럼 한 주문에 값이 여러 개인 필드**: 어느 값으로 줄을 세울지 정할 수 없습니다.
+- **서버가 허용하지 않은 필드**: 서버의 표 선언에 필드를 추가하면 정렬할 수 있습니다. Python은 `TableQuery`의 `request` 모델입니다.
+- **`items.product.name`처럼 한 주문에 값이 여러 개인 필드**: 어느 값으로 줄을 세울지 정할 수 없습니다. 합계나 최댓값으로 정렬하려면 열에 [`reduce`](computed-columns.md#목록의-값을-하나로-줄이기--reduce)를 적으세요.

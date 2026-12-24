@@ -60,10 +60,15 @@
 
 ### Python 서버에 등록하기
 
-`kokotable-server`는 응답 모델의 `@computed_field`를 SQL로 바꿔 필터, 정렬, 그룹핑, 집계에 씁니다.
+응답 모델에 `@computed_field`를 적으면 `kokotable-server`가 그 식을 SQL로 바꿔 필터, 정렬, 그룹핑, 집계에 씁니다.
 
 ```python
+from kokotable_server import TableQuery
+from pydantic import computed_field
+from sqlmodel import SQLModel, select
+
 class OrderLineRow(SQLModel):
+    idx: int
     unit_price: int
     quantity: int
 
@@ -72,7 +77,7 @@ class OrderLineRow(SQLModel):
     def line_total(self) -> int:
         return self.unit_price * self.quantity
 
-lines = TableQuery(OrderItem, OrderLineRow)
+lines = TableQuery(select(OrderItem), request=OrderLineRow, response=OrderLineRow)
 ```
 
 SQL로 바꿀 수 있는 식은 `+`, `-`, `*`, `/`, `//`, `%`, 음수 부호, `self.x or 0`입니다. `if`로 나뉘는 식이나 글자를 잇는 식은 바꾸지 못합니다. 이때는 아래처럼 SQL로 직접 만드세요.
@@ -81,15 +86,15 @@ SQL로 바꿀 수 있는 식은 `+`, `-`, `*`, `/`, `//`, `%`, 음수 부호, `s
 
 ### SQL로 직접 만들기
 
-고객 이름처럼 다른 테이블의 값이 필요하면 조회문을 만들어 `TableQuery.from_selectable(source)`로 등록합니다. `label`에 적은 이름이 열 ID가 됩니다. 아래 예에서는 표의 열 ID도 `customer_name`이어야 합니다.
+고객 이름처럼 다른 테이블의 값이 필요하면 `select`에 `label`을 붙여 더합니다. `label`에 적은 이름이 열 ID가 됩니다. 아래 예에서는 표의 열 ID도 `customer_name`이어야 합니다.
 
 ```python
-from sqlalchemy import select
+class NamedOrderRow(OrderRow):
+    customer_name: str
 
-source = (
-    select(orders.c.idx, customers.c.name.label("customer_name"))
-    .select_from(orders.join(customers, orders.c.customer_idx == customers.c.idx))
-    .subquery()
+named_orders = TableQuery(
+    select(Order, Customer.name.label("customer_name")).join(Customer),
+    request=NamedOrderRow, response=NamedOrderRow,
 )
 ```
 
@@ -105,6 +110,48 @@ source = (
 |---|---|---|
 | 몫 | `a // b` | `Math.floor(a / b)` |
 | 나머지 | `a % b` | `a - b * Math.floor(a / b)` |
+
+<a id="목록의-값-줄이기"></a>
+
+## 목록의 값을 하나로 줄이기 — `reduce`
+
+주문 하나에 품목이 여러 개면 `items.quantity`의 값도 여러 개입니다. 그대로는 한 셀에 넣거나 정렬할 수 없습니다. `key`에 목록을 지나는 필드를 적고, 값을 어떻게 하나로 줄일지 `reduce`에 적으세요.
+
+```tsx check
+import { defineColumns } from "kokotable";
+
+type Order = { order_no: string; items: { sku: string; quantity: number; parts: { quantity: number }[] }[] };
+
+export const columns = defineColumns<Order>([
+  { type: "text", key: "order_no", header: "주문번호" },
+  { type: "number", key: "items.quantity", reduce: "sum", header: "총 수량" },
+  { type: "number", key: "items.quantity", reduce: "max", header: "가장 많은 수량" },
+  { type: "number", key: "items.parts.quantity", reduce: "sum", header: "부품 수량" },   // 목록 안의 목록
+]);
+```
+
+셀, 정렬, 필터, 그룹핑, 집계, 피벗, 내보내기가 모두 이 값을 씁니다. “총 수량이 10개를 넘는 주문”을 거르고 총 수량이 많은 순서로 정렬할 수 있습니다.
+
+| `reduce` | 뜻 | 품목이 없으면 |
+|---|---|---|
+| `"sum"` | 합계. 숫자 필드만 | 0 |
+| `"count"` | 빈 값이 아닌 것의 수 | 0 |
+| `"max"` · `"min"` | 가장 큰 값 · 가장 작은 값 | 빈 값 |
+
+- 빈 값(`null`)은 건너뜁니다.
+- **필터는 값에 영향을 주지 않습니다.** 의자가 든 주문만 걸러도 총 수량은 그 주문의 모든 품목을 더한 값입니다.
+- 열 ID는 `items.quantity:sum`처럼 `reduce`를 붙인 이름입니다. `initial.sort`나 주소에서도 이 이름을 씁니다. `id`는 따로 적을 수 없습니다.
+- 여러 값에서 나온 값이라 고칠 수 없습니다. `edit`를 함께 적으면 타입 오류가 납니다.
+- 목록을 지나는 `key`에 `reduce`를 빠뜨리거나, 지나지 않는 `key`에 적어도 타입 오류입니다. `key`는 세 단계까지 적습니다.
+- 전역 검색과 [식 열](formula-columns.md)에서는 쓸 수 없습니다.
+
+### 서버 모드에서 `reduce` 쓰기
+
+**Python 서버만 지원합니다.** 서버에 따로 등록할 것은 없습니다. `items.quantity`를 조회할 수 있으면 `items.quantity:sum`도 쓸 수 있습니다. 삭제된 품목은 빠집니다. 합계는 숫자 열에만, 최댓값과 최솟값은 크기를 비교할 수 있는 열에만 됩니다. Node, Rust, Java 서버는 이 열로 거르거나 정렬하면 400을 돌려줍니다.
+
+주문마다 품목을 찾아 계산하므로, 품목에서 주문을 가리키는 열(외래 키)에 인덱스를 만드세요. 인덱스가 없으면 주문마다 품목 전체를 읽습니다.
+
+**목록을 응답에 넣어야 합니다.** 셀의 값은 브라우저가 받은 품목으로 계산합니다. 응답 모델에 `items`가 없으면 정렬과 필터는 맞게 되지만 셀에는 합계 대신 0이 나옵니다. Python에서 `without`으로 뺀 목록도 같습니다.
 
 <a id="필터로만-쓰는-열"></a>
 <a id="식-열과-다른-점"></a>

@@ -88,7 +88,7 @@ pub fn order_items() -> Table {
 | `computed` | 사칙연산 식으로 만드는 계산 열. 필터, 정렬, 그룹, 집계에도 쓸 수 있습니다. |
 | `relation` | 연결된 테이블([아래](#관계)) |
 | `soft_delete` | 삭제 표시 열. 참인 행은 모든 조회에서 빠집니다. |
-| `global_search` | 전역 검색에서 찾을 열. **적지 않으면 검색어가 적용되지 않습니다.** |
+| `global_search` | 전역 검색에서 찾을 열. 적지 않으면 공개한 텍스트 열을 모두 찾습니다. 여기에 적을 열과 관계는 먼저 선언하세요. |
 | `limits` | [요청 상한](#5-조회-범위와-상한) |
 | `aggregation` | [직접 만든 집계](#직접-만든-집계) |
 
@@ -137,19 +137,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### 다른 웹 프레임워크
 
-axum이 아니어도 됩니다. 본문을 `TableRequest`로 읽어 `run_table_request`에 넘기세요.
+axum이 아니어도 됩니다. 본문을 `TableRequest`로 읽어 `run_table_request`에 넘기세요. **읽기 전에 `validate_keys`를 호출해야** 철자가 틀린 필드에 400을 돌려줍니다. 빠뜨리면 틀린 필드가 조용히 버려져 필터가 빠진 결과가 나갑니다. 이 함수는 `axum` 기능에 들어 있습니다.
 
 ```rust
-use kokotable_server::{TableError, TableRequest, TableResponse, run_table_request};
+use kokotable_server::{TableError, TableRequest, TableResponse, axum::validate_keys, run_table_request};
 
 async fn list_orders(db: &kokotable_server::Db, body: &[u8]) -> Result<TableResponse, TableError> {
-    let request: TableRequest = serde_json::from_slice(body)
-        .map_err(|error| TableError { status: 422, detail: error.to_string(), cause: None })?;
+    let unreadable = |error: serde_json::Error| TableError { status: 422, detail: error.to_string(), cause: None };
+    let body: serde_json::Value = serde_json::from_slice(body).map_err(unreadable)?;
+    validate_keys(&body)?;
+    let request: TableRequest = serde_json::from_value(body).map_err(unreadable)?;
     run_table_request(db, &orders(), &request).await
 }
 ```
 
-오류가 나면 `error.status`를 상태 코드로, `{"detail": error.detail}`을 본문으로 보냅니다. 피벗 요청은 `PivotBody`로 읽고 `run_pivot(&db, &table, &body.spec, body.request.as_ref())`를 호출합니다.
+오류가 나면 `error.status`를 상태 코드로, `{"detail": error.detail}`을 본문으로 보냅니다. 피벗 요청은 `validate_keys(&body["request"])`로 확인한 뒤 `PivotBody`로 읽고 `run_pivot(&db, &table, &body.spec, body.request.as_ref())`를 호출합니다.
 
 <a id="5-요청과-응답"></a>
 <a id="공통-시험-서버-실행하기"></a>
@@ -225,7 +227,7 @@ curl -s http://127.0.0.1:8791/orders/query -H 'Content-Type: application/json' -
 
 ```rust
 use axum::{Extension, Json, extract::State};
-use kokotable_server::{TableError, TableRequest, TableResponse, run_table_request};
+use kokotable_server::{TableError, TableRequest, TableResponse, axum::validate_keys, run_table_request};
 
 #[derive(Clone)]
 struct OrdersAccess;   // 미들웨어: request.extensions_mut().insert(OrdersAccess)
@@ -233,11 +235,14 @@ struct OrdersAccess;   // 미들웨어: request.extensions_mut().insert(OrdersAc
 async fn query_orders(
     State(db): State<kokotable_server::Db>,
     access: Option<Extension<OrdersAccess>>,
-    Json(request): Json<TableRequest>,
+    Json(body): Json<serde_json::Value>,
 ) -> Result<Json<TableResponse>, TableError> {
     if access.is_none() {
         return Err(TableError { status: 401, detail: "로그인이 필요합니다".into(), cause: None });
     }
+    validate_keys(&body)?;   // 모르는 필드에 400
+    let request: TableRequest = serde_json::from_value(body)
+        .map_err(|error| TableError { status: 422, detail: error.to_string(), cause: None })?;
     Ok(Json(run_table_request(&db, &orders(), &request).await?))
 }
 ```
@@ -293,9 +298,8 @@ let orders = orders().aggregation("p90", ColumnType::is_numeric, p90);
 같은 요청에는 같은 결과를 돌려줍니다. 다음 경우만 다릅니다.
 
 - 사용자별 행 범위를 정하는 옵션(`scope` · `where`)이 없습니다.
-- 계약에 없는 최상위 키를 무시합니다. Python도 같고, Node는 400을 돌려줍니다.
-- 1:N 관계의 열로 그룹이나 피벗을 요청하면 400입니다. Node도 같고, Python은 자식 행마다 한 줄로 계산합니다.
-- `global_search`를 적지 않으면 전역 검색을 하지 않습니다. Python과 Node는 허용한 텍스트 열을 찾습니다.
+- 1:N 관계의 열로 그룹이나 피벗을 요청하면 400입니다. Node도 같고, Python은 [자식의 값으로 묶고 부모는 그룹마다 한 번만 셉니다](grouping.md#품목의-열로-묶을-때).
+- 목록을 [`reduce`](computed-columns.md#목록의-값을-하나로-줄이기--reduce)로 줄인 열과 [목록 안의 목록](filters-structured.md#목록-안의-목록에-조건-걸기)에 거는 필터는 400입니다. Node도 같고, Python은 지원합니다.
 
 <a id="8-공통-시험-묶음-돌리기"></a>
 

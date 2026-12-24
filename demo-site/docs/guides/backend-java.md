@@ -252,8 +252,9 @@ var result = TableQuery.run(db, Tables.orders, body, options);
 같은 요청에는 같은 결과를 돌려줍니다. 다음 경우만 다릅니다.
 
 - 사용자별 조건은 열의 값이 같은지만 비교합니다. Python과 Node에서는 SQL 조건을 자유롭게 쓸 수 있습니다.
-- 계약에 없는 최상위 키를 받으면 400을 돌려줍니다. Node도 같고, Python과 Rust는 무시합니다.
-- 1:N 관계의 열로 그룹이나 피벗을 요청하면 400입니다. Node와 Rust도 같고, Python은 자식 행마다 한 줄로 계산합니다.
+- 사용자별 조건을 빠뜨려도 알려 주지 않고 모든 행을 조회합니다. Node도 같고, Python의 라우터는 조건을 적지 않으면 오류가 납니다.
+- 1:N 관계의 열로 그룹이나 피벗을 요청하면 400입니다. Node와 Rust도 같고, Python은 [자식의 값으로 묶고 부모는 그룹마다 한 번만 셉니다](grouping.md#품목의-열로-묶을-때).
+- 목록을 [`reduce`](computed-columns.md#목록의-값을-하나로-줄이기--reduce)로 줄인 열과 [목록 안의 목록](filters-structured.md#목록-안의-목록에-조건-걸기)에 거는 필터는 400입니다. Python만 지원합니다.
 
 <a id="4-http-연결"></a>
 <a id="쇼핑몰-서버-실행하기"></a>

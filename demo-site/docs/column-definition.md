@@ -62,10 +62,11 @@ export const columns = defineColumns<Order>([
 |---|---|---|
 | 행의 필드 | `key` | `key: "amount"` |
 | 행 안의 객체 | 점으로 이은 `key` | `key: "customer.name"` |
+| 행 안의 목록 | 점으로 이은 `key`와, 값을 하나로 줄이는 `reduce` | `key: "items.quantity", reduce: "sum"` |
 | 행에 없어서 계산할 값 | `id`와 `value` | `id: "vat", value: (row) => row.amount * 0.1` |
 | 없음. 표에는 숨기고 필터로만 씁니다. | `id`와 `hidden: "always"` | `{ type: "relation", id: "items", header: "품목", hidden: "always", fields }` |
 
-`key`나 `id`는 열의 ID가 됩니다. 정렬, 필터, 주소, 프리셋이 모두 이 ID로 열을 찾습니다. 한 표에서 ID가 겹치면 오류가 납니다. 계산한 값도 필터, 정렬, 그룹핑, 내보내기에 그대로 쓰입니다([계산 열](guides/computed-columns.md)).
+`key`나 `id`는 열의 ID가 됩니다. 정렬, 필터, 주소, 프리셋이 모두 이 ID로 열을 찾습니다. 한 표에서 ID가 겹치면 오류가 납니다. 계산한 값도 필터, 정렬, 그룹핑, 내보내기에 그대로 쓰입니다([계산 열](guides/computed-columns.md)). `reduce`를 적은 열의 ID는 `items.quantity:sum`입니다([목록의 값 줄이기](guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)).
 
 ## 공통 옵션
 
