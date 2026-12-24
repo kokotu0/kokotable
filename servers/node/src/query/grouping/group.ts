@@ -1,7 +1,7 @@
 import { sql, type RawBuilder, type SqlBool } from "kysely";
 import { filterValueToBoolean } from "../filters/boolean.js";
 import { category } from "../filters/common.js";
-import { DateParseError, formatDateTime, parseIsoWall } from "../filters/date.js";
+import { DateParseError, parseIsoWall, storedMoments } from "../filters/date.js";
 import { readNumber, rejectUncastable } from "../filters/number.js";
 import { PathError, badRequest } from "../../errors.js";
 import type { GroupingTransform, TableRequest } from "../../request.js";
@@ -28,8 +28,7 @@ function pathValues(scope: Scope, field: Extract<Field, { kind: "value" }>, valu
   if (kind === "date") {
     if (typeof value !== "string") return [];
     try {
-      const { wall } = parseIsoWall(value);
-      return field.type === "date" && value.length === 10 ? [scope.dialect.date(value)] : scope.dialect.sameTimestamp(formatDateTime(wall));
+      return storedMoments(scope.dialect, field.type, parseIsoWall(value).wall);
     } catch (error) {
       if (error instanceof DateParseError) return [];
       throw error;
@@ -47,7 +46,7 @@ function pathValues(scope: Scope, field: Extract<Field, { kind: "value" }>, valu
   }
   // 참거짓으로 읽을 수 없는 값의 그룹은 없다 — NULL 과는 아무것도 같지 않다
   if (field.type === "boolean") return [scope.dialect.value(filterValueToBoolean(value) ?? null)];
-  return [scope.dialect.value(typeof value === "number" ? String(value) : value)];
+  return [scope.dialect.value(String(value))];
 }
 
 interface GroupLabel {

@@ -142,6 +142,7 @@ export function compareCase(c, actual, primaryKey = "idx") {
     if (actual.error.status !== expect.error.status) problems.push(`오류 상태: 기대 ${expect.error.status} · 받음 ${actual.error.status}`);
     const detail = String(actual.error.detail ?? "");
     const { detailPrefix, detailContains } = expect.error;
+    if (expect.error.detail !== undefined && detail !== expect.error.detail) problems.push(`오류 문구: 기대 ${show(expect.error.detail)} · 받음 ${show(detail)}`);
     if (detailPrefix !== undefined && !detail.startsWith(detailPrefix)) problems.push(`오류 문구: 기대 앞부분 ${show(detailPrefix)} · 받음 ${show(detail)}`);
     if (detailContains !== undefined && !detail.includes(detailContains)) problems.push(`오류 문구: 기대 포함 ${show(detailContains)} · 받음 ${show(detail)}`);
     return problems;

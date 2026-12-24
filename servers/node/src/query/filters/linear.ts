@@ -1,7 +1,7 @@
 import { sql, type RawBuilder, type SqlBool } from "kysely";
 import { badRequest } from "../../errors.js";
 import type { Scope } from "../scope.js";
-import { and, or, not } from "./common.js";
+import { and, category, or, not } from "./common.js";
 
 interface LinearFilterValue {
   relation: string;
@@ -28,6 +28,8 @@ export function linearCondition(scope: Scope, operator: string, value: unknown):
     scope.authorize(path, "columnFilters");
     const target = scope.field(path);
     if (target.kind !== "value" || target.child !== field.relation) throw badRequest(`선형결합 필터의 열이 아니다: ${path}`);
+    // 정수와 견주는 자리다 — 글자 칸이면 PostgreSQL 이 `text = bigint` 로 500 을 낸다
+    if (category(target.type) !== "number") throw badRequest(`선형결합 필터의 열은 숫자 칸이어야 한다: ${column}`);
     return target.sql;
   };
   const id = childColumn(input.target_fk ?? "idx");
@@ -42,14 +44,14 @@ export function linearCondition(scope: Scope, operator: string, value: unknown):
     }
     const op = term.quantity_op === undefined ? "gte" : term.quantity_op;
     if (!Object.hasOwn(QUANTITY_COMPARISON, op)) throw badRequest("선형결합 필터의 수량 연산자가 올바르지 않다");
-    const parts = [sql<SqlBool>`${id} = ${term.target_idx}`];
+    const parts = [sql<SqlBool>`${id} = ${scope.dialect.number(term.target_idx)}`];
     if (!exists && quantity && term.quantity != null) {
-      parts.push(sql<SqlBool>`${quantity} ${sql.raw(exact ? "=" : QUANTITY_COMPARISON[op])} ${term.quantity}`);
+      parts.push(sql<SqlBool>`${quantity} ${sql.raw(exact ? "=" : QUANTITY_COMPARISON[op])} ${scope.dialect.number(term.quantity)}`);
     }
     return scope.exists(field.relation, and(parts));
   });
   if (exact) {
-    const targets = input.terms.map((term) => term.target_idx);
+    const targets = input.terms.map((term) => scope.dialect.number(term.target_idx));
     matches.push(not(scope.exists(field.relation, sql<SqlBool>`${id} NOT IN (${sql.join(targets)})`)));
   }
   return exact || input.match_all !== false ? and(matches) : or(matches);

@@ -37,7 +37,7 @@ final class Text {
         return "lower(" + x + ")" + (op.equals("notContains") ? " NOT" : "") + " LIKE " + s.bind(pattern) + " ESCAPE '\\'";
     }
 
-    private static String trim(String text) {
+    static String trim(String text) {
         return text.replaceAll("(?U)^[\\s\\uFEFF\\x1C-\\x1F]+|[\\s\\uFEFF\\x1C-\\x1F]+$", "");
     }
 

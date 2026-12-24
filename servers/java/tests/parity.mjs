@@ -87,7 +87,8 @@ const squared = await both("/order_items/query", {
 });
 assert.equal(squared.data[0].squared, 9999800001);
 for (const key of ["amount", "created_at"]) {
-  await both("/orders/query", { grouping: [key], groupExpansion: { path: [{ key, value: "bad" }] } }, 400);
+  const opened = await both("/orders/query", { grouping: [key], groupExpansion: { path: [{ key, value: "bad" }] } });
+  assert.equal(opened.meta.total_count, 0);
 }
 await both("/orders/query", {
   grouping: ["items"], groupExpansion: { path: [], limit: 1 }, pagination: { pageSize: 3 },

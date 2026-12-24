@@ -254,6 +254,18 @@ class TableQueryTest {
         assertTrue(options.statements().stream().noneMatch(sql -> sql.contains("OR 1=1")));
     }
 
+    @Test void unknownKeyIsNamedWithItsPlace() throws Exception {
+        for (var entry : Map.of(
+                "{\"a.b\":1}", "/ must NOT have additional properties ('a.b')",
+                "{\"wher\":1,\"columnFilterFns\":{\"name\":\"nope\"}}", "/ must NOT have additional properties ('wher')",
+                "{\"wher\":1,\"pagination\":{\"pageSize\":-1}}", "/ must NOT have additional properties ('wher')",
+                "{\"filterStages\":[{\"columnFilters\":[{\"id\":\"name\",\"value\":\"a\",\"op\":1}]}]}",
+                "/filterStages/0/columnFilters/0 must NOT have additional properties ('op')").entrySet()) {
+            var error = assertThrows(IllegalArgumentException.class, () -> run(entry.getKey()));
+            assertEquals("request: 계약(table-request.schema.json)에 맞지 않는다 — " + entry.getValue(), error.getMessage());
+        }
+    }
+
     @Test void rejectBeforeSql() {
         for (String invalid : List.of(
             "{\"unknown\":true}", "{\"pagination\":{\"pageSize\":21}}",

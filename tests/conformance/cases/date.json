@@ -1513,6 +1513,48 @@
         ],
         "rowCount": 5
       }
+    },
+    {
+      "case": "시차를 시간만 적어도('+09') 떼고 벽시계 값으로 본다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "created_at", "value": "2026-02-01 00:00:01+09"}], "columnFilterFns": {"created_at": "equals"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [11], "rowCount": 1}
+    },
+    {
+      "case": "소수 초가 여섯 자리를 넘어도 읽는다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "created_at", "value": "2026-01-15T09:00:00.1234567Z"}], "columnFilterFns": {"created_at": "lessThanOrEqualTo"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 5, 9], "rowCount": 3}
+    },
+    {
+      "case": "구분 없이 붙여 적은 날짜는 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": "20260115"}], "columnFilterFns": {"due_date": "equals"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "날짜 필터 값을 해석할 수 없습니다"}}
+    },
+    {
+      "case": "주로 적은 날짜는 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": "2026-W03-4"}], "columnFilterFns": {"due_date": "equals"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "날짜 필터 값을 해석할 수 없습니다"}}
+    },
+    {
+      "case": "날짜 앞뒤에 공백이 있으면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": " 2026-01-15 "}], "columnFilterFns": {"due_date": "equals"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "날짜 필터 값을 해석할 수 없습니다"}}
+    },
+    {
+      "case": "구간의 끝이 공백뿐이면 열린 경계가 아니라 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "due_date", "value": [" ", null]}], "columnFilterFns": {"due_date": "between"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "날짜 필터 값을 해석할 수 없습니다"}}
     }
   ]
 }

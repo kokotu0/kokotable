@@ -76,6 +76,8 @@ def compare(case: dict, actual: dict) -> List[str]:
         if actual["error"]["status"] != expect["error"]["status"]:
             problems.append(f"오류 상태: 기대 {expect['error']['status']} · 받음 {actual['error']['status']}")
         detail = str(actual["error"]["detail"])
+        if "detail" in expect["error"] and detail != expect["error"]["detail"]:
+            problems.append(f"오류 문구: 기대 {expect['error']['detail']!r} · 받음 {detail!r}")
         if "detailPrefix" in expect["error"] and not detail.startswith(expect["error"]["detailPrefix"]):
             problems.append(f"오류 문구: 기대 앞부분 {expect['error']['detailPrefix']!r} · 받음 {detail!r}")
         if "detailContains" in expect["error"] and expect["error"]["detailContains"] not in detail:

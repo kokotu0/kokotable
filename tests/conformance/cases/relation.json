@@ -1739,6 +1739,48 @@
       "modes": ["server"],
       "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "equals"}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "관계 필터 조건 형식이 올바르지 않습니다: column · operator · value 가 필요하다"}}
+    },
+    {
+      "case": "관계 조건에서도 글자 칸의 참거짓은 소문자 글자다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "customer", "value": {"groups": [{"conditions": [{"column": "grade", "operator": "greaterThan", "value": true}]}]}}], "columnFilterFns": {"customer": "hasAny"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "수량 비교의 대상과 수량이 32비트를 넘어도 오류가 아니라 0건이다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "contains", "terms": [{"target_idx": 2147483648, "quantity": 2147483648, "quantity_op": "gte"}], "match_all": true, "target_fk": "unit_price", "quantity_field": "qty"}}], "columnFilterFns": {"items": "linearContains"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "정확한 조합의 대상이 32비트를 넘어도 0건이다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "contains", "terms": [{"target_idx": 2147483648}], "match_all": true, "target_fk": "unit_price", "quantity_field": "qty"}}], "columnFilterFns": {"items": "linearExact"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "수량 비교의 대상이 글자면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "contains", "terms": [{"target_idx": "500"}], "match_all": true, "target_fk": "unit_price", "quantity_field": "qty"}}], "columnFilterFns": {"items": "linearContains"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "선형결합 필터의 대상과 수량은 정수여야 한다"}}
+    },
+    {
+      "case": "수량 비교의 대상 열이 글자 칸이면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "contains", "terms": [{"target_idx": 500, "quantity": 2}], "match_all": true, "target_fk": "sku", "quantity_field": "qty"}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "선형결합 필터의"}}
+    },
+    {
+      "case": "수량을 보지 않는 연산자에서도 요청이 적은 수량 열이 글자 칸이면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "contains", "terms": [{"target_idx": 500, "quantity": 2}], "match_all": true, "target_fk": "unit_price", "quantity_field": "sku"}}], "columnFilterFns": {"items": "linearExists"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "선형결합 필터의"}}
     }
   ]
 }

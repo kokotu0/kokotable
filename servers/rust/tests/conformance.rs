@@ -13,6 +13,8 @@ use std::collections::BTreeMap;
 use kokotable_server::{Db, PivotSpec, SourceRequest, Table, TableError, TableRequest, run_pivot, run_table_request};
 use serde_json::{Value, json};
 
+const UNKNOWN_KEY: &str = "must NOT have additional properties";
+
 struct Case {
     area: String,
     name: String,
@@ -47,6 +49,11 @@ fn load_cases() -> Vec<Case> {
                 None => case.get("request").cloned().unwrap_or(json!({})),
             };
             let request = if request.is_null() { json!({}) } else { request };
+            // 모르는 칸은 axum 기능에 든 validate_keys 가 막는다 — 그 기능 없이는 물을 곳이 없다
+            let unknown_key = case["expect"]["error"]["detail"].as_str().is_some_and(|text| text.contains(UNKNOWN_KEY));
+            if unknown_key && cfg!(not(feature = "axum")) {
+                continue;
+            }
             out.push(Case {
                 area: area.clone(),
                 name: case["case"].as_str().unwrap().to_string(),
@@ -118,6 +125,11 @@ fn compare(case: &Case, actual: &Actual) -> Vec<String> {
         };
         if error["status"].as_u64() != Some(u64::from(got.status)) {
             problems.push(format!("오류 상태: 기대 {} · 받음 {}", error["status"], got.status));
+        }
+        if let Some(whole) = error.get("detail").and_then(Value::as_str)
+            && got.detail != whole
+        {
+            problems.push(format!("오류 문구: 기대 {whole:?} · 받음 {:?}", got.detail));
         }
         if let Some(prefix) = error.get("detailPrefix").and_then(Value::as_str)
             && !got.detail.starts_with(prefix)
@@ -266,6 +278,11 @@ fn compare(case: &Case, actual: &Actual) -> Vec<String> {
 
 async fn run_case(db: &Db, tables: &[Table], case: &Case) -> Actual {
     let table = tables.iter().find(|t| t.name == case.table).expect("선언된 표");
+    // 라우터처럼 읽기 전에 모르는 칸을 본다
+    #[cfg(feature = "axum")]
+    if let Err(error) = kokotable_server::axum::validate_keys(&case.request) {
+        return Actual::Error(error);
+    }
     let result = match &case.pivot {
         Some(spec) => {
             let spec: PivotSpec = serde_json::from_value(spec.clone()).expect("피벗 스펙");

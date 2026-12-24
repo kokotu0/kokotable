@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.networknt.schema.*;
 import java.util.Objects;
+import java.util.StringJoiner;
 
 final class Request {
     private static final JsonSchema CONTRACT = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
@@ -13,6 +14,14 @@ final class Request {
         if (request == null) throw new IllegalArgumentException("request: 요청이 없습니다");
         var errors = CONTRACT.validate(request);
         if (!errors.isEmpty()) {
+            // 검사기의 문구는 다른 세 서버와 다르다
+            for (var error : errors) {
+                if (!"additionalProperties".equals(error.getType())) continue;
+                var where = error.getInstanceLocation();
+                var path = new StringJoiner("/", "/", "");
+                for (int i = 0; i < where.getNameCount(); i++) path.add(where.getName(i));
+                throw Errors.contract(path + " must NOT have additional properties ('" + error.getProperty() + "')");
+            }
             for (var error : errors) {
                 String path = error.getInstanceLocation().toString();
                 if (path.startsWith("$.columnFilterFns") || path.equals("$.globalfilterFns")

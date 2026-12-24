@@ -13,7 +13,7 @@ final class BooleanFilter {
     }
 
     static boolean bool(Scope s, String path, JsonNode v) {
-        return switch (v.asText().strip().toLowerCase(Locale.ROOT)) {
+        return switch (Text.trim(v.asText()).toLowerCase(Locale.ROOT)) {
             case "true", "1" -> true;
             case "false", "0" -> false;
             default -> throw s.invalidPath(path + ": 불리언 필터 값이 아니다: " + Common.repr(v));

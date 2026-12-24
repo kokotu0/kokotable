@@ -4,26 +4,35 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.regex.Pattern;
 import io.kokotable.server.query.Scope;
 import io.kokotable.server.query.Scope.Field;
 
 final class DateFilter {
     private static final DateTimeFormatter SECOND = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT);
 
+    // DateTimeFormatter 의 ISO 꼴은 '+09' · 'T09' 를 거절하고 '[Asia/Seoul]' 을 받는다 — 네 서버가 같이 받는 꼴이다
+    private static final Pattern ISO = Pattern.compile("(\\d{4}-\\d\\d-\\d\\d)(?:[T ](\\d\\d)(?::?(\\d\\d)(?::?(\\d\\d)(?:[.,](\\d+))?)?)?"
+        + "(?:Z|[+-](?:[01]\\d|2[0-3])(?::?\\d\\d(?::?\\d\\d(?:\\.\\d+)?)?)?)?)?");
+
     private record Bound(LocalDateTime time, boolean day) {
         static Bound parse(JsonNode raw) {
             String text = raw.asText("");
             try {
+                var iso = ISO.matcher(text);
+                if (!iso.matches()) throw new DateTimeException("not ISO");
                 boolean day = text.length() == 10;
                 // 시차 표기가 있어도 저장된 현지 시각과 그대로 견준다.
-                LocalDateTime time = day ? LocalDate.parse(text).atStartOfDay()
-                    : LocalDateTime.parse(text.replace(' ', 'T'), DateTimeFormatter.ISO_DATE_TIME);
+                LocalDateTime time = LocalDate.parse(iso.group(1)).atTime(part(iso.group(2)), part(iso.group(3)), part(iso.group(4)),
+                    part(((iso.group(5) == null ? "" : iso.group(5)) + "000000000").substring(0, 9)));
                 if (time.getYear() < 1) throw new DateTimeException("year 0 is out of range");
                 return new Bound(time, day);
             } catch (DateTimeException ex) {
                 throw new DateTimeException("Invalid isoformat string: " + Common.repr(raw), ex);
             }
         }
+
+        private static int part(String digits) { return digits == null ? 0 : Integer.parseInt(digits); }
 
         // 9999-12-31 의 다음 날은 저장할 수 있는 날짜가 아니다 — 위로 열린 경계(null)로 본다
         boolean last() { return time.toLocalDate().plusDays(1).getYear() > 9999; }

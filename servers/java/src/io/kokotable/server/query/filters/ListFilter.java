@@ -14,8 +14,7 @@ final class ListFilter {
         List<String> values = new ArrayList<>();
         String x = f.sql();
         // 글자 between 의 빈 경계(null · '')는 열린 경계다
-        if (op.equals("between") && v.isArray() && v.size() == 2
-                && !"EMPTY".equals(v.get(0).textValue()) && !"EMPTY".equals(v.get(1).textValue())) {
+        if (op.equals("between") && v.isArray() && v.size() == 2) {
             List<String> bounds = new ArrayList<>();
             for (int i = 0; i < 2; i++) {
                 JsonNode item = v.get(i);

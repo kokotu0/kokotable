@@ -85,7 +85,16 @@ public final class Group {
                         : value.isIntegralNumber() ? (Object) value.asLong() : (Object) value.asDouble()));
                 continue;
             }
-            s.where(step.field().sql() + (empty ? " IS NULL" : " = " + Common.bind(s, step.field(), step.key(), value)));
+            if (empty) {
+                s.where(step.field().sql() + " IS NULL");
+                continue;
+            }
+            try {
+                s.where(step.field().sql() + " = " + Common.bind(s, step.field(), step.key(), value));
+            } catch (IllegalArgumentException ex) {
+                // 그 열에 들어갈 수 없는 값의 그룹은 없다 — 필터와 달리 400 이 아니다
+                s.where("1=0");
+            }
         }
         if (next == null) return Pagination.run(s, request, true);
         boolean descending = false;

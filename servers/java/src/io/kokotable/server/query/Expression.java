@@ -95,7 +95,8 @@ final class Expression {
         if (Character.isDigit(t.charAt(0))) {
             double n = Double.parseDouble(t);
             if (!Double.isFinite(n)) throw invalid();
-            return scope.bind(n);
+            // SQLite 는 실수 2.0 을 곱하면 정수 열의 값도 '3000.0' 이라는 글자가 된다
+            return scope.bind(!scope.pg && t.matches("[0-9]{1,18}") ? (Object) Long.valueOf(t) : (Object) n);
         }
         if (t.equalsIgnoreCase("EXTRACT") && "(".equals(tokens.peek())) return dateFunction(true);
         var f = resolve.apply(t);

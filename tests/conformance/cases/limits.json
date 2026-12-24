@@ -260,6 +260,13 @@
       "modes": ["server"],
       "request": {"virtualColumns": {"vc": {"expr": "{order_no}\u0000", "type": "string"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailPrefix": "virtualColumns[vc]: 문자열에 NUL 문자를 넣을 수 없다"}}
+    },
+    {
+      "case": "NUL 문자 — 펼칠 그룹의 값",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "groupExpansion": {"path": [{"key": "status", "value": "a\u0000b"}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "groupExpansion: 문자열에 NUL 문자를 넣을 수 없다"}}
     }
   ]
 }

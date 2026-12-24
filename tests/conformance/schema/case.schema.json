@@ -133,10 +133,11 @@
           "additionalProperties": false,
           "properties": {
             "status": { "const": 400 },
+            "detail": { "type": "string", "minLength": 1 },
             "detailPrefix": { "type": "string", "minLength": 1 },
             "detailContains": { "type": "string", "minLength": 1 }
           },
-          "oneOf": [{ "required": ["detailPrefix"] }, { "required": ["detailContains"] }]
+          "oneOf": [{ "required": ["detail"] }, { "required": ["detailPrefix"] }, { "required": ["detailContains"] }]
         }
       }
     }
