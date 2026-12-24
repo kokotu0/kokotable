@@ -108,7 +108,7 @@ impl Db {
             Db::Sqlite(pool) => {
                 let (sql, values) = statement.build(SqliteQueryBuilder);
                 let rows = bind_sqlite(sqlx::query(AssertSqlSafe(sql)), &values.0).fetch_all(pool).await?;
-                rows.iter().map(|row| read_sqlite_row(row, hints)).collect()
+                rows.into_iter().map(|row| read_sqlite_row(&row, hints)).collect()
             }
             Db::Postgres(pool) => {
                 let (sql, values) = statement.build(PostgresQueryBuilder);
@@ -116,7 +116,7 @@ impl Db {
                 // 이전 요청의 타입으로 다음 요청의 이진 값을 읽어 상한 1이 0에 가까운 실수가 된다.
                 let query = sqlx::query(AssertSqlSafe(sql)).persistent(false);
                 let rows = bind_postgres(query, &values.0).fetch_all(pool).await?;
-                rows.iter().map(|row| read_postgres_row(row, hints)).collect()
+                rows.into_iter().map(|row| read_postgres_row(&row, hints)).collect()
             }
         }
     }

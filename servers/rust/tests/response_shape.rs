@@ -309,3 +309,43 @@ async fn children_of_many_parents_come_in_primary_key_order() {
         assert!(rows.iter().all(|row| row["items"][0]["sku"] == "b" && row["items"][1]["sku"] == "a"));
     }
 }
+
+/// 1:N 의 `local_key` 가 기본 키가 아니면 여러 부모가 같은 자식을 갖는다 — 모두에게 실린다.
+#[tokio::test]
+async fn parents_with_the_same_key_all_carry_the_children() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    for sql in [
+        "CREATE TABLE visits (idx INTEGER PRIMARY KEY, room INTEGER)",
+        "CREATE TABLE beds (idx INTEGER PRIMARY KEY, room INTEGER)",
+        "INSERT INTO visits VALUES (1, 7), (2, 7), (3, 8), (4, NULL)",
+        "INSERT INTO beds VALUES (1, 7), (2, 7), (3, 8)",
+    ] {
+        db.execute(sql).await.unwrap();
+    }
+    let beds = || Relation::one_to_many("beds", "beds", "room", "room").column("idx", ColumnType::Integer);
+    let table =
+        Table::new("visits").column("idx", ColumnType::Integer).column("room", ColumnType::Integer).relation(beds());
+    for page_size in [10, 999_999] {
+        let request: TableRequest = serde_json::from_value(json!({
+            "sorting": [{ "id": "idx" }],
+            "pagination": { "pageIndex": 0, "pageSize": page_size }
+        }))
+        .unwrap();
+        let response = serde_json::to_value(run_table_request(&db, &table, &request).await.unwrap()).unwrap();
+        let beds: Vec<_> = response["data"].as_array().unwrap().iter().map(|row| row["beds"].clone()).collect();
+        assert_eq!(
+            beds,
+            [
+                json!([{ "idx": 1 }, { "idx": 2 }]),
+                json!([{ "idx": 1 }, { "idx": 2 }]),
+                json!([{ "idx": 3 }]),
+                json!([])
+            ]
+        );
+    }
+    // 같은 관계를 두 번 적어도 자식이 비지 않는다
+    let request = json!({ "columnFilters": [{ "id": "idx", "value": 3 }], "columnFilterFns": { "idx": "equals" } });
+    let request = serde_json::from_value(request).unwrap();
+    let response = run_table_request(&db, &table.relation(beds()), &request).await.unwrap();
+    assert_eq!(response.data[0]["beds"], json!([{ "idx": 3 }]));
+}
