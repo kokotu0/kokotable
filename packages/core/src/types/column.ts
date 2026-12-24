@@ -230,7 +230,8 @@ export type RelationPath<V> = [DeepPath<NonNullable<V>>] extends [never] ? strin
 
 type DeepPath<T, D extends 0 | 1 | 2 | 3 = 3> =
   [D] extends [0] ? never
-    : T extends readonly (infer E)[] ? DeepPath<NonNullable<E>, D>
+    // 목록의 목록은 풀지 않는다 — 자기 목록을 담는 타입(json)이면 끝나지 않는다
+    : T extends readonly (infer E)[] ? DeepPath<Exclude<NonNullable<E>, readonly unknown[]>, D>
       : T extends PathLeaf ? never
         : {
           [K in Extract<keyof T, string>]: K | `${K}.${DeepPath<NonNullable<T[K]>, Prev[D]>}`;

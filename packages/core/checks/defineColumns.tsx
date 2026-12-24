@@ -42,6 +42,9 @@ export const columns = defineColumns<Order>([
 // ─────────────────────────────────────────────────────────────
 // 연산자는 열 종류를 따른다 — 그 종류에서 네 서버와 브라우저가 뜻대로 거르는 것만
 // ─────────────────────────────────────────────────────────────
+/** 자기 안에 자기 목록이 있는 값 — 데이터베이스의 json 칸. 안쪽 경로를 풀다 끝나지 않으면 이 행의 열이 모두 오류가 된다 */
+type Json = string | number | boolean | null | Json[] | { [name: string]: Json };
+
 interface Sale {
   idx: number;
   code: string;
@@ -54,6 +57,7 @@ interface Sale {
   details: Array<{ quantity: number; product: { name: string } | null; parts: Array<{ code: string }> }>;
   tags: string[];
   extra: unknown;
+  payload: Json;
 }
 
 const near = defineFilterKind({
@@ -113,6 +117,7 @@ defineColumns<Sale>([
   // 행의 타입이 안쪽을 모르거나(글자 목록 · unknown) 행에 없는 이름이면 아무 글자나
   { type: "relation", key: "tags", header: "꼬리표", fields: [{ key: "name", header: "이름" }] },
   { type: "relation", key: "extra", header: "그 밖", fields: [{ key: "a.b", header: "값" }] },
+  { type: "relation", key: "payload", header: "원본", fields: [{ key: "a.b", header: "값" }] },
   { type: "relation", id: "returns", header: "반품", hidden: "always", fields: [{ key: "reason", header: "사유" }] },
 ]);
 // @ts-expect-error — 안쪽 필드의 오타
