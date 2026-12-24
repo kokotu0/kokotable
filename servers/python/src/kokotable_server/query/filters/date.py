@@ -2,9 +2,9 @@ import time as system_time
 from datetime import date, datetime, time, timedelta
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from koko_table_server.errors import HTTPException
-from koko_table_server.query.filters.common import BaseFilter
-from koko_table_server.request import DATE_OPERATORS, DateOperator
+from kokotable_server.errors import HTTPException
+from kokotable_server.query.filters.common import BaseFilter
+from kokotable_server.request import DATE_OPERATORS, DateOperator
 from sqlalchemy import ColumnElement, Date, DateTime, and_, false, or_
 
 from .coerce import datetime_param, to_datetime
@@ -186,7 +186,7 @@ def set_now(clock: Optional[Callable[[], datetime]]) -> None:
 
         from datetime import datetime
         from zoneinfo import ZoneInfo
-        from koko_table_server.query.filters.date import set_now
+        from kokotable_server.query.filters.date import set_now
 
         set_now(lambda: datetime.now(ZoneInfo("Asia/Seoul")))
 

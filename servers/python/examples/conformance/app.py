@@ -3,7 +3,7 @@
     python -m examples.conformance.app --port 8790                 # servers/python/ 에서, SQLite 임시 파일
     python -m examples.conformance.app --port 8790 --url postgresql+psycopg://...
 
-- POST /{table}/query  TableRequest → TableResponse (koko_table_server.fastapi 의 라우터 그대로)
+- POST /{table}/query  TableRequest → TableResponse (kokotable_server.fastapi 의 라우터 그대로)
 - POST /{table}/pivot  {"request": SourceRequest, "spec": PivotSpec} → PivotLongResult
 - 잘못된 요청은 400 {"detail": "..."}
 
@@ -27,9 +27,9 @@ from sqlalchemy.dialects import sqlite
 from sqlalchemy.orm import registry
 from sqlmodel import Field, Relationship, Session, SQLModel
 
-from koko_table_server import PivotSpec, TableQuery
+from kokotable_server import PivotSpec, TableQuery
 from examples.demo_shop.aggregations import p90
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 REPO_ROOT = Path(os.environ.get("KOKO_FRONTEND_ROOT") or Path(__file__).resolve().parents[4])
 CONFORMANCE = REPO_ROOT / "tests/conformance"
@@ -313,7 +313,7 @@ def create_app(engine: Engine):
     from fastapi.exceptions import RequestValidationError
     from fastapi.exception_handlers import request_validation_exception_handler
 
-    from koko_table_server.fastapi import SourceBody, table_query_router
+    from kokotable_server.fastapi import SourceBody, table_query_router
 
     class PivotBody(BaseModel):
         request: Optional[SourceBody] = None
@@ -333,7 +333,7 @@ def create_app(engine: Engine):
 
         return pivot
 
-    app = FastAPI(title="koko-table conformance (Python)")
+    app = FastAPI(title="kokotable conformance (Python)")
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
         # whole.mjs 가 네 서버의 상태를 글자까지 견주려고 422 를 400 으로 바꾼다 — 라우터의 답이 아니다
@@ -371,7 +371,7 @@ def create_app(engine: Engine):
 
 def main() -> None:
     import uvicorn
-    from koko_table_server.query.filters.date import set_now
+    from kokotable_server.query.filters.date import set_now
 
     set_now(lambda: datetime(2026, 2, 15, 12))
 

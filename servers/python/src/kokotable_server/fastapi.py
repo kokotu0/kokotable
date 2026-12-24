@@ -1,7 +1,7 @@
-"""Minimal FastAPI glue (optional extra ``koko-table-server[fastapi]``).
+"""Minimal FastAPI glue (optional extra ``kokotable-server[fastapi]``).
 
 The engine itself does not need FastAPI. This module offers one helper for the
-common case - "expose model X as a koko-table endpoint" - and otherwise stays
+common case - "expose model X as a kokotable endpoint" - and otherwise stays
 out of the way: an application that already has its own router only needs::
 
     @router.post("/query")
@@ -32,13 +32,13 @@ try:
     from fastapi.routing import APIRoute
 except ImportError as exc:  # pragma: no cover - import-time guard
     raise ImportError(
-        "koko_table_server.fastapi requires the 'fastapi' extra: pip install 'koko-table-server[fastapi]'"
+        "kokotable_server.fastapi requires the 'fastapi' extra: pip install 'kokotable-server[fastapi]'"
     ) from exc
 
-from koko_table_server.limits import check_filter_json_size
-from koko_table_server.request import SourceRequest, TableRequest
-from koko_table_server.serialize import StandardResponse, rows_to_dicts
-from koko_table_server.table import TableQuery, interpret
+from kokotable_server.limits import check_filter_json_size
+from kokotable_server.request import SourceRequest, TableRequest
+from kokotable_server.serialize import StandardResponse, rows_to_dicts
+from kokotable_server.table import TableQuery, interpret
 from sqlmodel import Session
 
 

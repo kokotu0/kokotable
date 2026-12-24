@@ -11,8 +11,8 @@ OrderLineRow 의 계산 열 `line_total`(@computed_field, 단가 × 수량)도 �
 TableQuery 가 그 getter 를 SQL 식으로 바꿔 필터 · 정렬 · 묶기 · 집계를 DB 에서 한다 — 여기에 따로 적을 것이 없다.
 """
 
-from koko_table_server import TableLimits, TableQuery
-from koko_table_server.request import PAGE_SIZE_ALL
+from kokotable_server import TableLimits, TableQuery
+from kokotable_server.request import PAGE_SIZE_ALL
 
 from .aggregations import p90
 from .models import Customer, CustomerRow, Order, OrderItem, OrderLineRow, OrderRow, Product, ProductRow

@@ -581,5 +581,5 @@
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/kokotu0/kokotable/contract/table-request.schema.json",
-  "$comment": "servers/python/src/contract.py 의 pydantic TableRequest 에 extra=forbid 를 씌워 생성 (계약 0.102.0). 재생성: npm run contract:schema"
+  "$comment": "servers/python/src/kokotable_server/contract.py 의 pydantic TableRequest 에 extra=forbid 를 씌워 생성 (계약 0.102.0). 재생성: npm run contract:schema"
 }

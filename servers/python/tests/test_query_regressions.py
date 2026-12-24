@@ -17,8 +17,8 @@ from sqlalchemy import create_engine, func
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Field, Session, SQLModel, select
 
-from koko_table_server import HTTPException, PivotSpec, TableQuery, TableRequest, response_to_json
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server import HTTPException, PivotSpec, TableQuery, TableRequest, response_to_json
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 from .models import Order, OrderStatus, Trip, TripStop
 
@@ -291,7 +291,7 @@ def test_a_wrong_deleted_column_is_an_error_at_the_declaration(name) -> None:
 
 
 def test_period_tokens_read_the_injected_clock() -> None:
-    from koko_table_server.query.filters import date as period
+    from kokotable_server.query.filters import date as period
 
     try:
         period.set_now(lambda: datetime(2026, 3, 15, 4, 0))
@@ -304,7 +304,7 @@ def test_period_tokens_read_the_injected_clock() -> None:
 
 
 def test_period_clock_resets_to_the_process_clock() -> None:
-    from koko_table_server.query.filters import date as period
+    from kokotable_server.query.filters import date as period
 
     period.set_now(lambda: datetime(2000, 1, 1))
     period.set_now(None)
@@ -313,7 +313,7 @@ def test_period_clock_resets_to_the_process_clock() -> None:
 
 def test_explicit_now_still_wins_over_the_clock() -> None:
     """`resolve_period(token, now=...)` 는 주입된 시계보다 세다 — 테스트·배치용."""
-    from koko_table_server.query.filters import date as period
+    from kokotable_server.query.filters import date as period
 
     try:
         period.set_now(lambda: datetime(2026, 3, 15))
@@ -374,7 +374,7 @@ def visits() -> Session:
     ],
 )
 def test_date_filters_on_a_datetime_column(visits: Session, monkeypatch, column, operator, value, expected) -> None:
-    monkeypatch.setattr("koko_table_server.query.filters.date._now", lambda: datetime(2026, 2, 10))
+    monkeypatch.setattr("kokotable_server.query.filters.date._now", lambda: datetime(2026, 2, 10))
     response = VISITS.run(
         visits,
         request(
@@ -389,7 +389,7 @@ def test_date_filters_on_a_datetime_column(visits: Session, monkeypatch, column,
 @contextmanager
 def frozen(monkeypatch, process_zone: str, instant: datetime, clock: Optional[ZoneInfo] = None):
     """서버의 시간대와 지금을 고정한다. `clock` 은 `set_now()` 로 넘긴 시계의 시간대다."""
-    from koko_table_server.query.filters import date as period
+    from kokotable_server.query.filters import date as period
 
     class Frozen(datetime):
         @classmethod
