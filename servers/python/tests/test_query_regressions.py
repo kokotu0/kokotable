@@ -277,7 +277,7 @@ def test_global_filter_that_matches_no_enum_value_finds_nothing(session: Session
     assert ORDERS.run(session, request(globalFilter="zzz", **fields)).data == []
 
 
-@pytest.mark.parametrize("name", ["delted", "items"])
+@pytest.mark.parametrize("name", ["delted", "items", ""])
 def test_a_wrong_deleted_column_is_an_error_at_the_declaration(name) -> None:
     """선언은 지나가고 첫 조회가 500 이었다."""
     with pytest.raises(ValueError, match=f"soft delete 컬럼 '{name}'"):

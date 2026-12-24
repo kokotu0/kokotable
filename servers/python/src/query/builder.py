@@ -66,7 +66,7 @@ def resolve_deleted_column(model, declared: Union[str, None, _Auto]) -> Optional
     """부모 soft delete 컬럼을 정한다. 이름 댄 컬럼이 없으면 선언 자체가 오류다 (조용히 무시하면 삭제분이 샌다)."""
     if isinstance(declared, _Auto):
         return DEFAULT_DELETED_COLUMN if _has_column(model, DEFAULT_DELETED_COLUMN) else None
-    if declared and not _has_column(model, declared):
+    if declared is not None and not _has_column(model, declared):
         raise ValueError(f"{_name_of(model)} 에 soft delete 컬럼 '{declared}' 가 없습니다")
     return declared
 
