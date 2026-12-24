@@ -182,8 +182,9 @@ class GroupMixin(AggMixin):
             if label in seen:
                 continue
             seen.add(label)
-            # SQLite 는 대소문자만 다른 이름을 같은 열로 읽는다 — SQL 의 이름만 바꾸고 `.c` 의 키는 그대로 둔다
-            name = label
+            # SQLite 는 대소문자만 다른 이름을 같은 열로 읽고, PostgreSQL 은 이름을 63바이트에서 잘라 `…:sum` 과 `…:max` 를
+            # 같은 열로 읽는다 — SQL 의 이름만 바꾸고 `.c` 의 키는 그대로 둔다
+            name = label if len(label.encode()) <= 60 else f"long_name{len(names)}"
             while name.lower() in names:
                 name += "_"
             names.add(name.lower())

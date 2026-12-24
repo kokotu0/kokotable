@@ -12,7 +12,7 @@ from sqlalchemy import JSON, BigInteger, Column, String
 from sqlalchemy.orm import registry
 from sqlmodel import Relationship, Session, SQLModel, select
 
-from kokotable_server import Field, HTTPException, TableQuery, response_to_json
+from kokotable_server import Field, HTTPException, PivotSpec, TableQuery, response_to_json
 
 from .fields import fields
 from .lists import DATABASES, Line, Shipment, database, filters, request, shipments_db, shipments_statements  # noqa: F401  fixture `db` · `statements`
@@ -221,6 +221,7 @@ class Entry(Base, table=True):
     code: str = Field(default="", sa_column=Column("entry_code", String))
     memo: Optional[dict] = Field(default=None, sa_column=Column("memo", JSON(none_as_null=True)))
     big: Optional[int] = Field(default=None, sa_column=Column("big", BigInteger))
+    quantity_received_at_the_warehouse_before_the_inspection: int = 1
 
 
 @pytest.fixture(params=DATABASES, name="receipts")
@@ -266,6 +267,19 @@ def test_a_large_sum_is_a_number(receipts: Session) -> None:
     assert [node["group_value"] for node in page["groups"]["nodes"]] == [0, 2**41]
 
 
+def test_long_names_do_not_meet(receipts: Session) -> None:
+    """PostgreSQL 은 이름을 63바이트에서 자른다 — 한 열의 합계와 최대를 함께 물으면 뒤만 다른 두 이름이 같아져 500 이었다."""
+    path = "entries.quantity_received_at_the_warehouse_before_the_inspection"
+    asked = request(grouping=[f"{path}:sum"], aggregation={f"{path}:count": ["sum"], f"{path}:max": ["sum"], f"{path}:min": ["sum"]})
+    assert [(node.group_value, node.aggregates) for node in RECEIPTS.run(receipts, asked).groups.nodes] == [
+        (total, {f"{path}:count": {"sum": total}, f"{path}:max": {"sum": top}, f"{path}:min": {"sum": top}})
+        for total, top in ((0, None), (2, 1), (3, 1))
+    ]
+    spec = {"axes": [[{"source": f"{path}:count"}], []], "values": [{"source": f"{path}:{how}", "agg": "SUM", "aggs": ["SUM"]} for how in ("sum", "max")]}
+    facts = RECEIPTS.pivot(receipts, PivotSpec.model_validate(spec)).facts
+    assert [list(fact.values.values()) for fact in facts] == [[0, 0], [2, 1], [3, 1]]
+
+
 def test_true_and_false(receipts: Session) -> None:
     """PostgreSQL 에는 참거짓의 max 가 없다 — 하나라도 참이면 max 가 참이다."""
     assert str(cells(receipts, "entries.paid:max", RECEIPTS)) == "[True, False, None]"
@@ -296,10 +310,19 @@ def test_a_column_renamed_in_the_database(receipts: Session) -> None:
 def test_a_secret_column_stays_closed(receipts: Session) -> None:
     """줄인 값으로도 물을 수 없고, 없는 열과 같은 답을 받는다. 서버가 풀면 그때만 열린다."""
     for column in ("entries.cost:sum", "entries.nope:sum"):
-        for name, ask in WHERE_NAMED.items():
-            if name not in ("any of", "open", "aggregate", "relation"):
-                error = refused(lambda: RECEIPTS.run(receipts, ask(column)))
-                assert error.detail.endswith(f": 허용되지 않은 컬럼 경로 — '{column}'")
+        for name in ("filter", "sort", "group"):
+            error = refused(lambda: RECEIPTS.run(receipts, WHERE_NAMED[name](column)))
+            assert error.detail.endswith(f": 허용되지 않은 컬럼 경로 — '{column}'")
+        for more in (
+            {"grouping": ["idx"], "aggregation": {column: ["sum"]}},
+            {"grouping": ["idx"], "groupExpansion": {"path": [{"key": column, "value": 11}], "offset": 0, "limit": 5}},
+            {"sorting": [{"id": "idx", "key": column, "desc": True}]},
+            filters((f"entries.qty:sum|{column}", "equals", 11)),
+        ):
+            assert refused(lambda: RECEIPTS.run(receipts, request(**more))).detail.endswith(f": 허용되지 않은 컬럼 경로 — '{column}'")
+        for rows, value in ((column, "idx"), ("idx", column)):
+            spec = {"axes": [[{"source": rows}], []], "values": [{"source": value, "agg": "SUM", "aggs": ["SUM"]}]}
+            assert column in refused(lambda: RECEIPTS.pivot(receipts, PivotSpec.model_validate(spec))).detail
     assert cells(receipts, "entries.cost:sum", RECEIPTS, unlock=[Entry.cost]) == [11, 0, 0]
 
 
