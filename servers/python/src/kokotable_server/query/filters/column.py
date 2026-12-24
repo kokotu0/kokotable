@@ -277,11 +277,12 @@ class ColumnFilterMixin:
             return None
         # 한 칸이 여러 컬럼을 보는 필터 — id 에 `|` 로 경로를 잇는다 (`sender_name|address`).
         # 컬럼명에 쓰일 수 없는 글자라 기존 경로와 섞이지 않는다.
-        if ANY_OF_SEPARATOR in path:
+        is_linear = self._linear_filter.supports_operator(filter_fn)
+        # 선형결합 필터는 관계를 값에서 읽는다 — id 는 이름일 뿐이라 가르지 않는다
+        if ANY_OF_SEPARATOR in path and not is_linear:
             paths = [part.strip() for part in path.split(ANY_OF_SEPARATOR) if part.strip()]
             if len(paths) > 1:
                 return self._any_of_condition(paths, filter_fn, value)
-        is_linear = self._linear_filter.supports_operator(filter_fn)
         if not is_linear:
             self._authorize(path, "columnFilters")
         elif isinstance(value, dict):

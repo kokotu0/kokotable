@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import enum as py_enum
 import logging
+from itertools import takewhile
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import ColumnElement, and_, false, or_
+from sqlalchemy import ColumnElement, and_, cast, false, null, or_, true
 from sqlalchemy.inspection import inspect
 
 from ..scope import Join, attribute_kind, is_selectable, relationship_property
@@ -124,12 +125,15 @@ class GlobalFilterMixin:
         conditions_for,
         *,
         expanded: tuple[str, ...] = (),
+        finds_empty: bool = False,
     ):
         """펼치지 않은 1:N 관계가 있으면 `rel.any(...)`/`rel.has(...)` 로 접은 EXISTS 조건.
 
         1:N 이 없으면 None — 그 경로는 기존대로 JOIN 으로 간다. 관계가 아니거나 없는
         속성이면 ValueError 를 그대로 올려 호출자가 건너뛰게 둔다. 1:N hop 은 soft delete 된
         자식을 세지 않는다 (`_live_criteria`).
+
+        `finds_empty` 면 빈 값을 찾는 조건이다 — 목록 아래의 하나짜리 관계가 끊긴 줄도 그 값이 빈 줄로 본다.
         """
         parts = col_path.split(".")
         if len(parts) < 2:
@@ -162,6 +166,13 @@ class GlobalFilterMixin:
             return None
         condition = or_(*inner) if len(inner) > 1 else inner[0]
         # 안쪽부터 감싼다 — `a.any(b.has(cond))`
+        singles = [attr for attr, *_ in takewhile(lambda hop: not hop[1], reversed(hops))]
+        if singles and finds_empty:
+            linked = true()
+            for attr in singles:
+                condition, linked = attr.has(condition), attr.has(linked)
+            condition = or_(condition, and_(~linked, *conditions_for(cast(null(), final.type))))
+            hops = hops[: -len(singles)]
         for attr, uselist, live in reversed(hops):
             if uselist:
                 condition = attr.any(and_(condition, live) if live is not None else condition)
