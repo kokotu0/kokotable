@@ -9,6 +9,8 @@
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo, useRef, useState } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { type TableColumnDefs } from "@koko-table/core";
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../../packages/core/src/columns/helper";
@@ -294,5 +296,71 @@ describe("모양을 JSX 안에 바로 적은 완성 화면", () => {
     const { step } = open((n) => ({ table: { slotProps: { cell: () => ({ title: `f${n}` }) } } }));
     step(1);
     expect(screen.getByText("c0").closest("td")!.title).toBe("f1");
+  });
+});
+
+// 체크 · 번호 · 펼침 · 작업 열은 표를 만든 뒤에야 끼울 수 있어, 표를 열 때 모든 칸을 그 열 없이 한 번, 있게 또 한 번 그렸다
+describe("표시 전용 열이 있는 완성 화면", () => {
+  type Row = { id: number; code: string };
+  const rows: Row[] = Array.from({ length: 20 }, (_, i) => ({ id: i, code: `c${i}` }));
+  let drawn = 0;
+  const columns = buildColumns<Row>([
+    createColumnHelper<Row>().text({ key: "code", header: "코드" }).setCell((p) => { drawn += 1; return String(p.value); }),
+  ]);
+  const heads = () => screen.getAllByRole("columnheader").length;
+
+  it.each<[string, Partial<Parameters<typeof useKokoTable<Row>>[0]>, number]>([
+    ["선택 · 번호 · 작업", { select: true, rowNumbers: true, rowActions: { items: [{ id: "x", label: "보기", onClick: () => {} }] } }, 4],
+    ["펼침", { detail: () => null }, 2],
+  ])("%s — 열 때 칸을 한 번씩만 그린다", (_name, options, count) => {
+    drawn = 0;
+    const App = () => <KokoTable table={useKokoTable<Row>({ rows, columns, ...options } as Parameters<typeof useKokoTable<Row>>[0])} />;
+    render(<App />);
+    expect(heads()).toBe(count);
+    expect(drawn).toBe(rows.length);
+  });
+
+  it("선택을 나중에 켜고 꺼도 열이 따라오고 칸은 한 번씩만 그린다", () => {
+    let set!: (on: boolean) => void;
+    function App() {
+      const [on, setOn] = useState(false);
+      set = setOn;
+      return <KokoTable table={useKokoTable<Row>({ rows, columns, select: on ? true : undefined })} />;
+    }
+    render(<App />);
+    expect(heads()).toBe(1);
+    drawn = 0;
+    act(() => set(true));
+    expect([heads(), drawn]).toEqual([2, rows.length]);
+    drawn = 0;
+    act(() => set(false));
+    expect([heads(), drawn]).toEqual([1, rows.length]);
+  });
+
+  it("표를 만든 부품이 남아 있고 화면만 다시 달려도 한 번씩만 그린다", () => {
+    let set!: (on: boolean) => void;
+    function App() {
+      const [on, setOn] = useState(true);
+      set = setOn;
+      const table = useKokoTable<Row>({ rows, columns, select: true });
+      return on ? <KokoTable table={table} /> : null;
+    }
+    render(<App />);
+    act(() => set(false));
+    drawn = 0;
+    act(() => set(true));
+    expect([heads(), drawn]).toEqual([2, rows.length]);
+  });
+
+  it("서버가 먼저 그린 화면에도 그 열이 있고 브라우저가 어긋남 없이 이어받는다", async () => {
+    const App = () => <KokoTable table={useKokoTable<Row>({ rows, columns, select: true })} />;
+    const host = document.createElement("div");
+    host.innerHTML = renderToString(<App />);
+    expect(host.querySelectorAll("th").length).toBe(2);
+    const errors: unknown[] = [];
+    const root = await act(async () => hydrateRoot(host, <App />, { onRecoverableError: (error) => errors.push(error) }));
+    expect(host.querySelectorAll("th").length).toBe(2);
+    expect(errors).toEqual([]);
+    act(() => root.unmount());
   });
 });

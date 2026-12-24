@@ -383,9 +383,14 @@ export function useTableScreen<T extends RowData>(options: UseTableScreenOptions
   const applyRef = useRef(applyDisplayColumns);
   applyRef.current = applyDisplayColumns;
   const columnsTransform = useMemo((): TableColumnsTransform<T> => {
+    // 같은 열에는 같은 배열을 돌려준다 — 아래에서 먼저 건넨 열과 등록 뒤의 열이 같아야 칸을 다시 그리지 않는다
+    let last: { base: TableColumnDefs<T>; columns: TableColumnDefs<T> } | undefined;
     return (base) => {
-      const displayOptions = displayColumnOptionsFrom(definitionRef.current.row, () => definitionRef.current.row, editButtons);
-      return applyRef.current(virtualDefs.length ? [...base, ...virtualDefs] : base, displayOptions);
+      if (last?.base !== base) {
+        const displayOptions = displayColumnOptionsFrom(definitionRef.current.row, () => definitionRef.current.row, editButtons);
+        last = { base, columns: applyRef.current(virtualDefs.length ? [...base, ...virtualDefs] : base, displayOptions) };
+      }
+      return last.columns;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [virtualDefs, rKey]);
@@ -401,8 +406,16 @@ export function useTableScreen<T extends RowData>(options: UseTableScreenOptions
   // 오른쪽 클릭 메뉴의 작업은 메뉴를 열 때 만들므로 고정한 함수가 최신 정의를 읽는다
   const getRowActionItems = useCallback(() => resolveRowActions(definitionRef.current.row?.actions)?.items, []);
 
-  const { setTableColumns } = bundle;
+  const { setTableColumns, tableColumns } = bundle;
+  // 등록은 그린 뒤에야 할 수 있다(표는 부모의 것이다). 이번 렌더가 곧 등록할 열로 그리게 먼저 건네지 않으면 모든 칸을 두 번 그린다.
+  // 묶음 선언(`tableOptions.columns`)을 합친 표의 열은 코어만 만들 수 있어 등록을 기다린다
+  const registeredTransform = useRef<TableColumnsTransform<T>>(undefined);
+  if (registeredTransform.current !== columnsTransform && table.options.columns === tableColumns) {
+    const columns = columnsTransform(definition.columns);
+    if (columns !== tableColumns) table.setOptions((prev) => ({ ...prev, columns }));
+  }
   useLayoutEffect(() => {
+    registeredTransform.current = columnsTransform;
     setTableColumns(columnsTransform);
   }, [setTableColumns, columnsTransform]);
 
