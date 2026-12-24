@@ -13,7 +13,8 @@ function toIsoDateTime(value: unknown): unknown {
     return formatDateTime(wall).replace(" ", "T");
   }
   const text = String(value);
-  return /^\d{4}-\d{2}-\d{2} /.test(text) ? text.replace(" ", "T") : text;
+  // SQLAlchemy 가 만든 SQLite 파일은 정각에도 '.000000' 을 붙여 저장한다
+  return /^\d{4}-\d{2}-\d{2} /.test(text) ? text.replace(" ", "T").replace(/\.0+$/, "") : text;
 }
 
 /** DB 가 준 날짜 → 'YYYY-MM-DD'. */

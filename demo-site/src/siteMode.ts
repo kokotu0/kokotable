@@ -20,6 +20,11 @@ export type DemoBatchSize = typeof DEMO_BATCH_SIZES[number] | "page";
 export const GROUPED_MODE_LABEL = { reorder: "앞으로 모으기", remove: "본문에서 빼기" } as const;
 export type DemoGroupedMode = keyof typeof GROUPED_MODE_LABEL;
 
+/** 예제의 '서버 코드' 탭에 보일 코드 — 데모 서버의 답은 바꾸지 않는다 */
+export const CODE_DB_LABEL = { sqlite: "SQLite", postgres: "PostgreSQL" } as const;
+export const CODE_CONNECT_LABEL = { router: "라우터 한 줄", route: "직접 만든 주소" } as const;
+export const CODE_SCOPE_LABEL = { open: "없음", scoped: "있음" } as const;
+
 export interface DemoSettings {
   backend: Backend;
   renderer: Renderer;
@@ -34,6 +39,11 @@ export interface DemoSettings {
   batchSize: DemoBatchSize;
   /** 그룹핑할 때 그룹 열을 어디에 둘지 — 모든 예제에 같이 건다 */
   groupedMode: DemoGroupedMode;
+  /** 공개 사이트에서 서버 코드를 볼 언어 — 백엔드를 고를 수 있는 곳에서는 고른 백엔드가 이것이다 */
+  codeServer: Backend;
+  codeDb: keyof typeof CODE_DB_LABEL;
+  codeConnect: keyof typeof CODE_CONNECT_LABEL;
+  codeScope: keyof typeof CODE_SCOPE_LABEL;
 }
 
 const local = typeof window === "undefined" || ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
@@ -80,7 +90,7 @@ const resolveRenderer = (key: string | null) => installed.find(k => k === key) ?
 const params = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
 // 고른 데모 설정은 이 브라우저에 남는다. 주소에 설정이 하나라도 있으면(공유 링크) 그 주소대로만 연다
 const STORE_KEY = "koko-demo-settings";
-const DEMO_KEYS = ["mode", "backend", "renderer", "demoDensity", "demoSpacing", "demoStriped", "demoLines", "demoTheme", "demoSearch", "demoBatch", "demoGrouped"];
+const DEMO_KEYS = ["mode", "backend", "renderer", "demoDensity", "demoSpacing", "demoStriped", "demoLines", "demoTheme", "demoSearch", "demoBatch", "demoGrouped", "codeServer", "codeDb", "codeConnect", "codeScope"];
 try {
   if (!DEMO_KEYS.some((key) => params.has(key))) {
     for (const [key, value] of new URLSearchParams(localStorage.getItem(STORE_KEY) ?? "")) params.set(key, value);
@@ -106,6 +116,10 @@ let settings: DemoSettings = {
   searchMode: params.get("demoSearch") === "button" ? "button" : "auto",
   batchSize: DEMO_BATCH_SIZES.find((n) => String(n) === params.get("demoBatch")) ?? "page",
   groupedMode: params.get("demoGrouped") === "remove" ? "remove" : "reorder",
+  codeServer: configuredBackends.find((key) => key === params.get("codeServer")) ?? defaultBackend,
+  codeDb: params.get("codeDb") === "postgres" ? "postgres" : "sqlite",
+  codeConnect: params.get("codeConnect") === "route" ? "route" : "router",
+  codeScope: params.get("codeScope") === "scoped" ? "scoped" : "open",
 };
 
 /**
@@ -133,6 +147,10 @@ function demoParams(): Array<[string, string]> {
     ["demoSearch", settings.searchMode === "auto" ? "" : settings.searchMode],
     ["demoBatch", settings.batchSize === "page" ? "" : String(settings.batchSize)],
     ["demoGrouped", settings.groupedMode === "reorder" ? "" : settings.groupedMode],
+    ["codeServer", settings.codeServer === defaultBackend ? "" : settings.codeServer],
+    ["codeDb", settings.codeDb === "sqlite" ? "" : settings.codeDb],
+    ["codeConnect", settings.codeConnect === "router" ? "" : settings.codeConnect],
+    ["codeScope", settings.codeScope === "open" ? "" : settings.codeScope],
   ];
 }
 

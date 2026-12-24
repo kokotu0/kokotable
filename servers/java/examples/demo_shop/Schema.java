@@ -2,7 +2,6 @@ package examples.demo_shop;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -14,13 +13,6 @@ import io.kokotable.server.TableQuery;
 import static examples.Http.JSON;
 
 final class Schema {
-    private static String source(String name) throws IOException {
-        try (var in = Schema.class.getResourceAsStream("/demo_shop/" + name + ".java")) {
-            if (in == null) throw new IOException("예제 소스를 찾을 수 없습니다 " + name);
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
-    }
-
     static Object describe(Connection db) throws IOException, SQLException {
         var counts = new LinkedHashMap<String, JsonNode>();
         var samples = new LinkedHashMap<String, JsonNode>();
@@ -44,7 +36,6 @@ final class Schema {
             entities.add("    }");
         }
         diagram.addAll(entities);
-        return Map.of("modelsSource", source("Models"), "tableQuerySource", source("TableQueryDefinitions"),
-                "counts", counts, "samples", samples, "erDiagram", String.join("\n", diagram));
+        return Map.of("counts", counts, "samples", samples, "erDiagram", String.join("\n", diagram));
     }
 }
