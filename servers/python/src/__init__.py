@@ -35,6 +35,7 @@ from koko_table_server.pivot.types import (
 from koko_table_server.query import QueryBuilder, RequestInterpreter
 from koko_table_server.query.grouping.aggregate import GroupAggregation
 from koko_table_server.query.scope import ALLOW_ALL_PATHS, PathPolicy
+from koko_table_server.records import Records, partial
 from koko_table_server.request import (
     ColumnFilter,
     ColumnFilterFns,
@@ -103,6 +104,7 @@ __all__ = [
     "ColumnTransform",
     "QueryBuilder",
     "QueryResult",
+    "Records",
     "RequestInterpreter",
     "Sorting",
     "SourceRequest",
@@ -119,6 +121,7 @@ __all__ = [
     "export_table_request_schema",
     "export_table_request_schema_json",
     "interpret",
+    "partial",
     "response_to_json",
     "register_sqlite_functions",
 ]
