@@ -34,6 +34,7 @@ from sqlalchemy import cast as sa_cast
 from sqlalchemy.types import Boolean, Date, DateTime, Float, Integer, Numeric, TypeDecorator
 
 from ..expression import translate_computed_field
+from ..scope import reduced
 
 if TYPE_CHECKING:
     from kokotable_server.query.builder import QueryBuilder
@@ -181,7 +182,7 @@ class Once:
 
     def first(self, name: str) -> Any:
         """열 `name` 의 값을 더할 줄의 조건 — 펼친 목록이 없으면 None."""
-        owners = [path for path in self._first if not path or name.startswith(f"{path}.")]
+        owners = [path for path in self._first if not path or (name.startswith(f"{path}.") and not reduced(name))]
         return self._first[max(owners, key=len)] if owners else None
 
     def value(self, name: str) -> Any:

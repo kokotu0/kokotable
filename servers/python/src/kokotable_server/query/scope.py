@@ -133,6 +133,12 @@ def path_depth(path: str) -> int:
     return path.count(".")
 
 
+def reduced(path: str) -> Optional[Tuple[str, str]]:
+    """줄인 열 `lines.qty:sum` → `("lines.qty", "sum")`. 줄인 열의 이름이 아니면 None."""
+    column, _, how = path.rpartition(":")
+    return (column, how) if "." in column and how in ("sum", "max", "min", "count") else None
+
+
 def has_private_segment(path: str) -> bool:
     return any(not part or part.startswith("_") for part in path.split("."))
 
@@ -343,6 +349,7 @@ __all__ = [
     "is_selectable",
     "path_depth",
     "path_kind",
+    "reduced",
     "relationship_property",
     "resolve_relationship_path",
     "response_computed_names",
@@ -442,7 +449,7 @@ class ColumnInspector:
         self._prebuilt_types: Dict[str, ColumnType] = {}  # {field_name: column_type}
 
     def add_sql_columns(self, columns: Mapping[str, ColumnElement]) -> None:
-        """앱이 `select` 에 라벨을 붙여 더한 열 — 표의 열처럼 거르고 정렬하고 묶는다."""
+        """앱이 `select` 에 라벨을 붙여 더한 열과 요청의 줄인 열 — 표의 열처럼 거르고 정렬하고 묶는다."""
         for name, expr in columns.items():
             self._prebuilt_sql[name] = expr
             self._prebuilt_types[name] = self._get_sqlalchemy_column_type(expr)
@@ -524,9 +531,9 @@ class ColumnInspector:
         """경로를 분석하여 PathInfo 반환"""
         path_parts = path.split(".")
 
-        if len(path_parts) == 1:
+        if len(path_parts) == 1 or path in self._prebuilt_sql:
             # 단일 속성
-            return self._analyze_single_attribute(path_parts[0])
+            return self._analyze_single_attribute(path)
         else:
             # 중첩 경로
             return self._analyze_nested_path(path_parts)
@@ -971,7 +978,7 @@ class PathResolver:
         엔티티(루트 또는 앞 hop 의 별칭)에 묶인** 속성이다 — 그래야 `a.b.c` 의 두 번째
         조인이 `alias_0.b` 에서 출발한다.
         """
-        if "." not in path:
+        if "." not in path or (self.column_inspector and path in self.column_inspector._prebuilt_sql):
             # Tier 3: response model computed_field 자동 추출 (prebuilt SQL)
             if self.column_inspector and path in self.column_inspector._prebuilt_sql:
                 return self.column_inspector._prebuilt_sql[path], []
