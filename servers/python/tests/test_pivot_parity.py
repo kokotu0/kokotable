@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from sqlalchemy import event
 from sqlmodel import Session
 
-from koko_table_server import (
+from kokotable_server import (
     AggFunc,
     ColumnSpec,
     GroupPaginationSpec,
@@ -29,7 +29,7 @@ from koko_table_server import (
     TableRequest,
     ValueSpec,
 )
-from koko_table_server.pivot import Fact, PivotBuilder
+from kokotable_server.pivot import Fact, PivotBuilder
 
 from .models import Order, OrderStatus
 

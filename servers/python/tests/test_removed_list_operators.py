@@ -13,9 +13,9 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from koko_table_server import TableRequest
-from koko_table_server.query.filters.list import ListFilter
-from koko_table_server.request import LIST_OPERATORS
+from kokotable_server import TableRequest
+from kokotable_server.query.filters.list import ListFilter
+from kokotable_server.request import LIST_OPERATORS
 
 from .conftest import CONTRACT_SCHEMA
 

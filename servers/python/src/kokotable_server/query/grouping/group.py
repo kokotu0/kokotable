@@ -32,11 +32,11 @@ from sqlmodel import select
 from sqlmodel.sql._expression_select_cls import SelectOfScalar
 
 if TYPE_CHECKING:
-    from koko_table_server.query.builder import QueryBuilder
+    from kokotable_server.query.builder import QueryBuilder
 
-from koko_table_server.errors import HTTPException
-from koko_table_server.request import GroupExpansion, GroupState, Pagination
-from koko_table_server.serialize import GroupNode, GroupsResult
+from kokotable_server.errors import HTTPException
+from kokotable_server.request import GroupExpansion, GroupState, Pagination
+from kokotable_server.serialize import GroupNode, GroupsResult
 
 from ..filters.coerce import UTC_DATETIME, coerce_value, datetime_param, is_number_type, number_param, python_type
 from ..filters.column import _coerce_enum_filter_value
@@ -416,7 +416,7 @@ class GroupMixin(AggMixin):
         if meta is None:
             return None
 
-        from koko_table_server.request import QueryResult
+        from kokotable_server.request import QueryResult
 
         if meta["mode"] == "groups":
             if logger.isEnabledFor(logging.DEBUG):

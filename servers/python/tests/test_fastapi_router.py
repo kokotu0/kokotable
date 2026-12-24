@@ -1,4 +1,4 @@
-"""``koko_table_server.fastapi.table_query_router`` - optional extra smoke test."""
+"""``kokotable_server.fastapi.table_query_router`` - optional extra smoke test."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlmodel import Session  # noqa: E402
 
-from koko_table_server.fastapi import table_query_router  # noqa: E402
+from kokotable_server.fastapi import table_query_router  # noqa: E402
 
 from .models import Order  # noqa: E402
 

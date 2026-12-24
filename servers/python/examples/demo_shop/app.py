@@ -39,9 +39,9 @@ from sqlalchemy import create_engine, func, inspect as sa_inspect, select
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session
 
-from koko_table_server import CONTRACT_VERSION, PivotSpec, TableQuery, response_to_json
-from koko_table_server.fastapi import QueryBody, SourceBody
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server import CONTRACT_VERSION, PivotSpec, TableQuery, response_to_json
+from kokotable_server.fastapi import QueryBody, SourceBody
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 from . import models, real_data, sql_capture, tablequery
 from .models import Customer, CustomerRow, Order, OrderItem, OrderLineRow, OrderRow, Product, ProductRow
@@ -81,7 +81,7 @@ RESOURCES: Dict[str, tuple[TableQuery, Any, Any]] = {
     "order_items": (tablequery.order_items, OrderItem, OrderLineRow),
 }
 
-app = FastAPI(title="koko-table demo shop", version=CONTRACT_VERSION)
+app = FastAPI(title="kokotable demo shop", version=CONTRACT_VERSION)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,

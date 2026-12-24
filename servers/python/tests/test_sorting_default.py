@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from sqlmodel import Session
 
-from koko_table_server import QueryBuilder, TableQuery, TableRequest
+from kokotable_server import QueryBuilder, TableQuery, TableRequest
 
 from .models import Order, Setting
 

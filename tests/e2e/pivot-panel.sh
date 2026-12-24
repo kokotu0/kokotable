@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export DEMO_DATA_DIR="$work"
 [ -d node_modules ] || npm ci --no-audit --no-fund
-if ! servers/python/.venv/bin/python -c "import koko_table_server, fastapi, uvicorn" >/dev/null 2>&1; then
+if ! servers/python/.venv/bin/python -c "import kokotable_server, fastapi, uvicorn" >/dev/null 2>&1; then
   uv venv --python 3.13 servers/python/.venv
   uv pip install -e "./servers/python[fastapi]" uvicorn --python servers/python/.venv/bin/python
 fi

@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlmodel import Session
 
-from koko_table_server import TableQuery, TableRequest, response_to_json
+from kokotable_server import TableQuery, TableRequest, response_to_json
 
 from .models import Order
 
@@ -22,7 +22,7 @@ pytest.importorskip("httpx")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from koko_table_server.fastapi import table_query_router  # noqa: E402
+from kokotable_server.fastapi import table_query_router  # noqa: E402
 
 REQUESTS = [
     # 목록 + 가상 열(응답 모델 extra 로 실리는 값) + 날짜 컬럼

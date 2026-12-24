@@ -1,4 +1,4 @@
-"""GraphQL 로 붙이기 — koko-table 서버 모드를 GraphQL 필드 하나로 낸다 (Strawberry + FastAPI).
+"""GraphQL 로 붙이기 — kokotable 서버 모드를 GraphQL 필드 하나로 낸다 (Strawberry + FastAPI).
 
     pip install "strawberry-graphql[fastapi]"
     .venv/bin/python -m uvicorn examples.graphql_app:app --port 8766     # servers/python/ 에서
@@ -25,7 +25,7 @@ from strawberry.fastapi import GraphQLRouter
 from strawberry.scalars import JSON
 
 from examples.demo_app import engine  # 시드된 SQLite 메모리 DB (주문 300건) — REST 데모와 같은 데이터
-from koko_table_server import HTTPException, TableQuery, TableRequest, response_to_json
+from kokotable_server import HTTPException, TableQuery, TableRequest, response_to_json
 from tests.models import Order
 
 # REST 데모와 같은 선언 — 응답 모델이 없으니 경계는 Order 의 컬럼이고, 관계 열 "품목" 이 쓰는 두 경로만 더 연다
@@ -61,7 +61,7 @@ def run_table(table: TableQuery, info: strawberry.Info, request: Any) -> Any:
 
 @strawberry.type
 class Query:
-    @strawberry.field(description="주문 표 — koko-table TableRequest 를 받아 TableResponse 봉투를 돌려준다")
+    @strawberry.field(description="주문 표 — kokotable TableRequest 를 받아 TableResponse 봉투를 돌려준다")
     def orders_table(self, info: strawberry.Info, request: JSON) -> JSON:  # GraphQL 이름은 ordersTable
         return run_table(orders, info, request)
 
@@ -86,6 +86,6 @@ async def get_context(session: Session = Depends(get_session), where: List[Any] 
 
 schema = strawberry.Schema(query=Query)
 
-app = FastAPI(title="koko-table-server GraphQL demo")
+app = FastAPI(title="kokotable-server GraphQL demo")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(GraphQLRouter(schema, context_getter=get_context), prefix="/graphql")

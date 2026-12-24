@@ -228,7 +228,7 @@ class GlobalFilterMixin:
         joins = {}  # {join_key: join_fn}
         searched = set()
 
-        from koko_table_server.query.scope import PathInfo
+        from kokotable_server.query.scope import PathInfo
         from sqlalchemy.orm import aliased
 
         policy = self._policy()

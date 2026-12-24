@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 실 백엔드에 koko-table 요청을 그대로 쏴 보는 점검 스크립트.
+# 실 백엔드에 kokotable 요청을 그대로 쏴 보는 점검 스크립트.
 #
 #   BASE=http://127.0.0.1:8765 ENDPOINT=/orders/query \
 #     tests/contract/live-check.sh [요청 JSON 디렉터리]

@@ -11,8 +11,8 @@ import logging
 import math
 from typing import TYPE_CHECKING, Any, cast
 
-from koko_table_server.errors import HTTPException
-from koko_table_server.query.scope import PathInfo
+from kokotable_server.errors import HTTPException
+from kokotable_server.query.scope import PathInfo
 from sqlalchemy import not_, or_
 from sqlmodel.sql._expression_select_cls import SelectOfScalar
 
@@ -254,7 +254,7 @@ class ColumnFilterMixin:
         """Filter 인스턴스 lazy 초기화"""
         if hasattr(self, "_filters_ready"):
             return
-        from koko_table_server.query.filters import (
+        from kokotable_server.query.filters import (
             BooleanFilter,
             DateFilter,
             LinearFilter,

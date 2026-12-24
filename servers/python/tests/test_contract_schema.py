@@ -8,8 +8,8 @@ from __future__ import annotations
 import json
 
 
-from koko_table_server import CONTRACT_VERSION, __version__, export_table_request_schema
-from koko_table_server.contract import export_table_request_schema_json
+from kokotable_server import CONTRACT_VERSION, __version__, export_table_request_schema
+from kokotable_server.contract import export_table_request_schema_json
 
 from .conftest import CONTRACT_SCHEMA, FRONTEND_ROOT, require_frontend_fixtures
 

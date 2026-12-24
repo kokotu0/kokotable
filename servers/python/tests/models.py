@@ -1,6 +1,6 @@
 """Small SQLModel schema used by the package tests.
 
-The column names mirror the ones the koko-table contract fixtures use
+The column names mirror the ones the kokotable contract fixtures use
 (``tests/contract/requests/*.json``): idx, name, status, amount, region,
 created_at, items (1:N), planned/actual process/finish dates.
 """

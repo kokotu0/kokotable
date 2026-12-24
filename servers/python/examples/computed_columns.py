@@ -7,7 +7,7 @@ from pydantic import computed_field
 from sqlalchemy import func
 from sqlmodel import SQLModel, select
 
-from koko_table_server import TableQuery
+from kokotable_server import TableQuery
 
 from .demo_shop.models import Customer, Order, OrderItem
 

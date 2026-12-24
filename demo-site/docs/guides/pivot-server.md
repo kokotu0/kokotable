@@ -17,7 +17,6 @@
 <!-- python-route -->
 
 <a id="파이썬-서버에-조회-경로-추가하기"></a>
-<a id="백엔드--koko-table-server"></a>
 
 ### 1. 서버에 주소 추가하기
 
@@ -29,8 +28,8 @@ from typing import Optional
 from fastapi import Depends
 from pydantic import BaseModel
 from sqlmodel import Session
-from koko_table_server import PivotLongResult, PivotSpec, TableQuery
-from koko_table_server.fastapi import SourceBody
+from kokotable_server import PivotLongResult, PivotSpec, TableQuery
+from kokotable_server.fastapi import SourceBody
 
 orders = TableQuery(Order, OrderRow)
 

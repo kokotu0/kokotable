@@ -635,7 +635,7 @@ class ColumnInspector:
             return
 
         # group 패키지가 이 모듈을 거꾸로 import 하므로 여기서 늦게 부른다
-        from koko_table_server.query.expression import translate_computed_field, uses_python_floor_ops
+        from kokotable_server.query.expression import translate_computed_field, uses_python_floor_ops
 
         table_columns = set(self.columns.keys())
         proxy = _SqlProxy(self.model)
