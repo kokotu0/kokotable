@@ -80,11 +80,18 @@ try {
     const found = await page.evaluate(async (url) => (await (await fetch(url)).json()).length, `${origin}${base}demo-data/lookups/categories`);
     assert(found > 0);
   });
-  // 두 모드를 견주던 예제는 표 하나로, 서버가 꼭 필요한 예제는 어디서 볼 수 있는지 알린다
+  // 서버 모드로만 여는 예제도 브라우저가 답해 표가 뜬다
   await open("#/docs/guides/editing", async (page) => {
     await expect(page.locator(".ex").first()).toBeAttached(slow);
     await scrollThrough(page);
     await expect(page.getByRole("button", { name: "서버 모드로 전환" })).toHaveCount(0);
+    await expect(page.locator(".ex").getByRole("link", { name: "켜는 법" })).toHaveCount(0);
+    await expect(page.locator(".ex").getByRole("table").first()).toBeVisible(slow);
+  });
+  // 서버가 꼭 필요한 예제(네 서버의 응답을 견준다)는 어디서 볼 수 있는지 알린다
+  await open("#/docs/guides/backend-node", async (page) => {
+    await expect(page.locator(".ex").first()).toBeAttached(slow);
+    await scrollThrough(page);
     await page.locator(".ex").getByRole("link", { name: "켜는 법" }).first().click();
     await expect(page.getByRole("heading", { name: "서버 모드를 내 컴퓨터에서 켜기" })).toBeInViewport(slow);
     await expect(page.locator("main")).toContainText("npm run demo:server");
