@@ -481,6 +481,12 @@ class ColumnInspector:
         self._prebuilt_sql: Dict[str, ColumnElement] = {}  # {field_name: ColumnElement}
         self._prebuilt_types: Dict[str, ColumnType] = {}  # {field_name: column_type}
 
+    def add_sql_columns(self, columns: Mapping[str, ColumnElement]) -> None:
+        """앱이 `select` 에 라벨을 붙여 더한 열 — 표의 열처럼 거르고 정렬하고 묶는다."""
+        for name, expr in columns.items():
+            self._prebuilt_sql[name] = expr
+            self._prebuilt_types[name] = self._get_sqlalchemy_column_type(expr)
+
     def sql_virtual_columns(self) -> Dict[str, ColumnElement]:
         """SQL 로 내려갈 수 있는 Tier 2 vc 만 {alias: expr}.
 
@@ -502,7 +508,7 @@ class ColumnInspector:
     def fill_virtual_columns(self, rows: Sequence[Any], sql_values: Optional[List[Dict[str, Any]]] = None) -> None:
         """Tier 2 가상 컬럼 값을 응답 객체에 채운다.
 
-        `sql_values` 는 행마다 SQL 로 읽은 값이다(`QueryBuilder.virtual_row_values`) — 번역된 vc 는
+        `sql_values` 는 행마다 SQL 로 읽은 값이다(`QueryResult.values`) — 번역된 vc 는
         거르고 정렬한 그 식의 값을 그대로 쓴다. 번역되지 않은 vc(응답 모델 전용 필드를 쓰는 식)와
         SQL 로 읽은 값이 없는 행만 파이썬으로 계산한다.
         Tier 3 는 쿼리가 이미 값을 실어 왔으므로 건너뛴다 — **어느 티어가 남았는지
@@ -533,7 +539,7 @@ class ColumnInspector:
             declared = getattr(type(row), "model_fields", {})
             for alias, vc_def in pending:
                 try:
-                    # 기본 키 일부가 빈 행은 다시 읽지 못해 값이 없다 — 파이썬으로 계산한다
+                    # SQL 로 읽은 값이 없으면 파이썬으로 계산한다
                     if sql_values is not None and alias in sql_values[index]:
                         val = _plain_sql_value(sql_values[index][alias], vc_def.type)
                     elif vc_def.type == "string":
@@ -1028,6 +1034,16 @@ print(f"사용 가능한 경로들: {available_paths}")
 
 def _name_of(model) -> str:
     return getattr(model, "__name__", None) or getattr(model, "name", None) or "source"
+
+
+@dataclass(frozen=True)
+class Join:
+    """경로가 지나는 관계 하나의 조인 — 문장을 만들 때 건다."""
+
+    alias: Any
+    on: Tuple  # `Select.join` 의 인자
+    isouter: bool
+    to_one: bool = False  # N:1 의 LEFT 조인 — 걸어도 행 수가 그대로라, 건수는 조건이 읽을 때만 건다
 
 
 class PathResolver:

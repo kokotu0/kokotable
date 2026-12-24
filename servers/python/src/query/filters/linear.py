@@ -22,7 +22,6 @@ from koko_table_server.request import (
 from sqlalchemy import ColumnElement, and_, or_
 from sqlalchemy.inspection import inspect
 from sqlmodel import SQLModel
-from sqlmodel.sql._expression_select_cls import SelectOfScalar
 
 from .coerce import _INT64
 
@@ -151,10 +150,9 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         column: Optional[ColumnElement],
         operator: LinearOperator,
         value: Dict,
-        current_query: SelectOfScalar[T],
         live: Optional[LiveCriteria] = None,
-    ) -> SelectOfScalar[T]:
-        """Linear Filter 적용
+    ) -> Optional[ColumnElement]:
+        """선형결합 필터의 조건 — 항이 없으면 None(조건 없음)
 
         `live` 가 오면 지나가는 1:N 관계마다 soft delete 된 행을 세지 않는다.
         """
@@ -165,9 +163,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         filter_value = self._normalize_value(value)
 
         if not filter_value.terms:
-            # 빈 필터는 조건 없이 반환
-            logger.debug("  빈 필터 - 조건 없음")
-            return current_query
+            return None
 
         # 관계 속성 해석 — 점 표기 중첩 경로("composition.items") 지원.
         # 마지막 관계를 기준으로 조건을 만들고, 바깥 관계들은 아래에서 has()/any() 로 역순 래핑.
@@ -217,7 +213,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         for outer_attr, uselist, hop_live in reversed(outer_relations):
             condition = _any(outer_attr, condition, hop_live) if uselist else outer_attr.has(condition)
 
-        return current_query.where(condition)
+        return condition
 
     def _get_related_model_from_relationship(self, model: type[T], relationship_attr_name: str) -> Type[T]:
         """관계 속성에서 연결된 모델 클래스를 추출"""

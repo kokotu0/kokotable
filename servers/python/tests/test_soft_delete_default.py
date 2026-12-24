@@ -171,14 +171,14 @@ class TestAutoDetect:
 
 
 class TestLateServerFilter:
-    """서버 조건은 거는 순서와 상관없이 주 쿼리와 server_query 양쪽에 남는다."""
+    """서버 조건은 거는 순서와 상관없이 행과 건수 양쪽에 남는다."""
 
     @staticmethod
     def _wheres(qb: QueryBuilder) -> tuple:
         def where(query) -> str:
             return str(query.compile(compile_kwargs={"literal_binds": True})).partition("WHERE ")[2].lower()
 
-        return where(qb.build()), where(qb.server_query)
+        return where(qb.build()), where(qb.get_row_count_query())
 
     def test_add_after_global_filter(self):
         qb = QueryBuilder(Order)

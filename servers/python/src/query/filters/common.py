@@ -2,7 +2,6 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 from sqlalchemy import ColumnElement
-from sqlmodel.sql._expression_select_cls import SelectOfScalar
 
 if TYPE_CHECKING:
     from koko_table_server.request import RelationOperator
@@ -15,7 +14,7 @@ class BaseFilter(ABC, Generic[OperatorType]):
     """필터의 기본 인터페이스"""
 
     @abstractmethod
-    def apply(self, column: ColumnElement, operator: OperatorType, value: Any) -> ColumnElement | SelectOfScalar:
+    def apply(self, column: ColumnElement, operator: OperatorType, value: Any) -> ColumnElement:
         """일반 컬럼 필터를 적용하고 SQLAlchemy 조건을 반환"""
 
     def apply_relation(

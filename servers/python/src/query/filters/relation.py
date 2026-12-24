@@ -13,7 +13,6 @@ from .linear import LiveCriteria
 from sqlalchemy import ColumnElement, String, and_, case, cast, false, func, or_, true
 from sqlalchemy.orm import aliased
 from sqlmodel import SQLModel
-from sqlmodel.sql._expression_select_cls import SelectOfScalar
 
 logger = logging.getLogger(__name__)
 
@@ -138,11 +137,10 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         column: ColumnElement,
         operator: RelationOperator,
         value: Dict,
-        current_query: SelectOfScalar[T],
         live: Optional[ColumnElement] = None,
         nested_live: Optional[LiveCriteria] = None,
-    ) -> SelectOfScalar[T]:
-        """관계 필터 적용 - 기존 쿼리에 조건 추가
+    ) -> ColumnElement:
+        """관계 필터의 조건
 
         `live` 는 자식의 "살아있는 행만" 조건이다 — 모든 EXISTS 에 함께 걸린다.
         hasChild 가 삭제된 자식만 가진 부모를 "자식 있음" 으로 세지 않게.
@@ -153,25 +151,15 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         # 이름이 아니라 해석된 관계에서 읽는다 — `entry.lines` 의 `lines` 는 루트 모델에 없다
         related_model = column.property.mapper.class_
 
-        # 관계 필터 적용
         if operator == "hasAny":
-            logger.debug("hasAny 연산자 적용")
-            condition = self._apply_has_any(related_model, column, value, live, nested_live)
-            return current_query.where(condition)
-        elif operator == "hasAll":
-            logger.debug("hasAll 연산자 적용")
-            condition = self._apply_has_all(related_model, column, value, live, nested_live)
-            return current_query.where(condition)
-        elif operator == "hasChild":
-            logger.debug("hasChild 연산자 적용")
-            condition = self._apply_has_child(column, live)
-            return current_query.where(condition)
-        elif operator == "hasNotChild":
-            logger.debug("hasNotChild 연산자 적용")
-            condition = self._apply_has_not_child(column, live)
-            return current_query.where(condition)
-        else:
-            raise ValueError(f"지원하지 않는 연산자: {operator}")
+            return self._apply_has_any(related_model, column, value, live, nested_live)
+        if operator == "hasAll":
+            return self._apply_has_all(related_model, column, value, live, nested_live)
+        if operator == "hasChild":
+            return self._apply_has_child(column, live)
+        if operator == "hasNotChild":
+            return self._apply_has_not_child(column, live)
+        raise ValueError(f"지원하지 않는 연산자: {operator}")
 
     def _build_group_condition(
         self,

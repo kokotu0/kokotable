@@ -151,15 +151,10 @@ class AggMixin:
         # 그 단계에서 묶은 열은 그룹 행에서 그룹 값을 보인다 — 집계하지 않는다(윗 단계 그룹 열은 집계).
         # 클라이언트 `groupRows`(packages/core/src/grouping/groupRows.ts)도 같은 열을 뺀다.
         skip_columns = group_column_labels | AGGREGATION_SKIPPED_KEYS
-        # apply_table_request 를 거치지 않고 apply_grouping 을 직접 부른 경우에도 집계 키는
-        # 클라이언트 경로다 — 서브쿼리에는 응답에 없는 물리 컬럼까지 실려 있다.
-        checked = getattr(self, "_aggregation_keys_checked", set())
 
         for col_name, agg_fns in aggregation.items():
             if col_name in skip_columns:
                 continue
-            if col_name not in checked:
-                self._authorize(col_name, "aggregation")
             if col_name not in subquery.c:
                 logger.warning(f"집계 대상 컬럼 '{col_name}'이 서브쿼리에 없음. 건너뜀.")
                 continue

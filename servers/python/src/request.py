@@ -489,15 +489,18 @@ class TextLogicValue:
 
 @dataclass
 class GroupState:
-    """GroupMixin이 설정 -> SortingMixin/PaginationMixin이 참조하는 그룹 상태"""
+    """GroupMixin이 설정 -> 정렬 · 쪽 · 그룹 문장이 참조하는 그룹 상태"""
 
-    mode: str  # "normal" | "headers" | "expansion"
-    labels: List[str] = None  # type: ignore  # 그룹 컬럼 레이블
-    original_name_map: dict = None  # type: ignore  # {label -> 원본명}
-    column_elements: dict = None  # type: ignore  # {label -> SQLAlchemy column}
-    sort_desc: dict = None  # type: ignore  # {label -> bool} 그룹 컬럼 정렬 방향
-    filtered_subquery: Any = None  # 필터링된 서브쿼리
-    extra_columns: list = None  # type: ignore  # 서브쿼리 추가 컬럼
+    expansion: GroupExpansion  # 펼친 경로와 이 단계의 쪽
+    labels: List[str]  # 그룹 컬럼 레이블
+    original_name_map: dict  # {label -> 원본명}
+    sort_desc: dict  # {label -> bool} 그룹 컬럼 정렬 방향
+    extra_columns: list  # 서브쿼리 추가 컬럼
+
+    @property
+    def mode(self) -> str:
+        """`groups` 는 다음 단계의 그룹 노드, `rows` 는 끝까지 펼친 그룹 안의 행."""
+        return "groups" if len(self.expansion.path) < len(self.labels) else "rows"
 
 
 @dataclass
@@ -517,6 +520,7 @@ class QueryResult:
     total_count: int = 0
     rows: Optional[List] = None  # 말단/일반: DTO 변환 전 raw 행
     groups: Optional[Any] = None  # GroupsResult (그룹 헤더 모드에서만)
+    values: Optional[List[Dict[str, Any]]] = None  # 행 문장이 함께 읽은 식 열의 값 — rows 와 같은 차례
 
 
 logger = logging.getLogger(__name__)

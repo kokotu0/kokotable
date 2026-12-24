@@ -254,10 +254,7 @@ class TableQuery(Generic[M, R]):
         # 스펙도 클라이언트가 보낼 수 있다 — 축·값·HAVING·정렬 기준은 표와 같은 경로 정책을 지난다
         for path in _spec_client_paths(spec):
             builder.authorize_path(path, "pivot")
-        builder.project(paths)
-        builder.invalid_paths.clear()  # 해석 못 한 축 · 값은 아래 missing 이 이름을 모아 알린다
-        builder.query = builder.query.order_by(None)  # 쪽을 자르지 않는 집계의 원본이라 차례가 답에 쓰이지 않는다
-        source = builder.subquery()
+        source = builder.source(paths)
 
         # 스펙이 없는 컬럼을 가리키면 여기서 끊는다. 안 그러면 PivotBuilder 깊은 곳에서
         # `AttributeError: product_idx` 만 올라와 어느 요청의 무엇이 틀렸는지 안 보인다.
@@ -369,9 +366,8 @@ class TableQuery(Generic[M, R]):
             builder.response_relations = response_relations(self.model, self.response_model)
         result = builder.execute(session)
         rows = result.rows or []
-        sql_values = builder.virtual_row_values(session, rows)
         data: List[R] = [transform(row) for row in rows]
         # 가상 컬럼은 응답 객체 위에서 채운다 — SQL 로 내린 것은 그 식의 값을, 못 내린 것은 파이썬으로.
         # 어느 티어가 남았는지는 빌더(column_inspector)가 안다. 여기서 되물어 조율하지 않는다.
-        builder.fill_virtual_columns(data, sql_values)
+        builder.fill_virtual_columns(data, result.values)
         return data, result

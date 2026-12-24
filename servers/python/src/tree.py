@@ -7,9 +7,10 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any, Callable, List, Optional
 
-from sqlalchemy import Boolean, Column, inspect
+from sqlalchemy import Boolean, Column, Join, inspect
 from sqlalchemy.orm import ONETOMANY, RelationshipProperty, selectinload
-from sqlalchemy.sql import ClauseElement
+from sqlalchemy.sql import ClauseElement, visitors
+from sqlalchemy.sql.selectable import AliasedReturnsRows
 
 from koko_table_server.marks import Deleted, marked
 
@@ -114,3 +115,51 @@ def loads(node: Node, shown: Callable[[type], bool] = lambda model: False) -> li
         for name, child in node.children.items()
         if child.many
     ]
+
+
+@lru_cache(maxsize=None)
+def listed(node: Node, depth: int = 3) -> list[Node]:
+    """목록으로만 닿는 모델의 마디. 하나만 연결된 모델(주문의 거래처)은 지워졌어도 보여야 하므로 뺀다."""
+    lists: dict[type, Node] = {}
+    single = {node.model}
+
+    def walk(here: Node, left: int) -> None:
+        for child in here.children.values():
+            if child.many:
+                lists.setdefault(child.model, child)
+            else:
+                single.add(child.model)
+            if left > 1:
+                walk(child, left - 1)
+
+    walk(node, depth)
+    return [child for model, child in lists.items() if model not in single]
+
+
+def hide_deleted(clause: Any, node: Node, shown: Callable[[type], bool] = lambda model: False) -> Any:
+    """앱이 직접 쓴 `Order.details.any(...)` 같은 안쪽 select 도 지우지 않은 줄만 보게 고친 사본.
+
+    `with_loader_criteria` 는 맨 바깥 문장에만 듣는다. 행 · 건수 · 그룹 · 피벗이 같은 조건을 쓰도록 조건 자체를 고친다.
+    """
+    marks = {
+        inspect(child.model).local_table: child.columns[child.deleted]
+        for child in listed(node)
+        if child.deleted and not shown(child.model)
+    }
+
+    def tables(source: Any) -> list:
+        if isinstance(source, Join):  # LEFT 조인의 오른쪽은 그대로 둔다. WHERE 로 거르면 왼쪽 행까지 사라진다
+            return tables(source.left) + ([] if source.isouter else tables(source.right))
+        return [source]
+
+    def visit(inner: Any) -> None:
+        for source in [table for start in inner.get_final_froms() for table in tables(start)]:
+            table = source
+            while isinstance(table, AliasedReturnsRows):
+                table = table.element
+            if table in marks:
+                inner._where_criteria += (source.corresponding_column(marks[table]) == False,)
+
+    # 별칭 · FROM 의 서브쿼리는 그대로 둔다. 사본을 만들면 앱의 다른 조건 · 정렬이 가리키는 것과 달라진다
+    kept = [element for element in visitors.iterate(clause) if isinstance(element, AliasedReturnsRows)]
+    return visitors.cloned_traverse(clause, {"stop_on": kept}, {"select": visit})
