@@ -45,6 +45,11 @@ def as_conditions(where: Any) -> List[Any]:
     return conditions
 
 
+def is_live(column: Any, nullable: bool) -> Any:
+    """지우지 않은 행의 조건. 비울 수 있는 열은 빈 값도 지우지 않은 것이고, 비울 수 없는 열은 인덱스를 타는 비교로 둔다."""
+    return column.is_not(True) if nullable else column == False
+
+
 @dataclass(frozen=True)
 class Node:
     model: type
@@ -80,16 +85,18 @@ class Node:
         names = marked(self.model, Deleted)
         if len(names) > 1:
             raise ValueError(f"{self.model.__name__}: Deleted 표시가 둘 이상입니다 — {', '.join(names)}")
-        if not names:
-            if "deleted" in self.columns:
-                raise ValueError(
-                    f"{self.model.__name__}.deleted: Deleted 표시가 없습니다. Field(default=False, deleted=True) 로 답니다"
-                )
+        name = names[0] if names else "deleted"
+        column = self.columns.get(name)
+        if column is None and not names:
             return None
-        column = self.columns.get(names[0])
-        if column is None or not isinstance(column.type, Boolean) or column.nullable:
-            raise ValueError(f"{self.model.__name__}.{names[0]}: Deleted 는 비울 수 없는 참거짓 열에만 답니다")
-        return names[0]
+        if column is None or not isinstance(column.type, Boolean):
+            raise ValueError(
+                f"{self.model.__name__}.{name}: 삭제 표시는 참거짓 열에만 답니다. "
+                f"지금은 {'테이블에 없는 열' if column is None else column.type} 이므로 먼저 참거짓 열로 바꿉니다"
+            )
+        if not names:
+            raise ValueError(f"{self.model.__name__}.deleted: Deleted 표시가 없습니다. Field(default=False, deleted=True) 로 답니다")
+        return name
 
     @cached_property
     def children(self) -> dict[str, "Node"]:
@@ -120,7 +127,7 @@ class Node:
 
     def live(self, entity: Any) -> list:
         """지우지 않은 행만 남기는 조건. `entity` 는 모델이나 그 별칭이다."""
-        return [getattr(entity, self.deleted) == False] if self.deleted else []
+        return [is_live(getattr(entity, self.deleted), self.columns[self.deleted].nullable)] if self.deleted else []
 
 
 @lru_cache(maxsize=None)
@@ -211,7 +218,7 @@ def hide_deleted(clause: Any, node: Node, shown: Callable[[type], bool] = lambda
             while isinstance(table, AliasedReturnsRows):
                 table = table.element
             if table in marks:
-                inner._where_criteria += (source.corresponding_column(marks[table]) == False,)
+                inner._where_criteria += (is_live(source.corresponding_column(marks[table]), marks[table].nullable),)
 
     # 별칭 · FROM 의 서브쿼리는 그대로 둔다. 사본을 만들면 앱의 다른 조건 · 정렬이 가리키는 것과 달라진다
     kept = [element for element in visitors.iterate(clause) if isinstance(element, AliasedReturnsRows)]

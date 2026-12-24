@@ -158,3 +158,50 @@ class TestMark:
         for statement in (select(Unmarked), select(Unmarked.idx), select(Owner)):
             with pytest.raises(ValueError, match="Unmarked.deleted: Deleted 표시가 없습니다"):
                 TableQuery(statement)
+
+
+def test_an_empty_mark_is_not_deleted() -> None:
+    """비울 수 있는 참거짓 열에도 표시를 단다. 옛 표의 빈 값은 지우지 않은 행이고, 되살리면 거짓을 적는다."""
+
+    class Old(SQLModel, registry=registry()):
+        pass
+
+    class OldLine(Old, table=True):
+        idx: Optional[int] = Field(default=None, primary_key=True)
+        doc_idx: Optional[int] = Field(default=None, foreign_key="olddoc.idx")
+        name: str
+        deleted: Optional[bool] = Field(default=None, deleted=True)
+
+    class OldDoc(Old, table=True):
+        idx: Optional[int] = Field(default=None, primary_key=True)
+        deleted: Optional[bool] = Field(default=None, deleted=True)
+        lines: List[OldLine] = Relationship()
+
+    class LineOut(LeafOut):
+        name: str
+
+    class DocOut(LeafOut):
+        lines: List[LineOut]
+
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    Old.metadata.create_all(engine)
+    docs, records = TableQuery(select(OldDoc), response=DocOut), Records(OldDoc)
+    with Session(engine) as session:
+        session.add_all([OldDoc(idx=1), OldDoc(idx=2, deleted=False), OldDoc(idx=3, deleted=True)])
+        session.add_all([OldLine(idx=1, doc_idx=1, name="a"), OldLine(idx=2, doc_idx=2, name="a", deleted=True)])
+        session.commit()
+        session.expunge_all()
+
+        shown = {row["idx"]: [line["idx"] for line in row["lines"]] for row in rows(docs, session)}
+        assert shown == {1: [1], 2: []}
+        named = TableRequest(columnFilters=[{"id": "lines.name", "value": "a"}], columnFilterFns={"lines.name": "equals"})
+        assert [row["idx"] for row in rows(docs, session, request=named)] == [1]
+        assert [row["idx"] for row in rows(docs, session, where=OldDoc.lines.any(OldLine.name == "a"))] == [1]
+        groups = docs.run(session, TableRequest(grouping=["lines.name"])).groups.nodes
+        assert [(node.group_value, node.count) for node in groups] == [("a", 1)]
+
+        records.delete(session, 1)
+        with pytest.raises(HTTPException):
+            records.get(session, 1)
+        records.restore(session, 1)
+        assert records.get(session, 1).deleted is False

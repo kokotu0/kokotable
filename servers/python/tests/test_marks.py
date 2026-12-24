@@ -1,5 +1,6 @@
 """모델의 열 표시(Deleted · Search · Secret)와, 그 표시를 읽는 관계 나무."""
 
+from datetime import datetime
 from typing import Annotated, Iterator, List, Optional
 
 import pytest
@@ -118,9 +119,9 @@ class Twice(Named, table=True):
     gone: bool = Field(default=False, deleted=True)
 
 
-class Nullable(Marked, table=True):
+class UnmarkedStamp(Marked, table=True):
     idx: Optional[int] = Field(default=None, primary_key=True)
-    gone: Optional[bool] = Field(default=None, deleted=True)
+    deleted: Optional[datetime] = None
 
 
 class Stamp(Marked, table=True):
@@ -133,8 +134,8 @@ class Stamp(Marked, table=True):
     [
         (Unmarked, "Unmarked.deleted: Deleted 표시가 없습니다"),
         (Twice, "둘 이상입니다 — deleted, gone"),
-        (Nullable, "Nullable.gone: Deleted 는 비울 수 없는"),
-        (Stamp, "Stamp.gone: Deleted 는 비울 수 없는"),
+        (Stamp, "Stamp.gone: 삭제 표시는 참거짓 열에만 답니다. 지금은 INTEGER"),
+        (UnmarkedStamp, "UnmarkedStamp.deleted: 삭제 표시는 참거짓 열에만 답니다. 지금은 DATETIME"),
     ],
 )
 def test_a_wrong_deleted_mark_is_an_error(model, says) -> None:

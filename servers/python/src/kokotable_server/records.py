@@ -119,7 +119,7 @@ class Records(Generic[M]):
         gone: bool = False,
     ) -> M:
         """고칠 행을 잠그고 읽는다. 판을 견주고 올린다."""
-        state = [getattr(self.model, self.root.deleted) == gone] if self.root.deleted else []
+        state = [getattr(self.model, self.root.deleted) == True] if gone else self.root.live(self.model)
         row = self._one(session, key, [*state, *as_conditions(where)], options, lock=True)
         if self.version:
             now = getattr(row, self.version)

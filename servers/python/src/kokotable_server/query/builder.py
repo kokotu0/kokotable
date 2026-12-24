@@ -339,10 +339,7 @@ class QueryBuilder(
         """
         if prop is None or not getattr(prop, "uselist", False) or self._shows_deleted(prop.mapper.class_):
             return None
-        column_name = tree(prop.mapper.class_).deleted
-        if not column_name:
-            return None
-        return getattr(target_entity, column_name) == False  # noqa: E712  SQL 표현식
+        return next(iter(tree(prop.mapper.class_).live(target_entity)), None)
 
     def _column(self, path: str, *, isouter: bool = False):
         """경로 -> 컬럼. 지나는 관계의 조인을 적어 둔다 — **모든 경로 조인의 유일한 입구.** 못 풀면 ValueError 다.
