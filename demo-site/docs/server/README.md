@@ -1,6 +1,6 @@
 # Python 백엔드
 
-`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQLAlchemy 쿼리로 바꾸는 Python 패키지입니다. SQLModel이나 SQLAlchemy 모델이 있는 서버에 붙여 씁니다. 필터, 정렬, 페이지, 그룹, 집계, 피벗을 데이터베이스에서 처리합니다.
+`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQLAlchemy 쿼리로 바꾸는 Python 패키지입니다. SQLModel이나 SQLAlchemy 모델이 있는 서버에 붙여 씁니다. 필터, 정렬, 페이지, 그룹, 집계, 피벗을 데이터베이스에서 처리합니다. 한 건을 읽고 저장하는 일은 [`Records`](../guides/backend-python-api.md#한-건-읽기와-저장)가 합니다.
 
 먼저 동작하는 서버를 보고 싶다면 [가장 작은 백엔드](examples/minimal/README.md)를 실행하세요. React 표와 연결하는 과정은 [서버에 연결하기](../guides/server-quickstart.md)에 있습니다.
 
@@ -36,69 +36,150 @@ dependencies = ["kokotable-server[fastapi]"]
 kokotable-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "server-v0.103.0", subdirectory = "servers/python" }
 ```
 
-`[fastapi]`는 아래에서 쓰는 FastAPI 라우터를 함께 설치합니다. 다른 프레임워크를 쓰면 빼도 됩니다. Pydantic 2.10, SQLModel 0.0.22, SQLAlchemy 2.0.36 이상을 사용합니다.
+`[fastapi]`는 아래에서 쓰는 FastAPI 라우터를 함께 설치합니다. 다른 프레임워크를 쓰면 빼도 됩니다. Pydantic 2.10.1, SQLModel 0.0.22, SQLAlchemy 2.0.36, FastAPI 0.115 이상을 사용합니다. 저장소의 예제 앱은 SQLModel 0.0.45 이상이 필요합니다([이유](#databases)).
 
 ## 2. 표 선언
 
-데이터베이스 모델과 응답 모델을 `TableQuery`에 넘깁니다. 아래 `Order`는 테이블이고, `OrderRow`는 화면에 보낼 필드를 적은 모델입니다. 두 모델은 저장소의 [예제 앱](../../../servers/python/examples/app.py)에 있어 저장소의 `servers/python` 폴더에서 실행하면 그대로 동작합니다. 내 앱에서는 첫 줄 대신 내 모델과 세션 함수를 import하세요.
+`TableQuery`에 세 가지를 적습니다. 무엇을 읽을지(`select`), 어느 열로 거르고 정렬해도 되는지(`request`), 무엇을 내보낼지(`response`)입니다.
 
 ```python
 from examples.app import Order, OrderRow, engine, get_session
 from kokotable_server import TableQuery, TableRequest
+from sqlmodel import select
 
-orders = TableQuery(Order, OrderRow)
+orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
 ```
 
-**응답 모델에 있는 필드만 조회할 수 있습니다.** `OrderRow`에 고객 정보가 들어 있으므로 `customer.grade`로 필터를 적용할 수 있습니다. 응답에 없는 `customer_idx`로 정렬하면 400을 돌려줍니다. `Field(exclude=True)`로 응답에서 뺀 필드도 마찬가지입니다.
+`Order`는 데이터베이스 테이블이고, `OrderRow`는 화면에 보낼 필드를 적은 모델입니다. 두 모델은 저장소의 [예제 앱](../../../servers/python/examples/app.py)에 있어 저장소의 `servers/python` 폴더에서 실행하면 그대로 동작합니다. 내 앱에서는 첫 줄 대신 내 모델과 세션 함수를 import하세요.
 
-자주 쓰는 선언 옵션은 다음과 같습니다.
+`request`와 `response`에 같은 모델을 적으면 **화면에 보이는 열로만** 거르고 정렬할 수 있습니다. `OrderRow`에 고객 정보가 들어 있으므로 `customer.grade`로 필터를 적용할 수 있고, 없는 `customer_idx`로 정렬하면 400을 돌려줍니다. 둘을 다르게 하려면 모델을 따로 적습니다.
 
-| 옵션 | 뜻 | 기본값 |
+> **`request`와 `response`는 생략할 수 있지만, 그러면 열리는 범위가 넓어집니다.**
+>
+> - **`response`가 없으면 테이블의 열이 모두 나갑니다.** 원가나 내부 메모처럼 보이면 안 되는 열도 나갑니다.
+> - **`request`가 없으면 응답에서 뺀 열로도 거르고 정렬할 수 있습니다.** 원가를 응답에서 빼도 “원가가 5,000원보다 큰 주문”을 되풀이해 물으면 값을 알아낼 수 있습니다.
+>
+> 외부에 여는 표에는 둘 다 적으세요. 어떤 요청도 이름을 대면 안 되는 열에는 모델에 [`Secret` 표시](#모델에-표시하기)를 답니다.
+
+| 옵션 | 뜻 | 생략하면 |
 |---|---|---|
-| `extra_paths` | 응답에 없지만 조회를 허용할 열 | 없음 |
-| `allowed_paths` | 허용할 열 전체를 직접 지정 | 응답 모델의 필드 |
-| `global_filter_columns` | 전역 검색에서 찾을 열 | 허용한 텍스트 열 |
-| `deleted_column` | 삭제 표시 열. `None`이면 삭제된 행도 조회 | `deleted` 열이 있으면 자동 |
+| `request` | 거르고, 정렬하고, 묶어도 되는 열 | [조회할 수 있는 열](#조회할-수-있는-열) |
+| `response` | 한 행의 모양 | 고른 열이 모두 나감 |
+| `search` | 전역 검색에서 찾을 열의 목록 | 모델의 `Search` 표시. 표시도 없으면 조회할 수 있는 텍스트 열 |
+| `without` | 미리 읽지 않을 큰 목록. 예: `[Order.logs]` | 모두 읽음 |
 | `limits` | [요청 상한](#limits) | `TableLimits()` |
 | `aggregations` | [직접 만든 집계](#직접-만든-집계) | 없음 |
-| `row_transform` | 행을 응답 객체로 바꾸는 함수 | 응답 모델로 변환 |
 
-집계한 결과를 표로 보여 주려면 `TableQuery.from_selectable(subquery)`에 서브쿼리나 CTE를 넘깁니다.
+없는 열을 적는 것 같은 실수는 첫 요청이 아니라 서버를 시작할 때 `ValueError`로 알려 줍니다.
+
+### `select`에 적을 수 있는 것
+
+`select`에 적은 조건과 순서는 모든 요청에 적용됩니다. 화면이 보낸 필터와 정렬은 그 위에 더해집니다.
+
+```python
+paid_orders = TableQuery(
+    select(Order).where(Order.status != "취소").order_by(Order.ordered_at.desc()),
+    request=OrderRow, response=OrderRow,
+)
+```
+
+- 모델 하나를 통째로 고르면 다른 테이블의 열은 `label`을 붙여 하나씩 더합니다. 예: `select(Order, Customer.name.label("buyer")).join(Customer)`
+- **품목처럼 여러 개 연결된 테이블을 `join`하면 주문이 품목 수만큼 되풀이됩니다.** 품목으로 주문을 고르려면 `.where(Order.items.any(OrderItem.sku == "A-100"))`처럼 적으세요.
+- 열만 골라 합계를 내면 그 결과가 곧 표가 됩니다([집계한 결과를 표로 보여 주기](../guides/backend-python-api.md#집계한-결과를-표로-보여-주기)).
+
+<a id="soft-delete-on-traversed-relations"></a>
+
+### 모델에 표시하기
+
+삭제 표시, 검색할 열, 감출 열은 모델에 적습니다. `sqlmodel`의 `Field` 대신 `kokotable_server`의 `Field`를 쓰면 됩니다. 나머지 인자는 같습니다.
+
+```python
+from kokotable_server import Field
+from sqlmodel import SQLModel
+
+class Product(SQLModel, table=True):
+    idx: int | None = Field(default=None, primary_key=True)
+    name: str = Field(search=True)                    # 전역 검색에서 찾습니다
+    cost: int = Field(default=0, secret=True)         # 요청에 쓰면 400입니다
+    deleted: bool = Field(default=False, deleted=True)   # 참이면 없는 행으로 봅니다
+```
+
+| 표시 | 뜻 |
+|---|---|
+| `deleted=True` | 참인 행은 목록, 건수, 그룹, 집계, 피벗에서 빠집니다. 비울 수 없는 참거짓 열에, 모델마다 하나만 답니다. |
+| `search=True` | 전역 검색에서 찾습니다. 연결된 테이블의 표시는 응답에 있는 관계만 봅니다. |
+| `secret=True` | 필터, 정렬, 검색, 식, 그룹, 집계, 피벗 어디에도 쓸 수 없습니다. `request`에 적어도 닫혀 있습니다. |
+
+`secret`은 **요청**을 막습니다. `response`에 그 열을 적으면 값은 나갑니다. `response`가 없으면 빠집니다.
+
+같은 표시를 타입에 달 수도 있습니다.
+
+```python
+from typing import Annotated
+from kokotable_server import Deleted, Search
+
+class Brand(SQLModel, table=True):
+    idx: int | None = Field(default=None, primary_key=True)
+    name: Annotated[str, Search]
+    deleted: Annotated[bool, Deleted] = False
+```
+
+`Field`로 적으면 `Product(cost=100)`처럼 꼭 필요한 `name`을 빠뜨려도 편집기가 알려 주지 않습니다. 편집기의 확인이 필요한 모델에는 `Annotated`를 쓰세요.
 
 <a id="fastapi-in-ten-lines"></a>
 
 ## 3. HTTP 연결
 
-FastAPI에서는 `table_query_router`가 조회 주소를 만듭니다. 표와 데이터베이스 세션을 제공하는 함수를 넘기세요.
+FastAPI에서는 `table_query_router`가 조회 주소를 만듭니다. 표, 데이터베이스 세션을 제공하는 함수, 볼 수 있는 행의 범위(`scope`)를 넘기세요.
 
 ```python
 from fastapi import FastAPI
+from kokotable_server import ALL_ROWS
 from kokotable_server.fastapi import table_query_router
 
 app = FastAPI()
-app.include_router(table_query_router(Order, get_session, table=orders, prefix="/api/orders"))
+app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefix="/api/orders"))
 ```
 
 이제 `POST /api/orders/query`가 열립니다. 같은 주소에서 GET 요청의 `filter_json` 값으로도 조회할 수 있습니다. POST만 열려면 `allow_get=False`를 지정하세요.
+
+**`scope`는 꼭 적어야 합니다.** 빠뜨리면 서버가 시작할 때 오류가 납니다. `ALL_ROWS`는 누구에게나 모든 행을 보여 준다는 뜻입니다. 사용자마다 볼 수 있는 행이 다르면 [조건을 만드는 함수](#사용자별-행-범위)를 넘깁니다.
 
 라우터는 목록과 그룹만 처리합니다. 피벗 주소는 직접 추가합니다([서버 피벗](../guides/pivot-server.md)).
 
 ### 직접 만든 주소에 연결하기
 
-기존 라우터를 쓰려면 함수 안에서 `orders.run`을 호출합니다. `response_to_json`은 식 열과 날짜까지 JSON으로 바꿉니다. 위 라우터와 주소가 같으므로 둘 중 하나만 등록하세요.
-
-> **사용자마다 볼 수 있는 행이 다르면 `run`에 [`where=`](#사용자별-행-범위)를 꼭 넘기세요.** 빠뜨리면 모든 사용자의 행이 조회됩니다. 아래 코드는 모두에게 같은 행을 보여 주는 예입니다.
+기존 라우터를 쓰려면 함수 안에서 `orders.run`을 호출합니다. 요청은 `orders.request`로 받고, 돌려줄 모양은 `TableResponse[OrderRow]`로 적습니다. 위 라우터와 주소가 같으므로 둘 중 하나만 등록하세요.
 
 ```python
 from fastapi import Depends
-from kokotable_server import response_to_json
-from kokotable_server.fastapi import QueryBody
+from kokotable_server import TableResponse
 from sqlmodel import Session
 
 @app.post("/api/orders/query")
-def query_orders(request: QueryBody, session: Session = Depends(get_session)):
-    return response_to_json(orders.run(session, request))
+def query_orders(request: orders.request, session: Session = Depends(get_session)) -> TableResponse[OrderRow]:
+    return orders.run(session, request)
 ```
+
+> **사용자마다 볼 수 있는 행이 다르면 `run`에 [`where=`](#사용자별-행-범위)를 꼭 넘기세요.** 라우터와 달리 `run`은 빠뜨린 것을 알려 주지 못합니다. 빠뜨리면 모든 사용자의 행이 조회됩니다.
+
+### 한 주소에서만 다르게 하기
+
+표는 하나로 두고, 어떤 주소에서만 조회할 열과 내보낼 필드를 바꿀 수 있습니다. `narrow`에는 조회할 열을, `TableResponse`에는 내보낼 모양을 적습니다.
+
+```python
+from kokotable_server import narrow
+
+class ShortRow(SQLModel):
+    idx: int
+    order_no: str
+
+@app.post("/api/orders/short")
+def short_orders(request: narrow(ShortRow), session: Session = Depends(get_session)) -> TableResponse[ShortRow]:
+    return orders.run(session, request)
+```
+
+이 주소에서는 주문번호로만 거르고 정렬할 수 있습니다. 표보다 넓은 모델을 적으면 넓어집니다. 표의 `response`에 없는 관계를 보여 주려면 그 관계를 [미리 읽도록](../guides/backend-python-api.md#연결된-행을-읽는-쿼리-줄이기) `select`에 적어야 합니다.
 
 <a id="databases"></a>
 
@@ -106,7 +187,7 @@ def query_orders(request: QueryBody, session: Session = Depends(get_session)):
 
 PostgreSQL은 앱의 SQLAlchemy 엔진을 그대로 쓰면 됩니다. 드라이버가 없다면 `pip install "psycopg[binary]"`로 설치하고 주소를 `postgresql+psycopg://…`로 적으세요. SQLite는 엔진을 만든 뒤 `register_sqlite_functions(engine)`을 한 번 호출하세요. SQLite에 없는 `regexp_replace`와 `trunc`를 등록하는 함수이며 `kokotable_server.sqlite_compat`에 있습니다.
 
-SQLModel 0.0.45부터 `datetime`으로 적은 열은 UTC로 저장됩니다. 이 열을 날짜로 거르거나 묶을 때 하루가 바뀌는 시각은 SQLite에서는 UTC 자정, PostgreSQL에서는 접속한 세션의 시간대 자정입니다. 한국 날짜로 나누려면 PostgreSQL 세션의 시간대를 `Asia/Seoul`로 정하거나, 열을 시간대가 없는 `NaiveDatetime`(pydantic)으로 적으세요.
+SQLModel 0.0.45부터 `datetime`으로 적은 열은 UTC로 저장됩니다. **그보다 낮은 판에서 올릴 때는 시간대가 없는 현지 시각을 저장하던 열을 `NaiveDatetime`(pydantic)으로 바꾸세요.** 그대로 두면 이미 저장한 시각이 UTC로 읽히고, 시간대가 없는 값은 저장할 때 오류가 납니다. 0.0.44까지는 `NaiveDatetime`을 쓸 수 없으므로 `datetime`으로 적습니다. 이 열을 날짜로 거르거나 묶을 때 하루가 바뀌는 시각은 SQLite에서는 UTC 자정, PostgreSQL에서는 접속한 세션의 시간대 자정입니다. 한국 날짜로 나누려면 PostgreSQL 세션의 시간대를 `Asia/Seoul`로 정하거나 열을 `NaiveDatetime`으로 적으세요.
 
 “오늘”, “최근 7일” 같은 기간은 다릅니다. 서버의 시간대가 한국이면 이 열도 한국 자정부터 셉니다. 서버가 UTC로 돌면 [`set_now`](../guides/backend-python-api.md#상한과-설정)로 한국 시각을 넘기세요.
 
@@ -155,10 +236,10 @@ with Session(engine) as session:
 | 메서드 | 돌려주는 값 |
 |---|---|
 | `run()` | 행, 건수, 그룹을 담은 응답 |
-| `rows()` | 응답 모델로 바꾼 행 목록 |
 | `pivot()` | 피벗 설정(`PivotSpec`)으로 집계한 결과 |
-| `get_by_idx()` | `idx` 열의 값이 같은 행 하나. 없거나 삭제된 행이면 404 |
-| `builder()` | 조건만 적용하고 실행하지 않은 [`QueryBuilder`](../guides/backend-python-api.md#쿼리만-받기--builder) |
+| `select()` | 조건만 적용하고 실행하지 않은 [`SELECT`](../guides/backend-python-api.md#조건만-적용한-select-받기) |
+
+`run()`의 `data`에는 읽은 행(`Order`)이 그대로 들어 있습니다. 내보낼 필드만 남기고 식 열의 값을 더하는 일은 주소가 응답을 JSON으로 바꿀 때 합니다. 파이썬 코드에서 그 모양이 필요하면 `response_to_json(result)`을 쓰세요. 한 건을 번호로 읽을 때는 [`Records.get`](../guides/backend-python-api.md#한-건-읽기와-저장)을 씁니다.
 
 인자와 기본값은 [Python 백엔드 API](../guides/backend-python-api.md#조회-메서드)에 있습니다.
 
@@ -197,15 +278,14 @@ with Session(engine) as session:
 from fastapi import Depends
 
 def tenant_scope(user=Depends(current_user)):
-    return [Order.tenant_idx == user.tenant_idx]
+    return Order.tenant_idx == user.tenant_idx
 
-app.include_router(table_query_router(
-    Order, get_session, table=orders, prefix="/api/orders", scope=tenant_scope,
-))
+app.include_router(table_query_router(orders, get_session, scope=tenant_scope, prefix="/api/orders"))
 ```
 
 - **[HTTP 연결](#fastapi-in-ten-lines)에서 등록한 주소가 있으면 이 코드로 바꾸세요.** 같은 주소를 두 번 등록하면 먼저 등록한 쪽이 요청을 받아 조건이 빠질 수 있습니다.
-- 메서드를 직접 호출할 때는 `where=`로 넘깁니다. `run`, `rows`, `pivot`, `get_by_idx`, `builder`에 각각 지정해야 합니다.
+- 조건이 여러 개면 목록으로 돌려줍니다.
+- 메서드를 직접 호출할 때는 `where=`로 넘깁니다. `run`, `pivot`, `select`에 각각 지정해야 합니다.
 
   ```python
   orders.run(session, request, where=Order.tenant_idx == user.tenant_idx)
@@ -219,28 +299,39 @@ app.include_router(table_query_router(
 
 허용하지 않은 열은 필터, 정렬, 그룹, 집계, 식 열, 피벗 어디에 써도 400입니다. 실제로 있는 열인지는 오류에 드러나지 않습니다.
 
-| 선언 | 허용하는 열 |
+| 선언 | 주문의 열 | 고객이나 품목처럼 연결된 테이블의 열 |
+|---|---|---|
+| `request=OrderFields` | `OrderFields`에 적은 것만 | `OrderFields`에 적은 것만 |
+| `response=OrderRow`만 | **모두** | `OrderRow`에 있는 것만 |
+| 둘 다 없음 | **모두** | 없음. `customer.name`도 400 |
+
+- `Secret` 표시가 있는 열과 `_`로 시작하는 열은 어느 경우에도 닫혀 있습니다. 테이블 모델에서 `Field(exclude=True)`인 필드도 마찬가지입니다.
+- 서버 코드에서 한 번만 열려면 `orders.run(session, request, unlock=[Product.cost])`처럼 적습니다. 요청 본문으로는 열 수 없습니다.
+- `search`에는 조회할 수 없는 열도 적을 수 있습니다. 사용자가 그 열을 이름으로 지정하지는 못하고 검색어로만 찾습니다.
+- 외래 키만 있고 관계(`Relationship`)가 없는 테이블의 열은 쓸 수 없습니다. 고객 이름으로 검색하려면 모델에 관계를 적으세요.
+
+<a id="삭제-표시가-있는-행"></a>
+
+### 삭제된 행
+
+[삭제 표시](#모델에-표시하기)가 참인 주문은 조회되지 않습니다. 주문의 품목처럼 여러 개 연결된 행도 몇 단계 아래에 있든 응답, 필터, 검색, 집계에서 모두 빠집니다. 주문의 고객처럼 하나만 연결된 행은 삭제되었어도 보여 줍니다.
+
+| 하고 싶은 일 | 적는 법 |
 |---|---|
-| `TableQuery(Order, OrderRow)` | 응답 모델의 필드. 중첩한 관계 모델의 필드도 포함하고, `exclude=True`인 필드는 제외 |
-| `TableQuery(Order)` | `Order`의 열만. 관계와 `exclude=True`인 필드는 제외 |
-| `TableQuery.from_selectable(subquery)` | 서브쿼리의 결과 열 |
-| `extra_paths=["created_at", "items.*"]` | 기본 범위에 더할 열. `items.*`는 그 관계의 모든 열 |
-| `allowed_paths=[...]` | 기본 범위 대신 쓸 목록. `"*"`는 루트의 모든 열 |
-| `allowed_paths=ALLOW_ALL_PATHS` | 관계로 이어지는 열까지 모두 |
+| 삭제된 행까지 모두 조회 | `orders.run(session, request, with_deleted=True)` |
+| 삭제된 품목만 함께 조회 | `orders.run(session, request, with_deleted=[OrderItem])` |
 
-`_`로 시작하는 경로는 항상 거절합니다. `extra_paths`에 없는 열을 적거나 `global_filter_columns`에 허용하지 않은 열을 적으면 서버를 시작할 때 `ValueError`가 납니다.
+- 이름이 `deleted`인 열에 표시가 없으면 서버를 시작할 때 `ValueError`가 납니다. 표시를 빠뜨려 삭제된 행이 보이는 일을 막습니다.
+- **품목만 보여 주는 표에는 주문이 삭제되었는지도 적으세요.** 주문을 삭제해도 품목에는 표시하지 않습니다. 그래서 삭제된 주문의 품목이 그대로 나옵니다.
 
-<a id="soft-delete-on-traversed-relations"></a>
+  ```python
+  items = TableQuery(
+      select(OrderItem).where(OrderItem.order.has(Order.deleted == False)),
+      request=OrderItemRow, response=OrderItemRow,
+  )
+  ```
 
-### 삭제 표시가 있는 행
-
-모델에 `deleted` 열이 있으면 삭제된 행을 자동으로 뺍니다. 주문의 품목처럼 1:N 관계의 자식 행은 필터와 집계에서만 자동으로 빠지고, 응답의 품목 목록에는 그대로 나옵니다. 목록에서도 빼려면 아래처럼 `relationship_deleted_columns`에 관계를 적으세요. 주문의 고객처럼 N:1 관계의 대상은 삭제 표시가 있어도 보여 줍니다.
-
-| 하고 싶은 일 | 설정 |
-|---|---|
-| 삭제된 주문도 조회 | 선언에 `deleted_column=None`, 또는 호출할 때 `load_deleted=True` |
-| 삭제된 자식을 응답의 목록에서도 빼기 | `relationship_deleted_columns={"items": "deleted"}`. 열 이름이 다르면 그 이름을 적습니다. |
-| 필터와 집계에도 삭제된 자식을 포함 | `relationship_deleted_columns={"items": None}` |
+- `select`의 `FROM`에 직접 넣은 서브쿼리와 `union`에는 표시가 적용되지 않습니다. 그 안에서 직접 빼세요.
 
 <a id="limits"></a>
 
@@ -273,34 +364,17 @@ POST 본문의 전체 크기와 SQL의 실행 시간은 이 설정으로 막지 
 
 | 상태 | 원인 |
 |---|---|
-| 400 | 허용하지 않은 열, 지원하지 않는 연산자, 잘못된 날짜나 열거형 값, 상한 초과, `sorting` 형식 오류, 지원하지 않는 묶는 단위, JSON이 아닌 `filter_json` |
-| 422 | 그 밖의 요청 형식 오류. 음수 페이지 번호나 빈 단계 목록. GET의 `filter_json`은 지원하지 않는 연산자와 묶는 단위, `sorting` 형식 오류도 422입니다. |
-| 404 | `get_by_idx()`로 찾는 행이 없음 |
+| 400 | 허용하지 않은 열, 모르는 필드, 지원하지 않는 연산자나 묶는 단위, 잘못된 날짜나 열거형 값, 상한 초과, `sorting` 형식 오류, JSON이 아닌 `filter_json` |
+| 422 | 그 밖의 요청 형식 오류. 예: 음수 페이지 번호, 빈 단계 목록 |
+
+GET의 `filter_json`과 POST 본문은 같은 규칙으로 검사합니다.
 
 <a id="contract"></a>
+<a id="엄격-검증"></a>
 
-### 엄격 검증
+### 모르는 필드
 
-기본 설정에서는 `columnFilter`처럼 철자가 틀린 최상위 키를 조용히 무시합니다. 개발 중에 이런 실수를 400으로 받으려면 직접 만든 주소에서 `validate_strict`를 먼저 호출하세요. 응답의 `detail`에 틀린 키가 나옵니다. 열 ID의 철자가 틀린 요청은 이 설정과 상관없이 언제나 400입니다. 사용자별 범위가 있다면 아래의 `run`에도 `where=`를 넘기세요.
-
-```python
-from fastapi import Body, Depends, HTTPException
-from pydantic import ValidationError
-from kokotable_server import TableRequest, response_to_json
-from kokotable_server.contract import validate_strict
-
-DEBUG = True   # 운영 환경에서는 False
-
-@app.post("/api/orders/query")
-def query_orders(body: dict = Body(...), session: Session = Depends(get_session)):
-    try:
-        if DEBUG:
-            validate_strict(body)
-        request = TableRequest.model_validate(body)
-    except ValidationError as e:
-        raise HTTPException(400, e.errors(include_url=False, include_context=False))
-    return response_to_json(orders.run(session, request))
-```
+`columnFilter`처럼 철자가 틀린 필드가 있으면 400을 돌려주고, `detail`에 틀린 이름을 적습니다. 조용히 무시하면 걸렀다고 믿고 다른 행을 보게 되기 때문입니다. 라우터와 `orders.request`, `narrow(...)`로 받는 주소가 모두 같습니다. `TableRequest`를 그대로 적은 주소만 FastAPI의 422를 돌려줍니다.
 
 ## 6. 더 할 수 있는 일
 
@@ -316,7 +390,7 @@ def percentile90(values):
     return numbers[len(numbers) * 9 // 10] if numbers else None
 
 p90 = GroupAggregation(id="p90", types={"number"}, compute=percentile90)
-orders = TableQuery(Order, OrderRow, aggregations=[p90])
+orders = TableQuery(select(Order), request=OrderRow, response=OrderRow, aggregations=[p90])
 ```
 
 `types`는 함수를 쓸 수 있는 열의 타입입니다. 내장 집계와 같은 이름을 쓰면 `ValueError`가 납니다.
@@ -354,9 +428,10 @@ gc.set_threshold(50_000, 10, 10)  # 첫 값의 기본은 파이썬 3.13에서 2,
 
 조회 결과는 네 백엔드가 같습니다. 선언과 범위에서 다음이 다릅니다.
 
-- 응답 모델이 곧 허용할 열입니다. Node, Rust, Java는 표에 열을 하나씩 선언합니다.
-- 모르는 최상위 키를 무시합니다. Node와 Java는 400을 돌려줍니다.
-- 1:N 관계의 열로도 그룹을 묶을 수 있습니다. 이때 자식 행마다 한 줄로 계산합니다.
+- 조회할 열을 `request` 모델로 적습니다. Node, Rust, Java는 표에 열을 하나씩 선언합니다.
+- 라우터에 `scope`를 꼭 적어야 합니다. Node와 Java에서는 빠뜨려도 알려 주지 않습니다. Rust에는 행을 제한하는 기능이 없습니다.
+- 품목처럼 여러 개 연결된 행의 열로 그룹과 피벗을 만들 수 있습니다. 이때도 주문의 금액은 [주문마다 한 번만](../guides/grouping.md#품목의-열로-묶을-때) 더합니다.
+- `items.quantity:sum`처럼 [목록을 하나의 값으로 줄인 열](../guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)로 거르고 정렬할 수 있습니다. 다른 세 서버는 400을 돌려줍니다.
 
 <a id="development"></a>
 <a id="8-검증"></a>

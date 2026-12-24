@@ -154,8 +154,8 @@ class Order(SQLModel, table=True):
     customer_idx: int = Field(foreign_key="customer.idx")
     status: str
     amount: Optional[int] = None
-    ordered_at: NaiveDatetime                       # 시간대가 없는 시각. datetime을 쓰면 SQLModel이 시간대를 요구합니다
-    customer: Customer = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
+    ordered_at: NaiveDatetime                       # 시간대가 없는 시각. SQLModel 0.0.45보다 낮으면 datetime으로 적습니다
+    customer: Customer = Relationship()
 
 
 # 2. 보내는 모양 — 프런트엔드의 Order 타입과 같습니다
@@ -206,7 +206,7 @@ app = FastAPI()
 app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefix="/api/orders"))
 ```
 
-이미 FastAPI와 SQLModel로 만든 앱이 있다면 `# 2. 보내는 모양`의 응답 모델과 `# 4. 조회 주소`의 `table_query_router`만 추가하면 됩니다.
+이미 FastAPI와 SQLModel로 만든 앱이 있다면 `# 2. 보내는 모양`의 응답 모델과 `# 4. 조회 주소`의 `orders`, `table_query_router`만 추가하면 됩니다.
 
 <a id="서버-실행과-응답-확인하기"></a>
 
@@ -256,12 +256,14 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allo
 
 ## 조회할 수 있는 범위 정하기
 
-실제 데이터를 연결하기 전에 두 가지를 정하세요.
+실제 데이터를 연결하기 전에 세 가지를 정하세요.
 
 <a id="공개할-필드-정하기"></a>
 <a id="고객사별-조회-권한-제한하기"></a>
 
-- **열**: 응답 모델(`OrderRow`)에 있는 열만 조회할 수 있습니다. `customer.grade`는 응답에 있어서 필터를 걸 수 있고, 응답에 없는 `customer_idx`로 정렬하면 400 오류가 납니다. 응답에는 넣지 않고 조회만 허용하려면 `table_query_router(…, extra_paths=["customer_idx"])`처럼 적습니다.
+- **조회할 열**: `TableQuery`의 `request`에 적은 모델의 열로만 거르고 정렬할 수 있습니다. `customer.grade`는 `OrderRow`에 있어서 필터를 걸 수 있고, 없는 `customer_idx`로 정렬하면 400 오류가 납니다. **`request`를 생략하면 응답에서 뺀 열로도 거르고 정렬할 수 있습니다.**
+
+- **내보낼 필드**: `response`에 적은 모델의 필드만 나갑니다. **`response`를 생략하면 테이블의 열이 모두 나갑니다.** 두 모델을 다르게 적어도 됩니다. 응답에는 넣지 않고 조회만 허용하려면 그 필드를 더한 모델을 `request`에만 적습니다.
 
 - **행(테넌트 · 권한)**: 로그인한 사용자의 회사 주문만 보여 주려면 `scope`에 조건을 만드는 함수를 넘깁니다. 이 조건은 목록, 건수, 그룹, 집계에 모두 적용됩니다. 아래 예는 앱에 사용자 모델 `User`와 로그인 사용자를 찾는 `current_user`가 있고, 주문에 회사 번호 `tenant_idx`가 있다고 가정합니다. `app.py`의 마지막 줄을 이 코드로 바꾸세요.
 
@@ -269,16 +271,16 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allo
   from fastapi import Depends
 
   def tenant_scope(user: User = Depends(current_user)):
-      return [Order.tenant_idx == user.tenant_idx]
+      return Order.tenant_idx == user.tenant_idx
 
-  app.include_router(table_query_router(Order, get_session, response_model=OrderRow, prefix="/api/orders", scope=tenant_scope))
+  app.include_router(table_query_router(orders, get_session, scope=tenant_scope, prefix="/api/orders"))
   ```
 
   `scope`는 주문만 거릅니다. 주문에 연결된 행(예: 고객)은 검사하지 않으므로, 다른 회사의 데이터로 이어지는 관계는 응답 모델에 넣지 마세요.
 
 <a id="요청의-오타-검사하기"></a>
 
-검색할 열, 삭제 표시가 있는 행, 요청 크기 상한은 [Python 백엔드](../server/README.md)에서 정합니다. 요청 필드의 오타를 400으로 잡는 방법은 [개발 중 엄격 검증](../backend-contract.md#개발-중-엄격-검증--모르는-키를-400-으로)에, GraphQL 연결은 [GraphQL로 붙이기](../graphql.md)에 있습니다.
+검색할 열, 삭제 표시가 있는 행, 요청 크기 상한은 [Python 백엔드](../server/README.md)에서 정합니다. 철자가 틀린 요청 필드는 [400으로 알려 줍니다](../backend-contract.md#개발-중-엄격-검증--모르는-키를-400-으로). 주문을 등록하고 고치는 주소는 [한 건 읽기와 저장](backend-python-api.md#한-건-읽기와-저장)에, GraphQL 연결은 [GraphQL로 붙이기](../graphql.md)에 있습니다.
 
 <!-- /backend-setup -->
 
@@ -301,5 +303,6 @@ const res = await fetch("/api/orders/query", {
 | 하려는 일 | 글 |
 |---|---|
 | 요청이 실패할 때 원인 찾기 | [문제 해결](../troubleshooting.md#조회) |
+| 표에서 고친 값을 저장하기 | [편집](editing.md#서버에-저장하기) |
 | 요청과 응답의 모든 필드, 저장 뒤 새로고침 알아보기 | [서버 모드](server-mode.md) |
 | 내 API의 요청 형식에 맞추기 | [요청을 직접 처리할 때](../backend-contract.md#요청을-직접-처리할-때) |

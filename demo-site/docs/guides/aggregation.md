@@ -150,13 +150,14 @@ const p90 = defineAggregation({
 
 ```py
 from kokotable_server import GroupAggregation, TableQuery
+from sqlmodel import select
 
 def percentile90(values):
     numbers = sorted(v for v in values if v is not None)
     return numbers[len(numbers) * 9 // 10] if numbers else None
 
 p90 = GroupAggregation(id="p90", types={"number"}, compute=percentile90)
-orders = TableQuery(Order, OrderRow, aggregations=[p90])
+orders = TableQuery(select(Order), request=OrderRow, response=OrderRow, aggregations=[p90])
 ```
 
 - Node는 표 정의에 `aggregations: [p90]`, Rust는 `Table::new("orders").aggregation("p90", ColumnType::is_numeric, p90)`으로 등록합니다.

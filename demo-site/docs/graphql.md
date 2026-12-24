@@ -26,7 +26,7 @@ pip install "./servers/python[fastapi]" "strawberry-graphql[fastapi]" uvicorn
 <a id="요청-검사와-오류-처리하기"></a>
 <a id="주문-조회-필드-정의하기"></a>
 
-`Order`, `OrderRow`, `get_session`, `current_user`는 앱에 있는 것으로 바꾸세요. 차례대로 데이터베이스 모델, 응답 모델, 세션을 주는 함수, 로그인한 사용자를 찾는 함수입니다.
+`Order`, `OrderRow`, `get_session`, `current_user`는 앱에 있는 것으로 바꾸세요. 차례대로 데이터베이스 모델, 조회하고 보낼 필드를 적은 모델, 세션을 주는 함수, 로그인한 사용자를 찾는 함수입니다.
 
 ```python
 # app.py
@@ -38,8 +38,9 @@ from strawberry.fastapi import GraphQLRouter
 from strawberry.scalars import JSON
 
 from kokotable_server import HTTPException, TableQuery, TableRequest, response_to_json
+from sqlmodel import select
 
-orders = TableQuery(Order, OrderRow)   # OrderRow에 있는 필드만 조회할 수 있습니다
+orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)   # OrderRow에 있는 필드만 조회할 수 있습니다
 
 
 def run_table(table: TableQuery, info: strawberry.Info, request) -> JSON:

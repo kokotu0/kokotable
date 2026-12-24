@@ -91,10 +91,14 @@ useKokoTable({ rows: ORDERS, columns, features: { search: false } });
 
 검색할 때 요청에 검색어(`globalFilter`)와 검색할 열(`globalFilterFields`)이 함께 들어갑니다. 서버는 그중 **검색을 허용한 열만** 찾습니다. 허용하지 않은 열은 오류 없이 빠지므로, 클라이언트 모드보다 결과가 적을 수 있습니다.
 
-| 백엔드 | 허용할 열을 적는 곳 | 적지 않으면 |
+| 백엔드 | 찾을 열을 적는 곳 | 적지 않으면 |
 |---|---|---|
-| Python | `global_filter_columns` | 응답 모델의 텍스트 열 |
+| Python | 모델의 `Field(search=True)` 또는 `TableQuery`의 `search` | 조회할 수 있는 텍스트 열과 선택지 열 |
 | Node · Java | `globalSearch` | 공개한 텍스트 열과 선택지 열 |
-| Rust | `global_search` | 검색하지 않습니다. 꼭 적어야 합니다. |
+| Rust | `global_search` | 공개한 텍스트 열과 선택지 열 |
+
+찾을 열이 하나도 없으면 검색어를 무시하지 않고 0건을 돌려줍니다. 허용하지 않은 열만 `searchIn`에 적었을 때도 0건입니다.
+
+Python에서 두 곳에 모두 적으면 `search`가 이깁니다. 모델에 표시하는 법은 [Python 백엔드](../server/README.md#모델에-표시하기)에 있습니다.
 
 서버가 실제로 찾은 열은 응답의 `meta.globalFilterFields`에 있습니다. 요청과 다르면 개발 중에 브라우저 콘솔에 경고가 한 번 나옵니다.

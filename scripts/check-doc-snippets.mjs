@@ -9,12 +9,14 @@
  * - 일부러 조각만 보이는 블록은 정보 줄에 `no-check` 를 단다: ```tsx no-check
  * - 다른 글(`OPT_IN`)은 조각이 많아 정보 줄에 `check` 를 단 블록만 컴파일한다: ```ts check
  * - 시작하기 뒤의 글은 블록 옆에 시작하기의 `src/OrdersPage.tsx` 를 `OrdersPage.tsx` · `src/OrdersPage.tsx` 로 두어 `import { columns, type Order } from "./OrdersPage"` 가 풀린다.
+ * - 정보 줄에 `file=servers/python/examples/app.py` 를 단 블록은 언어와 상관없이 그 파일의 글자 그대로여야 한다(파일의 한 부분도 된다).
  *
  * 경로 별칭 `kokotable/*` 는 문서 사이트 tsconfig 대로 dist 가 아니라 소스를 본다.
  */
 import { appFiles, singleApp } from "../demo-site/src/examples/landing/appFiles.mjs";
 import { availableKits, demoKits, rendererAliases } from "./renderers.mjs";
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { staleFileFences } from "./doc-headings.mjs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -29,6 +31,15 @@ const OPT_IN = readdirSync(path.join(root, "demo-site/docs"), { recursive: true 
   .filter(file => file.endsWith(".md") && !DOCS.includes(file) && /^```tsx? check\b/m.test(readFileSync(path.join(root, file), "utf8")))
   .sort();
 const out = path.join(root, "node_modules/.cache/doc-snippets");
+
+const pages = readdirSync(path.join(root, "demo-site/docs"), { recursive: true }).map(file => "demo-site/docs/" + file.replaceAll(path.sep, "/"));
+const readRepo = file => existsSync(path.join(root, file)) ? readFileSync(path.join(root, file), "utf8") : undefined;
+const stale = ["README.md", ...["node", "rust", "java"].map(server => `servers/${server}/README.md`), ...pages.filter(file => file.endsWith(".md"))]
+  .flatMap(doc => staleFileFences(readRepo(doc) ?? "", readRepo).map(({ file, line }) => `${doc}:${line} ${file} 의 글자와 다르다`));
+if (stale.length) {
+  console.error(`file= 을 단 코드 블록이 그 파일과 다릅니다 — 파일의 지금 코드를 글에 옮기세요\n\n${stale.join("\n")}`);
+  process.exit(1);
+}
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
