@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo } from "react";
-import { type PivotResult, type PivotState, type TableColumnDefs } from "@koko-table/core";
+import { type PivotResult, type PivotState, type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, paginationSource, runClientPivot, sortSource } from "kokotable/engine";

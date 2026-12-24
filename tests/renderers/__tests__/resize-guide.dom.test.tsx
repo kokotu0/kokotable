@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { useMemo } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { configureTableDefaults, getTableDefaults } from "../../../packages/core/src/defaults";
 import { tableOptions } from "../../../packages/core/src/definition/types";

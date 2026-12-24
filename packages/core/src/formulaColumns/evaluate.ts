@@ -1,7 +1,7 @@
 /**
  * 식 열 평가 — 클라이언트 모드 엔진과 스토리의 가짜 서버가 함께 쓴다.
  *
- * 뜻은 서버(`servers/python/src/query/expression.py` 의 SQL 번역)와 같다:
+ * 뜻은 서버(`servers/python/src/kokotable_server/query/expression.py` 의 SQL 번역)와 같다:
  * - 산술의 열 값이 NULL 이면 0 으로 본다(`COALESCE(col, 0)`).
  * - 0 으로 나누면 NULL 이고, 그 NULL 은 뒤의 산술까지 이어진다(`NULLIF(divisor, 0)`).
  * - 나눗셈은 늘 실수 나눗셈이다.

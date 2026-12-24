@@ -1,7 +1,7 @@
 // 연산자 자리 — 선택지가 하나뿐이면 누를 수 없지만 **자리 크기는 버튼과 같아야** 한 줄의 바닥 정렬이 맞는다.
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch } from "kokotable/engine";
 import { FilterArea } from "#kit";

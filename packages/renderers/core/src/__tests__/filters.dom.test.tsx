@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../../core/src/columns/defineColumns";
 import { useTableData, useTableSearch, type FilterField } from "kokotable/engine";
 import {

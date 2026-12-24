@@ -3,7 +3,7 @@ import { choices, closeSelect, openSelect, selectedLabel } from "./selectMenu";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { configureTableDefaults, getTableDefaults } from "../../../packages/core/src/defaults";
 import { tableOptions } from "../../../packages/core/src/definition/types";

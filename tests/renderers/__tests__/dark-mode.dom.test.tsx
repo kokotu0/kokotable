@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo, useState } from "react";
 import { ThemeProvider, createTheme } from "@mui/material";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, sortSource } from "kokotable/engine";

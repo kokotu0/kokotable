@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { useMemo } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch, type FlatItem } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";

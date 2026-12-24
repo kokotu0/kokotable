@@ -175,7 +175,7 @@ export function matchDateBetween(
 }
 
 // ─────────────────────────────────────────────────────────────
-// 상대 기간 토큰 — 백엔드 servers/python/src/query/filters/date.py 와 1:1
+// 상대 기간 토큰 — 백엔드 servers/python/src/kokotable_server/query/filters/date.py 와 1:1
 // ─────────────────────────────────────────────────────────────
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -197,7 +197,7 @@ const trailingDays = (n: number) => (now: Date): [Date, Date] =>
 const trailingMonths = (n: number) => (now: Date): [Date, Date] =>
   [addMonths(startOfMonth(now), -(n - 1)), addMonths(startOfMonth(now), 1)];
 
-/** 상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/query/filters/date.py 와 같은 표다. */
+/** 상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/kokotable_server/query/filters/date.py 와 같은 표다. */
 export const PERIODS: Record<string, (now: Date) => [Date, Date]> = {
   today: (now) => [startOfDay(now), addDays(startOfDay(now), 1)],
   yesterday: (now) => [addDays(startOfDay(now), -1), startOfDay(now)],

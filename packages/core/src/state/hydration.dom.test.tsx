@@ -3,7 +3,7 @@ import { act } from "@testing-library/react";
 import { StrictMode, startTransition, useEffect, useState, type ReactNode } from "react";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { defineColumns } from "@koko-table/core";
+import { defineColumns } from "kokotable";
 import { bundleOf } from "../options/instance";
 import type { KokoTableInstance } from "../options/types";
 import { useKokoTable } from "../options/useKokoTable";

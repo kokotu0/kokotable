@@ -12,7 +12,7 @@ import type { ColumnBuilder } from "./props";
 
 /** 공개 타입의 빌더 → 패키지의 빌더. 패키지가 만들지 않은 빌더면 던진다 */
 export function builderImpl<T extends RowData, V>(builder: ColumnBuilder<T, V, any>): ColumnBuilderImpl<T, V, any> {
-  if (!isColumnBuilder(builder)) throw new Error("[koko-table] createColumnHelper 가 만든 빌더가 아닙니다");
+  if (!isColumnBuilder(builder)) throw new Error("[kokotable] createColumnHelper 가 만든 빌더가 아닙니다");
   return builder as ColumnBuilderImpl<T, V, any>;
 }
 

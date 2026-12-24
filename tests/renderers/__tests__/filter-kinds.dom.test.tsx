@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
 import { useMemo } from "react";
-import { defineFilterKind, type TableColumnDefs } from "@koko-table/core";
+import { defineFilterKind, type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { filterSpec, numberKind, textKind, useTableSearch, type FilterField } from "kokotable/engine";
 import { FilterArea, KokoProvider } from "#kit";

@@ -3,7 +3,7 @@ import { choices, closeSelect, openSelect, pick } from "./selectMenu";
 // 조건 줄의 연산자·기본값·값 입력은 하위 컬럼 type/operators/options 가 정한다.
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns, type RelationField } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch } from "kokotable/engine";
 import { FilterArea } from "#kit";

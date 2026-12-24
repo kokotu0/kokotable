@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * 오프라인 계약 검증 — koko-table 이 실제로 만드는 요청들을 JSON 으로 덤프하고,
- * `@koko-table/core` 에 실린 백엔드 계약 스키마 `contract/table-request.schema.json`
+ * 오프라인 계약 검증 — kokotable 이 실제로 만드는 요청들을 JSON 으로 덤프하고,
+ * `kokotable` 에 실린 백엔드 계약 스키마 `contract/table-request.schema.json`
  * (백엔드 pydantic `TableRequest` 에 extra=forbid 를 씌워 생성, `scripts/contract/export-schema.py`)
  * 으로 검증한다. 모르는 최상위 키(구 `groupHeaderOnly` 등)는 실패다.
  *
@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineColumns } from "../columns/defineColumns";
 import { tableOptions } from "../definition/types";
-import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
+import type { TableColumnDefs, TableRequest, TableResponse } from "kokotable";
 import { useTableSearch } from "kokotable/engine";
 import { useServerTableData } from "./useServerTableData";
 import { useServerGrouping } from "./useServerGrouping";

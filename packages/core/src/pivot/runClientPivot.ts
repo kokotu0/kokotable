@@ -584,7 +584,7 @@ export function runClientPivot<T extends RowData>(
     rows = rows.filter((row) => match.every(({ axis, value }) => samePivotValue(readAxis(row, axis.source, axis.transform ?? "none").value, value, axis.transform)));
   }
   const [rowSpecs, colSpecs] = spec.axes;
-  if (spec.values.length === 0) throw new Error("[koko-table] pivot: values 는 최소 1개 필요합니다");
+  if (spec.values.length === 0) throw new Error("[kokotable] pivot: values 는 최소 1개 필요합니다");
 
   const maxPivotValues = spec.maxPivotValues ?? 50;
   const having = spec.having?.filter(c => c.valueKey === undefined) ?? [];

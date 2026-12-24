@@ -322,7 +322,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`GroupingResult`](api-engine.md#groupingresult) | 타입 | `useGrouping` 이 돌려주는 클라이언트 그룹핑 결과다 |  |
 | [`GroupingTransform`](api-engine.md#groupingtransform) | 타입 | 그룹 값을 묶는 단위 — 날짜는 일 · 월 · 분기 · 연, 금액은 만 · 10만 · 100만 · 1천만 · 1억 구간이나 직접 정한 구간(`range:5000`). | [Rust 백엔드 API › 요청과 응답 타입](guides/backend-rust-api.md#요청과-응답-타입) |
 | [`GroupingTransforms`](api-engine.md#groupingtransforms) | 타입 | 열 id → 묶는 단위 |  |
-| [`GroupsResult`](api-engine.md#groupsresult) | 타입 | 백엔드 `servers/python/src/serialize.py` 의 `GroupsResult` 와 1:1. | [Python 백엔드 API › 응답](guides/backend-python-api.md#응답) |
+| [`GroupsResult`](api-engine.md#groupsresult) | 타입 | 백엔드 `servers/python/src/kokotable_server/serialize.py` 의 `GroupsResult` 와 1:1. | [Python 백엔드 API › 응답](guides/backend-python-api.md#응답) |
 | [`HavingOperator`](api-engine.md#havingoperator) | 타입 | HAVING 조건의 비교 연산자 — 같음 · 다름 · 초과 · 이상 · 미만 · 이하. | [Rust 백엔드 API › 피벗 타입](guides/backend-rust-api.md#피벗-타입) |
 | [`HeaderDefRef`](api-engine.md#headerdefref) | 타입 | 헤더 정의 참조 — 렌더러 헤더 정의의 id 또는 정의 객체. |  |
 | [`HeaderMeta`](api-engine.md#headermeta) | 타입 | 열 meta 의 헤더 슬라이스 — 칸·머리글 정렬, 머리글 툴팁, 헤더 정의를 담는다. |  |
@@ -369,7 +369,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`OptionValue`](api-engine.md#optionvalue) | 타입 | 열 값 타입 → 선택지 값 타입. |  |
 | [`Options`](api-engine.md#options) | 타입 | 열의 `options` 칸 — 고정 목록, `load(fn)`, `cascade(...)` | [Java 백엔드 API › Options](guides/backend-java-api.md#options) |
 | [`OptionsMeta`](api-engine.md#optionsmeta) | 타입 | `ColumnMeta` 슬라이스 |  |
-| [`PERIODS`](api-engine.md#periods) | 값 | 상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/query/filters/date.py 와 같은 표다. |  |
+| [`PERIODS`](api-engine.md#periods) | 값 | 상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/kokotable_server/query/filt… |  |
 | [`PERIOD_TOKENS`](api-engine.md#period_tokens) | 값 | `inPeriod` 연산자가 받는 상대 기간 토큰 목록 — `PERIODS` 의 키다. |  |
 | [`PIVOT_SEPARATOR`](api-engine.md#pivot_separator) | 값 | 피벗 축 노드 키에서 상위 값과 하위 값을 잇는 구분자(`\|`) — 열 leaf 키가 `값1\|값2` 꼴이 된다. |  |
 | [`Pagination`](api-engine.md#pagination) | 타입 | 요청의 페이지 — 0부터 세는 `pageIndex` 와 쪽당 행 수 `pageSize`(TanStack `PaginationState` 와 같은 모양)다. | [애드온 › 표에 넣기](guides/addons.md#표에-넣기) |
@@ -379,7 +379,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`ParsedTextLogic`](api-engine.md#parsedtextlogic) | 타입 | `parseTextLogic` 의 결과 — 항을 잇는 방식(`or` ∨ · `and` ∧)과 항 목록. |  |
 | [`PassOperator`](api-engine.md#passoperator) | 타입 | 서버가 필터를 건너뛰는 연산자 — 값 해석을 호출부가 전담한다 |  |
 | [`PassThroughProps`](api-engine.md#passthroughprops) | 타입 | `setProps` — 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길. |  |
-| [`PeriodFilterValue`](api-engine.md#periodfiltervalue) | 타입 | 상대 기간 토큰 (`thisMonth` …) — 백엔드 `servers/python/src/query/filters/date.py` 와 1:1 |  |
+| [`PeriodFilterValue`](api-engine.md#periodfiltervalue) | 타입 | 상대 기간 토큰 (`thisMonth` …) — 백엔드 `servers/python/src/kokotable_server/query/filters/date.py` 와 1:1 |  |
 | [`PivotAxisNode`](api-engine.md#pivotaxisnode) | 타입 | `kokotable`과 같은 선언입니다. 피벗 축 트리의 노드 하나 — 축 값과 라벨, 상위 경로를 이은 `key`, 깊이와 하위 노드를 담는다. |  |
 | [`PivotCsvOptions`](api-engine.md#pivotcsvoptions) | 타입 | CSV에 표시할 값과 행 머리 · 소계 · 총계 · 접힘 설정. |  |
 | [`PivotHaving`](api-engine.md#pivothaving) | 타입 | 피벗 HAVING 조건 — 말단 행 묶음의 집계값(`agg(source)`)을 `value` 와 비교해 통과한 행만 남긴다. |  |
@@ -425,7 +425,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`SelectOption`](api-engine.md#selectoption) | 타입 | select/multiSelect 필터의 선택지 |  |
 | [`SelectionSource`](api-engine.md#selectionsource) | 타입 | 선택 액션바 — 콘텐츠 구역에 얹히는 부가 계약 |  |
 | [`ServerPivotLongOptions`](api-engine.md#serverpivotlongoptions) | 타입 | `serverPivotResultFromLong` 의 옵션 — 축 값 라벨 바꾸기와 행 순서를 정한다. |  |
-| [`ServerPivotLongResponse`](api-engine.md#serverpivotlongresponse) | 타입 | `koko-table-server` 의 `TableQuery.pivot` 이 주는 long 형식 응답(`PivotLongResult`). |  |
+| [`ServerPivotLongResponse`](api-engine.md#serverpivotlongresponse) | 타입 | `kokotable-server` 의 `TableQuery.pivot` 이 주는 long 형식 응답(`PivotLongResult`). |  |
 | [`ServerPivotOptions`](api-engine.md#serverpivotoptions) | 타입 | `serverPivotResult` 의 옵션 — 축 값 라벨 바꾸기·값 키·행 순서를 정한다. |  |
 | [`ServerPivotResponse`](api-engine.md#serverpivotresponse) | 타입 | 백엔드 `PivotBuilder` 응답. |  |
 | [`SizingProps`](api-engine.md#sizingprops) | 타입 | 폭 셋 — `setSizing` 이 받는 것과 같다 |  |
@@ -446,7 +446,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`TextFilterValue`](api-engine.md#textfiltervalue) | 타입 | 문자열 하나(논리식 포함). |  |
 | [`TextLogicError`](api-engine.md#textlogicerror) | 클래스 | 텍스트 논리식 문법 위반 — 서버 `TextLogicValue.parse` 의 `ValueError` 와 같은 자리 · 같은 문구다. |  |
 | [`TextLogicTerm`](api-engine.md#textlogicterm) | 타입 | 텍스트 논리식의 항 하나 — 찾을 글(`text`)과 부정(`¬`) 여부. |  |
-| [`TextOperator`](api-engine.md#textoperator) | 타입 | 필터 연산자 — 백엔드 `servers/python/src/request.py` 와 1:1 대응한다. |  |
+| [`TextOperator`](api-engine.md#textoperator) | 타입 | 필터 연산자 — 백엔드 `servers/python/src/kokotable_server/request.py` 와 1:1 대응한다. |  |
 | [`TextProps`](api-engine.md#textprops) | 타입 | `text` 열의 props — 공통 칸(`ColumnProps`)을 글자 열로 좁힌 것이다. |  |
 | [`ToggleSortOptions`](api-engine.md#togglesortoptions) | 타입 | `SortSource.toggleSort` 의 옵션 — 방향 고정(`desc`)과 다중 정렬(`multi`)을 정한다. |  |
 | [`TransformedValue`](api-engine.md#transformedvalue) | 타입 | `applyTransform` 의 결과 — 묶음 키가 되는 변환 값과 축 헤더에 보일 라벨. |  |
@@ -698,7 +698,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`toSelectionSource`](api-engine.md#toselectionsource) | 함수 | 테이블 인스턴스나 `SelectionSource` 를 받아 `SelectionSource` 로 맞춘다 |  |
 | [`toServerSpec`](api-engine.md#toserverspec) | 함수 | 서버 계약의 피벗 명세 — 백엔드 넷은 `max_pivot_values` 로 열 상한을 읽고(프론트 이름 그대로면 무시돼 상한이 50 으로 돌아갔다), 집계는 대문자 계약 이름(`"SUM"`)만 받는다. | [서버 피벗 › usePivot 없이 요청하기](guides/pivot-server.md#usepivot-없이-요청하기) |
 | [`toSortSource`](api-engine.md#tosortsource) | 함수 | 테이블 인스턴스나 `SortSource` 를 받아 `SortSource` 로 맞춘다 |  |
-| [`toWireRequest`](api-engine.md#towirerequest) | 함수 | 서버에 실제로 보내는 본문 — 백엔드 `servers/python/src/request.py` 의 `TableRequest` 모양으로 맞춘다. |  |
+| [`toWireRequest`](api-engine.md#towirerequest) | 함수 | 서버에 실제로 보내는 본문 — 백엔드 `servers/python/src/kokotable_server/request.py` 의 `TableRequest` 모양으로 맞춘다. |  |
 | [`transposePivot`](api-engine.md#transposepivot) | 함수 | 행/열 축 전환 — 두 축이 동등하므로 swap 이면 끝난다 | [피벗 › 행 · 열 · 값 정하기 — PivotSpec](guides/pivot.md#행--열--값-정하기--pivotspec) |
 | [`trimTerm`](api-engine.md#trimterm) | 함수 | 논리식 항의 양끝 공백을 지운다 |  |
 | [`useAggregationRegistry`](api-engine.md#useaggregationregistry) | 훅 | 가장 가까운 렌더러 Provider 의 집계 레지스트리 — 없으면 undefined(전역 `aggregations` 를 쓴다) |  |

@@ -511,7 +511,7 @@ export function useTableScreen<T extends RowData>(options: UseTableScreenOptions
     if (!partial || !isDevelopment() || typeof console === "undefined" || partialRowsWarned.has(definition.key)) return;
     partialRowsWarned.add(definition.key);
     console.warn(
-      `[koko-table] "${definition.key}": features.page 가 꺼진 표인데 조건에 맞는 ${data.total}건 가운데 ${shown}건만 받았습니다 — ` +
+      `[kokotable] "${definition.key}": features.page 가 꺼진 표인데 조건에 맞는 ${data.total}건 가운데 ${shown}건만 받았습니다 — ` +
         "서버의 쪽 크기 상한에 걸린 것입니다. 상한을 올리거나 쪽 나누기를 켜세요.",
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps

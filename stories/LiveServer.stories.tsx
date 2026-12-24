@@ -5,7 +5,7 @@ import { defineColumns } from "kokotable";
 import { KokoTable, useKokoTable, type GetRows } from "#kit";
 
 /**
- * 실서버 연결 — koko-table-server 의 데모(`examples/demo_app.py`, `uvicorn --port 8765`) 에
+ * 실서버 연결 — kokotable-server 의 데모(`examples/demo_app.py`, `uvicorn --port 8765`) 에
  * 프론트를 그대로 붙인다. 가짜 서버가 아니라 실제 HTTP 왕복이다.
  */
 const meta: Meta = { title: "서버 모드 기능/실서버 연결", parameters: { layout: "fullscreen" } };
@@ -57,7 +57,7 @@ export const 실서버_연결: Story = {
     return (
       <Box sx={{ p: 2 }}>
         <Alert severity="info" sx={{ mb: 1 }}>
-          koko-table-server 데모를 먼저 띄운다: <code>cd servers/python && .venv/bin/python -m uvicorn examples.demo_app:app --port 8765</code>.
+          kokotable-server 데모를 먼저 띄운다: <code>cd servers/python && .venv/bin/python -m uvicorn examples.demo_app:app --port 8765</code>.
           필터·정렬·쪽·묶기(status → region)·집계가 전부 서버(sqlite, 300건)에서 계산된다.
         </Alert>
         <TextField size="small" label="서버 주소" value={base} onChange={(e) => setBase(e.target.value)} sx={{ mb: 1, width: 360 }} />

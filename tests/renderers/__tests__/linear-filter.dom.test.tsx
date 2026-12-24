@@ -2,7 +2,7 @@
 // 대상은 searchFn 으로 검색해서 고른다 — 화면에 idx 를 보이지 않고, 값에는 idx 가 실린다.
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch, type LinearEditorMeta } from "kokotable/engine";
 import { FilterArea } from "#kit";

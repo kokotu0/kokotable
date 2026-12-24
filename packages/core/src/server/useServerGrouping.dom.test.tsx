@@ -2,7 +2,7 @@ import { StrictMode, createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { defineColumns } from "../columns/defineColumns";
-import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
+import type { TableColumnDefs, TableRequest, TableResponse } from "kokotable";
 import type { GroupsResult } from "kokotable/engine";
 import { RequestCache } from "./requestCache";
 import { useServerGrouping } from "./useServerGrouping";

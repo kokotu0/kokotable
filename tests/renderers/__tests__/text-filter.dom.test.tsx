@@ -1,7 +1,7 @@
 // 텍스트 필터 — 또는·그리고·제외는 입력칸 끝 버튼의 메뉴로. 칩 줄이 없어 필드가 한 줄이다.
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch } from "kokotable/engine";
 import { FilterArea } from "#kit";

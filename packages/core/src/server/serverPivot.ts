@@ -288,7 +288,7 @@ export interface ServerPivotFact {
 }
 
 /**
- * `koko-table-server` 의 `TableQuery.pivot` 이 주는 long 형식 응답(`PivotLongResult`).
+ * `kokotable-server` 의 `TableQuery.pivot` 이 주는 long 형식 응답(`PivotLongResult`).
  *
  * 행/열 구분이 없다 — 모든 축 값 조합마다 fact 하나다. 어느 축이 행인지는 요청한 `PivotSpec` 이 정한다.
  */
@@ -412,7 +412,7 @@ export function serverPivotResultFromLong<T = unknown>(
   const rolled = response.facts.filter((fact) => isRolled(fact) && inPath(fact));
   response = { ...response, facts: response.facts.filter((fact) => !isRolled(fact) && inPath(fact)) };
   const [rowSpecs, colSpecs] = spec.axes;
-  if (spec.values.length === 0) throw new Error("[koko-table] pivot: values 는 최소 1개 필요합니다");
+  if (spec.values.length === 0) throw new Error("[kokotable] pivot: values 는 최소 1개 필요합니다");
 
   const maxPivotValues = spec.maxPivotValues ?? 50;
   const having = spec.having?.filter(c => c.valueKey === undefined) ?? [];
@@ -430,7 +430,7 @@ export function serverPivotResultFromLong<T = unknown>(
     const name = axisKeyOf(axis);
     // 스펙과 응답이 어긋나면 축 전체가 "undefined" 한 묶음으로 접혀 조용히 틀린다
     if (!serverLabels.has(name)) {
-      throw new Error(`[koko-table] pivot: 응답에 축 "${name}" 이 없습니다 — 응답을 받은 그 PivotSpec 을 넘기세요`);
+      throw new Error(`[kokotable] pivot: 응답에 축 "${name}" 이 없습니다 — 응답을 받은 그 PivotSpec 을 넘기세요`);
     }
     return name;
   };

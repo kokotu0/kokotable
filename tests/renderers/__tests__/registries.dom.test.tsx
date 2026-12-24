@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { describe, expect, it } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
-import { defineAggregation, extractExportData, defineExportFormatter, toCsv, extractTableData, type TableColumnDefs } from "@koko-table/core";
+import { defineAggregation, extractExportData, defineExportFormatter, toCsv, extractTableData, type TableColumnDefs } from "kokotable";
 import { aggregations, useDataTable, useGrouping, useTableData, useTableExport, useTableSearch, type AggregationSpec } from "kokotable/engine";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { contentSource, formatRowForExport } from "kokotable/engine";

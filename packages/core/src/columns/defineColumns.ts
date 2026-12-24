@@ -165,7 +165,7 @@ function expand(type: string, input: Record<string, unknown>): Record<string, un
   } else if (options !== undefined) out.options = options;
   const aggregations: AggregationId[] = agg === undefined || agg === false ? [] : typeof agg === "string" ? [agg as AggregationId] : [...(agg as AggregationId[])];
   if (total !== undefined) {
-    if (agg === false) throw new Error(`[koko-table] defineColumns: 열 "${String(rest.key ?? rest.id)}" 에 agg: false 와 total 을 함께 줄 수 없습니다 — 바닥 합계는 같은 집계를 씁니다.`);
+    if (agg === false) throw new Error(`[kokotable] defineColumns: 열 "${String(rest.key ?? rest.id)}" 에 agg: false 와 total 을 함께 줄 수 없습니다 — 바닥 합계는 같은 집계를 씁니다.`);
     // 묶었을 때 바닥 줄은 맨 위 그룹의 집계를 합치므로 같은 함수가 열 집계에 있어야 한다
     if (!aggregations.includes(total as AggregationId)) aggregations.push(total as AggregationId);
   }
@@ -193,7 +193,7 @@ function expand(type: string, input: Record<string, unknown>): Record<string, un
       const variant = (spec.variant as FilterVariant | undefined) ?? (out.options !== undefined ? "select"
         : type === "date" && out.withTime ? "datetime" : type as FilterVariant);
       const all = OPERATORS_BY_VARIANT[variant];
-      if (!all) throw new Error(`[koko-table] defineColumns: "${String(out.key ?? out.id)}" 열의 필터 종류 "${variant}" 에는 operators: "all" 을 쓸 수 없습니다.`);
+      if (!all) throw new Error(`[kokotable] defineColumns: "${String(out.key ?? out.id)}" 열의 필터 종류 "${variant}" 에는 operators: "all" 을 쓸 수 없습니다.`);
       spec.operators = all;
     }
     out.filter = spec;
@@ -212,7 +212,7 @@ function toBuilder(entry: { type: string } & Record<string, unknown>): ColumnBui
   delete shaped.props;
   if (!COLUMN_TYPES.has(type)) {
     throw new Error(
-      `[koko-table] defineColumns: 열 종류 "${type}" 를 모릅니다 — ${[...COLUMN_TYPES].join(" · ")} 가운데 하나를 쓰세요.`,
+      `[kokotable] defineColumns: 열 종류 "${type}" 를 모릅니다 — ${[...COLUMN_TYPES].join(" · ")} 가운데 하나를 쓰세요.`,
     );
   }
   const rest = expand(type, shaped);

@@ -26,7 +26,7 @@ function warnUnsafeLink(columnId: string, href: unknown): void {
   if (unsafeLinkWarned.has(columnId) || typeof console === "undefined" || !isDevelopment()) return;
   unsafeLinkWarned.add(columnId);
   console.warn(
-    `[koko-table] 링크 열 "${columnId}": 안전하지 않은 주소라 링크 없이 글자만 그립니다 (${JSON.stringify(String(href)).slice(0, 120)}). ` +
+    `[kokotable] 링크 열 "${columnId}": 안전하지 않은 주소라 링크 없이 글자만 그립니다 (${JSON.stringify(String(href)).slice(0, 120)}). ` +
       '`to` 는 "/" 로 시작하는 앱 안 경로(또는 ?…·#…)를 돌려줘야 합니다. 외부 http(s) 주소는 `cell: { link: { to, external: true } }`.',
   );
 }

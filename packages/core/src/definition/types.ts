@@ -487,10 +487,10 @@ export function resolveDefinitionMode<T extends RowData>(definition: TableDefini
  */
 export function validateTableDefinition<T extends RowData>(definition: TableDefinition<T>): void {
   if (!definition.key || typeof definition.key !== "string") {
-    throw new Error("[koko-table] 표 옵션: `key` 는 비어 있지 않은 문자열이어야 합니다.");
+    throw new Error("[kokotable] 표 옵션: `key` 는 비어 있지 않은 문자열이어야 합니다.");
   }
   if (!Array.isArray(definition.columns)) {
-    throw new Error(`[koko-table] 표 옵션("${definition.key}"): \`columns\` 배열이 필요합니다.`);
+    throw new Error(`[kokotable] 표 옵션("${definition.key}"): \`columns\` 배열이 필요합니다.`);
   }
 
   const seen = new Set<string>();
@@ -499,7 +499,7 @@ export function validateTableDefinition<T extends RowData>(definition: TableDefi
     const id = columnKey(column);
     if (!id) continue;
     if (seen.has(id)) {
-      throw new Error(`[koko-table] 표 옵션("${definition.key}"): 컬럼 id "${id}" 가 중복됩니다.`);
+      throw new Error(`[kokotable] 표 옵션("${definition.key}"): 컬럼 id "${id}" 가 중복됩니다.`);
     }
     seen.add(id);
   }
@@ -507,12 +507,12 @@ export function validateTableDefinition<T extends RowData>(definition: TableDefi
   const mode = resolveDefinitionMode(definition);
   if (mode === "server" && typeof definition.server?.queryFn !== "function") {
     throw new Error(
-      `[koko-table] 표 옵션("${definition.key}"): 서버 모드는 \`server.queryFn\` 이 필요합니다.`,
+      `[kokotable] 표 옵션("${definition.key}"): 서버 모드는 \`server.queryFn\` 이 필요합니다.`,
     );
   }
   if (mode === "client" && definition.server) {
     throw new Error(
-      `[koko-table] 표 옵션("${definition.key}"): mode "client" 인데 \`server\` 가 있습니다 — 하나만 두세요.`,
+      `[kokotable] 표 옵션("${definition.key}"): mode "client" 인데 \`server\` 가 있습니다 — 하나만 두세요.`,
     );
   }
 }

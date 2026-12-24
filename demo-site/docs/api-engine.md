@@ -2592,7 +2592,7 @@ type GroupingTransforms = Record<string, GroupingTransform>;
 
 타입 · `packages/core/src/grouping/contract.ts` · 안내: [Python 백엔드 API › 응답](guides/backend-python-api.md#응답)
 
-백엔드 `servers/python/src/serialize.py` 의 `GroupsResult` 와 1:1.
+백엔드 `servers/python/src/kokotable_server/serialize.py` 의 `GroupsResult` 와 1:1.
 
 ```ts
 interface GroupsResult
@@ -3154,7 +3154,7 @@ const OFFERED_OPERATORS: Partial<Record<FilterVariant, readonly FilterOperator[]
 
 variant → 연산자 후보. `FilterSpec.operators` 미지정 시의 기본값이다.
 
-위의 `*_OPERATORS` 는 **백엔드 검증 목록**(`servers/python/src/request.py` 와 같은 순서)이고,
+위의 `*_OPERATORS` 는 **백엔드 검증 목록**(`servers/python/src/kokotable_server/request.py` 와 같은 순서)이고,
 이 표는 **UI 노출 순서**다. 둘을 같은 배열로 쓰면 안 된다 —
 검증 목록의 첫 항목은 아무 의미가 없는데, 이 표는 **첫 항목이 기본 연산자**이기
 때문이다. 텍스트의 기본 연산자는 공백을 무시하는 `fuzzy` 다.
@@ -3257,7 +3257,7 @@ interface OptionsMeta
 
 값 · `packages/core/src/filters/date.ts`
 
-상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/query/filters/date.py 와 같은 표다.
+상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/kokotable_server/query/filters/date.py 와 같은 표다.
 
 ```ts
 const PERIODS: Record<string, (now: Date) => [Date, Date]>
@@ -3392,7 +3392,7 @@ type PassThroughProps<T extends RowData> = DistributiveOmit<Partial<TableColumnD
 
 타입 · `packages/core/src/filters/kinds/period.ts`
 
-상대 기간 토큰 (`thisMonth` …) — 백엔드 `servers/python/src/query/filters/date.py` 와 1:1
+상대 기간 토큰 (`thisMonth` …) — 백엔드 `servers/python/src/kokotable_server/query/filters/date.py` 와 1:1
 
 ```ts
 type PeriodFilterValue = string;
@@ -4130,7 +4130,7 @@ interface ServerPivotLongOptions<T = unknown>
 
 타입 · `packages/core/src/server/serverPivot.ts`
 
-`koko-table-server` 의 `TableQuery.pivot` 이 주는 long 형식 응답(`PivotLongResult`).
+`kokotable-server` 의 `TableQuery.pivot` 이 주는 long 형식 응답(`PivotLongResult`).
 
 행/열 구분이 없다 — 모든 축 값 조합마다 fact 하나다. 어느 축이 행인지는 요청한 `PivotSpec` 이 정한다.
 
@@ -4544,7 +4544,7 @@ interface TextLogicTerm
 
 타입 · `packages/core/src/filters/operators.ts`
 
-필터 연산자 — 백엔드 `servers/python/src/request.py` 와 1:1 대응한다.
+필터 연산자 — 백엔드 `servers/python/src/kokotable_server/request.py` 와 1:1 대응한다.
 
 새 연산자는 프론트와 서버에 함께 추가한다.
 
@@ -9404,7 +9404,7 @@ function toSortSource<T extends RowData>(src: AnySortSource<T>): SortSource
 
 함수 · `packages/core/src/server/wire.ts`
 
-서버에 실제로 보내는 본문 — 백엔드 `servers/python/src/request.py` 의 `TableRequest` 모양으로 맞춘다.
+서버에 실제로 보내는 본문 — 백엔드 `servers/python/src/kokotable_server/request.py` 의 `TableRequest` 모양으로 맞춘다.
 
 다음 규칙으로 요청을 만든다:
 - `grouping` 이 있으면 최상위에 `groupExpansion: { path: [], offset: pageIndex*pageSize, limit: pageSize }`

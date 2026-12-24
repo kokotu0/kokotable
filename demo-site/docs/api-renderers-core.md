@@ -2843,7 +2843,7 @@ type VirtualColumnInput = Omit<VirtualColumn, "slotKey">;
 
 식 열 수식 문법 — 토큰화·검증 (평가는 `formulaColumns/evaluate.ts`).
 
-서버 `servers/python/src/query/expression.py` 의 문법을 그대로 옮겼다. 서버가 400 을
+서버 `servers/python/src/kokotable_server/query/expression.py` 의 문법을 그대로 옮겼다. 서버가 400 을
 줄 식은 **여기서 먼저 거른다** — 다이얼로그가 저장을 막고 이유를 보여 줄 수 있어야 하고,
 URL·프리셋에서 들어온 식(`sanitizeSearchState`)도 같은 규칙으로 걸러야 한다.
 그래서 문법은 core 에 하나만 두고 mui 는 이것을 다시 내보낸다.

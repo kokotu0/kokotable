@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { defineColumns, type PivotSpec } from "@koko-table/core";
+import { defineColumns, type PivotSpec } from "kokotable";
 import { useKokoTable } from "../options/useKokoTable";
 import { usePivot } from "./usePivot";
 

@@ -4,7 +4,7 @@ import { defineColumns } from "../columns/defineColumns";
 import { configureTableDefaults } from "../defaults";
 import { useClientTable } from "../definition/useDefinition";
 import { tableOptions } from "../definition/types";
-import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
+import type { TableColumnDefs, TableRequest, TableResponse } from "kokotable";
 import type { TableQueryFn } from "../types/data";
 import { groupRows, runClientQuery } from "kokotable/engine";
 import { useKokoTable } from "../options/useKokoTable";

@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useMemo, type ReactNode } from "react";
-import { defineAggregation, type TableColumnDefs } from "@koko-table/core";
+import { defineAggregation, type TableColumnDefs } from "kokotable";
 import { aggregations, useDataTable, useGrouping, useTableData, useTableSearch, type FlatItem, type GroupPath } from "kokotable/engine";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { tableOptions } from "../../../packages/core/src/definition/types";

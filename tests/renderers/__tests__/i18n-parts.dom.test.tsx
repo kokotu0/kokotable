@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { planChart, useKokoTable, usePagedPivot, usePivot, type PivotSpec, type PivotState, type TableColumnDefs } from "@koko-table/core";
+import { planChart, useKokoTable, usePagedPivot, usePivot, type PivotSpec, type PivotState, type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, runClientPivot, serverPivotResultFromLong, sortSource } from "kokotable/engine";

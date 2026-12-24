@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { defineColumns } from "../columns/defineColumns";
-import { type TableColumnDefs, type TableRequest, type TableResponse } from "@koko-table/core";
+import { type TableColumnDefs, type TableRequest, type TableResponse } from "kokotable";
 import { useTableSearch } from "kokotable/engine";
 import { useServerTableData } from "./useServerTableData";
 

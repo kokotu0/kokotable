@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useMemo, useState } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch, useUrlSync, type SearchState, type TableSearch } from "kokotable/engine";
 import { FilterModalButton, AppliedFiltersButton, ShareMenu } from "#kit";

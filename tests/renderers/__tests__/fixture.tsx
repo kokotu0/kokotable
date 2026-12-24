@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { TableOptions } from "@tanstack/react-table";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch, type FieldErrors } from "kokotable/engine";
 

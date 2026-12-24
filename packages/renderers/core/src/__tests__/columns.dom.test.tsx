@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Header, Row as TanRow, Table } from "@tanstack/react-table";
-import { type TableColumnDefs } from "@koko-table/core";
+import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../../core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
 import { sortSource } from "kokotable/engine";

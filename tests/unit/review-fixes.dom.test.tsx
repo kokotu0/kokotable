@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useEffect, useMemo } from "react";
-import { defineColumns, useKokoTable, type TableColumnDefs, type TableRequest, type TableResponse } from "@koko-table/core";
+import { defineColumns, useKokoTable, type TableColumnDefs, type TableRequest, type TableResponse } from "kokotable";
 import { type TableQueryFn } from "../../packages/core/src/types/data";
 import { tableOptions, type TableBundle } from "../../packages/core/src/definition/types";
 import { useClientTable } from "../../packages/core/src/definition/useDefinition";

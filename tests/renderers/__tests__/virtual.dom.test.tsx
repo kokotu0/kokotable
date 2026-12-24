@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo, useState, type ComponentType } from "react";
 import type { TableOptions } from "@tanstack/react-table";
-import { type TableColumnDefs, type TableEdit } from "@koko-table/core";
+import { type TableColumnDefs, type TableEdit } from "kokotable";
 import { htmlRenderer } from "kokotable/renderers/core";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useGrouping } from "kokotable/engine";

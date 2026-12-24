@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useMemo } from "react";
-import { createMemoryPresetStore, usePresets, type PresetStore, type TableColumnDefs, type TablePreset } from "@koko-table/core";
+import { createMemoryPresetStore, usePresets, type PresetStore, type TableColumnDefs, type TablePreset } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch } from "kokotable/engine";
 import { PresetBar, FormulaColumnSection } from "#kit";

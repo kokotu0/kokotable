@@ -17,7 +17,7 @@ export interface GroupExpansionRequest {
 }
 
 /**
- * 백엔드 `servers/python/src/serialize.py` 의 `GroupsResult` 와 1:1.
+ * 백엔드 `servers/python/src/kokotable_server/serialize.py` 의 `GroupsResult` 와 1:1.
  */
 export interface GroupsResult {
   /** 요청한 경로의 다음 레벨 그룹 노드 (한 레벨, 페이지 단위) */

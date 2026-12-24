@@ -144,7 +144,7 @@ export function usePivot<T extends RowData>(
 ): PivotState {
   const { getPivot, labelOf, urlSync: pivotUrlSync = true } = options;
   if (table.mode === "server" && getPivot === undefined) {
-    throw new Error("[koko-table] usePivot: 서버 모드에서는 피벗을 물을 함수(getPivot: (body, { signal }) => …)를 주세요.");
+    throw new Error("[kokotable] usePivot: 서버 모드에서는 피벗을 물을 함수(getPivot: (body, { signal }) => …)를 주세요.");
   }
   const bucketLabel = useKokoApp().bucketLabel ?? defaultBucketLabel;
   // 표 정의에 urlSync 가 켜져 있으면 깊이 · 갈래도 주소창(`pv`)에 — 켜는 곳은 표 정의 한 곳
