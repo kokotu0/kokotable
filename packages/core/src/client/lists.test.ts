@@ -192,6 +192,11 @@ describe("관계 필터 — 어느 깊이의 목록이든", () => {
       .toEqual([["다리", "못", "상판"], ["다리", "다리"], [], []]);
   });
 
+  it("내보내기에도 그 목록이 실린다 — 줄에 건 관계 열과 같은 꼴", () => {
+    const { rows, columnKeys, readValue } = extractExportData({ rows: SHIPMENTS.slice(1, 3), columns: columns.slice(-2) });
+    expect(rows.map((row) => columnKeys.map((key) => (readValue!(row, key) as unknown[]).length))).toEqual([[2, 2], [1, 0]]);
+  });
+
   it("하나만 이어진 관계는 그 행 하나를 자식으로 본다 — 서버와 같다", () => {
     const seoul = where({ column: "name", operator: "equals", value: "서울" });
     const query = (operator: FilterOperator, value: unknown) => runClientQuery(
