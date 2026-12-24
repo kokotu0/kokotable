@@ -1,4 +1,4 @@
-// 검색 저장소·표 기억·프리셋 메뉴·자동 검색 바·가상 열 카드의 되살아남 시험
+// 검색 저장소·표 기억·프리셋 메뉴·가상 열 카드의 되살아남 시험
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useMemo } from "react";
@@ -6,7 +6,7 @@ import { createMemoryPresetStore, usePresets, type PresetStore, type TableColumn
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../../packages/core/src/columns/helper";
 import { useTableSearch } from "kokotable/engine";
-import { PresetBar, SearchBar, FormulaColumnSection } from "#kit";
+import { PresetBar, FormulaColumnSection } from "#kit";
 import { createSearchStore, createTableMemoryStore, useSearchStore, useSearchStoreBridge, useTableMemory, useVirtualColumns, virtualColumnFields } from "kokotable/renderers/core";
 import { useScreen } from "./fixture";
 
@@ -129,20 +129,6 @@ describe("PresetBar — 고칠 수 없는 프리셋의 기본 지정", () => {
     render(<Harness store={store as PresetStore} />);
     const item = await openDefaultItem();
     expect(item.getAttribute("aria-disabled")).toBe("true");
-  });
-});
-
-// ── 자동 검색 바의 검색 단추 ──
-
-describe("SearchBar — auto 모드의 searchButton", () => {
-  it("searchButton 을 주면 안내 문구와 함께 검색 단추가 있고 누르면 onSearch", () => {
-    const onSearch = vi.fn();
-    const view = render(<SearchBar autoApply onSearch={onSearch} onReset={() => {}} />);
-    expect(screen.queryByRole("button", { name: "검색" })).toBeNull();
-    view.rerender(<SearchBar autoApply searchButton onSearch={onSearch} onReset={() => {}} />);
-    act(() => { fireEvent.click(screen.getByRole("button", { name: "검색" })); });
-    expect(onSearch).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "초기화" })).toBeTruthy();
   });
 });
 

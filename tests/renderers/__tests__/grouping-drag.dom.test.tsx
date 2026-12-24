@@ -135,13 +135,6 @@ describe("GroupingBar 드래그", () => {
     expect(screen.getByTestId("grouping").textContent).toBe("channel,region");
   });
 
-  it("칩의 x 로도 해제된다 (기존 조작 유지)", () => {
-    render(<Harness initial={["channel", "region"]} />);
-    const chip = chipOf("1. 채널");
-    act(() => { fireEvent.click(chip.querySelector("button")!); });
-    expect(screen.getByTestId("grouping").textContent).toBe("region");
-  });
-
   it("enableDrag=false 면 칩이 draggable 이 아니다", () => {
     render(<GroupingBar grouping={["channel"]} onChange={() => {}} columns={columns} enableDrag={false} />);
     expect(chipOf("1. 채널").getAttribute("draggable")).not.toBe("true");

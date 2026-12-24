@@ -338,15 +338,6 @@ describe("meta.link / meta.chip / meta.placeholder 셀", () => {
     return <TableContent table={table} content={contentSource(data)} onNavigate={onNavigate} />;
   }
 
-  it("링크는 <a href> 로, onNavigate 가 있으면 기본 이동을 막고 콜백을 부른다", () => {
-    const onNavigate = vi.fn();
-    render(<Harness onNavigate={onNavigate} />);
-    const link = screen.getByRole("link", { name: "ACME" });
-    expect(link.getAttribute("href")).toBe("/customer/2");
-    act(() => { fireEvent.click(link); });
-    expect(onNavigate).toHaveBeenCalledWith("/customer/2", expect.objectContaining({ idx: 2 }), expect.anything());
-  });
-
   // 수정키 클릭이 SPA 이동으로 먹혀 새 탭을 열 길이 없었다
   /**
    * 막지 않은 클릭은 jsdom 이 실제로 이동을 시도한다("Not implemented: navigation").

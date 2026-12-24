@@ -130,11 +130,15 @@ describe("PivotTable — 열 합계", () => {
 });
 
 describe("searchMode auto — 렌더러 쪽", () => {
-  it("SearchBar autoApply 면 검색 버튼 대신 안내 문구, 초기화만 남는다", () => {
+  it("SearchBar autoApply 면 검색 버튼 대신 안내 문구, 초기화만 남고 searchButton 을 주면 고친 것이 없어도 검색 버튼이 있다", () => {
     const onSearch = vi.fn();
-    render(<SearchBar onSearch={onSearch} onReset={() => {}} isDirty autoApply />);
+    const view = render(<SearchBar onSearch={onSearch} onReset={() => {}} isDirty autoApply />);
     expect(screen.queryByRole("button", { name: "검색" })).toBeNull();
     expect(screen.getByText("입력하면 바로 조회")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "초기화" })).toBeTruthy();
+    view.rerender(<SearchBar onSearch={onSearch} onReset={() => {}} autoApply searchButton />);
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    expect(onSearch).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "초기화" })).toBeTruthy();
   });
 

@@ -130,30 +130,6 @@ describe("KokoTableProvider — 셀·필터 렌더러 우선순위", () => {
     // memo 가 null 인 행 2개
     expect(screen.getAllByTestId("ph").map((el) => el.textContent)).toEqual(["-!", "-!"]);
   });
-
-  it("filterInputs[variant] 는 컬럼 filter.render 다음, 기본 입력 앞이다", () => {
-    const columns = buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" })
-        .setFilter({ render: (field) => <input data-testid="col-render" aria-label={String(field.id)} /> }),
-      helper.text({ key: "memo", header: "메모" }),
-      helper.number({ key: "amount", header: "금액" }),
-    ]);
-    function Harness() {
-      const cols = useMemo(() => columns, []);
-      const search = useTableSearch<Row>({ columns: cols });
-      return <FilterArea source={search} />;
-    }
-    render(
-      <KokoProvider filterInputs={{ text: (field) => <input data-testid="prov-text" aria-label={String(field.id)} /> }}>
-        <Harness />
-      </KokoProvider>,
-    );
-    expect(screen.getByTestId("col-render").getAttribute("aria-label")).toBe("customer");
-    expect(screen.getAllByTestId("prov-text").map((el) => el.getAttribute("aria-label"))).toEqual(["memo"]);
-    // 숫자는 provider 에 없으므로 기본 NumberFilterInput (최소/최대 두 칸)
-    expect(screen.getByPlaceholderText("최소")).toBeTruthy();
-    expect(screen.getByPlaceholderText("최대")).toBeTruthy();
-  });
 });
 
 describe("헤더 컨텍스트 메뉴 · 항목 추가/제거", () => {

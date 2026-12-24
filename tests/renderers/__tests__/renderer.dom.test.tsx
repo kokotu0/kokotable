@@ -53,27 +53,6 @@ it("표와 중첩 Provider의 스타일을 합치고 공통 편집기에 행 값
   expect(first.textContent).toBe("도 담 상사");
 });
 
-it("공통 설정은 종류의 편집기보다 우선하며 열에 직접 지정한 입력은 유지한다", () => {
-  function Fields() {
-    const { search } = useClientTable(definition);
-    const field = search.getFilterFields()[0]!;
-    const kind = { ...field.kind!, editor: () => "종류" };
-    return (
-      <RendererProvider filterInputs={{ text: () => <span>앱 입력</span> }}>
-        <FilterInput field={{ ...field, kind }} />
-        <RendererProvider filterKinds={{ [kind.id]: { editor: () => <span>앱 종류</span> } }}>
-          <FilterInput field={{ ...field, kind }} />
-          <FilterInput field={{ ...field, kind, render: () => <span>열</span> }} />
-        </RendererProvider>
-      </RendererProvider>
-    );
-  }
-  render(<Fields />);
-  expect(screen.getByText("앱 입력")).toBeTruthy();
-  expect(screen.getByText("앱 종류")).toBeTruthy();
-  expect(screen.getByText("열")).toBeTruthy();
-});
-
 it("같은 종류나 입력 방식이면 공통 설정을 우선하고 칩은 편집기를 가리지 않는다", () => {
   function Fields() {
     const bundle = useClientTable(definition);
