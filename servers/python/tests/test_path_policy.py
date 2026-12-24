@@ -398,7 +398,7 @@ def test_global_filter_fields_narrow_auto_discovery_within_the_boundary(db: Sess
     # 숨은 열(password_hash · secret_note)을 이름 대도 검색어로 떠볼 수 없다
     hidden = POSTS.run(db, req(globalFilter="alicehash", globalFilterFields=["author.password_hash", "secret_note"]))
     assert hidden.meta.globalFilterFields == []
-    assert hidden.meta.total_count == POSTS.run(db, req()).meta.total_count  # 본 칸이 없으면 조건도 없다(클라이언트와 같다)
+    assert (hidden.data, hidden.meta.total_count) == ([], 0)  # 본 칸이 없으면 맞는 행도 없다
 
     # 목록이 없으면 옛 응답 그대로 — meta 에 키가 없다
     assert "globalFilterFields" not in POSTS.run(db, req(globalFilter="orphan")).meta.model_dump()
