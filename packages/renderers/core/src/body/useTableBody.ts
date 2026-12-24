@@ -21,6 +21,7 @@ import { arrangeGroupedColumns, declaredLeafRank } from "./columns";
 import { editingOf, useTableEditing, type EditingOptions, type UseTableEditingReturn } from "./useTableEditing";
 import { bundleOfInput, type TableInput } from "../tableInput";
 import { contentSource } from "../../../../core/src/adapters/sources";
+import { recordsOf } from "../../../../core/src/rows/rowModel";
 import { virtualWindow, type VirtualColumns, type VirtualRows, type VirtualWindow } from "./virtual";
 
 /** 표 객체를 받았으면 TanStack 표와, 그 표에서 만든 행 상태 · 편집을 깐다 — 넘긴 값이 이긴다 */
@@ -391,7 +392,8 @@ export function useTableBody<T extends RowData>(input: UseTableBodyOptions<T>): 
       : declaredLeaves),
     [table, anyPinned, declaredLeaves, pinningState],
   );
-  const rows = table.getRowModel().rows;
+  const rowModel = table.getRowModel();
+  const { rows } = rowModel;
   const grouped = !!groupItems && groupItems.length > 0;
   const headerGroupCount = table.getHeaderGroups().length;
 
@@ -496,15 +498,13 @@ export function useTableBody<T extends RowData>(input: UseTableBodyOptions<T>): 
    */
   const findGroupRow = useMemo(() => {
     // 일반 표와 접힌 그룹은 원본 행을 찾지 않는다. 첫 말단을 그릴 때만 색인을 채운다.
-    let index: Map<T, Row<T>> | undefined;
-    return (original: T) => {
-      if (!index) {
-        index = new Map();
-        for (const row of rows) index.set(row.original, row);
-      }
-      return index.get(original);
+    let index: Map<T, number> | undefined;
+    return (original: T): Row<T> | undefined => {
+      index ??= new Map(recordsOf(rowModel).records.map((record, at) => [record, at]));
+      const at = index.get(original);
+      return at === undefined ? undefined : recordsOf(rowModel).rowAt(at);
     };
-  }, [rows]);
+  }, [rowModel]);
 
   /**
    * 고정 열의 sticky 오프셋은 앞에 보이는 열 폭의 합이라 숨김 상태도 반영한다.

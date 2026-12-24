@@ -420,9 +420,8 @@ export function useTableEditing<T extends RowData>({
     for (const key of lost) waiting.current.delete(key);
     if (lost.length > 0) setPendingCells((prev) => lost.reduce((map, key) => withKey(map, key, undefined), prev));
     // 앱이 거절을 받아 앞 자료로 되돌리면 새 자료와 오류가 한꺼번에 온다 — 그 오류는 남긴다
-    const { rowsById } = table.getCoreRowModel();
     for (const key of commitErrors.keys()) {
-      const row = rowsById[key.slice(0, key.lastIndexOf("\u0000"))];
+      const row = table.getCoreRowModel().rowsById[key.slice(0, key.lastIndexOf("\u0000"))];
       if (shownErrors.current.has(key) || (row && isPositionalRow(table, row))) setCommitErrors((prev) => withKey(prev, key, undefined));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps

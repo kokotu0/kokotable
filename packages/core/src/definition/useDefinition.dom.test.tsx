@@ -381,7 +381,8 @@ describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
   it.each([["마지막 행", "r39"], ["다른 쪽의 행", "r99"]])("고른 행이 %s 하나뿐이어도 다시 훑지 않는다", (_, id) => {
     const rerender = counted([id]);
     rerender();
-    expect(rerender().row).toBe(0);
+    // 고른 첫 행과 고르지 않은 첫 행만 — 고를 수 있는지 묻는다
+    expect(rerender().row).toBeLessThanOrEqual(2);
   });
 
   it("전체 · 일부 판정은 TanStack 과 같다 — 고를 수 없는 행 · 하위 행 · 다른 쪽에서 고른 행까지", () => {

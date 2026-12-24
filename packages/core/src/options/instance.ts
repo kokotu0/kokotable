@@ -11,6 +11,7 @@ import type { SearchState } from "../state/search";
 import { sanitizeSearchState } from "../state/sanitizeSearchState";
 import { deriveOperators } from "../columnFilters/deriveOperators";
 import type { TableBundle } from "../definition/types";
+import { selectedHere } from "../adapters/sources";
 import { fromSortEntries, splitGroupBy, toSortEntries } from "./normalize";
 import type { GroupByEntry, KokoTableInstance, SortKey, TableState, TableStatus } from "./types";
 
@@ -145,7 +146,7 @@ export function useTableInstance<T extends RowData>(bundle: TableBundle<T>): Kok
     },
     selection: {
       ids: selectedIds,
-      get rows() { return tanstack.getSelectedRowModel().rows.map((row) => row.original); },
+      get rows() { return [...selectedHere(tanstack)]; },
       set: actions.setSelection,
       clear: actions.clearSelection,
     },

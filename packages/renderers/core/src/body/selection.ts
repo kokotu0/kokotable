@@ -6,6 +6,7 @@ import type { TableRowAction } from "../../../../core/src/definition/types";
 import type { TableRowContext } from "../../../../core/src/definition/types";
 import type { AnySelectionSource } from "../../../../core/src/types/table";
 import { rowContextOf } from "../../../../core/src/rows/rowId";
+import { toggleAllRows } from "../../../../core/src/rows/rowModel";
 import { useTableLabels } from "../provider";
 import { canExpandRow } from "./columns";
 
@@ -171,7 +172,7 @@ export function useSelectAllControl<T extends RowData>(table: Table<T>, selectAl
     visible: selectAll && table.options.enableMultiRowSelection !== false,
     checked: all,
     indeterminate: some,
-    onChange: table.getToggleAllPageRowsSelectedHandler(),
+    onChange: (event) => toggleAllRows(table, (event as { target: HTMLInputElement }).target.checked),
     ariaLabel: labels.ui.selectAll,
   };
 }

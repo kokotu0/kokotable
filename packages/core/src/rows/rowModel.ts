@@ -1,56 +1,120 @@
 import {
   createRow, getCoreRowModel, getMemoOptions, memo,
-  type Row, type RowData, type RowModel, type Table, type TableFeature,
+  type Row, type RowData, type RowModel, type Table,
 } from "@tanstack/react-table";
 
-/** 칸을 만든 적이 있는 행 — 화면에 그린 행이다 */
-const drawn = new WeakSet<object>();
+/** 행 모델이 담은 기록과 행 id, 자리로 찾는 행 객체 — 행 객체를 만들지 않고 훑는 쪽이 읽는다 */
+interface ModelRecords<T extends RowData> { ids: readonly string[]; records: readonly T[]; rowAt: (index: number) => Row<T> }
 
-/** 행이 칸을 만들 때 적어 둔다 — `tableOptions._features` 로 넘긴다 */
-export const markDrawnRows: TableFeature = {
-  createCell: (_cell, _column, row) => { drawn.add(row); },
-};
+const modelRecords = new WeakMap<object, ModelRecords<any>>();
 
-function isEmpty(cache: object | undefined): boolean {
-  for (const _ in cache) return false;
-  return true;
+/** 행 모델의 `flatRows` 와 같은 차례의 id · 기록 — 모든 행을 보되 행 객체는 필요 없을 때 쓴다 */
+export function recordsOf<T extends RowData>(model: RowModel<T>): ModelRecords<T> {
+  return modelRecords.get(model) ?? {
+    ids: model.flatRows.map((row) => row.id), records: model.flatRows.map((row) => row.original), rowAt: (index) => model.flatRows[index]!,
+  };
 }
 
-/** 그리지도 값을 읽지도 않은 행인가 — 기억한 값이 없어 새로 만든 행과 다르지 않다 */
-function isUntouched(row: Row<any>): boolean {
-  return !drawn.has(row) && isEmpty(row._valuesCache) && isEmpty(row._uniqueValuesCache) && isEmpty(row._groupingValuesCache);
+/** 읽을 때 만드는 칸의 원천 — `at` 은 같은 자리에 늘 같은 값을 준다 */
+interface Slots { at: (from: any) => unknown; settled?: () => void }
+const slotsOf = new WeakMap<object, Slots>();
+
+/**
+ * 처음 읽을 때 만들어 그 자리에 둔다. 앱이 배열을 제자리에서 정렬할 수도 있어 쓰기도 받는다.
+ * 10만 자리에 하나씩 두므로 읽기와 쓰기를 함수 하나가 맡는다 — 쓰기로 불리면 값이 온다.
+ * 이 함수는 표나 행을 쥐면 안 된다 — V8 은 접근자를 객체의 모양에 적어 표가 사라진 뒤에도 남긴다. 그래서 `this` 로 찾는다.
+ */
+function defer(target: object, key: PropertyKey, from: PropertyKey = key): void {
+  const access = function (this: object, ...given: unknown[]): unknown {
+    const { at, settled } = slotsOf.get(this)!;
+    const value = given.length ? given[0] : at(from);
+    const slot = { value, writable: true, enumerable: true, configurable: true };
+    if (given.length) Object.defineProperty(this, key, slot);
+    // 앱이 얼린 것에는 둘 수 없다
+    else if (!Reflect.defineProperty(this, key, slot)) return value;
+    settled?.();
+    return value;
+  };
+  Object.defineProperty(target, key, { get: access, set: access, enumerable: true, configurable: true });
+}
+
+/** 칸마다 읽을 때 만드는 보통 배열 */
+function lazyArray<V>(length: number, at: (index: number) => V): V[] {
+  const list: V[] = [];
+  let left = length;
+  slotsOf.set(list, { at, settled: () => {
+    left -= 1;
+    if (left > 0 || !Object.isExtensible(list)) return;
+    // 접근자를 뒀던 배열은 값만 남아도 V8 이 느린 꼴로 둔다(훑기가 스무 배). 모두 만들었으면 제자리에서 다시 채운다
+    const all = list.slice();
+    list.length = 0;
+    for (const value of all) list.push(value);
+  } });
+  for (let index = 0; index < length; index += 1) defer(list, index);
+  return list;
 }
 
 /**
- * TanStack 의 `getCoreRowModel` 과 같은 답을 내되, 자료가 바뀌어도 기록 · 자리 · id 가 그대로인 행은 앞의 행 객체를 다시 쓴다.
- * 10만 행에서 하나만 바뀌어도 행 객체(하나에 4KB 남짓)를 모두 새로 만들던 것을 막는다.
+ * TanStack 의 `getCoreRowModel` 과 같은 답을 내되, 행 객체는 누가 그 행을 읽을 때 만든다.
+ * 행 객체 하나가 4KB 남짓이라 10만 행이면 화면에 보이는 것이 20줄이어도 400MB 를 넘게 쓰던 것을 막는다.
+ * `rows` 는 보통 배열이고 칸마다 접근자(getter)가 있다 — 전체를 훑으면 그때 모두 만들어진다.
  *
- * 그렸거나 값을 읽은 행은 늘 새로 만든다 — 앱이 기록을 제자리에서 고치고 새 배열을 넘겨도 화면이 새 값을 그려야 한다.
  * 하위 행이 있는 표(`getSubRows`)는 TanStack 의 것을 그대로 쓴다.
  */
-export function getReusedRowModel<T extends RowData>(): (table: Table<T>) => () => RowModel<T> {
+export function getLazyRowModel<T extends RowData>(): (table: Table<T>) => () => RowModel<T> {
   return (table) => {
-    const nested = getCoreRowModel<T>()(table);
-    let last: Row<T>[] = [];
-    const flat = memo(
+    const flat = () => memo(
       () => [table.options.data],
       (data: T[]) => {
-        const model: RowModel<T> = { rows: [], flatRows: [], rowsById: {} };
-        for (let index = 0; index < data.length; index += 1) {
-          const original = data[index]!;
-          const id = table._getRowId(original, index);
-          const before = last[index];
-          const row = before?.original === original && before.id === id && isUntouched(before)
-            ? before : createRow(table, id, original, index, 0);
-          model.rows.push(row);
-          model.flatRows.push(row);
-          model.rowsById[row.id] = row;
-        }
-        last = model.rows;
+        // 앱이 배열을 제자리에서 고쳐도 이 모델의 행은 지금 것이다
+        const records = data.slice();
+        const ids = records.map((original, index) => table._getRowId(original, index));
+        const made = new Array<Row<T> | undefined>(records.length);
+        // `rows` 의 차례를 앱이 바꿔도 id 와 자리로 찾는 행은 그대로다
+        const rowAt = (index: number) => made[index] ??= createRow(table, ids[index]!, records[index]!, index, 0);
+        const model = { rows: lazyArray(records.length, rowAt) } as RowModel<T>;
+        let flatRows: Row<T>[] | undefined;
+        let rowsById: Record<string, Row<T>> | undefined;
+        const byId = () => {
+          const rows: Record<string, Row<T>> = {};
+          slotsOf.set(rows, { at: rowAt });
+          ids.forEach((id, index) => defer(rows, id, index));
+          return rows;
+        };
+        slotsOf.set(model, { at: (part) => part === "flatRows" ? flatRows ??= lazyArray(records.length, rowAt) : rowsById ??= byId() });
+        defer(model, "flatRows");
+        defer(model, "rowsById");
+        modelRecords.set(model, { ids, records, rowAt });
         return model;
       },
       getMemoOptions(table.options, "debugTable", "getRowModel", () => table._autoResetPageIndex()),
     );
-    return () => (table.options.getSubRows ? nested() : flat());
+    // 쓰는 쪽 하나만 둔다 — 둘 다 두면 하위 행을 켰다 끄는 사이 바뀐 열을 모르고 앞의 행을 준다
+    let nested: boolean | undefined;
+    let read: () => RowModel<T>;
+    return () => {
+      const now = !!table.options.getSubRows;
+      if (now !== nested) {
+        nested = now;
+        read = now ? getCoreRowModel<T>()(table) : flat();
+      }
+      return read();
+    };
   };
+}
+
+/** 보이는 쪽을 모두 고르거나 푼다 — `table.toggleAllPageRowsSelected(on)` 과 같되, `select.can` 이 없으면 행 객체를 만들지 않는다 */
+export function toggleAllRows<T extends RowData>(table: Table<T>, on: boolean): void {
+  const { enableRowSelection = true, enableMultiRowSelection = true, _features } = table.options;
+  const known = modelRecords.get(table.getRowModel());
+  // 앱이 넣은 TanStack 기능은 고르는 방법을 바꿀 수 있어 TanStack 에 맡긴다
+  if (!known || _features?.length || enableMultiRowSelection !== true) return table.toggleAllPageRowsSelected(on);
+  table.setRowSelection((before) => {
+    const next = { ...before };
+    known.ids.forEach((id, index) => {
+      if (!on) delete next[id];
+      else if (enableRowSelection === true || known.rowAt(index).getCanSelect()) next[id] = true;
+    });
+    return next;
+  });
 }
