@@ -419,6 +419,15 @@ def test_unknown_and_forbidden_paths_get_the_same_answer(db: Session) -> None:
         assert "password_hash" not in detail and "tenant_idx" not in detail and "internal_note" not in detail
 
 
+@pytest.mark.parametrize(
+    "operation",
+    [req(grouping=["author"]), req(grouping=["title"], groupExpansion={"path": [{"key": "author", "value": 1}]})],
+)
+def test_a_relation_is_not_a_group_column(db: Session, operation: TableRequest) -> None:
+    """펼침 경로의 관계 이름은 말없이 버려져, 펼치지 않은 그룹의 모든 행이 나왔다."""
+    assert "author: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다" in rejected(POSTS, db, operation)
+
+
 def test_pivot_spec_sources_are_checked_too(db: Session) -> None:
     spec = PivotSpec(
         axes=([ColumnSpec(source="author.password_hash")], [ColumnSpec(source="title")]),
