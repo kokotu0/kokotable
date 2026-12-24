@@ -331,10 +331,6 @@ class ColumnFilterMixin:
             # Linear Filter 특별 처리 (가상 경로 지원)
             if filter_fn in ["linearExact", "linearContains", "linearExists"]:
                 logger.debug(f"[QueryBuilder] Linear 필터 감지 (filterFn): {path} {filter_fn}")
-                if isinstance(value, dict) and "relation" not in value and isinstance(value.get("terms"), list):
-                    # relation 만 빠진 값은 조건 없이 지나간다(demo-site/docs/client-server-parity.md)
-                    logger.debug(f"  Linear 필터에 relation 이 없음: {value}")
-                    return self
                 from ...request import LinearOperator
 
                 filter_fn_typed = cast(LinearOperator, filter_fn)
