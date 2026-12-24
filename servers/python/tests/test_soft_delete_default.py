@@ -9,7 +9,7 @@ from sqlalchemy.orm import registry
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel, select
 
-from kokotable_server import Field, HTTPException, Records, TableQuery, response_to_json
+from kokotable_server import Field, HTTPException, Records, TableQuery, TableRequest, response_to_json
 
 from .models import Article, Order
 
@@ -100,6 +100,14 @@ class TestDeletedLines:
     def test_with_deleted_of_one_model_opens_only_that_model(self, trees: Session):
         branches = rows(self.TREES, trees, with_deleted=[Branch])[0]["branches"]
         assert [[leaf["idx"] for leaf in branch["leaves"]] for branch in branches] == [[1], [3], []]
+
+    def test_groups_and_counts_leave_them_out(self, trees: Session):
+        def nodes(key: str, *counted: str) -> dict:
+            page = self.TREES.run(trees, TableRequest(grouping=[key], aggregation={path: ["count"] for path in counted}))
+            return {node.group_value: [node.aggregates[path]["count"] for path in counted] for node in page.groups.nodes}
+
+        assert nodes("idx", "branches.idx", "branches.leaves.idx") == {1: [2, 1]}
+        assert nodes("branches.idx", "branches.leaves.idx") == {1: [1], 3: [0]}
 
     def test_through_a_parent(self, trees: Session):
         # 지운 가지 2 는 맨 위의 행이라 빠진다
