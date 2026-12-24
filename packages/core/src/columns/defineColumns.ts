@@ -4,7 +4,7 @@
  * 종류마다의 기본은 `columns/kinds.ts` 의 표 하나에 있고, 여기서는 그 위에 앱이 적은 칸을 얹어 표 열 정의를 한 번에 만든다.
  */
 import type { RowData } from "@tanstack/react-table";
-import type { ColumnMeta, Path, TableColumnDef } from "../types/column";
+import type { ColumnMeta, Path, RelationPath, TableColumnDef, ValueOfKey } from "../types/column";
 import type { FilterSpec } from "../columnFilters/filter";
 import type { AnyFilterKind } from "../filters/filterKind";
 import type { AggregationId } from "../grouping/aggregate";
@@ -13,7 +13,10 @@ import { inferVariant } from "../columnFilters/deriveOperators";
 import { filterKindVariant } from "../filters/kind";
 import { builtinKindForVariant, cascadeKind } from "../filters/kinds";
 import { cascadeTreeKind } from "../filters/kinds/cascade";
-import { offeredOperators, OPERATORS_BY_VARIANT, type FilterOperator, type FilterVariant } from "../filters/operators";
+import {
+  offeredOperators, OPERATORS_BY_VARIANT, type DateOperator, type FilterOperator, type FilterVariant, type LinearOperator,
+  type ListOperator, type NumberOperator, type PassOperator, type RelationOperator, type TextOperator,
+} from "../filters/operators";
 import { footerTotal, type FooterTotalFn } from "../grouping/footerTotal";
 import { tableLocaleOf } from "../tableLocale";
 import { pathAccessor } from "../utils/getValue";
@@ -22,75 +25,116 @@ import { KINDS, type AnyColumn, type ColumnKind } from "./kinds";
 import { toSelectOptions, withAllOption } from "./options";
 import { isCascadeOptions, isLoadedOptions } from "./props";
 import type {
-  BooleanProps, CompositeProps, DateProps, DisplayProps, LinearProps, LoadedOptions, NumberProps, OptionItem, OptionList,
-  Options, PassThroughProps, RelationProps, TextProps,
+  BooleanProps, CompositeProps, DateProps, DisplayProps, FilterProps, LinearProps, LoadedOptions, NumberProps, OptionItem,
+  OptionList, OptionValue, Options, PassThroughProps, RelationProps, TextProps,
 } from "./props";
-import type { RelationInnerColumn, RelationInnerOption } from "./presets/relation";
+import type { RelationConditionOperator, RelationInnerOption } from "./presets/relation";
 import type { ColumnMetaSource } from "./read";
 
-/** 관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다 */
-export interface RelationField {
-  /** 관계 행 안의 필드 경로 */
-  key: string;
+/**
+ * 자리에서 적지 않고 `const LIST = ["a", "b"]` 로 빼 둔 배열 — 타입이 `string[]` 라 값을 볼 수 없어 받아 준다.
+ * 자리에서 적은 배열은 글자 하나하나가 타입이라 여기에 맞지 않고, 틀린 값이 걸린다.
+ */
+type WideArray<S> = readonly S[] & { indexOf: (item: S) => number };
+
+/**
+ * 관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다.
+ * `P` 는 관계 행 안의 필드 경로다. `defineColumns` 가 열의 `key` 에서 읽어 오타를 잡는다.
+ */
+export type RelationField<P extends string = string> = {
   /** 조건 편집기에 보일 이름 */
   header: string;
-  /** `text` · `number` · `boolean` · `select` · `tree` · `isNull`. 없으면 연산자 전부에 기본 `equals` */
-  type?: "text" | "number" | "boolean" | "select" | "tree" | "isNull";
   /** `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다 */
   options?: readonly RelationInnerOption[] | LoadedOptions<RelationInnerOption>;
   /** 이 필드에서 고를 수 있는 연산자. 없으면 `type` 에 맞는 전부. */
-  operators?: RelationInnerColumn["operators"];
-  /** `type: "tree"` 의 단계 필드 (위 → 아래) */
-  levels?: RelationInnerColumn["levels"];
+  operators?: readonly RelationConditionOperator[];
+} & ({
+  /** 관계 행 안의 필드 경로 — 안의 목록도 지난다 */
+  key: P;
+  /** `text` · `number` · `boolean` · `select` · `isNull` · `tree`. 없으면 연산자 전부에 기본 `equals` */
+  type?: "text" | "number" | "boolean" | "select" | "isNull";
+  levels?: undefined;
+} | {
+  /** 조건 편집기의 이름일 뿐이다 — 경로는 `levels` 에 적는다 */
+  key: P | (string & {});
+  type: "tree";
+  /** 단계 필드의 경로 (위 → 아래) */
+  levels?: readonly P[] | WideArray<string>;
+});
+
+/** 열 종류가 받는 연산자 — 네 서버와 브라우저가 그 종류에서 뜻대로 거르는 것. 나머지는 글자 비교로 떨어져 엉뚱한 행이 남는다 */
+interface OperatorsOf {
+  text: TextOperator | ListOperator | "isEmpty";
+  number: NumberOperator | ListOperator;
+  date: DateOperator | ListOperator;
+  boolean: "equals" | "notEquals" | "isEmpty" | ListOperator;
+  relation: RelationOperator;
+  linear: LinearOperator;
+  composite: FilterOperator;
 }
 
-type FilterInput<P> = P extends { filter?: infer F }
-  ? boolean | FilterVariant | (Omit<NonNullable<F>, "operators" | "applyOnChange"> & {
-    operators?: readonly FilterOperator[] | "all";
-    /** 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 */
-    apply?: ApplyMode;
-  })
-  : never;
+/** 값을 읽는 열 종류 */
+type ValueType = keyof OperatorsOf;
+
+type FilterObject<D extends ValueType> = Omit<FilterProps<D>, "kind" | "operators" | "defaultOperator" | "applyOnChange"> & {
+  /** 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 */
+  apply?: ApplyMode;
+} & ({
+  kind?: undefined;
+  operators?: readonly (OperatorsOf[D] | PassOperator)[] | "all";
+  defaultOperator?: OperatorsOf[D] | PassOperator;
+} | {
+  /** 직접 만든 필터 종류 — 연산자는 그 종류의 이름이다. 이름까지 검사하려면 `filter: filterSpec(kind, { … })` */
+  kind: AnyFilterKind;
+  operators?: readonly string[];
+  defaultOperator?: string;
+});
+
+type Scalar = string | number | boolean;
 
 /** 구조 값 열(relation · linear · composite)의 선택지 — 셀 값(행 배열)이 아니라 고르는 값(id 등)의 목록이다 */
-type ScalarOptions = OptionList<string | number | boolean> | LoadedOptions<OptionItem<string | number | boolean>>
-  | ReadonlyArray<string | number | boolean>;
+type ScalarOptions = OptionList<Scalar> | LoadedOptions<OptionItem<Scalar>> | readonly Scalar[];
+
+/** 값을 그대로 읽는 열의 선택지 — 줄여 적은 값 배열도 `{ value, label }` 처럼 그 열의 값이어야 한다 */
+type ValueOptions<V> = Options<OptionValue<V>> | (unknown extends V ? readonly Scalar[] : ShortOptions<Extract<OptionValue<V>, Scalar>>);
+
+type ShortOptions<V extends Scalar> = readonly V[] | ([V] extends [string] ? WideArray<string> : [V] extends [number] ? WideArray<number> : never);
 
 /**
  * 열 props 를 객체 꼴로 다듬는다 — 표시는 `hidden`, 집계는 이름 하나 · 목록, 선택지는 값 배열도, 필터는 끄기 · 종류 줄임도 받는다.
  * 옛 `visibility` · `agg` 객체 · 관계의 `innerColumns` 는 공개 꼴에서 뺀다(같은 일은 한 길).
  */
-type Shape<P, Scalar extends boolean = false> = Omit<P, "visibility" | "agg" | "filter" | "options" | "innerColumns"> & {
+type Shape<P> = Omit<P, "visibility" | "agg" | "filter" | "options" | "innerColumns"> & {
   /** `true` = 처음엔 숨김(열 보이기에서 켤 수 있다), `"always"` = 표에 그리지 않는다(필터는 남는다 — 없애려면 `filter: false`) */
   hidden?: boolean | "always";
   /** 처음 고정할 쪽 — 가로로 밀어도 남는다. 여러 열이면 선언한 순서대로 붙는다 */
   pin?: "left" | "right";
-} & ("agg" extends keyof P ? {
+};
+
+/** 값을 읽는 열 — 종류 `D` 의 props 에 집계 · 필터 · 선택지를 더한 것 */
+type ValueShape<P, D extends ValueType, O> = Shape<P> & {
   /** 묶은 그룹 줄의 집계 — `"sum"` 또는 `["sum", "avg"]`. 기본 없음. `false` 면 사용자가 메뉴에서 집계를 더할 수도 없다 */
   agg?: AggregationId | readonly AggregationId[] | false;
   /** 표 바닥 합계 줄 — 묶지 않았으면 이 쪽의 행, 묶었으면 맨 위 그룹을 합친다. 같은 함수가 `agg` 에도 들어간다 */
   total?: FooterTotalFn;
-} : unknown) & ("filter" extends keyof P ? {
   /** `false` 면 필터 구역에서 뺀다(`true` 는 기본 그대로 — `filter: isAdmin` 처럼 쓴다). 종류 이름만 주면 `{ variant }` 의 줄임. `operators: "all"` 은 그 종류의 연산자 전부 */
-  filter?: FilterInput<P>;
-} : unknown) & ("options" extends keyof P ? {
+  filter?: boolean | FilterVariant | FilterObject<D>;
   /** 선택지 — 값 배열(`["a", "b"]`, 라벨 = 값)이나 `{ value, label }` 목록. 있으면 필터가 고르기가 된다 */
-  options?: Scalar extends true ? ScalarOptions
-    : P extends { options?: infer O } ? NonNullable<O> | ReadonlyArray<string | number | boolean> : never;
-} : unknown) & ("innerColumns" extends keyof P ? {
-  /** 관계 필터에서 조건을 걸 수 있는 안쪽 필드 */
-  fields: readonly RelationField[];
-} : unknown);
+  options?: O;
+};
 
 /** 값을 읽는 열 종류 → 그 종류의 props */
 interface ColumnTypeProps<T extends RowData, K extends string> {
-  text: Shape<TextProps<T, K>>;
-  number: Shape<NumberProps<T, K>>;
-  date: Shape<DateProps<T, K>>;
-  boolean: Shape<BooleanProps<T, K>>;
-  relation: Shape<RelationProps<T, K>, true>;
-  linear: Shape<LinearProps<T, K>, true>;
-  composite: Shape<CompositeProps<T, K>, true>;
+  text: ValueShape<TextProps<T, K>, "text", ValueOptions<ValueOfKey<T, K>>>;
+  number: ValueShape<NumberProps<T, K>, "number", ValueOptions<ValueOfKey<T, K>>>;
+  date: ValueShape<DateProps<T, K>, "date", ValueOptions<ValueOfKey<T, K>>>;
+  boolean: ValueShape<BooleanProps<T, K>, "boolean", ValueOptions<ValueOfKey<T, K>>>;
+  relation: ValueShape<RelationProps<T, K>, "relation", ScalarOptions> & {
+    /** 관계 필터에서 조건을 걸 수 있는 안쪽 필드 */
+    fields: ReadonlyArray<RelationField<RelationPath<ValueOfKey<T, K>>>>;
+  };
+  linear: ValueShape<LinearProps<T, K>, "linear", ScalarOptions>;
+  composite: ValueShape<CompositeProps<T, K>, "composite", ScalarOptions>;
 }
 
 /** 표에 그리지 않고 필터로만 쓰는 구조 값 종류 — 행에 없는(서버만 아는) 필드도 `id` 로 건다 */

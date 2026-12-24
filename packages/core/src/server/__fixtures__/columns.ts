@@ -21,7 +21,7 @@ export interface SalesRow {
   ordered_at: string;
   memo: string | null;
   active: boolean;
-  items: Array<{ name: string; quantity: number; sku_idx: number }>;
+  items: Array<{ name: string; quantity: number; unit: string; sku_idx: number }>;
 }
 
 const CHANNELS = ["쿠팡", "네이버", "자사몰", "오프라인"];

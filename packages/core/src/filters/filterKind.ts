@@ -258,8 +258,8 @@ export type RegisteredFilterSpec = {
 
 /**
  * 등록되지 않은 kind 객체를 **인라인**으로 쓸 때 — 좁힐 근거가 없으므로 연산자·기본값을 여기서 줄 수 없다.
- * 연산자·기본값을 주려면 (1) `FilterKindRegistry` 를 병합하거나 (2) `filterSpec(kind, spec)` /
- * `ColumnBuilder.setFilter({ kind, … })` 처럼 kind 가 제네릭 인자로 잡히는 자리를 쓴다(`CheckedFilterSpec`).
+ * 연산자·기본값을 주려면 (1) `FilterKindRegistry` 를 병합하거나 (2) kind 가 제네릭 인자로 잡히는
+ * `filterSpec(kind, spec)` 을 쓴다(`CheckedFilterSpec`).
  * (TS 는 객체 리터럴 안에서 한 속성의 타입을 다른 속성의 값으로 좁히지 못한다 — 등록이 그 대체다.)
  */
 export interface UnregisteredFilterSpec extends FilterSpecCommon<any> {

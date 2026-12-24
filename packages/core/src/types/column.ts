@@ -223,6 +223,20 @@ export type Path<T, D extends 0 | 1 | 2 | 3 = 3> =
       }[Extract<keyof T, string>];
 
 /**
+ * `Path` 처럼 점 경로를 풀되 **목록 안으로도** 들어간다 (`"details.product.name"`). 관계 열의 안쪽 필드 후보다.
+ * 값의 안쪽을 타입이 모르면(`unknown` · 글자 목록 · 행에 없는 이름) 아무 문자열이나 받는다.
+ */
+export type RelationPath<V> = [DeepPath<NonNullable<V>>] extends [never] ? string : DeepPath<NonNullable<V>>;
+
+type DeepPath<T, D extends 0 | 1 | 2 | 3 = 3> =
+  [D] extends [0] ? never
+    : T extends readonly (infer E)[] ? DeepPath<NonNullable<E>, D>
+      : T extends PathLeaf ? never
+        : {
+          [K in Extract<keyof T, string>]: K | `${K}.${DeepPath<NonNullable<T[K]>, Prev[D]>}`;
+        }[Extract<keyof T, string>];
+
+/**
  * 컬럼 `key` 에 올 수 있는 것 — 행 타입의 키·점 경로를 **후보로 띄우되 아무 문자열도 받는다**.
  *
  * `(string & {})` 가 핵심이다. 그냥 `Path<T> | string` 이면 유니온이 `string` 으로 접혀 후보가 사라진다.

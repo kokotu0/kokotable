@@ -12,7 +12,7 @@ import { BUILTIN_FILTER_KINDS } from "../filters/kinds";
 import { defineColumns, type KokoColumnInput } from "./defineColumns";
 import { cascade, load } from "./props";
 
-interface Item { product: { name: string }; quantity: number }
+interface Item { product: { name: string }; quantity: number; kind?: number; memo?: string; sido?: string; city?: string }
 interface Order {
   idx: number;
   order_no: string;
@@ -459,8 +459,8 @@ describe("defineColumns — 겹치는 칸의 규칙", () => {
   it("직접 만든 필터 종류 — 연산자는 준 것, 없으면 종류의 것. 기본 연산자는 둘 다 안 줄 때만 종류의 것", () => {
     expect(built(
       { type: "number", key: "amount", header: "금액", filter: { kind: money } },
-      { type: "number", key: "amount", header: "금액", filter: { kind: money, operators: ["near"] as never } },
-      { type: "number", key: "amount", header: "금액", filter: { kind: money, defaultOperator: "lte" as never } },
+      { type: "number", key: "amount", header: "금액", filter: { kind: money, operators: ["near"] } },
+      { type: "number", key: "amount", header: "금액", filter: { kind: money, defaultOperator: "lte" } },
       { type: "number", key: "amount", header: "금액", filter: { kind: money, variant: "custom" } },
       { type: "text", key: "order_no", header: "주문번호", filter: { kind: bare } },
       { type: "text", key: "status", header: "상태", options: ["done"], filter: { kind: bare } },

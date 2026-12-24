@@ -939,22 +939,33 @@ interface PresetStore
 
 타입 · `packages/core/src/columns/defineColumns.ts`
 
-관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다
+관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다.
+`P` 는 관계 행 안의 필드 경로다. `defineColumns` 가 열의 `key` 에서 읽어 오타를 잡는다.
 
 ```ts
-interface RelationField
+type RelationField<P extends string = string> = {
+  // 조건 편집기에 보일 이름
+  header: string;
+  // `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다
+  options?: readonly RelationInnerOption[] | LoadedOptions<RelationInnerOption>;
+  // 이 필드에서 고를 수 있는 연산자. 없으면 `type` 에 맞는 전부.
+  operators?: readonly RelationConditionOperator[];
+} & ({
+  // 관계 행 안의 필드 경로 — 안의 목록도 지난다
+  key: P;
+  // `text` · `number` · `boolean` · `select` · `isNull` · `tree`. 없으면 연산자 전부에 기본 `equals`
+  type?: "text" | "number" | "boolean" | "select" | "isNull";
+  levels?: undefined;
+} | {
+  // 조건 편집기의 이름일 뿐이다 — 경로는 `levels` 에 적는다
+  key: P | (string & {});
+  type: "tree";
+  // 단계 필드의 경로 (위 → 아래)
+  levels?: readonly P[] | WideArray<string>;
+});
 ```
 
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `key` | `string` | 해당 없음 (필수) | 관계 행 안의 필드 경로 |
-| `header` | `string` | 해당 없음 (필수) | 조건 편집기에 보일 이름 |
-| `type?` | `"text" \| "number" \| "boolean" \| "select" \| "tree" \| "isNull"` | 미기재 | `text` · `number` · `boolean` · `select` · `tree` · `isNull`. 없으면 연산자 전부에 기본 `equals` |
-| `options?` | `readonly RelationInnerOption[] \| LoadedOptions<RelationInnerOption>` | 미기재 | `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다 |
-| `operators?` | `RelationInnerColumn["operators"]` | 미기재 | 이 필드에서 고를 수 있는 연산자. 없으면 `type` 에 맞는 전부. |
-| `levels?` | `RelationInnerColumn["levels"]` | 미기재 | `type: "tree"` 의 단계 필드 (위 → 아래) |
-
-관련: [`RelationInnerOption`](api-engine.md#relationinneroption) · [`LoadedOptions`](api-kokotable.md#loadedoptions) · [`RelationInnerColumn`](api-engine.md#relationinnercolumn)
+관련: [`RelationInnerOption`](api-engine.md#relationinneroption) · [`LoadedOptions`](api-kokotable.md#loadedoptions) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator)
 
 ### `SortKey`
 

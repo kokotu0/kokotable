@@ -332,12 +332,12 @@ describe("filter: { kind } — 후보를 kind 에서 채우면 기본 연산자�
   });
 
   it("명시한 defaultOperator 가 이긴다", () => {
-    const column = defineColumns<PriceRow>([{ type: "number", key: "price", header: "단가", filter: { kind: priceKind, defaultOperator: "gte" as never } }])[0]!;
+    const column = defineColumns<PriceRow>([{ type: "number", key: "price", header: "단가", filter: { kind: priceKind, defaultOperator: "gte" } }])[0]!;
     expect(deriveOperators([column]).price).toBe("gte");
   });
 
   it("후보(operators)를 명시하면 그 첫째가 기본 — 기존 규칙 그대로", () => {
-    const column = defineColumns<PriceRow>([{ type: "number", key: "price", header: "단가", filter: { kind: priceKind, operators: ["gte", "between"] as never } }])[0]!;
+    const column = defineColumns<PriceRow>([{ type: "number", key: "price", header: "단가", filter: { kind: priceKind, operators: ["gte", "between"] } }])[0]!;
     expect(deriveOperators([column]).price).toBe("gte");
   });
 });

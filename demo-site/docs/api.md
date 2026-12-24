@@ -96,7 +96,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`PivotValueFormat`](api-kokotable.md#pivotvalueformat) | 타입 | 피벗 값의 단위 · 소수 자리와 백분율 표시. |  |
 | [`PivotValueSpec`](api-kokotable.md#pivotvaluespec) | 타입 | 피벗 셀에 넣을 값 하나 — `source` 컬럼에 집계 함수 `agg` 를 적용하고, 값 키는 `alias` 나 `source_AGG` 다. | [Node 백엔드 API › 타입](guides/backend-node-api.md#타입) |
 | [`PresetStore`](api-kokotable.md#presetstore) | 타입 | 프리셋을 어디에 저장할지 정하는 비동기 저장소 인터페이스다 |  |
-| [`RelationField`](api-kokotable.md#relationfield) | 타입 | 관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다 |  |
+| [`RelationField`](api-kokotable.md#relationfield) | 타입 | 관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다. |  |
 | [`SortKey`](api-kokotable.md#sortkey) | 타입 | 정렬 열 — `"price"` 는 오름차순, `"-price"` 는 내림차순 |  |
 | [`SortSpec`](api-kokotable.md#sortspec) | 타입 | 열의 `sort` 에 적는 객체 |  |
 | [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) | 타입 | 이종 컬럼 배열. |  |

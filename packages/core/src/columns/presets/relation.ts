@@ -41,7 +41,7 @@ export interface RelationInnerColumn {
    */
   type?: string;
   /** 이 컬럼에만 허용할 연산자 (첫 번째가 기본) — 주면 `type` 표보다 우선한다 */
-  operators?: RelationConditionOperator[];
+  operators?: readonly RelationConditionOperator[];
   /** `type: "select"` 값 입력의 선택지 · `type: "tree"` 의 나무 선택지(`parent` 로 잇는다) */
   options?: RelationInnerOption[];
   /**

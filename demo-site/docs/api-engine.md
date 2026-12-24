@@ -3811,7 +3811,7 @@ interface RelationInnerColumn
 | `key` | `string` | 해당 없음 (필수) | 관계 행 안에서 비교할 필드 경로. |
 | `label` | `string` | 해당 없음 (필수) | 관계 필드의 표시 이름. |
 | `type?` | `string` | 미기재 | 하위 컬럼 타입 — 조건 편집기의 연산자 목록·기본값·값 입력 모양을 정한다. `string` · `number` · `boolean` · `select` · `tree`(단계 경로, `levels`) · `isNull`. 모르는 값이면 전체 연산자에 기본 `equals`. |
-| `operators?` | `RelationConditionOperator[]` | 미기재 | 이 컬럼에만 허용할 연산자 (첫 번째가 기본) — 주면 `type` 표보다 우선한다 |
+| `operators?` | `readonly RelationConditionOperator[]` | 미기재 | 이 컬럼에만 허용할 연산자 (첫 번째가 기본) — 주면 `type` 표보다 우선한다 |
 | `options?` | `RelationInnerOption[]` | 미기재 | `type: "select"` 값 입력의 선택지 · `type: "tree"` 의 나무 선택지(`parent` 로 잇는다) |
 | `levels?` | `readonly string[]` | 미기재 | `type: "tree"` 의 단계 필드(자식 행 안의 경로, 위 → 아래) — 조건 값은 고른 경로 목록이고, 요청에는 경로마다 단계별 `equals` 조건 묶음으로 펴서 실린다(`expandRelationTrees`). `key` 는 조건 편집기의 이름일 뿐이다. |
 | `loadOptions?` | `() => Promise<RelationInnerOption[]>` | 미기재 | `type: "tree"` 선택지를 편집기가 열릴 때 불러온다 — 주면 `options` 대신 쓴다(한 번 불러 기억한다) |
@@ -4603,8 +4603,8 @@ interface TransformedValue
 타입 · `packages/core/src/filters/filterKind.ts`
 
 등록되지 않은 kind 객체를 **인라인**으로 쓸 때 — 좁힐 근거가 없으므로 연산자·기본값을 여기서 줄 수 없다.
-연산자·기본값을 주려면 (1) `FilterKindRegistry` 를 병합하거나 (2) `filterSpec(kind, spec)` /
-`ColumnBuilder.setFilter({ kind, … })` 처럼 kind 가 제네릭 인자로 잡히는 자리를 쓴다(`CheckedFilterSpec`).
+연산자·기본값을 주려면 (1) `FilterKindRegistry` 를 병합하거나 (2) kind 가 제네릭 인자로 잡히는
+`filterSpec(kind, spec)` 을 쓴다(`CheckedFilterSpec`).
 (TS 는 객체 리터럴 안에서 한 속성의 타입을 다른 속성의 값으로 좁히지 못한다 — 등록이 그 대체다.)
 
 ```ts

@@ -8,9 +8,9 @@ import { defineColumns, type RelationField } from "../../../packages/core/src/co
 import { useTableSearch } from "kokotable/engine";
 import { FilterArea } from "#kit";
 
-interface Row { idx: number; customer: string; items: Array<{ name: string; price: number }> }
+interface Row { idx: number; customer: string; items: Array<{ name: string; price: number; grade?: string; used?: boolean; memo?: string | null; legacy?: string }> }
 
-const INNER: RelationField[] = [
+const INNER: RelationField<keyof Row["items"][number]>[] = [
   { key: "name", header: "옵션명", type: "text" },
   { key: "price", header: "단가", type: "number" },
   { key: "grade", header: "등급", type: "select", options: [{ value: "A", label: "상" }, { value: "B", label: "하" }] },

@@ -74,7 +74,7 @@ describe("defineColumns — 객체 하나가 열 정의 하나", () => {
   it("관계 fields 의 options: load(fn) 은 편집기가 열릴 때 부르는 안쪽 loadOptions 로 간다", async () => {
     const [col] = defineColumns<Line>([
       { type: "relation", key: "customer", header: "고객",
-        fields: [{ key: "path", header: "분류", type: "tree", levels: ["a", "b"], options: load(() => [{ value: "a", label: "A" }]) }] },
+        fields: [{ key: "path", header: "분류", type: "tree", levels: ["name"], options: load(() => [{ value: "a", label: "A" }]) }] },
     ]);
     const [inner] = relationColumnsOf(col!)!;
     expect(inner!.options).toBeUndefined();
