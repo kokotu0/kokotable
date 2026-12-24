@@ -10,7 +10,7 @@ import { useTableFromDefinition } from "../../../packages/core/src/definition/us
 import { columnMetaOf, contentSource, sortSource } from "kokotable/engine";
 import { KokoProvider, TableContent, type ColumnMenuItemDef, type RowMenuItemDef } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
-import { createRegistry, resolveMenuDefs, type MenuItemDef } from "kokotable/renderers/core";
+import { createRegistry, defineRenderer, htmlRenderer, resolveMenuDefs, type MenuItemDef } from "kokotable/renderers/core";
 import { headlessColumnMenuRegistry as columnMenuRegistry } from "../../../packages/renderers/core/src/menus/columnMenu";
 import { headlessRowMenuRegistry as rowMenuRegistry } from "../../../packages/renderers/core/src/menus/rowMenu";
 import { makeColumns, rows, useScreen, type Row } from "./fixture";
@@ -143,6 +143,59 @@ describe("컬럼 메뉴 — 기본 세트와 Provider menus.column", () => {
     expect(menuNames()).not.toContain("왼쪽으로 이동");
     act(() => { fireEvent.click(screen.getByRole("menuitem", { name: "필터 열기" })); });
     expect(openFilter).toHaveBeenCalledWith("amount");
+  });
+});
+
+// 열 메뉴를 열마다, 그릴 때마다 만들던 비용을 없앤 뒤에도 열고 닫는 동작은 그대로여야 한다
+describe("컬럼 메뉴 — 열기 전에는 만들지 않는다", () => {
+  const menuButton = (columnId: string) => th(columnId).querySelector<HTMLElement>(".koko-column-menu-button")!;
+
+  it("다시 그려도 열지 않은 열의 항목은 묻지 않고, 연 열만 만들어 둔다", () => {
+    const asked = vi.fn();
+    const items = ({ column, defaultItems }: { column: { id: string }; defaultItems: never[] }) => { asked(column.id); return defaultItems; };
+    const view = render(<Table columnMenuItems={items as never} />);
+    view.rerender(<Table columnMenuItems={items as never} />);
+    expect(asked).not.toHaveBeenCalled();
+    openColumnMenu("amount");
+    expect(menuNames()).toContain("오름차순 정렬");
+    closeMenu();
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(new Set(asked.mock.calls.flat())).toEqual(new Set(["amount"]));
+  });
+
+  it("키보드로 처음 열어도 첫 항목에 초점이 가고, 닫으면 단추로 돌아온다", () => {
+    const onFocusCapture = vi.fn();
+    render(<Table headerCellProps={() => ({ onFocusCapture })} />);
+    const button = menuButton("amount");
+    act(() => { button.focus(); });
+    expect(onFocusCapture).toHaveBeenCalled();
+    // 브라우저는 단추에서 Enter 를 누르면 keydown 뒤에 click 을 낸다
+    act(() => { fireEvent.keyDown(button, { key: "Enter" }); });
+    act(() => { fireEvent.click(button); });
+    expect(document.activeElement).toBe(screen.getAllByRole("menuitem")[0]);
+    vi.useFakeTimers();
+    closeMenu();
+    act(() => { vi.runAllTimers(); });
+    vi.useRealTimers();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("머리 칸을 앱이 그려 초점 처리기를 넘기지 않아도 키보드로 처음 열 때 첫 항목에 초점이 간다", () => {
+    const HeaderCell = ({ onFocusCapture: _dropped, ...props }: React.ComponentPropsWithRef<"th">) => <th {...props} />;
+    const renderer = defineRenderer(htmlRenderer, { parts: { HeaderCell } });
+    render(<KokoProvider renderer={renderer}><Table /></KokoProvider>);
+    const button = menuButton("amount");
+    act(() => { button.focus(); });
+    act(() => { fireEvent.keyDown(button, { key: "Enter" }); });
+    act(() => { fireEvent.click(button); });
+    expect(document.activeElement).toBe(screen.getAllByRole("menuitem")[0]);
+  });
+
+  it("자리(`slotProps.headerCell`)로 준 초점 처리기도 불린다", () => {
+    const onFocusCapture = vi.fn();
+    render(<Table slotProps={{ headerCell: { onFocusCapture } as never }} />);
+    act(() => { menuButton("amount").focus(); });
+    expect(onFocusCapture).toHaveBeenCalledTimes(1);
   });
 });
 

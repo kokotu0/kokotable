@@ -3,7 +3,7 @@ import { TableHead } from "../ui";
 import { cn } from "../../elements/controls";
 import { useTableSlots, resolveSlotValue } from "../kit";
 // 열 머리 칸 — 정렬 · 폭 조절 · 끌어 옮기기(놓을 자리 세로선) · 열 메뉴 · 오른쪽 클릭 메뉴. 상태는 `useHeaderCell`.
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { Column, Header, RowData, Table } from "@tanstack/react-table";
 import { headerMetaOf, type AggregationSpec, type SortSource } from "kokotable/engine";
 import {
@@ -62,7 +62,8 @@ export function HeaderCell<T extends RowData>({
   resizeHandleVisibility = "hover", draggableGroup, draggableOrder, columnMenuItems, grouping, onGroupingChange,
   aggregation, onAggregationChange, onOpenFilter, renderHeader, headerDef, pins, leading, cellAlign, className, cellProps,
 }: HeaderCellProps<T>) {
-  const Head = useRenderer().components.HeaderCell ?? TableHead;
+  const CustomHead = useRenderer().components.HeaderCell;
+  const Head = CustomHead ?? TableHead;
   const column = header.column;
   const slotClass = useSlotClass("headerCell", {
     columnId: column.id, pinned: !!column.getIsPinned(), sorted: !!column.getIsSorted(),
@@ -70,6 +71,7 @@ export function HeaderCell<T extends RowData>({
   const table = tableProp ?? header.getContext().table;
   const { className: headerClass, style: headerStyle, ...attrs } =
     resolveSlotValue(useTableSlots<T>()?.headerCell, { header, column, table }) ?? {};
+  const { onFocusCapture } = { ...cellProps, ...attrs };
   const cell = useHeaderCell(header, {
     sort, table: tableProp, enableColumnMenu, widthFromColgroup, dropTarget, onDropTargetChange, groupHeaderRow,
     handleLiftTop, size: "small", draggableGroup, draggableOrder, grouping, cellAlign, renderHeader, headerDef,
@@ -77,6 +79,11 @@ export function HeaderCell<T extends RowData>({
   });
   const { def, isDisplay, canResize, canDrag, dragging, dropSide, width, align, grouped, menu } = cell;
   const { render, slots } = materializeHeader(def);
+  // 메뉴는 이 칸에 처음 초점이 오거나 처음 열 때 만들고 그 뒤로 둔다(닫히는 움직임과 초점 되돌리기를 메뉴가 맡는다).
+  // 초점에서 미리 만드는 까닭: 메뉴는 자기가 있을 때 눌린 키만 알아서, 키보드로 열면 첫 항목에 초점을 두는 일이 첫 번에 빠진다
+  // 앱이 그린 머리 칸은 초점 처리기를 넘기지 않을 수 있어 처음부터 둔다
+  const [menuMounted, setMenuMounted] = useState(!!CustomHead);
+  if (menu.anchor && !menuMounted) setMenuMounted(true);
 
   const groupedMark = grouped ? (
     <span title={grouped.label} aria-label={grouped.label} data-grouped-indicator={grouped.level} className="ml-1 inline-flex shrink-0 text-primary/80">
@@ -132,6 +139,7 @@ export function HeaderCell<T extends RowData>({
       onDragLeave={drag.onDragLeave}
       onDrop={drag.onDrop}
       onContextMenu={cell.onContextMenu}
+      onFocusCapture={(event) => { onFocusCapture?.(event); setMenuMounted(true); }}
       style={{ ...style, ...slotClass.style, ...cellProps?.style, ...headerStyle }}
       className={slotClass(
         cell.className, cellProps?.className, headerClass,
@@ -154,7 +162,7 @@ export function HeaderCell<T extends RowData>({
           className={cn("pointer-events-none absolute top-0 bottom-0 z-[4] w-[3px] rounded-sm bg-primary", dropSide === "before" ? "-left-px" : "-right-px")}
         />
       )}
-      {menu.enabled && (
+      {menu.enabled && menuMounted && (
         <ColumnMenu
           table={table}
           column={column}
