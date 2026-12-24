@@ -3,10 +3,11 @@ import type { TableColumnDef } from "../types/column";
 import type { FilterOperator } from "./operators";
 import {
   BOOLEAN_OPERATORS, DATE_OPERATORS, LINEAR_OPERATORS, LIST_OPERATORS,
-  NUMBER_OPERATORS, RELATION_OPERATORS, TEXT_OPERATORS, isRetiredOperator,
+  NUMBER_OPERATORS, RELATION_OPERATORS, TEXT_OPERATORS, isRetiredOperator, isSizeOperator,
 } from "./operators";
 import { resolveVariant } from "./deriveOperators";
 import { getValue, isPathAccessor } from "../utils/getValue";
+import { warnOnce } from "../utils/warnOnce";
 import { matchText } from "./text";
 import { matchIsEmpty, matchNumber } from "./number";
 import { matchDate } from "./date";
@@ -147,6 +148,15 @@ export function matchColumnFilter<T extends RowData>(
   // 5. Date
   if (dataKind === "date" && has(DATE_OPERATORS, operator)) {
     return matchDate(cellValue, filterValue, operator, ctx.now);
+  }
+
+  // 5'. 크기 비교 — 고르기 필터를 단 숫자 열도 서버처럼 선언한 종류로 견준다. 종류를 모르거나 글자면 맞는 행이 없다
+  if (isSizeOperator(operator)) {
+    const type = column?.meta?.dataType;
+    if (type === "number") return matchNumber(cellValue, filterValue, operator);
+    if (type === "date" || type === "datetime") return matchDate(cellValue, filterValue, operator, ctx.now);
+    warnOnce(`"${columnId}" 열에 크기 비교(${operator})를 걸었지만 숫자나 날짜 열이 아니라 맞는 행이 없습니다. 열에 type: "number" 나 "date" 를 적으세요.`);
+    return false;
   }
 
   // 6. Boolean — 백엔드는 equals 만 지원한다

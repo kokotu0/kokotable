@@ -164,7 +164,7 @@ packages/renderers/{kit}/  → kokotable/renderers/{kit}  키트마다의 버튼
 packages/registry/shadcn/  → shadcn 레지스트리       npx shadcn add 로 앱에 복사
 contract/                  → JSON Schema             프런트엔드와 백엔드가 공유하는 요청 형식
 tests/                     → 공통 시험               api · contract · conformance · e2e · perf · unit
-tests/conformance/         → 결과 비교               같은 데이터로 서버 651건, 클라이언트 462건 검사
+tests/conformance/         → 결과 비교               같은 데이터로 서버 664건, 클라이언트 475건 검사
 servers/python/            → kokotable-server        Python 백엔드 (기준 구현, TableRequest → SQLAlchemy → TableResponse)
 servers/node/              → kokotable-server        Node 백엔드 (Kysely, SQLite · Postgres)
 servers/rust/              → kokotable-server        Rust 백엔드 (SeaQuery + sqlx, SQLite · Postgres, axum)

@@ -6,7 +6,6 @@
 
 export type TextOperator =
   | "equals" | "notEquals"
-  | "lessThan" | "lessThanOrEqualTo" | "greaterThan" | "greaterThanOrEqualTo"
   | "contains" | "notContains" | "startsWith" | "endsWith"
   | "fuzzy" | "empty" | "notEmpty";
 
@@ -51,8 +50,7 @@ export type FilterVariant =
 
 /** 백엔드가 받는 글자 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다(그것은 `OPERATORS_BY_VARIANT`). */
 export const TEXT_OPERATORS = [
-  "equals", "notEquals", "lessThan", "lessThanOrEqualTo",
-  "greaterThan", "greaterThanOrEqualTo", "contains", "notContains",
+  "equals", "notEquals", "contains", "notContains",
   "startsWith", "endsWith", "fuzzy", "empty", "notEmpty",
 ] as const satisfies readonly TextOperator[];
 
@@ -62,6 +60,11 @@ export const NUMBER_OPERATORS = [
   "greaterThan", "greaterThanOrEqualTo", "between", "betweenInclusive",
   "outsideRange", "isEmpty",
 ] as const satisfies readonly NumberOperator[];
+
+/** 크기 비교인가 — 숫자와 날짜 열에서만 뜻이 있다. 다른 열에 걸면 서버는 400 이다. */
+export function isSizeOperator(op: string): boolean {
+  return op === "lessThan" || op === "lessThanOrEqualTo" || op === "greaterThan" || op === "greaterThanOrEqualTo";
+}
 
 /** 저장된 검색 조건에서 없어진 연산자의 값을 다른 조건으로 해석하지 않는다. */
 export function isRetiredOperator(op: unknown): boolean {

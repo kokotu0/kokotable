@@ -24,7 +24,7 @@
 | 열 자료 종류 `"select"` | `"enum"` |
 | 오류 · 경고 문구의 머리말 `[koko-table]` | `[kokotable]` — 문구로 로그를 거르는 앱만 |
 
-- **타입이 잡는 틀린 열이 늘었다.** 전에는 통과하고 화면에서 말없이 틀리던 것이다. 열 종류가 받지 않는 연산자(숫자 열의 `contains`, 글자 열의 `betweenInclusive`), 관계 열 `fields` 의 없는 경로, 자리에서 적은 선택지 가운데 그 열의 값이 아닌 것이 걸린다.
+- **타입이 잡는 틀린 열이 늘었다.** 전에는 통과하고 화면에서 말없이 틀리던 것이다. 열 종류가 받지 않는 연산자(숫자 열의 `contains`, 글자 열의 `betweenInclusive` · `greaterThan`), 관계 열 `fields` 의 없는 경로, 자리에서 적은 선택지 가운데 그 열의 값이 아닌 것이 걸린다.
   `fields` 를 `RelationField[]` 변수로 빼 둔 앱은 `RelationField<"name" | "price">[]` 처럼 경로를 적는다.
 - **앱으로 복사한 shadcn 관계 필터**(`RelationFilterInput`)는 `item.label` 을 `item.header` 로 고치거나 다시 받는다. `FilterDescribeContext` 와 `formatConditionValue` 에 넘기는 `relationColumns` 도 `label` 대신 `header` 다.
 
@@ -33,6 +33,7 @@
 - **볼 열이 하나도 없는 검색은 0건이다.** 전에는 검색어가 있어도 모든 행이 나왔다.
 - **하나만 이어진 관계**(`customer`)에 건 관계 필터와 수량 필터가 그 행 하나를 본다. 전에는 늘 0건이거나(관계 · 수량) 서버와 답이 달랐다.
 - **목록 필터**(`inArray` 등)가 숫자 열의 `"0.10"` 과 `0.1`, 참거짓 열의 `"TRUE"` 와 `true` 를 같은 값으로 본다. 글자 열의 `between` 은 한쪽 끝이 비면 그쪽이 열려 있다.
+- **글자 · 참거짓 열의 크기 비교**(`greaterThan` 등)는 오류다. 전에는 ‘포함’ 으로 걸렀다. 서버도 같은 요청에 400 으로 답한다. `TextOperator` 에서도 이 넷이 빠졌다.
 - **`hasAny` 는 조건이 빈 묶음을 건너뛴다.** 전에는 빈 묶음이 하나 있으면 줄이 있는 모든 행이 나왔다. `match_all` 을 적지 않은 수량 필터는 서버처럼 모두 맞아야 한다.
 
 ### 더한 것 · 고친 것
@@ -113,7 +114,7 @@ orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 
 전에는 그 조건을 말없이 버리고 다른 행을 주거나 500 이던 것이다.
 
-- **네 서버 모두** — `hasAny` · `hasAll` 의 값이 `{ groups: [{ conditions: […] }] }` 모양이 아닐 때, 관계 조건의 비교 값이 `null` 일 때(빈 값은 `isNull` 로 찾는다), 수량 필터에 `relation` 이나 수량 열이 없거나 `match_all` 이 참거짓이 아니거나 `mode` 가 `exact` · `contains` · `exists` 가 아닐 때(`null` 과 빈 글자의 `target_fk` · `quantity_field` 도), `grouping` 없는 `groupExpansion.path` 와 빈 이름의 `grouping`, 하나만 이어진 관계의 열(`customer.balance`)과 관계 이름의 집계.
+- **네 서버 모두** — 글자 · 고르기 · 참거짓 열의 크기 비교(`lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo`, 전에는 ‘포함’ 으로 읽었다. 글자의 앞뒤는 `between` 으로 견준다), `hasAny` · `hasAll` 의 값이 `{ groups: [{ conditions: […] }] }` 모양이 아닐 때, 관계 조건의 비교 값이 `null` 일 때(빈 값은 `isNull` 로 찾는다), 수량 필터에 `relation` 이나 수량 열이 없거나 `match_all` 이 참거짓이 아니거나 `mode` 가 `exact` · `contains` · `exists` 가 아닐 때(`null` 과 빈 글자의 `target_fk` · `quantity_field` 도), `grouping` 없는 `groupExpansion.path` 와 빈 이름의 `grouping`, 하나만 이어진 관계의 열(`customer.balance`)과 관계 이름의 집계.
 - **Python · Rust** — 계약에 없는 요청 칸(`paginaton` 같은 오타). Node · Java 는 전부터 400 이다. Rust 에서 본문을 직접 읽는 앱은 `axum::validate_keys(&body)` 를 부른다.
 - **Python** — `"1_500"` 과 전각 숫자, `20260115` · 주 번호 날짜 · 공백이 붙은 날짜, 글자로 보낸 `target_idx`. 표의 라우터의 GET `filter_json` 도 422 대신 400 이다. **Rust** — `20260115`, 관계 조건의 연산자 `isNotNull`(`isNull` 에 `false`).
 - **Node · Rust · Java** — 목록을 지나는 열의 집계(`items.qty`, 전에는 그 집계만 빠졌다). 줄인 열(`items.qty:sum`)과 목록 안의 목록에 거는 관계 필터도 400 이다. 이 셋은 아직 Python 만 된다.
@@ -132,7 +133,7 @@ orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 - **`Records`(Python)** — 한 건을 읽고 등록 · 수정 · 삭제 · 복원한다. 하위 목록은 몇 층이든 기본 키로 맞추고, 먼저 고친 사람이 있으면 409 다. **입력 모델에 적은 칸은 모두 클라이언트가 쓸 수 있고 `create` 는 `where` 를 보지 않는다.** [안내](demo-site/docs/guides/backend-python-api.md)
 - **`lines.qty:sum` 같은 줄인 열과 목록 안의 목록에 거는 관계 필터(Python)** — 화면의 `reduce` 열과 짝이다. 줄의 외래 키에 인덱스를 단다. 없으면 PostgreSQL 에서 3만 건을 정렬하는 데 1분을 넘긴다.
 - `narrow(Fields)` 로 라우트 하나에서만 요청을 줄인다. `Secret` 열은 요청이 이름 댈 수 없고 서버 코드의 `unlock=[…]` 만 연다.
-- 공통 시험이 445건에서 651건이 됐고, 그중 462건을 클라이언트 모드도 본다. 새 백엔드는 표 넷(`period_rows` · `shipments` · `shipment_lines` · `shipment_parts`)을 더 선언한다.
+- 공통 시험이 445건에서 664건이 됐고, 그중 475건을 클라이언트 모드도 본다. 새 백엔드는 표 넷(`period_rows` · `shipments` · `shipment_lines` · `shipment_parts`)을 더 선언한다.
 - `servers/<언어>/examples/connect/` 에 DB 와 연결 방법마다 그대로 도는 파일이 있다. 데모의 '서버 코드' 탭이 같은 파일을 보인다.
 
 ## 1.2.0 (2026-12-24) — 휴대폰 화면 · 그룹 합계의 표기 · 리뷰에서 찾은 고침

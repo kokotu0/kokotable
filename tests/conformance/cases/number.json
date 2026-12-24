@@ -823,6 +823,20 @@
       "modes": ["server"],
       "request": {"columnFilters": [{"id": "amount", "value": [" "]}], "columnFilterFns": {"amount": "between"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"ids": [7], "rowCount": 1}
+    },
+    {
+      "case": "in — 숫자 칸",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": [1500, "3000"]}], "columnFilterFns": {"amount": "in"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 3, 6, 9, 13], "rowCount": 5}
+    },
+    {
+      "case": "inArrayFilter — 숫자 칸의 값과 EMPTY",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": [800, "EMPTY"]}], "columnFilterFns": {"amount": "inArrayFilter"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 7], "rowCount": 2}
     }
   ]
 }

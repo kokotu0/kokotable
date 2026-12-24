@@ -161,6 +161,8 @@ impl Ctx<'_> {
             self.number_condition(scalar, op, value)?
         } else if kind.is_temporal() && DATE_OPERATORS.contains(&op) {
             self.date_condition(scalar, op, value)?
+        } else if SIZE_OPERATORS.contains(&op) {
+            return Err(FilterError::Invalid(format!("크기 비교({op})는 숫자 · 날짜 열에만 쓸 수 있다")));
         } else if kind == ColumnType::Boolean && op == "equals" {
             self.boolean_condition(scalar, value)?
         } else if kind == ColumnType::Boolean && op == "notEquals" {

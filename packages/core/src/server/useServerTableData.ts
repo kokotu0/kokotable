@@ -7,6 +7,7 @@ import { DEFAULT_TABLE_STALE_TIME } from "../defaults";
 import { toWireRequest } from "./wire";
 import { useAppDefaults } from "../options/appDefaults";
 import { useAggregationRegistry } from "../grouping/aggregationRegistry";
+import { isDevelopment } from "../utils/warnOnce";
 import { stableKey, useCachedRequest, useRequestCache, type RequestCache } from "./requestCache";
 
 /** 코어 `TableQueryFn` 과 같은 타입 — 이 진입점에서도 사용할 수 있다 */
@@ -60,17 +61,6 @@ export interface ServerTableData<T extends RowData> extends TableData<T> {
 }
 
 const EMPTY: never[] = [];
-
-/** 번들러가 `process.env.NODE_ENV` 를 치환한다 — 치환되지 않은 브라우저에서는 참조가 throw 하므로 감싼다 */
-declare const process: { env: Record<string, string | undefined> };
-
-function isDevelopment(): boolean {
-  try {
-    return process.env.NODE_ENV !== "production";
-  } catch {
-    return false;
-  }
-}
 
 let searchFieldsWarned = false;
 

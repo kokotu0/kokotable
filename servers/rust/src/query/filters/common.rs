@@ -21,21 +21,10 @@ pub(super) enum FilterError {
     Fatal(TableError),
 }
 
-pub(crate) const TEXT_OPERATORS: [&str; 13] = [
-    "equals",
-    "notEquals",
-    "lessThan",
-    "lessThanOrEqualTo",
-    "greaterThan",
-    "greaterThanOrEqualTo",
-    "contains",
-    "notContains",
-    "startsWith",
-    "endsWith",
-    "fuzzy",
-    "empty",
-    "notEmpty",
-];
+pub(crate) const TEXT_OPERATORS: [&str; 9] =
+    ["equals", "notEquals", "contains", "notContains", "startsWith", "endsWith", "fuzzy", "empty", "notEmpty"];
+/// 크기 비교 — 숫자와 날짜 열에서만 뜻이 있다.
+pub(super) const SIZE_OPERATORS: [&str; 4] = ["lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo"];
 pub(crate) const NUMBER_OPERATORS: [&str; 10] = [
     "equals",
     "notEquals",

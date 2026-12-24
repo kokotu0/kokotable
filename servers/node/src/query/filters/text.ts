@@ -79,7 +79,6 @@ function textTerm(dialect: Dialect, expr: RawBuilder<unknown>, operator: string,
     if (normalized !== "") return fuzzyCondition(dialect, expr, normalized);
     return dialect.ilike(columnText, `%${escapeLike(text)}%`) as RawBuilder<SqlBool>;
   }
-  // contains 와 그 밖(lessThan 같은 글자 비교 연산자)은 부분 일치 — Python `_apply_term` 의 기본값
   return like(`%${needle}%`);
 }
 

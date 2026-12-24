@@ -2125,7 +2125,7 @@ type FilterSpecOfId<Id extends keyof FilterKindRegistry> =
 
 `status` 가 400 이라 `TableErrorState` 이 서버 400 과 같은 "필터를 해석할 수 없습니다" 로 그린다.
 `useTableData` 는 이것을 던지지 않고 `isError` · `error` 로 싣는다. `runClientQuery` 를 직접 부르면 던진다.
-텍스트 논리식 문법 위반(`TextLogicError`), 참거짓 열의 알 수 없는 값이고, 문구는 서버 400 의 `detail` 과 같다.
+텍스트 논리식 문법 위반(`TextLogicError`), 참거짓 열의 알 수 없는 값, 글자 열의 크기 비교이고, 문구는 서버 400 의 `detail` 과 같다.
 
 ```ts
 class FilterValueError
@@ -3381,10 +3381,8 @@ const RELATION_OPERATORS: readonly ["hasAny", "hasAll", "hasChild", "hasNotChild
 하위 컬럼 타입별 조건 연산자 — **첫 번째가 기본값**이다.
 
 ```ts
-const RELATION_OPERATORS_BY_TYPE: Readonly<Record<string, readonly RelationConditionOperator[]>>
+const RELATION_OPERATORS_BY_TYPE: { readonly text: readonly ["contains", "notContains", "equals", "notEquals"]; readonly number: readonly ["equals", "notEquals", "greaterThan", "lessThan", "greaterThanOrEqualTo", "lessThanOrEqualTo"]; readonly boolean: readonly [...]; readonly select: readonly [...]; readonly tree: readonly [...]; readonly isNull: r...
 ```
-
-관련: [`RelationConditionOperator`](api-engine.md#relationconditionoperator)
 
 ### `ReadUrlSearchStateOptions`
 
@@ -3948,7 +3946,7 @@ interface SortSource
 백엔드가 받는 글자 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다(그것은 `OPERATORS_BY_VARIANT`).
 
 ```ts
-const TEXT_OPERATORS: readonly ["equals", "notEquals", "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo", "contains", "notContains", "startsWith", "endsWith", "fuzzy", "empty", "notEmpty"]
+const TEXT_OPERATORS: readonly ["equals", "notEquals", "contains", "notContains", "startsWith", "endsWith", "fuzzy", "empty", "notEmpty"]
 ```
 
 ### `TRANSFORMS_BY_TYPE`
@@ -4236,7 +4234,6 @@ interface TextLogicTerm
 ```ts
 type TextOperator =
   | "equals" | "notEquals"
-  | "lessThan" | "lessThanOrEqualTo" | "greaterThan" | "greaterThanOrEqualTo"
   | "contains" | "notContains" | "startsWith" | "endsWith"
   | "fuzzy" | "empty" | "notEmpty";
 ```

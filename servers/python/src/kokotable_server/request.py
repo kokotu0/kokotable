@@ -21,10 +21,6 @@ from pydantic import (
 TextOperator = Literal[
     "equals",
     "notEquals",
-    "lessThan",
-    "lessThanOrEqualTo",
-    "greaterThan",
-    "greaterThanOrEqualTo",
     "contains",
     "notContains",
     "startsWith",
@@ -92,10 +88,6 @@ FilterFns = Union[
 TEXT_OPERATORS = [
     "equals",
     "notEquals",
-    "lessThan",
-    "lessThanOrEqualTo",
-    "greaterThan",
-    "greaterThanOrEqualTo",
     "contains",
     "notContains",
     "startsWith",
@@ -104,6 +96,9 @@ TEXT_OPERATORS = [
     "empty",
     "notEmpty",
 ]
+
+#: 크기 비교 — 숫자와 날짜 열에서만 뜻이 있다
+SIZE_OPERATORS = ["lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo"]
 
 NUMBER_OPERATORS = [
     "equals",

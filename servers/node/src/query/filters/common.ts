@@ -26,9 +26,11 @@ export const EMPTY_FILTER_VALUE = "EMPTY";
 export const ALL_FILTER_VALUE = "_ALL_SELECTED";
 
 export const TEXT_OPERATORS = [
-  "equals", "notEquals", "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo",
+  "equals", "notEquals",
   "contains", "notContains", "startsWith", "endsWith", "fuzzy", "empty", "notEmpty",
 ];
+/** 크기 비교 — 숫자와 날짜 열에서만 뜻이 있다. */
+export const SIZE_OPERATORS = ["lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo"];
 export const NUMBER_OPERATORS = [
   "equals", "notEquals", "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo",
   "between", "betweenInclusive", "outsideRange", "isEmpty",

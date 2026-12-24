@@ -1,7 +1,7 @@
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDef, TableColumnDefs } from "../types/column";
 import type { FilterOperator } from "./operators";
-import { isRetiredOperator, isValuelessOperator } from "./operators";
+import { isRetiredOperator, isSizeOperator, isValuelessOperator } from "./operators";
 import type { TableRequest } from "../contract";
 import { resolveFilterKind } from "./kind";
 import { isBuiltinOperator } from "./filterStages";
@@ -19,7 +19,7 @@ import { TextLogicError, hasLogicGlyph } from "./text";
  *
  * `status` 가 400 이라 `TableErrorState` 이 서버 400 과 같은 "필터를 해석할 수 없습니다" 로 그린다.
  * `useTableData` 는 이것을 던지지 않고 `isError` · `error` 로 싣는다. `runClientQuery` 를 직접 부르면 던진다.
- * 텍스트 논리식 문법 위반(`TextLogicError`), 참거짓 열의 알 수 없는 값이고, 문구는 서버 400 의 `detail` 과 같다.
+ * 텍스트 논리식 문법 위반(`TextLogicError`), 참거짓 열의 알 수 없는 값, 글자 열의 크기 비교이고, 문구는 서버 400 의 `detail` 과 같다.
  */
 export class FilterValueError extends Error {
   /** HTTP 상태와 같은 뜻 — 늘 400. */
@@ -111,6 +111,14 @@ function rejectInvalidValue<T extends RowData>(
   }
 }
 
+/** 크기 비교는 숫자와 날짜 열의 것이다 — 글자 · 참거짓으로 선언한 열이면 서버처럼 거절한다. 그 연산자를 직접 만든 필터 종류는 그대로 쓴다 */
+function rejectSizeOperator<T extends RowData>(path: string, operator: FilterOperator, column: TableColumnDef<T> | undefined): void {
+  const type = declaredDataType(column);
+  if (!isSizeOperator(operator) || type === undefined || ["number", "date", "datetime"].includes(type)) return;
+  if (resolveFilterKind(column)?.operatorNames.includes(operator)) return;
+  throw new FilterValueError(path, `${path}: 크기 비교(${operator})는 숫자 · 날짜 열에만 쓸 수 있다`);
+}
+
 /**
  * 컬럼 필터 적용 — 미입력 필터와 "전체" 선택은 건너뛴다. id `a|b` 는 두 경로 중 하나라도 맞으면 남긴다.
  * 서버가 400 을 내는 값(텍스트 논리식 문법 위반)은 `FilterValueError` 를 던진다 — 행이 없어도 같다.
@@ -159,13 +167,17 @@ export function applyColumnFilters<T extends RowData>(
     if (paths) {
       // 한 칸이 여러 경로를 본다 — 서버 `_apply_any_of` 와 같이 경로마다 걸어 하나라도 맞으면 남긴다
       const declared = byId.get(filter.id);
-      for (const path of paths) probeFilterValue(path, filter.value, operator, byId.get(path) ?? declared, ctx);
+      for (const path of paths) {
+        rejectSizeOperator(path, operator, byId.get(path) ?? declared);
+        probeFilterValue(path, filter.value, operator, byId.get(path) ?? declared, ctx);
+      }
       result = result.filter((row) =>
         paths.some((path) => matchOrReject(row, path, filter.value, operator, byId.get(path) ?? declared, ctx)),
       );
       continue;
     }
     const column = byId.get(filter.id);
+    rejectSizeOperator(filter.id, operator, column);
     probeFilterValue(filter.id, filter.value, operator, column, ctx);
     result = result.filter((row) => matchOrReject(row, filter.id, filter.value, operator, column, ctx));
   }

@@ -36,10 +36,6 @@
                 "enum": [
                   "equals",
                   "notEquals",
-                  "lessThan",
-                  "lessThanOrEqualTo",
-                  "greaterThan",
-                  "greaterThanOrEqualTo",
                   "contains",
                   "notContains",
                   "startsWith",
@@ -260,10 +256,6 @@
             "enum": [
               "equals",
               "notEquals",
-              "lessThan",
-              "lessThanOrEqualTo",
-              "greaterThan",
-              "greaterThanOrEqualTo",
               "contains",
               "notContains",
               "startsWith",
@@ -377,10 +369,6 @@
           "enum": [
             "equals",
             "notEquals",
-            "lessThan",
-            "lessThanOrEqualTo",
-            "greaterThan",
-            "greaterThanOrEqualTo",
             "contains",
             "notContains",
             "startsWith",

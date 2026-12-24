@@ -89,6 +89,8 @@ public final class Column {
         if (Set.of("date", "datetime").contains(f.type())
                 && (Common.COMPARISON.containsKey(op) || Set.of("between", "betweenInclusive", "dateBetween", "inPeriod").contains(op)))
             return DateFilter.condition(s, f, op, v);
+        if (Common.COMPARISON.containsKey(op) && !op.equals("equals") && !op.equals("notEquals"))
+            throw new IllegalArgumentException(path + ": 크기 비교(" + op + ")는 숫자 · 날짜 열에만 쓸 수 있다");
         if (f.type().equals("boolean") && op.equals("equals"))
             return BooleanFilter.condition(s, x, path, v);
         // 글자 비교로 떨어지면 저장 꼴(1 · true)과 견줘 값이 있는 행이 모두 남았다 — NULL 은 어느 쪽에도 걸리지 않는다

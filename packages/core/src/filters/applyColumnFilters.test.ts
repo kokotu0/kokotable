@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { runClientQuery } from "../client/runClientQuery";
 import { columns, ids, req, rows } from "../__tests__/queryRows";
 import { defineColumns } from "../columns/defineColumns";
@@ -20,6 +20,23 @@ describe("컬럼 필터", () => {
       columnFilterFns: { amount: "betweenInclusive" },
     }));
     expect(ids(result.rows)).toEqual([1, 2]);
+  });
+
+  it("선택지를 단 숫자 열도 크기로 견준다 (서버와 동일)", () => {
+    const picked = defineColumns<(typeof rows)[number]>([{ type: "number", key: "amount", header: "금액", options: [1000, 5000] as never }]);
+    const above = (cols: typeof columns) => ids(runClientQuery(rows, cols, req({
+      columnFilters: [{ id: "amount", value: 1000 }], columnFilterFns: { amount: "greaterThan" },
+    })).rows);
+    expect(above(picked as never)).toEqual(above(columns));
+    expect(above(columns).length).toBeGreaterThan(0);
+  });
+
+  it("종류를 적지 않은 열의 크기 비교는 맞는 행이 없고 까닭을 알린다", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = runClientQuery(rows, [], req({ columnFilters: [{ id: "amount", value: 1000 }], columnFilterFns: { amount: "greaterThan" } }));
+    expect(ids(result.rows)).toEqual([]);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('"amount" 열에 크기 비교(greaterThan)'));
+    warn.mockRestore();
   });
 
   it("날짜 구간은 상한 당일을 포함한다 (서버와 동일)", () => {

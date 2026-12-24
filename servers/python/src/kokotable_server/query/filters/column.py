@@ -18,6 +18,7 @@ from sqlalchemy import ColumnElement, and_, not_, or_
 from ...request import (
     FILTER_OPERATOR,
     LIST_OPERATORS,
+    SIZE_OPERATORS,
     BooleanOperator,
     ColumnFilter,
     DateOperator,
@@ -350,6 +351,8 @@ class ColumnFilterMixin:
             return self._number_filter.apply(column, cast(NumberOperator, filter_fn), value)
         if column_type == "date" and self._date_filter.supports_operator(filter_fn):
             return self._date_filter.apply(column, cast(DateOperator, filter_fn), value)
+        if filter_fn in SIZE_OPERATORS:
+            raise ValueError(f"크기 비교({filter_fn})는 숫자 · 날짜 열에만 쓸 수 있다")
         if column_type == "boolean" and self._boolean_filter.supports_operator(filter_fn):
             return self._boolean_filter.apply(column, cast(BooleanOperator, filter_fn), value)
         if column_type == "boolean" and filter_fn == "notEquals":
