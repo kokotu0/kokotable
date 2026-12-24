@@ -11,7 +11,7 @@ import type { SearchState } from "../state/search";
 import { sanitizeSearchState } from "../state/sanitizeSearchState";
 import { deriveOperators } from "../columnFilters/deriveOperators";
 import type { TableBundle } from "../definition/types";
-import { selectedHere } from "../adapters/sources";
+import { selectedHere, selectedIdsOf } from "../adapters/sources";
 import { fromSortEntries, splitGroupBy, toSortEntries } from "./normalize";
 import type { GroupByEntry, KokoTableInstance, SortKey, TableState, TableStatus } from "./types";
 
@@ -120,7 +120,6 @@ export function useTableInstance<T extends RowData>(bundle: TableBundle<T>): Kok
     for (const [id, op] of Object.entries(draftOperators)) if (defaults[id] !== op) out[id] = op;
     return out;
   }, [defaults, draftOperators]);
-  const selectedIds = Object.keys(tanstack.getState().rowSelection ?? {}).filter((id) => tanstack.getState().rowSelection[id]);
 
   const instance: KokoTableInstance<T> = {
     rows: data.rows,
@@ -145,7 +144,7 @@ export function useTableInstance<T extends RowData>(bundle: TableBundle<T>): Kok
       ...(b.grouping?.retry ? { retry: b.grouping.retry } : {}),
     },
     selection: {
-      ids: selectedIds,
+      ids: selectedIdsOf(tanstack),
       get rows() { return [...selectedHere(tanstack)]; },
       set: actions.setSelection,
       clear: actions.clearSelection,

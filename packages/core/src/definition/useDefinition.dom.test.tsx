@@ -5,7 +5,7 @@ import { defineTable, resolveDefinitionMode, type TableDefinition } from "./type
 import { useClientTable, useTableFromDefinition } from "./useDefinition";
 import { configureTableDefaults } from "../defaults";
 import { encodeUrlSearchState, decodeUrlSearchState } from "../state/useUrlSync";
-import { toSelectionSource } from "../adapters/sources";
+import { selectedIdsOf, toSelectionSource } from "../adapters/sources";
 
 interface Row {
   idx: number;
@@ -349,11 +349,11 @@ describe("클라이언트 정의 status — 원본 배열의 조회 상태", () 
 
 // 가상 표는 불러온 행 전부가 한 쪽이다 — 렌더마다 훑으면 10만 행에서 글자 하나에 0.3초가 걸렸다
 describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
-  function counted(selected?: string[]) {
+  function counted(selected?: string[], allowed: (row: Row) => boolean = () => true) {
     const reads = { id: 0, row: 0, can: 0 };
     const data = Array.from({ length: 40 }, (_, i) => ({ get id() { reads.id += 1; return `r${i}`; }, customer: `c${i}` }) as unknown as Row);
     const hook = renderHook(() => useClientTable(defineTable<Row>({
-      key: "scan", columns, data, row: { select: { can: () => { reads.can += 1; return true; }, selected } },
+      key: "scan", columns, data, row: { select: { can: (row) => { reads.can += 1; return allowed(row); }, selected } },
     })));
     const model = hook.result.current.tanstack.getCoreRowModel();
     model.flatRows = new Proxy(model.flatRows, { get: (rows, key) => { if (typeof key === "string" && /^\d+$/.test(key)) reads.row += 1; return Reflect.get(rows, key); } });
@@ -383,6 +383,21 @@ describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
     rerender();
     // 고른 첫 행과 고르지 않은 첫 행만 — 고를 수 있는지 묻는다
     expect(rerender().row).toBeLessThanOrEqual(2);
+  });
+
+  it("이 쪽에서 고른 행이 없으면 이 쪽의 행을 모두 고를 수 없어도 묻지 않는다", () => {
+    expect(counted(["r99"], () => false)().can).toBe(0);
+  });
+
+  it("고른 행 id 의 목록은 선택이 그대로면 다시 만들지 않는다", () => {
+    const { result } = renderHook(() => useClientTable(defineTable<Row>({ key: "ids", columns, data: rows, row: { select: true } })));
+    const { tanstack } = result.current;
+    act(() => tanstack.setRowSelection({ a: true, b: false }));
+    const ids = selectedIdsOf(tanstack);
+    expect(ids).toEqual(["a"]);
+    expect(selectedIdsOf(tanstack)).toBe(ids);
+    act(() => tanstack.setRowSelection({ b: true }));
+    expect(selectedIdsOf(tanstack)).toEqual(["b"]);
   });
 
   it("전체 · 일부 판정은 TanStack 과 같다 — 고를 수 없는 행 · 하위 행 · 다른 쪽에서 고른 행까지", () => {
