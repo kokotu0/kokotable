@@ -9,9 +9,9 @@ import pytest
 from pydantic import BaseModel
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Field, Relationship, Session, SQLModel
+from sqlmodel import Relationship, Session, SQLModel
 
-from koko_table_server import TableQuery
+from koko_table_server import Field, TableQuery
 from koko_table_server.query import QueryBuilder
 
 from .models import Article, Order
@@ -30,7 +30,7 @@ class Branch(SQLModel, table=True):
     idx: Optional[int] = Field(default=None, primary_key=True)
     tree_idx: int = Field(foreign_key="kts_tree.idx")
     parent_idx: Optional[int] = Field(default=None, foreign_key="kts_branch.idx")
-    gone: bool = False
+    gone: bool = Field(default=False, deleted=True)
     tree: Optional[Tree] = Relationship(back_populates="branches")
     twigs: List["Branch"] = Relationship()
     leaves: List["Leaf"] = Relationship()
@@ -41,7 +41,7 @@ class Leaf(SQLModel, table=True):
 
     idx: Optional[int] = Field(default=None, primary_key=True)
     branch_idx: int = Field(foreign_key="kts_branch.idx")
-    gone: bool = False
+    gone: bool = Field(default=False, deleted=True)
 
 
 class LeafOut(BaseModel):

@@ -2,10 +2,11 @@ import logging
 from typing import Any, Dict, Generic, Iterable, List, Mapping, Optional, Sequence, TypeVar, Union, cast
 
 from koko_table_server.errors import HTTPException
+from koko_table_server.tree import as_conditions
 from pydantic import BaseModel
 from sqlalchemy import func, tuple_
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy.sql import ClauseElement, FromClause
+from sqlalchemy.sql import FromClause
 from sqlmodel import Session, SQLModel, select
 from sqlmodel.sql._expression_select_cls import SelectOfScalar
 
@@ -69,19 +70,6 @@ def resolve_deleted_column(model, declared: Union[str, None, _Auto]) -> Optional
     if declared is not None and not _has_column(model, declared):
         raise ValueError(f"{_name_of(model)} 에 soft delete 컬럼 '{declared}' 가 없습니다")
     return declared
-
-
-def as_conditions(where: Any) -> List[Any]:
-    """`where=` 인자 정규화 — 조건 하나든 목록이든 None 이든 리스트로.
-
-    SQLAlchemy 표현식은 반복 가능하지 않고 진릿값도 없어서, `if where:` 나 `list(where)` 에
-    그대로 넣으면 TypeError 가 된다.
-    """
-    if where is None:
-        return []
-    if isinstance(where, ClauseElement):
-        return [where]
-    return [condition for condition in where if condition is not None]
 
 
 def _shown(path: str) -> str:

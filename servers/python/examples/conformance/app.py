@@ -25,9 +25,9 @@ from pydantic import BaseModel, computed_field
 from sqlalchemy import Boolean, Column, Date, DateTime, Engine, create_engine, text
 from sqlalchemy.dialects import sqlite
 from sqlalchemy.orm import registry
-from sqlmodel import Field, Relationship, Session, SQLModel
+from sqlmodel import Relationship, Session, SQLModel
 
-from koko_table_server import PivotSpec, TableQuery
+from koko_table_server import Field, PivotSpec, TableQuery
 from examples.demo_shop.aggregations import p90
 from koko_table_server.sqlite_compat import register_sqlite_functions
 
@@ -79,7 +79,7 @@ class Order(ConformanceTable, table=True):
     planned_process_date: Optional[datetime] = _datetime(nullable=True)
     customer_idx: int = Field(foreign_key="customers.idx")
     secret: str
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
 
     customer: Customer = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
     items: List["OrderItem"] = Relationship(back_populates="order")
@@ -93,7 +93,7 @@ class OrderItem(ConformanceTable, table=True):
     sku: str
     unit_price: int
     qty: int
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
 
     order: Optional[Order] = Relationship(back_populates="items")
 

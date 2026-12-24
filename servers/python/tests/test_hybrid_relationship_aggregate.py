@@ -6,8 +6,9 @@ import pytest
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlmodel import Field, Relationship, Session, SQLModel
+from sqlmodel import Relationship, Session, SQLModel
 
+from koko_table_server import Field
 from koko_table_server.pivot.types import PivotSpec
 from koko_table_server.query import QueryBuilder
 from koko_table_server.query.scope import ColumnInspector
@@ -22,7 +23,7 @@ class _HPChild(SQLModel, table=True):
     parent_idx: int = Field(foreign_key="test_hp_parent.idx")
     unit_price: float = 0
     quantity: int = 0
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
 
     parent: "_HPParent" = Relationship(back_populates="children")
 

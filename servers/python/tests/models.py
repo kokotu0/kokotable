@@ -11,7 +11,9 @@ from typing import List, Optional
 
 from pydantic import NaiveDatetime
 from sqlalchemy import Column, Enum
-from sqlmodel import Field, Relationship, SQLModel
+from sqlmodel import Relationship, SQLModel
+
+from koko_table_server import Field
 
 
 class OrderStatus(str, enum.Enum):
@@ -38,7 +40,7 @@ class Order(SQLModel, table=True):
     planned_finish_date: Optional[NaiveDatetime] = None
     actual_process_date: Optional[NaiveDatetime] = None
     actual_finish_date: Optional[NaiveDatetime] = None
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
 
     items: List["OrderItem"] = Relationship(back_populates="order")
 
@@ -50,7 +52,7 @@ class OrderItem(SQLModel, table=True):
     order_idx: int = Field(foreign_key="kts_order.idx")
     sku: str
     quantity: int = 1
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
 
     order: Optional[Order] = Relationship(back_populates="items")
 

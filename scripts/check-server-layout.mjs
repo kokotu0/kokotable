@@ -19,11 +19,11 @@ const roles = {
 const expected = new Set(Object.entries(roles).flatMap(([dir, names]) =>
   names.split(" ").map(name => posix.join(dir, name))));
 
-// 패키지 진입점, 스키마 추출, DB와 HTTP 어댑터만 예외다.
+// 패키지 진입점, 스키마 추출, DB와 HTTP 어댑터, Python 에만 있는 열 표시 · 관계 나무 · 저장만 예외다.
 const plumbing = {
   python: [
     ...Object.keys(roles).map(dir => posix.join(dir, "__init__.py")),
-    "contract.py", "fastapi.py", "sqlite_compat.py",
+    "contract.py", "fastapi.py", "marks.py", "records.py", "sqlite_compat.py", "tree.py",
     // 서버 안 도우미 — 필터 값 바꾸기, 묶기 변환 식(Node · Java 는 group 안에 둔다)
     "query/filters/coerce.py", "query/grouping/transforms.py",
   ],

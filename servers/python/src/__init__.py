@@ -19,6 +19,7 @@ from koko_table_server.contract import (
 )
 from koko_table_server.errors import HTTPException
 from koko_table_server.limits import TableLimits
+from koko_table_server.marks import Deleted, Field, Search, Secret
 from koko_table_server.pivot import PivotBuilder
 from koko_table_server.pivot.types import (
     AggFunc,
@@ -70,6 +71,11 @@ __version__ = "0.102.0"
 __all__ = [
     "ALLOW_ALL_PATHS",
     "CONTRACT_VERSION",
+    # 모델의 열에 다는 표시 — Field(search=True) 나 Annotated[str, Search]
+    "Deleted",
+    "Field",
+    "Search",
+    "Secret",
     "ColumnFilter",
     "ColumnFilterFns",
     "FilterFns",

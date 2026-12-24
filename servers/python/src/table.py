@@ -30,7 +30,7 @@ from typing import (
 from koko_table_server.errors import HTTPException
 from koko_table_server.limits import DEFAULT_LIMITS, TableLimits, enforce_pivot_limits
 from koko_table_server.query import QueryBuilder
-from koko_table_server.query.builder import AUTO, as_conditions, resolve_deleted_column
+from koko_table_server.query.builder import AUTO, resolve_deleted_column
 from koko_table_server.query.grouping.aggregate import GroupAggregation, group_registry
 from koko_table_server.query.scope import (
     AllowedPaths,
@@ -41,6 +41,7 @@ from koko_table_server.query.scope import (
 )
 from koko_table_server.request import RequestInterpreter, SourceRequest, TableRequest
 from koko_table_server.serialize import StandardResponse, StandardResponseMeta
+from koko_table_server.tree import as_conditions
 from pydantic import BaseModel
 from sqlalchemy.sql import FromClause
 from sqlmodel import Session, SQLModel, col, select
