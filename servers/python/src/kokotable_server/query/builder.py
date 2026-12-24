@@ -1,9 +1,12 @@
+from datetime import date, datetime, time
+from decimal import Decimal
 from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from kokotable_server.errors import HTTPException
 from kokotable_server.tree import Node, as_conditions, hide_deleted, loads, tree
-from sqlalchemy import ColumnElement, Label, Select, SelectBase, UnaryExpression, and_, func, tuple_
+from sqlalchemy import BigInteger, ColumnElement, Integer, Label, Select, SelectBase, UnaryExpression, and_, cast, func, tuple_
 from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.orm import aliased
 from sqlalchemy.sql import visitors
 from sqlalchemy.sql.expression import ColumnClause
 from sqlalchemy.sql.selectable import Subquery
@@ -11,6 +14,8 @@ from sqlmodel import Session, SQLModel, select
 
 from ..limits import DEFAULT_LIMITS, TableLimits, enforce_request_limits
 from ..request import GroupState, QueryResult, SourceRequest, TableRequest
+from .expression import Written
+from .filters.coerce import is_number_type, python_type
 from .filters.column import ANY_OF_SEPARATOR, ColumnFilterMixin
 from .filters.global_search import GlobalFilterMixin
 from .grouping import GroupMixin
@@ -26,6 +31,7 @@ from .scope import (
     has_private_segment,
     is_selectable,
     primary_key,
+    reduced,
     response_field_names,
 )
 from .sorting import SortingMixin
@@ -245,12 +251,21 @@ class QueryBuilder(
         **해석보다 먼저 부른다.** 없는 경로와 금지된 경로가 같은 응답(같은 문구)을 받아야
         "그 컬럼이 있는가" 가 새지 않는다. 문구에 물리 컬럼 목록을 싣지 않는다.
 
-        허용되는 것: 정책(`PathPolicy.allows`) · 요청이 등록한 가상 컬럼 alias.
+        허용되는 것: 정책(`PathPolicy.allows`) · 요청이 등록한 가상 컬럼 alias · 허용된 목록의 열을 줄인 열(`lines.qty:sum`).
+        줄인 열은 여기서 식을 만들어 표의 열처럼 등록한다 — 모든 자리가 이 검사를 먼저 지난다.
         """
         if not isinstance(path, str) or not path:
             raise HTTPException(status_code=400, detail=f"{origin}: 컬럼 경로가 비어 있다")
         policy = self.policy
         if self._is_client_alias(path) or policy.allows(path):
+            return
+        reduction = reduced(path)
+        if reduction and policy.allows(reduction[0]):
+            if path not in self.column_inspector._prebuilt_sql:
+                expr = self._reduce(*reduction)
+                if expr is None:
+                    raise HTTPException(status_code=400, detail=f"{origin}: 하나로 줄일 수 없는 열 — '{_shown(path)}'")
+                self.column_inspector.add_sql_columns({path: expr})
             return
         if not has_private_segment(path) and policy.too_deep(path):
             raise HTTPException(
@@ -258,6 +273,40 @@ class QueryBuilder(
                 detail=f"{origin}: 컬럼 경로가 너무 깊다 — '{_shown(path)}' (최대 {policy.max_depth} 단계)",
             )
         raise HTTPException(status_code=400, detail=f"{origin}: 허용되지 않은 컬럼 경로 — '{_shown(path)}'")
+
+    def _reduce(self, path: str, how: str) -> Optional[ColumnElement]:
+        """목록을 지나는 열을 표의 행마다 값 하나로 — 조인 없이 상관 서브쿼리로 읽는다. 줄일 수 없는 열이면 None.
+
+        빈 값은 건너뛰고, 값이 하나도 없으면 sum · count 는 0, max · min 은 빈 값이다. 받은 행으로 셈하는 화면과 같다.
+        """
+        *steps, name = path.split(".")
+        entity, model, joined, many = self.model, self.model, [], False
+        for step in steps:
+            link = getattr(entity, step)
+            model = link.property.mapper.class_
+            entity = aliased(model)
+            live = self._live_criteria(link.property, entity)
+            joined += [link.of_type(entity)] if live is None else [link.of_type(entity), live]
+            many = many or link.property.uselist
+        if not many or attribute_kind(model, name) not in ("column", "hybrid"):
+            return None
+        column = getattr(entity, name)
+        kind = python_type(column)
+        if how == "count":
+            value = func.count(column)
+        elif how == "sum":
+            if not is_number_type(kind):
+                return None
+            total = func.coalesce(func.sum(column), 0)
+            # PostgreSQL 은 bigint 의 합계를 numeric 으로 준다 — 정수로 두지 않으면 그룹 값이 글자로 나간다
+            value = cast(total, BigInteger) if kind is int else Written(total)
+        elif kind is bool:
+            value = getattr(func, how)(cast(column, Integer)) == 1  # PostgreSQL 에는 참거짓의 max 가 없다
+        elif kind in (int, float, Decimal, str, date, datetime, time) or getattr(column.type, "enums", None):
+            value = getattr(func, how)(column)
+        else:
+            return None  # JSON · UUID 처럼 크기를 견줄 수 없는 값 — PostgreSQL 이 500 을 낸다
+        return select(value).where(*joined).correlate(self.model).scalar_subquery()
 
     # 짧은 이름 — Mixin 들이 쓴다
     _authorize = authorize_path
@@ -354,7 +403,7 @@ class QueryBuilder(
 
     def _check_aggregation(self, key: str) -> None:
         """관계를 지나는 집계는 목록의 열만 한다 — 하나만 연결된 행의 값(`customer.balance`)은 주문마다 되풀이되고, 관계 자체는 값이 없다."""
-        if key in self.extras or key in self.column_inspector.columns:
+        if key in self.extras or key in self.column_inspector.columns or reduced(key):
             return
         if "." not in key and attribute_kind(self.model, key) != "relationship":
             return
@@ -436,7 +485,10 @@ class QueryBuilder(
                 on_lists = [
                     column_filter
                     for column_filter in batch.columnFilters
-                    if any(part.strip().startswith(chain) for part in column_filter.id.split(ANY_OF_SEPARATOR))
+                    if any(
+                        part.strip().startswith(chain) and not reduced(part.strip())
+                        for part in column_filter.id.split(ANY_OF_SEPARATOR)
+                    )
                 ]
                 self._collect_filters(batch, on_lists)
             if self.conditions:
@@ -531,7 +583,7 @@ class QueryBuilder(
             return None
         mapper = sa_inspect(self.model, raiseerr=False)
         keys = getattr(mapper, "primary_key", ())
-        if getattr(self.model, "c", None) is not None or not keys:
+        if is_selectable(self.model) or not keys:
             return None
         attributes = [mapper.get_property_by_column(key).key for key in keys]
         ids = [tuple(getattr(row, attribute, None) for attribute in attributes) for row in rows]
@@ -545,7 +597,7 @@ class QueryBuilder(
             chunk = wanted[start : start + 500]
             found = keys[0].in_([i[0] for i in chunk]) if len(keys) == 1 else tuple_(*keys).in_(chunk)
             rows_query = base.where(found).subquery()
-            columns = [rows_query.c[name] for name in (*(key.name for key in keys), *labels.values())]
+            columns = [rows_query.c[name] for name in (*attributes, *labels.values())]
             for row in session.execute(select(*columns)):
                 values[tuple(row[: len(keys)])] = dict(zip(labels, row[len(keys) :]))
         return [values.get(i, {}) for i in ids]

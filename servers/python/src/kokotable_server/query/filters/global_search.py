@@ -223,7 +223,6 @@ class GlobalFilterMixin:
                     for fk in column.foreign_keys:
                         try:
                             target_table = fk.column.table
-                            target_col_name = fk.column.name
 
                             # FK 대상의 매핑된 클래스 찾기
                             mapped_class = None
@@ -245,26 +244,25 @@ class GlobalFilterMixin:
 
                             # 대상 모델의 텍스트 컬럼 수집
                             has_searchable = False
-                            for fk_col_info in inspect(mapped_class).columns:
-                                if not policy.allows(f"{relation_name}.{fk_col_info.name}"):
+                            for fk_col_name, fk_col_info in inspect(mapped_class).columns.items():
+                                if not policy.allows(f"{relation_name}.{fk_col_name}"):
                                     continue
-                                if only is not None and f"{relation_name}.{fk_col_info.name}" not in only:
+                                if only is not None and f"{relation_name}.{fk_col_name}" not in only:
                                     continue
                                 fk_col_type = str(fk_col_info.type).lower()
                                 if any(t in fk_col_type for t in ["varchar", "text", "string", "char"]):
-                                    fk_col = getattr(fk_alias, fk_col_info.name)
+                                    fk_col = getattr(fk_alias, fk_col_name)
                                     conditions.extend(self._add_text_conditions(fk_col, needle))
-                                    searched.add(f"{relation_name}.{fk_col_info.name}")
+                                    searched.add(f"{relation_name}.{fk_col_name}")
                                     logger.debug(
-                                        f"  FK '{column.name}' -> {mapped_class.__name__}.{fk_col_info.name} 검색 추가"
+                                        f"  FK '{column.name}' -> {mapped_class.__name__}.{fk_col_name} 검색 추가"
                                     )
                                     has_searchable = True
 
                             if has_searchable:
                                 # 빈칸이 든 이름이라 관계 경로와 겹치지 않는다
-                                self.joins[f"search {alias_name}"] = Join(
-                                    fk_alias, (fk_alias, model_col == getattr(fk_alias, target_col_name)), isouter=True
-                                )
+                                target = getattr(fk_alias, inspect(mapped_class).get_property_by_column(fk.column).key)
+                                self.joins[f"search {alias_name}"] = Join(fk_alias, (fk_alias, model_col == target), isouter=True)
                         except Exception as e:
                             logger.debug(f"  FK '{column.name}' 대상 탐색 실패: {e}")
                             continue

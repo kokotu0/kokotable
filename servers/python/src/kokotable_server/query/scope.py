@@ -47,7 +47,7 @@ from typing import (
 from kokotable_server.marks import Secret, marked
 from kokotable_server.tree import Node
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, func
+from sqlalchemy import ColumnElement, FromClause, func
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.ext.hybrid import HybridExtensionType
 from sqlalchemy.inspection import inspect as sa_inspect
@@ -68,7 +68,7 @@ from .expression import nan_float
 
 def is_selectable(model: Any) -> bool:
     """subquery/CTE 소스인가 — 컬럼이 속성이 아니라 `.c` 에 있다."""
-    return getattr(model, "c", None) is not None
+    return isinstance(model, FromClause)  # `.c` 가 있는지로 보면 `c` 라는 열을 가진 모델도 걸린다
 
 
 def _mapper(model: Any):
@@ -131,6 +131,12 @@ def column_names(model: Any) -> Set[str]:
 def path_depth(path: str) -> int:
     """관계 hop 수 — 점의 개수."""
     return path.count(".")
+
+
+def reduced(path: str) -> Optional[Tuple[str, str]]:
+    """줄인 열 `lines.qty:sum` → `("lines.qty", "sum")`. 줄인 열의 이름이 아니면 None."""
+    column, _, how = path.rpartition(":")
+    return (column, how) if "." in column and how in ("sum", "max", "min", "count") else None
 
 
 def has_private_segment(path: str) -> bool:
@@ -343,6 +349,7 @@ __all__ = [
     "is_selectable",
     "path_depth",
     "path_kind",
+    "reduced",
     "relationship_property",
     "resolve_relationship_path",
     "response_computed_names",
@@ -364,7 +371,7 @@ class _SqlProxy:
 
     def __init__(self, table_model: type[SQLModel]):
         self._model = table_model
-        self._table_columns = {col.name for col in sa_inspect(table_model).columns}
+        self._table_columns = set(sa_inspect(table_model).columns.keys())
         self._accessed_non_columns: set[str] = set()
 
     def __getattr__(self, name: str) -> Any:
@@ -419,7 +426,7 @@ class ColumnInspector:
 
     def __init__(self, model: type[SQLModel]):
         self.model = model
-        self.columns = {col.name: col for col in sa_inspect(model).columns}
+        self.columns = dict(sa_inspect(model).columns.items())  # {필드 이름: 열} — DB 의 이름은 다를 수 있다
         # 관계는 SQLModel 클래스에만 있다. selectable(subquery/CTE)을 소스로 주면
         # 관계가 없는 것이 **정상**이고, 그때 점 경로는 invalid_paths → 400 으로 떨어진다
         # (이미 정해진 계약). 여기서 AttributeError 로 죽으면 그 계약에 닿지도 못한다.
@@ -442,7 +449,7 @@ class ColumnInspector:
         self._prebuilt_types: Dict[str, ColumnType] = {}  # {field_name: column_type}
 
     def add_sql_columns(self, columns: Mapping[str, ColumnElement]) -> None:
-        """앱이 `select` 에 라벨을 붙여 더한 열 — 표의 열처럼 거르고 정렬하고 묶는다."""
+        """앱이 `select` 에 라벨을 붙여 더한 열과 요청의 줄인 열 — 표의 열처럼 거르고 정렬하고 묶는다."""
         for name, expr in columns.items():
             self._prebuilt_sql[name] = expr
             self._prebuilt_types[name] = self._get_sqlalchemy_column_type(expr)
@@ -524,9 +531,9 @@ class ColumnInspector:
         """경로를 분석하여 PathInfo 반환"""
         path_parts = path.split(".")
 
-        if len(path_parts) == 1:
+        if len(path_parts) == 1 or path in self._prebuilt_sql:
             # 단일 속성
-            return self._analyze_single_attribute(path_parts[0])
+            return self._analyze_single_attribute(path)
         else:
             # 중첩 경로
             return self._analyze_nested_path(path_parts)
@@ -971,7 +978,7 @@ class PathResolver:
         엔티티(루트 또는 앞 hop 의 별칭)에 묶인** 속성이다 — 그래야 `a.b.c` 의 두 번째
         조인이 `alias_0.b` 에서 출발한다.
         """
-        if "." not in path:
+        if "." not in path or (self.column_inspector and path in self.column_inspector._prebuilt_sql):
             # Tier 3: response model computed_field 자동 추출 (prebuilt SQL)
             if self.column_inspector and path in self.column_inspector._prebuilt_sql:
                 return self.column_inspector._prebuilt_sql[path], []

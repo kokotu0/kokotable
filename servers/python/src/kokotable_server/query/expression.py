@@ -187,7 +187,7 @@ class ExpressionParser:
     def _get_column_names(model_cls: "type[SQLModel]") -> set[str]:
         """모델의 컬럼명 집합 반환 (non-table 클래스도 안전하게 처리)"""
         try:
-            return {col.name for col in inspect(model_cls).columns}
+            return set(inspect(model_cls).columns.keys())
         except NoInspectionAvailable:
             # non-table SQLModel (Template 등) -> model_fields 폴백
             return set(getattr(model_cls, "model_fields", {}).keys())
@@ -846,6 +846,29 @@ def nan_float() -> NanFloat:
     return NanFloat()
 
 
+class Written(ColumnElement):
+    """소수의 합계를 유효숫자 15자리로 — 0.1 + 0.2 는 0.30000000000000004 라 "0.3 과 같다" 에 걸리지 않는다. 화면도 이렇게 맞춘다."""
+
+    # shortcut: 정수여도 15자리를 넘으면 아랫자리가 바뀐다 — 소수 열의 합계가 1,000조를 넘는 표가 나오면 정수는 그대로 둔다
+    inherit_cache = True
+    _traverse_internals = [("expr", InternalTraversal.dp_clauseelement)]
+    type = Float()
+
+    def __init__(self, expr: Any):
+        self.expr = expr
+
+
+@compiles(Written)
+def _written_default(element, compiler, **kw) -> str:
+    # PostgreSQL 은 float8 을 numeric 으로 바꿀 때 15자리로 맞춘다. numeric 은 이미 정확해 그대로다
+    return f"CAST({compiler.process(element.expr, **kw)} AS NUMERIC)"
+
+
+@compiles(Written, "sqlite")
+def _written_sqlite(element, compiler, **kw) -> str:
+    return f"CAST(printf('%.15g', {compiler.process(element.expr, **kw)}) AS REAL)"
+
+
 def _floor_div(l: Any, r: Any) -> Any:
     # floor() 는 타입을 모르는 함수라 그대로 두면 문자열 열로 분류돼 합계 · 평균이 막힌다.
     # 파이썬처럼 정수 // 정수는 정수, 그 밖에는 실수로 둔다.
@@ -939,7 +962,7 @@ def translate_computed_field(fget, model, wrap_column: Callable[[Any], Any] | No
         return None
 
     wrap = wrap_column or (lambda c: c)
-    model_cols = {c.name: wrap(c) for c in model.__table__.columns}
+    model_cols = {name: wrap(column) for name, column in inspect(model).columns.items()}
 
     returns = [node for node in ast.walk(tree) if isinstance(node, ast.Return) and node.value is not None]
     # return 이 여럿이면(조건 분기) 첫 return 만 옮기면 다른 갈래의 행이 틀린 값이 된다
