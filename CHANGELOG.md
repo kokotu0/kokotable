@@ -24,9 +24,17 @@
 | 열 자료 종류 `"select"` | `"enum"` |
 | 오류 · 경고 문구의 머리말 `[koko-table]` | `[kokotable]` — 문구로 로그를 거르는 앱만 |
 
-- **타입이 잡는 틀린 열이 늘었다.** 전에는 통과하고 화면에서 말없이 틀리던 것이다. 열 종류가 받지 않는 연산자(숫자 열의 `contains`, 글자 열의 `betweenInclusive` · `greaterThan`)와 필터 입력(숫자 열의 `filter: "text"`), 관계 열 `fields` 의 없는 경로와 그 필드의 `type` 에 없는 `operators`, 값 하나인 필드의 `relation` · `linear`, 참거짓 필드의 `number` · `date`, 자리에서 적은 선택지 가운데 그 열의 값이 아닌 것이 걸린다.
-  `key` 를 `keyof Row` 로 넓게 받는 도우미도 행에 참거짓 필드가 있으면 걸린다. 받을 필드만 적는다(`key: "amount" | "price"`).
-  `fields` 를 `RelationField[]` 변수로 빼 둔 앱은 `RelationField<"name" | "price">[]` 처럼 경로를 적는다.
+- **타입이 잡는 틀린 열이 늘었다.** 열 종류가 받지 않는 연산자(숫자 열의 `contains`, 글자 열의 `betweenInclusive` · `greaterThan`)와 필터 입력(숫자 열의 `filter: "text"`), 관계 열 `fields` 의 없는 경로와 그 필드의 `type` 에 없는 `operators`, 값 하나인 필드의 `relation` · `linear`, 참거짓 필드의 `number` · `date`, 자리에서 적은 선택지 가운데 그 열의 값이 아닌 것이 걸린다.
+- **클라이언트 모드에서 잘 되던 열도 몇 가지는 타입 오류가 된다.** 필터 입력을 다른 종류로 바꿔 달던 열이다. 필터 대신 열의 종류를 적는다.
+
+  | 전에 되던 것 | 새로 적는 것 |
+  |---|---|
+  | 날짜가 든 글자 열의 `filter: { variant: "date" }` | `type: "date"` |
+  | 참거짓이나 0 · 1 이 든 열의 `filter: "boolean"` | `type: "boolean"` |
+  | 목록이 든 글자 열의 `filter: { variant: "relation" }` | `type: "relation"` 과 `fields` |
+- **`key` 에서 `'"no"' is not assignable to …` 가 나는데 그 필드가 있으면 이름이 아니라 `type` 이 틀린 것이다.** 글자 필드의 `relation`, 참거짓 필드의 `number` 가 그렇다. 필드에 맞는 종류를 적는다.
+  종류를 식으로 고르는 `map`(`type: key === "price" ? "number" : "boolean"`)도 행에 참거짓 필드가 있으면 걸린다. 열을 통째로 고른다: `key === "price" ? { type: "number", key, … } : { type: "boolean", key, … }`. `key` 를 `keyof Row` 로 넓게 받는 도우미는 받을 필드만 적는다(`key: "amount" | "price"`).
+- `fields` 를 `RelationField[]` 변수로 빼 둔 앱은 `RelationField<"name" | "price">[]` 처럼 경로를 적는다.
 - **앱으로 복사한 shadcn 관계 필터**(`RelationFilterInput`)는 `item.label` 을 `item.header` 로 고치거나 다시 받는다. `FilterDescribeContext` 와 `formatConditionValue` 에 넘기는 `relationColumns` 도 `label` 대신 `header` 다.
 
 ### 결과가 달라지는 것 (클라이언트 모드)
@@ -34,12 +42,12 @@
 - **볼 열이 하나도 없는 검색은 0건이다.** 전에는 검색어가 있어도 모든 행이 나왔다.
 - **하나만 이어진 관계**(`customer`)에 건 관계 필터와 수량 필터가 그 행 하나를 본다. 전에는 늘 0건이거나(관계 · 수량) 서버와 답이 달랐다.
 - **목록 필터**(`inArray` 등)가 숫자 열의 `"0.10"` 과 `0.1`, 참거짓 열의 `"TRUE"` 와 `true` 를 같은 값으로 본다. 글자 열의 `between` 은 한쪽 끝이 비면 그쪽이 열려 있다.
-- **글자 · 참거짓 열의 크기 비교**(`greaterThan` 등)는 오류다. 전에는 ‘포함’ 으로 걸렀다. 서버도 같은 요청에 400 으로 답한다. `TextOperator` 에서도 이 넷이 빠졌다.
+- **글자 · 참거짓 열의 크기 비교**(`greaterThan` 등)는 오류다. 전에는 ‘포함’ 으로 걸렀다. 서버도 같은 요청에 400 으로 답한다. `TextOperator` 에서도 이 넷이 빠졌다. 전역 검색에 적은 크기 비교와, 관계 열의 `fields` 에 `type: "text"` · `"boolean"` 으로 적은 필드의 크기 비교도 오류다. 1.2.0 은 그런 관계 조건을 글자 순서로 견줬다.
 - **`hasAny` 는 조건이 빈 묶음을 건너뛴다.** 전에는 빈 묶음이 하나 있으면 줄이 있는 모든 행이 나왔다. `match_all` 을 적지 않은 수량 필터는 서버처럼 모두 맞아야 한다.
 
 ### 더한 것 · 고친 것
 
-- **`reduce`** — 목록을 지나는 열을 행마다 값 하나로 줄인다: `{ type: "number", key: "details.quantity", reduce: "sum", header: "총 수량" }`. `sum` · `count` · `max` · `min` 이고 칸 · 정렬 · 거르기 · 묶기 · 집계 · 피벗 · 내보내기가 같은 값을 쓴다. 목록을 지나는 `key` 에 `reduce` 가 없으면 타입 오류다. 서버의 응답에 그 목록이 없으면 틀린 0 대신 빈 칸이고 개발 콘솔이 알린다. [안내](demo-site/docs/guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)
+- **`reduce`** — 목록을 지나는 열을 행마다 값 하나로 줄인다: `{ type: "number", key: "details.quantity", reduce: "sum", header: "총 수량" }`. `sum` · `count` · `max` · `min` 이고 칸 · 정렬 · 거르기 · 묶기 · 집계 · 피벗 · 내보내기가 같은 값을 쓴다. 목록을 지나는 `key` 에 `reduce` 가 없으면 타입 오류다. 서버의 응답에 그 목록이 없으면 틀린 0 대신 빈 칸이고 개발 콘솔이 알린다. 줄은 있는데 그 칸만 없으면 빈 값으로 친다. [안내](demo-site/docs/guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)
 - **관계 필터를 목록 안의 목록에도 건다** — `{ type: "relation", key: "details.compositions", … }`. 한 묶음의 조건은 같은 행 하나가 모두 맞아야 한다.
 - 관계 필터의 고르기 필드(`type: "select"`)에 `options: load(fn)` 을 주면 목록을 불러 고른다. 전에는 값 칸이 비어 있었다.
 - shadcn 레지스트리의 표시 열 파일이 앱에 없는 파일을 부르지 않는다. 전에는 다시 받은 앱에서 행 작업 열이 깨졌다.
@@ -75,11 +83,14 @@ Python 은 태그 `server-v0.103.0` 으로 받는다. 계약 번호는 `0.102.0`
 | Java 설치 · 부르기 | `koko-table-server-java` · `koko.*` | `io.kokotable:kokotable-server` · `io.kokotable.server.*` |
 | Python 옛 경로 `querybuilder` · `tablequery` · `pivotbuilder` · `schemas` | `koko_table_server.…` | `kokotable_server.query` · `table` · `pivot` · `serialize` |
 
+**Python 은 옛 패키지를 먼저 지운다: `pip uninstall koko-table-server`.** 이름이 달라 새 것을 설치해도 옛 것이 남고, 고치지 않은 `import` 가 말없이 옛 서버를 부른다.
 저장소를 받아 폴더로 설치하던 사람은 `servers/python` 의 `.venv` · `build` · `*.egg-info` 를 지우고 다시 설치한다. 남아 있으면 옛 이름이 계속 불린다. Java 의 jar 에는 이제 예제와 데모 자료가 들어 있지 않다.
 
 ### Python — 표 선언, 옛 → 새
 
 ```python
+from kokotable_server import Field  # sqlmodel 의 Field 대신. deleted= · search= · secret= 은 여기에만 있다
+
 # 옛
 orders = TableQuery(Order, OrderRow, relationship_deleted_columns={"lines": "deleted"}, extra_paths=["memo"])
 # 새 — 무엇을 읽는지, 무엇으로 거르고 정렬해도 되는지, 무엇이 나가는지
@@ -90,7 +101,7 @@ orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 |---|---|
 | `TableQuery(Order, OrderRow)` | `TableQuery(select(Order), request=OrderRow, response=OrderRow)` |
 | `TableQuery.from_selectable(…)` | `TableQuery(select(…))` |
-| `deleted_column` · `relationship_deleted_columns` | 모델의 `Field(deleted=True)` 나 `Annotated[bool, Deleted]` |
+| `deleted_column` · `relationship_deleted_columns` | 모델의 `Field(deleted=True)`(`kokotable_server` 의 `Field`)나 `Annotated[bool, Deleted]`. 참거짓 열에만 단다 |
 | `load_deleted` · `load_deleted_children` | `with_deleted=` |
 | `allowed_paths` · `extra_paths` · `ALLOW_ALL_PATHS` · `PathPolicy` | `request=` |
 | `global_filter_columns` | 모델의 `Field(search=True)` 나 `search=[…]` |
@@ -98,7 +109,7 @@ orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 | `orders.get_by_idx(…)` | `Records(Order).get(…)` — 없으면 404 `찾을 수 없습니다` |
 | `orders.rows(…)` · `orders.builder(…)` · `QueryBuilder` | `orders.run(…).data` · `orders.select(request)` · 조건은 `where=` |
 | `PivotBuilder` 와 `from_model` · `from_cte` · `execute` | `orders.pivot(…)` |
-| `table_query_router(response_model=, table=, …)` | 표의 `response=` · 첫 인수 `orders` · 나머지는 `TableQuery` 에 |
+| `table_query_router(response_model=, table=, …)` | 표의 `request=` 와 `response=` 둘 다 · 첫 인수 `orders` · 나머지는 `TableQuery` 에. `response=` 만 적으면 응답에 없는 자기 열도 거를 수 있어, 값을 바꿔 가며 물어 숨긴 값을 알아낼 수 있다 |
 | `StandardResponse` · `StandardResponseMeta` | `TableResponse` · `TableResponseMeta` |
 | `StrictTableRequest` · `validate_strict` · `interpret` · `RequestInterpreter` | `TableRequest` 의 `model_validate` · `model_validate_json` |
 | 안쪽 모듈의 `AllowedPaths`(타입 별명) · `AUTO` · `DEFAULT_DELETED_COLUMN` | 없음. `request=` 와 모델의 표시가 그 일을 한다 |
@@ -108,19 +119,20 @@ orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 
 - **`request=` 를 빼면 넓어진다.** 응답 모델은 이제 무엇으로 거를지 정하지 않는다. `request=` 가 없으면 자기 열은 모두, 연결된 표의 열은 `response=` 에 있는 것만 요청이 이름 댈 수 있다. 전처럼 두려면 `request=` 에도 응답 모델을 적고, 보이면 안 되는 열에는 `Secret` 을 단다.
 - **`table_query_router` 는 `scope` 를 꼭 받는다.** 빼면 앱이 뜰 때 오류다. 모두에게 보일 표는 `scope=ALL_ROWS` 라고 적는다.
-- **조건을 돌려주지 않은 scope 는 모든 행이 아니라 오류다(500).** `return` 을 빠뜨리면 `None` 이라 모두의 행이 나갔다. `run` · `pivot` · `select` · `Records` 의 `where=` 에 `None` 이나 빈 목록을 넘겨도 `TypeError` 다. 모두 볼 사람에게는 `ALL_ROWS` 를 넘긴다. Node 의 `where` 도 적어 놓고 `undefined` 면 오류다.
+- **조건을 돌려주지 않은 scope 는 모든 행이 아니라 오류다(500).** `return` 을 빠뜨리면 `None` 이라 모두의 행이 나갔다. `run` · `pivot` · `select` · `Records` 의 `where=` 에 `None` 이나 빈 목록을 넘겨도 `TypeError` 다. 조건 목록에 `None` 이 하나라도 섞여 있으면 나머지만 걸지 않고 오류다. 모두 볼 사람에게는 `ALL_ROWS` 를 넘긴다. Node 의 `where` 도 적어 놓고 `undefined` 면 오류다.
 - **`response=` 에 틀리게 적은 이름도 선언할 때 오류다.** 행에 없고 기본값도 없는 필드면 앱이 뜰 때 `ValueError` 다(전에는 모든 요청이 500). `request=` · `search=` · `Records` 의 오류도 있는 이름을 함께 적는다.
-- **표시 없는 `deleted` 열이 있으면 선언할 때 오류다.** 표시가 있으면 몇 층 아래의 지운 줄도 빠진다.
+- **표시 없는 `deleted` 열이 있으면 선언할 때 오류다.** 표시가 있으면 몇 층 아래의 지운 줄도 빠진다. 이름이 `is_deleted` · `removed` 처럼 다르면 표시를 빠뜨려도 알리지 않고 지운 줄이 나간다. `relationship_deleted_columns` 에 적던 이름마다 표시를 단다.
+- **삭제 열은 참거짓이어야 한다.** 비울 수 있으면 빈 값은 지우지 않은 행이다. 0 · 1 정수나 지운 시각을 담은 열은 올리기 전에 참거짓 열로 바꾼다. 전에는 0 · 1 열도 됐다.
 - `run` 의 `data` 는 읽은 행 그대로다. 식 열의 값은 행의 속성이 아니라 나가는 JSON 에 있다.
 - 관계는 층마다 SQL 하나로 미리 읽는다. `lazy="selectin"` 은 필요 없다. 응답 모델에 없는 관계를 행에서 꺼내면 이름을 적은 오류가 난다. 더 읽을 것은 `select(Order).options(selectinload(…))` 에, 읽지 않을 큰 목록은 `without=[…]` 에 적는다.
 - pydantic 은 2.10.1 이상이어야 한다(전에는 2.10).
-- SQLModel 을 0.0.45 이상으로 함께 올리면 `datetime` 으로 적은 열이 UTC 로 저장된다. 시간대 없이 두려면 `NaiveDatetime` 으로 적는다. 이 서버는 0.0.22 부터 받으므로 서둘러 올리지 않아도 된다.
+- SQLModel 을 0.0.45 이상으로 함께 올리면 `datetime` 으로 적은 열이 UTC 로 저장된다. 시간대 없이 두려면 `NaiveDatetime` 으로 적는다. 그대로 두면 `datetime.now()` 처럼 시간대 없는 값은 저장할 때 `ValueError` 다. 이 서버는 0.0.22 부터 받으므로 서둘러 올리지 않아도 된다.
 
 ### 이제 400 인 요청
 
 전에는 그 조건을 말없이 버리고 다른 행을 주거나 500 이던 것이다.
 
-- **네 서버 모두** — 글자 · 고르기 · 참거짓 열의 크기 비교(`lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo`, 전에는 ‘포함’ 으로 읽었다. 글자의 앞뒤는 `between` 으로 견준다), `hasAny` · `hasAll` 의 값이 `{ groups: [{ conditions: […] }] }` 모양이 아닐 때, 관계 조건의 비교 값이 `null` 일 때(빈 값은 `isNull` 로 찾는다), 수량 필터에 `relation` 이나 수량 열이 없거나 `match_all` 이 참거짓이 아니거나 `mode` 가 `exact` · `contains` · `exists` 가 아닐 때(`null` 과 빈 글자의 `target_fk` · `quantity_field` 도), `grouping` 없는 `groupExpansion.path` 와 빈 이름의 `grouping`, 하나만 이어진 관계의 열(`customer.balance`)과 관계 이름의 집계.
+- **네 서버 모두** — 글자 · 고르기 · 참거짓 열의 크기 비교(`lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo`, 전에는 ‘포함’ 으로 읽었다. 글자의 앞뒤는 `between` 으로 견준다), 관계 필터의 안쪽 조건이 글자 · 고르기 · 참거짓 열에 건 크기 비교(전에는 글자 순서로 견줬다)와 검색의 `globalfilterFns` 에 적은 크기 비교(전에는 ‘포함’), `hasAny` · `hasAll` 의 값이 `{ groups: [{ conditions: […] }] }` 모양이 아닐 때, 관계 조건의 비교 값이 `null` 일 때(빈 값은 `isNull` 로 찾는다), 수량 필터에 `relation` 이나 수량 열이 없거나 `match_all` 이 참거짓이 아니거나 `mode` 가 `exact` · `contains` · `exists` 가 아닐 때(`null` 과 빈 글자의 `target_fk` · `quantity_field` 도), `grouping` 없는 `groupExpansion.path` 와 빈 이름의 `grouping`, 하나만 이어진 관계의 열(`customer.balance`)과 관계 이름의 집계.
 - **Python · Rust** — 계약에 없는 요청 칸(`paginaton` 같은 오타). Node · Java 는 전부터 400 이다. Rust 에서 본문을 직접 읽는 앱은 `axum::validate_keys(&body)` 를 부른다.
 - **Python** — `"1_500"` 과 전각 숫자, `20260115` · 주 번호 날짜 · 공백이 붙은 날짜, 글자로 보낸 `target_idx`. 표의 라우터의 GET `filter_json` 은 JSON 이 아니거나, 객체가 아니거나, 모르는 칸이나 모르는 연산자가 있으면 422 대신 400 이다. 값의 형식이 틀린 것(`{"pagination": 3}`, 음수 쪽)은 POST 처럼 422 그대로다. **Rust** — `20260115`, 관계 조건의 연산자 `isNotNull`(`isNull` 에 `false`).
 - **Node · Rust · Java** — 목록을 지나는 열의 집계(`items.qty`, 전에는 그 집계만 빠졌다). 줄인 열(`items.qty:sum`)과 목록 안의 목록에 거는 관계 필터도 400 이다. 이 셋은 아직 Python 만 된다.
@@ -139,7 +151,7 @@ orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 - **`Records`(Python)** — 한 건을 읽고 등록 · 수정 · 삭제 · 복원한다. 하위 목록은 몇 층이든 기본 키로 맞추고, 먼저 고친 사람이 있으면 409 다. **입력 모델에 적은 칸은 모두 클라이언트가 쓸 수 있고 `create` 는 `where` 를 보지 않는다.** [안내](demo-site/docs/guides/backend-python-api.md)
 - **`lines.qty:sum` 같은 줄인 열과 목록 안의 목록에 거는 관계 필터(Python)** — 화면의 `reduce` 열과 짝이다. 줄의 외래 키에 인덱스를 단다. 없으면 PostgreSQL 에서 3만 건을 정렬하는 데 1분을 넘긴다.
 - `narrow(Fields)` 로 라우트 하나에서만 요청을 줄인다. `Secret` 열은 요청이 이름 댈 수 없고 서버 코드의 `unlock=[…]` 만 연다.
-- 공통 시험이 445건에서 664건이 됐고, 그중 475건을 클라이언트 모드도 본다. 새 백엔드는 표 넷(`period_rows` · `shipments` · `shipment_lines` · `shipment_parts`)을 더 선언한다.
+- 공통 시험이 445건에서 665건이 됐고, 그중 476건을 클라이언트 모드도 본다. 새 백엔드는 표 넷(`period_rows` · `shipments` · `shipment_lines` · `shipment_parts`)을 더 선언한다.
 - `servers/<언어>/examples/connect/` 에 DB 와 연결 방법마다 그대로 도는 파일이 있다. 데모의 '서버 코드' 탭이 같은 파일을 보인다.
 
 ## 1.2.0 (2026-12-24) — 휴대폰 화면 · 그룹 합계의 표기 · 리뷰에서 찾은 고침
