@@ -62,6 +62,16 @@
     "./touch.css": "./touch.css",
     "./styles.css": "./dist/styles.css"
   },
+  "sideEffects": [
+    "*.css",
+    "./dist/core/src/index.js",
+    "./dist/core/src/engine.js",
+    "./dist/core/src/filters/kinds/index.js",
+    "./packages/**",
+    "./demo-site/**",
+    "./stories/**",
+    "./.storybook/**"
+  ],
   "files": [
     "dist",
     "contract",
