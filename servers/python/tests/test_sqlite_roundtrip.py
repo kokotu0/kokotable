@@ -232,20 +232,19 @@ def test_omitted_pagination_uses_default_page_size(session: Session) -> None:
     assert response.meta.total_count == 5
 
 
-def test_fetch_all_rows_fixture_sends_page_size_all(session: Session) -> None:
-    """koko-table ``fetchAllRows`` sends ``pageSize: PAGE_SIZE_ALL`` explicitly - no LIMIT."""
+def test_fetch_all_rows_fixture_sends_first_block(session: Session) -> None:
+    """koko-table ``fetchAllRows`` of a grouped table asks for rows in blocks of 50000 - this is the first block."""
     req = fixture("17-definition-fetchAllRows")
-    assert req.pagination.pageSize >= PAGE_SIZE_ALL
-    builder = QueryBuilder(Order, request=req).apply_table_request()
-    assert not builder.wants_pagination()
-    assert "LIMIT" not in str(builder.build().compile()).upper()
+    assert (req.pagination.pageIndex, req.pagination.pageSize) == (0, 50_000)
+    assert QueryBuilder(Order, request=req).apply_table_request().wants_pagination()
     response = ORDERS.run(session, req)
     assert_envelope(response)
     assert set(idxs(response)) == LIVE_IDX
+    assert response.meta.total_count == len(LIVE_IDX)
 
 
 def test_page_size_all_means_all_rows(session: Session) -> None:
-    """koko-table ``fetchAllRows`` sends ``pageSize: PAGE_SIZE_ALL`` - no LIMIT is applied."""
+    """koko-table ``fetchAllRows`` sends ``pageSize: PAGE_SIZE_ALL`` when it asks for all rows at once - no LIMIT is applied."""
     builder = QueryBuilder(
         Order, request=request(pagination={"pageIndex": 0, "pageSize": PAGE_SIZE_ALL})
     ).apply_table_request()
