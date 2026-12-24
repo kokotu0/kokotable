@@ -9,7 +9,7 @@ import { defineAggregation, type TableColumnDefs } from "@koko-table/core";
 import { aggregations, useDataTable, useGrouping, useTableData, useTableSearch, type FlatItem, type GroupPath } from "kokotable/engine";
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../../packages/core/src/columns/helper";
-import { defineTable } from "../../../packages/core/src/definition/types";
+import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { KokoProvider, TableContent } from "#kit";
@@ -110,7 +110,7 @@ describe("Provider 에만 등록한 집계 — 클라이언트 모드 그룹 행
         return nums.length === 0 ? null : nums[Math.min(nums.length - 1, Math.floor(nums.length * 0.9))]!;
       },
     });
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "doc-found-bugs-provider-agg", columns, data: rows,
       grouping: { enabled: true, initial: ["channel"], aggregation: { amount: ["p90"] } },
     });
@@ -128,7 +128,7 @@ describe("Provider 에만 등록한 집계 — 클라이언트 모드 그룹 행
 
 describe("그룹 들여쓰기 — 좁은 선택 칸이 아니라 첫 자료 칸에", () => {
   it("선택 칸은 들여 쓰지 않고 그 뒤 첫 자료 칸이 들여 쓴다", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "doc-found-bugs-indent", columns, data: rows,
       row: { id: (row) => String(row.idx), select: true },
       grouping: { enabled: true, initial: ["channel"], initialExpanded: true },

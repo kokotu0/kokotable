@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo } from "react";
-import { defineTable } from "../../../packages/core/src/definition/types";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { tableOptions } from "../../../packages/core/src/definition/types";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { KokoProvider } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
 import { makeColumns, makeRows, type Row } from "./fixture";
@@ -17,13 +17,13 @@ import { makeColumns, makeRows, type Row } from "./fixture";
 const rows = makeRows(4);
 
 function Screen({ groupedLeafCells }: { groupedLeafCells?: "show" | "hide" }) {
-  const definition = useMemo(() => defineTable<Row>({
+  const definition = useMemo(() => tableOptions<Row>({
     key: "r90-grouping",
     columns: makeColumns(),
     data: rows,
     grouping: { enabled: true, initial: ["channel", "customer"] },
   }), []);
-  return <KokoTableScreen bundle={useTableFromDefinition(definition)} contentProps={{ groupedLeafCells, groupedColumnMode: "reorder" }} />;
+  return <KokoTableScreen bundle={useClientTable(definition)} contentProps={{ groupedLeafCells, groupedColumnMode: "reorder" }} />;
 }
 
 const groupRowOf = (text: string) => screen.getAllByText(text)
@@ -95,8 +95,8 @@ describe("그룹 모드 말단 줄의 묶인 열 셀", () => {
 
   it("그룹이 없으면 무관하다 — 값을 그린다", () => {
     function Plain() {
-      const definition = useMemo(() => defineTable<Row>({ key: "r90-plain", columns: makeColumns(), data: rows }), []);
-      return <KokoTableScreen bundle={useTableFromDefinition(definition)} contentProps={{ groupedLeafCells: "hide", groupedColumnMode: "reorder" }} />;
+      const definition = useMemo(() => tableOptions<Row>({ key: "r90-plain", columns: makeColumns(), data: rows }), []);
+      return <KokoTableScreen bundle={useClientTable(definition)} contentProps={{ groupedLeafCells: "hide", groupedColumnMode: "reorder" }} />;
     }
     render(<Plain />);
     expect(leafRows()[0]!.querySelector('td[data-column-id="channel"]')!.textContent).toBe("쿠팡");

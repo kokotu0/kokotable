@@ -99,13 +99,13 @@ describe("다단 머리글 안쪽 열", () => {
   });
 });
 
-describe("defineTable — 다단 머리글 안쪽 열의 id 겹침", () => {
+describe("tableOptions — 다단 머리글 안쪽 열의 id 겹침", () => {
   it("바깥과 안쪽에 같은 id 가 있으면 오류", async () => {
-    const { defineTable } = await import("../definition/types");
+    const { tableOptions } = await import("../definition/types");
     const dup = [
       { id: "amount", accessorKey: "amount", header: "금액" },
       { header: "묶음", columns: [{ id: "amount", accessorKey: "amount", header: "금액 2" }] },
     ] as unknown as TableColumnDefs<Row>;
-    expect(() => defineTable<Row>({ key: "nested-dup", columns: dup })).toThrow(/중복/);
+    expect(() => tableOptions<Row>({ key: "nested-dup", columns: dup })).toThrow(/중복/);
   });
 });

@@ -5,8 +5,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useContext } from "react";
 import { defineColumns, type KokoTableInstance, type KokoTableOptions, type TableSettings } from "kokotable";
 import { KokoAppContext, encodeUrlSearchState, type KokoAppContextValue } from "kokotable/engine";
-import { defineTable } from "../../../packages/core/src/definition/types";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { tableOptions } from "../../../packages/core/src/definition/types";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { GroupingSettingsButton, KokoTable, KokoProvider, SelectionBar, TableContent, TableRoot, FilterModalButton, SortControl, useKokoTable, useTableRoot, type EmptyStateProps, type KokoRegionProps, type LoadingFallbackProps } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
 import { tableMemoryStore } from "kokotable/renderers/core";
@@ -94,12 +94,12 @@ describe("features 끄기 — 화면 구역", () => {
   });
 
   // useKokoTable 은 page=false 면 전부 가져온다 — 서버가 덜 준 경우를 정의로 흉내 낸다(쪽 크기가 남은 정의)
-  const cappedDefinition = defineTable<Row>({
+  const cappedDefinition = tableOptions<Row>({
     key: "no-page", columns, data: rows, features: { page: false },
     initial: { pagination: { pageIndex: 0, pageSize: 10 } },
   });
   function Capped({ title }: { title?: string }) {
-    return <KokoTableScreen bundle={useTableFromDefinition(cappedDefinition)} title={title} />;
+    return <KokoTableScreen bundle={useClientTable(cappedDefinition)} title={title} />;
   }
 
   it("page=false 면 쪽 나눔 대신 'N / 전체' 줄을 보이고, 행이 잘리면 개발 경고를 표마다 한 번 낸다", () => {

@@ -4,14 +4,14 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildColumns } from "../../packages/core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../packages/core/src/columns/helper";
-import { defineTable } from "../../packages/core/src/definition/types";
+import { tableOptions } from "../../packages/core/src/definition/types";
 import { useClientTable } from "../../packages/core/src/definition/useDefinition";
 import { RendererProvider } from "kokotable/renderers/core";
 import { defineColumns, useKokoTable } from "kokotable";
 
 type Item = { product: string };
 const h = createColumnHelper<Item>();
-const definition = defineTable<Item>({
+const definition = tableOptions<Item>({
   key: "renderer-detail",
   columns: buildColumns<Item>([h.text({ key: "product", header: "상품" })]),
   row: { id: row => row.product, detail: { render: row => row.product } },

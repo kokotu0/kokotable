@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useState } from "react";
-import { defineTable, type TableDefinition } from "../../../packages/core/src/definition/types";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { tableOptions, type TableDefinition } from "../../../packages/core/src/definition/types";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { SideFilterLayout, TopFilterLayout } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
 import { clampWidth } from "kokotable/renderers/core";
@@ -471,7 +471,7 @@ describe("fillHeight — 바깥 높이를 채우고 표 안에서만 스크롤",
   });
   /** 높이를 정한 상자 안의 진짜 KokoTableScreen — jsdom 은 높이를 계산하지 않아 높이 사슬의 스타일을 본다 */
   function FilledScreen({ definition, maxHeight }: { definition: TableDefinition<Row>; maxHeight?: number | string }) {
-    const bundle = useTableFromDefinition(definition);
+    const bundle = useClientTable(definition);
     return (
       <div style={{ height: 380, display: "flex", flexDirection: "column" }}>
         <KokoTableScreen
@@ -493,7 +493,7 @@ describe("fillHeight — 바깥 높이를 채우고 표 안에서만 스크롤",
   }
 
   it("TableScreen: 본문 자리 → 본문 묶음 → 표의 바깥 상자가 높이를 잇고, 스크롤 상자는 그 안에서 줄어든다", () => {
-    const definition = defineTable<Row>({ key: "fill-height-real", columns: makeColumns(), data: makeRows(60), initial: { pagination: { pageIndex: 0, pageSize: 30 } } });
+    const definition = tableOptions<Row>({ key: "fill-height-real", columns: makeColumns(), data: makeRows(60), initial: { pagination: { pageIndex: 0, pageSize: 30 } } });
     const { container } = render(<FilledScreen definition={definition} />);
     const { scroll, outerBox, bodyStack, slot } = chain(container);
     // 본문 자리는 세로 flex — 그래야 안의 묶음이 flex:1 로 높이를 받는다
@@ -516,7 +516,7 @@ describe("fillHeight — 바깥 높이를 채우고 표 안에서만 스크롤",
   });
 
   it("TableScreen: 앱이 준 contentProps.maxHeight 가 이긴다 — \"100%\" 도 그대로", () => {
-    const definition = defineTable<Row>({ key: "fill-height-app-max", columns: makeColumns(), data: makeRows(60) });
+    const definition = tableOptions<Row>({ key: "fill-height-app-max", columns: makeColumns(), data: makeRows(60) });
     const numeric = render(<FilledScreen definition={definition} maxHeight={240} />);
     expect(getComputedStyle(chain(numeric.container).scroll).maxHeight).toBe("240px");
     expect(chain(numeric.container).outerBox.classList.contains("flex-1")).toBe(true);
@@ -527,9 +527,9 @@ describe("fillHeight — 바깥 높이를 채우고 표 안에서만 스크롤",
   });
 
   it("TableScreen: fillHeight 를 끄면 본문 묶음·바깥 상자에 높이 사슬이 없다", () => {
-    const definition = defineTable<Row>({ key: "fill-height-off", columns: makeColumns(), data: makeRows(5) });
+    const definition = tableOptions<Row>({ key: "fill-height-off", columns: makeColumns(), data: makeRows(5) });
     function Plain() {
-      const bundle = useTableFromDefinition(definition);
+      const bundle = useClientTable(definition);
       return <KokoTableScreen bundle={bundle} />;
     }
     const { container } = render(<Plain />);

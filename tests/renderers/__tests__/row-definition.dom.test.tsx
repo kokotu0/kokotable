@@ -3,8 +3,8 @@ import { act, fireEvent, render, renderHook, screen, within } from "@testing-lib
 import { useState } from "react";
 import { type TableColumnDefs, type TableRowContext } from "@koko-table/core";
 import { configureTableDefaults } from "../../../packages/core/src/defaults";
-import { defineTable, type TableDefinition } from "../../../packages/core/src/definition/types";
-import { useClientTable, useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { tableOptions, type TableDefinition } from "../../../packages/core/src/definition/types";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { type TableBundle } from "kokotable/engine";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
 import { ROW_ACTIONS_COLUMN_ID } from "kokotable/renderers/core";
@@ -20,7 +20,7 @@ const menuNames = () => screen.getAllByRole("menuitem").map((el) => el.textConte
 function Capture<T extends Row>({ definition, onBundle, ...props }: {
   definition: TableDefinition<T>; onBundle?: (bundle: TableBundle<T>) => void;
 } & Omit<Parameters<typeof KokoTableScreen<T>>[0], "bundle">) {
-  const bundle = useTableFromDefinition(definition);
+  const bundle = useClientTable(definition);
   onBundle?.(bundle);
   return <KokoTableScreen bundle={bundle} {...props} />;
 }
@@ -36,17 +36,17 @@ describe("행 id 를 고르는 차례", () => {
       const { result } = renderHook(() => useClientTable(definition as TableDefinition<Row>));
       return result.current.tanstack.getRowModel().rows.map((r) => r.id);
     };
-    expect(ids(defineTable<Row>({ key: "i0", columns, data: noIdx(rows) }))).toEqual(["0", "1", "2"]);
+    expect(ids(tableOptions<Row>({ key: "i0", columns, data: noIdx(rows) }))).toEqual(["0", "1", "2"]);
     // 자료에 id 가 없으면 idx 칸을 쓴다
-    expect(ids(defineTable<Row>({ key: "i0b", columns, data: rows }))).toEqual(rows.map((row) => String(row.idx)));
-    expect(ids(defineTable<WithId>({ key: "i1", columns: idColumns, data: withId(rows) }))).toEqual(["r1", "r2", "r3"]);
+    expect(ids(tableOptions<Row>({ key: "i0b", columns, data: rows }))).toEqual(rows.map((row) => String(row.idx)));
+    expect(ids(tableOptions<WithId>({ key: "i1", columns: idColumns, data: withId(rows) }))).toEqual(["r1", "r2", "r3"]);
 
     configureTableDefaults({ getRowId: (row: Row) => `app-${row.idx}` });
-    expect(ids(defineTable<WithId>({ key: "i2", columns: idColumns, data: withId(rows) }))).toEqual(["app-1", "app-2", "app-3"]);
-    expect(ids(defineTable<WithId>({
+    expect(ids(tableOptions<WithId>({ key: "i2", columns: idColumns, data: withId(rows) }))).toEqual(["app-1", "app-2", "app-3"]);
+    expect(ids(tableOptions<WithId>({
       key: "i3", columns: idColumns, data: withId(rows), tableOptions: { getRowId: (row) => `opt-${row.idx}` },
     }))).toEqual(["opt-1", "opt-2", "opt-3"]);
-    expect(ids(defineTable<WithId>({
+    expect(ids(tableOptions<WithId>({
       key: "i4", columns: idColumns, data: withId(rows),
       tableOptions: { getRowId: (row) => `opt-${row.idx}` }, row: { id: (row) => `own-${row.idx}` },
     }))).toEqual(["own-1", "own-2", "own-3"]);
@@ -56,22 +56,22 @@ describe("행 id 를 고르는 차례", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const rowIdWarnings = () => warn.mock.calls.filter(([msg]) => /행 id 가 쪽 안 순번/.test(String(msg)));
 
-    renderHook(() => useClientTable(defineTable<Row>({ key: "w-read", columns, data: noIdx(rows) })));
-    renderHook(() => useClientTable(defineTable<WithId>({ key: "w-idfield", columns: idColumns, data: withId(rows), row: { select: true } })));
+    renderHook(() => useClientTable(tableOptions<Row>({ key: "w-read", columns, data: noIdx(rows) })));
+    renderHook(() => useClientTable(tableOptions<WithId>({ key: "w-idfield", columns: idColumns, data: withId(rows), row: { select: true } })));
     expect(rowIdWarnings()).toHaveLength(0);
 
-    const bare = defineTable<Row>({ key: "w-bare", columns, data: noIdx(rows), row: { detail: { render: () => null } } });
+    const bare = tableOptions<Row>({ key: "w-bare", columns, data: noIdx(rows), row: { detail: { render: () => null } } });
     renderHook(() => useClientTable(bare));
     renderHook(() => useClientTable(bare));
     expect(rowIdWarnings()).toHaveLength(1);
-    renderHook(() => useClientTable(defineTable<Row>({ key: "w-cell", columns, data: noIdx(rows), edit: {} })));
-    renderHook(() => useClientTable(defineTable<Row>({ key: "w-row", columns, data: noIdx(rows), edit: { mode: "row" } })));
+    renderHook(() => useClientTable(tableOptions<Row>({ key: "w-cell", columns, data: noIdx(rows), edit: {} })));
+    renderHook(() => useClientTable(tableOptions<Row>({ key: "w-row", columns, data: noIdx(rows), edit: { mode: "row" } })));
     expect(rowIdWarnings()).toHaveLength(2);
     // 고칠 열이 있는 칸 편집 — 편집 창은 연 행을 쥐고 있어 자리가 바뀌어도 괜찮다
     const editable = columns.map((column) => ({ ...column, meta: { ...column.meta, edit: { enabled: true } } }));
-    renderHook(() => useClientTable(defineTable<Row>({ key: "w-modal", columns: editable, data: noIdx(rows), edit: { mode: "modal" } })));
+    renderHook(() => useClientTable(tableOptions<Row>({ key: "w-modal", columns: editable, data: noIdx(rows), edit: { mode: "modal" } })));
     expect(rowIdWarnings()).toHaveLength(2);
-    renderHook(() => useClientTable(defineTable<Row>({ key: "w-edit", columns: editable, data: noIdx(rows) })));
+    renderHook(() => useClientTable(tableOptions<Row>({ key: "w-edit", columns: editable, data: noIdx(rows) })));
     expect(rowIdWarnings()).toHaveLength(3);
     warn.mockRestore();
   });
@@ -79,7 +79,7 @@ describe("행 id 를 고르는 차례", () => {
   it("자료의 id 칸이 겹치면 선택을 켜지 않은 표도 한 번 경고한다", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const twins = withId(rows).map((row) => ({ ...row, id: "same" }));
-    renderHook(() => useClientTable(defineTable<WithId>({ key: "w-dup", columns: idColumns, data: twins })));
+    renderHook(() => useClientTable(tableOptions<WithId>({ key: "w-dup", columns: idColumns, data: twins })));
     expect(warn.mock.calls.filter(([msg]) => /"same" 가 여러 행에/.test(String(msg)))).toHaveLength(1);
     warn.mockRestore();
   });
@@ -88,7 +88,7 @@ describe("행 id 를 고르는 차례", () => {
 describe("행 콜백은 행 자료와 문맥을 받는다", () => {
   it("select.can · detail.can · detail.render 가 T 와 { id, index, selected, expanded } 를 받는다", () => {
     const seen: Array<[number, TableRowContext]> = [];
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "ctx", columns, data: rows,
       row: {
         id: (row) => String(row.idx),
@@ -113,7 +113,7 @@ describe("행 콜백은 행 자료와 문맥을 받는다", () => {
 describe("펼침 열", () => {
   it("row.detail 의 size · iconSize · id 가 펼침 열에 닿는다", () => {
     let bundle: TableBundle<Row> | undefined;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "detail-column", columns, data: rows,
       row: { id: (row) => String(row.idx), detail: { render: () => null, size: 64, iconSize: 28, id: "koko-row-my-expand", expandAll: false } },
     });
@@ -130,7 +130,7 @@ describe("펼침 열", () => {
 describe("선택", () => {
   it("row.select 의 size · id 가 선택 열에 닿는다", () => {
     let bundle: TableBundle<Row> | undefined;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "select-column", columns, data: rows,
       row: { id: (row) => String(row.idx), select: { size: 52, id: "koko-row-my-select" } },
     });
@@ -144,7 +144,7 @@ describe("선택", () => {
     const changes: string[][] = [];
     function Controlled() {
       const [selected, setSelected] = useState<string[]>(["3"]);
-      const definition = defineTable<Row>({
+      const definition = tableOptions<Row>({
         key: "ctl", columns, data: rows,
         row: {
           id: (row) => String(row.idx),
@@ -170,7 +170,7 @@ describe("선택", () => {
 
   it("onSelectedChange 만 주면 표가 선택을 들고 알려만 준다", () => {
     const onSelectedChange = vi.fn();
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "listen", columns, data: rows, row: { id: (row) => String(row.idx), select: { onSelectedChange } },
     });
     render(<Capture definition={definition} />);
@@ -182,7 +182,7 @@ describe("선택", () => {
   it("쪽을 넘겨도 고른 행이 남고, 선택 바의 수와 getSelectedRows() 가 모든 쪽을 낸다", () => {
     const onApprove = vi.fn();
     let bundle: TableBundle<Row> | undefined;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "pages", columns, data: makeRows(25),
       initial: { pagination: { pageIndex: 0, pageSize: 10 } },
       row: {
@@ -221,7 +221,7 @@ describe("선택", () => {
 
   it("다른 쪽에만 고른 행이 있으면 이 쪽의 머리글 체크박스는 비어 있고, 누르면 이 쪽만 고른다", () => {
     let bundle: TableBundle<Row> | undefined;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "pages-header", columns, data: makeRows(25),
       initial: { pagination: { pageIndex: 0, pageSize: 10 } },
       row: { id: (row) => String(row.idx), select: true },
@@ -240,7 +240,7 @@ describe("선택", () => {
   it("행 id 가 순번인 표는 쪽을 넘길 때 선택을 지운다", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     let bundle: TableBundle<Row> | undefined;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "index-ids", columns, data: noIdx(makeRows(25)),
       initial: { pagination: { pageIndex: 0, pageSize: 10 } },
       row: { select: true },
@@ -261,7 +261,7 @@ describe("칸 오류", () => {
 
   it("행 id 로 찾아 정렬하거나 쪽을 넘겨도 그 행에 남는다", () => {
     let bundle: TableBundle<Row> | undefined;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "field-errors", columns, data: makeRows(25),
       initial: { pagination: { pageIndex: 0, pageSize: 10 } },
       row: { id: (row) => String(row.idx) },
@@ -289,7 +289,7 @@ describe("행 작업", () => {
     const onEdit = vi.fn();
     const onDelete = vi.fn();
     let bundle: TableBundle<Row> | undefined;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "actions", columns, data: rows,
       row: {
         id: (row) => String(row.idx),
@@ -318,7 +318,7 @@ describe("행 작업", () => {
 
   it("작업이 둘을 넘으면 '⋮' 메뉴 하나로 접힌다", () => {
     const onCopy = vi.fn();
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "actions-more", columns, data: rows.slice(0, 1),
       row: {
         id: (row) => String(row.idx),
@@ -342,7 +342,7 @@ describe("행 작업", () => {
   });
 
   it("{ render } 꼴은 작업 열만 그리고 오른쪽 클릭 메뉴에는 더하지 않는다", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "actions-render", columns, data: rows,
       row: { id: (row) => String(row.idx), actions: { render: (row, ctx) => <span>{`act-${row.idx}-${ctx.index}`}</span> } },
     });
@@ -353,7 +353,7 @@ describe("행 작업", () => {
   });
 
   it("앱의 rowMenuItems 가 있으면 그 뒤에 작업이 붙는다", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "actions-app-menu", columns, data: rows,
       row: { id: (row) => String(row.idx), actions: [{ id: "edit", label: "수정", onClick: () => {} }] },
     });

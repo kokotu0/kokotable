@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo } from "react";
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { defineTable } from "../../../packages/core/src/definition/types";
+import { tableOptions } from "../../../packages/core/src/definition/types";
 import { encodeUrlSearchState } from "kokotable/engine";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
@@ -86,10 +86,10 @@ const encodeRaw = (json: string) => {
 let seq = 0;
 function UrlScreen() {
   const definition = useMemo(
-    () => defineTable<Row>({ key: `untrusted-url-${seq++}`, columns: makeColumns(), data: rows, urlSync: true }),
+    () => tableOptions<Row>({ key: `untrusted-url-${seq++}`, columns: makeColumns(), data: rows, urlSync: true }),
     [],
   );
-  return <KokoTableScreen bundle={useTableFromDefinition(definition)} />;
+  return <KokoTableScreen bundle={useClientTable(definition)} />;
 }
 
 describe("TableScreen + urlSync — 모양이 틀린 공유 링크도 화면을 죽이지 않는다", () => {

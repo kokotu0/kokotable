@@ -594,12 +594,6 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
 }
 
 /**
- * 클라이언트 모드 정의를 표 묶음으로 조립한다 — `useClientTable` 의 호환 별칭이다.
- * @deprecated 현재 동작함. `useClientTable` 과 같은 함수의 호환 별칭. 두 모드를 한 이름으로 쓰려면 `useKokoTable`
- */
-export const useTableFromDefinition = useClientTable;
-
-/**
  * 옵션 검증 — 키 · 열 · 모드가 바뀔 때만 돈다. 옵션 객체를 컴포넌트 안에서 렌더마다 새로 만들어도 된다.
  * @param options - 검증할 표 옵션.
  */

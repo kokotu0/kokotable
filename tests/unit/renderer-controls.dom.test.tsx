@@ -3,12 +3,12 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildColumns } from "../../packages/core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../packages/core/src/columns/helper";
-import { defineTable } from "../../packages/core/src/definition/types";
+import { tableOptions } from "../../packages/core/src/definition/types";
 import { useClientTable } from "../../packages/core/src/definition/useDefinition";
 
 type Item = { name: string };
 const h = createColumnHelper<Item>();
-const definition = defineTable<Item>({
+const definition = tableOptions<Item>({
   key: "renderer-controls",
   columns: buildColumns<Item>([h.text({ key: "name", header: "상품" })]),
   data: [{ name: "수건" }],

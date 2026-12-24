@@ -15,9 +15,9 @@ import { type TableColumnDefs } from "@koko-table/core";
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
 import { configureTableDefaults, getTableDefaults } from "../../../packages/core/src/defaults";
 import { createColumnHelper } from "../../../packages/core/src/columns/helper";
-import { defineTable } from "../../../packages/core/src/definition/types";
+import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useDataTable, useTableData, useTableSearch, type DataTable } from "kokotable/engine";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
@@ -236,7 +236,7 @@ describe("안내선을 켜는 축", () => {
     tableResizeMode?: "onChange" | "onEnd";
     featureMode?: "onChange" | "onEnd" | "guide";
   }) {
-    const definition = useMemo(() => defineTable<Row>({
+    const definition = useMemo(() => tableOptions<Row>({
       key: `guide-axis-${tableResizeMode}-${featureMode}`,
       columns: columns(),
       data: DATA,
@@ -247,7 +247,7 @@ describe("안내선을 켜는 축", () => {
         ...(tableResizeMode ? { columnResizeMode: tableResizeMode } : {}),
       },
     }), []);
-    return <KokoTableScreen bundle={useTableFromDefinition(definition)} />;
+    return <KokoTableScreen bundle={useClientTable(definition)} />;
   }
 
   const withDefaults = (mode: "guide" | "onChange", body: () => void) => {

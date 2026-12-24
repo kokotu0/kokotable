@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import type { TableColumnDefs } from "../types/column";
-import { defineTable, resolveDefinitionMode, type TableDefinition } from "./types";
-import { useClientTable, useTableFromDefinition } from "./useDefinition";
+import { tableOptions, resolveDefinitionMode, type TableDefinition } from "./types";
+import { useClientTable } from "./useDefinition";
 import { configureTableDefaults } from "../defaults";
 import { encodeUrlSearchState, decodeUrlSearchState } from "../state/useUrlSync";
 import { selectedIdsOf, toSelectionSource } from "../adapters/sources";
@@ -40,19 +40,19 @@ describe("configureTableDefaults — 열 폭 조절 앱 기본", () => {
   afterEach(() => { configureTableDefaults({ enableColumnResizing: false, columnResizeMode: undefined }); });
 
   it("기본은 끔 — 지금과 같다", () => {
-    const definition = defineTable<Row>({ key: "rz0", columns, data: rows });
+    const definition = tableOptions<Row>({ key: "rz0", columns, data: rows });
     const { result } = renderHook(() => useClientTable(definition));
     expect(result.current.tanstack.options.enableColumnResizing).toBe(false);
   });
 
   it("앱 기본으로 켜면 정의에 안 적어도 켜지고, 정의의 tableOptions 가 위에 덮인다", () => {
     configureTableDefaults({ enableColumnResizing: true, columnResizeMode: "onChange" });
-    const on = defineTable<Row>({ key: "rz1", columns, data: rows });
+    const on = tableOptions<Row>({ key: "rz1", columns, data: rows });
     const { result } = renderHook(() => useClientTable(on));
     expect(result.current.tanstack.options.enableColumnResizing).toBe(true);
     expect(result.current.tanstack.options.columnResizeMode).toBe("onChange");
 
-    const off = defineTable<Row>({ key: "rz2", columns, data: rows, tableOptions: { enableColumnResizing: false } });
+    const off = tableOptions<Row>({ key: "rz2", columns, data: rows, tableOptions: { enableColumnResizing: false } });
     const { result: r2 } = renderHook(() => useClientTable(off));
     expect(r2.current.tanstack.options.enableColumnResizing).toBe(false);
   });
@@ -61,40 +61,36 @@ describe("configureTableDefaults — 열 폭 조절 앱 기본", () => {
 describe("configureTableDefaults — 행 식별자·페이지 크기 앱 기본", () => {
   afterEach(() => { configureTableDefaults({ getRowId: undefined, pageSize: 30 }); });
 
-  it("useTableFromDefinition 은 useClientTable 의 옛 이름이다", () => {
-    expect(useTableFromDefinition).toBe(useClientTable);
-  });
-
   it("앱 기본 getRowId 가 정의에 안 적은 표에 쓰이고, tableOptions·정의가 그 위에 덮인다", () => {
     configureTableDefaults({ getRowId: (row: Row) => `app-${row.idx}` });
-    const plain = defineTable<Row>({ key: "rid0", columns, data: rows });
+    const plain = tableOptions<Row>({ key: "rid0", columns, data: rows });
     const { result } = renderHook(() => useClientTable(plain));
     expect(result.current.tanstack.getRowModel().rows.map((r) => r.id)).toEqual(["app-1", "app-2", "app-3", "app-4"]);
 
-    const viaOptions = defineTable<Row>({
+    const viaOptions = tableOptions<Row>({
       key: "rid1", columns, data: rows, tableOptions: { getRowId: (row) => `opt-${row.idx}` },
     });
     const { result: r1 } = renderHook(() => useClientTable(viaOptions));
     expect(r1.current.tanstack.getRowModel().rows[0]!.id).toBe("opt-1");
 
-    const own = defineTable<Row>({ key: "rid2", columns, data: rows, row: { id: (row) => `def-${row.idx}` } });
+    const own = tableOptions<Row>({ key: "rid2", columns, data: rows, row: { id: (row) => `def-${row.idx}` } });
     const { result: r2 } = renderHook(() => useClientTable(own));
     expect(r2.current.tanstack.getRowModel().rows[0]!.id).toBe("def-1");
   });
 
   it("앱 기본이 없으면 자료의 id → idx 칸, 둘 다 없으면 행 순번이다", () => {
-    const withIdx = defineTable<Row>({ key: "rid3", columns, data: rows });
+    const withIdx = tableOptions<Row>({ key: "rid3", columns, data: rows });
     const { result } = renderHook(() => useClientTable(withIdx));
     expect(result.current.tanstack.getRowModel().rows.map((r) => r.id)).toEqual(rows.map((row) => String(row.idx)));
     const bare = rows.map(({ idx: _idx, ...rest }) => rest) as unknown as Row[];
-    const plain = defineTable<Row>({ key: "rid4", columns, data: bare });
+    const plain = tableOptions<Row>({ key: "rid4", columns, data: bare });
     const { result: r2 } = renderHook(() => useClientTable(plain));
     expect(r2.current.tanstack.getRowModel().rows.map((r) => r.id)).toEqual(["0", "1", "2", "3"]);
   });
 
   it("앱 기본 pageSize 가 첫 상태·요청·검색 뒤 페이지에 쓰인다 (전에는 선언만 있고 30 고정이었다)", () => {
     configureTableDefaults({ pageSize: 2 });
-    const definition = defineTable<Row>({ key: "ps0", columns, data: rows });
+    const definition = tableOptions<Row>({ key: "ps0", columns, data: rows });
     const { result } = renderHook(() => useClientTable(definition));
     expect(result.current.search.params.pagination).toEqual({ pageIndex: 0, pageSize: 2 });
     expect(result.current.request.pagination).toEqual({ pageIndex: 0, pageSize: 2 });
@@ -104,45 +100,45 @@ describe("configureTableDefaults — 행 식별자·페이지 크기 앱 기본"
     expect(result.current.search.params.pagination.pageSize).toBe(2);
 
     // 정의의 initial 이 앱 기본을 이긴다
-    const own = defineTable<Row>({ key: "ps1", columns, data: rows, initial: { pagination: { pageIndex: 0, pageSize: 3 } } });
+    const own = tableOptions<Row>({ key: "ps1", columns, data: rows, initial: { pagination: { pageIndex: 0, pageSize: 3 } } });
     const { result: r2 } = renderHook(() => useClientTable(own));
     expect(r2.current.data.rows).toHaveLength(3);
   });
 });
 
-describe("defineTable — 검증", () => {
+describe("tableOptions — 검증", () => {
   it("중복 컬럼 id, 서버 모드인데 queryFn 없음, client 인데 server 있음은 던진다", () => {
-    expect(() => defineTable<Row>({
+    expect(() => tableOptions<Row>({
       key: "dup",
       columns: [...columns, { id: "customer", accessorKey: "customer", header: "중복" }],
     })).toThrow(/"customer" 가 중복/);
 
-    expect(() => defineTable<Row>({ key: "srv", columns, mode: "server" })).toThrow(/server\.queryFn/);
-    expect(() => defineTable<Row>({
+    expect(() => tableOptions<Row>({ key: "srv", columns, mode: "server" })).toThrow(/server\.queryFn/);
+    expect(() => tableOptions<Row>({
       key: "mix", columns, mode: "client", server: { queryFn: async () => ({ data: [] }) },
     })).toThrow(/하나만/);
-    expect(() => defineTable<Row>({ key: "", columns })).toThrow(/key/);
+    expect(() => tableOptions<Row>({ key: "", columns })).toThrow(/key/);
   });
 
   it("mode 는 server 유무로 판정한다 — getRowId 경고는 정의가 아니라 조립 때 낸다", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const clientDef = defineTable<Row>({ key: "c", columns, data: rows });
+    const clientDef = tableOptions<Row>({ key: "c", columns, data: rows });
     expect(resolveDefinitionMode(clientDef)).toBe("client");
 
     // 앱 기본 getRowId 는 정의(모듈 상수)보다 늦게 설정된다 — 여기서 경고하면 거짓 경고가 된다
-    const serverDef = defineTable<Row>({
+    const serverDef = tableOptions<Row>({
       key: "s", columns, server: { queryFn: async () => ({ data: [] }) }, row: { select: true },
     });
     expect(resolveDefinitionMode(serverDef)).toBe("server");
     expect(warn).not.toHaveBeenCalled();
     // 반환은 identity
-    expect(defineTable(clientDef)).toBe(clientDef);
+    expect(tableOptions(clientDef)).toBe(clientDef);
   });
 });
 
 describe("useClientTable — 클라이언트 조립", () => {
   it("1·2·3층이 정의대로 조립되고 반환은 참조 안정적이다", async () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "sales", columns, data: rows,
       initial: { pagination: { pageIndex: 0, pageSize: 2 }, sorting: [{ id: "idx", desc: false }] },
     });
@@ -175,7 +171,7 @@ describe("useClientTable — 클라이언트 조립", () => {
     expect(all.map((r) => r.idx)).toEqual([1, 3]);
 
     // 서버 모드 정의는 여기서 조립할 수 없다
-    const serverDef = defineTable<Row>({ key: "srv", columns, server: { queryFn: async () => ({ data: [] }) } });
+    const serverDef = tableOptions<Row>({ key: "srv", columns, server: { queryFn: async () => ({ data: [] }) } });
     expect(() => renderHook(() => useClientTable(serverDef))).toThrow(/useKokoTable 에 getRows 를 주면/);
   });
 
@@ -183,7 +179,7 @@ describe("useClientTable — 클라이언트 조립", () => {
     const encoded = encodeUrlSearchState({ columnFilters: [{ id: "customer", value: "ACME" }] });
     window.history.replaceState({}, "", `/?tp=${encoded}`);
 
-    const definition = defineTable<Row>({ key: "url", columns, data: rows, urlSync: true });
+    const definition = tableOptions<Row>({ key: "url", columns, data: rows, urlSync: true });
     const { result } = renderHook(() => useClientTable(definition));
 
     expect(result.current.search.params.columnFilters).toEqual([{ id: "customer", value: "ACME" }]);
@@ -201,7 +197,7 @@ describe("useClientTable — 클라이언트 조립", () => {
   });
 
   it("grouping: 초기 그룹·집계가 실리고 펼치면 말단이 나오며, 그룹을 비우면 꺼진다", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "grp", columns, data: rows,
       initial: { pagination: { pageIndex: 0, pageSize: 100 } },
       grouping: { enabled: true, initial: ["channel"] },
@@ -234,7 +230,7 @@ describe("useClientTable — 클라이언트 조립", () => {
   });
 
   it("row 의 칸이 3층 옵션으로 전달되고, setTableColumns 로 표시 전용 열을 등록한다", () => {
-    const definition: TableDefinition<Row> = defineTable<Row>({
+    const definition: TableDefinition<Row> = tableOptions<Row>({
       key: "feat", columns, data: rows,
       initial: { pagination: { pageIndex: 0, pageSize: 10 } },
       row: {
@@ -274,7 +270,7 @@ describe("useClientTable — 클라이언트 조립", () => {
     const select: TableColumnDefs<Row>[number] = { id: "koko-row-select", header: "", cell: () => null };
     const transform = (base: TableColumnDefs<Row>): TableColumnDefs<Row> => [select, ...base];
     // 컬럼 배열이 렌더마다 새로 만들어지는 정의 — 예전 목록 등록 방식으로는 렌더러가 매번 다시 넣어야 했다
-    const { result, rerender } = renderHook(({ cols }) => useClientTable(defineTable<Row>({ key: "transform", columns: cols, data: rows })), {
+    const { result, rerender } = renderHook(({ cols }) => useClientTable(tableOptions<Row>({ key: "transform", columns: cols, data: rows })), {
       initialProps: { cols: [...columns] },
     });
 
@@ -296,7 +292,7 @@ describe("useClientTable — 클라이언트 조립", () => {
 // 원본 배열을 react-query 로 받는 화면은 조회 중에도 "표시할 데이터가 없습니다" 가 먼저 떴다
 describe("클라이언트 정의 status — 원본 배열의 조회 상태", () => {
   it("미지정이면 지금 그대로 (조회 중이 아님 · refetch 는 no-op)", () => {
-    const definition = defineTable<Row>({ key: "sales", columns, data: rows });
+    const definition = tableOptions<Row>({ key: "sales", columns, data: rows });
     const { result } = renderHook(() => useClientTable(definition));
     expect(result.current.data).toMatchObject({
       isLoading: false, isInitialLoading: false, isError: false, error: undefined,
@@ -307,7 +303,7 @@ describe("클라이언트 정의 status — 원본 배열의 조회 상태", () 
   it("넘기면 data 에 그대로 실린다 — 첫 조회·재조회·에러", () => {
     const refetch = vi.fn();
     const error = new Error("네트워크");
-    const first = defineTable<Row>({
+    const first = tableOptions<Row>({
       key: "sales", columns, data: [],
       status: { isLoading: true, isInitialLoading: true, refetch },
     });
@@ -316,7 +312,7 @@ describe("클라이언트 정의 status — 원본 배열의 조회 상태", () 
     a.result.current.data.refetch();
     expect(refetch).toHaveBeenCalledTimes(1);
 
-    const refetching = defineTable<Row>({
+    const refetching = tableOptions<Row>({
       key: "sales", columns, data: rows,
       status: { isLoading: true, isInitialLoading: false },
     });
@@ -325,7 +321,7 @@ describe("클라이언트 정의 status — 원본 배열의 조회 상태", () 
     expect(b.result.current.data.rows).toHaveLength(4);
     expect(b.result.current.data).toMatchObject({ isLoading: true, isInitialLoading: false });
 
-    const failed = defineTable<Row>({
+    const failed = tableOptions<Row>({
       key: "sales", columns, data: [], status: { isError: true, error },
     });
     const c = renderHook(() => useClientTable(failed));
@@ -337,7 +333,7 @@ describe("클라이언트 정의 status — 원본 배열의 조회 상태", () 
     function useHarness() {
       // 정의는 안정적이어야 하지만 status 객체는 호출부에서 인라인으로 오기 쉽다
       return useClientTable(
-        defineTable<Row>({ key: "sales", columns, data: rows, status: { isLoading: false, refetch } }),
+        tableOptions<Row>({ key: "sales", columns, data: rows, status: { isLoading: false, refetch } }),
       );
     }
     const { result, rerender } = renderHook(useHarness);
@@ -352,7 +348,7 @@ describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
   function counted(selected?: string[], allowed: (row: Row) => boolean = () => true) {
     const reads = { id: 0, row: 0, can: 0 };
     const data = Array.from({ length: 40 }, (_, i) => ({ get id() { reads.id += 1; return `r${i}`; }, customer: `c${i}` }) as unknown as Row);
-    const hook = renderHook(() => useClientTable(defineTable<Row>({
+    const hook = renderHook(() => useClientTable(tableOptions<Row>({
       key: "scan", columns, data, row: { select: { can: (row) => { reads.can += 1; return allowed(row); }, selected } },
     })));
     const model = hook.result.current.tanstack.getCoreRowModel();
@@ -390,7 +386,7 @@ describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
   });
 
   it("고른 행 id 의 목록은 선택이 그대로면 다시 만들지 않는다", () => {
-    const { result } = renderHook(() => useClientTable(defineTable<Row>({ key: "ids", columns, data: rows, row: { select: true } })));
+    const { result } = renderHook(() => useClientTable(tableOptions<Row>({ key: "ids", columns, data: rows, row: { select: true } })));
     const { tanstack } = result.current;
     act(() => tanstack.setRowSelection({ a: true, b: false }));
     const ids = selectedIdsOf(tanstack);
@@ -403,7 +399,7 @@ describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
   it("전체 · 일부 판정은 TanStack 과 같다 — 고를 수 없는 행 · 하위 행 · 다른 쪽에서 고른 행까지", () => {
     type Tree = { id: string; subRows?: Tree[] };
     const data: Tree[] = [{ id: "a", subRows: [{ id: "a1" }, { id: "a2" }] }, { id: "b" }, { id: "no" }];
-    const definition = defineTable<Tree>({
+    const definition = tableOptions<Tree>({
       key: "judge", columns: [{ id: "id", accessorKey: "id", header: "id" }], data, row: { select: { can: (row) => row.id !== "no" } },
       tableOptions: { getSubRows: (row) => row.subRows },
     });
@@ -430,7 +426,7 @@ describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
   ])("%s 나중에 켜도 행 id 가 순번이라는 경고를 낸다", (name, on) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const data = [{ customer: "a" }, { customer: "b" }] as Row[];
-    const { rerender } = renderHook(({ extra }) => useClientTable(defineTable<Row>({ key: `late-${name}`, columns, data, ...extra })), { initialProps: { extra: {} as Partial<TableDefinition<Row>> } });
+    const { rerender } = renderHook(({ extra }) => useClientTable(tableOptions<Row>({ key: `late-${name}`, columns, data, ...extra })), { initialProps: { extra: {} as Partial<TableDefinition<Row>> } });
     expect(warn).not.toHaveBeenCalled();
     rerender({ extra: on });
     expect(warn).toHaveBeenCalledTimes(1);

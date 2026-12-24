@@ -265,7 +265,7 @@ export const tableMemoryStore: TableMemoryStore = createTableMemoryStore();
 
 /** `useTableMemory` 의 옵션 — 표 key·TanStack 표·기억할 항목·저장 지연 등을 받는다. */
 export interface UseTableMemoryOptions<T extends RowData> {
-  /** 표 key — `defineTable({ key })`. 같은 key 는 같은 기억을 쓴다 */
+  /** 표 key — `useKokoTable({ key })`. 같은 key 는 같은 기억을 쓴다 */
   key: string;
   /** 표 상태와 행·열 API를 제공하는 TanStack Table 인스턴스. */
   table: Table<T>;

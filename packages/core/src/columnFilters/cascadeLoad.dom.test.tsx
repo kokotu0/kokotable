@@ -6,7 +6,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { buildColumns } from "../columns/ColumnBuilder";
 import { createColumnHelper } from "../columns/helper";
 import { cascade, load } from "../index";
-import { defineTable } from "../definition/types";
+import { tableOptions } from "../definition/types";
 import { useClientTable } from "../definition/useDefinition";
 
 interface Row {
@@ -29,7 +29,7 @@ function makeDefinition() {
     h.text({ key: "category", header: "분류", options: [{ value: "의류", label: "의류" }, { value: "식품", label: "식품" }] }),
     h.text({ key: "product", header: "상품", options: cascade({ dependsOn: "category", items }) }),
   ]);
-  return defineTable<Row>({
+  return tableOptions<Row>({
     key: "cascade-load",
     columns,
     data: [{ idx: 1, category: "의류", product: "p1" }],

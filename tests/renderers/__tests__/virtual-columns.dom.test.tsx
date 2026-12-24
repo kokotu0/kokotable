@@ -5,9 +5,9 @@ import { useMemo } from "react";
 import { type TableColumnDefs } from "@koko-table/core";
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../../packages/core/src/columns/helper";
-import { defineTable } from "../../../packages/core/src/definition/types";
+import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { TableContent, FormulaColumnSection } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
@@ -286,7 +286,7 @@ describe("가상 열 — 수식 검증·평가 (서버 규칙 이식)", () => {
 // components.FilterArea 로 필터 구역을 바꾸면 화면이 쓰는 같은 검색 상태(source)와 계산 열 칸(children)을 받는다.
 // 계산 열 칸은 서버 모드 표에서만 그려진다 — 클라이언트 표에서는 children 이 비어 있다.
 describe("components.FilterArea — 화면의 검색 상태를 넘겨받는다", () => {
-  const definition = defineTable<Row>({
+  const definition = tableOptions<Row>({
     key: "vc-slot", columns: baseColumns, data: rows,
     features: { virtualColumns: { enableFilter: false } },
   });
@@ -299,7 +299,7 @@ describe("components.FilterArea — 화면의 검색 상태를 넘겨받는다",
       return <div data-testid="own-filter" />;
     }
     function Screen() {
-      const bundle = useTableFromDefinition(definition);
+      const bundle = useClientTable(definition);
       own = bundle.search;
       return <KokoTableScreen bundle={bundle} components={{ FilterArea: OwnFilter as never }} />;
     }
@@ -310,7 +310,7 @@ describe("components.FilterArea — 화면의 검색 상태를 넘겨받는다",
 
   it("인자를 안 받는 부품도 그대로 동작한다", () => {
     function Screen() {
-      const bundle = useTableFromDefinition(definition);
+      const bundle = useClientTable(definition);
       return <KokoTableScreen bundle={bundle} components={{ FilterArea: (() => <div>내 필터</div>) as never }} />;
     }
     render(<Screen />);

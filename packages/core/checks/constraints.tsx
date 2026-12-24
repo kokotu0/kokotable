@@ -9,7 +9,7 @@ import { cascade, customOf, usePresets, createMemoryPresetStore, defineFilterKin
 import { useTableSearch, useTableData, useDataTable, useUrlSync, filterSpec, numberKind, textKind, dateKind, enumKind } from "../src/engine";
 import { buildColumns } from "../src/columns/ColumnBuilder";
 import { createColumnHelper } from "../src/columns/helper";
-import { defineTable as defineRowTable } from "../src/definition/types";
+import { tableOptions as defineRowTable } from "../src/definition/types";
 import { deriveOperators, columnMetaOf, paginationSource, contentSource } from "../src/engine";
 
 interface SalesRow {

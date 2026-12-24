@@ -39,7 +39,7 @@ export type SearchMode = "button" | "auto";
 
 /**
  * 앱 전체 코어 기본값 — 표마다 같은 값을 반복하지 않도록 한 번에 정한다 (MUI `createTheme` 의 코어판).
- * `useTableSearch`·`defineTable` 은 옵션이 비어 있을 때 이 값을 쓴다. mui 쪽 UI 기본값은 `KokoProvider defaults`.
+ * `useTableSearch`·`useKokoTable` 은 옵션이 비어 있을 때 이 값을 쓴다. mui 쪽 UI 기본값은 `KokoProvider defaults`.
  */
 export interface TableDefaults {
   /**

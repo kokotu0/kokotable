@@ -5,8 +5,8 @@ import { type TableColumnDefs } from "@koko-table/core";
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../../packages/core/src/columns/helper";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
-import { defineTable } from "../../../packages/core/src/definition/types";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { tableOptions } from "../../../packages/core/src/definition/types";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { columnMetaOf, contentSource, sortSource } from "kokotable/engine";
 import { KokoProvider, TableContent, type ColumnMenuItemDef, type RowMenuItemDef } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
@@ -286,13 +286,13 @@ describe("행 메뉴 — 기본 세트와 copy", () => {
  */
 describe("TableScreen — 열 머리 메뉴의 그룹 기준", () => {
   function Screen({ grouping }: { grouping: boolean }) {
-    const definition = useMemo(() => defineTable<Row>({
+    const definition = useMemo(() => tableOptions<Row>({
       key: `menu-grouping-${grouping}`,
       columns: makeColumns(),
       data: rows,
       ...(grouping ? { grouping: { enabled: true } } : {}),
     }), [grouping]);
-    return <KokoTableScreen bundle={useTableFromDefinition(definition)} />;
+    return <KokoTableScreen bundle={useClientTable(definition)} />;
   }
 
   it("그룹핑을 켠 표면 메뉴에 '그룹 기준에 추가' 가 있다", () => {

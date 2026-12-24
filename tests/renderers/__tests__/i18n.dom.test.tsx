@@ -7,7 +7,7 @@ import { type TableColumnDefs } from "@koko-table/core";
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
 import { configureTableDefaults, getTableDefaults } from "../../../packages/core/src/defaults";
 import { createColumnHelper } from "../../../packages/core/src/columns/helper";
-import { defineTable } from "../../../packages/core/src/definition/types";
+import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { useTableSearch, type FilterField } from "kokotable/engine";
 import { KokoProvider } from "#kit";
@@ -22,7 +22,7 @@ import { makeColumns, makeRows, type Row } from "./fixture";
 
 const columns = makeColumns();
 const many = makeRows(1234);
-const definition = defineTable<Row>({ key: "i18n", columns, data: many, row: { id: (row) => String(row.idx) } });
+const definition = tableOptions<Row>({ key: "i18n", columns, data: many, row: { id: (row) => String(row.idx) } });
 
 function Screen() {
   const bundle = useClientTable(definition);

@@ -531,9 +531,6 @@ export function tableOptions<T extends RowData>(options: TableDefinition<T>): Ta
   return options;
 }
 
-/** 옮기는 동안만 — 저장소 예제를 `tableOptions` · `useKokoTable` 로 옮기면 지운다 */
-export const defineTable = tableOptions;
-
 // ── 조립 결과 ──
 
 /** 조립 결과의 `grouping` — 지금 그룹 컬럼과 바꾸는 함수, 화면 순서로 펴 놓은 항목, 펼침 상태, 서버 그룹핑의 더 보기 · 재시도를 담는다. */

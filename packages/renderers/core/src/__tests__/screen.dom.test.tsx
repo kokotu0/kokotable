@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { type TableColumnDefs } from "@koko-table/core";
 import { buildColumns } from "../../../../core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../../../core/src/columns/helper";
-import { defineTable } from "../../../../core/src/definition/types";
+import { tableOptions } from "../../../../core/src/definition/types";
 import { useClientTable } from "../../../../core/src/definition/useDefinition";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
 import { paginationSource } from "../../../../core/src/adapters/sources";
@@ -306,7 +306,7 @@ describe("useCollapsibleFilter", () => {
 // ── 화면 몸통 ──
 
 function PlainTableScreen() {
-  const definition = useMemo(() => defineTable<Row>({
+  const definition = useMemo(() => tableOptions<Row>({
     key: "screen-headless", columns, data: makeRows(12),
     row: { numbers: true },
     features: { filterStatus: true, columnVisibilityMenu: true },

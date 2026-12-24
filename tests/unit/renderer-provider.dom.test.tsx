@@ -2,7 +2,7 @@ import { fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { buildColumns } from "../../packages/core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../packages/core/src/columns/helper";
-import { defineTable } from "../../packages/core/src/definition/types";
+import { tableOptions } from "../../packages/core/src/definition/types";
 import { useClientTable } from "../../packages/core/src/definition/useDefinition";
 import { renderers } from "./rendererKits";
 
@@ -13,8 +13,8 @@ const columns = buildColumns<Order>([
   helper.text({ key: "status", header: "상태" }),
 ]);
 const data = [{ product: "수건", status: "대기" }, { product: "연필", status: "대기" }];
-const plain = defineTable<Order>({ key: "provider-sort", columns, data });
-const grouped = defineTable<Order>({
+const plain = tableOptions<Order>({ key: "provider-sort", columns, data });
+const grouped = tableOptions<Order>({
   key: "provider-group", columns, data, grouping: { enabled: true, initial: ["status"] },
 });
 

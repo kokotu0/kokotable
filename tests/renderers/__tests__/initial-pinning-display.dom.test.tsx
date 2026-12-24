@@ -2,13 +2,13 @@
 // KokoTableScreen 은 표시 열을 effect 로 늦게 등록하므로, 고정 맞춤이 그 뒤에도 다시 돌아야 한다.
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { defineTable } from "../../../packages/core/src/definition/types";
+import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { ROW_NUMBER_COLUMN_ID } from "kokotable/renderers/core";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
 import { makeColumns, rows, type Row } from "./fixture";
 
-const definition = defineTable<Row>({
+const definition = tableOptions<Row>({
   key: "initial-pinning-display",
   columns: makeColumns(),
   data: rows,

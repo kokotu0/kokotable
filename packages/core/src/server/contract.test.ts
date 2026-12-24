@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildColumns } from "../columns/ColumnBuilder";
 import { createColumnHelper } from "../columns/helper";
-import { defineTable } from "../definition/types";
+import { tableOptions } from "../definition/types";
 import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
 import { useTableSearch } from "kokotable/engine";
 import { useServerTableData } from "./useServerTableData";
@@ -195,7 +195,7 @@ async function captureRequests(): Promise<Captured[]> {
 /** 정의 훅(`useServerTable`) 경로 — 최상위 그룹 조회와 묶은 표의 fetchAllRows(나눠 받는 첫 요청) */
 async function captureDefinitionRequests(): Promise<Captured[]> {
   const log: TableRequest[] = [];
-  const definition = defineTable<Row>({
+  const definition = tableOptions<Row>({
     key: "contract-def",
     columns,
     server: {

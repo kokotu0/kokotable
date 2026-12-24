@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import type { TableColumnDefs } from "../types/column";
-import { defineTable } from "../definition/types";
+import { tableOptions } from "../definition/types";
 import { useGrouping } from "../grouping/useGrouping";
 import { useClientTable } from "../definition/useDefinition";
 
@@ -49,7 +49,7 @@ describe("useGrouping — 처음부터 모두 펼친 표", () => {
 
 describe("useClientTable — 묶으면 맨 위 그룹으로 쪽을 나눈다 (서버와 같음)", () => {
   const setup = (pageIndex: number) => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: `doc-found-bugs-group-page-${pageIndex}`, columns, data: rows,
       initial: { pagination: { pageIndex, pageSize: 1 } },
       grouping: { enabled: true, initial: ["dept"] },
@@ -79,7 +79,7 @@ describe("useClientTable — 묶으면 맨 위 그룹으로 쪽을 나눈다 (�
 
 describe("useClientTable — 펼친 그룹은 배치만큼씩 보인다 (서버의 '더 보기'와 같음)", () => {
   it("배치 2면 영업(3행)을 펼쳐 2행과 '더 보기'만, 누르면 나머지까지", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "doc-found-bugs-client-batch", columns, data: rows,
       grouping: { enabled: true, initial: ["dept"], batchSize: 2 },
     });

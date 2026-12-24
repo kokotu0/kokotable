@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { buildColumns } from "../../../../core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../../../core/src/columns/helper";
-import { defineTable } from "../../../../core/src/definition/types";
+import { tableOptions } from "../../../../core/src/definition/types";
 import { useClientTable } from "../../../../core/src/definition/useDefinition";
 import { useTableInstance } from "kokotable/engine";
 import { HtmlTable, KokoHeadlessProvider } from "kokotable/renderers/core";
@@ -12,7 +12,7 @@ afterEach(cleanup);
 it("앱이 지정한 칩을 감싼 HTML 링크는 허용한 경로에만 생긴다", () => {
   type Product = { name: string; url: string };
   const h = createColumnHelper<Product>();
-  const definition = defineTable<Product>({
+  const definition = tableOptions<Product>({
     key: "product-links",
     columns: buildColumns<Product>([h.text({
       key: "name", header: "상품", cell: { chip: true, link: { to: ({ row }) => row.url } },

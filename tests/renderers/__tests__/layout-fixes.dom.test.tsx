@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo } from "react";
-import { defineTable, type TableDefinition } from "../../../packages/core/src/definition/types";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { tableOptions, type TableDefinition } from "../../../packages/core/src/definition/types";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { KokoProvider, SideFilterLayout, TableContent } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
@@ -134,13 +134,13 @@ describe("폭 손잡이 — 포커스와 화살표 키", () => {
 });
 
 function Screen({ definition, ...props }: { definition: TableDefinition<Row> } & Omit<Parameters<typeof KokoTableScreen<Row>>[0], "bundle">) {
-  const bundle = useTableFromDefinition(definition);
+  const bundle = useClientTable(definition);
   return <KokoTableScreen bundle={bundle} {...props} />;
 }
 
 describe("layoutProps.slotProps — 화면의 slotProps 위에 얹힌다", () => {
   it("레이아웃 자리(root·toolbar·filter)에 화면 값과 layoutProps 값이 함께 걸린다", () => {
-    const definition = defineTable<Row>({ key: "layout-slot-merge", columns: makeColumns(), data: rows });
+    const definition = tableOptions<Row>({ key: "layout-slot-merge", columns: makeColumns(), data: rows });
     const { container } = render(
       <Screen
         definition={definition}
@@ -211,7 +211,7 @@ describe("VirtualTableScreen — 높이 차례", () => {
 describe("가상 열 — 클라이언트 표도 카드 구역을 그리고 식을 계산한다", () => {
   it("카드 구역이 있고, 처음 식 열 값이 칸에 보이며 경고하지 않는다", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "client-virtual-columns", columns: makeColumns(), data: rows, features: { virtualColumns: true },
       initial: {
         virtualColumns: { vc_1: { expr: "{amount} * 2" }, vc_2: { expr: "[{channel}] {customer}", type: "string" } },

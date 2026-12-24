@@ -3,7 +3,7 @@ import { choices, openSelect, selectedLabel } from "./selectMenu";
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { PAGE_SIZE_ALL } from "@koko-table/core";
-import { defineTable } from "../../../packages/core/src/definition/types";
+import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { type ExpandState, type SelectionSource } from "kokotable/engine";
 import { type TableQueryFn } from "../../../packages/core/src/types/data";
@@ -18,7 +18,7 @@ const columns = makeColumns();
 
 describe("쪽 바 문구", () => {
   it("쪽 크기가 전체(PAGE_SIZE_ALL)면 '999999행' 이 아니라 '전체'", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "labels-all", columns, data: makeRows(40), row: { id: (row) => String(row.idx) },
       initial: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE_ALL } },
     });
@@ -35,7 +35,7 @@ describe("쪽 바 문구", () => {
   });
 
   it("EN_LABELS 면 전체 쪽 크기가 'All'", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "labels-all-en", columns, data: makeRows(40), row: { id: (row) => String(row.idx) },
       initial: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE_ALL } },
     });
@@ -47,7 +47,7 @@ describe("쪽 바 문구", () => {
   });
 
   it("클라이언트 모드에서 묶어도 쪽은 맨 위 그룹을 세므로 그룹 문구", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "labels-client-group", columns, data: makeRows(40), row: { id: (row) => String(row.idx) },
       grouping: { enabled: true, initial: ["channel"] },
       initial: { pagination: { pageIndex: 0, pageSize: 30 } },
@@ -79,7 +79,7 @@ describe("쪽 바 문구", () => {
       const rows = makeRows(40);
       return { data: rows.slice(0, 30), meta: { total_count: rows.length }, groups: null };
     };
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "labels-server-group", columns, row: { id: (row) => String(row.idx) },
       server: { queryFn },
       grouping: { enabled: true, initial: ["channel"] },
@@ -137,7 +137,7 @@ describe("EN_LABELS — 선택 바 · 단계 펼침 · 적용 조건 창", () =>
   });
 
   it("적용 조건 창이 영어 — 제목·구역·즉시 적용 항목", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "labels-status-en", columns, data: makeRows(5), row: { id: (row) => String(row.idx) },
       initial: { sorting: [{ id: "amount", desc: true }] },
     });

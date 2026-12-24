@@ -2,15 +2,15 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { useMemo } from "react";
-import { defineTable } from "../../../packages/core/src/definition/types";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { tableOptions } from "../../../packages/core/src/definition/types";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { SearchBar } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
 import { makeColumns, rows, type Row } from "./fixture";
 
 function Screen({ globalFilter, searchPlacement }: { globalFilter?: boolean; searchPlacement?: "toolbar" | "searchBar" }) {
-  const definition = useMemo(() => defineTable<Row>({ key: "gf", columns: makeColumns(), data: rows, features: globalFilter === undefined ? {} : { globalFilter } }), [globalFilter]);
-  const bundle = useTableFromDefinition(definition);
+  const definition = useMemo(() => tableOptions<Row>({ key: "gf", columns: makeColumns(), data: rows, features: globalFilter === undefined ? {} : { globalFilter } }), [globalFilter]);
+  const bundle = useClientTable(definition);
   return <KokoTableScreen bundle={bundle} title="표" searchPlacement={searchPlacement} />;
 }
 

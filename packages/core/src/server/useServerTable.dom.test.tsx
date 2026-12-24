@@ -3,8 +3,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { buildColumns } from "../columns/ColumnBuilder";
 import { createColumnHelper } from "../columns/helper";
 import { configureTableDefaults } from "../defaults";
-import { useTableFromDefinition } from "../definition/useDefinition";
-import { defineTable } from "../definition/types";
+import { useClientTable } from "../definition/useDefinition";
+import { tableOptions } from "../definition/types";
 import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
 import type { TableQueryFn } from "../types/data";
 import { groupRows, runClientQuery } from "kokotable/engine";
@@ -80,7 +80,7 @@ function fakeServer(log: TableRequest[]): TableQueryFn<Row> {
 describe("useServerTable — 서버 모드 조립", () => {
   it("정의의 queryFn 으로 조회하고 2·3층에 응답이 실린다. 클라이언트 훅은 서버 정의를 거부한다", async () => {
     const log: TableRequest[] = [];
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "srv",
       columns,
       server: { queryFn: fakeServer(log), queryKey: ["v1"] },
@@ -110,12 +110,12 @@ describe("useServerTable — 서버 모드 조립", () => {
     await waitFor(() => expect(result.current.data.rows.map((r) => r.idx)).toEqual([3, 4]));
     expect(log).toHaveLength(2);
 
-    expect(() => renderHook(() => useTableFromDefinition(definition))).toThrow(/useKokoTable 에 getRows 를 주면/);
+    expect(() => renderHook(() => useClientTable(definition))).toThrow(/useKokoTable 에 getRows 를 주면/);
   });
 
   it("그룹핑: 최상위 groupExpansion(path []) 으로 노드를 먼저 받고 펼칠 때 경로 groupExpansion 으로 하위를 받는다 (aggregation 포함)", async () => {
     const log: TableRequest[] = [];
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "grp",
       columns,
       server: { queryFn: fakeServer(log) },
@@ -166,7 +166,7 @@ describe("useServerTable — 서버 모드 조립", () => {
 
   it("그룹을 50개 넘게 모두 펼쳐도 같은 요청을 되풀이하지 않는다", async () => {
     const seen: string[] = [];
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "many-groups",
       columns,
       server: { queryFn: async (request) => {
@@ -190,7 +190,7 @@ describe("useServerTable — 서버 모드 조립", () => {
 
   it("가상 열: 요청에 virtualColumns 가 실리고 응답 값이 행에 들어온다", async () => {
     const log: TableRequest[] = [];
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "vc",
       columns,
       server: { queryFn: fakeServer(log) },
@@ -214,7 +214,7 @@ describe("useServerTable — 서버 모드 조립", () => {
       ...response,
       data: response.data.map((row) => ({ ...row, amount: row.amount + 1 })),
     }));
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "tr",
       columns,
       server: { queryFn: fakeServer(log), transformResponse: transform, keepPreviousData: false },
@@ -246,7 +246,7 @@ describe("useServerTable — 서버 모드 조립", () => {
       const result = runClientQuery(ALL, columns, request);
       return { data: result.rows, meta: { total_count: result.total } };
     });
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "err",
       columns,
       server: { queryFn },
@@ -272,7 +272,7 @@ describe("useServerTable — 서버 모드 조립", () => {
 describe("그룹 배치 크기 우선순위", () => {
   afterEach(() => { configureTableDefaults({ groupBatchSize: 100 }); });
 
-  const defn = (batchSize?: number) => defineTable<Row>({
+  const defn = (batchSize?: number) => tableOptions<Row>({
     key: "batch", columns,
     server: { queryFn: async () => ({ data: [], meta: { total_count: 0 } }) },
     grouping: { enabled: true, ...(batchSize ? { batchSize } : {}) },
@@ -299,7 +299,7 @@ describe("그룹 배치 크기 우선순위", () => {
 
 // URL·프리셋에서 되살아난 페이지가 총 건수를 넘으면 빈 표가 떴다
 describe("되살아난 페이지가 총 건수를 넘으면 마지막 페이지로", () => {
-  const defn = (pageIndex: number, total: number) => defineTable<Row>({
+  const defn = (pageIndex: number, total: number) => tableOptions<Row>({
     key: `clamp-${pageIndex}-${total}`, columns,
     server: {
       queryFn: async (): Promise<TableResponse<Row>> => ({ data: [], meta: { total_count: total } }),
@@ -326,7 +326,7 @@ describe("되살아난 페이지가 총 건수를 넘으면 마지막 페이지�
   });
 
   it("받는 중에는 옛 총 건수로 옮기지 않는다 — 13건이던 조건에서 35건인 조건의 4페이지로 가도 그대로다", async () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       ...defn(0, 13), key: "clamp-loading",
       server: { queryFn: async (request) => ({ data: [], meta: { total_count: request.globalFilter ? 13 : 35 } }) },
       initial: { globalFilter: "가", pagination: { pageIndex: 0, pageSize: 10 } },
@@ -340,7 +340,7 @@ describe("되살아난 페이지가 총 건수를 넘으면 마지막 페이지�
 
   it("받지 못했을 때도 옛 총 건수로 옮기지 않는다 — 오류를 보이고, 다시 시도하면 고른 페이지를 받는다", async () => {
     let broken = true;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       ...defn(0, 13), key: "clamp-error",
       server: { queryFn: async (request) => {
         if (!request.globalFilter && broken) throw new Error("끊김");
@@ -364,7 +364,7 @@ describe("처음 펼침(initialExpandDepth)과 조건 변경", () => {
     const log: string[] = [];
     const waiting: Array<() => void> = [];
     let hold = midLoad;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "expand-after-filter", columns, row: { id: (row) => String(row.idx) },
       grouping: { enabled: true, initial: ["status"], initialExpandDepth: 1 },
       server: { queryFn: async (request) => {
@@ -401,7 +401,7 @@ describe("하위 펼치기와 조건 변경", () => {
     const log: string[] = [];
     const hold = new Map<string, (error?: Error) => void>();
     const held = new Set<string>();
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "scope-after-filter", columns: [...columns, { id: "part", accessorKey: "part", header: "부", enableGrouping: true }] as typeof columns,
       row: { id: (row) => String(row.idx) },
       grouping: { enabled: true, initial: ["status", "part"], initialExpandDepth: 1 },
@@ -482,7 +482,7 @@ describe("전체 행 내보내기(fetchAllRows) 취소", () => {
     return { exports, queryFn };
   }
 
-  const defn = (queryFn: TableQueryFn<Row>) => defineTable<Row>({
+  const defn = (queryFn: TableQueryFn<Row>) => tableOptions<Row>({
     key: "export-abort", columns, server: { queryFn }, row: { id: (row) => String(row.idx) },
   });
 
@@ -569,7 +569,7 @@ describe("전체 행 내보내기(fetchAllRows) — 행이 많으면 50,000건�
         meta: { total_count: options.total ? options.total(rows) : rows.length },
       };
     };
-    const { result } = renderHook(() => useServerTable<Row>(defineTable<Row>({
+    const { result } = renderHook(() => useServerTable<Row>(tableOptions<Row>({
       key: "export-blocks", columns, server: { queryFn },
       row: { id: options.id ?? ((row) => String(row.idx)) },
       ...(options.grouping && { grouping: { enabled: true, initial: options.grouping } }),

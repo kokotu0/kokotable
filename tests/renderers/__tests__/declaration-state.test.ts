@@ -1,6 +1,6 @@
 // 끈 기능의 상태는 URL · 기억에서 버린다 — 처음 값(정의 initial)이 있으면 그것으로 남긴다.
 import { describe, expect, it } from "vitest";
-import { defineTable } from "../../../packages/core/src/definition/types";
+import { tableOptions } from "../../../packages/core/src/definition/types";
 import { disabledStateKeys } from "../../../packages/core/src/definition/useDefinition";
 import { sanitizeSearchState } from "kokotable/engine";
 import { mergeAppContext } from "../../../packages/renderers/core/src/provider";
@@ -10,7 +10,7 @@ import { makeColumns, rows, type Row } from "./fixture";
 
 describe("disabledStateKeys — 끈 기능이 가진 검색 상태 키", () => {
   it("group · filters · search · sort · page 를 끄면 그 키들을 낸다", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "off", columns: makeColumns(), data: rows,
       features: { group: false, filters: false, globalFilter: false, page: false },
       tableOptions: { enableSorting: false },
@@ -22,7 +22,7 @@ describe("disabledStateKeys — 끈 기능이 가진 검색 상태 키", () => {
   });
 
   it("다 켜져 있으면 비어 있다", () => {
-    expect(disabledStateKeys(defineTable<Row>({ key: "on", columns: makeColumns(), data: rows }))).toEqual([]);
+    expect(disabledStateKeys(tableOptions<Row>({ key: "on", columns: makeColumns(), data: rows }))).toEqual([]);
   });
 });
 
