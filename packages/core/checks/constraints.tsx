@@ -3,7 +3,7 @@
  * 런타임 코드가 아니다 (일부 훅은 declare). dist 에 포함되지 않는다.
  */
 import type { KokoColumnInput, TableColumnDefs, PresetStore, TablePreset, Path } from "../src";
-import type { FilterField, TableColumnDef, ColumnMeta, HeaderProp, AnyFilterSource, AnyContentSource, AnyPaginationSource, AnySortSource, AggRenderFn, FilterKindValue, FilterKindOperator, FilterSpecOf, FilterSpecOfId, FilterKind, ColumnKey, ValueOfKey } from "../src/engine";
+import type { FilterField, TableColumnDef, ColumnMeta, HeaderProp, AnyFilterSource, AnyContentSource, AnyPaginationSource, AnySortSource, AggRenderFn, FilterKindValue, FilterKindOperator, FilterSpecOf, FilterSpecOfId, FilterKind, ValueOfKey } from "../src/engine";
 import { cascade, customOf, defineColumns, usePresets, createMemoryPresetStore, defineFilterKind, type TableRowContext as RowCtx } from "../src";
 import { useTableSearch, useTableData, useDataTable, useUrlSync, filterSpec, numberKind, textKind, dateKind, enumKind } from "../src/engine";
 import { tableOptions as defineRowTable } from "../src/definition/types";
@@ -375,11 +375,6 @@ interface OrderItemRow {
   // @ts-expect-error made_at 은 Date 라 하위 경로가 없다
   const intoDate: Keys = "made_at.getTime";
   void intoArray; void intoDate;
-
-  // 행에 없는 문자열도 통과한다 — 표시 전용 열(서버가 접어 보내는 기간 잎)
-  const display: ColumnKey<OrderItemRow> = "2026-09-19__views";
-  const dynamic: ColumnKey<OrderItemRow> = `${"2026-09-19"}__views`;
-  void display; void dynamic;
 
   // 값 타입이 점 경로로도 풀린다
   const a: ValueOfKey<OrderItemRow, "qty"> = null;

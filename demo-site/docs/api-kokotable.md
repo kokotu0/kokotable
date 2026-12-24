@@ -96,12 +96,12 @@ type CellErrors = Readonly<Record<string, Readonly<Record<string, string>>>>;
 숫자 표기 `format` 은 숫자 열(`D = "number"`)만 받는다.
 
 ```ts
-type CellProp<T extends RowData, V = unknown, D extends ColumnDataKind = ColumnDataKind> =
+type CellProp<T extends RowData, V = unknown, D extends ColumnType = ColumnType> =
   | CellRender<T, V>
   | ([D] extends ["number"] ? CellSpec<T, V> : Omit<CellSpec<T, V>, "format"> & { format?: undefined });
 ```
 
-관련: [`ColumnDataKind`](api-engine.md#columndatakind) · [`CellRender`](api-engine.md#cellrender) · [`CellSpec`](api-engine.md#cellspec)
+관련: [`ColumnType`](api-kokotable.md#columntype) · [`CellRender`](api-engine.md#cellrender) · [`CellSpec`](api-engine.md#cellspec)
 
 ### `CellRenderProps`
 
@@ -140,17 +140,20 @@ interface ColumnCustom
 
 ### `ColumnType`
 
-타입 · `packages/core/src/columns/defineColumns.ts` · 안내: [집계와 합계 줄 › 서버 모드에서 쓰기](guides/aggregation.md#서버-모드에서-쓰기)
+타입 · `packages/core/src/columns/props.ts` · 안내: [집계와 합계 줄 › 서버 모드에서 쓰기](guides/aggregation.md#서버-모드에서-쓰기)
 
 열 종류 — 값을 읽는 일곱과 그리기만 하는 `display`
 
 ```ts
-type ColumnType = keyof ColumnTypeProps<RowData, string> | "display";
+type ColumnType =
+  | "text" | "number" | "date" | "boolean"
+  | "relation" | "linear" | "composite"
+  | "display";
 ```
 
 ### `EditSpecInput`
 
-타입 · `packages/core/src/columns/ColumnBuilder.ts`
+타입 · `packages/core/src/columns/props.ts`
 
 열의 `edit` 에 적는 객체 — `enabled` 는 생략하면 true
 
@@ -981,7 +984,7 @@ type SortKey<T> = Path<T> | `-${Path<T>}` | (string & {});
 
 ### `SortSpec`
 
-타입 · `packages/core/src/columns/ColumnBuilder.ts`
+타입 · `packages/core/src/columns/props.ts`
 
 열의 `sort` 에 적는 객체
 

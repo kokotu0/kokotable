@@ -5479,7 +5479,7 @@ function useGroupingSettings<T extends RowData>(props: UseGroupingSettingsOption
 열 메뉴 · 우클릭을 한곳에서 계산한다. 화면 키트는 `<th>` 에 `className` · `dragHandlers` · `onContextMenu` 를 붙이고
 `renderContext(기본 내용)` 으로 헤더 정의의 `render`/`slots` 를 부른다.
 
-정의 적용 순서: `headerDef` → `setHeader({ label, def })`(id 또는 정의) → Provider `headers[]` 중 `when` 이 참인 첫 정의 → 기본.
+정의 적용 순서: `headerDef` → 열의 `header: { label, def }`(id 또는 정의) → Provider `headers[]` 중 `when` 이 참인 첫 정의 → 기본.
 
 ```ts
 function useHeaderCell<T extends RowData>(header: Header<T, unknown>, options?: UseHeaderCellOptions<T>): UseHeaderCellReturn<T>

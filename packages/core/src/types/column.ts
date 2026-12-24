@@ -238,14 +238,6 @@ type DeepPath<T, D extends 0 | 1 | 2 | 3 = 3> =
         }[Extract<keyof T, string>];
 
 /**
- * 컬럼 `key` 에 올 수 있는 것 — 행 타입의 키·점 경로를 **후보로 띄우되 아무 문자열도 받는다**.
- *
- * `(string & {})` 가 핵심이다. 그냥 `Path<T> | string` 이면 유니온이 `string` 으로 접혀 후보가 사라진다.
- * 행에 없는 키(표시 전용 열, 서버가 접어 보내는 기간 잎 `2026-09-19__views` 등)도 그대로 통과한다.
- */
-export type ColumnKey<T> = Path<T> | (string & {});
-
-/**
  * 행 타입 `T` 에서 키 `K` 의 값 타입. **점 경로도 푼다**. 어느 쪽도 아니면 `unknown`.
  * `defineColumns` 가 `key` 로 셀 값 타입을 정하는 데 쓴다.
  */

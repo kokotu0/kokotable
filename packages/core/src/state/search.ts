@@ -51,7 +51,7 @@ export interface SearchState {
   aggregation?: AggregationSpec;
   /**
    * 사용자가 고른 묶는 단위 — 열 id → 단위, `null` 은 "원래 값으로". 없는 열은 열 정의의
-   * `setGroup({ transform })` 기본값을 쓴다. 요청 `groupingTransforms` 에는 지금 묶은 열만 실린다.
+   * `group: { transform }` 기본값을 쓴다. 요청 `groupingTransforms` 에는 지금 묶은 열만 실린다.
    */
   groupingTransforms?: Record<string, GroupingTransform | null>;
   /**

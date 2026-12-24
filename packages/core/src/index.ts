@@ -23,12 +23,13 @@ export type { TableMore } from "./pagination/infinite";
 
 // ── 열 ──
 export {
-  defineColumns, type ColumnType, type KokoColumn, type KokoColumnGroup, type KokoColumnInput, type RelationField,
+  defineColumns, type KokoColumn, type KokoColumnGroup, type KokoColumnInput, type RelationField,
 } from "./columns/defineColumns";
-export { cascade, load, type CellProp, type LoadedOptions, type OptionItem } from "./columns/props";
+export {
+  cascade, load, type CellProp, type ColumnType, type EditSpecInput, type LoadedOptions, type OptionItem, type SortSpec,
+} from "./columns/props";
 export { customOf, type ColumnCustom } from "./columns/read";
 export type { CellRenderProps } from "./columns/cellDecor";
-export type { EditSpecInput, SortSpec } from "./columns/ColumnBuilder";
 export type { Path, TableColumnDefs } from "./types/column";
 export type { FilterOperator, FilterVariant } from "./filters/operators";
 

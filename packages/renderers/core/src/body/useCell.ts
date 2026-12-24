@@ -97,7 +97,7 @@ export interface UseCellReturn<T extends RowData> {
   error: CellErrorInfo;
   /** 값을 비울 칸인가(편집기는 그대로 그린다). */
   blank: boolean;
-  /** 열이 말줄임을 선언했나(`setSizing({ ellipsis })`). */
+  /** 열이 말줄임을 선언했나(`cell: { ellipsis }`). */
   ellipsis: boolean;
   /** 칸 툴팁 글 — 오류가 없고 편집 중이 아니고 비운 칸이 아닐 때만 부른다. 없으면 `undefined`. */
   getTooltipText: () => string | undefined;

@@ -448,7 +448,7 @@ interface GroupingSettingsButtonProps<T extends RowData> extends Partial<Omit<Ag
 타입 · `packages/renderers/core/src/columns/headerTypes.ts` · 안내: [확장 계약 설계 › 2. 헤더](extension-design.md#2-헤더)
 
 헤더 정의 하나 — 헤더 셀 내용 전체(`render`)나 일부 자리(`slots`)를 바꾸고 정렬·고정 같은 규칙(`rules`)을 정한다.
-Provider `headers[]` 에 넣거나 컬럼 `setHeader({ label, def })` 로 건다. `when` 이 참인 첫 정의가 이긴다.
+Provider `headers[]` 에 넣거나 열의 `header: { label, def }` 로 건다. `when` 이 참인 첫 정의가 이긴다.
 
 ```ts
 interface HeaderDef<T extends RowData = any>

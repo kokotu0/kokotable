@@ -148,7 +148,7 @@ export function extractColumnMeta<T extends RowData>(
   for (const column of flattenColumnDefs(columns)) {
     const key = columnKey(column);
     if (!key || !isDataColumnDef(column, key)) continue;
-    // never 라도 필터가 남아 있으면(setVisibility({ column: "never", filter: "visible" })) AI 가 조건을 걸 수 있다 — 필터도 없는 never 만 뺀다
+    // never 라도 필터가 남아 있으면(`hidden: "always"`) AI 가 조건을 걸 수 있다 — 필터도 없는 never 만 뺀다
     if (isNeverVisible(column) && isFilterHidden(column)) continue;
 
     const cascadeLevels = cascadeLevelsOf(column);

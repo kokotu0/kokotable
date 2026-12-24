@@ -469,7 +469,7 @@ export function serverPivotResultFromLong<T = unknown>(
   let droppedColumns = 0;
   const groups = new Map<string, ServerPivotFact[]>();
   const leafKeyOf = new Map<ServerPivotFact, string>();
-  const buildColumns = (
+  const columnNodes = (
     facts: ServerPivotFact[], depth: number, parentKey: string, parentLabels: string[],
   ): PivotAxisNode[] => {
     if (!colSpecs.length) {
@@ -503,12 +503,12 @@ export function serverPivotResultFromLong<T = unknown>(
         source: axis.source,
         transform: axis.transform,
         depth,
-        children: isLeaf ? undefined : buildColumns(bucket.facts, depth + 1, key, labels),
+        children: isLeaf ? undefined : columnNodes(bucket.facts, depth + 1, key, labels),
       });
     }
     return nodes.filter((node) => node.children === undefined || node.children.length > 0);
   };
-  const columns = buildColumns(response.facts, 0, "", []);
+  const columns = columnNodes(response.facts, 0, "", []);
 
   // 꼭짓점 fact 찾기 — (행 앞 r 단계 값, 열 앞 c 단계 값) → 원본에서 다시 센 fact
   const exactKey = (rowValues: unknown[], colValues: unknown[]) =>

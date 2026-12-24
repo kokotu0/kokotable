@@ -1,6 +1,6 @@
-// kokotable/engine — 자기 렌더러나 프리셋 팩을 만드는 사람의 이름.
-// 필터 엔진 함수, 연산자 표, 소스 어댑터, 클라이언트 파이프라인(정렬·그룹·집계·피벗), meta 접근자(`xxxOf`),
-// 프리셋 팩 세터(`setLink(builder, …)` 등). 표를 쓰는 앱은 `kokotable` 만으로 충분하다.
+// kokotable/engine — 자기 렌더러를 만들거나 표를 손으로 조립하는 사람의 이름.
+// 필터 엔진 함수, 연산자 표, 소스 어댑터, 클라이언트 파이프라인(정렬·그룹·집계·피벗), meta 접근자(`xxxOf`).
+// 표를 쓰는 앱은 `kokotable` 만으로 충분하다.
 export {
   contentSource, contentSourceFromTable, filterSourceFromTable, isContentSource, isFilterSource,
   isPaginationSource, isSelectionSource, isSortSource, paginationSource, paginationSourceFromTable,
@@ -28,13 +28,11 @@ export {
   type ClientQueryOptions, type ClientQueryResult, filterAndSortRows, runClientQuery,
 } from "./client/runClientQuery";
 export { type RowValueReader, computedAccessorOf, createRowValueReader } from "./client/rowValue";
-export { formatByDataType, inferFilterVariant } from "./columns/ColumnBuilder";
 export { type CascadeOptionMap, pruneCascadeValues, resolveCascadeOptions } from "./columnFilters/cascade";
 export {
-  type CellDecorMeta, cellDecorOf, cellText, numberFormatOf,
+  type CellDecorMeta, cellDecorOf, cellText, formatByDataType, numberFormatOf,
 } from "./columns/cellDecor";
 export { type DateFilterMeta, dateFilterModeOf } from "./columns/dateMeta";
-export { applyColumnProps } from "./columns/applyProps";
 export { type DependentFilterMeta, type DependentFilterSlice, dependentFilterOf } from "./columnFilters/dependentFilter";
 export {
   columnKey, columnMetaOf, deriveOperators, inferVariant, mergeOperators, resolveOperatorOptions,
@@ -47,15 +45,12 @@ export { type LabelResolver, createLabelResolver, selectOptionLabel } from "./co
 export { localizeOptions } from "./columns/optionLabels";
 export { type OptionsMeta, optionsLoadingOf } from "./columns/options";
 export { type CascadeMeta, cascadeLevelsOf } from "./columns/presets/cascade";
-export { type AggRenderMeta, aggRenderOf, setAggRender } from "./columns/presets/composite";
-export {
-  type LinearMeta, linearConfigOf, linearEditorOf, setLinearConfig, setLinearEditor,
-} from "./columns/presets/linear";
+export { type AggRenderMeta, aggRenderOf } from "./columns/presets/composite";
+export { type LinearMeta, linearConfigOf, linearEditorOf } from "./columns/presets/linear";
 export { type LinkMeta, linkOf } from "./columns/presets/link";
 export {
   RELATION_CONDITION_OPERATORS, RELATION_OPERATORS_BY_TYPE, type RelationMeta, isValuelessConditionOperator,
   newRelationCondition, relationColumnsOf, relationConditionDefaultValue, relationConditionOperators,
-  setRelationColumns,
 } from "./columns/presets/relation";
 export {
   type ColumnAggregation, type ColumnMetaSource, type CoreMeta, aggregationOf, columnDataType,
@@ -149,9 +144,6 @@ export {
   type ColumnFilterEntry, type FilterField, type FilterLayout, type FilterRender, type FilterSpec, type FilterSpecInput,
 } from "./columnFilters/filter";
 export {
-  type FilterVisibility, type VisibilitySpec,
-} from "./columns/ColumnBuilder";
-export {
   type CellLink, type CellRender, type CellSpec, type CellTooltip, type NumberFormat,
 } from "./columns/cellDecor";
 export {
@@ -176,7 +168,7 @@ export {
   type RelationConditionOperator, type RelationInnerColumn, type RelationInnerOption,
 } from "./columns/presets/relation";
 export {
-  type AggProp, type AlignProp, type BooleanProps, type CascadeItem, type CascadeItems, type CascadeOptions, type ColumnDataKind, type ColumnProps, type CompositeProps, type DateProps, type DisplayProps, type EditProp, type FilterProps, type HeaderProp, type KindFilterProps, type LinearProps, type NumberProps, type OptionList, type Options, type OptionValue, type PassThroughProps, type RelationProps, type SizingProps, type TextProps,
+  type AlignProp, type CascadeItem, type CascadeItems, type CascadeOptions, type EditProp, type HeaderProp, type OptionList, type Options, type OptionValue, type PassThroughProps, type SizingProps,
 } from "./columns/props";
 export {
   type FilterStage,
@@ -302,7 +294,7 @@ export {
   decodeUrlSearchState, DEFAULT_URL_PARAM_KEY, encodeUrlSearchState, readUrlSearchState, type ReadUrlSearchStateOptions, type UrlSync, useUrlSync, type UseUrlSyncOptions,
 } from "./state/useUrlSync";
 export {
-  type AggRenderFn, type AggRenderValues, type CellAlign, type ColumnDataType, type ColumnKey, type ColumnMeta, type ColumnVisibility, type DateFilterMode, type EditCommit, type EditKind, type EditSpec, type OptionLabelKey, type SelectOption, type TableColumnDef, type ValueOfKey,
+  type AggRenderFn, type AggRenderValues, type CellAlign, type ColumnDataType, type ColumnMeta, type ColumnVisibility, type DateFilterMode, type EditCommit, type EditKind, type EditSpec, type OptionLabelKey, type SelectOption, type TableColumnDef, type ValueOfKey,
 } from "./types/column";
 export {
   type FieldErrors, type RefetchReason, type TableData, type TableDataOptions, type TableMode,

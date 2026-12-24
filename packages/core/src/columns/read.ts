@@ -116,7 +116,7 @@ export function columnValueKind(column: ColumnMetaSource): ColumnDataType {
   return dataType === "text" && hasSelectOptions(column) ? "enum" : dataType;
 }
 
-/** `setAgg(true)` 가 함수 목록 없이 불렸을 때 채우는 기본 — 숫자는 합계, 그 외는 고유 개수 */
+/** 집계 함수를 정하지 않은 열에 쓸 기본 — 숫자는 합계, 그 외는 고유 개수. 열 정의에는 저절로 들어가지 않는다 */
 export function defaultAggregationsFor(dataType: ColumnDataType): AggregationId[] {
   return dataType === "number" ? ["sum"] : ["count_distinct"];
 }
@@ -132,8 +132,7 @@ export interface ColumnAggregation {
   disabled: boolean;
   /**
    * 켜져 있을 때의 함수 목록(빈 문자열·비문자열 제거). 꺼져 있으면 `[]`.
-   * 선언값 그대로다 — 기본(`defaultAggregationsFor`)은 `setAgg` 가 정의 시점에 채우므로,
-   * `{ enableAgg: true }` 만 손으로 넣은 컬럼은 켜져 있어도 함수가 없다(명세에 실리지 않는다).
+   * 선언값 그대로다 — `{ enableAgg: true }` 만 손으로 넣은 컬럼은 켜져 있어도 함수가 없다(명세에 실리지 않는다).
    */
   functions: AggregationId[];
 }

@@ -14,9 +14,10 @@ import type { ApplyMode } from "../options/types";
 import { relationTreeKind, relationTreeLevels } from "../filters/kinds/relation";
 import { DEFAULT_OPTION_LABELS } from "./optionLabels";
 import { isLoadedOptions } from "./props";
-import type { AlignProp, CellProp, EditProp, GroupProp, HeaderProp, OptionItem, Options, SizingProps } from "./props";
-import type { SortSpec } from "./ColumnBuilder";
-import type { ColumnType, RelationField } from "./defineColumns";
+import type {
+  AlignProp, CellProp, ColumnType, EditProp, GroupProp, HeaderProp, OptionItem, Options, SizingProps, SortSpec,
+} from "./props";
+import type { RelationField } from "./defineColumns";
 import type { CompositeComponent } from "./presets/composite";
 import type { LinearEditorMeta } from "./presets/linear";
 import type { RelationInnerColumn, RelationInnerOption } from "./presets/relation";

@@ -1,7 +1,7 @@
 /**
  * 헤더·정렬 슬라이스 — `align · headerAlign · headerTooltip · header`(헤더 정의).
  *
- * `setHeader({ label, tooltip, def })`와 `setAlign({ cell, header })`의 값을
+ * 열의 `header: { label, tooltip, def }`와 `align: { cell, header }`의 값을
  * 렌더러가 `headerMetaOf`로 읽어 헤더 정의와 정렬을 결정한다.
  */
 import type { CellAlign } from "../types/column";

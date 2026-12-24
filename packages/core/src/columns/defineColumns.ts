@@ -4,9 +4,10 @@
  * 종류마다의 기본은 `columns/kinds.ts` 의 표 하나에 있고, 여기서는 그 위에 앱이 적은 칸을 얹어 표 열 정의를 한 번에 만든다.
  */
 import type { RowData } from "@tanstack/react-table";
-import type { ColumnMeta, Path, RelationPath, TableColumnDef, ValueOfKey } from "../types/column";
+import type { AggRenderFn, ColumnMeta, DateFilterMode, Path, RelationPath, TableColumnDef, ValueOfKey } from "../types/column";
 import type { FilterSpec } from "../columnFilters/filter";
 import type { AnyFilterKind } from "../filters/filterKind";
+import type { LinearFilterValue } from "../filters/linear";
 import type { AggregationId } from "../grouping/aggregate";
 import type { ApplyMode } from "../options/types";
 import { inferVariant } from "../columnFilters/deriveOperators";
@@ -25,11 +26,13 @@ import { KINDS, type AnyColumn, type ColumnKind } from "./kinds";
 import { toSelectOptions, withAllOption } from "./options";
 import { isCascadeOptions, isLoadedOptions } from "./props";
 import type {
-  BooleanProps, CompositeProps, DateProps, DisplayProps, FilterProps, LinearProps, LoadedOptions, NumberProps, OptionItem,
-  OptionList, OptionValue, Options, PassThroughProps, RelationProps, TextProps,
+  AlignProp, CellProp, ColumnType, EditProp, GroupProp, HeaderProp, LoadedOptions, OptionItem, OptionList, OptionValue, Options,
+  PassThroughProps, SizingProps, SortSpec,
 } from "./props";
+import type { CompositeComponent } from "./presets/composite";
+import type { LinearEditorMeta } from "./presets/linear";
 import type { RelationConditionOperator, RelationInnerOption } from "./presets/relation";
-import type { ColumnMetaSource } from "./read";
+import type { ColumnCustom, ColumnMetaSource } from "./read";
 
 /**
  * 자리에서 적지 않고 `const LIST = ["a", "b"]` 로 빼 둔 배열 — 타입이 `string[]` 라 값을 볼 수 없어 받아 준다.
@@ -74,9 +77,13 @@ interface OperatorsOf {
 }
 
 /** 값을 읽는 열 종류 */
-type ValueType = keyof OperatorsOf;
+type ValueType = Exclude<ColumnType, "display">;
 
-type FilterObject<D extends ValueType> = Omit<FilterProps<D>, "kind" | "operators" | "defaultOperator" | "applyOnChange"> & {
+type FilterObject<D extends ValueType> = Omit<FilterSpec<any>, "kind" | "hidden" | "detail" | "operators" | "defaultOperator" | "applyOnChange"> & {
+  /** 선택지 앞의 '전체' 항목 — 기본 켜짐 */
+  allOption?: boolean;
+  /** 날짜 필터의 입력 방식 — 날짜 열만 */
+  dateMode?: [D] extends ["date"] ? DateFilterMode : undefined;
   /** 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 */
   apply?: ApplyMode;
 } & ({
@@ -100,19 +107,28 @@ type ValueOptions<V> = Options<OptionValue<V>> | (unknown extends V ? readonly S
 
 type ShortOptions<V extends Scalar> = readonly V[] | ([V] extends [string] ? WideArray<string> : [V] extends [number] ? WideArray<number> : never);
 
-/**
- * 열 props 를 객체 꼴로 다듬는다 — 표시는 `hidden`, 집계는 이름 하나 · 목록, 선택지는 값 배열도, 필터는 끄기 · 종류 줄임도 받는다.
- * 옛 `visibility` · `agg` 객체 · 관계의 `innerColumns` 는 공개 꼴에서 뺀다(같은 일은 한 길).
- */
-type Shape<P> = Omit<P, "visibility" | "agg" | "filter" | "options" | "innerColumns"> & {
+/** 어느 열 종류나 받는 칸 */
+interface AnyKindColumn<T extends RowData> extends SizingProps {
+  /** 머리글 — 글자, 또는 툴팁 · 헤더 정의까지 적은 객체 */
+  header: HeaderProp;
   /** `true` = 처음엔 숨김(열 보이기에서 켤 수 있다), `"always"` = 표에 그리지 않는다(필터는 남는다 — 없애려면 `filter: false`) */
   hidden?: boolean | "always";
   /** 처음 고정할 쪽 — 가로로 밀어도 남는다. 여러 열이면 선언한 순서대로 붙는다 */
   pin?: "left" | "right";
-};
+  /** 앱의 칸 — 라이브러리는 읽지 않는다. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 */
+  custom?: ColumnCustom;
+  /** 칸 정렬 — 글자, 또는 `{ cell, header }` */
+  align?: AlignProp;
+  /** TanStack 열 정의 통과구 — `enableResizing` · `meta` 등. 위 칸이 만든 값 위에 덮인다 */
+  props?: PassThroughProps<T>;
+}
 
-/** 값을 읽는 열 — 종류 `D` 의 props 에 집계 · 필터 · 선택지를 더한 것 */
-type ValueShape<P, D extends ValueType, O> = Shape<P> & {
+/** 값을 읽는 열이 받는 칸 — `V` 는 셀 값 타입, `O` 는 선택지 */
+interface ValueColumn<T extends RowData, V, D extends ValueType, O = ValueOptions<V>> extends AnyKindColumn<T> {
+  /** 정렬 — 켜고 끄기, 첫 클릭 방향, 서버에 대신 보낼 필드 */
+  sort?: boolean | SortSpec;
+  /** 이 열로 묶을 수 있는가(기본 꺼짐). 객체면 묶는 단위까지 정한다 */
+  group?: GroupProp;
   /** 묶은 그룹 줄의 집계 — `"sum"` 또는 `["sum", "avg"]`. 기본 없음. `false` 면 사용자가 메뉴에서 집계를 더할 수도 없다 */
   agg?: AggregationId | readonly AggregationId[] | false;
   /** 표 바닥 합계 줄 — 묶지 않았으면 이 쪽의 행, 묶었으면 맨 위 그룹을 합친다. 같은 함수가 `agg` 에도 들어간다 */
@@ -121,43 +137,70 @@ type ValueShape<P, D extends ValueType, O> = Shape<P> & {
   filter?: boolean | FilterVariant | FilterObject<D>;
   /** 선택지 — 값 배열(`["a", "b"]`, 라벨 = 값)이나 `{ value, label }` 목록. 있으면 필터가 고르기가 된다 */
   options?: O;
-};
+  /** 셀 — 렌더러 함수, 또는 표기 · 칩 · 링크 · 툴팁 등을 적은 객체 */
+  cell?: CellProp<T, V, D>;
+  /** 셀 편집 — 켜고 끄기, 또는 편집 정의 객체 */
+  edit?: EditProp<T>;
+}
 
-/** 값을 읽는 열 종류 → 그 종류의 props */
-interface ColumnTypeProps<T extends RowData, K extends string> {
-  text: ValueShape<TextProps<T, K>, "text", ValueOptions<ValueOfKey<T, K>>>;
-  number: ValueShape<NumberProps<T, K>, "number", ValueOptions<ValueOfKey<T, K>>>;
-  date: ValueShape<DateProps<T, K>, "date", ValueOptions<ValueOfKey<T, K>>>;
-  boolean: ValueShape<BooleanProps<T, K>, "boolean", ValueOptions<ValueOfKey<T, K>>>;
-  relation: ValueShape<RelationProps<T, K>, "relation", ScalarOptions> & {
-    /** 관계 필터에서 조건을 걸 수 있는 안쪽 필드 */
-    fields: ReadonlyArray<RelationField<RelationPath<ValueOfKey<T, K>>>>;
-  };
-  linear: ValueShape<LinearProps<T, K>, "linear", ScalarOptions>;
-  composite: ValueShape<CompositeProps<T, K>, "composite", ScalarOptions>;
+interface DateColumn<T extends RowData, V> extends ValueColumn<T, V, "date"> {
+  /** 시각까지 받음(dataType `datetime`). 기본 꺼짐 */
+  withTime?: boolean;
+}
+
+/** 관계 — 1:N 자식 행에 조건을 거는 필터. 연산자는 `filter.operators` 로 */
+interface RelationColumn<T extends RowData, V> extends ValueColumn<T, V, "relation", ScalarOptions> {
+  /** 관계 필터에서 조건을 걸 수 있는 안쪽 필드 */
+  fields: ReadonlyArray<RelationField<RelationPath<V>>>;
+}
+
+/** 선형 — 수량 조건 필터 */
+interface LinearColumn<T extends RowData, V> extends ValueColumn<T, V, "linear", ScalarOptions> {
+  /** 선형 필터의 테이블·대상·측정값 연결 설정. */
+  config: Partial<LinearFilterValue>;
+  /** 편집기 재료 — 대상 검색·후보·수량 사용 여부. 값에는 실리지 않는다 */
+  editor?: LinearEditorMeta;
+}
+
+/** 합성 — 여러 부품 열을 서버가 집계해 한 칸으로. 칸은 앱이 그린다 */
+interface CompositeColumn<T extends RowData, V> extends ValueColumn<T, V, "composite", ScalarOptions> {
+  /** 복합 값을 구성할 필드 목록. */
+  components: CompositeComponent[];
+  /** 복합 값을 표시할 셀 렌더러. */
+  cell: CellProp<T, V, "composite">;
+  /** 복합 열의 집계 결과 렌더러. */
+  aggRender?: AggRenderFn;
+}
+
+/** 값을 읽는 열 종류 → 그 종류가 받는 칸 */
+interface ValueColumns<T extends RowData, V> {
+  text: ValueColumn<T, V, "text">;
+  number: ValueColumn<T, V, "number">;
+  date: DateColumn<T, V>;
+  boolean: ValueColumn<T, V, "boolean">;
+  relation: RelationColumn<T, V>;
+  linear: LinearColumn<T, V>;
+  composite: CompositeColumn<T, V>;
 }
 
 /** 표에 그리지 않고 필터로만 쓰는 구조 값 종류 — 행에 없는(서버만 아는) 필드도 `id` 로 건다 */
 type FilterOnlyType = "relation" | "linear" | "composite";
 
-/** 열 종류 — 값을 읽는 일곱과 그리기만 하는 `display` */
-export type ColumnType = keyof ColumnTypeProps<RowData, string> | "display";
-
-interface ColumnExtras<T extends RowData> {
-  /** TanStack 열 정의 통과구 — `enableResizing` · `meta` 등. 위 칸이 만든 값 위에 덮인다 */
-  props?: PassThroughProps<T>;
-}
-
 /** 행의 키(점 경로 포함)를 읽는 열 — 셀 값 타입이 그 필드 타입이다 */
 type KeyedColumn<T extends RowData, K extends string> = {
-  [D in keyof ColumnTypeProps<T, K>]: { type: D; id?: never; value?: never } & ColumnTypeProps<T, K>[D] & ColumnExtras<T>;
-}[keyof ColumnTypeProps<T, K>];
+  [D in ValueType]: {
+    type: D;
+    /** 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id */
+    key: K;
+    id?: never;
+    value?: never;
+  } & ValueColumns<T, ValueOfKey<T, K>>[D];
+}[ValueType];
 
 /** 행에 없는 값을 계산해 읽는 열 — `id` 가 열 id, `value` 가 값. 필터 · 정렬 · 묶기 · 내보내기가 이 값을 쓴다 */
 type ComputedColumn<T extends RowData> = {
-  [D in keyof ColumnTypeProps<T, string>]: { type: D; id: string; value: (row: T) => unknown; key?: never }
-    & Omit<ColumnTypeProps<T, string>[D], "key"> & ColumnExtras<T>;
-}[keyof ColumnTypeProps<T, string>];
+  [D in ValueType]: { type: D; id: string; value: (row: T) => unknown; key?: never } & ValueColumns<T, ValueOfKey<T, string>>[D];
+}[ValueType];
 
 /**
  * 필터로만 쓰는 구조 값 열 — `hidden: "always"` 라 표에 그리지 않으므로 값(`key` · `value`)이 필요 없다.
@@ -165,11 +208,19 @@ type ComputedColumn<T extends RowData> = {
  */
 type FilterOnlyColumn<T extends RowData> = {
   [D in FilterOnlyType]: { type: D; id: string; hidden: "always"; key?: never; value?: never }
-    & Omit<ColumnTypeProps<T, string>[D], "key" | "hidden" | "cell"> & ColumnExtras<T>;
+    & Omit<ValueColumns<T, ValueOfKey<T, string>>[D], "hidden" | "cell">;
 }[FilterOnlyType];
 
 /** 값을 읽지 않고 그리기만 하는 열 — 필터 · 정렬 · 묶기 · 집계가 꺼져 있고 내보내기에서 빠진다 */
-type DisplayColumn<T extends RowData> = { type: "display"; key?: never; value?: never } & Shape<DisplayProps<T>> & ColumnExtras<T>;
+interface DisplayColumn<T extends RowData> extends AnyKindColumn<T> {
+  type: "display";
+  /** 데이터 필드와 독립적인 표시 열 ID. */
+  id: string;
+  key?: never;
+  value?: never;
+  /** 원본 행으로 표시 내용을 만드는 렌더러. */
+  cell: CellProp<T, undefined, "display">;
+}
 
 /**
  * 열 하나. `key` 가 행의 키면 셀 값 타입이 그 필드 타입으로 좁혀진다.

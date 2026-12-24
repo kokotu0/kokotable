@@ -125,7 +125,7 @@ export function useDataTable<T extends RowData>(
   const baseVisibility = useMemo(() => defaultVisibility(columns), [columns]);
   const forced = useMemo(() => neverVisibleColumns(columns), [columns]);
   // 정의의 표시 기본값 — 첫 상태이자 `table.resetColumnVisibility()` 가 돌아갈 자리(`initialState`).
-  // 여기 넣지 않으면 reset 이 `{}`(전부 보임)로 가서 `setVisibility({ column: "hidden" })` 이 되살아난다
+  // 여기 넣지 않으면 reset 이 `{}`(전부 보임)로 가서 `hidden: true` 인 열이 되살아난다
   const givenInitialVisibility = tableOptions?.initialState?.columnVisibility;
   const initialVisibility = useMemo(
     (): VisibilityState => ({ ...baseVisibility, ...givenInitialVisibility, ...forced }),

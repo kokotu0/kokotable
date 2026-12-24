@@ -5,16 +5,8 @@
  * 읽는 곳: mui `filter/inputs/RelationFilterInput.tsx` · `filter/CompactFilterField.tsx`(요약 문구);
  * core `contracts/aiColumnMeta.ts` · `contracts/describeColumns.ts`(AI 컨텍스트 — 컬럼 정의만 읽는 쪽이 자식 구조를 안다).
  */
-import type { RowData } from "@tanstack/react-table";
 import type { RelationCondition } from "../../filters/relation";
-import type { ColumnBuilder } from "../props";
-import type { ColumnKey } from "../../types/column";
-import type { RelationProps } from "../props";
 import type { ColumnMetaSource } from "../read";
-import type { ValueOfKey } from "../../types/column";
-import { assignMeta } from "../internal";
-import { applyColumnProps, createBuilder, dashCell } from "../applyProps";
-import { relationTreeKind, relationTreeLevels } from "../../filters/kinds/relation";
 
 /** 관계 조건 한 줄의 연산자 — `RelationCondition["operator"]` 와 같다 */
 export type RelationConditionOperator = RelationCondition["operator"];
@@ -110,7 +102,7 @@ export function newRelationCondition(column?: RelationInnerColumn): RelationCond
   return { column: column?.key ?? "", operator, value: relationConditionDefaultValue(column, operator) };
 }
 
-/** 열 meta 의 관계 슬라이스 — 하위 컬럼 목록(`relationColumns`)을 담는다. 읽기는 `relationColumnsOf`, 쓰기는 `setRelationColumns`. */
+/** 열 meta 의 관계 슬라이스 — 하위 컬럼 목록(`relationColumns`)을 담는다. 읽기는 `relationColumnsOf`. */
 export interface RelationMeta {
   /** 1:N 관계 컬럼의 하위 필드 */
   relationColumns?: RelationInnerColumn[];
@@ -119,33 +111,4 @@ export interface RelationMeta {
 /** 관계 하위 컬럼 읽기 — 없으면 `undefined` */
 export function relationColumnsOf(column: ColumnMetaSource): RelationInnerColumn[] | undefined {
   return (column?.meta as RelationMeta | undefined)?.relationColumns;
-}
-
-/**
- * 관계 하위 컬럼 쓰기 — `relationColumnsOf` 의 짝.
- *
- * 프리셋을 소비 앱에서 다시 정의할 때 쓰는 공개 통로다 — 렌더러의 조건 편집기가 읽는다.
- * 이 슬라이스를 쓰는 유일한 공식 방법이라, 임의 meta 키를 쓸 길은 여전히 열지 않는다.
- *
- * @param builder - 설정을 적용할 열 빌더.
- */
-export function setRelationColumns<B extends ColumnBuilder<any, any, any>>(builder: B, columns: RelationInnerColumn[]): B {
-  return assignMeta(builder, { relationColumns: columns });
-}
-
-/** `h.relation` — 필터 relation(`hasAny` · `hasAll` · `hasChild` · `hasNotChild`, 바꾸려면 `filter.operators`), 정렬 끔, 빈 칸 "-" */
-export function relationColumn<T extends RowData>() {
-  return <K extends ColumnKey<T>>(p: RelationProps<T, K>): ColumnBuilder<T, ValueOfKey<T, K>, "relation"> => {
-    const builder = createBuilder<T, "relation">(p.key, p.header, "text");
-    // 나무 하위 컬럼이 있으면 그 경로 조건을 단계별 조건 묶음으로 펴는 kind 를 열마다 만든다
-    const trees = relationTreeLevels(p.innerColumns);
-    builder.setFilter((trees.size > 0
-      ? { kind: relationTreeKind(trees), variant: "relation", operators: ["hasAny", "hasAll", "hasChild", "hasNotChild"] }
-      : { variant: "relation", operators: ["hasAny", "hasAll", "hasChild", "hasNotChild"] }) as Parameters<typeof builder.setFilter>[0]);
-    builder.setSort(false);
-    builder.setCell(() => "-");
-    assignMeta(builder, { relationColumns: p.innerColumns });
-    const { innerColumns: _inner, key: _key, ...props } = p;
-    return applyColumnProps(builder, { ...props, cell: dashCell(p.cell) });
-  };
 }
