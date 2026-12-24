@@ -139,7 +139,10 @@ def signature(name, data):
 
 
 def rss(pid):
-    return round(int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2**20, 1)
+    statm = Path(f"/proc/{pid}/statm")
+    if statm.exists():
+        return round(int(statm.read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2**20, 1)
+    return round(int(subprocess.check_output(["ps", "-o", "rss=", "-p", str(pid)])) / 1024, 1)
 
 
 def run(runtime, pg, work, expected):
