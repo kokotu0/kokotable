@@ -87,6 +87,9 @@ function ShopExample({ name }: { name: string }) {
   return <ExampleBlock name={name} mod={loaded.mod} source={loaded.source} />;
 }
 
+/** 표에서 고치는 예제 — 서버 코드 탭이 저장하는 코드도 보인다 */
+const EDITS = /\bon(?:Commit|Save|Create|Delete)\b/;
+
 type Tab = "code" | "request" | "sql" | "response" | "model" | "server" | "url";
 const TABS: Array<[Tab, string]> = [
   ["request", "요청"],
@@ -407,7 +410,7 @@ function ExampleBlock({ name, mod, source }: { name: string; mod: ExampleModule;
                     {t === "sql" && <SqlPanel recorder={recorders[side]} mode={side} picked={pick(side)} />}
                     {t === "response" && <ResponsePanel recorder={recorders[side]} mode={side} resource={meta.resource} clientState={all.value} picked={pick(side)} />}
                     {t === "model" && <ModelPanel resource={meta.resource} />}
-                    {t === "server" && <ServerCodePanel resource={meta.resource} />}
+                    {t === "server" && <ServerCodePanel resource={meta.resource} edits={EDITS.test(source)} />}
                     {t === "url" && <UrlPanel recorder={recorders[side]} />}
                   </Tabs.Content>
                 ))}

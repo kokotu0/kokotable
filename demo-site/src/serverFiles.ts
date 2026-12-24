@@ -5,6 +5,7 @@ const files = import.meta.glob<string>([
   "../../servers/*/examples/connect/*.{py,ts,rs,java}",
   "../../servers/*/examples/demo_shop/{models,tablequery,aggregations,Models,TableQueryDefinitions}.{py,ts,rs,java}",
   "../../servers/*/examples/{http,p90,Http,P90}.{ts,rs,java}",
+  "../../servers/*/examples/edit_app.py",
 ], { query: "?raw", import: "default" });
 
 const EXTENSION: Record<Backend, string> = { python: "py", node: "ts", rust: "rs", java: "java" };
@@ -45,6 +46,8 @@ export function serverCode({ backend, codeServer, codeDb: db, codeConnect, codeS
     models: pathOf(server, "demo_shop", "models"),
     database: pathOf(server, "connect", db),
     helpers: HELPERS[server].map((file) => `servers/${server}/examples/${file}`),
+    /** 저장까지 하는 서버의 예 — Python 에만 있다 */
+    saving: [`servers/${server}/examples/edit_app.py`].find((path) => Object.hasOwn(files, `../../${path}`)),
     connection: pathOf(server, "connect", scope === "scoped" ? `${connect}_scoped` : connect),
   };
 }

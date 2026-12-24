@@ -18,8 +18,8 @@ function ServerFile({ path }: { path: string }) {
   return <CodeBlock code={text} language={path.split(".").at(-1)} label={path} />;
 }
 
-/** 서버 코드 탭. 데모 설정에서 고른 것에 맞는 파일을 통째로 보인다 */
-export function ServerCodePanel({ resource }: { resource: DemoResource }) {
+/** 서버 코드 탭. 데모 설정에서 고른 것에 맞는 파일을 통째로 보인다. `edits` 는 표에서 고치는 예제다 */
+export function ServerCodePanel({ resource, edits }: { resource: DemoResource; edits?: boolean }) {
   const settings = useDemoSettings();
   const code = serverCode(settings);
   return (
@@ -46,6 +46,17 @@ export function ServerCodePanel({ resource }: { resource: DemoResource }) {
       <ServerFile key={code.database} path={code.database} />
       <h4>표 선언</h4>
       <ServerFile key={code.tablequery} path={code.tablequery} />
+      {edits && (code.saving ? (
+        <details className="ex-fold">
+          <summary>저장</summary>
+          <p className="ex-note">
+            데모 서버는 읽기만 하므로 이 예제의 저장은 브라우저가 흉내 냅니다. 아래는 주문과 그 줄을 실제로 저장하는, 따로 뜨는 서버입니다.
+          </p>
+          <ServerFile path={code.saving} />
+        </details>
+      ) : (
+        <p className="ex-note">저장하는 기능(<code>Records</code>)은 아직 Python 서버에만 있습니다. {BACKEND_LABEL[code.server]}에서는 저장하는 주소를 직접 만듭니다.</p>
+      ))}
       <details className="ex-fold">
         <summary>모델</summary>
         <ServerFile key={code.models} path={code.models} />

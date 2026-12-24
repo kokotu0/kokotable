@@ -115,6 +115,19 @@ it("설정을 바꾸면 보이는 파일이 바뀌고, 고른 것이 공유 링�
   expect(new URL(reopened.site.demoShareUrl()).search).toBe(link.search);
 });
 
+it.each(servers)("%s — 표에서 고치는 예제는 저장하는 파일을 보이거나, 아직 없다고 적는다", async (server) => {
+  const { ServerCodePanel } = await load(`/?backend=${server}`);
+  const { container } = render(createElement(ServerCodePanel, { resource: "orders", edits: true }));
+  await waitFor(() => expect(container.textContent).not.toContain("불러오는 중"));
+  const file = `servers/${server}/examples/edit_app.py`;
+  expect(shownFiles(container)[file]).toBe(existsSync(file) ? readFileSync(file, "utf8") : undefined);
+  expect(container.textContent!.includes("아직 Python 서버에만 있습니다")).toBe(!existsSync(file));
+  const { container: reading } = render(createElement(ServerCodePanel, { resource: "orders" }));
+  await waitFor(() => expect(reading.textContent).not.toContain("불러오는 중"));
+  expect(Object.keys(shownFiles(reading))).not.toContain(file);
+  expect(reading.textContent).not.toContain("저장하는 기능");
+});
+
 it("백엔드를 고를 수 없는 공개 사이트에서는 서버 언어를 따로 고른다", async () => {
   vi.stubEnv("VITE_DEMO_STATIC", "1");
   const { site, ServerCodePanel, DemoSettings } = await load("/");
