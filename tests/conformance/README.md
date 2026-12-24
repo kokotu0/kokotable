@@ -1,6 +1,6 @@
 # 공통 시험 묶음 (conformance)
 
-`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`kokotable-server`) · Node · Rust · Java 서버가 519건을, 클라이언트 모드 엔진이 그중 418건을 검사합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
+`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`kokotable-server`) · Node · Rust · Java 서버가 651건을, 클라이언트 모드 엔진이 그중 462건을 검사합니다. 목록 기능(`needs: "lists"`)이 없는 Node · Rust · Java 는 그 29건에 400 으로 답하면 통과합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
 
 계약(요청 모양)은 [`contract/table-request.schema.json`](../../contract/table-request.schema.json) 이고, 이 묶음은 그 계약의 **뜻**을 못 박습니다. 두 모드가 어디까지 같은지는 [클라이언트 / 서버 의미 일치](../../demo-site/docs/client-server-parity.md), 백엔드 배포 쪽은 [백엔드 고르기와 계약](../../demo-site/docs/backend-contract.md) 에 있습니다.
 
@@ -202,15 +202,17 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 - **숫자 범위**: `between` 열림 · `betweenInclusive` 닫힘 · `outsideRange` 는 닫힌 범위의 여집합(경계값은 밖이 아님). 한쪽 경계만 주면 열림도 포함 비교(`>= lo`, `<= hi`), `outsideRange` 는 `< lo` · `> hi`. 두 경계가 다 비면 조건 없음. 숫자 글자는 앞뒤 공백을 지운 십진수(`1500` · `-0.5` · `1e3`)만 받고 `1_500` · `1,500` · 전각 숫자는 400.
 - **날짜**: 시각 표기(`T` · 공백 · `:`)가 없는 값은 그 날 전체 — `equals` 는 `[그 날, 다음 날)`, `lessThanOrEqualTo` · `betweenInclusive` 상한은 다음 날 00:00 미만, `greaterThan` 은 다음 날 00:00 이상, 열린 `between` 은 양끝 날을 통째로 뺀다. DATE 열도 같은 규칙. 받는 꼴은 `YYYY-MM-DD` 와 그 뒤에 `T`(또는 공백 하나) · 시각 · 시차(`Z` · `+09` · `+09:00`)를 붙인 것이고, 앞뒤 공백이나 `20260115` 처럼 해석할 수 없는 값은 400 `날짜 필터 값을 해석할 수 없습니다`.
 - **목록**: 스칼라 값은 한 칸 목록. `EMPTY` 는 NULL · 빈 글자. 참 · 거짓 `equals` 는 `true` · `false` · `"true"` · `"false"` · `"EMPTY"` 와 그 배열(또는), 그 밖의 값은 400.
+- **수량 필터**(`linear*`): `match_all` 은 참거짓, `mode` 는 `exact` · `contains` · `exists` 만 받고 `null` 도 400. 적지 않으면 모두 만족 · `contains`. `target_fk` · `quantity_field` 의 빈 글자는 400. N:1 관계에 걸면 이어진 그 행 하나를 본다. id 는 이름일 뿐이라 `a|b` 여도 가르지 않는다.
 - **열 id `a|b`**: 두 경로 중 하나라도 맞으면 남긴다. 오류 문구의 열 이름은 그 경로.
 - **그룹 · 집계**: 그룹 값 오름차순(그 그룹 열에 내림차순 정렬이 걸려 있으면 내림), NULL 그룹은 뒤. 집계 함수는 `sum avg min max count count_distinct count_true` — `count` 는 NULL 을 세지 않고, `count_true` 는 참이 없으면 0. 그 단계에서 묶은 열과 `idx` · `deleted` 는 집계하지 않고, 윗 단계에서 묶은 열은 집계한다. 서버가 모르는 함수는 400 이 아니라 뺀다.
 - **차례**: 정렬이 없거나 동점이면 기본 키 내림차순(목록 · 그룹 말단 행).
+- **묶는 열**: 이름이 빈 글자면 400. 묶지 않은 요청에 `groupExpansion.path` 가 있으면 400.
 - **쪽**: `pageSize: 0` 은 0건, `999999`(PAGE_SIZE_ALL) 이상은 전부, 넘은 쪽은 빈 쪽 — `total_count` 는 늘 쪽 앞의 건수.
 
 ## 새 백엔드를 시험하는 법
 
 1. 씨앗 DB 를 만든다: `seed/schema.<방언>.sql` 을 돌리고 `seed/rows.json` 을 위 저장 꼴로 넣는다.
-2. 위 '서버 표 선언' 일곱 표를 열고 `orders`와 `percentile_rows`에 위 p90을 등록한다. 상대 기간(`inPeriod`)의 지금 시각을 2026-02-15 12:00 으로 고정하고 'HTTP 약속' 의 두 경로로 127.0.0.1 에 띄운다.
+2. 위 '서버 표 선언' 열 표를 열고 `orders`와 `percentile_rows`에 위 p90을 등록한다. 상대 기간(`inPeriod`)의 지금 시각을 2026-02-15 12:00 으로 고정하고 'HTTP 약속' 의 두 경로로 127.0.0.1 에 띄운다.
 3. `npm run conformance -- http://127.0.0.1:<포트>` — 다르면 케이스마다 무엇이 어떻게 다른지와 보낸 요청을 적고 1 로 끝난다. `--area text` · `--case 서울` 로 좁힐 수 있다.
 4. Postgres: `sh tests/conformance/conformance-pg.sh -- <백엔드를 띄우고 3 을 돌리는 명령>` — `KOKO_CONFORMANCE_PG_URL=postgresql://postgres@127.0.0.1:<포트>/koko_conformance`(빈 DB)을 받아 씨앗을 넣는다. Python 의 본보기는 `sh tests/conformance/conformance-pg.sh -- sh servers/python/scripts/conformance-http.sh`.
 

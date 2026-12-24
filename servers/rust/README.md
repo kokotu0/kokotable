@@ -3,7 +3,7 @@
 kokotable의 서버 모드가 보내는 `TableRequest`를 SQL로 바꿔 실행하는 Rust 백엔드입니다. SeaQuery로 SQL을 만들고 sqlx로 SQLite와 PostgreSQL에서 실행합니다. 처음 쓴다면 [Rust 백엔드 안내서](../../demo-site/docs/guides/backend-rust.md)부터 읽으세요.
 
 - 웹 프레임워크에 의존하지 않습니다. `run_table_request(&db, &table, &request)`와 `run_pivot(...)`이 `Result<_, TableError>`를 돌려줍니다. axum 라우터는 기능 플래그 `axum`을 켜면 쓸 수 있습니다.
-- Python 서버(`servers/python/`)와 같은 요청에 같은 결과를 돌려줍니다. `cargo test`가 [공통 시험 묶음](../../tests/conformance/README.md)의 서버 사례 519건을 SQLite와 PostgreSQL에서 확인합니다.
+- Python 서버(`servers/python/`)와 같은 요청에 같은 결과를 돌려줍니다. `cargo test`가 [공통 시험 묶음](../../tests/conformance/README.md)의 서버 사례 651건을 SQLite와 PostgreSQL에서 확인합니다.
 - 프런트엔드와는 계약 스키마([`contract/table-request.schema.json`](../../contract/table-request.schema.json))만 함께 씁니다.
 
 <a id="들이기"></a>
@@ -188,7 +188,7 @@ cd servers/rust
 cargo run --features axum --example demo_shop -- --db "$DB" --port 8767
 ```
 
-`--port 0`이면 빈 포트를 골라 `listening http://127.0.0.1:<포트>`로 출력합니다. 이 컴퓨터에서만 접속할 수 있습니다. 주소는 `GET /health`, `GET /schema`, `GET /lookups/{regions,categories,customers,products}`, `POST /{orders,order_items,customers,products}/query`, `GET /{같은 표}/all`입니다. `/query`의 응답에는 실행한 SQL이 `meta.debug.sql`로 들어 있고, `/schema`는 예제의 Rust 모델과 표 선언을 보여 줍니다.
+`--port 0`이면 빈 포트를 골라 `listening http://127.0.0.1:<포트>`로 출력합니다. 이 컴퓨터에서만 접속할 수 있습니다. 주소는 `GET /health`, `GET /schema`, `GET /lookups/{regions,categories,customers,products}`, `POST /{orders,order_items,customers,products}/query`, `GET /{같은 표}/all`입니다. `/query`의 응답에는 실행한 SQL이 `meta.debug.sql`로 들어 있고, `/schema`는 ER 도식, 건수와 앞 다섯 행을 돌려줍니다.
 
 ## 공통 시험 묶음 돌리기
 

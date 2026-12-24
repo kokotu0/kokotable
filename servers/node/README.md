@@ -2,7 +2,7 @@
 
 kokotable의 서버 모드(`useKokoTable({ getRows })`)가 보내는 `TableRequest`를 SQL로 바꿔 `TableResponse`를 돌려주는 **Node 백엔드**입니다. 쿼리는 [Kysely](https://kysely.dev)로 만들고 SQLite(better-sqlite3)와 PostgreSQL(pg)에서 실행합니다. 처음 쓴다면 [Node 백엔드 안내서](../../demo-site/docs/guides/backend-node.md)부터 읽으세요.
 
-웹 프레임워크에 의존하지 않습니다. `runTableRequest`는 본문을 받아 결과 객체를 돌려주고, Express는 `examples/`에서만 씁니다. 기준 구현인 Python 서버와 결과가 같은지는 [공통 시험 묶음](#공통-시험-묶음-돌리기) 519건으로 확인합니다.
+웹 프레임워크에 의존하지 않습니다. `runTableRequest`는 본문을 받아 결과 객체를 돌려주고, Express는 `examples/`에서만 씁니다. 기준 구현인 Python 서버와 결과가 같은지는 [공통 시험 묶음](#공통-시험-묶음-돌리기) 651건으로 확인합니다.
 
 | 저장소 폴더 | 내용 |
 |---|---|
@@ -148,7 +148,7 @@ app.use((error, _req, res, _next) => {
 app.listen(8791, "127.0.0.1");
 ```
 
-바로 실행할 수 있는 예제는 `examples/express.ts`입니다. 공통 시험용 데이터로 일곱 표를 엽니다: `npx tsx examples/express.ts --port 8791` (Postgres면 `--pg postgresql://…`).
+바로 실행할 수 있는 예제는 `examples/express.ts`입니다. 공통 시험용 데이터로 열 표를 엽니다: `npx tsx examples/express.ts --port 8791` (Postgres면 `--pg postgresql://…`).
 
 ## 문서 사이트의 쇼핑몰 데모
 
@@ -162,7 +162,7 @@ npx tsx examples/demo-shop.ts --db "$DB" --port 8766
 
 Node 서버는 이 파일을 읽기 전용으로 엽니다. 파일이 없으면 새로 만들지 않고 멈춥니다. `127.0.0.1`에서만 열리고, 브라우저 요청도 이 컴퓨터의 주소에서 온 것만 받습니다. `--port 0`을 주면 빈 포트를 골라 실제 주소를 출력합니다.
 
-`orders`, `customers`, `products`, `order_items` 각각에 `POST /<표>/query`와 `GET /<표>/all`을 엽니다. 응답의 `meta.debug.sql`은 SQLite가 실제로 실행한 문장입니다. `GET /schema`는 표 선언의 TypeScript 소스, ER 도식, 건수와 앞 다섯 행을 돌려줍니다. `GET /health`와 `GET /lookups/{regions,categories,products,customers}`도 있습니다.
+`orders`, `customers`, `products`, `order_items` 각각에 `POST /<표>/query`와 `GET /<표>/all`을 엽니다. 응답의 `meta.debug.sql`은 SQLite가 실제로 실행한 문장입니다. `GET /schema`는 ER 도식, 건수와 앞 다섯 행을 돌려줍니다. `GET /health`와 `GET /lookups/{regions,categories,products,customers}`도 있습니다.
 
 ## 요청과 응답
 
@@ -232,4 +232,4 @@ sh tests/conformance/conformance-pg.sh -- sh servers/node/scripts/conformance-ht
 | 목록을 줄인 열(`items.qty:sum`), 목록 안의 목록(`items.parts`)에 거는 필터 | 400 | 지원 |
 | 사용자별 조건(`where`)을 빠뜨렸을 때 | 모든 행을 조회 | 라우터에서는 오류 |
 | 조회할 수 있는 관계 | `customer.name`과 `items.product.name`까지 | 세 단계까지 |
-| 선형 필터(`linear*`)의 대상 | 1:N 관계의 자식 열 | 자식에 연결된 열까지 |
+| 선형 필터(`linear*`)의 대상 | 연결된 행에 바로 있는 열 | 그 행에 연결된 열까지 |

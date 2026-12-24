@@ -176,6 +176,8 @@ app.listen(8791, "127.0.0.1");
 
 <a id="react-표에-조회-함수-연결하기"></a>
 
+그대로 실행할 수 있는 연결 코드는 저장소의 [`examples/connect`](../../../servers/node/examples/connect/)에 있습니다. SQLite와 PostgreSQL 연결, 조회 주소, 로그인한 고객의 주문만 주는 주소가 파일 하나씩입니다.
+
 React 화면을 이 주소에 연결하는 방법은 [서버에 연결하기](server-quickstart.md)에 있습니다. 오류 응답의 문구만 화면에 보여 주려면 `getRows`에서 `detail`을 꺼내세요.
 
 ```ts
@@ -387,7 +389,7 @@ export const p90: GroupAggregation = {
 | 사용자별 조건(`where`)을 빠뜨렸을 때 | 모든 행을 조회. 알려 주지 않음 | 라우터에서는 오류 |
 | 등록, 수정, 삭제 | 없음 | [`Records`](backend-python-api.md#한-건-읽기와-저장) |
 | 조회할 수 있는 관계 | `customer.name`과 `items.product.name`까지 | 세 단계까지 |
-| [선형 필터](filters-structured.md)의 대상 | 1:N 관계의 자식 열 | 자식에 연결된 열까지 |
+| [선형 필터](filters-structured.md)의 대상 | 연결된 행에 바로 있는 열 | 그 행에 연결된 열까지 |
 
 <a id="8-공통-시험-묶음-돌리기"></a>
 

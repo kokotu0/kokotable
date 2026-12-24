@@ -163,6 +163,8 @@ def query_orders(request: orders.request, session: Session = Depends(get_session
 
 > **사용자마다 볼 수 있는 행이 다르면 `run`에 [`where=`](#사용자별-행-범위)를 꼭 넘기세요.** 라우터와 달리 `run`은 빠뜨린 것을 알려 주지 못합니다. 빠뜨리면 모든 사용자의 행이 조회됩니다.
 
+그대로 실행할 수 있는 연결 코드는 저장소의 [`examples/connect`](../../../servers/python/examples/connect/)에 있습니다. 라우터와 직접 만든 주소, 저마다 로그인한 고객의 주문만 주는 것, SQLite와 PostgreSQL 연결이 파일 하나씩입니다.
+
 ### 한 주소에서만 다르게 하기
 
 표는 하나로 두고, 어떤 주소에서만 조회할 열과 내보낼 필드를 바꿀 수 있습니다. `narrow`에는 조회할 열을, `TableResponse`에는 내보낼 모양을 적습니다.

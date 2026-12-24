@@ -94,7 +94,8 @@ useKokoTable({ rows: ORDERS, columns, features: { search: false } });
 | 백엔드 | 찾을 열을 적는 곳 | 적지 않으면 |
 |---|---|---|
 | Python | 모델의 `Field(search=True)` 또는 `TableQuery`의 `search` | 조회할 수 있는 텍스트 열과 선택지 열 |
-| Node · Java | `globalSearch` | 공개한 텍스트 열과 선택지 열 |
+| Node | `globalSearch` | 공개한 텍스트 열과 선택지 열 |
+| Java | `globalSearch` | 공개한 텍스트 열과 선택지 열. 글자를 돌려주는 계산 열도 찾습니다. |
 | Rust | `global_search` | 공개한 텍스트 열과 선택지 열 |
 
 찾을 열이 하나도 없으면 검색어를 무시하지 않고 0건을 돌려줍니다. 허용하지 않은 열만 `searchIn`에 적었을 때도 0건입니다.

@@ -151,6 +151,8 @@ async fn list_orders(db: &kokotable_server::Db, body: &[u8]) -> Result<TableResp
 }
 ```
 
+axum을 쓰면서 주소만 직접 만들 때의 코드는 저장소의 [`examples/connect/route.rs`](../../../servers/rust/examples/connect/route.rs)에 있습니다. 같은 폴더에 준비된 라우터와 SQLite, PostgreSQL 연결도 있습니다.
+
 오류가 나면 `error.status`를 상태 코드로, `{"detail": error.detail}`을 본문으로 보냅니다. 피벗 요청은 `validate_keys(&body["request"])`로 확인한 뒤 `PivotBody`로 읽고 `run_pivot(&db, &table, &body.spec, body.request.as_ref())`를 호출합니다.
 
 <a id="5-요청과-응답"></a>

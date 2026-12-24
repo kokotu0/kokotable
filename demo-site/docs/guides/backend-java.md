@@ -154,6 +154,8 @@ public class Server {
 - 연결을 열고 닫는 일은 앱이 맡습니다. 표 선언은 한 번 만들어 계속 쓸 수 있습니다.
 - [피벗](pivot-server.md) 주소는 `TableQuery.pivot(db, Tables.orders, body, options)`으로 만듭니다.
 
+그대로 실행할 수 있는 연결 코드는 저장소의 [`examples/connect`](../../../servers/java/examples/connect/)에 있습니다. SQLite와 PostgreSQL 연결, 조회 주소, 로그인한 고객의 주문만 주는 주소가 파일 하나씩입니다.
+
 React 화면을 이 주소에 연결하는 방법은 [서버에 연결하기](server-quickstart.md)에 있습니다.
 
 <a id="5-요청과-응답"></a>
