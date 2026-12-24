@@ -523,6 +523,29 @@ describe("행 id 가 순번인 표의 칸마다 저장", () => {
     });
   });
 
+  // 나머지 기록은 같은 객체로 온다 — 행 모델이 행 객체를 미루거나 다시 써도 그 자리의 기록으로 가린다
+  describe.each(ways)("세 줄 가운데 가운뎃줄을 치는 중 — %s", (_way, edit) => {
+    const [a, b, c] = [memoRow("a"), memoRow("b"), memoRow("c")] as const;
+    it.each<[string, Memo[], unknown[]]>([
+      ["맨 위에 새 기록이 끼면 버린다", [memoRow("new"), a, b, c], []],
+      ["그 자리의 기록만 다른 것으로 바뀌면 버린다", [a, memoRow("other"), c], []],
+      ["다른 자리의 기록만 바뀌면 제 기록에 저장한다", [a, b, memoRow("c", { name: "새 품명" })], [["b", "memo", "치던 글"]]],
+    ])("%s", (_when, next, expected) => {
+      const saved: unknown[] = [];
+      const all: Edit = { ...edit, onCommit: (value, row, columnId) => { saved.push([row.code, columnId, value]); } };
+      const at = (columnId: string) => document.querySelector<HTMLElement>(`[data-row-id="1"] [data-column-id="${columnId}"]`)!;
+      const memo = () => at("memo").querySelector("input");
+      const view = render(<MemoTable rows={[a, b, c]} edit={all} />);
+      if (!memo()) fireEvent.doubleClick(at("memo"));
+      fireEvent.change(memo()!, { target: { value: "치던 글" } });
+      view.rerender(<MemoTable rows={next} edit={all} />);
+      expect(at("code").textContent).toBe(next[1]!.code);
+      expect(memo()?.value ?? "").toBe(expected.length > 0 ? "치던 글" : "");
+      if (memo()) fireEvent.blur(memo()!);
+      expect(saved).toEqual(expected);
+    });
+  });
+
   it("앞 기록에 저장한 값은 그 자리에 온 다른 기록의 줄 편집에 이어지지 않는다", () => {
     const onSave = vi.fn();
     const one = (code: string, name: string) => [memoRow(code, { name }), memoRow("z")];
