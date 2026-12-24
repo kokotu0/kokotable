@@ -96,11 +96,11 @@ describe("reduce — 목록의 값을 하나로 줄인 열", () => {
 
   it("행에 목록이 아예 없으면 0 이 아니라 빈 칸이고, 까닭을 한 번 알린다", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    // 응답 모델에서 빠진 것 — 목록, 줄 안의 목록, 줄의 칸. 빈 목록은 셈한 값(0)이다
+    // 응답 모델에서 빠진 것 — 목록, 줄 안의 목록. 빈 목록은 셈한 값(0)이다. 줄은 있는데 칸이 없으면 빈 값이라 서버의 NULL 처럼 셈한다
     const rows = [{ idx: 1 }, { idx: 2, lines: [{ product: "의자" }] }, { idx: 3, lines: [] }] as unknown as Shipment[];
     expect(cells(rows, "lines.parts.qty:sum")).toEqual([null, null, 0]);
-    expect(cells(rows, "lines.qty:sum")).toEqual([null, null, 0]);
-    expect(cells(rows, "lines.qty:count")).toEqual([null, null, 0]);
+    expect(cells(rows, "lines.qty:sum")).toEqual([null, 0, 0]);
+    expect(cells(rows, "lines.qty:count")).toEqual([null, 0, 0]);
     expect(cells(rows, "lines.qty:max")).toEqual([null, null, null]);
     expect(warn.mock.calls.map(([text]) => String(text).match(/"[^"]+"/)?.[0])).toEqual(['"lines.parts.qty:sum"', '"lines.qty:sum"', '"lines.qty:count"', '"lines.qty:max"']);
     const drawn = defineColumns<Shipment>([{ type: "number", key: "lines.qty", reduce: "sum", header: "합", cell: ({ value }) => value.toFixed(1) }])[0]!;

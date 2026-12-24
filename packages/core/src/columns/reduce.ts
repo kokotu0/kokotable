@@ -14,12 +14,12 @@ export type Reducer = "sum" | "max" | "min" | "count";
 /** 줄인 열의 id 인가 — 식과 검색 기본 대상은 행의 필드 이름만 받아 이런 열을 뺀다 */
 export const isReducedId = (id: string) => /:(?:sum|max|min|count)$/.test(id);
 
-/** 행에 그 목록이나 줄의 칸이 아예 없는가 — 응답 모델에서 빠진 것이다. 빈 목록이나 `null` 은 받은 값이라 다르다 */
-function missing(current: unknown, keys: string[]): boolean {
+/** 행에 그 목록이 아예 없는가 — 응답 모델에서 빠진 것이다. 빈 목록과 `null` 은 받은 값이고, 줄은 있는데 칸만 없으면 빈 값이다(`null` 을 빼고 보내는 서버) */
+function missing(current: unknown, keys: string[], inLine = false): boolean {
   if (keys.length === 0 || current === null) return false;
-  if (Array.isArray(current)) return current.length > 0 && current.every((entry) => missing(entry, keys));
-  if (typeof current !== "object" || !(keys[0]! in current)) return true;
-  return missing((current as Record<string, unknown>)[keys[0]!], keys.slice(1));
+  if (Array.isArray(current)) return current.length > 0 && current.every((entry) => missing(entry, keys, true));
+  if (typeof current !== "object" || !(keys[0]! in current)) return !(inLine && keys.length === 1);
+  return missing((current as Record<string, unknown>)[keys[0]!], keys.slice(1), inLine);
 }
 
 /**
@@ -33,7 +33,7 @@ export function reducedAccessor(path: string, reduce: Reducer, numeric: boolean)
   const read = (row: unknown): unknown[] | null => {
     const values = valuesThrough(row, keys);
     if (values.length > 0 || !missing(row, keys)) return values;
-    warnOnce(`"${path}:${reduce}" 열이 읽을 "${path}" 가 행에 없어 칸을 비웁니다. 서버의 응답 모델에 그 목록과 필드를 넣으세요.`);
+    warnOnce(`"${path}:${reduce}" 열이 읽을 "${path}" 의 목록이 행에 없어 칸을 비웁니다. 서버의 응답 모델에 그 목록을 넣으세요.`);
     return null;
   };
   if (reduce === "count") return (row) => read(row)?.length ?? null;
