@@ -27,7 +27,9 @@ from .scope import (
     ColumnInspector,
     PathPolicy,
     PathResolver,
+    _name_of,
     attribute_kind,
+    check_relationship_deleted_columns,
     deleted_filtered_loads,
     has_private_segment,
     response_field_names,
@@ -58,6 +60,15 @@ def _has_column(model, name: str) -> bool:
     """물리 컬럼 보유 여부. `hasattr` 은 property·관계·던더까지 참이라 쓰지 않는다."""
     table = getattr(model, "__table__", None)
     return table is not None and name in table.columns
+
+
+def resolve_deleted_column(model, declared: Union[str, None, _Auto]) -> Optional[str]:
+    """부모 soft delete 컬럼을 정한다. 이름 댄 컬럼이 없으면 선언 자체가 오류다 (조용히 무시하면 삭제분이 샌다)."""
+    if isinstance(declared, _Auto):
+        return DEFAULT_DELETED_COLUMN if _has_column(model, DEFAULT_DELETED_COLUMN) else None
+    if declared is not None and not _has_column(model, declared):
+        raise ValueError(f"{_name_of(model)} 에 soft delete 컬럼 '{declared}' 가 없습니다")
+    return declared
 
 
 def as_conditions(where: Any) -> List[Any]:
@@ -113,8 +124,9 @@ class QueryBuilder(
                 `deleted` 컬럼이 있으면 살아있는 행만 읽는다. 컬럼의 존재가 곧 선언이라
                 따로 말할 것이 없고, 말하지 않았다고 삭제분이 새면 안 된다. soft delete
                 가 아니라고 **선언**하려면 `deleted_column=None` 을 명시한다.
-            relationship_deleted_columns: {관계명: 자식 deleted 컬럼명}. build() 의 eager
+            relationship_deleted_columns: {관계 경로: 자식 deleted 컬럼명}. build() 의 eager
                 load WHERE 로 내려간다 — 부모의 soft delete 여부와 무관하다(두 개념은 직교).
+                손자는 점 경로(`details.parts`)로 적는다. 틀린 이름은 ValueError 다.
             load_deleted: True 면 부모·자식 모두 삭제분까지 포함한다.
             allowed_paths: 클라이언트가 이름 댈 수 있는 컬럼 경로 (`path_policy` 참고).
                 None 이면 `apply_table_request(response_model=...)` 의 응답 모델에서 뽑고,
@@ -159,6 +171,7 @@ class QueryBuilder(
         self.table_state = None
         # 자식 soft delete 는 build() 의 eager load 에서 WHERE 로 걸린다 (사후 필터 아님)
         self.relationship_deleted_columns = dict(relationship_deleted_columns or {})
+        check_relationship_deleted_columns(model, self.relationship_deleted_columns)
         self.load_deleted_children = load_deleted
         # 컴포넌트 초기화
         self.column_inspector = ColumnInspector(model)
@@ -204,14 +217,9 @@ class QueryBuilder(
         enforce_request_limits(self.request, self.limits)
 
         # 부모 soft delete — request 파싱 뒤에 걸어야 columnFilters 에 얹힌다.
-        if isinstance(deleted_column, _Auto):
-            deleted_column = DEFAULT_DELETED_COLUMN if _has_column(model, DEFAULT_DELETED_COLUMN) else None
-        elif deleted_column and not _has_column(model, deleted_column):
-            # 명시한 컬럼이 없으면 선언 자체가 오류다 (조용히 무시하면 삭제분이 샌다).
-            raise ValueError(f"{model.__name__} 에 soft delete 컬럼 '{deleted_column}' 가 없습니다")
-        self.deleted_column = deleted_column
-        if deleted_column and not load_deleted:
-            self.add_column_filter(deleted_column, "equals", False)
+        self.deleted_column = resolve_deleted_column(model, deleted_column)
+        if self.deleted_column and not load_deleted:
+            self.add_column_filter(self.deleted_column, "equals", False)
 
     @classmethod
     def from_selectable(
@@ -448,14 +456,11 @@ class QueryBuilder(
         """
         if self.load_deleted_children or prop is None or not getattr(prop, "uselist", False):
             return None
-        target_cls = prop.mapper.class_
         if join_path in self.relationship_deleted_columns:
             column_name = self.relationship_deleted_columns[join_path]
-        elif prop.key in self.relationship_deleted_columns and "." not in join_path:
-            column_name = self.relationship_deleted_columns[prop.key]
         else:
-            column_name = DEFAULT_DELETED_COLUMN
-        if not column_name or not _has_column(target_cls, column_name):
+            column_name = DEFAULT_DELETED_COLUMN if _has_column(prop.mapper.class_, DEFAULT_DELETED_COLUMN) else None
+        if not column_name:
             return None
         return getattr(target_entity, column_name) == False  # noqa: E712  SQL 표현식
 

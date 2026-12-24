@@ -11,11 +11,11 @@ import enum as py_enum
 import logging
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, false, or_
 from sqlalchemy.inspection import inspect
 
 from ...request import FILTER_OPERATOR, FilterFns
-from ..scope import attribute_kind, relationship_property
+from ..scope import attribute_kind, is_selectable, relationship_property
 from .text import LIKE_ESCAPE, column_text_no_space, escape_like, normalize_search_text
 
 if TYPE_CHECKING:
@@ -83,12 +83,9 @@ class GlobalFilterMixin:
                 join_fn()
                 self.applied_joins.add(join_key)
 
-        if conditions:
-            self.query = self.query.where(or_(*conditions))
-            logger.debug(f"  [OK] {len(conditions)}개 조건에 전역 필터 적용")
-        else:
-            logger.debug("  [SKIP] 적용 가능한 컬럼이 없음")
-
+        # 볼 열이 하나도 없으면 맞는 행도 없다 — 조건 없이 두면 찾지 못한 검색어에 모든 행이 나간다
+        self.query = self.query.where(or_(*conditions) if conditions else false())
+        logger.debug(f"  전역 필터 조건 {len(conditions)}개 적용")
         return self
 
     def _add_text_conditions(
@@ -236,30 +233,30 @@ class GlobalFilterMixin:
 
         policy = self._policy()
 
-        for column in inspect(self.model).columns:
+        for name, column in inspect(self.model).columns.items():
             try:
+                # subquery · CTE 의 열은 속성이 아니라 `.c` 에 있다 — 꺼낸 열이 곧 그 열이다
+                model_col = column if is_selectable(self.model) else getattr(self.model, name)
                 column_type_str = str(column.type).lower()
                 is_searchable_text = any(t in column_type_str for t in ["varchar", "text", "string", "char", "enum"])
                 path_info = PathInfo(
-                    column.name,
+                    name,
                     self.column_inspector._get_sqlalchemy_column_type(column),
                 )
 
                 # Python Enum 컬럼: value(한글)로 검색 → key로 매칭
                 col_type = column.type
-                if not policy.allows(column.name) or (only is not None and column.name not in only):
+                if not policy.allows(name) or (only is not None and name not in only):
                     pass  # 컬럼 자체는 허용 밖(또는 요청 목록 밖) — FK 대상 탐색만 아래에서 본다
                 elif hasattr(col_type, "enum_class") and col_type.enum_class is not None:
-                    model_col = getattr(self.model, column.name)
                     conditions.extend(self._add_enum_conditions(model_col, needle, col_type.enum_class))
-                    searched.add(column.name)
-                    logger.debug(f"  Enum 컬럼 '{column.name}' value 검색 추가")
+                    searched.add(name)
+                    logger.debug(f"  Enum 컬럼 '{name}' value 검색 추가")
                 # 텍스트 컬럼 직접 검색
                 elif is_searchable_text or path_info.column_type in ["text"]:
-                    model_col = getattr(self.model, column.name)
                     conditions.extend(self._add_text_conditions(model_col, needle))
-                    searched.add(column.name)
-                    logger.debug(f"  텍스트 컬럼 '{column.name}' 검색 추가")
+                    searched.add(name)
+                    logger.debug(f"  텍스트 컬럼 '{name}' 검색 추가")
 
                 # FK → 대상 테이블의 텍스트 컬럼 JOIN 검색
                 if column.foreign_keys:
@@ -308,15 +305,14 @@ class GlobalFilterMixin:
                             if has_searchable:
                                 jk = f"global_filter_{alias_name}"
                                 if jk not in joins:
-                                    mc = getattr(self.model, column.name)
-                                    joins[jk] = lambda m=mc, a=fk_alias, tcn=target_col_name: setattr(
+                                    joins[jk] = lambda m=model_col, a=fk_alias, tcn=target_col_name: setattr(
                                         self, "query", self.query.outerjoin(a, m == getattr(a, tcn))
                                     )
                         except Exception as e:
                             logger.debug(f"  FK '{column.name}' 대상 탐색 실패: {e}")
                             continue
             except Exception as e:
-                logger.debug(f"  컬럼 '{column.name}' 처리 중 오류: {e}")
+                logger.debug(f"  컬럼 '{name}' 처리 중 오류: {e}")
                 continue
 
         return conditions, joins, searched

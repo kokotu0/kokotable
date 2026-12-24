@@ -56,3 +56,9 @@ CREATE TABLE percentile_rows (
   name TEXT NOT NULL,
   amount INTEGER
 );
+
+CREATE TABLE period_rows (
+  idx INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);

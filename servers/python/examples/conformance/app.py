@@ -1,4 +1,4 @@
-"""공통 시험 묶음(tests/conformance/)의 Python 기준 백엔드 — 씨앗 DB 위에 표 여섯을 TableQuery 로 연다.
+"""공통 시험 묶음(tests/conformance/)의 Python 기준 백엔드 — 씨앗 DB 위에 표 일곱을 TableQuery 로 연다.
 
     python -m examples.conformance.app --port 8790                 # servers/python/ 에서, SQLite 임시 파일
     python -m examples.conformance.app --port 8790 --url postgresql+psycopg://...
@@ -124,6 +124,14 @@ class StageRow(ConformanceTable, table=True):
     amount: Optional[float] = None
 
 
+class PeriodRow(ConformanceTable, table=True):
+    __tablename__ = "period_rows"
+
+    idx: int = Field(primary_key=True)
+    name: str
+    created_at: datetime = _datetime(nullable=False)
+
+
 # ── 응답 모양 = 클라이언트가 이름 댈 수 있는 경계 (tables.json 의 exposed · relations.columns) ──
 
 
@@ -191,6 +199,12 @@ class StageRowOut(BaseModel):
     amount: Optional[float] = None
 
 
+class PeriodRowOut(SQLModel):
+    idx: int
+    name: str
+    created_at: datetime
+
+
 # ── 서버 표 선언 (tables.json 과 같은 뜻) ──────────────────────────────
 
 TABLES: Dict[str, TableQuery] = {
@@ -207,6 +221,7 @@ TABLES: Dict[str, TableQuery] = {
     "parity_rows": TableQuery(ParityRow, ParityRowOut, global_filter_columns=["name"]),
     "percentile_rows": TableQuery(PercentileRow, ParityRowOut, global_filter_columns=["name"], aggregations=[p90]),
     "stage_rows": TableQuery(StageRow, StageRowOut, global_filter_columns=["name", "region"]),
+    "period_rows": TableQuery(PeriodRow, PeriodRowOut, global_filter_columns=["name"]),
 }
 
 

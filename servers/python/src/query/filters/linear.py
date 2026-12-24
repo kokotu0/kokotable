@@ -134,7 +134,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         except Exception:  # noqa: BLE001 — 형식 오류는 apply() 가 ValueError 로 다시 낸다
             return []
         relation = filter_value.relation
-        if not relation or not filter_value.terms:
+        if not filter_value.terms:
             return []
         target_fk, quantity_field = self._fields_for(filter_value)
         paths = [f"{relation}.{target_fk}"]
@@ -169,18 +169,11 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
             logger.debug("  빈 필터 - 조건 없음")
             return current_query
 
-        # 관계 이름 결정: filter_value.relation 우선 사용, 없으면 column에서 추출
-        relation_name = filter_value.relation
-        if not relation_name and column is not None:
-            relation_name = str(column).split(".")[-1]
-
-        if not relation_name:
-            raise ValueError("관계 이름을 결정할 수 없습니다. relation 또는 column이 필요합니다.")
-
         # 관계 속성 해석 — 점 표기 중첩 경로("composition.items") 지원.
         # 마지막 관계를 기준으로 조건을 만들고, 바깥 관계들은 아래에서 has()/any() 로 역순 래핑.
         # (미지원 시 ValueError 가 column_filter 의 except 에서 조용히 삼켜져
         #  필터가 통째로 무시된 채 전체 결과가 반환되는 함정이 있었음.)
+        relation_name = filter_value.relation
         path_parts = relation_name.split(".")
         # (관계 속성, uselist, 살아있는 행 조건) — 마지막 제외
         outer_relations: list[tuple[ColumnElement, bool, Optional[ColumnElement]]] = []
@@ -206,7 +199,6 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         logger.debug(f"  모드: {filter_value.mode}, 항목: {len(filter_value.terms)}개")
 
         # 설정 가져오기 (filter_value에서 우선, 없으면 config에서)
-        filter_value.relation = relation_name
         target_fk, quantity_field = self._fields_for(filter_value)
 
         # 모드에 따른 필터 적용 (relation_column 사용)
@@ -241,11 +233,12 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         """입력 값을 LinearFilterValue로 정규화"""
         if isinstance(value, LinearFilterValue):
             return value
-        if not isinstance(value, dict) or not isinstance(value.get("terms"), list):
+        relation = value.get("relation") if isinstance(value, dict) else None
+        if not relation or not isinstance(relation, str) or not isinstance(value.get("terms"), list):
             raise ValueError("선형결합 필터에는 relation 과 terms 가 필요하다")
 
         return LinearFilterValue(
-            relation=value.get("relation", ""),
+            relation=relation,
             mode=value.get("mode", "contains"),
             terms=[_term(t) for t in value["terms"]],
             match_all=value.get("match_all", True),

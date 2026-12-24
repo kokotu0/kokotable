@@ -13,9 +13,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import BaseModel, NaiveDatetime
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Field, Session, SQLModel
+from sqlmodel import Field, Session, SQLModel, select
 
 from koko_table_server import HTTPException, PivotSpec, TableQuery, TableRequest, response_to_json
 from koko_table_server.sqlite_compat import register_sqlite_functions
@@ -247,6 +247,41 @@ def test_global_filter_over_a_to_one_path_still_joins(session: Session) -> None:
         session, request(globalFilter="부산", globalfilterFns="contains", pagination={"pageIndex": 0, "pageSize": 10})
     )
     assert response.meta.total_count == 1  # 김영희 주문의 자식 하나
+
+
+def by_region() -> TableQuery:
+    orders = func.count(Order.idx).label("orders")
+    return TableQuery.from_selectable(select(Order.region, orders).group_by(Order.region).subquery())
+
+
+@pytest.mark.parametrize("word, expected", [("서울", ["서울"]), ("zzz", [])])
+def test_global_filter_reads_the_columns_of_a_selectable(session: Session, word, expected) -> None:
+    """subquery 의 열은 속성이 아니라 `.c` 에 있다 — 검색어가 무시되고 모든 행이 나왔다."""
+    response = by_region().run(session, request(globalFilter=word))
+    assert [row.region for row in response.data] == expected
+    assert response.meta.total_count == len(expected)
+
+
+def test_global_filter_with_nothing_to_search_finds_nothing(session: Session) -> None:
+    counts = TableQuery.from_selectable(select(func.count(Order.idx).label("orders")).subquery())
+    assert counts.run(session, request(globalFilter="서울")).data == []  # 글자 열이 없다
+    assert TableQuery(Order, global_filter_columns=[]).run(session, request(globalFilter="서울")).data == []
+    for fields in ([], ["nope"]):
+        response = by_region().run(session, request(globalFilter="서울", globalFilterFields=fields))
+        assert (response.data, response.meta.total_count, response.meta.globalFilterFields) == ([], 0, [])
+
+
+def test_global_filter_that_matches_no_enum_value_finds_nothing(session: Session) -> None:
+    fields = {"globalFilterFields": ["status"]}
+    assert idxs(ORDERS.run(session, request(globalFilter="대기", **fields))) == [3]
+    assert ORDERS.run(session, request(globalFilter="zzz", **fields)).data == []
+
+
+@pytest.mark.parametrize("name", ["delted", "items", ""])
+def test_a_wrong_deleted_column_is_an_error_at_the_declaration(name) -> None:
+    """선언은 지나가고 첫 조회가 500 이었다."""
+    with pytest.raises(ValueError, match=f"soft delete 컬럼 '{name}'"):
+        TableQuery(Order, deleted_column=name)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -530,6 +565,8 @@ def test_a_column_may_be_named_like_a_row_attribute(odd_names: Session, name, va
     spec = {"axes": [[{"source": name}], []], "values": [{"agg": "SUM", "source": "amount"}]}
     facts = table.pivot(odd_names, PivotSpec.model_validate(spec)).facts
     assert [(fact.dim_values, fact.values["amount@@SUM"]) for fact in facts] == [({name: value}, 3)]
+    copied = TableQuery.from_selectable(select(OddName).subquery())
+    assert copied.run(odd_names, request(globalFilter=value)).meta.total_count == 2
 
 
 def test_a_pivot_alias_may_look_like_a_value_key(odd_names: Session) -> None:
@@ -626,6 +663,68 @@ def test_a_relation_condition_reads_the_child_cell(column, operator, value, expe
         db.commit()
         table = TableQuery(Trip, extra_paths=["stops.day", "stops.weight"])
         assert idxs(table.run(db, request(**filters))) == expected
+
+
+SHAPE, GROUP, CONDITION = "groups 목록이 있는 객체여야 합니다", "conditions 목록 필요", "관계 필터 조건 형식"
+
+
+@pytest.mark.parametrize("operator", ["hasAny", "hasAll"])
+@pytest.mark.parametrize(
+    "value, detail",
+    [
+        ([{"conditions": []}], SHAPE),
+        ("nope", SHAPE),
+        (5, SHAPE),
+        (True, SHAPE),
+        ({}, SHAPE),
+        ({"conditions": []}, SHAPE),
+        ({"group": []}, SHAPE),
+        ({"groups": None}, SHAPE),
+        ({"groups": 1}, SHAPE),
+        ({"groups": [{}]}, GROUP),
+        ({"groups": [1]}, GROUP),
+        ({"groups": [{"conditions": {}}]}, GROUP),
+        ({"groups": [{"conditions": [1]}]}, CONDITION),
+        ({"groups": [{"conditions": [{"operator": "equals", "value": "A"}]}]}, CONDITION),
+        ({"groups": [{"conditions": [{"column": "sku", "value": "A"}]}]}, CONDITION),
+        ({"groups": [{"conditions": [{"column": "sku", "operator": "equals"}]}]}, CONDITION),
+    ],
+)
+def test_a_relation_value_of_the_wrong_shape_is_400(session: Session, operator, value, detail) -> None:
+    """조건이 없는 값으로 읽혀 자식이 있는 모든 행이 나왔다."""
+    filters = {"columnFilters": [{"id": "items", "value": value}], "columnFilterFns": {"items": operator}}
+    with pytest.raises(HTTPException) as error:
+        TableQuery(Order, extra_paths=["items.sku"]).run(session, request(**filters))
+    assert error.value.status_code == 400
+    assert detail in error.value.detail
+
+
+@pytest.mark.parametrize("operator", ["hasAny", "hasAll"])
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ({"groups": []}, [1, 2, 4]),  # 화면의 빈 값 - 자식이 있는 행
+        ({"groups": [{"conditions": []}]}, [1, 2, 4]),
+        (None, [1, 2, 3, 4, 5]),  # 값이 비면 필터가 없다
+        ("", [1, 2, 3, 4, 5]),
+        ([], [1, 2, 3, 4, 5]),
+    ],
+)
+def test_an_empty_relation_value(session: Session, operator, value, expected) -> None:
+    filters = {"columnFilters": [{"id": "items", "value": value}], "columnFilterFns": {"items": operator}}
+    response = TableQuery(Order, extra_paths=["items.sku"]).run(session, request(**filters))
+    assert sorted(idxs(response)) == expected
+
+
+@pytest.mark.parametrize("operator, expected", [("hasChild", [1, 2, 4]), ("hasNotChild", [3, 5])])
+@pytest.mark.parametrize(
+    "value",
+    [True, None, {}, {"groups": None}, {"groups": [{}]}, {"groups": [{"conditions": [{"column": "nope"}]}]}],
+)
+def test_has_child_does_not_read_its_value(session: Session, operator, value, expected) -> None:
+    filters = {"columnFilters": [{"id": "items", "value": value}], "columnFilterFns": {"items": operator}}
+    response = TableQuery(Order, extra_paths=["items.sku"]).run(session, request(**filters))
+    assert sorted(idxs(response)) == expected
 
 
 @pytest.mark.parametrize("value, expected", [(True, []), (False, [1, 2, 4])])

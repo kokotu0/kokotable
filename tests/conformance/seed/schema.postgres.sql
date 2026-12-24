@@ -55,3 +55,9 @@ CREATE TABLE percentile_rows (
   name TEXT NOT NULL,
   amount INTEGER
 );
+
+CREATE TABLE period_rows (
+  idx INTEGER PRIMARY KEY,
+  name TEXT COLLATE "C" NOT NULL,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL
+);
