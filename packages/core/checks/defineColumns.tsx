@@ -148,6 +148,8 @@ defineColumns<Sale>([
   { type: "number", key: "details.quantty", reduce: "sum", header: "총 수량" },
   // @ts-expect-error — 합계와 개수는 숫자 열이다
   { type: "text", key: "details.product.name", reduce: "count", header: "품목 수" },
+  // @ts-expect-error — 더할 수 있는 것은 숫자다(글자로 오는 소수가 있어 글자는 막지 못한다)
+  { type: "number", key: "details.product", reduce: "sum", header: "품목" },
   // @ts-expect-error — 줄이 없으면 최대도 없다
   { type: "number", key: "details.quantity", reduce: "max", header: "최대 수량", cell: ({ value }) => value.toFixed() },
   // @ts-expect-error — 여러 줄에서 나온 값은 고칠 수 없다

@@ -26,7 +26,7 @@ import { cellOptionLabelsOf, cellText, type CellSpec } from "./cellDecor";
 import { KINDS, type AnyColumn, type ColumnKind } from "./kinds";
 import { toSelectOptions, withAllOption } from "./options";
 import { isCascadeOptions, isLoadedOptions } from "./props";
-import { reducedAccessor } from "./reduce";
+import { reducedAccessor, type Reducer } from "./reduce";
 import type {
   AlignProp, CellProp, ColumnType, EditProp, GroupProp, HeaderProp, LoadedOptions, OptionItem, OptionList, OptionValue, Options,
   PassThroughProps, SizingProps, SortSpec,
@@ -204,11 +204,13 @@ type ReducedColumn<T extends RowData, V> = {
    * 목록의 값 여럿을 하나로 줄이는 법 — `sum` 합계 · `count` 빈 값이 아닌 것의 수(둘 다 줄이 없으면 0) · `max` · `min`(줄이 없으면 `null`).
    * 칸 · 정렬 · 거르기 · 묶기 · 집계가 모두 이 값을 쓴다. 열 id 는 `"details.quantity:sum"` 이고 서버에도 이 이름으로 보낸다.
    */
-  reduce: "sum" | "count" | "max" | "min";
+  reduce: Reducer;
   /** 여러 줄에서 나온 값이라 고칠 칸이 없다 */
   edit?: never;
 } & (
-  | ({ type: "number"; reduce: "sum" | "count" } & ValueColumn<T, number, "number">)
+  // 더할 수 있는 것은 숫자뿐이다. 소수를 글자로 싣는 서버가 있어 글자는 막지 못한다
+  | ({ type: "number"; reduce: "count" | (unknown extends V ? "sum" : [V] extends [number | string | bigint | null | undefined] ? "sum" : never) }
+    & ValueColumn<T, number, "number">)
   | { [D in "text" | "number" | "date" | "boolean"]: { type: D; reduce: "max" | "min" } & ValueColumns<T, V | null>[D] }[
     "text" | "number" | "date" | "boolean"]
 );
