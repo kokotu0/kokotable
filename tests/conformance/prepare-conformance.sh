@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 공통 시험과 성능 비교가 같은 의존성과 서버 빌드를 사용한다. 저장소 루트에서 source 한다.
+# 무작위 공통 시험의 의존성과 서버 빌드를 준비한다. 저장소 루트에서 source 한다.
 set -euo pipefail
 export TZ=Asia/Seoul
 unset KOKO_CONFORMANCE_PG_URL
