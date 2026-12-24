@@ -207,6 +207,9 @@ pub(crate) fn enforce_limits(table: &Table, request: &TableRequest) -> Result<()
             return Err(reject("groupExpansion 의 offset/limit 이 너무 크다".into()));
         }
         too_many("groupExpansion.path", expansion.path.len(), MAX_GROUPING)?;
+        for item in &expansion.path {
+            no_nul("groupExpansion", item.value.as_str().unwrap_or_default())?;
+        }
     }
     enforce_source_limits(table, &request.source)
 }

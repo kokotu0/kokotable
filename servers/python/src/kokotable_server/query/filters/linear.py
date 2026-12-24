@@ -23,7 +23,7 @@ from sqlalchemy import ColumnElement, and_, or_
 from sqlalchemy.inspection import inspect
 from sqlmodel import SQLModel
 
-from .coerce import _INT64
+from .coerce import _INT64, is_number_type, number_param, python_type
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +53,11 @@ def _mapped_column(model: Any, name: Any, what: str) -> Any:
     """클라이언트가 이름 댄 컬럼 — 매핑된 컬럼/hybrid 가 아니면 ValueError(→ 400)."""
     if not isinstance(name, str) or attribute_kind(model, name) not in ("column", "hybrid"):
         raise ValueError(f"linear 필터의 {what} 컬럼을 찾을 수 없습니다: {name!r}")
-    return getattr(model, name)
+    column = getattr(model, name)
+    # 정수와 견주는 자리다 — 글자 칸이면 PostgreSQL 이 `text = bigint` 로 500 을 낸다
+    if python_type(column) is not None and not is_number_type(python_type(column)):
+        raise ValueError(f"선형결합 필터의 열은 숫자 칸이어야 한다: {name}")
+    return column
 
 
 def _term(raw: Any) -> LinearFilterTerm:
@@ -199,6 +203,8 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
 
         # 설정 가져오기 (filter_value에서 우선, 없으면 config에서)
         target_fk, quantity_field = self._fields_for(filter_value)
+        if filter_value.quantity_field:  # 요청이 적은 수량 칸은 쓰지 않는 모드에서도 확인한다
+            _mapped_column(related_model, quantity_field, "수량")
 
         # 모드에 따른 필터 적용 (relation_column 사용)
         if self._ignores_quantity(operator, filter_value):
@@ -254,6 +260,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         """수량 조건 생성"""
         if quantity is None:
             return True  # type: ignore
+        quantity = number_param(quantity)
 
         if quantity_op == "eq":
             return quantity_column == quantity
@@ -286,7 +293,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         term_conditions = []
         for term in filter_value.terms:
             # 해당 target_idx가 존재하는지 확인
-            exists_condition = _any(column, target_column == term.target_idx, live)
+            exists_condition = _any(column, target_column == number_param(term.target_idx), live)
             term_conditions.append(exists_condition)
 
         if not term_conditions:
@@ -316,7 +323,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         term_conditions = []
         for term in filter_value.terms:
             # target_idx 조건
-            idx_condition = target_column == term.target_idx
+            idx_condition = target_column == number_param(term.target_idx)
 
             # 수량 조건 (있는 경우)
             if term.quantity is not None:
@@ -358,12 +365,12 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
 
         # 1. 각 항목이 정확한 수량으로 존재해야 함
         for term in filter_value.terms:
-            idx_condition = target_column == term.target_idx
+            idx_condition = target_column == number_param(term.target_idx)
 
             if term.quantity is not None:
                 quantity_column = _mapped_column(related_model, quantity_field, "수량")
                 # exact 모드에서는 수량도 정확히 일치해야 함
-                qty_condition = quantity_column == term.quantity
+                qty_condition = quantity_column == number_param(term.quantity)
                 full_condition = _any(column, and_(idx_condition, qty_condition), live)
             else:
                 full_condition = _any(column, idx_condition, live)
@@ -376,7 +383,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         # 2. 다른 항목이 없어야 함 — terms 에 없는 target 을 가진 행이 하나라도 있으면 제외
         #    (중간 테이블에 같은 target 이 중복 행으로 존재하는 경우는 걸러내지 못함 —
         #     (parent, target) 유니크를 전제로 함)
-        term_idxs = [term.target_idx for term in filter_value.terms]
+        term_idxs = [number_param(term.target_idx) for term in filter_value.terms]
         conditions.append(~_any(column, target_column.not_in(term_idxs), live))
 
         return and_(*conditions)

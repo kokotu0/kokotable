@@ -42,8 +42,9 @@ impl Ctx<'_> {
         let exact = !exists && (op == "linearExact" || mode == "exact");
         let target = filter.target_fk.as_deref().unwrap_or("idx");
         let quantity = filter.quantity_field.as_deref().unwrap_or("quantity");
-        // 수량 칸은 수량을 보는 항이 있을 때만 묻는다(exists 는 수량을 보지 않는다)
-        let uses_quantity = !exists && terms.iter().any(|term| term.quantity.is_some());
+        // 요청이 적은 수량 칸은 늘 확인하고, 안 적은 수량 칸은 수량을 보는 항이 있을 때만 묻는다(exists 는 수량을 보지 않는다)
+        let uses_quantity =
+            filter.quantity_field.is_some() || (!exists && terms.iter().any(|term| term.quantity.is_some()));
         for column in [filter.target_fk.as_deref(), filter.quantity_field.as_deref()].into_iter().flatten() {
             self.authorize(&format!("{}.{column}", relation.name), "columnFilters").map_err(FilterError::Fatal)?;
         }

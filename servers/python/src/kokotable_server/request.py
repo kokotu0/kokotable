@@ -8,6 +8,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    StrictInt,
     TypeAdapter,
     ValidationError,
     WrapValidator,
@@ -367,10 +368,10 @@ class LinearFilterTerm(BaseModel):
     예: SKU A를 2개 이상 포함
     """
 
-    target_idx: int = Field(description="대상 엔티티 idx (SKU, Item 등)")
+    target_idx: StrictInt = Field(description="대상 엔티티 idx (SKU, Item 등)")
     target_name: Optional[str] = Field(default=None, description="표시용 이름")
     target_code: Optional[str] = Field(default=None, description="표시용 코드")
-    quantity: Optional[int] = Field(default=None, description="수량 조건 (None이면 수량 무관)")
+    quantity: Optional[StrictInt] = Field(default=None, description="수량 조건 (None이면 수량 무관)")
     quantity_op: LinearQuantityOp = Field(default="gte", description="수량 비교 연산자")
 
 

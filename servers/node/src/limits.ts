@@ -114,6 +114,7 @@ export function enforceLimits(request: TableRequest, partial: TableLimits | unde
     if (cap != null && expansion.limit > cap) throw badRequest(`groupExpansion.limit 이 너무 크다 (${expansion.limit}, 최대 ${cap})`);
     if (expansion.offset > MAX_OFFSET || expansion.limit > MAX_OFFSET) throw badRequest("groupExpansion 의 offset/limit 이 너무 크다");
     checkCount("groupExpansion.path", expansion.path, MAX_ITEMS.grouping);
+    for (const { value } of expansion.path) if (typeof value === "string") checkText("groupExpansion", value);
   }
   checkCount("columnFilters", request.columnFilters, MAX_ITEMS.columnFilters);
   for (const stage of request.filterStages ?? []) checkCount("filterStages", stage.columnFilters, MAX_ITEMS.stageFilters);
