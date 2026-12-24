@@ -15,7 +15,7 @@
  * | `TableColumnDef` | `filterLabel?: ReactNode` | 필터 패널 전용 라벨 (헤더가 ReactNode 일 때) |
  * | `FilterSpec` | `kind` | 필터 kind (`defineFilterKind` 객체 또는 등록된 id) — 있으면 연산자·판정·직렬화·문구·codec 의 근거 |
  * | `FilterSpec` | `variant` / `operators` / `defaultOperator` | 필터 UI 종류 · 허용 연산자 · 기본 연산자 (kind 가 있으면 kind 의 연산자로 좁혀진다) |
- * | `FilterSpec` | `render` / `hidden` / `detail` | 커스텀 입력 · 필터 제외 · "상세 조건" 그룹 |
+ * | `FilterSpec` | `render` / `hidden` | 커스텀 입력 · 필터 제외 |
  * | `FilterSpec` | `apply` / `debounceMs` | 이 칸을 거는 때(즉시 · 버튼) · 즉시 조회의 지연(ms, 컬럼 단위가 `TableSearchOptions.debounceMs` 보다 우선) |
  * | `FilterSpec` | `defaultValue` | 초기값 |
  *
@@ -125,12 +125,9 @@ export interface SelectOption {
 /** 코어가 열 정의에 써넣는 선택지 문구의 자리 */
 export type OptionLabelKey = "booleanTrue" | "booleanFalse" | "allOption";
 
-/**
- * 컬럼의 실제 데이터 타입. 필터 UI 종류(`FilterVariant`)와는 직교다.
- * `"select"` 는 `"enum"` 의 별칭이다(모든 판정에서 같게 취급) — 새 코드는 `"enum"` 을 쓴다.
- */
+/** 컬럼의 실제 데이터 타입. 필터 UI 종류(`FilterVariant`)와는 직교다. */
 export type ColumnDataType =
-  | "number" | "text" | "date" | "datetime" | "boolean" | "enum" | "select";
+  | "number" | "text" | "date" | "datetime" | "boolean" | "enum";
 
 /**
  * 날짜 열 필터의 범위 입력 방식 — `month` · `quarter` · `year` 는 그 기간 하나를 골라 범위로 채우고, `range` 는 시작·끝 날짜를 직접 넣는다.

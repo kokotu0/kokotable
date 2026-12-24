@@ -202,7 +202,7 @@ describe("기억과 표시 열", () => {
     let bundle: TableBundle<Row> | undefined;
     function Screen() {
       const definition = useMemo(() => tableOptions<Row>({
-        key, columns: makeColumns(), data: rows, row: { select: true, actions } as never, features: { remember: true },
+        key, columns: makeColumns(), data: rows, row: { select: true, actions } as never, remember: true,
       }), []);
       const b = useClientTable(definition);
       useEffect(() => { bundle = b; });

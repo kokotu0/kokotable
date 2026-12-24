@@ -26,10 +26,6 @@ export interface ColumnMenuProps<T extends RowData> {
   /** 바깥에서 연 자리 — 머리 칸의 ⋮ 단추(요소) 또는 오른쪽 클릭 자리(좌표) */
   anchor?: MenuAnchor | null;
   onAnchorClose?: () => void;
-  /** @deprecated 좌표도 anchor로 전달한다. */
-  anchorPosition?: MenuPosition | null;
-  /** @deprecated onAnchorClose로 전달한다. */
-  onAnchorPositionClose?: () => void;
   /** 머리 칸이 단추를 따로 그리면 감춘다 */
   hideButton?: boolean;
   className?: string;
@@ -45,7 +41,7 @@ function anchorPoint(anchor: { element: HTMLElement | null; position: MenuPositi
 /** 열 머리의 작업 단추 또는 지정한 위치에 열 메뉴를 연다. */
 export function ColumnMenu<T extends RowData>({
   table, column, header, sort, grouping, onGroupingChange, aggregation, onAggregationChange, onOpenFilter, items,
-  anchor, onAnchorClose, anchorPosition, onAnchorPositionClose, hideButton = false, className,
+  anchor, onAnchorClose, hideButton = false, className,
 }: ColumnMenuProps<T>) {
   const { buttonVariants } = useVariants();
   const labels = useTableLabels();
@@ -53,7 +49,7 @@ export function ColumnMenu<T extends RowData>({
   const slotClass = useSlotClass("columnMenu", { columnId: column.id });
   const menu = useColumnMenu({
     table, column, header, sort, grouping, onGroupingChange, aggregation, onAggregationChange, onOpenFilter, items,
-    anchor: anchor ?? anchorPosition ?? null, onAnchorClose: onAnchorClose ?? onAnchorPositionClose,
+    anchor, onAnchorClose,
     builtinHeaders: BUILTIN_HEADERS,
   });
   const { entries, close } = useMenuClose("columnMenu", menu);

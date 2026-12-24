@@ -214,8 +214,6 @@ export interface FilterSpecCommon<V = unknown> {
   render?: FilterRender<V>;
   /** 필터 UI 에서 완전히 제외 */
   hidden?: boolean;
-  /** @deprecated 입력해도 무시됨. 배치는 `layout` 을 쓴다. */
-  detail?: boolean;
   /** 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 */
   layout?: FilterLayout;
   /** 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) */

@@ -141,8 +141,7 @@ export function useDefinitionSearch<T extends RowData>(definition: TableDefiniti
     initialOperators: definition.initialOperators,
   };
   // `TableSearchOptions.debounceMs` 는 1층이 지원할 때만 의미가 있다 — 없으면 무시된다
-  const debounce = definition.search?.debounceMs ?? definition.debounceMs;
-  if (debounce !== undefined) searchOptions.debounceMs = debounce;
+  if (definition.search?.debounceMs !== undefined) searchOptions.debounceMs = definition.search.debounceMs;
   if (definition.search?.mode !== undefined) searchOptions.searchMode = definition.search.mode;
   // 그룹핑 없이도 집계를 싣는다 — 옛 wire 와 맞추려는 소비자용
   if (definition.search?.alwaysSendAggregation !== undefined) {

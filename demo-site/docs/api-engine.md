@@ -374,7 +374,7 @@ const BUILTIN_AGGREGATIONS: readonly AggregationDef[]
 
 내장 포맷터 — dataType별 기본 문자열 변환.
 선택지가 있는 열은 칸과 같은 **라벨**을 쓴다(셀 정의: 내보내기가 라벨을 씀). 그 밖의 값은 다음과 같이 문자열로 바꾼다:
-문자열 날짜는 그대로, `Date` 객체만 앱 로캘(`<KokoProvider defaults={{ locale }}>`, 기본 ko-KR)로. `select` 는 `enum` 별칭.
+문자열 날짜는 그대로, `Date` 객체만 앱 로캘(`<KokoProvider defaults={{ locale }}>`, 기본 ko-KR)로.
 
 ```ts
 const BUILTIN_EXPORT_FORMATTERS: readonly ExportFormatterDef[]
@@ -715,7 +715,6 @@ interface CheckedFilterSpec extends FilterSpecCommon<any>
 | `defaultValue?` | `unknown` | 미기재 | 이 열 필터의 초기 값. |
 | `render?` | `FilterRender<any> \| undefined` | 미기재 | 커스텀 입력. 지정하면 kind.editor·variant 기본 렌더러보다 우선한다 |
 | `hidden?` | `boolean \| undefined` | 미기재 | 필터 UI 에서 완전히 제외 |
-| `detail?` | `boolean \| undefined` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout \| undefined` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean \| undefined` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
 | `apply?` | `ApplyMode \| undefined` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
@@ -780,11 +779,10 @@ interface ColumnAggregation
 타입 · `packages/core/src/types/column.ts` · 안내: [확장 계약 설계 › 셀 표시 규칙](extension-design.md#셀-표시-규칙)
 
 컬럼의 실제 데이터 타입. 필터 UI 종류(`FilterVariant`)와는 직교다.
-`"select"` 는 `"enum"` 의 별칭이다(모든 판정에서 같게 취급) — 새 코드는 `"enum"` 을 쓴다.
 
 ```ts
 type ColumnDataType =
-  | "number" | "text" | "date" | "datetime" | "boolean" | "enum" | "select";
+  | "number" | "text" | "date" | "datetime" | "boolean" | "enum";
 ```
 
 ### `ColumnDescription`
@@ -1749,7 +1747,6 @@ interface FilterField<V = unknown>
 | `apply?` | `() => void` | 미기재 | 값을 즉시 조회에 반영한다 (검색 버튼을 거치지 않는 필터용). 미지정이면 draft 에만 쌓이고 `TableSearch.apply()` 를 기다린다. |
 | `applyOnEnter?` | `() => void` | 미기재 | 입력칸에서 Enter로 확정하면 검색 단추 방식에서도 전체 초안을 바로 조회한다. |
 | `render?` | `FilterRender<V>` | 미기재 | 컬럼이 선언한 커스텀 렌더러 (`FilterSpec.render`) |
-| `detail?` | `boolean` | 미기재 | "상세 조건" 접이식 그룹으로 내릴 필드인가 (`FilterSpec.detail`) |
 | `layout?` | `FilterLayout` | 미기재 | 배치 (`FilterSpec.layout`) — 렌더러가 그리드에서 요약 한 줄 + 팝오버로 접을지 정한다 |
 | `allowEmpty?` | `boolean` | 미기재 | "(비어 있음)" 선택지를 둘지 (`FilterSpec.allowEmpty`, 기본 false — 저장된 값이 빈 값이면 그 항목은 남는다) |
 | `disabled?` | `boolean` | 미기재 | 필터 입력을 비활성화한다. |
@@ -2023,7 +2020,6 @@ interface FilterSpec<V = unknown>
 | `defaultOperator?` | `FilterOperator` | 미기재 | 미지정 시 `operators[0]` |
 | `render?` | `FilterRender<V>` | 미기재 | 커스텀 입력. 지정하면 variant 기본 렌더러 대신 이것이 쓰인다 |
 | `hidden?` | `boolean` | 미기재 | 필터 UI 에서 완전히 제외 — 열의 `filter: false`. `hidden: "always"` 인 열은 false 로 남아 필터만 보인다 |
-| `detail?` | `boolean` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean` | 미기재 | 선택·다중선택 입력에 **"(비어 있음)" 선택지**를 둘지 (기본 false — `true` 일 때만 나온다). NOT NULL 컬럼에는 뜻이 없는 선택지라 켜지 않는다. 컬럼이 nullable 인지는 코어가 알 수 없으므로 자동 판정하지 않는다. 센티널(`EMPTY_FILTER_VALUE`) 의 의미는 그대로다 — 이 값이 정하는 것은 **선택지 노출**뿐이라, URL·프리셋으로 복원된 EMPTY 값은 계속 동작한다. |
 | `apply?` | `ApplyMode` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
@@ -2046,7 +2042,6 @@ interface FilterSpecCommon<V = unknown>
 |---|---|---|---|
 | `render?` | `FilterRender<V>` | 미기재 | 커스텀 입력. 지정하면 kind.editor·variant 기본 렌더러보다 우선한다 |
 | `hidden?` | `boolean` | 미기재 | 필터 UI 에서 완전히 제외 |
-| `detail?` | `boolean` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
 | `apply?` | `ApplyMode` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
@@ -2097,7 +2092,6 @@ interface FilterSpecOf<K extends AnyFilterKind> extends FilterSpecCommon<FilterK
 | `defaultValue?` | `FilterKindValue<K>` | 미기재 | 이 열 필터의 초기 값. |
 | `render?` | `FilterRender<FilterKindValue<K>> \| undefined` | 미기재 | 커스텀 입력. 지정하면 kind.editor·variant 기본 렌더러보다 우선한다 |
 | `hidden?` | `boolean \| undefined` | 미기재 | 필터 UI 에서 완전히 제외 |
-| `detail?` | `boolean \| undefined` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout \| undefined` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean \| undefined` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
 | `apply?` | `ApplyMode \| undefined` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
@@ -4298,7 +4292,6 @@ interface UnregisteredFilterSpec extends FilterSpecCommon<any>
 | `defaultValue?` | `never` | 미기재 | 직접 전달한 kind에서 이 속성은 허용되지 않는다. |
 | `render?` | `FilterRender<any> \| undefined` | 미기재 | 커스텀 입력. 지정하면 kind.editor·variant 기본 렌더러보다 우선한다 |
 | `hidden?` | `boolean \| undefined` | 미기재 | 필터 UI 에서 완전히 제외 |
-| `detail?` | `boolean \| undefined` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout \| undefined` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean \| undefined` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
 | `apply?` | `ApplyMode \| undefined` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
@@ -5126,7 +5119,7 @@ function columnMetaOf<Ext = {}>(columnDef: { meta?: unknown } | undefined): Colu
 
 함수 · `packages/core/src/columns/read.ts`
 
-선택지까지 본 데이터 종류 — `enum`(별칭 `select`)이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로.
+선택지까지 본 데이터 종류 — `enum` 이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로.
 `defineColumns` 는 `enum` 열을 만들지 않고 글자 열에 선택지를 얹으므로, enum 을 보던 곳(즉석 집계 후보 · 내보내기 포맷 id ·
 Provider 셀 렌더러 id · 그룹 행)은 이것으로 읽는다. 숫자 · 날짜 · 참거짓 열은 선택지가 있어도 그 종류다.
 

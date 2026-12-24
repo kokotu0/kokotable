@@ -70,11 +70,6 @@ export interface TableDefinition<T extends RowData> {
    */
   search?: { mode?: SearchMode; debounceMs?: number; alwaysSendAggregation?: boolean };
   /**
-   * @deprecated 현재 동작함. `search.debounceMs` 를 쓰세요. 둘 다 있으면 search.debounceMs가 우선합니다.
-   * @default search.debounceMs → auto는 앱 debounceMs (내장 300), button 즉시조회는 0
-   */
-  debounceMs?: number;
-  /**
    * 클라이언트 모드 전역검색 대상 경로. 미지정이면 선언된 텍스트 계열 컬럼 전부
    * @default 선언된 텍스트 계열 열 경로
    */
@@ -105,8 +100,7 @@ export interface TableDefinition<T extends RowData> {
    * 프리셋(검색 조건 저장)과는 별개다. `include` 로 항목을 고른다.
    *
    * `urlSync` 옆에 있는 이유: 이건 **상태를 어디에 남기나** 축이지 렌더 기능 토글이 아니다.
-   * `features.remember` 는 과도기 호환으로 계속 받지만, **둘 다 있으면 이쪽이 이긴다.**
-   * @default features.remember → 앱 remember → 없음
+   * @default 앱 remember → 없음
    */
   remember?: TableRememberOption;
   /**
@@ -445,12 +439,6 @@ export interface TableFeatures<T extends RowData> {
    * @default true
    */
   globalFilter?: boolean;
-  /**
-   * @deprecated 현재 동작함. 정의 **최상위** `remember` 를 쓰세요 (`urlSync` 옆). 여기도 계속 동작하지만,
-   * 둘 다 있으면 최상위가 이깁니다. `features` 는 렌더 기능 토글이고 이건 지속성 축입니다.
-   * @default 앱 remember → 없음
-   */
-  remember?: TableRememberOption;
   /**
    * 툴바 오른쪽 "적용 조건" 버튼(필터 상태 모달)
    * @default false

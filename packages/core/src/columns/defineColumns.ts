@@ -78,7 +78,7 @@ interface OperatorsOf {
 /** 값을 읽는 열 종류 */
 type ValueType = Exclude<ColumnType, "display">;
 
-type FilterObject<D extends ValueType> = Omit<FilterSpec<any>, "kind" | "hidden" | "detail" | "operators" | "defaultOperator"> & {
+type FilterObject<D extends ValueType> = Omit<FilterSpec<any>, "kind" | "hidden" | "operators" | "defaultOperator"> & {
   /** 선택지 앞의 '전체' 항목 — 기본 켜짐 */
   allOption?: boolean;
   /** 날짜 필터의 입력 방식 — 날짜 열만 */

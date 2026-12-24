@@ -48,25 +48,22 @@ describe.each(renderers)("$kit 상세 행과 메뉴", ({ view: { KokoTableScreen
     expect(getComputedStyle(cell).backgroundColor).toBe("rgb(1, 2, 3)");
   });
 
-  it("좌표로 열린 메뉴는 현재 옵션을 옛 이름보다 우선한다", () => {
-    const current = vi.fn();
-    const legacy = vi.fn();
-    function Orders({ override }: { override: boolean }) {
+  it("anchor 에 준 좌표에서 메뉴를 열고, 닫으면 onAnchorClose 를 부른다", () => {
+    const closed = vi.fn();
+    function Orders({ left }: { left: number }) {
       const { tanstack: table } = useClientTable(definition);
       return <RendererProvider components={{
         ColumnMenu: ({ anchorPosition, close }) => <button onClick={close}>{anchorPosition?.left}</button>,
       }}>
         <Menu table={table} column={table.getColumn("product")!} hideButton
-          anchorPosition={{ top: 10, left: 5 }} onAnchorPositionClose={legacy}
-          anchor={override ? { top: 10, left: 7 } : undefined} onAnchorClose={override ? current : undefined} />
+          anchor={{ top: 10, left }} onAnchorClose={closed} />
       </RendererProvider>;
     }
-    const view = render(<Orders override={false} />);
+    const view = render(<Orders left={5} />);
     fireEvent.click(view.getByRole("button", { name: "5" }));
-    view.rerender(<Orders override />);
+    view.rerender(<Orders left={7} />);
     fireEvent.click(view.getByRole("button", { name: "7" }));
-    expect(legacy).toHaveBeenCalledTimes(1);
-    expect(current).toHaveBeenCalledTimes(1);
+    expect(closed).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -48,8 +48,6 @@ export interface FilterField<V = unknown> {
 
   /** 컬럼이 선언한 커스텀 렌더러 (`FilterSpec.render`) */
   render?: FilterRender<V>;
-  /** "상세 조건" 접이식 그룹으로 내릴 필드인가 (`FilterSpec.detail`) */
-  detail?: boolean;
   /** 배치 (`FilterSpec.layout`) — 렌더러가 그리드에서 요약 한 줄 + 팝오버로 접을지 정한다 */
   layout?: FilterLayout;
   /** "(비어 있음)" 선택지를 둘지 (`FilterSpec.allowEmpty`, 기본 false — 저장된 값이 빈 값이면 그 항목은 남는다) */
@@ -101,8 +99,6 @@ export interface FilterSpec<V = unknown> {
   render?: FilterRender<V>;
   /** 필터 UI 에서 완전히 제외 — 열의 `filter: false`. `hidden: "always"` 인 열은 false 로 남아 필터만 보인다 */
   hidden?: boolean;
-  /** @deprecated 입력해도 무시됨. 배치는 `layout` 을 쓴다. */
-  detail?: boolean;
   /** 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 */
   layout?: FilterLayout;
   /**

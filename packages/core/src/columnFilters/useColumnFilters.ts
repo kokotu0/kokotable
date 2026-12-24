@@ -208,7 +208,6 @@ export function useColumnFilters<T extends RowData>({
         apply: spec?.apply === "instant" || searchMode === "auto" ? apply : undefined,
         // kind 별 값 타입으로 좁혀진 render 를 필드 계약(unknown) 으로 넘긴다
         render: spec?.render as FilterRender | undefined,
-        detail: spec?.detail,
         layout: spec?.layout,
         allowEmpty: spec?.allowEmpty,
       });

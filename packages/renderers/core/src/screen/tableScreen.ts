@@ -420,10 +420,9 @@ export function useTableScreen<T extends RowData>(options: UseTableScreenOptions
   }, [setTableColumns, columnsTransform]);
 
   // ── 사용자 설정 기억 (컬럼 폭·순서·표시·고정·페이지 크기·그룹 컬럼 배치) ──
-  // 최상위 `remember` 가 정식 자리고 `features.remember` 는 과도기 호환 — 둘 다 있으면 최상위가 이긴다.
   // `false` 를 명시한 것과 아예 안 준 것을 구분해야 하므로 `??` 로 고른다.
-  // 셋 다 없으면 앱 기본(`<KokoProvider defaults={{ remember }}>`) — 표 71곳에 같은 줄을 적지 않게
-  const remember = definition.remember ?? features.remember ?? appDefaults.remember;
+  // 표가 주지 않으면 앱 기본(`<KokoProvider defaults={{ remember }}>`) — 표 71곳에 같은 줄을 적지 않게
+  const remember = definition.remember ?? appDefaults.remember;
   const rememberInclude = typeof remember === "object" ? remember.include : undefined;
   const rememberOn = !!remember;
   // 꺼진 기능의 설정은 기억에서 읽지도 쓰지도 않는다 — 끈 도구로 바꿀 수 없는 상태가 기억으로 되살아나지 않게

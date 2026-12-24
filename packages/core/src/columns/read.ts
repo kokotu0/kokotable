@@ -106,13 +106,12 @@ export function hasSelectOptions(column: ColumnMetaSource): boolean {
 }
 
 /**
- * 선택지까지 본 데이터 종류 — `enum`(별칭 `select`)이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로.
+ * 선택지까지 본 데이터 종류 — `enum` 이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로.
  * `defineColumns` 는 `enum` 열을 만들지 않고 글자 열에 선택지를 얹으므로, enum 을 보던 곳(즉석 집계 후보 · 내보내기 포맷 id ·
  * Provider 셀 렌더러 id · 그룹 행)은 이것으로 읽는다. 숫자 · 날짜 · 참거짓 열은 선택지가 있어도 그 종류다.
  */
 export function columnValueKind(column: ColumnMetaSource): ColumnDataType {
   const dataType = columnDataType(column);
-  if (dataType === "enum" || dataType === "select") return "enum";
   return dataType === "text" && hasSelectOptions(column) ? "enum" : dataType;
 }
 

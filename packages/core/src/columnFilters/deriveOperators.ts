@@ -21,8 +21,7 @@ export function inferVariant(meta?: ColumnMeta): FilterVariant {
     case "date": return "date";
     case "datetime": return "datetime";
     case "boolean": return "boolean";
-    case "enum":
-    case "select": return "select";
+    case "enum": return "select";
     // 선택지가 있는 글자 열 — `defineColumns` 는 enum 열을 만들지 않고 글자 열에 선택지를 얹는다
     default: return meta?.selectOptions !== undefined || meta?.optionsLoad !== undefined ? "select" : "text";
   }

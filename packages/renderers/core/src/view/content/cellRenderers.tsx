@@ -11,7 +11,7 @@ const passthrough = (ctx: CellContext): ReactNode => ctx.renderedValue;
 
 /** 빈 값, 링크와 칩을 포함한 기본 셀 표시 규칙. */
 export const BUILTIN_CELL_RENDERERS: readonly CellRendererDef[] = [
-  ...["number", "date", "datetime", "boolean", "enum", "select", "text"].map((id) => defineCellRenderer({ id, render: passthrough })),
+  ...["number", "date", "datetime", "boolean", "enum", "text"].map((id) => defineCellRenderer({ id, render: passthrough })),
   defineCellRenderer({
     id: "placeholder",
     render: (ctx) => <span className="text-muted-foreground/70">{ctx.renderedValue}</span>,
