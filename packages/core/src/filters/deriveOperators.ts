@@ -1,8 +1,8 @@
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDef, TableColumnDefs, ColumnMeta } from "../types/column";
-import type { FilterOperator, FilterVariant } from "../filters/operators";
-import { OPERATORS_BY_VARIANT } from "../filters/operators";
-import { filterKindVariant, resolveFilterKind } from "../filters/kind";
+import type { FilterOperator, FilterVariant } from "./operators";
+import { OPERATORS_BY_VARIANT } from "./operators";
+import { filterKindVariant, resolveFilterKind } from "./kind";
 import { cascadeLevelsOf } from "../columns/cascade";
 import { flattenColumnDefs } from "../columns/read";
 

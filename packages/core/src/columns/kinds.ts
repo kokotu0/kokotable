@@ -4,7 +4,7 @@
  */
 import type { RowData } from "@tanstack/react-table";
 import type { AggRenderFn, CellAlign, ColumnDataType, ColumnMeta, DateFilterMode, SelectOption } from "../types/column";
-import type { FilterSpec } from "../columnFilters/filter";
+import type { FilterSpec } from "../filters/filter";
 import type { AnyFilterKind } from "../filters/filterKind";
 import type { LinearFilterValue } from "../filters/linear";
 import type { FilterOperator, FilterVariant } from "../filters/operators";

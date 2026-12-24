@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from "react";
-import type { FilterField } from "../../../../core/src/columnFilters/filter";
+import type { FilterField } from "../../../../core/src/filters/filter";
 import { isValuelessOperator } from "../../../../core/src/filters/operators";
 import { useTableLabels } from "../provider";
 import { slotClass } from "../slots";

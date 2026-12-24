@@ -8,8 +8,8 @@ import { aggregationOf, columnValueKind, hasSelectOptions, isFilterHidden, selec
 import { createLabelResolver } from "./labels";
 import { cellText } from "./cellDecor";
 import { cascadeLevelsOf } from "./cascade";
-import { dependentFilterOf } from "../columnFilters/dependentFilter";
-import { pruneCascadeValues, resolveCascadeOptions } from "../columnFilters/cascade";
+import { dependentFilterOf } from "../filters/dependentFilter";
+import { pruneCascadeValues, resolveCascadeOptions } from "../filters/cascade";
 import { sortExpandsToOf } from "../sorting/sortMeta";
 import { optionsLoadingOf, startOptionsLoad } from "./options";
 import { headerMetaOf } from "./headerMeta";

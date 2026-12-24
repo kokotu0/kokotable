@@ -15,8 +15,8 @@
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDef, TableColumnDefs } from "../types/column";
 import type { VirtualColumnSpec } from "./types";
-import { FilterValueError } from "../columnFilters/applyColumnFilters";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { FilterValueError } from "../filters/applyColumnFilters";
+import { columnKey } from "../filters/deriveOperators";
 import { flattenColumnDefs } from "../columns/read";
 import { isVirtualColumn } from "../filters/registry";
 import { parseDateValue } from "../filters/date";

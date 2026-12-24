@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from "react";
 import type { SelectOption } from "../../../../core/src/types/column";
-import type { FilterField } from "../../../../core/src/columnFilters/filter";
+import type { FilterField } from "../../../../core/src/filters/filter";
 import { optionsLoadingOf } from "../../../../core/src/columns/options";
 import { joinCascadePath, splitCascadePath } from "../../../../core/src/filters/kinds/cascade";
 import { ALL_FILTER_VALUE, toListFilterValue } from "../../../../core/src/filters/list";

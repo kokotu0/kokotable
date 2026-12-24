@@ -7,7 +7,7 @@ import { applySorting } from "./applySorting";
 import { matchListBetween } from "../filters/list";
 import { groupRows } from "../grouping/groupRows";
 import { runClientPivot } from "../pivot/runClientPivot";
-import { serverPivotResult } from "../server/serverPivot";
+import { serverPivotResult } from "../pivot/serverPivot";
 
 describe("정렬", () => {
   it("중첩 경로와 계산 열의 문자열을 비교하고 편집한 값을 다음 조회에서 다시 읽는다", () => {

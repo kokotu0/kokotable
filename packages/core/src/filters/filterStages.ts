@@ -2,7 +2,7 @@ import type { FilterStage } from "../contract";
 import {
   BOOLEAN_OPERATORS, DATE_OPERATORS, LINEAR_OPERATORS, LIST_OPERATORS, NUMBER_OPERATORS,
   RELATION_OPERATORS, TEXT_OPERATORS,
-} from "../filters/operators";
+} from "./operators";
 import { isRecord, own } from "../state/restore";
 
 const operators = new Set<string>([

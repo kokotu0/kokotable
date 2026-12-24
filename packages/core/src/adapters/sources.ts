@@ -1,6 +1,6 @@
 import type { Row, RowData, RowModel, RowSelectionState, Table } from "@tanstack/react-table";
 import { isFilterHidden } from "../columns/read";
-import type { FilterField, FilterRender } from "../columnFilters/filter";
+import type { FilterField, FilterRender } from "../filters/filter";
 import type {
   ContentSource, FilterSource, PaginationSource,
   SelectionSource,
@@ -13,7 +13,7 @@ import type {
   AnyContentSource, AnyFilterSource, AnyPaginationSource, AnySelectionSource,
   DataTable,
 } from "../types/table";
-import { columnKey, resolveOperatorOptions, resolveVariant } from "../columnFilters/deriveOperators";
+import { columnKey, resolveOperatorOptions, resolveVariant } from "../filters/deriveOperators";
 import { resolveFilterKind } from "../filters/kind";
 import { recordsOf, toggleAllRows } from "../rows/rowModel";
 

@@ -4,7 +4,7 @@
  * `options: cascade({ levels, items })` 가 쓴다: 한 열이 보이고, 단계 필드마다(`levels`) 필터가 걸린다. 단계 열을 따로
  * 만들지 않는 까닭은 머리글 없는 고스트 열이 생기고 사용자 토글로 되살아나기 때문이다.
  *
- * 읽는 곳: core `columnFilters/deriveOperators.ts`(단계별 연산자) · `contracts/aiColumnMeta.ts` · `contracts/describeColumns.ts` ·
+ * 읽는 곳: core `filters/deriveOperators.ts`(단계별 연산자) · `contracts/aiColumnMeta.ts` · `contracts/describeColumns.ts` ·
  * `state/sanitizeSearchState.ts`.
  */
 import type { ColumnMetaSource } from "./read";

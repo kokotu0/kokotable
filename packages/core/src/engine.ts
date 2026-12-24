@@ -20,24 +20,24 @@ export {
 } from "./grouping/groupRows";
 export {
   FilterValueError, applyColumnFilters,
-} from "./columnFilters/applyColumnFilters";
-export { applyGlobalFilter, defaultGlobalFilterFields } from "./globalFilter/applyGlobalFilter";
+} from "./filters/applyColumnFilters";
+export { applyGlobalFilter, defaultGlobalFilterFields } from "./filters/applyGlobalFilter";
 export { applyPagination, paginateRows } from "./pagination/paginateRows";
 export { applySorting } from "./sorting/applySorting";
 export {
   type ClientQueryOptions, type ClientQueryResult, filterAndSortRows, runClientQuery,
 } from "./client/runClientQuery";
 export { type RowValueReader, computedAccessorOf, createRowValueReader } from "./client/rowValue";
-export { type CascadeOptionMap, pruneCascadeValues, resolveCascadeOptions } from "./columnFilters/cascade";
+export { type CascadeOptionMap, pruneCascadeValues, resolveCascadeOptions } from "./filters/cascade";
 export {
   type CellDecorMeta, cellDecorOf, cellText, formatByDataType, numberFormatOf,
 } from "./columns/cellDecor";
 export { type DateFilterMeta, dateFilterModeOf } from "./columns/dateMeta";
-export { type DependentFilterMeta, type DependentFilterSlice, dependentFilterOf } from "./columnFilters/dependentFilter";
+export { type DependentFilterMeta, type DependentFilterSlice, dependentFilterOf } from "./filters/dependentFilter";
 export {
   columnKey, columnMetaOf, deriveOperators, inferVariant, mergeOperators, resolveOperatorOptions,
   resolveVariant,
-} from "./columnFilters/deriveOperators";
+} from "./filters/deriveOperators";
 export { type EditMeta, editKindOf, editOf, editOptionsOf } from "./columns/editMeta";
 export { expandSorting } from "./sorting/expandSorting";
 export { type HeaderMeta, headerMetaOf } from "./columns/headerMeta";
@@ -99,11 +99,11 @@ export { pivotCellStages } from "./pivot/cellFilter";
 export { decodePivotView, encodePivotView, pivotParamKey, type PivotView } from "./pivot/viewUrl";
 // 서버 계약 변환 — 보낼 요청 본문 · 서버 피벗 명세 · 서버 피벗 응답 → 교차표
 export { toWireRequest, type WireRequestOptions } from "./server/wire";
-export { toServerSpec } from "./server/usePivot";
+export { toServerSpec } from "./pivot/usePivot";
 export {
   serverPivotResult, serverPivotResultFromLong,
   type ServerPivotLongOptions, type ServerPivotLongResponse, type ServerPivotOptions, type ServerPivotResponse,
-} from "./server/serverPivot";
+} from "./pivot/serverPivot";
 export { applyPatch, isRegistry, toRegistry } from "./registry";
 export { resolveDefinitionMode } from "./definition/types";
 export { isPathWithin, pathKey } from "./grouping/grouping";
@@ -142,7 +142,7 @@ export {
 } from "./addons/usePresets";
 export {
   type ColumnFilterEntry, type FilterField, type FilterLayout, type FilterRender, type FilterSpec, type FilterSpecInput,
-} from "./columnFilters/filter";
+} from "./filters/filter";
 export {
   type CellLink, type CellRender, type CellSpec, type CellTooltip, type NumberFormat,
 } from "./columns/cellDecor";

@@ -1,6 +1,6 @@
 'use client';
 import type { SelectOption } from "../../../../core/src/types/column";
-import type { FilterField } from "../../../../core/src/columnFilters/filter";
+import type { FilterField } from "../../../../core/src/filters/filter";
 import { localizeOptions } from "../../../../core/src/columns/optionLabels";
 import { selectOptionsOf } from "../../../../core/src/columns/read";
 import { optionsLoadingOf } from "../../../../core/src/columns/options";

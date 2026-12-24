@@ -1,6 +1,6 @@
 'use client';
 import type { KeyboardEvent, ReactNode } from "react";
-import type { FilterField } from "../../../../core/src/columnFilters/filter";
+import type { FilterField } from "../../../../core/src/filters/filter";
 import {
   filterFieldName, numberFilterMode, resolveFilterInputKind, useDateFilter, useMultiSelectFilter,
   useNumberFilter, useNumberListFilter, usePeriodFilter, useSelectFilter, type PeriodMode,

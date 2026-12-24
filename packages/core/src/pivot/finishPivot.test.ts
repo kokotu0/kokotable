@@ -2,8 +2,8 @@ import { defineColumns } from "../columns/defineColumns";
 import { planChart } from "./chart";
 import { expect, it } from "vitest";
 import { runClientPivot, type PivotShowAs, type PivotSpec } from "./runClientPivot";
-import { serverPivotResultFromLong } from "../server/serverPivot";
-import { toServerSpec } from "../server/usePivot";
+import { serverPivotResultFromLong } from "./serverPivot";
+import { toServerSpec } from "./usePivot";
 
 const data = [
   { g: "a", r: "1", c: "x", v: 2 },

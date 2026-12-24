@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PivotResult, PivotRowNode, PivotSpec } from "../pivot/runClientPivot";
-import { runClientPivot } from "../pivot/runClientPivot";
+import type { PivotResult, PivotRowNode, PivotSpec } from "./runClientPivot";
+import { runClientPivot } from "./runClientPivot";
 import {
   serverPivotResult, serverPivotResultFromLong,
   type ServerPivotFact, type ServerPivotLongResponse, type ServerPivotResponse,

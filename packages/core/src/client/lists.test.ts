@@ -11,7 +11,7 @@ import { defineColumns } from "../columns/defineColumns";
 import type { TableRequest } from "../contract";
 import type { FilterOperator } from "../filters/operators";
 import type { RelationCondition } from "../filters/relation";
-import { defaultGlobalFilterFields } from "../globalFilter/applyGlobalFilter";
+import { defaultGlobalFilterFields } from "../filters/applyGlobalFilter";
 import { groupRows } from "../grouping/groupRows";
 import { runClientPivot } from "../pivot/runClientPivot";
 import { runClientQuery } from "./runClientQuery";

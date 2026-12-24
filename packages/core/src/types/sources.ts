@@ -1,5 +1,5 @@
 import type { RefetchReason } from "./data";
-import type { FilterField } from "../columnFilters/filter";
+import type { FilterField } from "../filters/filter";
 
 /**
  * 화면은 세 구역으로 나뉜다 — **필터 / 콘텐츠 / 페이지네이션**.

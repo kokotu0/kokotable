@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useMemo, type ComponentPropsWithRef, type ComponentType, type CSSProperties, type ReactNode } from "react";
-import type { FilterField, FilterRender } from "../../../core/src/columnFilters/filter";
+import type { FilterField, FilterRender } from "../../../core/src/filters/filter";
 import type { FilterVariant } from "../../../core/src/filters/operators";
 import type { CellEditorProps } from "./body/useCell";
 import type { UseColumnMenuReturn } from "./columns/useColumnMenu";

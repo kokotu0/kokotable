@@ -8,7 +8,7 @@ import type { RowData } from "@tanstack/react-table";
 import { columnValueKind, columnVisibility, flattenColumnDefs, isFilterHidden, selectOptionsOf } from "../columns/read";
 import type { ColumnDataType, ColumnVisibility, SelectOption, TableColumnDef, TableColumnDefs } from "../types/column";
 import type { FilterOperator, FilterVariant } from "../filters/operators";
-import { columnKey, deriveOperators, resolveOperatorOptions, resolveVariant } from "../columnFilters/deriveOperators";
+import { columnKey, deriveOperators, resolveOperatorOptions, resolveVariant } from "../filters/deriveOperators";
 import type { RelationField } from "../columns/defineColumns";
 import { relationColumnsOf } from "../columns/relation";
 import { sortExpandsToOf } from "../sorting/sortMeta";

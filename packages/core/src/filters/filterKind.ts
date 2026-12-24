@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from "react";
 import type { FilterOperator, FilterVariant } from "./operators";
-import type { FilterRender, FilterLayout } from "../columnFilters/filter";
+import type { FilterRender, FilterLayout } from "./filter";
 import type { ApplyMode } from "../options/types";
 import type { SelectOption } from "../types/column";
 

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { defineColumns } from "../columns/defineColumns";
 import { runClientQuery } from "../client/runClientQuery";
-import { FilterValueError } from "../columnFilters/applyColumnFilters";
+import { FilterValueError } from "../filters/applyColumnFilters";
 import { groupRows } from "../grouping/groupRows";
 import type { TableRequest } from "../contract";
 import { evaluateExpression, sourceRowOf } from "./evaluate";

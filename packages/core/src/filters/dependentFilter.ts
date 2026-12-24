@@ -2,7 +2,7 @@
  * 상위 열에 매인 선택지 슬라이스 — `DependentFilterSlice { dependentFilter }`.
  *
  * `options: cascade({ dependsOn, items })` 가 쓴다. 다른 열에서 고른 값의 자식만 선택지에 남기고, 상위가 바뀌면 무효해진
- * 하위 값을 지운다. 코어 `columnFilters/cascade.ts`(`resolveCascadeOptions` · `pruneCascadeValues`)가 읽는다.
+ * 하위 값을 지운다. 코어 `filters/cascade.ts`(`resolveCascadeOptions` · `pruneCascadeValues`)가 읽는다.
  */
 import type { CascadeItem, LoadedOptions } from "../columns/props";
 import type { ColumnMetaSource } from "../columns/read";

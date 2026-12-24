@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useMemo, useState } from "react";
 import { sanitizePivotSpec } from "../addons/preset";
-import { orderPivotColumns, sanitizePivotAnalysis } from "../pivot/analysis";
-import { planChart } from "../pivot/chart";
-import { pivotCellStages } from "../pivot/cellFilter";
-import { expandPivotSpec, pivotSpecAtDepth, relabelPivot, splitPivotPath, valueKeyOf, type PivotResult, type PivotSpec } from "../pivot/runClientPivot";
+import { orderPivotColumns, sanitizePivotAnalysis } from "./analysis";
+import { planChart } from "./chart";
+import { pivotCellStages } from "./cellFilter";
+import { expandPivotSpec, pivotSpecAtDepth, relabelPivot, splitPivotPath, valueKeyOf, type PivotResult, type PivotSpec } from "./runClientPivot";
 import { useAppDefaults, useKokoApp } from "../options/appDefaults";
-import { stableKey } from "./requestCache";
+import { stableKey } from "../server/requestCache";
 import { valuesByKey, type PivotState } from "./usePivot";
 
 /** 앱이 전체 자료를 집계한 뒤 자른 첫 행 축 그룹과 전체 그룹 수. */

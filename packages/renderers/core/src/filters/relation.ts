@@ -13,7 +13,7 @@ import { isOptionsLoading, loadedItemsOf, startOptionsLoad, subscribeOptionsLoad
 import { isLoadedOptions, type LoadedOptions } from "../../../../core/src/columns/props";
 import type { RelationField } from "../../../../core/src/columns/defineColumns";
 import { DEFAULT_DESCRIBE_LABELS, describeScalar } from "../../../../core/src/filters/describe";
-import type { FilterField } from "../../../../core/src/columnFilters/filter";
+import type { FilterField } from "../../../../core/src/filters/filter";
 import type { RelationConditionOperator, RelationInnerOption } from "../../../../core/src/columns/relation";
 import type { RelationCondition, RelationFilterValue } from "../../../../core/src/filters/relation";
 import type { KokoTableLabels, KokoUiLabels } from "../labels";

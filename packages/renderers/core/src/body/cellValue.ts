@@ -2,7 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { flexRender, type Cell, type RowData } from "@tanstack/react-table";
 import { CELL_OPTION_LABELS, cellDecorOf, cellPlaceholderOf } from "../../../../core/src/columns/cellDecor";
 import type { OptionLabels } from "../../../../core/src/columns/optionLabels";
-import { columnMetaOf } from "../../../../core/src/columnFilters/deriveOperators";
+import { columnMetaOf } from "../../../../core/src/filters/deriveOperators";
 import { linkOf, safeLinkHref } from "../../../../core/src/columns/link";
 import { columnValueKind } from "../../../../core/src/columns/read";
 import { createRegistry, isRegistry, toRegistry, type Registry } from "../../../../core/src/registry";

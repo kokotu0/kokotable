@@ -3,7 +3,7 @@ import { useRef, useState, type DragEvent, type RefObject } from "react";
 import type { RowData } from "@tanstack/react-table";
 import { flattenColumnDefs, isGroupableColumn } from "../../../../core/src/columns/read";
 import type { TableColumnDefs } from "../../../../core/src/types/column";
-import { columnKey } from "../../../../core/src/columnFilters/deriveOperators";
+import { columnKey } from "../../../../core/src/filters/deriveOperators";
 import { getDraggingColumn } from "../columnOrder";
 import { DEFAULT_UI_LABELS } from "../labels";
 import { groupingTransformName, type GroupingTransform } from "../../../../core/src/grouping/transforms";

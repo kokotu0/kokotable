@@ -1,9 +1,9 @@
-import { finishPivot } from "../pivot/finishPivot";
+import { finishPivot } from "./finishPivot";
 import { createLabelResolver, type LabelResolver } from "../columns/labels";
 import type {
   PivotAggFunc, PivotAxisNode, PivotColumnSpec, PivotHaving, PivotResult, PivotRowNode, PivotSpec,
-} from "../pivot/runClientPivot";
-import { pivotSegment, PIVOT_SEPARATOR, allPivotNode, pivotAxisLabel, axisKeyOf, contractAggOf, valueKeyOf, pivotSpecAtDepth, samePivotValue, splitPivotPath } from "../pivot/runClientPivot";
+} from "./runClientPivot";
+import { pivotSegment, PIVOT_SEPARATOR, allPivotNode, pivotAxisLabel, axisKeyOf, contractAggOf, valueKeyOf, pivotSpecAtDepth, samePivotValue, splitPivotPath } from "./runClientPivot";
 import { compareValues } from "../utils/compare";
 import type { BucketLabel } from "../grouping/transforms";
 

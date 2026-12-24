@@ -19,17 +19,17 @@ import { bundleOf, useSameList } from "../options/instance";
 import type { KokoTableInstance } from "../options/types";
 import {
   axisKeyOf, valueKeyOf, type PivotShowAs, contractAggOf, expandPivotSpec, pivotAxisLabel, pivotSpecAtDepth, underParent, runClientPivot, type PivotAggFunc, type PivotAxisNode, type PivotColumnSpec, type PivotDepth, type PivotPath, type PivotResult, type PivotSpec,
-} from "../pivot/runClientPivot";
-import { TRANSFORM_LABELS, transformedLabel, type ColumnTransform } from "../pivot/transforms";
+} from "./runClientPivot";
+import { TRANSFORM_LABELS, transformedLabel, type ColumnTransform } from "./transforms";
 import { createLabelResolver } from "../columns/labels";
-import { orderPivotColumns } from "../pivot/analysis";
-import { pivotCellStages } from "../pivot/cellFilter";
-import { planChart, type PivotChartOptions, type PivotChartPlan } from "../pivot/chart";
-import { decodePivotView, encodePivotView, pivotParamKey } from "../pivot/viewUrl";
+import { orderPivotColumns } from "./analysis";
+import { pivotCellStages } from "./cellFilter";
+import { planChart, type PivotChartOptions, type PivotChartPlan } from "./chart";
+import { decodePivotView, encodePivotView, pivotParamKey } from "./viewUrl";
 import type { FilterStage } from "../contract";
 import { serverPivotResultFromLong, type ServerPivotLongResponse } from "./serverPivot";
-import { stableKey, useCachedRequest, useRequestCache } from "./requestCache";
-import type { ServerTableBundle } from "./useServerTable";
+import { stableKey, useCachedRequest, useRequestCache } from "../server/requestCache";
+import type { ServerTableBundle } from "../server/useServerTable";
 
 /** 서버 피벗을 묻는 함수 — 표와 같은 조건과 피벗 명세를 받아 긴 꼴 응답을 돌려준다 */
 export type PivotServerFn = (

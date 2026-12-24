@@ -573,7 +573,7 @@ interface CascadeMeta
 
 ### `CascadeOptionMap`
 
-타입 · `packages/core/src/columnFilters/cascade.ts`
+타입 · `packages/core/src/filters/cascade.ts`
 
 컬럼 id → 상위 선택으로 좁혀진 선택지
 
@@ -814,7 +814,7 @@ interface ColumnDescription
 
 ### `ColumnFilterEntry`
 
-타입 · `packages/core/src/columnFilters/filter.ts`
+타입 · `packages/core/src/filters/filter.ts`
 
 요청 `columnFilters` 의 항목 하나 — 열 id 와 필터 값. 연산자는 `columnFilterFns` 에 따로 실린다
 
@@ -1264,7 +1264,7 @@ type DateOperator =
 
 ### `DependentFilterMeta`
 
-타입 · `packages/core/src/columnFilters/dependentFilter.ts`
+타입 · `packages/core/src/filters/dependentFilter.ts`
 
 상위 열 값에 매인 선택지 — 항목의 `parent` 가 상위 열의 값이다
 
@@ -1281,7 +1281,7 @@ interface DependentFilterMeta
 
 ### `DependentFilterSlice`
 
-타입 · `packages/core/src/columnFilters/dependentFilter.ts`
+타입 · `packages/core/src/filters/dependentFilter.ts`
 
 `ColumnMeta` 슬라이스
 
@@ -1721,7 +1721,7 @@ interface FilterDescribeLabels
 
 ### `FilterField`
 
-타입 · `packages/core/src/columnFilters/filter.ts`
+타입 · `packages/core/src/filters/filter.ts`
 
 필터 입력 하나가 그려지는 데 필요한 전부.
 
@@ -1941,7 +1941,7 @@ type FilterKindValue<K> = K extends FilterKind<any, infer V, any, any> ? V : nev
 
 ### `FilterLayout`
 
-타입 · `packages/core/src/columnFilters/filter.ts`
+타입 · `packages/core/src/filters/filter.ts`
 
 필터 배치. `"compact"` 는 요약 한 줄(현재 조건 문구)만 자리에 두고 편집기는 팝오버로 연다 —
 조건 여러 줄을 갖는 필터가 그리드 한 줄을 밀어내지 않게. `"inline"` 은 편집기를 그 자리에 펼친다.
@@ -1974,7 +1974,7 @@ interface FilterOperatorDef<TValue, TRow = unknown>
 
 ### `FilterRender`
 
-타입 · `packages/core/src/columnFilters/filter.ts`
+타입 · `packages/core/src/filters/filter.ts`
 
 필터 입력 렌더러 — 필드(`FilterField`: 값 · 연산자 · 바꾸는 함수)를 받아 입력 UI 를 그린다. `filter.render` 에 준다
 
@@ -2002,7 +2002,7 @@ interface FilterSource
 
 ### `FilterSpec`
 
-타입 · `packages/core/src/columnFilters/filter.ts`
+타입 · `packages/core/src/filters/filter.ts`
 
 컬럼 정의에 붙는 필터 선언.
 
@@ -2052,7 +2052,7 @@ interface FilterSpecCommon<V = unknown>
 
 ### `FilterSpecInput`
 
-타입 · `packages/core/src/columnFilters/filter.ts`
+타입 · `packages/core/src/filters/filter.ts`
 
 컬럼 정의의 `filter` 자리 — **쓰기용(좁혀진)** 모양.
 
@@ -2119,7 +2119,7 @@ type FilterSpecOfId<Id extends keyof FilterKindRegistry> =
 
 ### `FilterValueError`
 
-클래스 · `packages/core/src/columnFilters/applyColumnFilters.ts`
+클래스 · `packages/core/src/filters/applyColumnFilters.ts`
 
 필터 값을 해석할 수 없다 — 서버가 400 으로 거절하는 요청을 클라이언트 모드도 같은 자리에서 거절한다.
 
@@ -3794,7 +3794,7 @@ interface SelectionSource<T>
 
 ### `ServerPivotLongOptions`
 
-타입 · `packages/core/src/server/serverPivot.ts`
+타입 · `packages/core/src/pivot/serverPivot.ts`
 
 `serverPivotResultFromLong` 의 옵션 — 축 값 라벨 바꾸기와 행 순서를 정한다.
 
@@ -3813,7 +3813,7 @@ interface ServerPivotLongOptions<T = unknown>
 
 ### `ServerPivotLongResponse`
 
-타입 · `packages/core/src/server/serverPivot.ts`
+타입 · `packages/core/src/pivot/serverPivot.ts`
 
 `kokotable-server` 의 `TableQuery.pivot` 이 주는 long 형식 응답(`PivotLongResult`).
 
@@ -3833,7 +3833,7 @@ interface ServerPivotLongResponse
 
 ### `ServerPivotOptions`
 
-타입 · `packages/core/src/server/serverPivot.ts`
+타입 · `packages/core/src/pivot/serverPivot.ts`
 
 `serverPivotResult` 의 옵션 — 축 값 라벨 바꾸기·값 키·행 순서를 정한다.
 
@@ -3851,7 +3851,7 @@ interface ServerPivotOptions
 
 ### `ServerPivotResponse`
 
-타입 · `packages/core/src/server/serverPivot.ts`
+타입 · `packages/core/src/pivot/serverPivot.ts`
 
 백엔드 `PivotBuilder` 응답.
 
@@ -4689,7 +4689,7 @@ function allGroupPaths<T>(nodes: Array<GroupTreeNode<T>>): string[]
 
 ### `applyColumnFilters`
 
-함수 · `packages/core/src/columnFilters/applyColumnFilters.ts`
+함수 · `packages/core/src/filters/applyColumnFilters.ts`
 
 컬럼 필터 적용 — 미입력 필터와 "전체" 선택은 건너뛴다. id `a|b` 는 두 경로 중 하나라도 맞으면 남긴다.
 서버가 400 을 내는 값(텍스트 논리식 문법 위반)은 `FilterValueError` 를 던진다 — 행이 없어도 같다.
@@ -4711,7 +4711,7 @@ function applyColumnFilters<T extends RowData>(rows: T[], columns: TableColumnDe
 
 ### `applyGlobalFilter`
 
-함수 · `packages/core/src/globalFilter/applyGlobalFilter.ts`
+함수 · `packages/core/src/filters/applyGlobalFilter.ts`
 
 globalFilter 적용 — 백엔드 fuzzy 와 같은 규칙(양쪽 공백 제거 + 소문자 부분일치).
 
@@ -5074,7 +5074,7 @@ function columnDataType(column: ColumnMetaSource): ColumnDataType
 
 ### `columnKey`
 
-함수 · `packages/core/src/columnFilters/deriveOperators.ts`
+함수 · `packages/core/src/filters/deriveOperators.ts`
 
 컬럼 id — `id` 우선, 없으면 `accessorKey`
 
@@ -5092,7 +5092,7 @@ function columnKey<T extends RowData>(column: TableColumnDef<T>): string | undef
 
 ### `columnMetaOf`
 
-함수 · `packages/core/src/columnFilters/deriveOperators.ts`
+함수 · `packages/core/src/filters/deriveOperators.ts`
 
 테이블 인스턴스에서 우리 `ColumnMeta` **전체**를 꺼낸다 — meta 를 통째로 넘겨야 하는 자리
 (셀 렌더러 `ctx.meta`, export `ExportColumn.meta`) 전용이다. 특정 키를 읽을 때는 그 키의 모듈 접근자
@@ -5443,7 +5443,7 @@ function defaultAggregationsFor(dataType: ColumnDataType): AggregationId[]
 
 ### `defaultGlobalFilterFields`
 
-함수 · `packages/core/src/globalFilter/applyGlobalFilter.ts`
+함수 · `packages/core/src/filters/applyGlobalFilter.ts`
 
 globalFilter 기본 대상 — 선언된 컬럼 중 **텍스트 계열**(`resolveDataKind === "text"`).
 
@@ -5465,7 +5465,7 @@ function defaultGlobalFilterFields<T extends RowData>(columns: TableColumnDefs<T
 
 ### `dependentFilterOf`
 
-함수 · `packages/core/src/columnFilters/dependentFilter.ts`
+함수 · `packages/core/src/filters/dependentFilter.ts`
 
 상위 열에 매인 선택지 읽기 — 없으면 `undefined`
 
@@ -5505,7 +5505,7 @@ function deriveAggregation<T extends RowData>(columns: TableColumnDefs<T>): Aggr
 
 ### `deriveOperators`
 
-함수 · `packages/core/src/columnFilters/deriveOperators.ts`
+함수 · `packages/core/src/filters/deriveOperators.ts`
 
 컬럼 정의에서 기본 연산자 맵을 만든다.
 
@@ -6542,7 +6542,7 @@ function headerMetaOf(column: ColumnMetaSource): HeaderMeta
 
 ### `inferVariant`
 
-함수 · `packages/core/src/columnFilters/deriveOperators.ts`
+함수 · `packages/core/src/filters/deriveOperators.ts`
 
 `filter.variant` 미지정 시 데이터 타입에서 유추
 
@@ -7488,7 +7488,7 @@ function matchTextTerm(cellValue: unknown, term: string, operator: string): bool
 
 ### `mergeOperators`
 
-함수 · `packages/core/src/columnFilters/deriveOperators.ts`
+함수 · `packages/core/src/filters/deriveOperators.ts`
 
 파생 → 초기 오버라이드 → 사용자 변경분 순으로 겹친다.
 사용자 변경분을 비우면 파생·초기 연산자로 돌아간다.
@@ -7959,7 +7959,7 @@ function presetToSearchState(preset: PresetSearchPart, current: SearchState, bas
 
 ### `pruneCascadeValues`
 
-함수 · `packages/core/src/columnFilters/cascade.ts`
+함수 · `packages/core/src/filters/cascade.ts`
 
 상위가 바뀌어 더 이상 고를 수 없게 된 하위 **값**을 걷어낸다.
 
@@ -8155,7 +8155,7 @@ function relationTreeLevels(columns: ReadonlyArray<{ key: string; type?: string;
 
 ### `resolveCascadeOptions`
 
-함수 · `packages/core/src/columnFilters/cascade.ts`
+함수 · `packages/core/src/filters/cascade.ts`
 
 상위 필터 값에 따라 하위 컬럼의 선택지를 좁힌다 — `options: cascade({ dependsOn, items })` 열.
 항목의 `parent` 가 상위 열에서 고른 값(글자로 비교 — 필터 값은 글자로 실린다)인 것만 남긴다.
@@ -8291,7 +8291,7 @@ function resolveMode<T extends RowData>(options: TableDataOptions<T>): TableMode
 
 ### `resolveOperatorOptions`
 
-함수 · `packages/core/src/columnFilters/deriveOperators.ts`
+함수 · `packages/core/src/filters/deriveOperators.ts`
 
 `filter.operators` > kind 의 `offered`(없으면 전체) > `OPERATORS_BY_VARIANT[variant]`
 
@@ -8326,7 +8326,7 @@ function resolvePeriod(token: string, now?: Date): [Date, Date] | null
 
 ### `resolveVariant`
 
-함수 · `packages/core/src/columnFilters/deriveOperators.ts`
+함수 · `packages/core/src/filters/deriveOperators.ts`
 
 `filter.variant` > kind 의 힌트(`variant`/`dataKind`) > `meta.dataType` 유추
 
@@ -8553,7 +8553,7 @@ function serverAggregationKeys(registry?: Registry<AggregationDef>): Aggregation
 
 ### `serverPivotResult`
 
-함수 · `packages/core/src/server/serverPivot.ts`
+함수 · `packages/core/src/pivot/serverPivot.ts`
 
 서버 피벗 응답 → 렌더러가 쓰는 `PivotResult`.
 
@@ -8577,7 +8577,7 @@ function serverPivotResult(response: ServerPivotResponse, options?: ServerPivotO
 
 ### `serverPivotResultFromLong`
 
-함수 · `packages/core/src/server/serverPivot.ts` · 안내: [서버 피벗 › usePivot 없이 요청하기](guides/pivot-server.md#usepivot-없이-요청하기)
+함수 · `packages/core/src/pivot/serverPivot.ts` · 안내: [서버 피벗 › usePivot 없이 요청하기](guides/pivot-server.md#usepivot-없이-요청하기)
 
 long 형식 서버 피벗 응답 → `PivotResult`.
 
@@ -8891,7 +8891,7 @@ function toSelectionSource<T extends RowData>(src: AnySelectionSource<T>): Selec
 
 ### `toServerSpec`
 
-함수 · `packages/core/src/server/usePivot.ts` · 안내: [서버 피벗 › usePivot 없이 요청하기](guides/pivot-server.md#usepivot-없이-요청하기)
+함수 · `packages/core/src/pivot/usePivot.ts` · 안내: [서버 피벗 › usePivot 없이 요청하기](guides/pivot-server.md#usepivot-없이-요청하기)
 
 서버 계약의 피벗 명세 — 백엔드 넷은 `max_pivot_values` 로 열 상한을 읽고(프론트 이름 그대로면 무시돼 상한이 50 으로 돌아갔다),
 집계는 대문자 계약 이름(`"SUM"`)만 받는다. 명세의 `agg: "sum"` 은 여기서 바꾼다.

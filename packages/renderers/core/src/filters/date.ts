@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from "react";
-import type { FilterField } from "../../../../core/src/columnFilters/filter";
+import type { FilterField } from "../../../../core/src/filters/filter";
 import { dateFilterModeOf } from "../../../../core/src/columns/dateMeta";
 import { PERIOD_TOKENS, resolvePeriod } from "../../../../core/src/filters/date";
 import { isValuelessOperator } from "../../../../core/src/filters/operators";

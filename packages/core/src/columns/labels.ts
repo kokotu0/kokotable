@@ -1,6 +1,6 @@
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../types/column";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { flattenColumnDefs, selectOptionsOf, type ColumnMetaSource } from "./read";
 
 /** 컬럼 값 → 표시 라벨. 못 찾으면 undefined */

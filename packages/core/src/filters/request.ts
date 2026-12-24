@@ -1,9 +1,9 @@
 import type { AnyFilterKind, ColumnFilterEntry } from "./filter";
-import type { FilterOperator } from "../filters/operators";
-import { isListValueOperator, isValuelessOperator } from "../filters/operators";
-import { isFilterValueEmpty, wireOperator } from "../filters/kind";
-import { toListFilterValue } from "../filters/list";
-import { toContractRelationValue } from "../filters/relation";
+import type { FilterOperator } from "./operators";
+import { isListValueOperator, isValuelessOperator } from "./operators";
+import { isFilterValueEmpty, wireOperator } from "./kind";
+import { toListFilterValue } from "./list";
+import { toContractRelationValue } from "./relation";
 
 export type KindMap = ReadonlyMap<string, AnyFilterKind>;
 
