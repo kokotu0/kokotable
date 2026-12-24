@@ -290,7 +290,7 @@ export interface UseRowActionsReturn<T extends RowData> {
 }
 
 /** 이 행에 보이는 작업(`show` 가 참인 것) */
-export function shownActions<T extends RowData>(row: Row<T>, actions: ReadonlyArray<TableRowAction<T>>): Array<TableRowAction<T>> {
+function shownActions<T extends RowData>(row: Row<T>, actions: ReadonlyArray<TableRowAction<T>>): Array<TableRowAction<T>> {
   const ctx = rowContextOf(row);
   return actions.filter((action) => action.show?.(row.original, ctx) ?? true);
 }
