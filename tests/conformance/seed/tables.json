@@ -94,6 +94,15 @@
         "amount": { "type": "number", "nullable": true }
       },
       "globalSearch": ["name", "region"]
+    },
+    "period_rows": {
+      "primaryKey": "idx",
+      "columns": {
+        "idx": { "type": "integer" },
+        "name": { "type": "text" },
+        "created_at": { "type": "datetime" }
+      },
+      "globalSearch": ["name"]
     }
   }
 }

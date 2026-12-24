@@ -1,4 +1,4 @@
-// 공통 시험 묶음이 다루지 않는 것 — 선언 오류, 서버 스코프(where), soft delete 끄기, 관계 hasAny · hasAll,
+// 공통 시험 묶음 밖의 것 — 선언 오류, 서버 스코프(where), soft delete 끄기, 관계 hasAny · hasAll,
 // 상대 기간(inPeriod), 피벗의 행 축 쪽 · 정렬, 계약 밖의 키. 같은 씨앗 SQLite 위에서 본다.
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

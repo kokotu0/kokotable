@@ -73,6 +73,13 @@
       "expect": {"ids": [1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14], "rowCount": 12}
     },
     {
+      "case": "N:1 관계 조건 isNull 에 true — 지역이 없는 고객의 주문만 남는다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "customer", "value": {"groups": [{"conditions": [{"column": "region", "operator": "isNull", "value": true}]}]}}], "columnFilterFns": {"customer": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [5, 11], "rowCount": 2}
+    },
+    {
       "case": "선형 — 관계는 값의 relation 에서 읽는다(필터 id 는 관계 이름이 아니어도 된다)",
       "table": "orders",
       "modes": ["client", "server"],

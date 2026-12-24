@@ -1,6 +1,6 @@
 {
   "$schema": "../schema/case.schema.json",
-  "description": "관계 — N:1(customer.*) 경로 필터, 1:N(items) hasChild · hasNotChild · 경로 필터. 1:N 은 soft delete 된 자식을 세지 않는다. 1:N 은 서버 전용.",
+  "description": "관계 — N:1(customer.*) 경로 필터, 1:N(items) hasChild · hasNotChild · 경로 필터. 1:N 은 soft delete 된 자식을 세지 않는다. 1:N 의 hasChild · hasNotChild · 경로 필터는 서버 전용, 관계 조건(hasAny · hasAll)과 수량 비교(linear*)는 두 모드.",
   "cases": [
     {
       "case": "hasChild — 살아 있는 품목이 있는 주문(지운 품목만 있으면 빠진다)",
@@ -402,6 +402,1140 @@
         }
       },
       "note": "JOIN 하면 부모 행이 자식 수만큼 겹친다 — 거르기는 EXISTS 로 되지만 정렬은 400"
+    },
+    {
+      "case": "관계 조건 qty equals",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "qty",
+                      "operator": "equals",
+                      "value": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          3,
+          7,
+          12,
+          14
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "관계 조건 qty notEquals",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "qty",
+                      "operator": "notEquals",
+                      "value": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          3,
+          4,
+          7,
+          8,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 7
+      }
+    },
+    {
+      "case": "관계 조건 qty greaterThan",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "qty",
+                      "operator": "greaterThan",
+                      "value": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          8
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "관계 조건 qty greaterThanOrEqual",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "qty",
+                      "operator": "greaterThanOrEqual",
+                      "value": 4
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          8
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "관계 조건 qty lessThan",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "qty",
+                      "operator": "lessThan",
+                      "value": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "관계 조건 qty lessThanOrEqual",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "qty",
+                      "operator": "lessThanOrEqual",
+                      "value": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "관계 조건 isNull true",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "sku",
+                      "operator": "isNull",
+                      "value": true
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "관계 조건 isNull false",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "sku",
+                      "operator": "isNull",
+                      "value": false
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          6,
+          7,
+          8,
+          9,
+          10,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 12
+      }
+    },
+    {
+      "case": "관계 조건 notContains",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "sku",
+                      "operator": "notContains",
+                      "value": "a"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          3,
+          4,
+          6,
+          7,
+          9,
+          10,
+          13,
+          14
+        ],
+        "rowCount": 9
+      }
+    },
+    {
+      "case": "hasAll — 묶음마다 맞는 줄이 있어야 한다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "sku",
+                      "operator": "equals",
+                      "value": "A"
+                    }
+                  ]
+                },
+                {
+                  "conditions": [
+                    {
+                      "column": "sku",
+                      "operator": "equals",
+                      "value": "B"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAll"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "hasAll — 한 묶음 안은 같은 줄",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "sku",
+                      "operator": "equals",
+                      "value": "A"
+                    },
+                    {
+                      "column": "qty",
+                      "operator": "greaterThan",
+                      "value": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAll"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          8,
+          12
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "수량 비교 eq 2",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2,
+                  "quantity_op": "eq"
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2,
+                  "quantity_op": "eq"
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearContains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          9
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "수량 비교 gte 2",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2,
+                  "quantity_op": "gte"
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2,
+                  "quantity_op": "gte"
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearContains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          8,
+          9
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "수량 비교 lte 2",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2,
+                  "quantity_op": "lte"
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2,
+                  "quantity_op": "lte"
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearContains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          9,
+          13
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "수량 비교 gt 2",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2,
+                  "quantity_op": "gt"
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2,
+                  "quantity_op": "gt"
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearContains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          8
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "수량 비교 lt 2",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2,
+                  "quantity_op": "lt"
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2,
+                  "quantity_op": "lt"
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearContains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "수량 연산자를 안 적으면 gte",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearContains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          8,
+          9
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "linearExact — 다른 줄이 있으면 아니다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "exact",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2,
+                  "quantity_op": "eq"
+                }
+              ],
+              "match_all": true,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearExact"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "linearExact — 줄 둘이 모두 맞는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "exact",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2,
+                  "quantity_op": "eq"
+                },
+                {
+                  "target_idx": 250,
+                  "quantity": 2,
+                  "quantity_op": "eq"
+                }
+              ],
+              "match_all": true,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearExact"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "linearExact — 수량 연산자와 match_all 을 보지 않고 수량이 같아야 한다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "exact",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2,
+                  "quantity_op": "gte"
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearExact"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "match_all false — 하나라도",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "exists",
+              "terms": [
+                {
+                  "target_idx": 500
+                },
+                {
+                  "target_idx": 400
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearExists"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          8
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "terms 빈 목록",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "terms": [],
+              "match_all": true,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearContains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 14
+      }
     }
   ]
 }
