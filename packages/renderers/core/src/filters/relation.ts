@@ -61,6 +61,14 @@ export function relationOperatorLabel(labels: KokoTableLabels, operator: Relatio
 /** 하위 컬럼의 `load(fn)` */
 const loaderOf = (column?: RelationField) => (isLoadedOptions(column?.options) ? column.options as LoadedOptions<RelationInnerOption> : undefined);
 
+// `load(fn)` 마다 제 함수 — 나무 칸은 받은 목록을 이 함수로 기억하므로, 같은 fn 으로 새로 만든 `load` 는 다시 부른다
+const treeLoads = new WeakMap<LoadedOptions<RelationInnerOption>, NonNullable<RelationValueInput["load"]>>();
+function treeLoadOf(loader: LoadedOptions<RelationInnerOption>) {
+  let run = treeLoads.get(loader);
+  if (!run) treeLoads.set(loader, (run = async () => [...await loader.load()]));
+  return run;
+}
+
 const isPickable = (column: RelationField, value: unknown) => relationOptionsOf(column).some((option) => String(option.value) === value);
 
 /**
@@ -101,7 +109,7 @@ export interface RelationValueInput {
   /** `tree` 칸의 고른 경로 목록. */
   paths?: string[];
   /** `tree` 칸의 선택지를 불러오는 함수(하위 컬럼의 `load(fn)`) — 있으면 `options` 대신. */
-  load?: LoadedOptions<RelationInnerOption>["load"];
+  load?: () => Promise<Array<{ value: string | number; label: string; parent?: string | number }>>;
   /** 칸 글자 → 조건 값. */
   parse: (raw: string) => RelationCondition["value"];
   /** 글자 칸의 자리표시. */
@@ -135,10 +143,11 @@ export function relationValueInput(
     };
   }
   if (column?.type === "tree") {
+    const loader = loaderOf(column);
     return {
       ...base, type: "tree", value: "",
       paths: (Array.isArray(condition.value) ? condition.value : []).map(String),
-      ...(loaderOf(column) ? { load: loaderOf(column)!.load } : {}),
+      ...(loader ? { load: treeLoadOf(loader) } : {}),
       options: relationOptionsOf(column).map((option) => ({
         value: String(option.value), label: option.label,
         ...(option.parent != null ? { parent: String(option.parent) } : {}),
@@ -149,11 +158,12 @@ export function relationValueInput(
   if (column?.type === "select") {
     const value = String(condition.value ?? "");
     const options = relationOptionsOf(column);
+    const loading = isOptionsLoading(loaderOf(column));
     return {
       ...base, type: "select", value,
       options: [
-        // 아직 고르지 않은 값의 자리 — 없으면 브라우저가 첫 선택지를 고른 것처럼 보인다
-        ...(value === "" && !isPickable(column, "") ? [{ value, label: isOptionsLoading(loaderOf(column)) ? ui.optionsLoading : ui.selectPlaceholder }] : []),
+        // 아직 고르지 않았거나 라벨을 못 받은 값의 자리 — 없으면 칸이 비거나 브라우저가 첫 선택지를 고른 것처럼 보인다
+        ...((value === "" || loading) && !isPickable(column, value) ? [{ value, label: loading ? ui.optionsLoading : ui.selectPlaceholder }] : []),
         ...options.map((option) => ({ value: String(option.value), label: option.label })),
       ],
       parse: (raw) => options.find((option) => String(option.value) === raw)?.value ?? raw,

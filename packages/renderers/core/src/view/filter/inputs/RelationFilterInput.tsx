@@ -63,7 +63,7 @@ function useLoadedTreeOptions(load: RelationValueInput["load"]) {
     let alive = true;
     let pending = loadedTreeOptions.get(load);
     if (!pending) {
-      pending = (async () => load())().then((list) => list.map((option) => ({
+      pending = load().then((list) => list.map((option) => ({
         value: String(option.value), label: option.label,
         ...(option.parent != null ? { parent: String(option.parent) } : {}),
       })));

@@ -1500,11 +1500,11 @@ interface RelationValueInput
 | `value` | `string` | 해당 없음 (필수) | 칸에 보일 값(글자). 불리언은 `"true"` / `"false"`. |
 | `options` | `Array<{ value: string; label: string; parent?: string }>` | 해당 없음 (필수) | 선택지 — `boolean` 은 예/아니오, `select` 는 하위 컬럼 선택지, `tree` 는 `parent` 로 이어진 나무 선택지. |
 | `paths?` | `string[]` | 미기재 | `tree` 칸의 고른 경로 목록. |
-| `load?` | `LoadedOptions<RelationInnerOption>["load"]` | 미기재 | `tree` 칸의 선택지를 불러오는 함수(하위 컬럼의 `load(fn)`) — 있으면 `options` 대신. |
+| `load?` | `() => Promise<Array<{ value: string \| number; label: string; parent?: string \| number }>>` | 미기재 | `tree` 칸의 선택지를 불러오는 함수(하위 컬럼의 `load(fn)`) — 있으면 `options` 대신. |
 | `parse` | `(raw: string) => RelationCondition["value"]` | 해당 없음 (필수) | 칸 글자 → 조건 값. |
 | `placeholder` | `string` | 해당 없음 (필수) | 글자 칸의 자리표시. |
 
-관련: [`LoadedOptions`](api-kokotable.md#loadedoptions) · [`RelationInnerOption`](api-engine.md#relationinneroption) · [`RelationCondition`](api-engine.md#relationcondition)
+관련: [`RelationCondition`](api-engine.md#relationcondition)
 
 ### `RenderHeaderContext`
 
