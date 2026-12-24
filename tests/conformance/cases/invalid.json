@@ -1106,6 +1106,34 @@
       "modes": ["server"],
       "request": {"grouping": ["status"], "groupExpansion": {"path": [{"key": "items", "value": null}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "items: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다"}}
+    },
+    {
+      "case": "N:1 관계의 열을 집계 키로 쓰면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "aggregation": {"customer.name": ["count"]}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "집계할 수 없는 열 — 'customer.name'"}}
+    },
+    {
+      "case": "묶지 않아도 N:1 관계의 열을 집계 키로 쓰면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": [], "aggregation": {"customer.name": ["count"]}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "집계할 수 없는 열 — 'customer.name'"}}
+    },
+    {
+      "case": "N:1 관계 이름을 집계 키로 쓰면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "aggregation": {"customer": ["count"]}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "집계할 수 없는 열 — 'customer'"}}
+    },
+    {
+      "case": "1:N 관계 이름을 집계 키로 쓰면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "aggregation": {"items": ["count"]}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "집계할 수 없는 열 — 'items'"}}
     }
   ]
 }

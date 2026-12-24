@@ -637,7 +637,7 @@ def test_relation_condition_follows_every_hop(db: Session, model, relation, colu
 
 @pytest.mark.parametrize("operator", ["hasAny", "hasAll"])
 def test_relation_filter_on_a_nested_relation(db: Session, operator: str) -> None:
-    """The filter's own id may cross N:1 relations. Behind a list it would repeat the parent row - 400."""
+    """The filter's own id may cross N:1 relations and lists. More on lists: test_relation_depth.py."""
     column = "comments.post.author.email"
     posts = TableQuery(SecPost, extra_paths=["author.posts", f"author.posts.{column}"], limits=TableLimits(max_path_depth=9))
 
@@ -647,8 +647,8 @@ def test_relation_filter_on_a_nested_relation(db: Session, operator: str) -> Non
 
     assert (matching("alice@a"), matching("bob@b"), matching("gone@a")) == ([1], [2], [])
     tenants = TableQuery(SecTenant, extra_paths=["users.posts", "users.posts.title"])
-    title = {"groups": [{"conditions": [{"column": "title", "operator": "contains", "value": "a"}]}]}
-    rejected(tenants, db, flt("users.posts", title, operator))
+    title = {"groups": [{"conditions": [{"column": "title", "operator": "contains", "value": "a_b"}]}]}
+    assert idxs(tenants.run(db, flt("users.posts", title, operator))) == [2]
 
 
 def test_relation_condition_reads_an_enum_like_the_dotted_filter(db: Session) -> None:

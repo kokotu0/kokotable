@@ -19,7 +19,7 @@ groupExpansion이 없으면 path=[], offset=0, limit=pageSize로 동작합니다
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, List, Optional, Tuple, cast
 
@@ -35,9 +35,9 @@ from kokotable_server.errors import HTTPException
 from kokotable_server.request import GroupExpansion, GroupState, Pagination
 from kokotable_server.serialize import GroupNode, GroupsResult
 
-from ..filters.coerce import UTC_DATETIME, coerce_value, datetime_param, is_number_type, number_param, python_type
+from ..filters.coerce import UTC_DATETIME, coerce_value, datetime_param, number_param, python_type, to_datetime
 from ..filters.column import _coerce_enum_filter_value
-from .aggregate import AGGREGATION_SKIPPED_KEYS, AggMixin
+from .aggregate import AGGREGATION_SKIPPED_KEYS, AggMixin, Once
 from .transforms import path_value_fits, transform_expr, unit_mismatch
 
 logger = logging.getLogger(__name__)
@@ -55,9 +55,28 @@ def _source_column_names(model) -> set:
     return {c.name for c in model.__table__.columns}
 
 
-def _is_relationship(column) -> bool:
+def is_relationship(column) -> bool:
     """해석 결과가 관계 속성인가 — 그룹 축·경로 값으로 쓰면 SQL 이 깨진다."""
     return isinstance(getattr(column, "property", None), RelationshipProperty)
+
+
+def _path_value(column, value):
+    """펼친 그룹의 값을 열 타입으로 — 그 열에 들어갈 수 없으면 None. 그대로 묶으면 PostgreSQL 이 500 을 낸다."""
+    labels = getattr(column.type, "enums", None)
+    if labels:
+        # 응답의 group_value 는 enum 의 **값**이다 — 이름을 저장한 열에서도 경로가 맞게 저장 꼴로 바꾼다
+        value = _coerce_enum_filter_value(column, value)
+        if value in labels:
+            return value
+        return next((member for member in getattr(column.type, "enum_class", None) or () if member.value == value), None)
+    try:
+        # 응답의 ISO 글자를 시각으로 — SQLite 에 저장한 공백 구분 시각과도 일치한다
+        value = to_datetime(value) if python_type(column) is datetime else coerce_value(column, value)
+    except ValueError:
+        return None
+    if isinstance(value, datetime) and (value.tzinfo is None or isinstance(column.type, UTC_DATETIME)):
+        return datetime_param(column, value)
+    return value
 
 
 class GroupMixin(AggMixin):
@@ -121,7 +140,7 @@ class GroupMixin(AggMixin):
 
             try:
                 column = self._column(col_name)
-                if _is_relationship(column):
+                if is_relationship(column):
                     if col_name in transforms:
                         raise unit_mismatch(col_name)
                     raise ValueError("관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다")
@@ -255,6 +274,10 @@ class GroupMixin(AggMixin):
             if key not in AGGREGATION_SKIPPED_KEYS and key not in self._aggregation_keys_checked:
                 self._authorize(key, "aggregation")
         self._collect_group_path(expansion)
+        if self._group_state.mode == "groups":
+            lines = [key for key in self.request.aggregation or {} if "." in key and key not in self.extras]
+            self._expand_values(lines)
+            self.project(lines)
         return self
 
     def _collect_group_path(
@@ -278,7 +301,7 @@ class GroupMixin(AggMixin):
                 column = self.extras.get(path_item.key) if transform is not None else None
                 if column is None:
                     column = self._column(path_item.key)
-                    if _is_relationship(column):
+                    if is_relationship(column):
                         raise ValueError("관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다")
                 if transform is not None:
                     # 묶는 단위가 있으면 그 단위의 값으로 펼친다 — 빈 그룹은 원래 열이 NULL 인 행이다
@@ -289,30 +312,10 @@ class GroupMixin(AggMixin):
                         == number_param(path_item.value)
                     )
                     continue
-                # 응답의 group_value 는 enum 의 **값**으로 직렬화돼 돌아온다 — 필터와 같은
-                # 저장형 정규화를 거쳐야 이름 저장 컬럼에서도 경로가 맞는다.
-                value = _coerce_enum_filter_value(column, path_item.value)
-                # 응답의 ISO 문자열을 열 타입에 맞춰 묶어야 SQLite 에 저장한 공백 구분 시각과도 일치한다.
-                if isinstance(value, str):
-                    try:
-                        if python_type(column) is datetime:
-                            value = datetime.fromisoformat(value)
-                            if value.tzinfo is None or isinstance(column.type, UTC_DATETIME):
-                                value = datetime_param(column, value)
-                        elif python_type(column) is date:
-                            value = date.fromisoformat(value)
-                    except ValueError as exc:
-                        raise HTTPException(status_code=400, detail="그룹 날짜를 해석할 수 없습니다.") from exc
-                # Decimal 의 그룹 값은 글자('5.00')로 나갔다가 그대로 돌아온다
-                if value is not None and (is_number_type(python_type(column)) or python_type(column) in (bool, str)):
-                    try:
-                        value = coerce_value(column, value)
-                    except ValueError:
-                        value = None
-                    if value is None:
-                        # 그 열에 들어갈 수 없는 값의 그룹은 없다
-                        self.conditions.append(false())
-                        continue
+                value = None if path_item.value is None else _path_value(column, path_item.value)
+                if value is None and path_item.value is not None:
+                    self.conditions.append(false())  # 그 열에 들어갈 수 없는 값의 그룹은 없다
+                    continue
                 self.conditions.append(column == value)
             except ValueError as e:
                 # 건너뛰면 펼치지 않은 그룹의 행까지 200 으로 나간다 — 그룹 축과 같은 400
@@ -330,9 +333,10 @@ class GroupMixin(AggMixin):
             return None
         next_label = gs.labels[len(gs.expansion.path)]
 
-        relevant_extras = [(col, label) for col, label in gs.extra_columns if label == next_label]
-        filtered_subquery = self._build_filtered_subquery(self._statement(), relevant_extras)
-        sub_col = filtered_subquery.c[next_label]
+        extras = [(col, label) for col, label in gs.extra_columns if label == next_label] + self._row_keys()
+        filtered_subquery = self._build_filtered_subquery(self._statement(), extras)
+        once = Once(filtered_subquery, [filtered_subquery.c[next_label]])
+        sub_col = once.columns[next_label]
 
         # 정렬 — 빈 그룹(NULL)은 방향과 상관없이 맨 뒤. DB 기본에 맡기면 SQLite 는
         # 오름차순에서 앞, PostgreSQL 은 뒤라 같은 요청의 첫 그룹 페이지가 DB 마다 달랐다.
@@ -343,12 +347,12 @@ class GroupMixin(AggMixin):
         # 집계 (AggMixin) — 타입 안전 검증 포함
         # 묶는 단위로 묶었으면 원래 열도 이 단계의 집계에서 뺀다 — 클라이언트처럼 묶은 열 자신은 집계하지 않는다
         skipped = {next_label, gs.original_name_map[next_label]}
-        agg_exprs = self._build_aggregate_expressions(filtered_subquery, skipped)
+        agg_exprs = self._build_aggregate_expressions(once, skipped)
 
         return (
             select(
                 sub_col,
-                func.count().label("_count"),
+                once.count().label("_count"),  # 건수는 표의 행(주문)의 수다
                 func.count().over().label("_total"),  # LIMIT 전 전체 그룹 수 (윈도우)
                 *agg_exprs,
             )

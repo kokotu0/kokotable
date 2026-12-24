@@ -1046,6 +1046,12 @@ class Join:
     to_one: bool = False  # 대상의 기본 키로 잇는 LEFT 조인 — 걸어도 행 수가 그대로라, 건수는 조건이 읽을 때만 건다
 
 
+def primary_key(entity: Any) -> List[ColumnElement]:
+    """모델이나 그 별칭의 기본 키 — 열 이름이 필드 이름과 달라도 찾는다."""
+    mapper = sa_inspect(entity).mapper
+    return [getattr(entity, mapper.get_property_by_column(column).key) for column in mapper.primary_key]
+
+
 class PathResolver:
     """중첩 경로 해석 클래스
 

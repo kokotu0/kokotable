@@ -1706,6 +1706,27 @@
           }
         ]
       }
+    },
+    {
+      "case": "enum 에 없는 값의 그룹을 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "groupExpansion": {"path": [{"key": "status", "value": "없는 상태"}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "enum 열의 그룹을 숫자로 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "groupExpansion": {"path": [{"key": "status", "value": 5}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "글자를 만드는 가상 열의 그룹을 숫자로 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["label"], "groupExpansion": {"path": [{"key": "label", "value": 5}], "offset": 0, "limit": 50}, "virtualColumns": {"label": {"expr": "[{region}]", "type": "string"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
     }
   ]
 }
