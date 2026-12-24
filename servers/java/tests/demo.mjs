@@ -21,7 +21,7 @@ async function api(path, request, status = 200) {
 const { koko } = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
 assert.deepEqual(await api("/health"), { ok: true, contractVersion: koko.contractVersion });
 const schema = await api("/schema");
-assert.ok(schema.modelsSource && schema.tableQuerySource && schema.erDiagram);
+assert.deepEqual(Object.keys(schema).sort(), ["counts", "erDiagram", "samples"]);
 assert.equal(schema.counts.orders, db.prepare("SELECT count(*) AS n FROM orders").get().n);
 
 const order = db.prepare("SELECT * FROM orders ORDER BY idx DESC LIMIT 1").get();

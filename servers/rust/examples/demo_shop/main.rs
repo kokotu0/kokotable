@@ -292,8 +292,6 @@ async fn schema_payload(db: &Db, tables: &[Table]) -> Result<Value, TableError> 
         samples[&table.name] = Value::Array(result.data.into_iter().map(Value::Object).collect());
     }
     Ok(json!({
-        "modelsSource": include_str!("models.rs"),
-        "tableQuerySource": include_str!("tablequery.rs"),
         "erDiagram": er_diagram(tables),
         "counts": counts,
         "samples": samples,

@@ -607,7 +607,7 @@ async function examplePanels(page, base) {
   const live = await height();
   const note = "데모 서버만 넣는 디버그 정보 — 실제 서버(라이브러리)의 응답에는 없습니다";
   const panel = demo.getByRole("tabpanel");
-  for (const name of ["요청", "SQL", "응답", "데이터 모델"]) {
+  for (const name of ["요청", "SQL", "응답", "데이터 모델", "서버 코드"]) {
     await demo.getByRole("tab", { name, exact: true }).click();
     await expect(panel).toBeVisible();
     assert.equal(await height(), live, name);
@@ -619,6 +619,8 @@ async function examplePanels(page, base) {
       await expect(schema.locator("#diagram > foreignObject").first()).toBeVisible({ timeout: 15000 });
       await expect(schema.locator("#diagram path.relationship-path").first()).toBeAttached();
       await expect(panel.locator(".shop-schema > iframe:first-child")).toBeVisible();
+    } else if (name === "서버 코드") {
+      await expect(panel.locator('[data-language="python"] .token.keyword').first()).toBeVisible();
     } else {
       await expect(panel).toContainText(note);
       if (name === "SQL") await expect(panel.locator('[data-language="sql"] .token.keyword').first()).toBeVisible();

@@ -207,7 +207,7 @@ it("선택지는 중복 없이 정렬하고 종속 조건과 이름 속 와일�
 it("스키마는 파일의 실제 건수와 응답용 가공 전의 표본을 보여 준다", async () => {
   const payload = await (await fetch(`${base}/schema`)).json();
   expect(payload).toMatchObject({
-    modelsSource: expect.any(String), tableQuerySource: expect.any(String), erDiagram: expect.stringContaining('customers ||--o{ orders : "customer_idx"'),
+    erDiagram: expect.stringContaining('customers ||--o{ orders : "customer_idx"'),
     counts: { orders: 3, customers: 2, order_items: 4, products: 2 },
     samples: {
       orders: expect.arrayContaining([expect.objectContaining({ idx: 10, customer_idx: 1, paid: true })]),

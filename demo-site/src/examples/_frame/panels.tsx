@@ -3,9 +3,8 @@ import shop from "../../../../scripts/real-data/shop.json";
 import "./shop.css";
 import type { TableResponse } from "kokotable";
 import type { DemoResource } from "../_shared/contract";
-import { BACKEND_LABEL, DEMO_APIS, useDemoSettings } from "../../siteMode";
+import { DEMO_APIS, useDemoSettings } from "../../siteMode";
 import { formatBytes, formatMs, formatReceived, useDemoSchema, type Shared } from "./api";
-import { RESOURCE_PARTS, pythonBlock } from "./modelParts";
 import { cachedResult, useLive, useRecords, type Recorder, type RequestRecord } from "./recorder";
 import { decodeUrlSearchState } from "kokotable/engine";
 import { CodeBlock, type ChangedLines } from "../../code/CodeBlock";
@@ -14,7 +13,7 @@ import { CodeBlock, type ChangedLines } from "../../code/CodeBlock";
 export { CopyButton, useChangedLines } from "../../code/CodeBlock";
 
 /**
- * 예제 패널의 소스 강조 — 예제 코드(tsx) · 모델(python) · SQL 이 문서 코드와 같은 모양으로 보인다.
+ * 예제 패널의 소스 강조 — 예제 코드(tsx) · JSON · SQL 이 문서 코드와 같은 모양으로 보인다.
  * 탭이 머리 노릇을 하므로 이름표 없이 오른쪽 위 단추로 통째로 복사한다.
  */
 export function Code({ code, language, wrap = false, copy = true, lineNumbers = false, changed }: {
@@ -298,74 +297,26 @@ export function ModelPanel({ resource }: { resource: DemoResource }) {
         <span key={name}>{shopNames[name] ?? name} {count.toLocaleString()}행</span>)}</div>}
       {resource === "orders" && <Note>주문 예제에서 ‘관계 필터’를 열어 같은 품목의 상품명과 수량으로 주문을 찾습니다.</Note>}
     </div>
-    <ModelSource resource={resource} backend={backend} value={value} retry={retry} />
+    <Samples resource={resource} connected={!!DEMO_APIS[backend]} value={value} retry={retry} />
   </>;
 }
 
-function ModelSource({ resource, backend, value, retry }: ReturnType<typeof useDemoSchema> & {
-  resource: DemoResource;
-  backend: ReturnType<typeof useDemoSettings>["backend"];
-}) {
-  if (value.state === "idle" && !DEMO_APIS[backend]) return <Note>모델 소스와 표본은 데모 서버에 연결하면 볼 수 있습니다.</Note>;
-  if (value.state === "idle" || value.state === "loading") return <Note>데모 백엔드에서 모델 선언을 받는 중…</Note>;
+function Samples({ resource, connected, value, retry }: ReturnType<typeof useDemoSchema> & { resource: DemoResource; connected: boolean }) {
+  if (value.state === "idle" && !connected) return <Note>표본은 데모 서버에 연결하면 볼 수 있습니다.</Note>;
+  if (value.state === "idle" || value.state === "loading") return <Note>데모 백엔드에서 표본을 받는 중…</Note>;
   if (value.state === "error") {
     return (
       <div className="ex-alert">
-        모델 선언(<code>GET /schema</code>)을 받지 못했습니다: {value.error.message}
+        표본(<code>GET /schema</code>)을 받지 못했습니다: {value.error.message}
         <button type="button" className="ex-btn" onClick={retry}>다시 시도</button>
       </div>
     );
   }
-  const schema = value.value.body;
-  const samples = schema.samples?.[resource] ?? [];
-  if (backend !== "python") {
-    const language = backend === "java" ? "java" : backend === "rust" ? "rust" : "tsx";
-    return (
-      <div className="ex-model">
-        <Note>{BACKEND_LABEL[backend]} · GET <code>{DEMO_APIS[backend]}/schema</code></Note>
-        <h4>{resource} 앞 {samples.length}행 (DB)</h4>
-        <SampleTable rows={samples} />
-        <h4>쿼리 선언</h4>
-        <Code code={schema.tableQuerySource} language={language} />
-        {schema.modelsSource !== schema.tableQuerySource && (
-          <details className="ex-fold">
-            <summary>모델과 관계</summary>
-            <Code code={schema.modelsSource} language={language} />
-          </details>
-        )}
-      </div>
-    );
-  }
-  const parts = RESOURCE_PARTS[resource];
-  const rows = parts.rows.map((n) => pythonBlock(schema.modelsSource, n)).filter(Boolean).join("\n\n\n");
-  const query = pythonBlock(schema.tableQuerySource, parts.query);
-  const table = pythonBlock(schema.modelsSource, parts.table);
+  const samples = value.value.body.samples?.[resource] ?? [];
   return (
     <div className="ex-model">
-      <Note>
-        이 예제의 표는 데모 백엔드의 <code>{resource}</code> 입니다. 클라이언트가 거르고 정렬할 수 있는 경로는 아래 응답 모양(<code>{parts.rows[0]}</code>)의 칸뿐이고,
-        서버는 이 TableQuery 선언 하나로 요청을 SQL 로 바꿉니다.
-      </Note>
-      <h4>응답 모양 — {parts.rows.join(" · ")}</h4>
-      {rows ? <Code code={rows} language="python" /> : <Note>모델 소스에서 {parts.rows[0]} 을 찾지 못했습니다(아래 전체 소스).</Note>}
-      <h4>TableQuery 선언 — {parts.query}</h4>
-      {query ? <Code code={query} language="python" /> : <Note>TableQuery 소스에서 {parts.query} 를 찾지 못했습니다(아래 전체 소스).</Note>}
       <h4>{resource} 앞 {samples.length}행 (DB)</h4>
       <SampleTable rows={samples} />
-      {table && (
-        <>
-          <h4>테이블 모델과 관계 — {parts.table}</h4>
-          <Code code={table} language="python" />
-        </>
-      )}
-      <details className="ex-fold">
-        <summary>전체 모델 소스 (models.py)</summary>
-        <Code code={schema.modelsSource} language="python" />
-      </details>
-      <details className="ex-fold">
-        <summary>전체 TableQuery 소스 (tablequery.py)</summary>
-        <Code code={schema.tableQuerySource} language="python" />
-      </details>
     </div>
   );
 }

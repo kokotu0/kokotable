@@ -51,8 +51,7 @@ def test_schema(client) -> None:
     assert payload["counts"]["customers"] == 2_000
     assert payload["counts"]["products"] == 300
     assert payload["counts"]["order_items"] > 30_000
-    assert "Relationship(" in payload["modelsSource"] and "class OrderRow" in payload["modelsSource"]
-    assert "TableQuery(" in payload["tableQuerySource"]
+    assert set(payload) == {"erDiagram", "counts", "samples"}
     assert payload["erDiagram"].startswith("erDiagram")
     assert 'customers ||--o{ orders : "customer_idx"' in payload["erDiagram"]
     assert {name: len(rows) for name, rows in payload["samples"].items()} == {
