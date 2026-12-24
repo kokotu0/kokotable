@@ -104,6 +104,16 @@ describe("reduce — 목록의 값을 하나로 줄인 열", () => {
     expect(read.map((column) => column.accessorFn(row))).toEqual([19.75, "10.25", "9"]);
   });
 
+  it("소수의 합계는 적힌 자리까지다 — 0.1 과 0.2 의 합계를 0.3 으로 거르고 0.3 으로 내보낸다", () => {
+    const rows = [{ idx: 1, lines: [{ price: 0.1 }, { price: 0.2 }] }, { idx: 2, lines: [{ price: "1.10" }, { price: "2.20" }] }, { idx: 3, lines: [{ price: 2 ** 53 - 2 }, { price: 1 }] }];
+    const priced = defineColumns<(typeof rows)[number]>([{ type: "number", key: "lines.price", reduce: "sum", header: "합" }]);
+    const kept = (operator: FilterOperator, value: number) => runClientQuery(rows, priced, {
+      columnFilters: [{ id: "lines.price:sum", value }], columnFilterFns: { "lines.price:sum": operator },
+    }).rows.map((row) => row.idx);
+    expect([kept("equals", 0.3), kept("greaterThan", 0.3), kept("equals", 3.3)]).toEqual([[1], [2, 3], [2]]);
+    expect(toCsv(extractExportData({ rows, columns: priced })).replace(/["\uFEFF]/g, "").trim().split(/\r?\n/)).toEqual(["합", "0.3", "3.3", "9007199254740991"]);
+  });
+
   it("length 라는 열도 줄의 열이다 — 빈 목록의 길이를 세지 않는다", () => {
     const [column] = defineColumns<{ rolls: Array<{ length: number }> }>([{ type: "number", key: "rolls.length", reduce: "count", header: "롤" }]) as unknown as
       [{ accessorFn: (row: unknown) => unknown }];

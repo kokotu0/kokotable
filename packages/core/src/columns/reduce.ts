@@ -20,7 +20,13 @@ export const isReducedId = (id: string) => /:(?:sum|max|min|count)$/.test(id);
 export function reducedAccessor(path: string, reduce: Reducer, numeric: boolean): (row: unknown) => unknown {
   const keys = path.split(".");
   if (reduce === "count") return (row) => valuesThrough(row, keys).length;
-  if (reduce === "sum") return (row) => valuesThrough(row, keys).reduce<number>((total, value) => total + (Number(value) || 0), 0);
+  if (reduce === "sum") {
+    return (row) => {
+      const total = valuesThrough(row, keys).reduce<number>((sum, value) => sum + (Number(value) || 0), 0);
+      // 0.1 + 0.2 는 0.30000000000000004 다 — 그대로 두면 "0.3 과 같다" 에 안 걸리고 내보낸 파일에도 그렇게 적힌다
+      return Number.isInteger(total) ? total : Number(total.toPrecision(15));
+    };
+  }
   const order = (value: unknown) => (numeric ? Number(value) : value as string);
   const wins = reduce === "max" ? (a: unknown, b: unknown) => order(a) > order(b) : (a: unknown, b: unknown) => order(a) < order(b);
   return (row) => valuesThrough(row, keys).reduce((best, value) => (best === null || wins(value, best) ? value : best), null);
