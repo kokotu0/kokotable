@@ -3,7 +3,7 @@ import type { TableColumnDef, TableColumnDefs, ColumnMeta } from "../types/colum
 import type { FilterOperator, FilterVariant } from "../filters/operators";
 import { OPERATORS_BY_VARIANT } from "../filters/operators";
 import { filterKindVariant, resolveFilterKind } from "../filters/kind";
-import { cascadeLevelsOf } from "../columns/presets/cascade";
+import { cascadeLevelsOf } from "../columns/cascade";
 import { flattenColumnDefs } from "../columns/read";
 
 /** 컬럼 id — `id` 우선, 없으면 `accessorKey` */

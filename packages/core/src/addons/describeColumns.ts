@@ -9,9 +9,9 @@ import { columnValueKind, columnVisibility, flattenColumnDefs, isFilterHidden, s
 import type { ColumnDataType, ColumnVisibility, SelectOption, TableColumnDef, TableColumnDefs } from "../types/column";
 import type { FilterOperator, FilterVariant } from "../filters/operators";
 import { columnKey, deriveOperators, resolveOperatorOptions, resolveVariant } from "../columnFilters/deriveOperators";
-import { relationColumnsOf } from "../columns/presets/relation";
+import { relationColumnsOf } from "../columns/relation";
 import { sortExpandsToOf } from "../sorting/sortMeta";
-import { cascadeLevelsOf } from "../columns/presets/cascade";
+import { cascadeLevelsOf } from "../columns/cascade";
 
 /** `describeColumns` 가 돌려주는 컬럼 하나의 요약이다 — 필터 종류·연산자·선택지·관계 하위 컬럼을 한 번에 담는다. */
 export interface ColumnDescription {

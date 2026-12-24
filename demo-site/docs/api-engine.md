@@ -85,7 +85,7 @@ type AggRenderFn = (values: AggRenderValues, column?: unknown) => ReactNode;
 
 ### `AggRenderMeta`
 
-타입 · `packages/core/src/columns/presets/composite.ts`
+타입 · `packages/core/src/columns/composite.ts`
 
 열 meta 의 합성 집계 슬라이스 — 그룹 행 집계 셀을 그리는 `aggRender` 를 담는다. 읽기는 `aggRenderOf`.
 
@@ -500,7 +500,7 @@ const CASCADE_PATH_SEPARATOR: "\u001F"
 
 ### `CascadeFilterLevel`
 
-타입 · `packages/core/src/columns/presets/cascade.ts`
+타입 · `packages/core/src/columns/cascade.ts`
 
 통합 열이 실제로 필터를 거는 단계 필드
 
@@ -557,7 +557,7 @@ type CascadeItems<V = unknown, P = V> = ReadonlyArray<CascadeItem<V, P>> | Loade
 
 ### `CascadeMeta`
 
-타입 · `packages/core/src/columns/presets/cascade.ts`
+타입 · `packages/core/src/columns/cascade.ts`
 
 열 meta 의 단계 선택지 슬라이스 — 한 열이 필터를 거는 단계 필드(`cascadeFilterLevels`)를 담는다. 읽기는 `cascadeLevelsOf`.
 
@@ -940,7 +940,7 @@ type ColumnVisibility = "visible" | "hidden" | "never";
 
 ### `CompositeComponent`
 
-타입 · `packages/core/src/columns/presets/composite.ts`
+타입 · `packages/core/src/columns/composite.ts`
 
 합성 열의 부품 하나 — 서버가 집계할 열 `key` 와 집계 함수 `agg`. 부품마다 숨김 집계 열이 딸려 나온다
 
@@ -2570,7 +2570,7 @@ type LabelResolver = (columnId: string, value: unknown) => string | undefined;
 
 ### `LinearEditorMeta`
 
-타입 · `packages/core/src/columns/presets/linear.ts`
+타입 · `packages/core/src/columns/linear.ts`
 
 선형결합 편집기 재료 — **값이 아니다**. 요청에는 실리지 않는다.
 
@@ -2633,7 +2633,7 @@ interface LinearFilterValue
 
 ### `LinearMeta`
 
-타입 · `packages/core/src/columns/presets/linear.ts`
+타입 · `packages/core/src/columns/linear.ts`
 
 열 meta 의 선형결합 슬라이스 — 값에 실리는 기본 설정(`linearConfig`)과 화면 전용 편집기 재료(`linearEditor`)를 담는다.
 
@@ -2680,7 +2680,7 @@ type LinearQuantityOp = "eq" | "gte" | "lte" | "gt" | "lt";
 
 ### `LinearTargetOption`
 
-타입 · `packages/core/src/columns/presets/linear.ts`
+타입 · `packages/core/src/columns/linear.ts`
 
 선형결합 대상 후보 한 건 — 화면에는 `[코드] 이름`, 값에는 `idx` 가 실린다
 
@@ -2696,7 +2696,7 @@ interface LinearTargetOption
 
 ### `LinkMeta`
 
-타입 · `packages/core/src/columns/presets/link.ts`
+타입 · `packages/core/src/columns/link.ts`
 
 열 meta 의 링크 슬라이스 — 링크 선언(`link`)을 담는다. 읽기는 `linkOf`.
 
@@ -2712,7 +2712,7 @@ interface LinkMeta
 
 ### `LinkSpec`
 
-타입 · `packages/core/src/columns/presets/link.ts`
+타입 · `packages/core/src/columns/link.ts`
 
 링크 칸의 선언 — 행에서 앱 안 경로를 만드는 `to` 와 외부 URL 허용 여부 `external`. 열의 `cell: { link }` 로 쓴다
 
@@ -3360,7 +3360,7 @@ interface Presets
 
 ### `RELATION_CONDITION_OPERATORS`
 
-값 · `packages/core/src/columns/presets/relation.ts`
+값 · `packages/core/src/columns/relation.ts`
 
 조건 연산자 전체 — `type` 을 모르는 하위 컬럼이 받는 목록
 
@@ -3382,7 +3382,7 @@ const RELATION_OPERATORS: readonly ["hasAny", "hasAll", "hasChild", "hasNotChild
 
 ### `RELATION_OPERATORS_BY_TYPE`
 
-값 · `packages/core/src/columns/presets/relation.ts`
+값 · `packages/core/src/columns/relation.ts`
 
 하위 컬럼 타입별 조건 연산자 — **첫 번째가 기본값**이다.
 
@@ -3514,7 +3514,7 @@ interface RelationConditionGroup
 
 ### `RelationConditionOperator`
 
-타입 · `packages/core/src/columns/presets/relation.ts`
+타입 · `packages/core/src/columns/relation.ts`
 
 관계 조건 한 줄의 연산자 — `RelationCondition["operator"]` 와 같다
 
@@ -3542,7 +3542,7 @@ interface RelationFilterValue
 
 ### `RelationInnerColumn`
 
-타입 · `packages/core/src/columns/presets/relation.ts`
+타입 · `packages/core/src/columns/relation.ts`
 
 관계 열의 하위 컬럼 하나 — 조건 편집기에서 고를 필드와, 그 연산자 · 값 입력을 정하는 `type` · `operators` · `options`.
 
@@ -3564,7 +3564,7 @@ interface RelationInnerColumn
 
 ### `RelationInnerOption`
 
-타입 · `packages/core/src/columns/presets/relation.ts`
+타입 · `packages/core/src/columns/relation.ts`
 
 `type: "select"` 하위 컬럼의 값 선택지
 
@@ -3592,7 +3592,7 @@ type RelationKindValue = RelationFilterValue | boolean;
 
 ### `RelationMeta`
 
-타입 · `packages/core/src/columns/presets/relation.ts`
+타입 · `packages/core/src/columns/relation.ts`
 
 열 meta 의 관계 슬라이스 — 하위 컬럼 목록(`relationColumns`)을 담는다. 읽기는 `relationColumnsOf`.
 
@@ -3660,7 +3660,7 @@ const SERVER_AGG_KEYS: AggFnKey[]
 
 ### `SafeLinkHrefOptions`
 
-타입 · `packages/core/src/columns/presets/link.ts`
+타입 · `packages/core/src/columns/link.ts`
 
 `safeLinkHref` 의 옵션 — `allowExternal` 을 켜면 `http:` · `https:` 절대 URL 도 통과시킨다.
 
@@ -4548,7 +4548,7 @@ interface WireRequestOptions
 
 ### `aggRenderOf`
 
-함수 · `packages/core/src/columns/presets/composite.ts`
+함수 · `packages/core/src/columns/composite.ts`
 
 합성 집계 렌더러 읽기 — 없으면 `undefined`
 
@@ -5005,7 +5005,7 @@ const cascadeKind: FilterKind<"cascade", EnumFilterValue, EnumOperator, unknown>
 
 ### `cascadeLevelsOf`
 
-함수 · `packages/core/src/columns/presets/cascade.ts`
+함수 · `packages/core/src/columns/cascade.ts`
 
 단계 필드 읽기 — 없으면 `undefined`
 
@@ -6974,7 +6974,7 @@ function isUnsetFilterValue(value: unknown): boolean
 
 ### `isValuelessConditionOperator`
 
-함수 · `packages/core/src/columns/presets/relation.ts`
+함수 · `packages/core/src/columns/relation.ts`
 
 값을 안 쓰는 조건 연산자 — 값 입력을 그리지 않는다
 
@@ -7060,7 +7060,7 @@ function joinCascadePath(segments: readonly unknown[]): string
 
 ### `linearConfigOf`
 
-함수 · `packages/core/src/columns/presets/linear.ts`
+함수 · `packages/core/src/columns/linear.ts`
 
 선형결합 기본 설정 읽기 — 없으면 `undefined`
 
@@ -7078,7 +7078,7 @@ function linearConfigOf(column: ColumnMetaSource): Partial<LinearFilterValue> | 
 
 ### `linearEditorOf`
 
-함수 · `packages/core/src/columns/presets/linear.ts`
+함수 · `packages/core/src/columns/linear.ts`
 
 선형결합 편집기 재료 읽기 — 없으면 `undefined`
 
@@ -7108,7 +7108,7 @@ const linearKind: FilterKind<"linear", LinearFilterValue, LinearOperator, unknow
 
 ### `linkOf`
 
-함수 · `packages/core/src/columns/presets/link.ts`
+함수 · `packages/core/src/columns/link.ts`
 
 링크 선언 읽기 — 없으면 `undefined`
 
@@ -7549,7 +7549,7 @@ function newPresetId(): string
 
 ### `newRelationCondition`
 
-함수 · `packages/core/src/columns/presets/relation.ts`
+함수 · `packages/core/src/columns/relation.ts`
 
 하위 컬럼 하나로 새 조건 한 줄 — 연산자는 그 타입의 첫 번째, 값은 그 타입의 기본값
 
@@ -8081,7 +8081,7 @@ function reconcileColumnOrder(currentIds: string[], storedOrder: string[]): stri
 
 ### `relationColumnsOf`
 
-함수 · `packages/core/src/columns/presets/relation.ts`
+함수 · `packages/core/src/columns/relation.ts`
 
 관계 하위 컬럼 읽기 — 없으면 `undefined`
 
@@ -8099,7 +8099,7 @@ function relationColumnsOf(column: ColumnMetaSource): RelationInnerColumn[] | un
 
 ### `relationConditionDefaultValue`
 
-함수 · `packages/core/src/columns/presets/relation.ts`
+함수 · `packages/core/src/columns/relation.ts`
 
 하위 컬럼·연산자에 맞는 기본값 —
 string `""` · number `0` · boolean `true` · select 첫 선택지 · isNull 계열 `true`.
@@ -8119,7 +8119,7 @@ function relationConditionDefaultValue(column?: RelationInnerColumn, operator?: 
 
 ### `relationConditionOperators`
 
-함수 · `packages/core/src/columns/presets/relation.ts`
+함수 · `packages/core/src/columns/relation.ts`
 
 이 하위 컬럼에 보일 연산자 — 컬럼 `operators` > `type` 표 > 전체
 

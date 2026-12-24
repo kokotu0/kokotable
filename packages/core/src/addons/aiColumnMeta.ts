@@ -6,8 +6,8 @@ import type { RowData } from "@tanstack/react-table";
 import { columnDataType, flattenColumnDefs, isFilterHidden, isNeverVisible, selectOptionsOf } from "../columns/read";
 import type { SelectOption, TableColumnDef, TableColumnDefs } from "../types/column";
 import { columnKey, resolveVariant } from "../columnFilters/deriveOperators";
-import { relationColumnsOf } from "../columns/presets/relation";
-import { cascadeLevelsOf } from "../columns/presets/cascade";
+import { relationColumnsOf } from "../columns/relation";
+import { cascadeLevelsOf } from "../columns/cascade";
 import { ALL_FILTER_VALUE, EMPTY_FILTER_VALUE } from "../filters/list";
 
 // ─────────────────────────────────────────────────────────────

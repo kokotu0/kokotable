@@ -7,10 +7,10 @@ import {
   relationColumnsOf,
   relationConditionDefaultValue,
   relationConditionOperators,
-} from "../../../../core/src/columns/presets/relation";
+} from "../../../../core/src/columns/relation";
 import { DEFAULT_DESCRIBE_LABELS, describeScalar } from "../../../../core/src/filters/describe";
 import type { FilterField } from "../../../../core/src/columnFilters/filter";
-import type { RelationConditionOperator, RelationInnerColumn } from "../../../../core/src/columns/presets/relation";
+import type { RelationConditionOperator, RelationInnerColumn } from "../../../../core/src/columns/relation";
 import type { RelationCondition, RelationFilterValue } from "../../../../core/src/filters/relation";
 import type { KokoTableLabels, KokoUiLabels } from "../labels";
 import { useTableLabels } from "../provider";

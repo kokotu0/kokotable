@@ -5,8 +5,8 @@
  * 읽는 곳: mui `filter/inputs/RelationFilterInput.tsx` · `filter/CompactFilterField.tsx`(요약 문구);
  * core `contracts/aiColumnMeta.ts` · `contracts/describeColumns.ts`(AI 컨텍스트 — 컬럼 정의만 읽는 쪽이 자식 구조를 안다).
  */
-import type { RelationCondition } from "../../filters/relation";
-import type { ColumnMetaSource } from "../read";
+import type { RelationCondition } from "../filters/relation";
+import type { ColumnMetaSource } from "./read";
 
 /** 관계 조건 한 줄의 연산자 — `RelationCondition["operator"]` 와 같다 */
 export type RelationConditionOperator = RelationCondition["operator"];

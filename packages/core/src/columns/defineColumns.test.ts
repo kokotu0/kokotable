@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defineColumns } from "./defineColumns";
 import { cascade, load } from "./props";
 import { footerTotal } from "../grouping/footerTotal";
-import { relationColumnsOf } from "./presets/relation";
+import { relationColumnsOf } from "./relation";
 import { aggregationOf, columnPin, isFilterHidden, isNeverVisible } from "./read";
 import { OPERATORS_BY_VARIANT } from "../filters/operators";
 

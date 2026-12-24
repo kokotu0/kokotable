@@ -7,7 +7,7 @@
  * 읽는 곳: core `columnFilters/deriveOperators.ts`(단계별 연산자) · `contracts/aiColumnMeta.ts` · `contracts/describeColumns.ts` ·
  * `state/sanitizeSearchState.ts`.
  */
-import type { ColumnMetaSource } from "../read";
+import type { ColumnMetaSource } from "./read";
 
 /** 통합 열이 실제로 필터를 거는 단계 필드 */
 export interface CascadeFilterLevel {

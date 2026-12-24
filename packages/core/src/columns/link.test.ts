@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { defineColumns } from "../defineColumns";
-import { safeLinkHref } from "../../index";
-import { linkOf } from "../../engine";
+import { defineColumns } from "./defineColumns";
+import { safeLinkHref } from "../index";
+import { linkOf } from "../engine";
 
 describe("safeLinkHref — 링크 셀 주소 검사", () => {
   it("앱 안 경로(/ 하나로 시작)와 ?…·#… 상대 주소는 통과한다", () => {

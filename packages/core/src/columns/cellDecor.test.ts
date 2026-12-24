@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineColumns } from "./defineColumns";
 import { cellDecorOf, cellPlaceholderOf, cellText, numberFormatOf } from "./cellDecor";
 import { editKindOf, editOf, editOptionsOf } from "./editMeta";
-import { linkOf } from "./presets/link";
+import { linkOf } from "./link";
 import { extractExportData, formatRowForExport } from "../addons/exportData";
 import { matchDate } from "../filters/date";
 

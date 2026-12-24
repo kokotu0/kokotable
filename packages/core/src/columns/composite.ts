@@ -2,8 +2,8 @@
  * 합성 집계 열 — `type: "composite"`. 슬라이스 `AggRenderMeta { aggRender }`.
  * 읽는 곳: mui `grouping/groupRow.tsx`(그룹 행 집계 셀 — 있으면 칩 대신 이 렌더러를 부른다).
  */
-import type { AggRenderFn } from "../../types/column";
-import type { ColumnMetaSource } from "../read";
+import type { AggRenderFn } from "../types/column";
+import type { ColumnMetaSource } from "./read";
 
 /** 합성 열의 부품 하나 — 서버가 집계할 열 `key` 와 집계 함수 `agg`. 부품마다 숨김 집계 열이 딸려 나온다 */
 export interface CompositeComponent {

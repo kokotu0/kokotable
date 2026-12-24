@@ -7,7 +7,7 @@ import { cascade, load } from "../index";
 import { aggregationOf, columnValueKind, hasSelectOptions, isFilterHidden, selectOptionsOf } from "./read";
 import { createLabelResolver } from "./labels";
 import { cellText } from "./cellDecor";
-import { cascadeLevelsOf } from "./presets/cascade";
+import { cascadeLevelsOf } from "./cascade";
 import { dependentFilterOf } from "../columnFilters/dependentFilter";
 import { pruneCascadeValues, resolveCascadeOptions } from "../columnFilters/cascade";
 import { sortExpandsToOf } from "../sorting/sortMeta";

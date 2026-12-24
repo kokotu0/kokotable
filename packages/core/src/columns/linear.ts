@@ -5,8 +5,8 @@
  * `linearConfig` 는 **값에 실려 wire 로 나가는 것**(relation·target_fk·quantity_field),
  * `linearEditor` 는 **편집기 재료**(대상 검색 함수·후보·수량 사용 여부)다. 섞이면 UI 재료가 요청에 실린다.
  */
-import type { LinearFilterValue } from "../../filters/linear";
-import type { ColumnMetaSource } from "../read";
+import type { LinearFilterValue } from "../filters/linear";
+import type { ColumnMetaSource } from "./read";
 
 /** 선형결합 대상 후보 한 건 — 화면에는 `[코드] 이름`, 값에는 `idx` 가 실린다 */
 export interface LinearTargetOption {

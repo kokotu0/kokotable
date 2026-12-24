@@ -29,9 +29,9 @@ import type {
   AlignProp, CellProp, ColumnType, EditProp, GroupProp, HeaderProp, LoadedOptions, OptionItem, OptionList, OptionValue, Options,
   PassThroughProps, SizingProps, SortSpec,
 } from "./props";
-import type { CompositeComponent } from "./presets/composite";
-import type { LinearEditorMeta } from "./presets/linear";
-import type { RelationConditionOperator, RelationInnerOption } from "./presets/relation";
+import type { CompositeComponent } from "./composite";
+import type { LinearEditorMeta } from "./linear";
+import type { RelationConditionOperator, RelationInnerOption } from "./relation";
 import type { ColumnCustom, ColumnMetaSource } from "./read";
 
 /**

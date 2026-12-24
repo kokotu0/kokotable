@@ -18,9 +18,9 @@ import type {
   AlignProp, CellProp, ColumnType, EditProp, GroupProp, HeaderProp, OptionItem, Options, SizingProps, SortSpec,
 } from "./props";
 import type { RelationField } from "./defineColumns";
-import type { CompositeComponent } from "./presets/composite";
-import type { LinearEditorMeta } from "./presets/linear";
-import type { RelationInnerColumn, RelationInnerOption } from "./presets/relation";
+import type { CompositeComponent } from "./composite";
+import type { LinearEditorMeta } from "./linear";
+import type { RelationInnerColumn, RelationInnerOption } from "./relation";
 
 /** 필터 칸을 객체로 적은 것 — 줄임(`"text"` · `false`)을 푼 뒤의 모양 */
 export type FilterInput = Omit<FilterSpec<any>, "kind" | "operators"> & {

@@ -1,6 +1,6 @@
 'use client';
 import { createRegistry } from "../../../../core/src/registry";
-import { safeLinkHref } from "../../../../core/src/columns/presets/link";
+import { safeLinkHref } from "../../../../core/src/columns/link";
 import { isModifiedClick, layerRegistry, type CellRendererDef } from "../cells";
 import { useKokoHeadlessConfig } from "../provider";
 

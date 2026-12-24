@@ -54,7 +54,7 @@ export {
   createLocalStoragePresetStore, createMemoryPresetStore, type PresetStore, type TablePreset,
 } from "./addons/presetStore";
 export { describeColumns } from "./addons/describeColumns";
-export { safeLinkHref } from "./columns/presets/link";
+export { safeLinkHref } from "./columns/link";
 
 // ── 피벗 ──
 export { usePivot, type PivotServerFn, type PivotState, type PivotStep, type UsePivotOptions } from "./server/usePivot";

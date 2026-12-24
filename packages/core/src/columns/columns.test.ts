@@ -12,11 +12,11 @@ import { cellDecorOf, formatByDataType } from "./cellDecor";
 import { editKindOf, editOf } from "./editMeta";
 import { sortExpandsToOf } from "../sorting/sortMeta";
 import { dateFilterModeOf } from "./dateMeta";
-import { linkOf } from "./presets/link";
-import { relationColumnsOf } from "./presets/relation";
-import { linearConfigOf } from "./presets/linear";
-import { aggRenderOf } from "./presets/composite";
-import { cascadeLevelsOf } from "./presets/cascade";
+import { linkOf } from "./link";
+import { relationColumnsOf } from "./relation";
+import { linearConfigOf } from "./linear";
+import { aggRenderOf } from "./composite";
+import { cascadeLevelsOf } from "./cascade";
 import { dependentFilterOf } from "../columnFilters/dependentFilter";
 import { numberFormatOf } from "./cellDecor";
 import { offeredOperators } from "../filters/operators";
@@ -302,7 +302,7 @@ describe("열 정의 — filter 가 kind·variant 를 함께 맡는다 / sort ·
   });
 });
 
-describe("프리셋 모듈 — 쓰기와 읽기가 한 모듈", () => {
+describe("열의 칸마다 짝이 되는 읽기 함수", () => {
   it("cell.link → linkOf · placeholder 는 cellDecorOf", () => {
     const column = defineColumns<Row>([{ type: "text", key: "name", header: "이름", cell: { link: { to: (p) => `/x/${p.value}` }, placeholder: "없음" } }])[0]!;
     expect(linkOf(column)?.to({ value: "a" })).toBe("/x/a");

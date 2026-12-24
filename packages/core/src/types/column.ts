@@ -30,11 +30,11 @@
  * | `EditMeta` | `columns/editMeta.ts` | `edit` | `edit` → `editOf` · `editKindOf` · `editOptionsOf` |
  * | `SortMeta` | `sorting/sortMeta.ts` | `sortExpandsTo` | `sort: { expandsTo }` → `sortExpandsToOf` |
  * | `DateFilterMeta` | `columns/dateMeta.ts` | `dateFilterMode` | `filter: { dateMode }` → `dateFilterModeOf` |
- * | `LinkMeta` | `columns/presets/link.ts` | `link` | `cell: { link }` → `linkOf` |
- * | `RelationMeta` | `columns/presets/relation.ts` | `relationColumns` | `type: "relation"` 의 `fields` → `relationColumnsOf` |
- * | `LinearMeta` | `columns/presets/linear.ts` | `linearConfig` | `type: "linear"` 의 `config` · `editor` → `linearConfigOf` |
- * | `AggRenderMeta` | `columns/presets/composite.ts` | `aggRender` | `type: "composite"` 의 `aggRender` → `aggRenderOf` |
- * | `CascadeMeta` | `columns/presets/cascade.ts` | `cascadeFilterLevels` | `options: cascade({ levels })` → `cascadeLevelsOf` |
+ * | `LinkMeta` | `columns/link.ts` | `link` | `cell: { link }` → `linkOf` |
+ * | `RelationMeta` | `columns/relation.ts` | `relationColumns` | `type: "relation"` 의 `fields` → `relationColumnsOf` |
+ * | `LinearMeta` | `columns/linear.ts` | `linearConfig` | `type: "linear"` 의 `config` · `editor` → `linearConfigOf` |
+ * | `AggRenderMeta` | `columns/composite.ts` | `aggRender` | `type: "composite"` 의 `aggRender` → `aggRenderOf` |
+ * | `CascadeMeta` | `columns/cascade.ts` | `cascadeFilterLevels` | `options: cascade({ levels })` → `cascadeLevelsOf` |
  * | `DependentFilterSlice` | `columnFilters/dependentFilter.ts` | `dependentFilter` | `options: cascade({ dependsOn })` → `dependentFilterOf` |
  * | `OptionsMeta` | `columns/options.ts` | `optionsLoad` · `optionsAll` | `options: load(fn)` → `selectOptionsOf` · `optionsLoadingOf` |
  * | — | `columns/read.ts` | `custom?: Ext` | `custom` → `customOf` |
@@ -54,11 +54,11 @@ import type { CellDecorMeta } from "../columns/cellDecor";
 import type { EditMeta } from "../columns/editMeta";
 import type { SortMeta } from "../sorting/sortMeta";
 import type { DateFilterMeta } from "../columns/dateMeta";
-import type { LinkMeta } from "../columns/presets/link";
-import type { RelationMeta } from "../columns/presets/relation";
-import type { LinearMeta } from "../columns/presets/linear";
-import type { AggRenderMeta } from "../columns/presets/composite";
-import type { CascadeMeta } from "../columns/presets/cascade";
+import type { LinkMeta } from "../columns/link";
+import type { RelationMeta } from "../columns/relation";
+import type { LinearMeta } from "../columns/linear";
+import type { AggRenderMeta } from "../columns/composite";
+import type { CascadeMeta } from "../columns/cascade";
 import type { DependentFilterSlice } from "../columnFilters/dependentFilter";
 import type { OptionsMeta } from "../columns/options";
 

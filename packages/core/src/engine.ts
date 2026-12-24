@@ -44,14 +44,14 @@ export { type HeaderMeta, headerMetaOf } from "./columns/headerMeta";
 export { type LabelResolver, createLabelResolver, selectOptionLabel } from "./columns/labels";
 export { localizeOptions } from "./columns/optionLabels";
 export { type OptionsMeta, optionsLoadingOf } from "./columns/options";
-export { type CascadeMeta, cascadeLevelsOf } from "./columns/presets/cascade";
-export { type AggRenderMeta, aggRenderOf } from "./columns/presets/composite";
-export { type LinearMeta, linearConfigOf, linearEditorOf } from "./columns/presets/linear";
-export { type LinkMeta, linkOf } from "./columns/presets/link";
+export { type CascadeMeta, cascadeLevelsOf } from "./columns/cascade";
+export { type AggRenderMeta, aggRenderOf } from "./columns/composite";
+export { type LinearMeta, linearConfigOf, linearEditorOf } from "./columns/linear";
+export { type LinkMeta, linkOf } from "./columns/link";
 export {
   RELATION_CONDITION_OPERATORS, RELATION_OPERATORS_BY_TYPE, type RelationMeta, isValuelessConditionOperator,
   newRelationCondition, relationColumnsOf, relationConditionDefaultValue, relationConditionOperators,
-} from "./columns/presets/relation";
+} from "./columns/relation";
 export {
   type ColumnAggregation, type ColumnMetaSource, type CoreMeta, aggregationOf, columnDataType,
   columnValueKind, columnVisibility, defaultAggregationsFor, flattenColumnDefs, hasSelectOptions, isColumnGroupDef,
@@ -154,19 +154,19 @@ export {
 } from "./columns/optionLabels";
 export {
   type CascadeFilterLevel,
-} from "./columns/presets/cascade";
+} from "./columns/cascade";
 export {
   type CompositeComponent,
-} from "./columns/presets/composite";
+} from "./columns/composite";
 export {
   type LinearEditorMeta, type LinearTargetOption,
-} from "./columns/presets/linear";
+} from "./columns/linear";
 export {
   type LinkSpec, type SafeLinkHrefOptions,
-} from "./columns/presets/link";
+} from "./columns/link";
 export {
   type RelationConditionOperator, type RelationInnerColumn, type RelationInnerOption,
-} from "./columns/presets/relation";
+} from "./columns/relation";
 export {
   type AlignProp, type CascadeItem, type CascadeItems, type CascadeOptions, type EditProp, type HeaderProp, type OptionList, type Options, type OptionValue, type PassThroughProps, type SizingProps,
 } from "./columns/props";

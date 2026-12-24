@@ -1921,7 +1921,7 @@ function planChart(result: PivotResult, spec: PivotSpec, options?: PivotChartOpt
 
 ### `safeLinkHref`
 
-함수 · `packages/core/src/columns/presets/link.ts` · 안내: [셀 정의 › 링크](cell-definition.md#링크)
+함수 · `packages/core/src/columns/link.ts` · 안내: [셀 정의 › 링크](cell-definition.md#링크)
 
 링크 셀 href 검사 — 행 값(서버 데이터)으로 만든 주소가 스크립트 실행·외부 이동이 되지 않게 한다.
 

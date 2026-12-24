@@ -6,7 +6,7 @@ import type {
 import { aggregations as defaultAggregations } from "../../../../core/src/grouping/aggregate";
 import type { OptionLabels } from "../../../../core/src/columns/optionLabels";
 import { localizeOptions } from "../../../../core/src/columns/optionLabels";
-import { aggRenderOf } from "../../../../core/src/columns/presets/composite";
+import { aggRenderOf } from "../../../../core/src/columns/composite";
 import { aggregationOf, columnDataType, columnValueKind, selectOptionsOf } from "../../../../core/src/columns/read";
 import type { Registry } from "../../../../core/src/registry";
 import type { GroupTreeNode } from "../../../../core/src/grouping/grouping";
