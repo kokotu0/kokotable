@@ -1,8 +1,8 @@
-package koko.examples.demo_shop;
+package examples.demo_shop;
 
 import java.util.List;
 import java.util.Map;
-import koko.Table;
+import io.kokotable.server.Table;
 
 final class Models {
     record Column(String name, String type, String reference) {

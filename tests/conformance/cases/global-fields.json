@@ -88,6 +88,20 @@
           { "dims": { "region": "서울", "status": "완료" }, "values": { "amount@@SUM": 14200.0 } }
         ]
       }
+    },
+    {
+      "case": "허용된 열이 하나도 없으면 0건 — 숨긴 열만",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"globalFilter": "s-001", "globalFilterFields": ["secret"], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0, "globalFilterFields": []}
+    },
+    {
+      "case": "빈 목록이면 0건",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"globalFilter": "김", "globalFilterFields": [], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0, "globalFilterFields": []}
     }
   ]
 }

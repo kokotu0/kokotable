@@ -17,7 +17,12 @@ export function prepareScope(db: Kysely<any>, table: KokoTableOptions, request: 
   const scope = new Scope(db, table, options);
   scope.registerVirtuals(request.virtualColumns);
   // 집계 키도 클라이언트 경로다 — 숨긴 열을 집계로 읽는 통로를 닫는다
-  for (const key of Object.keys(request.aggregation ?? {})) if (!AGGREGATION_SKIPPED.has(key)) scope.authorize(key, "aggregation");
+  for (const key of Object.keys(request.aggregation ?? {})) {
+    if (AGGREGATION_SKIPPED.has(key)) continue;
+    scope.authorize(key, "aggregation");
+    // 빼고 답하면 합계가 없는 까닭을 알 수 없다 — 관계를 지나는 집계는 아직 하지 않는다
+    if (key.includes(".") || Object.hasOwn(table.relations, key)) throw badRequest(`집계할 수 없는 열 — '${key}'`);
+  }
   applyGlobalFilter(scope, request.globalFilter, request.globalFilterFields);
   applyColumnFilters(scope, request.columnFilters, request.columnFilterFns);
   for (const stage of request.filterStages ?? []) {

@@ -12,10 +12,8 @@ import {
   NUMBER_OPERATORS,
   RELATION_OPERATORS,
   TEXT_OPERATORS,
-  TextLogicError,
   isUnsetFilterValue,
-  isValuelessOperator,
-  type FilterOperator,
+  VALUELESS_OPERATORS,
   ANY_OF_SEPARATOR,
   includes,
   category,
@@ -27,7 +25,7 @@ import { linearCondition } from "./linear.js";
 import { listCondition } from "./list.js";
 import { numberCondition, rejectUncastable } from "./number.js";
 import { relationCondition } from "./relation.js";
-import { textCondition } from "./text.js";
+import { TextLogicError, textCondition } from "./text.js";
 
 function rejectNonScalar(value: unknown): void {
   const items = Array.isArray(value) ? value : [value];
@@ -110,7 +108,7 @@ function filterCondition(scope: Scope, path: string, operator: string, value: un
 /** 값이 없는 필터는 건너뛴다 — `null` · `""` · `[]`(빈 칸뿐인 배열) · `_ALL_SELECTED`. 값 없는 연산자(empty …)는 값이 `null` 이어도 건다. */
 function skipFilter(operator: string, value: unknown): boolean {
   if (value === ALL_FILTER_VALUE || (Array.isArray(value) && value.includes(ALL_FILTER_VALUE))) return true;
-  return !isValuelessOperator(operator as FilterOperator) && isUnsetFilterValue(value);
+  return !includes(VALUELESS_OPERATORS, operator) && isUnsetFilterValue(value);
 }
 
 export function applyColumnFilters(scope: Scope, filters: readonly { id: string; value: unknown }[], filterFns: Record<string, string>): void {

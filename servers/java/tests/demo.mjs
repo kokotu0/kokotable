@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 const [, , url, file] = process.argv;
@@ -17,7 +18,8 @@ async function api(path, request, status = 200) {
   return json;
 }
 
-assert.equal((await api("/health")).ok, true);
+const { koko } = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
+assert.deepEqual(await api("/health"), { ok: true, contractVersion: koko.contractVersion });
 const schema = await api("/schema");
 assert.ok(schema.modelsSource && schema.tableQuerySource && schema.erDiagram);
 assert.equal(schema.counts.orders, db.prepare("SELECT count(*) AS n FROM orders").get().n);

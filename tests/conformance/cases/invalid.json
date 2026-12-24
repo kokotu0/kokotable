@@ -1078,6 +1078,34 @@
       "modes": ["server"],
       "request": {"columnFilters": [{"id": "amount", "value": [1500, " "]}], "columnFilterFns": {"amount": "notIn"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "숫자 컬럼에 ' ' 를 넣을 수 없다"}}
+    },
+    {
+      "case": "1:N 관계 이름으로 묶으면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["items"], "groupExpansion": {"path": [], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "items: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다"}}
+    },
+    {
+      "case": "N:1 관계 이름으로 묶으면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["customer"], "groupExpansion": {"path": [], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "customer: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다"}}
+    },
+    {
+      "case": "관계 이름으로 그룹을 펼치면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "groupExpansion": {"path": [{"key": "customer", "value": 1}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "customer: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다"}}
+    },
+    {
+      "case": "1:N 관계 이름으로 그룹을 펼치면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "groupExpansion": {"path": [{"key": "items", "value": null}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "items: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다"}}
     }
   ]
 }

@@ -42,7 +42,7 @@ function role(server, path) {
 }
 
 // 패키지 소스가 시작하는 폴더. 언어의 관례를 따르므로 서버마다 다르다.
-const roots = { python: "src/kokotable_server/", node: "src/", rust: "src/", java: "src/" };
+const roots = { python: "src/kokotable_server/", node: "src/", rust: "src/", java: "src/io/kokotable/server/" };
 
 const required = new Set([
   "src/query/filters",
@@ -90,7 +90,8 @@ for (const [server, ext] of Object.entries(extensions)) {
     if (!found.has(key)) missing(server, root + key);
   }
 
-  const dirs = new Set(files.map((file) => posix.dirname(file.startsWith(root) ? "src/" + file.slice(root.length) : file)));
+  const dirs = new Set(files.map((file) => posix.dirname(file.startsWith(root) ? "src/" + file.slice(root.length)
+    : file.replace(/^tests\/io\/kokotable\/server\//, "tests/")))); // Java 시험은 패키지 안 멤버를 써서 같은 패키지 폴더에 있다
   for (const dir of dirs) required.add(dir);
   trees.set(server, dirs);
 }

@@ -213,4 +213,4 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 
 - 요청은 계약 스키마를 따르고, 기대값은 Python 서버를 기준으로 적습니다. 두 모드가 함께 쓰는 케이스에서 클라이언트 답이 다르면 고치거나 보고하고, 문서([의미 일치](../../demo-site/docs/client-server-parity.md) '여전히 다를 수 있는 지점')에 적힌 차이일 때만 `knownClientGap` 을 붙입니다.
 - 순서를 견주려면 정렬을 끝까지 정합니다(마지막에 `idx`). 동점 · 정렬 없음의 기본 차례(기본 키 내림차순)를 보는 케이스만 일부러 빼고 `ordered` 를 씁니다.
-- 고정 사례에 없는 것: 피벗 HAVING · 행 축 쪽. `tests/contract/requests/negative/` 는 계약 스키마(`extra="forbid"`) 단계의 거절이라 이 묶음이 아니라 `npm run contract:check` · `servers/python/tests/test_contract_requests.py` 가 봅니다(실행 중인 서버에서 모르는 키를 Python · Rust 는 무시하고 Node · Java 는 400 으로 거절합니다).
+- 고정 사례에 없는 것: 피벗 HAVING · 행 축 쪽. `tests/contract/requests/negative/` 는 계약 스키마(`extra="forbid"`) 단계의 거절이라 이 묶음이 아니라 `npm run contract:check` · `servers/python/tests/test_contract_requests.py` 가 봅니다(실행 중인 서버에서 모르는 키를 Python 은 무시하고 Node · Rust · Java 는 400 으로 거절합니다).

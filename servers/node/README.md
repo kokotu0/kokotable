@@ -208,10 +208,6 @@ Node 서버는 이 파일을 읽기 전용으로 엽니다. 파일이 없으면 
 
 요청 본문은 계약 스키마(`contract/table-request.schema.json`, 빌드할 때 포함)로 먼저 검사합니다. 모르는 키도 400입니다. 필터 연산자와 값의 뜻(NULL, 날짜 경계, 텍스트 논리식 등)은 [`tests/conformance/README.md`](../../tests/conformance/README.md)에 있습니다.
 
-## 코어 규칙을 패키지에 넣는 법
-
-연산자 표, 텍스트 논리식(`∨ ∧ ¬`), 값 읽기, 상대 기간, 검색어 정규화는 프런트엔드 코어의 파일(`packages/core/src/filters/`와 `utils/{compare,getValue}.ts`)을 그대로 씁니다. npm의 `kokotable`은 React가 필수라 의존하지 않습니다. `src/query/filters/common.ts`만 코어 파일을 상대 경로로 가져오고, `npm run build`(tsup)가 그 파일들과 계약 스키마를 `dist/index.js`에 넣습니다. `tests/bundle.test.ts`는 결과 파일에 React · @tanstack · @mui가 들어가지 않는지 확인합니다.
-
 ## 공통 시험 묶음 돌리기
 
 ```bash

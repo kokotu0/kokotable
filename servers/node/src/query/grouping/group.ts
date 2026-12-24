@@ -1,5 +1,6 @@
 import { sql, type RawBuilder, type SqlBool } from "kysely";
-import { category, filterValueToBoolean } from "../filters/common.js";
+import { filterValueToBoolean } from "../filters/boolean.js";
+import { category } from "../filters/common.js";
 import { DateParseError, formatDateTime, parseIsoWall } from "../filters/date.js";
 import { readNumber, rejectUncastable } from "../filters/number.js";
 import { PathError, badRequest } from "../../errors.js";
@@ -57,7 +58,7 @@ interface GroupLabel {
 }
 
 /**
- * 묶는 단위를 씌운 식 — 클라이언트 엔진(`packages/core/src/grouping/transforms.ts`)과 같은 값:
+ * 묶는 단위를 씌운 식 — 클라이언트 엔진과 같은 값:
  * `date` → 'YYYY-MM-DD' 글자, `year_month` → 연*100+월, `year_quarter` → 연*10+분기, `year` → 연, `hour` · `minute` · `second` → 'YYYY-MM-DD HH[:MM[:SS]]' 글자, `range_*` · `range:N` → floor(값/단위)*단위.
  */
 function transformSql(scope: Scope, label: GroupLabel): RawBuilder<unknown> {
@@ -101,7 +102,9 @@ function fitsPathValue(transform: GroupingTransform, value: unknown): boolean {
   return Number.isInteger(value);
 }
 
-/** 묶을 열 — 경로 허용을 지나야 하고, 관계 자체는 묶을 수 없어 건너뛴다(Python 과 같다). */
+const RELATION_KEY = "관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다";
+
+/** 묶을 열 — 경로 허용을 지나야 하고, 관계 자체로는 묶을 수 없다. */
 export function groupLabels(scope: Scope, grouping: readonly string[], transforms: TableRequest["groupingTransforms"] = null): GroupLabel[] {
   const labels: GroupLabel[] = [];
   if (grouping.length) {
@@ -113,9 +116,8 @@ export function groupLabels(scope: Scope, grouping: readonly string[], transform
     try {
       const field = scope.field(path);
       const transform = transforms?.[path];
-      // 관계 자체는 묶지 않고 건너뛰지만, 단위를 주면 맞지 않는 단위다(조용히 평평한 행을 내지 않는다)
       if (field.kind !== "value" && transform) throw badRequest(`groupingTransforms: 열 타입에 맞지 않는 단위 — '${path}'`);
-      if (field.kind !== "value") continue;
+      if (field.kind !== "value") throw new PathError(RELATION_KEY);
       if (field.child) throw new PathError("1:N 관계의 열로는 묶을 수 없다 — 부모 행이 자식 수만큼 겹친다");
       if (transform && !fitsTransform(field.type, transform)) throw badRequest(`groupingTransforms: 열 타입에 맞지 않는 단위 — '${path}'`);
       labels.push(transform ? { path, field, transform } : { path, field });
@@ -146,7 +148,7 @@ export async function groupedPage(scope: Scope, request: TableRequest, labels: G
     if (pathTransform && !fitsPathValue(pathTransform, item.value)) throw badRequest(`groupExpansion: 묶는 단위에 맞지 않는 경로 값 — '${item.key}'`);
     try {
       const field = scope.field(item.key);
-      if (field.kind !== "value") continue;
+      if (field.kind !== "value") throw new PathError(RELATION_KEY);
       if (field.child) throw badRequest("groupExpansion.path: 1:N 관계의 열로는 묶을 수 없다");
       const transform = pathTransform;
       if (transform) {
@@ -163,7 +165,9 @@ export async function groupedPage(scope: Scope, request: TableRequest, labels: G
       const condition = values === null ? sql<SqlBool>`${field.sql} IS NULL` : values.length ? sql<SqlBool>`${field.sql} IN (${sql.join(values)})` : sql<SqlBool>`(1 = 0)`;
       pathConditions.push(() => condition);
     } catch (error) {
-      if (!(error instanceof PathError)) throw error;
+      // 건너뛰면 펼치지 않은 그룹의 행까지 나간다
+      if (error instanceof PathError) scope.invalid.push(`${item.key}: ${error.message}`);
+      else throw error;
     }
   }
 

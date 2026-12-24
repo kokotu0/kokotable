@@ -20,7 +20,7 @@ BACKENDS = {
     "node": ["node", "--import", "tsx", "examples/demo-shop.ts"],
     "rust": [str(RUST)],
     "java": ["java", "-XX:ActiveProcessorCount=2", "-cp", "target/classes:target/dependency/*",
-             "koko.examples.demo_shop.Main"],
+             "examples.demo_shop.Main"],
 }
 
 

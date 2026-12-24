@@ -1,7 +1,7 @@
 import type { RawBuilder, SqlBool } from "kysely";
 import { PathError } from "../../errors.js";
 import type { Scope } from "../scope.js";
-import { normalizeSearchText, or } from "./common.js";
+import { FALSE, normalizeSearchText, or } from "./common.js";
 import { fuzzyCondition } from "./text.js";
 
 /**
@@ -29,5 +29,6 @@ export function applyGlobalFilter(scope: Scope, globalFilter: string, fields?: r
     }
   }
   if (fields) scope.globalFilterFields = searched;
-  if (conditions.length > 0) scope.conditions.push(or(conditions));
+  // 볼 칸이 하나도 없으면 맞는 행도 없다 — 조건 없이 두면 찾지 못한 검색어에 모든 행이 나간다
+  scope.conditions.push(conditions.length > 0 ? or(conditions) : FALSE);
 }

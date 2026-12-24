@@ -21,7 +21,7 @@ koko 백엔드는 표가 보낸 조회 조건을 SQL로 바꾸고 결과를 돌�
 | [Python](server/README.md) | `kokotable-server` | SQLModel · SQLAlchemy | [FastAPI](server/examples/minimal/README.md) · [GraphQL](graphql.md) |
 | [Node](guides/backend-node.md) | `kokotable-server` | Kysely | Express |
 | [Rust](guides/backend-rust.md) | `kokotable-server` | SeaQuery · sqlx | axum |
-| [Java](guides/backend-java.md) | `koko-table-server-java` | JDBC | JDK HTTP 서버 |
+| [Java](guides/backend-java.md) | `kokotable-server` | JDBC | JDK HTTP 서버 |
 
 요청이 어떤 SQL이 되는지, 앱이 직접 할 일은 무엇인지는 [백엔드 모듈이 하는 일](guides/backend-modules.md)에 있습니다. 함수와 기본값은 언어별 API([Python](guides/backend-python-api.md) · [Node](guides/backend-node-api.md) · [Rust](guides/backend-rust-api.md) · [Java](guides/backend-java-api.md))에서 찾으세요.
 

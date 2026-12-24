@@ -413,3 +413,77 @@ async fn a_page_cut_first_reads_any_column_and_binds_no_more_values() {
     let rows: Vec<_> = response.data.iter().map(|row| (&row["true"], &row["owner"]["name"])).collect();
     assert_eq!(rows, [(&json!(5), &json!("a")), (&json!(6), &json!("a"))]);
 }
+
+#[tokio::test]
+async fn search_covers_text_columns_when_none_is_declared() {
+    let db = seeded().await;
+    let request: TableRequest = serde_json::from_value(json!({ "globalFilter": "김" })).unwrap();
+    let base = || Table::new("customers").column("idx", ColumnType::Integer);
+    let found = run_table_request(&db, &base().column("name", ColumnType::Text), &request).await.unwrap();
+    assert_eq!(found.meta.total_count, 1);
+    // 볼 칸이 없으면 모든 행이 아니라 0건이다
+    let hidden = base().hidden_column("name", ColumnType::Text);
+    let empty = base().column("name", ColumnType::Text).global_search(Vec::<String>::new());
+    for table in [base(), hidden, empty] {
+        assert_eq!(run_table_request(&db, &table, &request).await.unwrap().meta.total_count, 0);
+    }
+}
+
+#[test]
+fn undeclared_search_column_is_a_declaration_error() {
+    let customers =
+        || Table::new("customers").column("idx", ColumnType::Integer).hidden_column("note", ColumnType::Text);
+    for path in ["nope", "note", "customer.name"] {
+        assert!(std::panic::catch_unwind(|| customers().global_search([path])).is_err(), "{path}");
+    }
+}
+
+#[tokio::test]
+async fn null_in_a_relation_condition_is_rejected() {
+    let db = seeded().await;
+    let tables = support::tables();
+    let orders = tables.iter().find(|t| t.name == "orders").unwrap();
+    let request = |condition: serde_json::Value| -> TableRequest {
+        serde_json::from_value(json!({
+            "columnFilters": [{ "id": "items", "value": { "groups": [{ "conditions": [condition] }] } }],
+            "columnFilterFns": { "items": "hasAny" }
+        }))
+        .unwrap()
+    };
+    for operator in ["equals", "notEquals", "greaterThan", "contains", "notContains"] {
+        let condition = json!({ "column": "sku", "operator": operator, "value": null });
+        let error = run_table_request(&db, orders, &request(condition)).await.unwrap_err();
+        assert_eq!(error.status, 400);
+        assert!(error.detail.contains("items: 비교 값이 비어 있다"), "{}", error.detail);
+    }
+    let hidden = request(json!({ "column": "deleted", "operator": "equals", "value": 1 }));
+    let error = run_table_request(&db, orders, &hidden).await.unwrap_err();
+    assert_eq!(error.detail, "columnFilters: 허용되지 않은 컬럼 경로 — 'items.deleted'");
+    // 숫자 칸의 빈 글자는 다른 서버처럼 0건이다
+    let blank = request(json!({ "column": "qty", "operator": "notEquals", "value": "" }));
+    assert_eq!(run_table_request(&db, orders, &blank).await.unwrap().meta.total_count, 0);
+}
+
+#[tokio::test]
+async fn aggregation_through_a_relation_is_rejected() {
+    let db = seeded().await;
+    let tables = support::tables();
+    let orders = tables.iter().find(|t| t.name == "orders").unwrap();
+    for column in ["items.qty", "items", "customer.name", "customer"] {
+        for grouping in [json!(["status"]), json!([])] {
+            let request: TableRequest =
+                serde_json::from_value(json!({ "grouping": grouping, "aggregation": { column: ["count"] } })).unwrap();
+            let error = run_table_request(&db, orders, &request).await.unwrap_err();
+            assert_eq!((error.status, error.detail), (400, format!("집계할 수 없는 열 — '{column}'")));
+        }
+    }
+}
+
+#[test]
+fn a_group_path_item_needs_a_value() {
+    let read = |item: serde_json::Value| {
+        serde_json::from_value::<TableRequest>(json!({ "grouping": ["status"], "groupExpansion": { "path": [item] } }))
+    };
+    assert!(read(json!({ "key": "status" })).is_err());
+    assert!(read(json!({ "key": "status", "value": null })).is_ok());
+}

@@ -69,6 +69,13 @@ describe("globalFilter", () => {
     expect(result).toEqual(data.slice(0, 2));
   });
 
+  it("볼 열이 하나도 없으면 0건 — 글자 열이 없는 표 · 빈 목록", () => {
+    const numbers: TableColumnDefs<{ idx: number }> = [{ id: "idx", accessorKey: "idx", header: "번호", meta: { dataType: "number" } }];
+    expect(defaultGlobalFilterFields(numbers)).toEqual([]);
+    expect(applyGlobalFilter([{ idx: 1 }], numbers, req({ globalFilter: "zzz" }))).toEqual([]);
+    expect(applyGlobalFilter(rows, columns, req({ globalFilter: "가나" }), { globalFilterFields: [] })).toEqual([]);
+  });
+
   it("빈 검색어는 필터를 적용하지 않는다", () => {
     expect(runClientQuery(rows, columns, req({ globalFilter: "   " })).rows).toHaveLength(4);
   });

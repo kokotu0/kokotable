@@ -1,8 +1,8 @@
-package koko.examples.conformance;
+package examples.conformance;
 
 import java.util.Map;
-import koko.Table;
-import koko.examples.P90;
+import io.kokotable.server.Table;
+import examples.P90;
 
 final class Tables {
     static Map<String, Table> define() {

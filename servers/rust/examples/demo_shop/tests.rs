@@ -252,6 +252,19 @@ async fn lookups_filter_sort_escape_wildcards_and_reject_invalid_limits() {
 }
 
 #[tokio::test]
+async fn unknown_request_keys_are_rejected() {
+    let app = super::router(seed().await).await.unwrap();
+    let spec = json!({"axes": [[], []], "values": [{"agg": "SUM", "source": "amount"}]});
+    for (path, body) in [
+        ("/orders/query", json!({"oops": 1})),
+        ("/orders/query", json!({"pagination": {"oops": 1}})),
+        ("/orders/pivot", json!({"request": {"oops": 1}, "spec": spec})),
+    ] {
+        assert_eq!(send(&app, path, Some(body)).await.status(), StatusCode::BAD_REQUEST);
+    }
+}
+
+#[tokio::test]
 async fn hidden_columns_and_oversized_pages_are_rejected() {
     let app = super::router(seed().await).await.unwrap();
     for path in ["customer_idx", "items.order_idx", "items.product.price"] {

@@ -1,7 +1,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.kokotable</groupId>
-  <artifactId>koko-table-server-java</artifactId>
+  <artifactId>kokotable-server</artifactId>
   <version>0.1.0</version>
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
@@ -31,6 +31,7 @@
     <resources>
       <resource><directory>../../contract</directory><includes><include>table-request.schema.json</include></includes></resource>
       <resource><directory>examples</directory><includes><include>demo_shop/*.java</include></includes></resource>
+      <resource><directory>../..</directory><includes><include>package.json</include></includes></resource>
       <resource><directory>../../scripts/real-data</directory><includes><include>tables.json</include></includes></resource>
     </resources>
     <plugins>

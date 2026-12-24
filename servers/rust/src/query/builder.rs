@@ -30,12 +30,16 @@ pub(crate) fn source_conditions(
         for key in request.aggregation.iter().flat_map(|map| map.keys()) {
             if !is_skipped_aggregation_key(ctx.table, key) {
                 ctx.authorize(key, "aggregation")?;
+                // 빼고 답하면 합계가 없는 까닭을 알 수 없다 — 관계를 지나는 집계는 아직 하지 않는다
+                if key.contains('.') || ctx.table.find_relation(key).is_some() {
+                    return Err(TableError::bad_request(format!("집계할 수 없는 열 — '{key}'")));
+                }
             }
         }
     }
     let mut base = ctx.server_conditions();
     if !source.global_filter.is_empty()
-        && let Some(condition) = ctx.global_condition(&source.global_filter, source.global_filter_fields.as_deref())
+        && let Some(condition) = ctx.global_condition(&source.global_filter, source.global_filter_fields.as_deref())?
     {
         base.push(condition);
     }

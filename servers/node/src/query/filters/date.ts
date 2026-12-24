@@ -3,7 +3,7 @@ import type { Dialect } from "../../dialect.js";
 import { badRequest, pyRepr, pyStr, pyTypeName } from "../../errors.js";
 import type { ColumnType } from "../../table.js";
 import type { Scope } from "../scope.js";
-import { DATE_OPERATORS, resolvePeriod, TRUE, includes, and } from "./common.js";
+import { DATE_OPERATORS, TRUE, includes, and } from "./common.js";
 
 /**
  * 시각은 시간대 없는 벽시계 값이다(tests/conformance/README.md '씨앗') — 넣을 때도 견줄 때도 시간대를 옮기지 않는다.
@@ -19,7 +19,7 @@ export interface WallClock {
   microsecond: number;
 }
 
-/** 시각 표기가 없으면 '그 날 전체' 를 뜻한다 — Python `_TIME_MARKS` · 코어 `parseDateValue` 와 같은 판정. */
+/** 시각 표기가 없으면 '그 날 전체' 를 뜻한다 — Python `_TIME_MARKS` 와 같은 판정. */
 const TIME_MARKS = ["T", " ", ":"];
 
 const ISO =
@@ -77,13 +77,43 @@ export function formatDateTime(wall: WallClock): string {
   return wall.microsecond ? `${base}.${pad(wall.microsecond, 6)}` : base;
 }
 
-/** 그 날 00:00 의 다음 날 00:00. */
-export function dayAfter(wall: WallClock): WallClock {
-  const next = new Date(Date.UTC(wall.year, wall.month - 1, wall.day + 1));
-  return { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate(), hour: 0, minute: 0, second: 0, microsecond: 0 };
+/** 그 날 00:00 — 넘치는 월 · 일은 이어지는 날로 읽는다(13월은 다음 해 1월, 0일은 앞 달의 마지막 날). */
+function midnight(year: number, month: number, day: number): WallClock {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate(), hour: 0, minute: 0, second: 0, microsecond: 0 };
 }
 
-/** 로컬 Date 의 벽시계 값 — 상대 기간 토큰의 경계(코어 `resolvePeriod` 는 로컬 시각으로 셈한다). */
+/** 그 날 00:00 의 다음 날 00:00. */
+export function dayAfter(wall: WallClock): WallClock {
+  return midnight(wall.year, wall.month, wall.day + 1);
+}
+
+/** 상대 기간의 구간 [시작, 끝) — 끝은 들지 않는다. 한 주는 월요일에 시작한다. 모르는 이름이면 `null`. */
+function resolvePeriod(token: string, { year, month, day }: WallClock): [WallClock, WallClock] | null {
+  const monday = day - ((new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7);
+  const quarter = month - ((month - 1) % 3);
+  const days = (from: number, to: number): [WallClock, WallClock] => [midnight(year, month, from), midnight(year, month, to)];
+  const months = (from: number, to: number): [WallClock, WallClock] => [midnight(year, from, 1), midnight(year, to, 1)];
+  switch (token) {
+    case "today": return days(day, day + 1);
+    case "yesterday": return days(day - 1, day);
+    case "thisWeek": return days(monday, monday + 7);
+    case "lastWeek": return days(monday - 7, monday);
+    case "last7days": return days(day - 6, day + 1);
+    case "last30days": return days(day - 29, day + 1);
+    case "last90days": return days(day - 89, day + 1);
+    case "thisMonth": return months(month, month + 1);
+    case "lastMonth": return months(month - 1, month);
+    case "last12months": return months(month - 11, month + 1);
+    case "thisQuarter": return months(quarter, quarter + 3);
+    case "lastQuarter": return months(quarter - 3, quarter);
+    case "thisYear": return months(1, 13);
+    case "lastYear": return months(-11, 1);
+    default: return null;
+  }
+}
+
+/** 로컬 Date 의 벽시계 값. */
 export function wallFromLocalDate(date: Date): WallClock {
   return {
     year: date.getFullYear(),
@@ -128,10 +158,10 @@ export function dateCondition(scope: Scope, expr: RawBuilder<unknown>, type: Col
   const fromNextDay = (wall: WallClock) => (dayAfter(wall).year > 9999 ? sql<SqlBool>`(1 = 0)` : sql<SqlBool>`${expr} >= ${bound(dayAfter(wall))}`);
   if (op === "inPeriod") {
     const token = pyStr(value);
-    const range = resolvePeriod(token, scope.options.now?.() ?? new Date());
+    const range = resolvePeriod(token, wallFromLocalDate(scope.options.now?.() ?? new Date()));
     if (range === null) throw dateError(`알 수 없는 기간 토큰: ${pyRepr(token)}`);
     const [start, end] = range;
-    return sql<SqlBool>`(${expr} >= ${bound(wallFromLocalDate(start))} AND ${expr} < ${bound(wallFromLocalDate(end))})`;
+    return sql<SqlBool>`(${expr} >= ${bound(start)} AND ${expr} < ${bound(end)})`;
   }
   if (op === "between" || op === "betweenInclusive" || op === "dateBetween") {
     if (!Array.isArray(value) || value.length !== 2) {

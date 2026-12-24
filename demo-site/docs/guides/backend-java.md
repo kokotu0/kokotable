@@ -1,6 +1,6 @@
-# Java 백엔드 (`koko-table-server-java`)
+# Java 백엔드 (`kokotable-server`)
 
-`koko-table-server-java`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Java 패키지입니다. Java 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. JDBC 연결만 있으면 되고 웹 프레임워크는 가리지 않습니다.
+`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Java 패키지입니다. Java 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. JDBC 연결만 있으면 되고 웹 프레임워크는 가리지 않습니다.
 
 요청이 어떤 SQL이 되는지는 [백엔드 모듈이 하는 일](backend-modules.md)에, 클래스와 메서드의 전체 목록은 [Java 백엔드 API](backend-java-api.md)에 있습니다.
 
@@ -23,7 +23,7 @@ mvn install
 ```xml
 <dependency>
   <groupId>io.kokotable</groupId>
-  <artifactId>koko-table-server-java</artifactId>
+  <artifactId>kokotable-server</artifactId>
   <version>0.1.0</version>
 </dependency>
 ```
@@ -38,7 +38,7 @@ mvn install
 
 ```java
 // Tables.java
-import koko.Table;
+import io.kokotable.server.Table;
 
 final class Tables {
     static final Table customers = Table.builder("customers")    // 데이터베이스의 테이블 이름
@@ -113,8 +113,8 @@ import java.net.InetSocketAddress;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Map;
-import koko.Options;
-import koko.TableQuery;
+import io.kokotable.server.Options;
+import io.kokotable.server.TableQuery;
 
 public class Server {
     static final ObjectMapper json = new ObjectMapper();
@@ -164,7 +164,7 @@ React 화면을 이 주소에 연결하는 방법은 [서버에 연결하기](se
 데이터베이스가 없어도 저장소의 예제 서버로 응답을 볼 수 있습니다. 메모리 SQLite에 주문 16건을 넣고 시작합니다. 이 서버의 주소에는 `/api`가 없습니다. `servers/java`에서 실행하세요.
 
 ```bash
-java -cp 'target/classes:target/dependency/*' koko.examples.conformance.Main --port 8794
+java -cp 'target/classes:target/dependency/*' examples.conformance.Main --port 8794
 ```
 
 <a id="51-목록--필터--정렬--쪽"></a>
@@ -265,7 +265,7 @@ var result = TableQuery.run(db, Tables.orders, body, options);
 
 ```bash
 python3 ../../scripts/demo_db.py shop.db
-java -cp 'target/classes:target/dependency/*' koko.examples.demo_shop.Main --db shop.db --port 8768
+java -cp 'target/classes:target/dependency/*' examples.demo_shop.Main --db shop.db --port 8768
 ```
 
 서버는 파일을 읽기 전용으로 열고 이 컴퓨터에서만 접속을 받습니다. 사이트가 다른 주소를 쓰게 하려면 사이트를 실행하기 전에 `VITE_DEMO_JAVA_API`를 지정하세요. 응답의 `meta.debug`는 SQL을 보여 주려고 이 데모에만 넣은 값입니다.

@@ -1,4 +1,4 @@
-package koko.examples.demo_shop;
+package examples.demo_shop;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
@@ -9,9 +9,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import koko.Options;
-import koko.TableQuery;
-import static koko.examples.Http.JSON;
+import io.kokotable.server.Options;
+import io.kokotable.server.TableQuery;
+import static examples.Http.JSON;
 
 final class Schema {
     private static String source(String name) throws IOException {

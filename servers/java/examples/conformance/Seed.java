@@ -1,4 +1,4 @@
-package koko.examples.conformance;
+package examples.conformance;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.StreamSupport;
-import static koko.examples.Http.JSON;
+import static examples.Http.JSON;
 
 final class Seed {
     private static final Path DIR = Path.of("../../tests/conformance/seed");
