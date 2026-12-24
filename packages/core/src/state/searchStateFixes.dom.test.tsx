@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { startTransition } from "react";
 import { act, renderHook } from "@testing-library/react";
 import type { TableColumnDefs } from "../types/column";
 import { useTableSearch } from "./useTableSearch";
@@ -96,12 +97,13 @@ describe("patchImmediate — 준 칸만 바로 적용하고 미적용 입력은 
     act(() => { result.current.setFilter("channel", "쿠팡"); });
     let calls = 0;
     act(() => {
+      startTransition(() => result.current.setSorting([{ id: "memo", desc: true }]));
       result.current.patchImmediate((state) => {
         calls += 1;
         return { columnFilters: state.columnFilters.filter((f) => f.id !== "vc_1"), columnFilterFns: { vc_1: undefined } };
       });
     });
-    // 그릴 때 또 부르지 않는다 — 앱의 함수가 이벤트 값을 읽을 수 있다
+    // 뒤로 미룬 조작이 끼어 있어도 그릴 때 또 부르지 않는다 — 앱의 함수가 이벤트 값을 읽을 수 있다
     expect(calls).toBe(2);
     expect(result.current.params.columnFilters).toEqual([]);
     expect(result.current.draft.columnFilters).toEqual([{ id: "channel", value: "쿠팡" }]);

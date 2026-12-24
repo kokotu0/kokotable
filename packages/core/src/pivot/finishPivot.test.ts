@@ -97,7 +97,7 @@ it("날짜 열의 최대는 칸과 같은 날짜로 적는다 — 개수와 순�
 
 it("열 값 정렬만 서버로 보내고, 상위와 하위 행은 첫 단계에서 고른다", () => {
   const spec: PivotSpec = {
-    ...base, rowSort: { valueKey: "v_SUM", direction: "asc", leafKey: "y" },
+    ...base, rowSort: { valueKey: "v_SUM", direction: "asc", leafKey: "y", column: { c: "y" } },
     topN: { valueKey: "v_SUM", count: 1 },
   };
   expect(toServerSpec(spec)).toEqual({
@@ -108,6 +108,19 @@ it("열 값 정렬만 서버로 보내고, 상위와 하위 행은 첫 단계에
     expect(run({ ...spec, topN: { ...spec.topN!, bottom: true } }).rows.map(r => r.key)).toEqual(["b"]);
     expect(run({ ...spec, topN: undefined }).rows.map(r => r.key)).toEqual(["a", "b"]);
     expect(run({ ...base, rowSort: { direction: "desc" } }).rows.map(r => r.key)).toEqual(["b", "a"]);
+  }
+});
+it("열 키만 적은 정렬은 서버로 보내지 않고 받은 결과에 적용한다 — 날짜가 빈 열의 키 \"null\" 을 보내면 서버가 400 으로 막는다", () => {
+  const rows = [{ g: "a", c: "2026-02-01", v: 9 }, { g: "a", c: null, v: 1 }, { g: "b", c: null, v: 3 }];
+  const flat: PivotSpec = { ...base, axes: [[{ source: "g" }], [{ source: "c" }]] };
+  const spec: PivotSpec = { ...flat, rowSort: { valueKey: "v_SUM", direction: "desc", leafKey: "null" } };
+  expect(toServerSpec(spec)).toEqual(toServerSpec(flat));
+  const response = {
+    dimensions: ["g", "c"].map(source => ({ source, label: source, values: [] })), values_meta: [],
+    facts: rows.map(({ v, ...dim_values }) => ({ dim_values, values: { "v@@SUM": v } })),
+  };
+  for (const result of [runClientPivot(rows, spec), serverPivotResultFromLong(response, spec)]) {
+    expect(result.rows.map(r => r.key)).toEqual(["b", "a"]);
   }
 });
 it("연도 차트의 상위 행은 시간순으로 되돌리거나 빈 기간을 채우지 않는다", () => {

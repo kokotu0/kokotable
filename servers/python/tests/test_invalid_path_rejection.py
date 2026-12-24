@@ -147,11 +147,13 @@ def test_removed_grouping_transform_is_rejected() -> None:
         TableRequest.model_validate({"grouping": ["amount"], "groupingTransforms": {"amount": "quantile:4"}})
 
 
-def test_unknown_grouping_column_with_transform_is_rejected() -> None:
-    """묶는 단위를 준 그룹 열을 해석하지 못하면 평평한 행(200)이 아니라 400 이다."""
+@pytest.mark.parametrize("grouping", [["nam"], ["name", "nam"]])
+@pytest.mark.parametrize("transforms", [{}, {"nam": "range:2000"}])
+def test_unknown_grouping_column_is_rejected(grouping, transforms) -> None:
+    """그룹 열을 해석하지 못하면 묶이지 않은 행이나 한 단계 빠진 그룹(200)이 아니라 400 이다."""
     request = _request()
-    request.grouping = ["nam"]
-    request.groupingTransforms = {"nam": "range:2000"}
+    request.grouping = grouping
+    request.groupingTransforms = transforms
     with pytest.raises(HTTPException) as exc:
         QueryBuilder(Order, request=request, allowed_paths=ALLOW_ALL_PATHS).apply_table_request()
     assert exc.value.status_code == 400

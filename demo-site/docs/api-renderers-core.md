@@ -1,6 +1,6 @@
 # API 참조 — `kokotable/renderers/core`
 
-`kokotable/renderers/core`에서 가져오는 이름 363개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotablerendererscore)을 보세요.
+`kokotable/renderers/core`에서 가져오는 이름 364개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotablerendererscore)을 보세요.
 
 기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).
 
@@ -110,10 +110,11 @@ interface CellEditorProps<T extends RowData>
 | `value` | `unknown` | 해당 없음 (필수) | 편집할 값 — 기다리는 확정 중이면 고친 값. |
 | `row` | `T` | 해당 없음 (필수) | 원본 행. |
 | `persistent` | `boolean` | 해당 없음 (필수) | 늘 떠 있는 입력(`activate: "always"` 또는 참거짓 칸) — 값이 그대로면 확정하지 않는다. |
-| `autoFocus` | `boolean` | 해당 없음 (필수) | 열릴 때 입력에 초점을 맞출지. |
+| `autoFocus` | `boolean` | 해당 없음 (필수) | 열릴 때 입력에 초점을 맞출지. 치던 글이 남은 칸이면 늘 떠 있는 입력도 참이다. |
 | `cancelOnClickAway` | `boolean` | 해당 없음 (필수) | 편집기 바깥을 누르면 취소할지(칸 편집의 칩·단추 고르기, 바뀌지 않은 채 나간 날짜 칸). 줄 편집은 `false`. |
 | `onCommit` | `(value: unknown) => void` | 해당 없음 (필수) | 값 확정 — 숫자 열의 고르기 값은 숫자로 되돌린 뒤 표의 확정으로 간다. |
 | `onCancel` | `() => void` | 해당 없음 (필수) | 편집 취소. |
+| `draft?` | `EditDraftSlot` | 미기재 | 치던 글을 두는 자리 — `useEditInput` · `useDateEditInput` 에 넘기면, 가상화로 칸이 사라졌다 다시 그려져도 글이 남는다. |
 
 관련: [`EditSpec`](api-engine.md#editspec)
 
@@ -2179,6 +2180,7 @@ interface UseEditInputOptions<T>
 | `onCancel?` | `() => void` | 미기재 | 편집 취소(Escape). |
 | `persistent?` | `boolean` | 미기재 | 늘 떠 있는 입력 — 값이 그대로면 취소하지 않는다. |
 | `cancelOnClickAway?` | `boolean` | 미기재 | 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 취소해 칸을 닫는다. 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다. |
+| `draft?` | `EditDraftSlot` | 미기재 | 치던 글을 둘 자리(`CellEditorProps.draft`) — 없으면 입력이 사라질 때 치던 글도 사라진다. |
 
 관련: [`EditSpec`](api-engine.md#editspec)
 
@@ -2508,6 +2510,7 @@ interface UsePivotReturn
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
+| `result` | `PivotResult` | 해당 없음 (필수) | 받은 결과 — 구간 · 빈 값 · 전체의 이름을 지금 문구로 바꾼 것 |
 | `valueKey` | `string \| undefined` | 해당 없음 (필수) | 그릴 값 키 — 없으면 `noValueText` 경고만 그린다 |
 | `noValueText` | `string` | 해당 없음 (필수) | 값 키가 없을 때의 문구 (`labels.ui.pivotNoValue`) |
 | `droppedText` | `string \| null` | 해당 없음 (필수) | 잘려 나간 열 안내 — 잘린 열이 없으면 `null` |
@@ -2537,7 +2540,7 @@ interface UsePivotReturn
 | `grandTotalText` | `(valueKey?: string) => string` | 해당 없음 (필수) | 총계 칸 글 |
 | `classNames` | `PivotClassNames` | 해당 없음 (필수) | 자리 class |
 
-관련: [`PivotAxisNode`](api-kokotable.md#pivotaxisnode) · [`PivotRowNode`](api-kokotable.md#pivotrownode) · [`PivotBodyRow`](api-renderers-core.md#pivotbodyrow)
+관련: [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotAxisNode`](api-kokotable.md#pivotaxisnode) · [`PivotRowNode`](api-kokotable.md#pivotrownode) · [`PivotBodyRow`](api-renderers-core.md#pivotbodyrow)
 
 ### `UseRowOptions`
 
@@ -2718,7 +2721,7 @@ interface UseTableEditingReturn<T extends RowData>
 | `closeModal` | `() => void` | 해당 없음 (필수) | 편집 창을 닫는다. |
 | `cancelModal` | `() => void` | 해당 없음 (필수) | 저장하지 않고 편집 창을 닫는다 — `onCancel` 을 부른다. |
 | `commit` | `(value: unknown, row: Row<T>, columnId: string) => void` | 해당 없음 (필수) | 값 확정 — 열의 `edit.onCommit` → 표의 `edit.onCommit` → (칸 편집) 표의 `edit.onSave` → 원본에 직접 쓰기 순. Promise 면 기다리는 칸·오류를 기록한다. |
-| `enterRowEdit` | `(row: Row<T>) => void` | 해당 없음 (필수) | 행 편집 진입(row/modal 모드의 행 두 번 누름). 저장하지 않은 값이 모인 다른 행이 목록에 있으면 열지 않는다. |
+| `enterRowEdit` | `(row: Row<T>) => void` | 해당 없음 (필수) | 행 편집 진입(row/modal 모드의 행 두 번 누름). 저장하지 않은 값이 모인 다른 행이 있으면(다른 쪽이어도) 열지 않는다. |
 | `pendingCells` | `ReadonlyMap<string, unknown>` | 해당 없음 (필수) | 기다리는 확정 중인 칸 → 고친 값. 키는 `cellStateKey(rowId, columnId)`. |
 | `commitErrors` | `ReadonlyMap<string, string>` | 해당 없음 (필수) | 거부된 확정의 칸 → 오류 문구. 키는 `cellStateKey(rowId, columnId)`. |
 | `isRowEditing` | `(rowId: string) => boolean` | 해당 없음 (필수) | 이 행이 row 모드로 편집 중인가. |
@@ -2727,7 +2730,7 @@ interface UseTableEditingReturn<T extends RowData>
 | `saveRow` | `(row: Row<T>) => void` | 해당 없음 (필수) | row 방식 '저장' — 모은 값을 `onSave(patch, row)` 로 넘기고 닫는다(`onSave` 가 없으면 이미 칸마다 확정했으니 닫기만). |
 | `cancelRow` | `(row: Row<T>) => void` | 해당 없음 (필수) | row 방식 '취소' — 모은 값을 버리고 닫는다(`onCancel`). |
 | `saveValues` | `(row: Row<T>, changes: ReadonlyArray<readonly [columnId: string, value: unknown]>) => void \| Promise<unknown>` | 해당 없음 (필수) | 바뀐 칸 묶음 저장 — 편집 창이 부른다. `onSave` 가 있으면 그것을 한 번, 없으면 칸마다 `commit`. Promise 를 돌려주면 창이 기다린다. |
-| `deleteRow` | `(row: Row<T>) => void \| Promise<unknown>` | 해당 없음 (필수) | 삭제 — `onDelete(row)` 의 결과(Promise 면 확인 창이 기다린다). |
+| `deleteRow` | `(row: Row<T>) => void \| Promise<unknown>` | 해당 없음 (필수) | 삭제 — `onDelete(row)` 의 결과(Promise 면 확인 창이 기다린다). 지우고 나면 그 행을 선택에서 뺀다. |
 | `savingRowId` | `string \| null` | 해당 없음 (필수) | row 방식 저장을 기다리는 행 id. |
 | `rowErrors` | `ReadonlyMap<string, string>` | 해당 없음 (필수) | row 방식 저장이 거부된 행 → 오류 문구. |
 
@@ -5047,6 +5050,7 @@ function useDateEditInput(props: UseDateEditInputOptions): UseDateEditInputRetur
 | `props.autoFocus` | `boolean` | 해당 없음 (필수) | 열릴 때 첫 입력에 초점을 맞출지. |
 | `props.persistent` | `boolean` | 해당 없음 (필수) | 늘 떠 있는 입력 — 값이 그대로면 취소하지 않는다. |
 | `props.cancelUnchanged?` | `boolean \| undefined` | `true` | 바뀌지 않은 채 확정(포커스 이탈)하면 편집을 취소할지. 기본 `true`(칸 편집). 줄 편집은 `false` — 칸 사이로 초점이 옮겨 갈 때마다 줄 전체가 닫히면 안 된다. |
+| `props.draft?` | `EditDraftSlot \| undefined` | 미기재 | 치던 글을 둘 자리(`CellEditorProps.draft`) — 없으면 입력이 사라질 때 치던 글도 사라진다. |
 
 반환: `UseDateEditInputReturn`
 
@@ -5154,6 +5158,7 @@ function useEditInput<T>(props: UseEditInputOptions<T>): UseEditInputReturn
 | `props.onCancel?` | `(() => void) \| undefined` | 미기재 | 편집 취소(Escape). |
 | `props.persistent?` | `boolean \| undefined` | `false` | 늘 떠 있는 입력 — 값이 그대로면 취소하지 않는다. |
 | `props.cancelOnClickAway?` | `boolean \| undefined` | `false` | 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 취소해 칸을 닫는다. 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다. |
+| `props.draft?` | `EditDraftSlot \| undefined` | 미기재 | 치던 글을 둘 자리(`CellEditorProps.draft`) — 없으면 입력이 사라질 때 치던 글도 사라진다. |
 
 반환: `UseEditInputReturn`
 
@@ -6201,6 +6206,24 @@ function useSortControl<T extends RowData>(props: UseSortControlOptions<T>): Use
 반환: `UseSortControlReturn`
 
 관련: [`UseSortControlOptions`](api-renderers-core.md#usesortcontroloptions)
+
+### `useStableProps`
+
+훅 · `packages/renderers/core/src/stableProps.ts`
+
+내용이 같은 설정 객체면 앞의 객체를 돌려준다. `classNames={{ cell: "x" }}` 처럼 렌더링 때 새로 만든 것도 같다.
+일부만 달라지면 그대로인 칸은 앞의 값을 둔다.
+문맥으로 내리는 설정에 쓴다 — 새 객체가 내려가면 그것을 읽는 칸이 모두 다시 그려진다. 함수와 부품은 참조가 같아야 같다.
+
+```ts
+function useStableProps<V>(value: V): V
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `value` | `V` | 해당 없음 (필수) | 앱이 준 설정. |
+
+반환: `V`
 
 ### `useStepExpand`
 

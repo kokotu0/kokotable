@@ -1,5 +1,7 @@
 import { sql, type RawBuilder, type SqlBool } from "kysely";
+import { category, filterValueToBoolean } from "../filters/common.js";
 import { DateParseError, formatDateTime, parseIsoWall } from "../filters/date.js";
+import { readNumber, rejectUncastable } from "../filters/number.js";
 import { PathError, badRequest } from "../../errors.js";
 import type { GroupingTransform, TableRequest } from "../../request.js";
 import { dateSql } from "../../pivot/date.js";
@@ -19,17 +21,32 @@ export interface GroupNode {
   aggregates: Record<string, Record<string, unknown>>;
 }
 
-/** 그룹 경로 값 — 시각 칸은 응답이 준 ISO 글자('…T…')를 저장 꼴 전부로 바꿔 견준다. */
+/** 그룹 경로 값 — 시각 칸은 응답이 준 ISO 글자('…T…')를 저장 꼴 전부로 바꿔 견준다. 그 열에 들어갈 수 없는 값의 그룹은 없다(빈 목록). */
 function pathValues(scope: Scope, field: Extract<Field, { kind: "value" }>, value: unknown): RawBuilder<unknown>[] {
-  if (typeof value === "string" && (field.type === "datetime" || field.type === "date")) {
+  const kind = category(field.type);
+  if (kind === "date") {
+    if (typeof value !== "string") return [];
     try {
       const { wall } = parseIsoWall(value);
       return field.type === "date" && value.length === 10 ? [scope.dialect.date(value)] : scope.dialect.sameTimestamp(formatDateTime(wall));
     } catch (error) {
-      if (!(error instanceof DateParseError)) throw error;
+      if (error instanceof DateParseError) return [];
+      throw error;
     }
   }
-  return [typeof value === "number" ? scope.dialect.number(value) : scope.dialect.value(value)];
+  if (kind === "number") {
+    try {
+      rejectUncastable(value);
+    } catch (error) {
+      if (error instanceof PathError) return [];
+      throw error;
+    }
+    const number = readNumber(value);
+    return number === null ? [] : [scope.dialect.number(number as number)];
+  }
+  // 참거짓으로 읽을 수 없는 값의 그룹은 없다 — NULL 과는 아무것도 같지 않다
+  if (field.type === "boolean") return [scope.dialect.value(filterValueToBoolean(value) ?? null)];
+  return [scope.dialect.value(typeof value === "number" ? String(value) : value)];
 }
 
 interface GroupLabel {
@@ -129,7 +146,8 @@ export async function groupedPage(scope: Scope, request: TableRequest, labels: G
     if (pathTransform && !fitsPathValue(pathTransform, item.value)) throw badRequest(`groupExpansion: 묶는 단위에 맞지 않는 경로 값 — '${item.key}'`);
     try {
       const field = scope.field(item.key);
-      if (field.kind !== "value" || field.child) continue;
+      if (field.kind !== "value") continue;
+      if (field.child) throw badRequest("groupExpansion.path: 1:N 관계의 열로는 묶을 수 없다");
       const transform = pathTransform;
       if (transform) {
         // 묶는 단위가 있으면 그 단위의 값으로 펼친다 — 빈 그룹은 원래 열이 NULL 인 행이다
@@ -141,7 +159,8 @@ export async function groupedPage(scope: Scope, request: TableRequest, labels: G
         );
         continue;
       }
-      const condition = item.value === null || item.value === undefined ? sql<SqlBool>`${field.sql} IS NULL` : sql<SqlBool>`${field.sql} IN (${sql.join(pathValues(scope, field, item.value))})`;
+      const values = item.value === null || item.value === undefined ? null : pathValues(scope, field, item.value);
+      const condition = values === null ? sql<SqlBool>`${field.sql} IS NULL` : values.length ? sql<SqlBool>`${field.sql} IN (${sql.join(values)})` : sql<SqlBool>`(1 = 0)`;
       pathConditions.push(() => condition);
     } catch (error) {
       if (!(error instanceof PathError)) throw error;

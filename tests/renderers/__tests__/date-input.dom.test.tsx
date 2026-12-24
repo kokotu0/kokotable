@@ -7,13 +7,13 @@ import { describe, expect, it, vi } from "vitest";
  * 느린 것은 테스트가 아니라 jsdom 에서 큰 나무를 그리는 값이므로 시간만 늘려 준다.
  */
 vi.setConfig({ testTimeout: 30_000 });
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { DateField, DateRangeField } from "../../../packages/renderers/core/src/view/filter/inputs/DateInput";
-import { formatDateDigits, parseDateString, quickRanges, toDateString } from "kokotable/renderers/core";
+import { formatDateDigits, parseDateString, quickRanges, toDateString, useRangeCalendar } from "kokotable/renderers/core";
 import { DateFilterInput } from "../../../packages/renderers/core/src/view/filter/inputs/DateFilterInput";
 import { configureTableDefaults, getTableDefaults } from "../../../packages/core/src/defaults";
-import { resolvePeriod, type FilterField } from "kokotable/engine";
+import { matchDate, resolvePeriod, type FilterField } from "kokotable/engine";
 
 describe("포맷·파싱", () => {
   it("숫자만 남겨 YYYY-MM-DD 로", () => {
@@ -41,6 +41,54 @@ describe("포맷·파싱", () => {
     for (const { id, range } of quickRanges(now)) {
       const [start, end] = resolvePeriod(id, now)!;
       expect([id, ...range.map(toDateString)]).toEqual([id, toDateString(start), toDateString(new Date(end.getTime() - 1))]);
+    }
+  });
+  it.each([[23, "2026-12-21", "2026-12-27"], [20, "2026-12-14", "2026-12-20"]])(
+    "12월 %i일의 빠른 기간은 같은 이름의 기간 조건(inPeriod)과 같은 날을 담는다", (day, monday, sunday) => {
+      const now = new Date(2026, 11, day, 15);
+      const q = quickRanges(now);
+      expect(q.map((x) => x.id)).toEqual(["today", "yesterday", "thisWeek", "thisMonth", "lastMonth", "last7days", "last30days"]);
+      expect(q.find((x) => x.id === "thisWeek")!.range.map(toDateString)).toEqual([monday, sunday]);
+      for (const { id, range: [from, to] } of q) {
+        expect(matchDate(toDateString(from), id, "inPeriod", now), id).toBe(true);
+        expect(matchDate(toDateString(to), id, "inPeriod", now), id).toBe(true);
+        expect(matchDate(toDateString(new Date(from.getFullYear(), from.getMonth(), from.getDate() - 1)), id, "inPeriod", now), id).toBe(false);
+        expect(matchDate(toDateString(new Date(to.getFullYear(), to.getMonth(), to.getDate() + 1)), id, "inPeriod", now), id).toBe(false);
+      }
+    });
+});
+
+describe("빠른 기간 — 날이 바뀌는 자리", () => {
+  it("서머타임이 자정에 시작하는 날에도 '이번 주' 단추와 기간 조건이 같은 날을 담는다", () => {
+    const original = process.env.TZ;
+    process.env.TZ = "America/Santiago";
+    try {
+      const sunday = new Date(2026, 8, 6, 12); // 이날 00:00 은 없고 01:00 에 시작한다
+      expect(new Date(2026, 8, 6).getHours()).toBe(1);
+      const [from, to] = quickRanges(sunday).find((x) => x.id === "thisWeek")!.range.map(toDateString);
+      expect([from, to]).toEqual(["2026-08-31", "2026-09-06"]);
+      const picked = (day: string) => [matchDate(day, "thisWeek", "inPeriod", sunday), matchDate(day, [from, to], "betweenInclusive")];
+      expect(picked("2026-08-31")).toEqual([true, true]);
+      expect(picked("2026-09-06")).toEqual([true, true]);
+      expect(picked("2026-09-07")).toEqual([false, false]);
+    } finally {
+      process.env.TZ = original;
+    }
+  });
+
+  it("달력을 열어 둔 채 일요일 자정을 넘기면 새 주를 고른다", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 58), toFake: ["Date"] });
+    try {
+      const onChange = vi.fn();
+      const { result, rerender } = renderHook(({ from, to }) => useRangeCalendar({ from, to, onChange }), { initialProps: { from: "", to: "" } });
+      const thisWeek = () => result.current.quick.find((q) => q.id === "thisWeek")!;
+      vi.setSystemTime(new Date(2026, 11, 21, 0, 0, 5));
+      act(() => thisWeek().pick());
+      expect(onChange).toHaveBeenLastCalledWith("2026-12-21", "2026-12-27");
+      rerender({ from: "2026-12-21", to: "2026-12-27" });
+      expect(thisWeek().active).toBe(true);
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

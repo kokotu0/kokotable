@@ -605,6 +605,7 @@ export interface TableBundle<T extends RowData> {
   /**
    * 현재 조건의 **전체 행**(페이지 무시). 내보내기용 — 클라이언트 모드는 필터·정렬 결과,
    * 서버 모드는 첫 쪽·쪽 크기 `PAGE_SIZE_ALL`(999999)로, 묶음·집계를 빼고 한 번 더 조회한 응답이다.
+   * 서버가 알려 준 전체 건수보다 적게 오면 오류를 던진다.
    */
   fetchAllRows: () => Promise<T[]>;
 }

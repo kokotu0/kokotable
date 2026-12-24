@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
-import { createElement, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Activity, createElement, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { defineColumns, load, type TableRequest, type TableResponse } from "@koko-table/core";
 import { KokoAppContext, type KokoAppContextValue } from "kokotable/engine";
 import { runClientQuery } from "kokotable/engine";
 import { useKokoTable } from "./useKokoTable";
+import { toSelectionSource } from "../adapters/sources";
 import { bundleOf } from "./instance";
-import type { KokoTableInstance } from "./types";
+import type { KokoTableInstance, KokoTableOptions } from "./types";
 import { applyPresetState } from "../addons/preset";
 import { cellText } from "../columns/cellDecor";
 import { flattenColumnDefs } from "../columns/read";
@@ -170,6 +171,61 @@ describe("선택지 load(fn) — 표마다 한 번만 부른다", () => {
     expect(fetchNames.mock.calls).toEqual([["A"], ["B"], ["A"]]);
   });
 
+  it("불러오는 열을 뺐다가 다시 넣어도 다시 부른다 — 처음에 실패했어도", async () => {
+    const fetchNames = vi.fn(namesOf).mockRejectedValueOnce(new Error("끊김"));
+    const loading = columnsWith(load(() => fetchNames("A")));
+    const { result, rerender } = renderHook(({ given }: { given: typeof loading }) => shown(useKokoTable<Row>({ rows: ALL, columns: given }), "가"), { initialProps: { given: loading } });
+    await waitFor(() => expect(result.current).toBe("가"));
+    rerender({ given: columns });
+    rerender({ given: loading });
+    await waitFor(() => expect(result.current).toBe("A 과일"));
+    expect(fetchNames).toHaveBeenCalledTimes(2);
+  });
+
+  it("불러오는 동안 숨었다가(<Activity>) 다시 보여도 이름이 나온다", async () => {
+    let finish!: (names: Names) => void;
+    const fetchNames = vi.fn(() => new Promise<Names>((done) => { finish = done; }));
+    const kept = columnsWith(load(fetchNames));
+    const Table = () => {
+      const table = useKokoTable<Row>({ rows: ALL, columns: kept });
+      // 화면의 칸처럼 열이 바뀔 때만 다시 그린다
+      return useMemo(() => shown(table, "가"), [table.tanstack.options.columns]);
+    };
+    const at = (mode: "visible" | "hidden") => createElement(Activity, { mode, children: createElement(Table) });
+    const { container, rerender } = render(at("visible"));
+    rerender(at("hidden"));
+    await act(async () => finish(await namesOf("A")));
+    rerender(at("visible"));
+    await waitFor(() => expect(container.textContent).toBe("A 과일"));
+    expect(fetchNames).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["client", "server"])("머리 묶음(tanstack.columns)에 같은 열을 넣어도 칸에 이름이 보인다 — %s", async (mode) => {
+    const fetchNames = vi.fn(namesOf);
+    const count = stopAt50();
+    const { result } = renderHook(() => {
+      count();
+      const inline = columnsWith(load(() => fetchNames("A")));
+      const tanstack = { columns: [{ id: "group", header: "묶음", columns: inline }] } as KokoTableOptions<Row>["tanstack"];
+      return shown(useKokoTable<Row>(mode === "client" ? { rows: ALL, columns: inline, tanstack } : { getRows: async (request) => answer(request), columns: inline, tanstack }), "가");
+    });
+    await waitFor(() => expect(result.current).toBe("A 과일"));
+    expect(fetchNames).toHaveBeenCalledTimes(1);
+  });
+
+  it("한 컴포넌트의 표 둘 가운데 하나가 다른 표의 선택지를 기다려 열을 더해도 그리기가 끝난다", async () => {
+    const fetchNames = vi.fn(namesOf);
+    const count = stopAt50();
+    const { result } = renderHook(() => {
+      count();
+      const first = useKokoTable<Row>({ rows: ALL, columns: columnsWith(load(() => fetchNames("A"))) });
+      const ready = shown(first, "가") === "A 과일";
+      return [first, useKokoTable<Row>({ rows: ALL, columns: ready ? columnsWith(load(() => fetchNames("B"))) : columns })].map((table) => shown(table, "가"));
+    });
+    await waitFor(() => expect(result.current).toEqual(["A 과일", "B 과일"]));
+    expect(fetchNames.mock.calls).toEqual([["A"], ["B"]]);
+  });
+
   it("그리자마자 열이 바뀌면 나중 것을 부른다", async () => {
     const fetchNames = vi.fn(namesOf);
     const { result } = renderHook(() => {
@@ -246,6 +302,17 @@ describe("useKokoTable — 자료 칸이 모드를 정한다", () => {
     );
     await waitFor(() => expect(result.current.status).toBe("error"));
     expect(result.current.error?.message).toBe("서버 다운");
+  });
+
+  it("getRows 가 200 으로 온 오류 본문을 돌려주면 '자료 없음' 이 아니라 오류고, refetch 로 되살아난다", async () => {
+    let body: unknown = { error: "권한이 없습니다" };
+    const { result } = renderHook(() => useKokoTable<Row>({ getRows: async () => body as { rows: Row[] }, columns }));
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current.error?.message).toContain("getRows 의 결과를 읽을 수 없습니다");
+    body = { rows: ALL };
+    await act(async () => { await result.current.refetch(); });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.rows).toHaveLength(3);
   });
 
   it("rows · getRows 는 둘 중 하나만 — 둘 다 · 둘 다 없음 · 함수 아닌 getRows 는 던진다", () => {
@@ -349,6 +416,64 @@ describe("useKokoTable — 말하듯 적는 처음 상태와 나눠진 조작", 
     expect(result.current.selection.rows.map((r) => r.name)).toEqual(["나"]);
     act(() => result.current.selection.clear());
     expect(result.current.selection.ids).toEqual([]);
+  });
+
+  it("앱이 넘긴 전체 자료에서 지워진 행은 다른 쪽에서 골랐어도 선택과 일괄 작업에서 빠진다", () => {
+    const { result, rerender } = renderHook(
+      ({ rows }: { rows: Row[] | undefined }) => useKokoTable<Row>({ rows, columns, select: true, initial: { pageSize: 1 } }),
+      { initialProps: { rows: ALL as Row[] | undefined } },
+    );
+    act(() => result.current.selection.set(["11"]));
+    act(() => result.current.page.set({ index: 1 }));
+    // 다른 쪽 · 거른 행은 자료에 있으므로 선택에 남는다
+    act(() => result.current.selection.set(["11", "12", "없던 id"]));
+    act(() => result.current.filters.set({ name: "다" }));
+    const picked = () => toSelectionSource<Row>(result.current.tanstack).getSelectedRows().map((row) => row.idx);
+    expect(picked()).toEqual([11, 12]);
+    // 다시 받는 동안(rows 가 undefined)은 지워진 것이 아니다
+    rerender({ rows: undefined });
+    expect(result.current.selection.ids).toEqual(["11", "12", "없던 id"]);
+    rerender({ rows: ALL.slice(1).map((row) => ({ ...row })) });
+    expect(result.current.selection.ids).toEqual(["12", "없던 id"]);
+    expect(picked()).toEqual([12]);
+    rerender({ rows: [] });
+    expect(result.current.selection.ids).toEqual(["없던 id"]);
+    expect(picked()).toEqual([]);
+  });
+
+  it("지워진 하위 행도 선택에서 빠진다", () => {
+    type Tree = Row & { children?: Row[] };
+    const tree = (children: Row[]): Tree[] => [{ idx: 1, name: "부모", children }];
+    const { result, rerender } = renderHook(({ rows }) => useKokoTable<Tree>({
+      rows, columns: columns as never, select: true, tanstack: { getSubRows: (row) => row.children as Tree[] | undefined },
+    }), { initialProps: { rows: tree([ALL[0]!, ALL[1]!]) } });
+    act(() => result.current.selection.set(["11", "12"]));
+    rerender({ rows: tree([ALL[1]!]) });
+    expect(result.current.selection.ids).toEqual(["12"]);
+  });
+
+  it("행 id 를 지금 배열의 자리로 찾는 표도, id 없는 행이 섞인 표도 지워진 행을 뺀다", () => {
+    const byPlace = renderHook(({ rows }) => useKokoTable<Row>({
+      rows, columns, select: true, rowId: (_row, index) => rows[index]!.name,
+    }), { initialProps: { rows: ALL } });
+    act(() => byPlace.result.current.selection.set(["가", "다"]));
+    byPlace.rerender({ rows: ALL.slice(0, 2) });
+    expect(byPlace.result.current.selection.ids).toEqual(["가"]);
+
+    const noId = { name: "번호 없음" } as Row;
+    const mixed = renderHook(({ rows }) => useKokoTable<Row>({ rows, columns, select: true }), { initialProps: { rows: [...ALL, noId] } });
+    act(() => mixed.result.current.selection.set(["11", "12"]));
+    mixed.rerender({ rows: [...ALL.slice(1), noId] });
+    expect(mixed.result.current.selection.ids).toEqual(["12"]);
+  });
+
+  it("고른 행이 지워지면 앱이 쥔 선택(selected)에도 알린다", () => {
+    const changed: string[][] = [];
+    const { rerender } = renderHook(({ rows }) => useKokoTable<Row>({
+      rows, columns, select: { selected: ["11", "12"], onSelectedChange: (ids) => { changed.push(ids); } },
+    }), { initialProps: { rows: ALL } });
+    rerender({ rows: ALL.slice(1) });
+    expect(changed).toEqual([["12"]]);
   });
 
   it("features.page: false 면 조건에 맞는 행 전부다", () => {

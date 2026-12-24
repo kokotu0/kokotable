@@ -129,7 +129,7 @@ export function usePivotChartModel({ plan, result, valueKey, formatValue, series
 
   const series: PivotChartSeries[] = (plan.series.length ? plan.series : [{ key: "", label: "" }]).map((s, i) => ({
     key: s.key,
-    label: "other" in s && s.other ? ui.pivotChartOther : s.key === "" && s.label === "전체" ? ui.pivotAll : s.label,
+    label: "other" in s && s.other ? ui.pivotChartOther : s.key === "" && s.label ? ui.pivotAll : s.label,
     other: !!("other" in s && s.other),
     color: seriesColor ? seriesColor(s, i) : "other" in s && s.other ? OTHER_COLOR : pivotChartColor(i),
   }));
@@ -143,7 +143,7 @@ export function usePivotChartModel({ plan, result, valueKey, formatValue, series
   }
   const ticks: PivotChartTick[] = plan.ticks.map((t) => {
     const values = byTick.get(t.key) ?? series.map(() => null);
-    const short = t.key === "__other__" ? ui.pivotChartOther : t.key === "" && t.label === "전체" ? ui.pivotAll : t.label;
+    const short = t.key === "__other__" ? ui.pivotChartOther : t.key === "" ? ui.pivotAll : t.label;
     return {
       key: t.key, short, label: t.band ? `${t.band} ${short}` : short, values,
       total: values.reduce<number>((sum, v) => sum + (v ?? 0), 0),

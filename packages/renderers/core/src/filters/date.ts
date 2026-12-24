@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FilterField } from "../../../../core/src/columnFilters/filter";
 import { dateFilterModeOf } from "../../../../core/src/columns/dateMeta";
-import { PERIOD_TOKENS } from "../../../../core/src/filters/date";
+import { PERIOD_TOKENS, resolvePeriod } from "../../../../core/src/filters/date";
 import { isValuelessOperator } from "../../../../core/src/filters/operators";
 import { DEFAULT_UI_LABELS, periodLabel, type KokoUiLabels } from "../labels";
 import { useTableLabels } from "../provider";
@@ -71,22 +71,10 @@ export const addMonths = (d: Date, n: number): Date => new Date(d.getFullYear(),
  * @param ui - 칩 문구를 읽을 UI 라벨 (`period*`). 주지 않으면 기본 한국어.
  */
 export function quickRanges(now = new Date(), ui: KokoUiLabels = DEFAULT_UI_LABELS): Array<{ id: string; label: string; range: [Date, Date] }> {
-  const today = startOfDay(now);
-  const weekStart = addDays(today, -((today.getDay() + 6) % 7));
-  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-  const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
-  const ranges: Array<{ id: string; range: [Date, Date] }> = [
-    { id: "today", range: [today, today] },
-    { id: "yesterday", range: [addDays(today, -1), addDays(today, -1)] },
-    { id: "thisWeek", range: [weekStart, addDays(weekStart, 6)] },
-    { id: "thisMonth", range: [monthStart, monthEnd] },
-    { id: "lastMonth", range: [lastMonthStart, lastMonthEnd] },
-    { id: "last7days", range: [addDays(today, -6), today] },
-    { id: "last30days", range: [addDays(today, -29), today] },
-  ];
-  return ranges.map((entry) => ({ ...entry, label: periodLabel(ui, entry.id) }));
+  return ["today", "yesterday", "thisWeek", "thisMonth", "lastMonth", "last7days", "last30days"].map((id) => {
+    const [start, end] = resolvePeriod(id, now)!;
+    return { id, label: periodLabel(ui, id), range: [start, addDays(end, -1)] }; // 코어의 끝은 그날을 담지 않는다
+  });
 }
 
 /** 요일 머리 일곱 칸 — 일요일부터

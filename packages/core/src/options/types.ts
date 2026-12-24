@@ -316,7 +316,7 @@ export interface KokoTableInstance<T extends RowData> {
 
   /** 걸려 있는 조건 — 피벗 · 서버 호출이 읽는다 */
   readonly request: TableRequest;
-  /** 조건에 맞는 전체 행 (내보내기 · 피벗) */
+  /** 조건에 맞는 전체 행 (내보내기 · 피벗). 서버가 알려 준 전체 건수보다 적게 오면 오류를 던진다 */
   fetchAll(): Promise<T[]>;
 
   /** `urlSync` 를 켰을 때 주소와 이어진 상태. 공유 주소를 만든다. */

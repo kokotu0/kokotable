@@ -39,22 +39,29 @@ function compareTimes(a: unknown, b: unknown): number | null {
 
 /** 줄을 세울 때 견주는 것 — 갈래(`rank`) → 수 → 글자 차례다 */
 export interface OrderKey {
-  /** 0 빈 글자와 기호로 시작하는 글자("-") · 1 숫자와 숫자로 시작하는 글자("10A") · 2 그 밖의 글자 */
+  /** 0 빈 글자와 기호로 시작하는 글자("-") · 1 숫자 · 날짜와 숫자로 시작하는 글자("10A") · 2 그 밖의 글자 */
   rank: 0 | 1 | 2;
-  /** `rank` 1 의 수. 2^53 을 넘는 번호는 number 로 읽으면 이웃한 번호와 같아져 bigint 로 둔다 */
+  /** `rank` 1 의 수 — 날짜는 시각(epoch ms). 2^53 을 넘는 번호는 number 로 읽으면 이웃한 번호와 같아져 bigint 로 둔다 */
   number: number | bigint;
-  /** 숫자뿐인 값은 빈 글자 — "10" 이 "10A" 앞에 선다 */
+  /** 숫자나 날짜뿐인 값은 빈 글자 — "10" 이 "10A" 앞에 선다 */
   text: string;
 }
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:$|[T ]\d{2}:)/;
 
 export function orderKeyOf(value: unknown): OrderKey {
   const number = isBlank(value) ? NaN : Number(value);
   if (Math.abs(number) <= Number.MAX_SAFE_INTEGER) return { rank: 1, number, text: "" };
   const text = textKey(value);
-  if (/^-?\d{16,}$/.test(text)) return { rank: 1, number: BigInt(text), text: "" };
-  if (!Number.isNaN(number)) return { rank: 1, number, text: "" };
   const digits = /^-?\d+(?:\.\d+)?/.exec(text)?.[0];
-  return digits ? { rank: 1, number: Number(digits), text } : { rank: text < "0" ? 0 : 2, number: 0, text };
+  const exact = digits !== undefined && /^-?\d{16,}$/.test(digits) ? BigInt(digits) : undefined;
+  if (exact !== undefined && digits === text) return { rank: 1, number: exact, text: "" };
+  if (!Number.isNaN(number)) return { rank: 1, number, text: "" };
+  // 글자로 적은 날짜도 시각으로 — `Date` · epoch ms 와 섞여도 어느 짝이나 같은 잣대로 견준다. 밀리초보다 잔 자리는 글자로 가른다
+  // shortcut: 서머타임이 건너뛴 한 시간의 시각은 다음 한 시간과 섞인다 — 그런 지역의 새벽 자료가 많으면 벽시계 차례로
+  const time = typeof value === "string" && ISO_DATE.test(value) ? timeIfDateLike(value) : null;
+  if (time !== null) return { rank: 1, number: time, text: /\.\d{3}(\d+)/.exec(text)?.[1] ?? "" };
+  return digits ? { rank: 1, number: exact ?? Number(digits), text } : { rank: text < "0" ? 0 : 2, number: 0, text };
 }
 
 export function compareOrderKeys(a: OrderKey, b: OrderKey): number {
@@ -66,14 +73,14 @@ export function compareOrderKeys(a: OrderKey, b: OrderKey): number {
  * 두 값의 앞뒤 — 정렬 · 그룹 · 피벗 축의 순서다. 숫자는 크기로 견주고, 숫자로 시작하는 글자는 그 숫자로 먼저 견준다(9 · 10 · 10A · 11).
  * 그 밖의 글자는 소문자로 바꾸고 앞뒤 공백을 지워 견준다.
  *
- * 한쪽이 `Date` 인스턴스면 **시각**으로 비교한다 — `String(Date)` 는
+ * `Date` 와 ISO 날짜 글자는 **시각**으로 비교한다 — `String(Date)` 는
  * `"Sat Mar 01 2025 …"` 라 ISO 문자열 셀과 섞이면 문자열 순서로 밀려났다.
  *
  * @param a - 비교할 왼쪽 값.
  * @param b - 비교할 오른쪽 값.
  */
 export function compareValues(a: unknown, b: unknown): number {
-  return compareTimes(a, b) ?? compareOrderKeys(orderKeyOf(a), orderKeyOf(b));
+  return compareOrderKeys(orderKeyOf(a), orderKeyOf(b));
 }
 
 /**

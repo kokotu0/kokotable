@@ -593,6 +593,491 @@
           "detailPrefix": "groupingTransforms: 열 타입에 맞지 않는 단위 — 'customer'"
         }
       }
+    },
+    {
+      "case": "날짜 열에 목록을 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": [
+              "2026-01-15"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "날짜 필터 값을 해석할 수 없습니다"
+        }
+      }
+    },
+    {
+      "case": "관계 조건의 글자 열에 목록을 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "sku",
+                      "operator": "equals",
+                      "value": [
+                        "A"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "items"
+        }
+      }
+    },
+    {
+      "case": "관계 조건의 enum 열에 객체를 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "customer",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "grade",
+                      "operator": "notEquals",
+                      "value": {
+                        "a": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "customer": "hasAny"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "customer"
+        }
+      }
+    },
+    {
+      "case": "관계 조건의 연산자가 constructor 면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "sku",
+                      "operator": "constructor",
+                      "value": "A"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "constructor"
+        }
+      }
+    },
+    {
+      "case": "DATE_TRUNC 의 단위 앞에 빈 괄호가 끼어도 모르는 단위는 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "virtualColumns": {
+          "v": {
+            "expr": "EXTRACT('year', DATE_TRUNC(() 'epoch', {created_at}))",
+            "type": "number"
+          }
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "virtualColumns: 'v': 수식이 올바르지 않습니다."
+        }
+      }
+    },
+    {
+      "case": "피벗의 행 쪽 위치가 2^53 을 넘으면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "status"
+            }
+          ],
+          [
+            {
+              "source": "region"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "amount"
+          }
+        ],
+        "group_pagination": {
+          "enabled": true,
+          "page": 92233720368547758,
+          "page_size": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "spec"
+        }
+      }
+    },
+    {
+      "case": "피벗의 정렬 열 값이 목록이면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {},
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "status"
+            }
+          ],
+          [
+            {
+              "source": "region"
+            }
+          ]
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "amount"
+          }
+        ],
+        "sort": {
+          "value": "amount",
+          "column": {
+            "region": [
+              "서울"
+            ]
+          }
+        },
+        "group_pagination": {
+          "enabled": true
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "spec"
+        }
+      }
+    },
+    {
+      "case": "숫자 식의 결과가 글자면 400",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "v": {
+            "expr": "{name}",
+            "type": "number"
+          }
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "virtualColumns: 'v': 수식이 올바르지 않습니다."
+        }
+      }
+    },
+    {
+      "case": "날짜 열의 목록에 날짜가 아닌 글자가 있으면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": [
+              "abc"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "날짜 필터 값을 해석할 수 없습니다"
+        }
+      }
+    },
+    {
+      "case": "참거짓 열의 목록에 참거짓이 아닌 글자가 있으면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": [
+              "abc"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "notInArray"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "불리언 필터 값이 아니다"
+        }
+      }
+    },
+    {
+      "case": "선형 필터의 terms 가 목록이 아니면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "terms": null
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearContains"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "선형결합 필터에는 relation 과 terms 가 필요하다"
+        }
+      }
+    },
+    {
+      "case": "관계 조건의 contains 에 목록을 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "groups": [
+                {
+                  "conditions": [
+                    {
+                      "column": "sku",
+                      "operator": "contains",
+                      "value": [
+                        "A"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "hasAny"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "관계 필터 조건의 값은 목록이나 객체일 수 없습니다"
+        }
+      }
+    },
+    {
+      "case": "16진수 글자는 숫자가 아니다",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": "0x5DC"
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "숫자 컬럼에 '0x5DC' 를 넣을 수 없다"
+        }
+      }
+    },
+    {
+      "case": "숫자 열에서 목록이 아닌 연산자에 EMPTY 를 주면 400",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": "EMPTY"
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "notEquals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailContains": "숫자 컬럼에 'EMPTY' 를 넣을 수 없다"
+        }
+      }
+    },
+    {
+      "case": "숫자 열의 목록에 든 공백뿐인 글자는 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "amount", "value": [1500, " "]}], "columnFilterFns": {"amount": "notIn"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "숫자 컬럼에 ' ' 를 넣을 수 없다"}}
     }
   ]
 }

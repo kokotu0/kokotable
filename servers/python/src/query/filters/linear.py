@@ -24,6 +24,8 @@ from sqlalchemy.inspection import inspect
 from sqlmodel import SQLModel
 from sqlmodel.sql._expression_select_cls import SelectOfScalar
 
+from .coerce import _INT64
+
 logger = logging.getLogger(__name__)
 
 
@@ -60,9 +62,12 @@ def _term(raw: Any) -> LinearFilterTerm:
     if not isinstance(raw, dict):
         raise ValueError("선형결합 필터의 대상과 수량은 정수여야 한다")
     try:
-        return LinearFilterTerm(**raw)
+        term = LinearFilterTerm(**raw)
     except (TypeError, ValueError) as e:
         raise ValueError("선형결합 필터의 대상과 수량은 정수여야 한다") from e
+    if any(not -_INT64 <= number < _INT64 for number in (term.target_idx, term.quantity or 0)):
+        raise ValueError("선형결합 필터의 대상과 수량이 너무 크다")
+    return term
 
 
 class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
@@ -236,11 +241,13 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         """입력 값을 LinearFilterValue로 정규화"""
         if isinstance(value, LinearFilterValue):
             return value
+        if not isinstance(value, dict) or not isinstance(value.get("terms"), list):
+            raise ValueError("선형결합 필터에는 relation 과 terms 가 필요하다")
 
         return LinearFilterValue(
             relation=value.get("relation", ""),
             mode=value.get("mode", "contains"),
-            terms=[_term(t) for t in value.get("terms") or []],
+            terms=[_term(t) for t in value["terms"]],
             match_all=value.get("match_all", True),
             target_fk=value.get("target_fk"),
             quantity_field=value.get("quantity_field"),

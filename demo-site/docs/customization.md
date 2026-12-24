@@ -109,7 +109,7 @@ export function AppTables({ children }: { children: ReactNode }) {
 <KokoProvider labels={{ ui: { search: "조회", empty: "주문이 없습니다" } }}>{children}</KokoProvider>
 ```
 
-바꿀 수 있는 낱말의 이름은 [`DEFAULT_UI_LABELS`](api-renderers-core.md#default_ui_labels)에 모두 있습니다.
+바꿀 수 있는 낱말의 이름은 [`DEFAULT_UI_LABELS`](api-renderers-core.md#default_ui_labels)에 모두 있습니다. 묶은 그룹과 피벗의 구간 이름(`5월` · `10만~20만`)은 `bucketLabel` 함수 하나가 정합니다.
 
 `locale`은 화면 문구의 언어이고 `defaults.locale`은 숫자의 형식입니다. 영어 화면에서 숫자 형식까지 바꾸려면 둘 다 지정하세요. 날짜는 둘과 관계없이 `2026-11-03`처럼 나옵니다.
 

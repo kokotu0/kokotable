@@ -206,6 +206,198 @@
         ],
         "rowCount": 9
       }
+    },
+    {
+      "case": "참거짓 열의 between 은 거짓 0 · 참 1 로 견준다",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": [
+              1,
+              null
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "between"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          4,
+          6,
+          9,
+          10,
+          13
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "between 의 값이 하나면 그 값의 행",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": [
+              "true"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "between"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          4,
+          6,
+          9,
+          10,
+          13
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "between 의 값이 셋이면 null 이 끼어도 목록이다",
+      "table": "orders",
+      "modes": [
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": [
+              true,
+              null,
+              true
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "between"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          4,
+          6,
+          9,
+          10,
+          13
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "notEquals 는 반대 값인 행만 — NULL 은 남기지 않는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "notEquals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          11,
+          8,
+          5,
+          2
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "notEquals 의 값 1 은 참이다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": 1
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "notEquals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          14,
+          11,
+          8,
+          5,
+          2
+        ],
+        "rowCount": 5
+      }
     }
   ]
 }

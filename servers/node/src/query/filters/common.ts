@@ -31,7 +31,6 @@ export {
   OP_SYMBOLS,
 } from "../../../../../packages/core/src/filters/text";
 export type { LinearFilterValue } from "../../../../../packages/core/src/filters/linear";
-export { toNumber } from "../../../../../packages/core/src/filters/number";
 export {
   ALL_FILTER_VALUE,
   EMPTY_FILTER_VALUE,

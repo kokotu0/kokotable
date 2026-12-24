@@ -4,8 +4,8 @@ import { sanitizePivotSpec } from "../addons/preset";
 import { orderPivotColumns, sanitizePivotAnalysis } from "../pivot/analysis";
 import { planChart } from "../pivot/chart";
 import { pivotCellStages } from "../pivot/cellFilter";
-import { expandPivotSpec, pivotSpecAtDepth, valueKeyOf, type PivotResult, type PivotSpec } from "../pivot/runClientPivot";
-import { useAppDefaults } from "../options/appDefaults";
+import { expandPivotSpec, pivotSpecAtDepth, relabelPivot, splitPivotPath, valueKeyOf, type PivotResult, type PivotSpec } from "../pivot/runClientPivot";
+import { useAppDefaults, useKokoApp } from "../options/appDefaults";
 import { stableKey } from "./requestCache";
 import { valuesByKey, type PivotState } from "./usePivot";
 
@@ -45,6 +45,7 @@ export interface PagedPivotOptions {
 export function usePagedPivot(options: PagedPivotOptions) {
   const { key, onSpecChange, can } = options;
   const appPageSize = useAppDefaults().pageSize;
+  const { bucketLabel } = useKokoApp();
   const base = options.pageSize ?? appPageSize ?? 30;
   const [sized, resize] = useState({ base, value: base });
   const pageSize = sized.base === base ? sized.value : base;
@@ -97,10 +98,10 @@ export function usePagedPivot(options: PagedPivotOptions) {
   // 열 순서는 다시 조회하지 않고 받은 결과만 재배치한다
   const orderKey = stableKey(columnOrder);
   const received = shown?.data?.result;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const result = useMemo(() => received && orderPivotColumns(received, spec), [received, orderKey]);
-  const axes = expandPivotSpec(spec).axes;
   const view = pivotSpecAtDepth(spec);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const result = useMemo(() => received && relabelPivot(orderPivotColumns(received, spec), bucketLabel, splitPivotPath(view).view.axes), [received, orderKey, bucketLabel]);
+  const axes = expandPivotSpec(spec).axes;
   const path = (values?: readonly unknown[]) => (values ?? []).map(value => ({ value, label: String(value ?? "") }));
   const labels = (index: 0 | 1) => axes[index].map(a => a.alias ?? a.source);
   const error = allowed ? current?.error : new Error("이 설정으로 조회할 수 없습니다.");
@@ -128,7 +129,7 @@ export function usePagedPivot(options: PagedPivotOptions) {
       ...spec, values: spec.values.map(value => valueKeyOf(value) === key ? { ...value, showAs } : value),
     }),
     setPath: (axis, steps) => change({ ...spec, path: { ...spec.path, [axis]: steps.map(step => step.value) } }),
-    chart: (valueKey, settings) => result && planChart(result, view, { ...settings, valueKey }),
+    chart: (valueKey, settings) => result && planChart(result, view, { ...settings, valueKey, bucketLabel }),
     cellFilter: (row, leaf) => {
       if (!result) return null;
       const rows = row === null ? [] : valuesByKey(result.rows).get(row);
@@ -143,7 +144,7 @@ export function usePagedPivot(options: PagedPivotOptions) {
         if (!full.result.colTotals || !full.result.grandTotal || full.result.droppedColumns) throw new Error("열 또는 합계가 누락되었습니다.");
         if (full.groupCount !== count || full.result.rows.length !== count ||
           new Set(full.result.rows.map(row => row.key)).size !== count) throw new Error("전체 그룹 수와 결과가 다릅니다.");
-        return full.result;
+        return relabelPivot(full.result, bucketLabel, splitPivotPath(view).view.axes);
       }),
     },
   };

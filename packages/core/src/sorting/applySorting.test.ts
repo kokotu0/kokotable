@@ -87,11 +87,18 @@ describe("숫자와 글자가 섞인 열 — 행이 어떤 차례로 와도 한 
   it.each<[string, unknown[]]>([
     ["숫자로 시작하는 코드는 그 숫자 자리에 선다", ["1a", "2", "10", "10a", "10b", "101"]],
     ["호실 — 102A 는 102 옆이다", ["101", "102", "102A", "103", "201"]],
-    ["기호로 시작하는 글자 · 숫자 · 그 밖의 글자", ["", "-", -5, 0, "3개", "N/A"]],
-    ["2^53 을 넘는 번호", ["9007199254740992", "9007199254740993", "10000000000000000"]],
+    ["기호로 시작하는 글자 · 숫자 · 그 밖의 글자", ["-", -5, 0, "3개", "N/A"]],
+    ["2^53 을 넘는 번호", ["9007199254740992", "9007199254740993", "9007199254740993A", "10000000000000000"]],
+    ["epoch ms · Date · 날짜 글자", [Date.UTC(2025, 11, 31), new Date(Date.UTC(2026, 0, 1)), "2026-01-02", "2026-01-02T12:00:00.123456", "2026-01-02T12:00:00.123789", "N/A"]],
   ])("%s", (_, expected) => {
     for (const [name, order] of Object.entries(orders)) {
       for (const values of permutations(expected)) expect(order(values.map((code) => ({ code }))), name).toEqual(expected);
+    }
+  });
+
+  it("빈 글자는 기호보다 앞이다 — 그룹만 빈 값 그룹(null)에 넣어 맨 뒤에 둔다", () => {
+    for (const [name, order] of Object.entries(orders)) {
+      for (const values of permutations(["", "-", 0])) expect(order(values.map((code) => ({ code }))), name).toEqual(name === "그룹" ? ["-", 0, null] : ["", "-", 0]);
     }
   });
 

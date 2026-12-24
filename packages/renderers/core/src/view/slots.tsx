@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo, type HTMLAttributes, type ReactNode
 import type { RowData, Row, Cell, Column, Table, Header } from "@tanstack/react-table";
 import type { GroupTreeNode } from "kokotable/engine";
 import {
-  KOKO_SLOT_CLASSES, KOKO_TABLE_SLOTS, RendererProvider, type KokoSlot, type KokoTableSlot,
+  KOKO_SLOT_CLASSES, RendererProvider, useStableProps, type KokoSlot, type KokoTableSlot,
   type RendererAppearance, type RendererStyles, type KokoPivotSlot, type KokoFilterInputDefaults,
 } from "kokotable/renderers/core";
 
@@ -234,8 +234,8 @@ export function useTableSlots<T extends RowData>() {
 export function TableSlotsProvider<T extends RowData>({ value, children }: {
   value?: KokoTableSlotProps<T>; children?: ReactNode;
 }) {
-  // 부모가 묶음만 다시 만들면 개별 자리의 참조는 같으므로 행과 칸을 다시 그리지 않는다.
-  const stable = useMemo(() => value, [!!value, ...KOKO_TABLE_SLOTS.map(key => value?.[key])]);
+  // 부모가 묶음을 다시 만들어도 내용이 같은 자리는 참조가 같으므로 행과 칸을 다시 그리지 않는다.
+  const stable = useStableProps(value);
   const parent = useTableSlots<T>();
   const combined = useMemo(() => combineSlotProps(parent, stable), [parent, stable]);
   const styles = useMemo((): RendererStyles | undefined => {

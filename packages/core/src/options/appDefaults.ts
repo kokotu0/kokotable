@@ -7,6 +7,7 @@
 import { createContext, useContext, useMemo } from "react";
 import { getTableDefaults, type TableDefaults } from "../defaults";
 import type { TableRememberOption } from "../definition/types";
+import type { BucketLabel } from "../grouping/transforms";
 import type { EditActivate } from "../defaults";
 import type { TableFeature, ApplyMode } from "./types";
 
@@ -44,6 +45,8 @@ export interface KokoAppContextValue {
   defaults?: KokoTableAppDefaults;
   /** JSON 꼴 표 옵션의 주소를 부를 때 쓸 `fetch`. */
   fetch?: typeof fetch;
+  /** 피벗의 구간 · 빈 값 · 전체를 부르는 이름 — `labels` 를 준 Provider 가 채운다 */
+  bucketLabel?: BucketLabel;
 }
 
 /** `<KokoProvider>` 가 채운다. 없으면 null */

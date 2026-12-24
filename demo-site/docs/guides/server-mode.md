@@ -38,6 +38,8 @@ const table = useKokoTable({ getRows: fetchOrders, columns });
 
 `total`을 빼면 받은 개수를 전체로 봅니다. 그러면 페이지가 하나만 나옵니다.
 
+배열만 돌려주거나 `{ items, total }`처럼 이름이 다르면 표가 읽지 못하므로 오류 화면을 보여 줍니다. 서버가 200으로 보낸 오류 본문도 마찬가지입니다.
+
 ## 요청 — `TableRequest`
 
 | 필드 | 내용 | 언제 보내나 | koko 백엔드의 기본값 |

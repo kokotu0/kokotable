@@ -1,12 +1,15 @@
 import { sql, type RawBuilder, type SqlBool } from "kysely";
 import type { Dialect } from "../../dialect.js";
 import { PathError } from "../../errors.js";
-import { EMPTY_FILTER_VALUE, toNumber, TRUE } from "./common.js";
+import { EMPTY_FILTER_VALUE, LIST_OPERATORS, NUMBER_OPERATORS, TRUE, includes } from "./common.js";
 
-/** 숫자로 읽기 — 코어 `toNumber`(클라이언트 모드와 같은 읽기). 참 · 거짓은 1 · 0(Python `_to_number`). */
-function readNumber(value: unknown): unknown {
-  if (typeof value === "boolean") return value ? 1 : 0;
-  return toNumber(value);
+/** 십진수 글자 — `Number` 는 '0x5DC' 도 읽지만 다른 서버는 400 이다. */
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+
+/** 숫자로 읽기 — 글자는 `rejectUncastable` 을 지난 것이다. 참 · 거짓은 1 · 0(Python `_to_number`). */
+export function readNumber(value: unknown): unknown {
+  if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) return null;
+  return typeof value === "string" || typeof value === "boolean" ? Number(value) : value;
 }
 
 function numberValue(dialect: Dialect, value: unknown): RawBuilder<unknown> {
@@ -55,13 +58,19 @@ export function numberCondition(dialect: Dialect, expr: RawBuilder<unknown>, ope
 }
 
 /** 숫자 칸에 숫자로 읽을 수 없는 값 — DB 까지 보내면 캐스팅에서 500 이 난다. 틀린 요청은 서버 오류가 아니다. */
-export function rejectUncastable(value: unknown): void {
+export function rejectUncastable(value: unknown, operator?: string): void {
+  // 값과 견주지 않는다 — JSON false 만 방향을 뒤집는다
+  if (operator === "isEmpty") return;
+  // between 은 숫자로 견주는 범위라 EMPTY 를 읽지 않는다
+  const allowEmpty = operator !== undefined && includes(LIST_OPERATORS, operator) && !includes(NUMBER_OPERATORS, operator);
+
   const check = (item: unknown) => {
     if (item === null || item === undefined || typeof item === "number" || typeof item === "boolean") return;
     if (typeof item === "string") {
       const text = item.trim();
-      // 'NaN' · 'Infinity' 는 숫자로 견줄 수 없다 — EMPTY 는 목록의 '값 없는 칸'
-      if (text === "" || item === EMPTY_FILTER_VALUE || Number.isFinite(Number(text))) return;
+      // 'NaN' · 'Infinity' 는 숫자로 견줄 수 없다 — EMPTY 는 목록에서만 '값 없는 칸' 이다
+      // 목록의 공백뿐인 글자는 빈 값도 수도 아니다 — 그대로 묶으면 PostgreSQL 이 캐스팅에서 500 을 낸다
+      if (item === "" || (text === "" && !allowEmpty) || (allowEmpty && item === EMPTY_FILTER_VALUE) || (DECIMAL.test(text) && Number.isFinite(Number(text)))) return;
       throw new PathError(`숫자 컬럼에 '${item}' 를 넣을 수 없다 (코드 컬럼이면 라벨이 아니라 idx 를 보내야 한다)`);
     }
     if (Array.isArray(item)) throw new PathError("숫자 컬럼에 넣을 수 없는 값 타입: list");

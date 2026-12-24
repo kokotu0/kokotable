@@ -3,14 +3,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState } from "react";
+import type { TableOptions } from "@tanstack/react-table";
 import { type TableColumnDefs } from "@koko-table/core";
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../../packages/core/src/columns/helper";
-import { useDataTable, useTableData, useTableSearch, type FieldErrors, type SearchState } from "kokotable/engine";
+import { useDataTable, useTableData, useTableSearch, type EditSpec, type FieldErrors, type SearchState } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
 import { withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
-import { virtualColumnDefs } from "kokotable/renderers/core";
+import { useDateEditInput, useEditInput, virtualColumnDefs } from "kokotable/renderers/core";
 import { helper, makeColumns, makeRows, useScreen, type Row } from "./fixture";
 
 const CHANNELS = [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }];
@@ -237,6 +238,147 @@ describe("브라우저가 읽지 못한 글", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onCommit.mock.calls.map(([value]) => value)).toEqual([null]);
   });
+
+  it.each([[true, []], [false, [null]]])("commit() 을 이벤트 없이 부르는 편집기도 지운 것과 가린다 — 읽지 못한 글 %s", (badInput, saved) => {
+    const onCommit = vi.fn();
+    function Custom() {
+      const input = useEditInput({ spec: { kind: "number" } as EditSpec<Row>, value: 12, row: makeRows(1)[0]!, onCommit });
+      return <input type="number" value={input.local} onChange={(e) => input.setLocal(e.target.value)} onKeyDown={input.onKeyDown} onBlur={() => input.commit()} />;
+    }
+    render(<Custom />);
+    const input = screen.getByRole("spinbutton");
+    fireEvent.keyDown(input, { key: "-" });
+    empty(input, badInput);
+    fireEvent.blur(input);
+    expect(onCommit.mock.calls.map(([value]) => value)).toEqual(saved);
+  });
+
+  it("덜 채운 날짜만 알리고, 비어 있던 시각은 알리지 않는다", () => {
+    function Custom() {
+      const { boxRef, date, time, commit, onDateChange, setTime, invalidDate, invalidTime } = useDateEditInput({
+        value: "2026-01-01", withTime: true, onCommit: () => {}, autoFocus: false, persistent: false,
+      });
+      return (
+        <div ref={boxRef} onBlur={() => commit()}>
+          <input type="date" aria-label="날짜" aria-invalid={invalidDate} value={date} onChange={(e) => onDateChange(e.target.value)} />
+          <input type="time" aria-label="시각" aria-invalid={invalidTime} value={time} onChange={(e) => setTime(e.target.value)} />
+        </div>
+      );
+    }
+    render(<Custom />);
+    empty(screen.getByLabelText("날짜"), true);
+    fireEvent.blur(screen.getByLabelText("날짜"));
+    expect(["날짜", "시각"].map((label) => screen.getByLabelText(label).getAttribute("aria-invalid"))).toEqual(["true", "false"]);
+  });
+});
+
+it("고르기는 고른 즉시 확정하므로 치던 글로 남기지 않는다 — 두 번 확정하지 않게", () => {
+  const drafts: unknown[] = [];
+  function Pick() {
+    const input = useEditInput({
+      spec: { kind: "select", options: CHANNELS } as EditSpec<Row>, value: "네이버", row: makeRows(1)[0]!, onCommit: () => {},
+      draft: { read: () => undefined, write: (next) => { drafts.push(next); } },
+    });
+    return <button type="button" onClick={() => input.select("쿠팡")}>{input.local}</button>;
+  }
+  render(<Pick />);
+  fireEvent.click(screen.getByRole("button"));
+  expect(screen.getByRole("button").textContent).toBe("쿠팡");
+  expect(drafts.every((draft) => draft === undefined)).toBe(true);
+});
+
+describe("날짜 칸이 보여 주지 않는 시각", () => {
+  function Harness({ original, withTime, onCommit }: { original: unknown; withTime: boolean; onCommit: (value: unknown) => void }) {
+    const columns = useMemo(() => buildColumns<Row>([
+      helper.date({ key: "ordered_at", header: "주문일", withTime }).setEdit(true),
+    ]), []);
+    const [data] = useState(() => [{ ...makeRows(1)[0]!, ordered_at: original as string }]);
+    const { table, data: page } = useScreen({ columns, data });
+    return <TableContent table={table} content={contentSource(page)} editing={{ mode: "cell", onCommit }} />;
+  }
+
+  /** 칸을 열어 입력칸을 고치고 Enter — 저장된 값을 돌려준다 */
+  const save = (original: unknown, withTime: boolean, typed: { date?: string; time?: string }) => {
+    const onCommit = vi.fn();
+    const view = render(<Harness original={original} withTime={withTime} onCommit={onCommit} />);
+    act(() => { fireEvent.doubleClick(screen.getAllByRole("cell")[0]!); });
+    const date = screen.getByLabelText("날짜 입력");
+    if (typed.date) fireEvent.change(date, { target: { value: typed.date } });
+    if (typed.time !== undefined) fireEvent.change(screen.getByLabelText("시각 입력"), { target: { value: typed.time } });
+    fireEvent.keyDown(date, { key: "Enter" });
+    view.unmount();
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    return onCommit.mock.calls[0]![0];
+  };
+
+  // 시험의 시간대는 서울(+09:00)이다
+  it.each([
+    ["글자", "2026-05-01T14:30:45.123", "2026-05-02T14:30:45.123"],
+    ["빈칸으로 나눈 글자", "2026-05-01 14:30:45.123456", "2026-05-02 14:30:45.123456"],
+    ["초가 없는 글자", "2026-05-01T14:30", "2026-05-02T14:30"],
+    ["자정인 글자", "2026-05-01T00:00:00", "2026-05-02T00:00:00"],
+    ["Date", new Date(2026, 4, 1, 14, 30, 45, 123), new Date(2026, 4, 2, 14, 30, 45, 123)],
+    ["epoch ms", new Date(2026, 4, 1, 14, 30, 45, 123).getTime(), new Date(2026, 4, 2, 14, 30, 45, 123).getTime()],
+    ["UTC 글자", "2026-05-01T05:30:45.123456Z", "2026-05-02T05:30:45.123456Z"],
+    ["시간대가 붙은 글자", "2026-05-01T14:30:45+09:00", "2026-05-02T05:30:45.000Z"],
+    ["시간대를 짧게 적은 글자", "2026-05-01 05:30:45+00", "2026-05-02T05:30:45.000Z"],
+    ["시간대를 짧게 적고 T 로 나눈 글자", "2026-05-01T14:30:45+09", "2026-05-02T05:30:45.000Z"],
+    ["소문자 UTC 글자", "2026-05-01T05:30:45.123456z", "2026-05-02T05:30:45.123456Z"],
+    ["UTC 라고 적은 글자", "2026-05-01 05:30:45 UTC", "2026-05-02T05:30:45.000Z"],
+    ["GMT 글자", "Fri, 01 May 2026 05:30:45 GMT", "2026-05-02T05:30:45.000Z"],
+  ])("날만 고치면 시각 · 초를 지킨다 — %s", (_kind, original, saved) => {
+    expect(save(original, false, { date: "2026-05-02" })).toEqual(saved);
+    expect(save(original, true, { date: "2026-05-02" })).toEqual(saved);
+  });
+
+  it("시간대 없는 글자의 시각은 그 지역에 없는 시각이어도 적힌 그대로 둔다", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/New_York";
+    try {
+      // 서머타임이 시작돼 02:30 이 없는 날
+      expect(new Date("2026-03-08T02:30").getHours()).toBe(3);
+      for (const withTime of [false, true]) {
+        expect(save("2026-03-08T02:30:45.123456", withTime, { date: "2026-05-02" })).toBe("2026-05-02T02:30:45.123456");
+      }
+    } finally {
+      process.env.TZ = zone;
+    }
+  });
+
+  it("줄 편집에서 날짜를 비웠다가 다시 넣어도 원래 꼴과 시각을 잇는다", () => {
+    const saved: unknown[] = [];
+    function Custom({ original }: { original: unknown }) {
+      const [value, setValue] = useState(original);
+      const input = useDateEditInput({ value, withTime: false, onCommit: (next) => { saved.push(next); setValue(next); }, autoFocus: false, persistent: false, cancelUnchanged: false });
+      return <div ref={input.boxRef} onBlur={() => input.commit()}><input type="date" aria-label="날짜" value={input.date} onChange={(e) => input.onDateChange(e.target.value)} /></div>;
+    }
+    for (const original of ["2026-05-01T14:30:45", new Date(2026, 4, 1, 14, 30, 45)]) {
+      const view = render(<Custom original={original} />);
+      for (const typed of ["", "2026-05-02"]) {
+        fireEvent.change(screen.getByLabelText("날짜"), { target: { value: typed } });
+        fireEvent.blur(screen.getByLabelText("날짜"));
+      }
+      view.unmount();
+    }
+    expect(saved).toEqual([null, "2026-05-02T14:30:45", null, new Date(2026, 4, 2, 14, 30, 45)]);
+  });
+
+  it("시각을 고치면 초를 지키고, 비우면 자정이 된다", () => {
+    expect(save("2026-05-01T14:30:45.123", true, { time: "15:10" })).toBe("2026-05-01T15:10:45.123");
+    expect(save("2026-05-01T14:30:45.123", true, { time: "" })).toBe("2026-05-01T00:00");
+    expect(save(new Date(2026, 4, 1, 14, 30, 45), true, { time: "" })).toEqual(new Date(2026, 4, 1));
+  });
+
+  it.each([
+    ["날짜만 적힌 글자", "2026-05-01"],
+    ["날짜만 다르게 적힌 글자", "2026/05/01"],
+    ["읽지 못하는 글자", "미정 14:30:45"],
+    ["읽지 못하는데 시간대로 끝나는 글자", "미정 GMT"],
+    ["빈 값", null],
+  ])("시각이 없던 값에는 시각을 붙이지 않는다 — %s", (_kind, original) => {
+    expect(save(original, false, { date: "2026-05-02" })).toBe("2026-05-02");
+    expect(save(original, true, { date: "2026-05-02", time: "09:00" })).toBe("2026-05-02T09:00");
+  });
 });
 
 describe("확정 콜백 없는 표", () => {
@@ -400,16 +542,11 @@ describe("onSave 없는 줄 편집 — 칸마다 onCommit", () => {
       helper.text({ key: "customer", header: "거래처" }).setEdit(true),
       helper.text({ key: "memo", header: "메모" }).setEdit(true),
       helper.number({ key: "amount", header: "금액" }).setEdit(true),
+      helper.date({ key: "ordered_at", header: "주문일" }).setEdit(true),
     ]), []);
     const { table, data } = useScreen({ columns, data: makeRows(1) });
     return <TableContent table={table} content={contentSource(data)} editing={{ mode: "row", onCommit }} />;
   }
-
-  const type = (from: string, to: string) => {
-    const input = screen.getByDisplayValue(from);
-    fireEvent.change(input, { target: { value: to } });
-    fireEvent.blur(input);
-  };
 
   it("고치지 않은 칸은 확정하지 않는다 — 빈 칸이 \"\" 로 바뀌지 않는다", () => {
     const onCommit = vi.fn();
@@ -422,13 +559,129 @@ describe("onSave 없는 줄 편집 — 칸마다 onCommit", () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
-  it("고친 값은 알리고, 원래 값으로 되돌린 것도 알린다", () => {
+  it.each([
+    ["글자", "customer", "거래처 1", "거래처 9", "거래처 1", "거래처 9"],
+    ["숫자", "amount", "100", "900", 100, 900],
+    ["날짜", "ordered_at", "2025-01-05", "2025-01-09", "2025-01-05", "2025-01-09"],
+  ])("고친 값도, 원래 값으로 되돌린 것도 한 번씩만 알린다 — %s", (_kind, column, from, to, original, changed) => {
     const onCommit = vi.fn();
     render(<Harness onCommit={onCommit} />);
     act(() => { fireEvent.doubleClick(screen.getByText("거래처 1")); });
-    type("거래처 1", "거래처 9");
-    type("거래처 9", "거래처 1");
-    fireEvent.blur(screen.getByDisplayValue("거래처 1"));
-    expect(onCommit.mock.calls.map(([value, , columnId]) => [columnId, value])).toEqual([["customer", "거래처 9"], ["customer", "거래처 1"]]);
+    for (const [before, after] of [[from, to], [to, from]] as const) {
+      const input = screen.getByDisplayValue(before);
+      fireEvent.change(input, { target: { value: after } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      fireEvent.blur(input);
+      // 다시 들렀다 그냥 나간다
+      fireEvent.blur(input);
+    }
+    expect(onCommit.mock.calls.map(([value, , columnId]) => [columnId, value])).toEqual([[column, changed], [column, original]]);
+  });
+});
+
+it("다음 자리가 없으면 던지는 rowId 를 줘도 표가 뜨고, 편집도 된다", () => {
+  const ids = ["가"];
+  function Harness({ edit }: { edit?: boolean }) {
+    const { table, data } = useScreen({ data: makeRows(1), tableOptions: { getRowId: (_row, index) => ids[index]!.toString() } });
+    return <TableContent table={table} content={contentSource(data)} editing={edit ? { onCommit: () => {} } : undefined} />;
+  }
+  render(<Harness />);
+  render(<Harness edit />);
+  expect(screen.getAllByText("거래처 1")).toHaveLength(2);
+});
+
+describe("저장을 기다리는 동안 표가 자료를 다시 받을 때", () => {
+  function setup(tableOptions?: Partial<TableOptions<Row>>, rollback = false) {
+    const columns = buildColumns<Row>([helper.text({ key: "customer", header: "거래처" }).setEdit(true)]);
+    const answers: Array<{ resolve: () => void; reject: (error: Error) => void }> = [];
+    let refetch!: (next?: (rows: Row[]) => Row[]) => void;
+    function Harness() {
+      const [rows, setRows] = useState(() => makeRows(2));
+      refetch = (next = (prev) => prev.map((row) => ({ ...row }))) => setRows(next);
+      const { table, data } = useScreen({ columns, data: rows, tableOptions });
+      return (
+        <TableContent table={table} content={contentSource(data)}
+          editing={{ onCommit: () => new Promise<void>((resolve, reject) => { answers.push({ resolve, reject }); }).catch((error) => {
+            // 거절되면 앞 자료로 되돌리고 다시 던지는 앱
+            if (rollback) refetch();
+            throw error;
+          }) }} />
+      );
+    }
+    const { container, unmount } = render(<Harness />);
+    const cell = () => container.querySelector<HTMLElement>('tbody [data-column-id="customer"]')!;
+    const edit = (value: string) => {
+      act(() => { fireEvent.doubleClick(cell()); });
+      const input = cell().querySelector("input")!;
+      act(() => { fireEvent.change(input, { target: { value } }); });
+      act(() => { fireEvent.keyDown(input, { key: "Enter" }); });
+    };
+    const answer = (index: number, error?: string) => act(async () => {
+      if (error) answers[index]!.reject(new Error(error)); else answers[index]!.resolve();
+    });
+    return { cell, edit, answer, unmount, refetch: (next?: (rows: Row[]) => Row[]) => act(() => refetch(next)) };
+  }
+  const byIdx = { getRowId: (row: Row) => String(row.idx) };
+
+  it("그 뒤에 거절돼도 칸에 오류를 보인다", async () => {
+    const { cell, edit, answer, refetch } = setup(byIdx);
+    edit("새 이름");
+    refetch();
+    expect(cell().textContent).toBe("새 이름");
+    expect(cell().getAttribute("aria-busy")).toBe("true");
+    await answer(0, "저장 실패");
+    expect(cell().textContent).toBe("거래처 1저장 실패"); // 옛 값과, 손가락 기기에만 보이는 오류 문구
+    expect(cell().getAttribute("aria-invalid")).toBe("true");
+    expect(cell().title).toBe("저장 실패");
+  });
+
+  it("거절을 받은 앱이 앞 자료로 되돌리며 다시 던져도 오류를 보인다", async () => {
+    const { cell, edit, answer, refetch } = setup(byIdx, true);
+    edit("새 이름");
+    await answer(0, "저장 실패");
+    expect(cell().textContent).toBe("거래처 1저장 실패");
+    expect(cell().title).toBe("저장 실패");
+    // 그 뒤에 온 새 자료는 이미 보인 오류를 지운다
+    refetch();
+    expect(cell().getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("행마다 가른다 — id 없는 행이 섞여 와도 id 있는 행의 거절은 보이고, 순번이던 행의 저장은 같은 id 의 새 행에 옮지 않는다", async () => {
+    const own = setup({ getRowId: (row, index) => (row.idx ? `r${row.idx}` : String(index)) });
+    own.edit("새 이름");
+    own.refetch((rows) => [rows[0]!, { ...rows[1]!, idx: 0 }]);
+    await own.answer(0, "저장 실패");
+    expect(own.cell().title).toBe("저장 실패");
+    own.unmount();
+
+    const shifted = setup({ getRowId: (row, index) => String(row.memo ?? index) });
+    shifted.edit("새 이름");
+    shifted.refetch((rows) => rows.map((row, index) => ({ ...row, memo: String(index) })));
+    expect(shifted.cell().textContent).toBe("거래처 1");
+    await shifted.answer(0, "저장 실패");
+    expect(shifted.cell().getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("다시 고친 뒤에 온 앞 저장의 거절은 뒤의 것을 건드리지 않는다", async () => {
+    const { cell, edit, answer, refetch } = setup(byIdx);
+    edit("첫째");
+    refetch();
+    edit("둘째");
+    await answer(0, "저장 실패");
+    expect(cell().textContent).toBe("둘째");
+    expect(cell().getAttribute("aria-busy")).toBe("true");
+    expect(cell().getAttribute("aria-invalid")).toBeNull();
+    await answer(1);
+    expect(cell().getAttribute("aria-busy")).toBeNull();
+    expect(cell().getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("행 id 가 순번이면 같은 자리에 다른 기록이 왔을 수 있어 표시하지 않는다", async () => {
+    const { cell, edit, answer, refetch } = setup({ getRowId: undefined });
+    edit("새 이름");
+    refetch();
+    await answer(0, "저장 실패");
+    expect(cell().textContent).toBe("거래처 1");
+    expect(cell().getAttribute("aria-invalid")).toBeNull();
   });
 });

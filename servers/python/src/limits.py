@@ -65,6 +65,7 @@ class TableLimits:
         max_pivot_axis_columns · max_pivot_value_columns: 피벗 축 하나의 열 수, 값으로 쓰는 열 수 상한.
         max_pivot_subtotals: 피벗 `subtotals` 의 조합 수 `(행 단계+1)×(열 단계+1)−1` 상한 — 조합마다
             조건에 맞는 행 전체를 다시 묶는 쿼리가 하나씩 돈다.
+        max_pivot_cells: 피벗 응답의 칸 수 상한 — 소계까지 더한 줄 수 × (행 · 열 단계 + 값마다의 집계). 넘으면 그 자리에서 멈춘다.
     """
 
     max_page_size: Optional[int] = None
@@ -85,6 +86,7 @@ class TableLimits:
     max_pivot_axis_columns: int = 20
     max_pivot_value_columns: int = 20
     max_pivot_subtotals: int = 35
+    max_pivot_cells: int = 5_000_000
 
 
 DEFAULT_LIMITS = TableLimits()
@@ -149,7 +151,10 @@ def _check_relation(column_filter: Any, operator: str, limits: TableLimits, wher
     # `a|b` 와 hasAny 의 그룹, 하나만 맞아도 되는 항목은 또는(OR)이라 조인으로 펴지지 않는다
     if not operator.startswith(("has", "linear")) and ("." not in column_filter.id or "|" in column_filter.id):
         return 0
-    any_term = value.get("match_all") is False and operator != "linearExact" and value.get("mode") != "exact"
+    # 필터가 고르는 순서 그대로 — linearExists 는 저장된 값에 mode='exact' 가 남아 있어도 이긴다
+    exists = operator == "linearExists" or value.get("mode") == "exists"
+    exact = not exists and (operator == "linearExact" or value.get("mode") == "exact")
+    any_term = value.get("match_all") is False and not exact
     return 1 + (len(groups) if operator == "hasAll" else 0 if any_term else len(terms))
 
 
@@ -211,9 +216,11 @@ def enforce_request_limits(request: "TableRequest", limits: TableLimits) -> None
     for batch in (request, *request.filterStages):
         for column_filter in batch.columnFilters:
             where = f"columnFilters[{column_filter.id!s:.60}]"
-            _count(column_filter.id.split("|"), where, limits.max_filter_id_columns)
+            columns = column_filter.id.split("|")
+            _count(columns, where, limits.max_filter_id_columns)
             lookups += _check_relation(column_filter, batch.columnFilterFns.get(column_filter.id, ""), limits, where)
-            values += _check_value(column_filter.value, limits, where)
+            # 여러 열을 함께 보면 같은 목록이 열마다 SQL 에 실린다
+            values += _check_value(column_filter.value, limits, where) * len(columns)
             _cap(values, "columnFilters 의 목록 값", max(limits.max_in_list, MAX_FILTER_VALUES))
             _check_text(column_filter.id, where)
             _check_text(column_filter.value, where)

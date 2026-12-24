@@ -28,6 +28,8 @@ interface Drawn {
 
 /** 새것이 이만큼 이어서 오면 앱이 열을 렌더마다 새로 만드는 것이다 */
 const REBUILT = 3;
+/** 새것을 가리려고 스스로 다시 그리는 횟수의 상한 — 열 id 까지 렌더마다 새로 지으면 볼 때마다 처음 온 열이다 */
+const MAX_LOOKS = 10;
 
 function nextLoad(given: Loader, before: ColumnLoad | undefined, madeBefore: number): ColumnLoad {
   if (given === before?.given || madeAt(given) <= madeBefore) return { given, called: given, fresh: 0 };
@@ -57,8 +59,8 @@ function withCalled<T extends RowData>(columns: TableColumnDefs<T>, loads: Drawn
   return columns.map((column) => {
     if ("columns" in column && column.columns) return { ...column, columns: withCalled<T>(column.columns, loads) };
     const called = loads.get(keyOf(column))?.called;
-    if (!called) return column;
-    const meta = column.meta as OptionsMeta & DependentFilterSlice;
+    const meta = column.meta as (OptionsMeta & DependentFilterSlice) | undefined;
+    if (!called || !meta?.optionsLoad) return column;
     const narrowed = meta.dependentFilter?.items === meta.optionsLoad && { dependentFilter: { ...meta.dependentFilter, items: called } };
     return { ...column, meta: { ...meta, optionsLoad: called, ...narrowed } };
   }) as TableColumnDefs<T>;
@@ -70,11 +72,12 @@ function withCalled<T extends RowData>(columns: TableColumnDefs<T>, loads: Drawn
  * 열을 `useMemo` 없이 컴포넌트 안에서 만들면 `load(fn)` 도 렌더마다 새것이다. 오는 대로 부르면 부르기 → 다시 그리기 → 새 `load(fn)` 으로
  * 끝없이 돈다. 그래서 다음에 그릴 때도 있는 것만 부르고, 새것만 이어서 오면 그중 하나를 불러 계속 쓴다.
  */
-export function useColumnLoads<O extends { columns: TableColumnDefs<any> }>(options: O): readonly [O, readonly Loader[]] {
+export function useColumnLoads<O extends { columns: TableColumnDefs<any>; tableOptions?: { columns?: unknown } }>(options: O): readonly [O, readonly Loader[]] {
   const { columns } = options;
   const given = useMemo(() => loadsOf(columns), [columns]);
   const drawn = useRef<Drawn>({ loads: new Map(), made: 0 });
   const [, lookAgain] = useReducer((count: number) => count + 1, 0);
+  const looks = useRef(0);
 
   const before = drawn.current;
   const loads = new Map(given.map(([key, loader]) => [key, nextLoad(loader, before.loads.get(key), before.made)]));
@@ -86,12 +89,18 @@ export function useColumnLoads<O extends { columns: TableColumnDefs<any> }>(opti
   if (again && again !== kept) setKept(again);
   useEffect(() => {
     drawn.current = { loads, made: loadsMade() };
-    if (all.some(({ fresh }) => fresh > 0 && fresh <= REBUILT)) lookAgain();
+    if (!all.some(({ fresh }) => fresh > 0 && fresh <= REBUILT)) looks.current = 0;
+    else if (looks.current++ < MAX_LOOKS) lookAgain();
   });
 
+  // 묶음 선언(`tableOptions.columns`)에 같은 열이 따로 들어 있으면 칸은 그쪽을 읽는다
+  const tree = options.tableOptions?.columns as TableColumnDefs<any> | undefined;
   const swapped = all.some((load) => load.called && load.called !== load.given);
   return [
-    swapped ? { ...options, columns: withCalled(columns, loads) } : options,
+    swapped ? {
+      ...options, columns: withCalled(columns, loads),
+      ...(tree && { tableOptions: { ...options.tableOptions, columns: withCalled(tree, loads) } }),
+    } : options,
     [...new Set(all.flatMap((load) => load.called ?? []))],
   ];
 }

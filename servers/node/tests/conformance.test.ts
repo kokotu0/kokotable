@@ -61,6 +61,13 @@ describe("SQLite — 행이 없는 표에서도 같은 400", () => {
   });
 });
 
+it.each([[{}, "a"], [{ transform: "none" }, "a"], [{ transform: "none", alias: "" }, "a"], [{ transform: "month" }, "a_month"]])("피벗 행의 차례가 뒤집히면 틀렸다고 한다 — %o", (axis, key) => {
+  const facts = [1, 2].map((value) => ({ dims: { [key]: value }, values: {} }));
+  const c = { pivot: { axes: [[{ source: "a", ...axis }], []] }, expect: { pivot: facts, ordered: true } } as unknown as ConformanceCase;
+  expect(compareCase(c, { pivot: facts })).toEqual([]);
+  expect(compareCase(c, { pivot: [...facts].reverse() })).toHaveLength(1);
+});
+
 describe.skipIf(!PG_URL)("Postgres", () => {
   let seeded: SeededDb;
   beforeAll(async () => {

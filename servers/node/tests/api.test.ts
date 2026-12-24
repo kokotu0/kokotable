@@ -86,6 +86,11 @@ describe("runTableRequest 선택", () => {
     const body = await runTableRequest(seeded.db, orders, { virtualColumns: { [long]: { expr: "{amount} * 2", type: "number" } }, sorting: [{ id: "idx", desc: false }], pagination: page });
     expect(body.data[0]![long]).toBe(3000);
   });
+  it("수식의 숫자가 실수로 읽을 수 없게 크면 400", async () => {
+    const run = (digits: number) => runTableRequest(seeded.db, orders, { virtualColumns: { v: { expr: "9".repeat(digits), type: "number" } }, pagination: page });
+    expect(await detailOf(run(309))).toContain("숫자가 너무 크다");
+    expect((await run(308)).data[0]!.v).toBe(1e308);
+  });
   it("숫자 칸에 숫자가 아닌 글자는 400", async () => {
     const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "amount", value: "abc" }], columnFilterFns: { amount: "equals" } }));
     expect(detail).toContain("amount: 숫자 컬럼에 'abc' 를 넣을 수 없다");
@@ -107,6 +112,88 @@ describe("관계 필터", () => {
     const value = { groups: [{ conditions: [{ column: "deleted", operator: "equals", value: true }] }] };
     const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }));
     expect(detail).toBe("columnFilters: 허용되지 않은 컬럼 경로 — 'items.deleted'");
+  });
+  it("조건의 연산자가 글자가 아니면 400", async () => {
+    for (const operator of [{ toString: 1 }, ["equals"]]) {
+      const value = { groups: [{ conditions: [{ column: "sku", operator, value: "A" }] }] };
+      const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }));
+      expect(detail).toContain("관계 필터 조건의 operator 는 글자여야 합니다");
+    }
+  });
+  it("자식의 시각 · 날짜 · 참거짓은 글자가 아니라 그 값으로 견준다", async () => {
+    const db = seeded.db;
+    await sql`CREATE TABLE visits (idx INTEGER PRIMARY KEY)`.execute(db);
+    await sql`CREATE TABLE visit_logs (idx INTEGER PRIMARY KEY, visit_idx INTEGER, at TEXT, day TEXT, done INTEGER)`.execute(db);
+    await sql`INSERT INTO visits VALUES (1), (2), (3), (4)`.execute(db);
+    await sql`INSERT INTO visit_logs VALUES (1, 1, '2026-02-01 18:00:00', '2026-02-01', 1), (2, 2, '2026-02-01 12:00:00.000000', '2026-02-01', 1),
+      (3, 3, '2026-02-01 12:00:00', '2026-02-02', 0), (4, 4, NULL, NULL, NULL)`.execute(db);
+    const logs = defineTable({
+      name: "visit_logs",
+      columns: { idx: { type: "integer" }, visit_idx: { type: "integer" }, at: { type: "datetime" }, day: { type: "date" }, done: { type: "boolean" } },
+    });
+    const visits = defineTable({
+      name: "visits",
+      columns: { idx: { type: "integer" } },
+      relations: { logs: { kind: "oneToMany", table: logs, localKey: "idx", remoteKey: "visit_idx", columns: ["at", "day", "done"] } },
+    });
+    const run = (...conditions: [column: string, operator: string, value: unknown][]) => {
+      const value = { groups: [{ conditions: conditions.map(([column, operator, v]) => ({ column, operator, value: v })) }] };
+      return runTableRequest(db, visits, { columnFilters: [{ id: "logs", value }], columnFilterFns: { logs: "hasAny" }, sorting: [{ id: "idx" }], pagination: page });
+    };
+    const found = async (...conditions: Parameters<typeof run>) => ids(await run(...conditions));
+    const noon = "2026-02-01T12:00:00";
+    expect(await found(["at", "greaterThan", noon], ["done", "equals", "true"])).toEqual([1]);
+    expect(await found(["at", "greaterThanOrEqual", noon])).toEqual([1, 2, 3]);
+    expect(await found(["at", "lessThan", noon])).toEqual([]);
+    expect(await found(["at", "lessThanOrEqual", noon])).toEqual([2, 3]);
+    expect(await found(["at", "equals", noon])).toEqual([2, 3]);
+    expect(await found(["at", "notEquals", noon])).toEqual([1]);
+    expect(await found(["at", "isNull", true])).toEqual([4]);
+    expect(await found(["at", "contains", "18:00"])).toEqual([1]);
+    expect(await found(["day", "equals", "2026-02-01T00:00:00"])).toEqual([1, 2]);
+    expect(await found(["day", "greaterThan", "2026-02-01"])).toEqual([3]);
+    // 소수 초의 저장 꼴이 달라도 같은 시각이다
+    await sql`INSERT INTO visits VALUES (5), (6)`.execute(db);
+    await sql`INSERT INTO visit_logs VALUES (5, 5, '2026-02-01 12:00:00.125', NULL, NULL), (6, 6, '2026-02-01 12:00:00.125000', NULL, NULL)`.execute(db);
+    for (const at of ["2026-02-01 12:00:00.125", "2026-02-01T12:00:00.125000"]) {
+      expect(await found(["at", "equals", at])).toEqual([5, 6]);
+      expect(await found(["at", "notEquals", at])).toEqual([1, 2, 3]);
+      expect(await found(["at", "greaterThanOrEqual", at])).toEqual([1, 5, 6]);
+      expect(await found(["at", "greaterThan", at])).toEqual([1]);
+      expect(await found(["at", "lessThanOrEqual", at])).toEqual([2, 3, 5, 6]);
+      expect(await found(["at", "lessThan", at])).toEqual([2, 3]);
+    }
+    // 시차는 떼고 견주지만 없는 시차는 400
+    expect(await found(["at", "equals", "2026-02-01T18:00:00+09:00"])).toEqual([1]);
+    expect(await detailOf(run(["at", "equals", "2026-02-01T18:00:00+25:00"]))).toContain("날짜 필터 값을 해석할 수 없습니다: Invalid isoformat string");
+    expect(await found(["done", "notEquals", "true"])).toEqual([3]);
+    expect(await found(["done", "equals", false])).toEqual([3]);
+    expect(await detailOf(run(["at", "equals", "abc"]))).toContain("날짜 필터 값을 해석할 수 없습니다: Invalid isoformat string: 'abc'");
+    expect(await detailOf(run(["done", "equals", "abc"]))).toContain("불리언 필터 값이 아니다: 'abc'");
+  });
+  it("자식의 글자 칸은 숫자로 온 값도 글자로 견준다", async () => {
+    await sql`CREATE TABLE boxes (idx INTEGER PRIMARY KEY)`.execute(seeded.db);
+    await sql`CREATE TABLE box_codes (idx INTEGER PRIMARY KEY, box_idx INTEGER, code TEXT)`.execute(seeded.db);
+    await sql`INSERT INTO boxes VALUES (1), (2)`.execute(seeded.db);
+    await sql`INSERT INTO box_codes VALUES (1, 1, '10'), (2, 2, '010')`.execute(seeded.db);
+    const codes = defineTable({ name: "box_codes", columns: { idx: { type: "integer" }, box_idx: { type: "integer" }, code: { type: "text" } } });
+    const boxes = defineTable({
+      name: "boxes",
+      columns: { idx: { type: "integer" } },
+      relations: { codes: { kind: "oneToMany", table: codes, localKey: "idx", remoteKey: "box_idx", columns: ["code"] } },
+    });
+    const value = { groups: [{ conditions: [{ column: "code", operator: "equals", value: 10 }] }] };
+    const request = { columnFilters: [{ id: "codes", value }], columnFilterFns: { codes: "hasAny" }, pagination: page };
+    expect(ids(await runTableRequest(seeded.db, boxes, request))).toEqual([1]);
+  });
+});
+
+describe("그룹", () => {
+  it("자식 열로 펼치면 조건을 버리지 않고 400", async () => {
+    // Python 은 자식마다 펼쳐 묶어 공통 사례로 둘 수 없다
+    const groupExpansion = { path: [{ key: "items.sku", value: "A" }], offset: 0, limit: 10 };
+    const detail = await detailOf(runTableRequest(seeded.db, orders, { grouping: ["status", "region"], groupExpansion, pagination: page }));
+    expect(detail).toBe("groupExpansion.path: 1:N 관계의 열로는 묶을 수 없다");
   });
 });
 
@@ -155,6 +242,30 @@ describe("피벗", () => {
     const result = await runPivot(seeded.db, orders, { request: null, spec: { ...spec, group_pagination: { enabled: true, page: 1, page_size: 2 } } });
     expect(result.total_row_groups).toBe(4);
     expect([...new Set(result.facts.map((fact) => fact.dim_values.region))]).toEqual(["대구", "부산"]);
+  });
+  it("쪽 위치는 2^53 까지 — 하나만 넘어도 400", async () => {
+    // 3002399751580331 × 3 은 2^53 + 1 이다. 실수로 곱하면 2^53 으로 반올림된다
+    const at = (page: number) => runPivot(seeded.db, orders, { spec: { ...spec, group_pagination: { enabled: true, page, page_size: 3 } } });
+    expect(await detailOf(at(3002399751580332))).toBe("spec.group_pagination: 페이지 위치(page × page_size)가 너무 크다");
+    expect((await at(3002399751580331)).facts).toEqual([]);
+    expect(await detailOf(runTableRequest(seeded.db, orders, { pagination: { pageIndex: 3002399751580331, pageSize: 3 } }))).toContain("페이지 위치(pageIndex × pageSize)가 너무 크다");
+  });
+  it("정렬 열의 값은 열 축의 타입으로 읽고, 읽지 못하면 쪽을 나누지 않아도 400", async () => {
+    const first = async (axis: object, value: unknown, rows: object[] = [{ source: "region" }]) => {
+      const result = await runPivot(seeded.db, orders, { spec: {
+        axes: [rows, [{ ...axis, alias: "c" }]], values: spec.values,
+        sort: { value: "amount", column: { c: value } }, group_pagination: { enabled: true, page: 1, page_size: 1 },
+      } });
+      return Object.values(result.facts[0]!.dim_values)[0];
+    };
+    expect(await first({ source: "paid" }, "true")).toBe("서울");
+    expect(await first({ source: "amount", transform: "range_10k" }, "10000")).toBe("서울");
+    expect(await first({ source: "created_at", transform: "date" }, "2026-01-20")).toBe("부산");
+    // 행 축에 같은 별칭이 있어도 열 축의 값이다
+    expect(await first({ source: "region" }, "부산", [{ source: "status", alias: "c" }])).toBe("부산");
+    for (const [source, value] of [["created_at", "abc"], ["amount", "abc"], ["paid", "abc"]]) {
+      await detailOf(runPivot(seeded.db, orders, { spec: { axes: [spec.axes[0], [{ source }]], values: spec.values, sort: { value: "amount", column: { [source!]: value } } } }));
+    }
   });
   it("정렬 — 행 합계 내림차순", async () => {
     const result = await runPivot(seeded.db, orders, { spec: { ...spec, sort: { value: "amount", agg: "SUM", direction: "desc" } } });
@@ -277,7 +388,34 @@ describe("큰 표와 다른 도구가 만든 SQLite 파일", () => {
     expect(await found("betweenInclusive", [at, at])).toEqual([2, 3]);
     expect(await found("inArray", [at])).toEqual([2, 3]);
     expect(await found("notInArray", [at])).toEqual([1, 4]);
+    // 시각 하나가 두 꼴이어도 변수는 하나다 — SQLite 는 32,766개까지 받는다
+    const many = Array.from({ length: 2 }, () => ({ id: "at", value: Array(9_000).fill(at) }));
+    const stages = many.map((filter) => ({ columnFilters: [filter], columnFilterFns: { at: "inArray" } }));
+    expect(ids(await runTableRequest(db, table, { filterStages: stages, sorting: [{ id: "idx" }], pagination: page }))).toEqual([2, 3]);
     const opened = await runTableRequest(db, table, { grouping: ["at"], groupExpansion: { path: [{ key: "at", value: at }], offset: 0, limit: 10 } });
     expect(ids(opened).sort()).toEqual([2, 3]);
+  });
+
+  it("값이 10만 개인 열에 소계를 겹친 피벗은 다 받지 않고 거절한다", { timeout: 20_000 }, async () => {
+    const db = seeded.db;
+    await sql`CREATE TABLE wide_axes (idx INTEGER PRIMARY KEY)`.execute(db);
+    await sql`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100000) INSERT INTO wide_axes SELECT i FROM n`.execute(db);
+    const table = defineTable({ name: "wide_axes", columns: { idx: { type: "integer" } } });
+    // 다 받으면 360만 줄이다
+    const axis = (name: string) => [1, 2, 3, 4, 5].map((i) => ({ source: "idx", alias: `${name}${i}` }));
+    const spec = { axes: [axis("r"), axis("c")], values: [{ agg: "COUNT", source: "idx", aggs: ["COUNT"] }], subtotals: true };
+    await expect(runPivot(db, table, { spec })).rejects.toMatchObject({ status: 400, message: expect.stringContaining("최대 454545줄") });
+  });
+
+  it("같은 값 열을 수천 번 되풀이해도 열마다 첫 것만 한 번 훑어 고른다", async () => {
+    let reads = 0;
+    const values = ["amount", "idx"].flatMap((source) => Array.from({ length: 1_000 }, (_, i) => {
+      const value = { agg: "SUM", aggs: ["SUM"], alias: `${source}${i}` };
+      Object.defineProperty(value, "source", { enumerable: true, get: () => (reads++, source) });
+      return value;
+    }));
+    const { values_meta } = await runPivot(seeded.db, orders, { spec: { axes: [[], []], values } });
+    expect(values_meta.map((value) => value.label)).toEqual(["amount0", "idx0"]);
+    expect(reads).toBeLessThan(20 * values.length);
   });
 });

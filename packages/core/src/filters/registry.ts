@@ -153,6 +153,7 @@ export function matchColumnFilter<T extends RowData>(
   if (dataKind === "boolean" && has(BOOLEAN_OPERATORS, operator)) {
     return matchBooleanFilter(cellValue, filterValue);
   }
+  if (dataKind === "boolean" && operator === "notEquals") return cellValue != null && !matchBooleanFilter(cellValue, filterValue);
 
   // 6'. isEmpty — 열 종류와 상관없이 NULL 여부다(서버와 같다). 빈 글자 · 공백은 값이다
   if (operator === "isEmpty") return matchIsEmpty(cellValue, filterValue);

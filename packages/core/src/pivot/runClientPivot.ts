@@ -7,6 +7,7 @@ import { createRowValueReader, type RowValueReader } from "../client/rowValue";
 import { compareValues } from "../utils/compare";
 import { aggregateValues, type AggFnKey, type AggregationDef } from "../grouping/aggregate";
 import type { Registry } from "../registry";
+import { bucketLabel, relabelBucket, type BucketLabel } from "../grouping/transforms";
 import { applyTransform, PARENT_TRANSFORM, TRANSFORMS_BY_TYPE, type ColumnTransform, type TransformedValue } from "./transforms";
 
 /**
@@ -208,18 +209,49 @@ export function expandPivotSpec(spec: PivotSpec): PivotSpec {
   return axes[0] === rows && axes[1] === columns ? spec : { ...spec, axes };
 }
 
-/** 같은 열의 상위 구간이 보일 때는 그 아래 단위만 쓴다. */
+/** 같은 열의 상위 구간이 보일 때는 그 아래 단위만 쓴다. 서버가 따로 정한 이름("성수기")은 그대로 둔다. */
 export function pivotAxisLabel(axis: PivotColumnSpec[], depth: number, value: unknown, label: string): string {
-  const step = axis[depth];
-  const parent = axis[depth - 1];
-  if (value == null || !step?.transform || !parent || step.source !== parent.source ||
-      !parent.transform || PARENT_TRANSFORM[step.transform] !== parent.transform) return label;
-  switch (step.transform) {
-    case "year_month": return Number(value) % 100 + "월";
-    case "year_quarter": return Number(value) % 10 + "분기";
-    case "date": return Number(String(value).slice(-2)) + "일";
-    default: return label;
-  }
+  if (value == null || !underParent(axis[depth], axis[depth - 1])) return label;
+  const transform = axis[depth]!.transform!;
+  return label === bucketLabel(value, transform) || label === String(value) ? bucketLabel(value, transform, true) : label;
+}
+
+/** 바로 위 단계가 같은 열의 상위 구간(해 › 달 › 날)인가 — 그러면 짧은 이름을 쓴다 */
+export function underParent(step?: Pick<PivotColumnSpec, "source" | "transform">, parent?: Pick<PivotColumnSpec, "source" | "transform">): boolean {
+  return !!step?.transform && !!parent?.transform && step.source === parent.source && PARENT_TRANSFORM[step.transform] === parent.transform;
+}
+
+/**
+ * 엔진이 붙인 구간 · 빈 값 · 전체의 이름을 `format` 의 이름으로 바꾼 결과 — 바꿀 것이 없으면 받은 그대로다.
+ * `axes`(보이는 축)를 주면 `transform` 이 없는 노드(이 칸이 생기기 전 모양의 응답)를 그 축으로 채운다.
+ */
+export function relabelPivot(result: PivotResult, format: BucketLabel = bucketLabel, axes: PivotSpec["axes"] = [[], []]): PivotResult {
+  const visit = <N extends PivotAxisNode>(given: N[], axis: PivotColumnSpec[], depth = 0, parent?: PivotAxisNode): N[] => {
+    const step = axis[depth];
+    let changed = false;
+    const next = given.map((original) => {
+      const node = !original.transform && step?.transform && step.source === original.source ? { ...original, transform: step.transform } : original;
+      const all = node.source === "" && node.key === "" && node.value === null;
+      const label = relabelBucket(node.label, node.value, all ? "all" : node.transform ?? "none", format, underParent(node, parent));
+      const children = node.children && visit(node.children, axis, depth + 1, node);
+      if (node === original && label === node.label && children === node.children) return node;
+      changed = true;
+      return { ...node, label, children };
+    });
+    return changed ? next : given;
+  };
+  const rows = visit(result.rows, axes[0]);
+  const columns = visit(result.columns, axes[1]);
+  if (columns === result.columns) return rows === result.rows ? result : { ...result, rows };
+  const leafLabels = { ...result.leafLabels };
+  const collect = (nodes: PivotAxisNode[], above: string[]) => {
+    for (const node of nodes) {
+      if (node.children) collect(node.children, [...above, node.label]);
+      else leafLabels[node.key] = [...above, node.label];
+    }
+  };
+  collect(columns, []);
+  return { ...result, rows, columns, leafLabels };
 }
 
 /** 빈 축은 길이가 0인 경로 하나로 표시한다. */
@@ -284,6 +316,8 @@ export interface PivotAxisNode {
   value: unknown;
   /** 이 단계 축의 원본 컬럼 필드(`PivotColumnSpec.source`) */
   source: string;
+  /** 이 단계 축의 변환 — 화면이 구간 이름("5월")을 고른 언어로 바꿀 때 읽는다 */
+  transform?: ColumnTransform;
   /** 축 안 단계 — 맨 위가 0 */
   depth: number;
   /** 다음 단계 노드들. 마지막 단계(leaf)에서는 없다 */
@@ -351,6 +385,8 @@ export interface PivotOptions<T extends RowData> {
   labelOf?: LabelResolver;
   /** 집계 레지스트리 — 미지정 시 전역 `aggregations`. 피벗 함수(`sum` 등)는 같은 id 의 정의로 계산한다 */
   aggregations?: Registry<AggregationDef>;
+  /** 구간 · 빈 값 · 전체의 이름. 없으면 한국어("5월" · "10만~20만" · "(비어 있음)") */
+  bucketLabel?: BucketLabel;
 }
 
 /** 피벗 축 노드 키에서 상위 값과 하위 값을 잇는 구분자(`|`) — 열 leaf 키가 `값1|값2` 꼴이 된다. */
@@ -513,6 +549,7 @@ function buildColumnAxis<T>(
         label,
         value: bucket.value,
         source: spec.source,
+        transform: spec.transform,
         depth,
         children: isLeaf ? undefined : build(bucket.rows, depth + 1, key, labels),
       });
@@ -610,6 +647,7 @@ export function runClientPivot<T extends RowData>(
         label: pivotAxisLabel(rowSpecs, depth, bucket.value, bucket.label),
         value: bucket.value,
         source: rowSpec.source,
+        transform: rowSpec.transform,
         depth,
         cells: cellsFor(bucket.rows),
         total: totalsFor(bucket.rows),
@@ -633,7 +671,7 @@ export function runClientPivot<T extends RowData>(
     grandTotal: totalsFor(rows),
     colTotals,
     droppedColumns: dropped,
-  }, options.columns, key => totalsFor(groups.get(key) ?? []), request);
+  }, options.columns, key => totalsFor(groups.get(key) ?? []), request, options.bucketLabel);
 }
 
 /** 행/열 축 전환 — 두 축이 동등하므로 swap 이면 끝난다 */

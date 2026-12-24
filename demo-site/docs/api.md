@@ -31,10 +31,10 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | 진입점 | 이름 수 | 참조 |
 |---|---|---|
 | [`kokotable`](#kokotable) | 110 | [api-kokotable.md](api-kokotable.md) |
-| [`kokotable/engine`](#kokotableengine) | 550 | [api-engine.md](api-engine.md) |
+| [`kokotable/engine`](#kokotableengine) | 551 | [api-engine.md](api-engine.md) |
 | [`kokotable/table`](#kokotabletable) | 125 | [api-table.md](api-table.md) |
 | [`kokotable/table/virtual`](#kokotabletablevirtual) | 6 | [api-table-virtual.md](api-table-virtual.md) |
-| [`kokotable/renderers/core`](#kokotablerendererscore) | 363 | [api-renderers-core.md](api-renderers-core.md) |
+| [`kokotable/renderers/core`](#kokotablerendererscore) | 364 | [api-renderers-core.md](api-renderers-core.md) |
 
 쪽 크기(기본 30) · 필터 거는 때 · 칸 정렬(`cellAlign`) · 쪽 크기 목록(`pageSizeOptions`)은 `KokoProvider`의 `defaults`로 바꿉니다([덮어쓰기와 확장](customization.md)).
 
@@ -100,7 +100,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`SortKey`](api-kokotable.md#sortkey) | 타입 | 정렬 열 — `"price"` 는 오름차순, `"-price"` 는 내림차순 |  |
 | [`SortSpec`](api-kokotable.md#sortspec) | 타입 | 열의 `sort` 에 적는 객체 |  |
 | [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) | 타입 | 이종 컬럼 배열. |  |
-| [`TableConditions`](api-kokotable.md#tableconditions) | 타입 | 걸린 조건 가운데 행을 거르는 부분 — 쪽 · 정렬 · 묶기를 뺀 것 |  |
+| [`TableConditions`](api-kokotable.md#tableconditions) | 타입 | 걸린 조건 가운데 행을 거르는 부분과 그 조건이 가리키는 식 열 — 쪽 · 정렬 · 묶기를 뺀 것 |  |
 | [`TableEdit`](api-kokotable.md#tableedit) | 타입 | 편집 조정 — 열에 `edit` 가 하나라도 있으면 편집이 켜진다(기본 칸 편집). |  |
 | [`TableFeature`](api-kokotable.md#tablefeature) | 타입 | 표 기능 — 기본으로 묶기만 꺼져 있다 |  |
 | [`TableFilters`](api-kokotable.md#tablefilters) | 타입 | 필터 — 입력칸이 보이는 값 |  |
@@ -195,6 +195,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`BooleanFilterValue`](api-engine.md#booleanfiltervalue) | 타입 | 참거짓 필터 값 — `true`/`false`(또는 문자열 `"true"`·`"false"`)나 비어 있음 센티널 `EMPTY_FILTER_VALUE`. |  |
 | [`BooleanOperator`](api-engine.md#booleanoperator) | 타입 | 참거짓 필터 연산자 — `equals` 하나뿐이다. |  |
 | [`BooleanProps`](api-engine.md#booleanprops) | 타입 | `boolean` 열의 props — 공통 칸(`ColumnProps`)을 참거짓 열로 좁힌 것이다. |  |
+| [`BucketLabel`](api-engine.md#bucketlabel) | 타입 | 묶은 값의 이름을 짓는 함수 — 화면 문구 `labels.ui.bucketLabel` 의 모양이다. |  |
 | [`BuiltinAggFnKey`](api-engine.md#builtinaggfnkey) | 타입 | `AggFnKey` 의 다른 이름 — 사용자 집계와 구분할 때 |  |
 | [`BuiltinFilterKindMap`](api-engine.md#builtinfilterkindmap) | 타입 | 내장 kind 맵 — `filters/kinds/index.ts` 가 채운다 |  |
 | [`CASCADE_GROUPINGS`](api-engine.md#cascade_groupings) | 값 | 고를 수 있는 그룹 방식 — 앞이 기본 |  |
@@ -633,7 +634,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`paginationSourceFromTable`](api-engine.md#paginationsourcefromtable) | 함수 | TanStack 테이블 인스턴스에서 `PaginationSource` 를 만든다 |  |
 | [`parseDateValue`](api-engine.md#parsedatevalue) | 함수 | 필터·셀 값(문자열 · Date · 숫자)을 날짜로 읽는다 |  |
 | [`parseTextLogic`](api-engine.md#parsetextlogic) | 함수 | 전송 문자열 → 논리식. |  |
-| [`pathKey`](api-engine.md#pathkey) | 함수 | 경로를 문자열 키로 — 확장 상태의 Set 키 |  |
+| [`pathKey`](api-engine.md#pathkey) | 함수 | 경로를 문자열 키로 — 확장 상태의 Set 키. |  |
 | [`pathsToDepth`](api-engine.md#pathstodepth) | 함수 | 특정 깊이까지의 경로 키 — 단계 펼치기 용 |  |
 | [`periodKind`](api-engine.md#periodkind) | 값 | 기간 토큰만 고르는 날짜 컬럼 — `date` kind 의 `inPeriod` 하나를 떼어 낸 것 |  |
 | [`pivotCellStages`](api-engine.md#pivotcellstages) | 함수 | 피벗 칸 하나의 원본 행 조건 — 행 · 열 축의 맨 위 단계부터의 값으로 요청 꼴 `filterStages` 를 만든다. | [피벗 색칠 · 차트 › 셀을 눌렀을 때 할 일을 직접 정하기](guides/pivot-visuals.md#셀을-눌렀을-때-할-일을-직접-정하기) |
@@ -1206,6 +1207,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`useSelectionBar`](api-renderers-core.md#useselectionbar) | 훅 | 선택 행 액션 바의 상태 — 고른 행이 하나라도 있으면 보이고, 왼쪽 체크 상자 · 고른 수 · "해제" 단추의 문구와 동작을 준다. | [기본 HTML과 직접 조립하기 › 영역마다 쓰는 훅](guides/headless.md#영역마다-쓰는-훅) |
 | [`useShareDropdown`](api-renderers-core.md#usesharedropdown) | 훅 | 공유 드롭다운의 상태 — URL 복사(`copyShareUrl`)와 실패 시 URL 을 보여 주는 창, 앱 액션. |  |
 | [`useSortControl`](api-renderers-core.md#usesortcontrol) | 훅 | 단독 정렬 컨트롤 — **표 헤더 없이** 정렬을 조작한다. |  |
+| [`useStableProps`](api-renderers-core.md#usestableprops) | 훅 | 내용이 같은 설정 객체면 앞의 객체를 돌려준다. |  |
 | [`useStepExpand`](api-renderers-core.md#usestepexpand) | 훅 | 단계 펼치기의 상태 — 한 번에 한 계층씩 여닫는다. |  |
 | [`useStickyHeadOffsets`](api-renderers-core.md#usestickyheadoffsets) | 훅 | 다단 헤더의 sticky `top` — 줄마다 |  |
 | [`useTableBody`](api-renderers-core.md#usetablebody) | 훅 | 표 본문 계산 — `TableContent` 가 그리기 전에 하는 모든 일. | [기본 HTML과 직접 조립하기 › 훅으로 그린 주문 표](guides/headless.md#훅으로-그린-주문-표) |

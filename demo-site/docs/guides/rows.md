@@ -35,6 +35,8 @@ ID가 될 필드를 찾지 못하면 페이지 안의 순번을 씁니다. 순�
 
 `select: true`면 행 앞에 체크박스가 생깁니다. 고른 행으로 할 일은 `actions`에 적습니다. 일이 끝난 뒤 선택을 풀려면 `table.selection.clear()`를 호출하세요.
 
+지운 행은 선택에서도 빠집니다. `rows`를 넘기는 표는 새 배열에서 사라진 행을, 그 밖의 표는 행 끝의 **삭제**로 지운 행을 뺍니다. `getRows`를 쓰는 표에서 `actions`로 여러 행을 지웠다면 표가 알 수 없으므로 `table.selection.clear()`를 직접 호출하세요.
+
 ```tsx
 const table = useKokoTable({
   rows: ORDERS, columns,

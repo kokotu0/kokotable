@@ -3,7 +3,7 @@ import { replaceable } from "./replaceable";
 import { cn } from "../elements/controls";
 // CLI와 npm의 shadcn 화면은 같은 Radix 선택 목록을 사용한다.
 import { createContext, useImperativeHandle, useMemo, useContext, useEffect, useRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
-import { KOKO_TABLE_SLOTS, RendererProvider, useRenderer, type KokoSlot, type RendererState } from "kokotable/renderers/core";
+import { KOKO_TABLE_SLOTS, RendererProvider, useRenderer, useStableProps, type KokoSlot, type RendererState } from "kokotable/renderers/core";
 import { useTableSlots as useSlotOverrides } from "./slots";
 import { useTableDefaults } from "kokotable/renderers/core";
 import { Select } from "radix-ui";
@@ -20,7 +20,8 @@ const KokoClassNamesContext = createContext<KokoClassNames>({});
 /** 자리 class 를 아래 부품에 내린다 — 위 Provider 값 위에 얹는다 */
 export function KokoClassNamesProvider({ value, children }: { value?: KokoClassNames; children?: ReactNode }) {
   const parent = useContext(KokoClassNamesContext);
-  const merged = value ? mergeClassNames(parent, value) : parent;
+  const stable = useStableProps(value);
+  const merged = useMemo(() => (stable ? mergeClassNames(parent, stable) : parent), [parent, stable]);
   return <KokoClassNamesContext.Provider value={merged}>{children}</KokoClassNamesContext.Provider>;
 }
 

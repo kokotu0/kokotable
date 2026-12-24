@@ -273,6 +273,11 @@ export {
   useColumnResizeSafety, useColumnResizeSpill,
 } from "./resizeSpill";
 
+// ── stableProps ──
+export {
+  useStableProps,
+} from "./stableProps";
+
 // ── screen ──
 export {
   downloadCsvText, type ExportFormat, useExport, type UseExportOptions,

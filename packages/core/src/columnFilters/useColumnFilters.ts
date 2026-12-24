@@ -8,7 +8,7 @@ import type { SearchState, TableSearch } from "../state/search";
 import { useAppDefaults } from "../options/appDefaults";
 import { useSameList } from "../options/instance";
 import { flattenColumnDefs, isFilterHidden } from "../columns/read";
-import { loadedItemsOf, subscribeOptionsLoad } from "../columns/options";
+import { isOptionsCurrent, loadedItemsOf, subscribeOptionsLoad } from "../columns/options";
 import { columnKey, columnMap, resolveOperatorOptions, resolveVariant } from "./deriveOperators";
 import { dependentFilterOf } from "./dependentFilter";
 import { pruneCascadeValues, resolveCascadeOptions } from "./cascade";
@@ -64,7 +64,11 @@ export function useColumnFilters<T extends RowData>({
           ...prev,
           columnFilters: pruneCascadeValues(
             columnFilters,
-            resolveCascadeOptions(columns, columnFilters),
+            // 옛 목록에 없다고 지우지 않는다 — 다시 받는 목록에만 있는 값(링크로 연 조건)일 수 있다
+            resolveCascadeOptions(flattenColumnDefs(columns).filter((column) => {
+              const dependent = dependentFilterOf(column);
+              return !dependent || isOptionsCurrent(dependent.items);
+            }), columnFilters),
           ),
         };
       });

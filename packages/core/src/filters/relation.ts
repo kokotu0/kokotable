@@ -1,4 +1,6 @@
+import { compareBound } from "../utils/compare";
 import { getValue } from "../utils/getValue";
+import { parseBound } from "./date";
 
 /** 1:N 관계 필터 연산자 */
 export type RelationOperatorName = "hasAny" | "hasAll" | "hasChild" | "hasNotChild";
@@ -39,6 +41,30 @@ const asNumber = (value: unknown): number | null => {
   return Number.isNaN(num) ? null : num;
 };
 
+const isDate = (value: unknown) => value instanceof Date || (typeof value === "string" && /^\d{4}-\d{2}-\d{2}(?:$|[T ]\d{2}:)/.test(value));
+
+/**
+ * 칸과 조건 값의 앞뒤 — 서버는 칸의 타입으로, 여기서는 칸에 든 값의 꼴로 견준다: 날짜는 시각(날짜만 적은 조건은 그 날 0시), 숫자(글자로 적은 숫자도)는 크기, 그 밖의 글자는 대소문자까지 그대로의 글자 순서.
+ * 조건이 비었거나 그 꼴로 읽을 수 없으면 NaN 이라 어느 비교도 참이 아니다.
+ */
+function compareItem(itemValue: unknown, value: unknown): number {
+  if (isDate(itemValue)) {
+    const bound = parseBound(value);
+    return bound ? compareBound(itemValue, bound.date) : NaN;
+  }
+  if (value == null || (typeof itemValue === "number" && asNumber(value) === null)) return NaN;
+  if (typeof itemValue === "string" && (asNumber(itemValue) === null || asNumber(value) === null)) {
+    const text = String(value);
+    return itemValue < text ? -1 : itemValue > text ? 1 : 0;
+  }
+  return compareBound(itemValue, value);
+}
+
+/** 날짜 칸이 조건과 같은 시각인가 — 적은 꼴이 달라도 같다(`2026-06-01` 과 `2026-06-01T00:00:00`) */
+export const sameMoment = (itemValue: unknown, value: unknown) => isDate(itemValue) && compareItem(itemValue, value) === 0;
+
+const sameItem = (itemValue: unknown, value: unknown) => looseEquals(itemValue, value) || sameMoment(itemValue, value);
+
 /**
  * 느슨한 동등 — 서버는 `inner_column == value` 를 컬럼 타입으로 바인딩하므로
  * 정수 컬럼에 문자열 `'2'` 를 주면 PG 가 캐스팅해 `2` 와 일치한다.
@@ -54,10 +80,16 @@ export function looseEquals(a: unknown, b: unknown): boolean {
   return String(a) === String(b);
 }
 
+/** 목록 자체를 읽는 이름인가 — 번호, 그리고 안의 행에 같은 이름의 칸이 없는 `length`. */
+function readsListItself(list: unknown[], key: string): boolean {
+  if (key !== "length") return /^\d+$/.test(key);
+  return !list.some((entry) => typeof entry === "object" && entry !== null && !Array.isArray(entry) && "length" in entry);
+}
+
 /** 경로가 닿는 값들 — 목록을 지나면 그 안의 것마다 하나다(서버는 이어진 행 하나만 맞아도 맞다고 본다). */
 function valuesAt(current: unknown, keys: string[]): unknown[] {
   if (keys.length === 0 || current == null) return [current];
-  if (Array.isArray(current)) return current.flatMap((entry) => valuesAt(entry, keys));
+  if (Array.isArray(current) && !readsListItself(current, keys[0]!)) return current.flatMap((entry) => valuesAt(entry, keys));
   return valuesAt((current as Record<string, unknown>)[keys[0]!], keys.slice(1));
 }
 
@@ -71,18 +103,18 @@ function evaluateCondition(itemValue: unknown, condition: RelationCondition): bo
   if (itemValue === null || itemValue === undefined) return false;
 
   switch (condition.operator) {
-    case "equals": return looseEquals(itemValue, condition.value);
-    case "notEquals": return !looseEquals(itemValue, condition.value);
+    case "equals": return sameItem(itemValue, condition.value);
+    case "notEquals": return !sameItem(itemValue, condition.value);
     case "contains":
       return String(itemValue).toLowerCase().includes(String(condition.value).toLowerCase());
     case "notContains":
       return !String(itemValue).toLowerCase().includes(String(condition.value).toLowerCase());
-    case "greaterThan": return Number(itemValue) > Number(condition.value);
-    case "lessThan": return Number(itemValue) < Number(condition.value);
+    case "greaterThan": return compareItem(itemValue, condition.value) > 0;
+    case "lessThan": return compareItem(itemValue, condition.value) < 0;
     case "greaterThanOrEqualTo":
-    case "greaterThanOrEqual": return Number(itemValue) >= Number(condition.value);
+    case "greaterThanOrEqual": return compareItem(itemValue, condition.value) >= 0;
     case "lessThanOrEqualTo":
-    case "lessThanOrEqual": return Number(itemValue) <= Number(condition.value);
+    case "lessThanOrEqual": return compareItem(itemValue, condition.value) <= 0;
     default: return true;
   }
 }

@@ -1,7 +1,7 @@
 import type { TableRequest } from "../contract";
 
-/** 걸린 조건 가운데 행을 거르는 부분 — 쪽 · 정렬 · 묶기를 뺀 것 */
-export type TableConditions = Pick<TableRequest, "columnFilters" | "columnFilterFns" | "globalFilter" | "globalfilterFns" | "filterStages">
+/** 걸린 조건 가운데 행을 거르는 부분과 그 조건이 가리키는 식 열 — 쪽 · 정렬 · 묶기를 뺀 것 */
+export type TableConditions = Pick<TableRequest, "columnFilters" | "columnFilterFns" | "globalFilter" | "globalfilterFns" | "filterStages" | "virtualColumns">
   & { globalFilterFields?: string[] };
 
 /**
@@ -13,9 +13,10 @@ export type TableConditions = Pick<TableRequest, "columnFilters" | "columnFilter
  * ```
  */
 export function conditions(request: TableRequest): TableConditions {
-  const { columnFilters, columnFilterFns, globalFilter, globalfilterFns, filterStages } = request;
+  const { columnFilters, columnFilterFns, globalFilter, globalfilterFns, filterStages, virtualColumns } = request;
   const out: Record<string, unknown> = { columnFilters, columnFilterFns, globalFilter, globalfilterFns, filterStages };
   const fields = (request as { globalFilterFields?: unknown }).globalFilterFields;
   if (fields !== undefined) out.globalFilterFields = fields;
+  if (virtualColumns && Object.keys(virtualColumns).length) out.virtualColumns = virtualColumns;
   return out as TableConditions;
 }

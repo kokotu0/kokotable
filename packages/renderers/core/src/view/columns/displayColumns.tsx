@@ -269,7 +269,8 @@ export function withDisplayColumns<T extends RowData>(
   if (options.expand) leading.push(expandColumn<T>(opts(options.expand)));
   if (options.selection) leading.push(selectionColumn<T>(opts(options.selection)));
   if (options.rowNumber) leading.push(rowNumberColumn<T>(opts(options.rowNumber)));
-  return [...leading, ...columns, ...trailing];
+  // 더한 열이 없으면 같은 배열 — 새 배열이면 처음 뜰 때 모든 칸을 두 번 그린다
+  return leading.length || trailing.length ? [...leading, ...columns, ...trailing] : columns;
 }
 
 /** 선택 열의 전체 선택 단추와 폭, 식별자. */

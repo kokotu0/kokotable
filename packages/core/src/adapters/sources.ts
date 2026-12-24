@@ -1,4 +1,4 @@
-import type { RowData, Table } from "@tanstack/react-table";
+import type { Row, RowData, RowModel, RowSelectionState, Table } from "@tanstack/react-table";
 import { isFilterHidden } from "../columns/read";
 import type { FilterField, FilterRender } from "../columnFilters/filter";
 import type {
@@ -137,37 +137,73 @@ export function paginationSourceFromTable<T extends RowData>(table: Table<T>): P
   };
 }
 
+/** 표 하나의 선택 기억. `selection` · `model` 은 마지막으로 훑은 것 — 둘 다 그대로면 행을 다시 훑지 않는다 */
+interface SelectedMemory {
+  /** 행 id → 고를 때 본 행 자료 */
+  rows: Map<string, unknown>;
+  /** 그 가운데 지금 자료에 없는 것 — 기억한 차례대로 */
+  elsewhere: unknown[];
+  selection?: RowSelectionState;
+  model?: RowModel<any>;
+}
+
 /**
- * 고를 때 본 행 자료 — 표마다 행 id → 행 자료. 쪽을 넘기거나 조건을 바꿔 그 행이 지금 자료에 없어도
+ * 고를 때 본 행 자료 — 쪽을 넘기거나 조건을 바꿔 그 행이 지금 자료에 없어도
  * 선택 바의 수와 `getSelectedRows()` 가 모든 쪽의 고른 행을 내게 한다(서버 모드에서도 다시 부르지 않는다).
  * 표 인스턴스는 생애 내내 같은 객체라 WeakMap 키로 둔다.
  */
-const selectedRowMemory = new WeakMap<object, Map<string, unknown>>();
+const selectedRowMemory = new WeakMap<object, SelectedMemory>();
 
 /**
  * 고른 행을 기억한다 — 지금 자료의 고른 행을 넣고, 선택에서 빠진 id 는 지운다.
  * `useDataTable` 이 렌더마다 부르고, 한 번 부른 표는 `selectionSourceFromTable` 이 기억까지 본다.
  */
-export function rememberSelectedRows<T extends RowData>(table: Table<T>): void {
+export function rememberSelectedRows<T extends RowData>(table: Table<T>): SelectedMemory {
   const selection = table.getState().rowSelection ?? {};
+  const model = table.getCoreRowModel();
   let memory = selectedRowMemory.get(table);
-  if (!memory) {
-    memory = new Map();
-    selectedRowMemory.set(table, memory);
+  if (!memory) selectedRowMemory.set(table, memory = { rows: new Map(), elsewhere: [] });
+  if (memory.selection === selection && memory.model === model) return memory;
+  memory.selection = selection;
+  memory.model = model;
+  const { rows } = memory;
+  for (const id of [...rows.keys()]) if (!selection[id]) rows.delete(id);
+  if (Object.keys(selection).length > 0) {
+    for (const row of model.flatRows) if (selection[row.id]) rows.set(row.id, row.original);
   }
-  for (const id of [...memory.keys()]) if (!selection[id]) memory.delete(id);
-  for (const row of table.getCoreRowModel().flatRows) if (selection[row.id]) memory.set(row.id, row.original);
+  memory.elsewhere = [...rows].filter(([id]) => !Object.hasOwn(model.rowsById, id)).map(([, row]) => row);
+  return memory;
 }
 
 /** 다른 쪽(지금 자료에 없는) 고른 행 — 기억한 차례대로 */
-function selectedElsewhere<T extends RowData>(table: Table<T>): T[] {
-  const memory = selectedRowMemory.get(table);
-  if (!memory) return [];
-  rememberSelectedRows(table);
-  const current = new Set(table.getCoreRowModel().flatRows.map((row) => row.id));
-  const rows: T[] = [];
-  for (const [id, row] of memory) if (!current.has(id)) rows.push(row as T);
-  return rows;
+function selectedElsewhere<T extends RowData>(table: Table<T>): readonly T[] {
+  return selectedRowMemory.has(table) ? rememberSelectedRows(table).elsewhere as T[] : [];
+}
+
+/** 보이는 쪽의 행을 고른 것과 아닌 것으로 나눈 것 — 선택과 쪽이 그대로면 다시 훑지 않는다 */
+const pageSplits = new WeakMap<object, { selection: RowSelectionState; model: RowModel<any>; picked: Row<any>[]; rest: Row<any>[]; parents: Row<any>[] }>();
+
+/**
+ * 보이는 쪽을 모두 · 일부 골랐나 — TanStack 의 `getIsAllPageRowsSelected` · `getIsSomePageRowsSelected` 와 같은 답이다.
+ * 그 둘은 부를 때마다 모든 행에 고를 수 있는지 묻는다. 여기서는 답이 정해질 때까지만 묻는다 — 규칙(`can`)의 답은 바뀔 수 있어 적어 두지 않는다.
+ */
+export function pageSelection<T extends RowData>(table: Table<T>): { all: boolean; some: boolean } {
+  const selection = table.getState().rowSelection ?? {};
+  if (Object.keys(selection).length === 0) return { all: false, some: false };
+  const model = table.getPaginationRowModel();
+  let split = pageSplits.get(table);
+  if (split?.selection !== selection || split.model !== model) {
+    split = { selection, model, picked: [], rest: [], parents: [] };
+    for (const row of model.flatRows) {
+      (selection[row.id] ? split.picked : split.rest).push(row);
+      if (row.subRows.length && !selection[row.id]) split.parents.push(row);
+    }
+    pageSplits.set(table, split);
+  }
+  const can = (row: Row<any>) => row.getCanSelect();
+  const picked = split.picked.some(can);
+  const all = !split.rest.some(can) && picked;
+  return { all, some: !all && (picked || split.parents.some((row) => can(row) && row.getIsSomeSelected())) };
 }
 
 /**
@@ -188,8 +224,8 @@ export function selectionSourceFromTable<T extends RowData>(table: Table<T>): Se
     // 머리글 체크박스(보이는 쪽만)와 달리 다른 쪽에서 고른 것까지 모두 지운다
     deselectAll: () => table.setRowSelection({}),
     // 보이는 쪽 기준 — 다른 쪽 선택이 섞이면 TanStack 의 전체 판정은 쪽의 행 수와 견주어 어긋난다
-    isAllSelected: () => table.getIsAllPageRowsSelected(),
-    isSomeSelected: () => table.getIsSomePageRowsSelected() || selectedElsewhere(table).length > 0,
+    isAllSelected: () => pageSelection(table).all,
+    isSomeSelected: () => pageSelection(table).some || selectedElsewhere(table).length > 0,
   };
 }
 

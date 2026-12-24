@@ -13,6 +13,7 @@ Own models (``kts_sec_*``) and own SQLite engine - the shared seed in ``conftest
 
 # No `from __future__ import annotations` here: SQLModel has to see the relationship annotations
 # as real types, not strings.
+import enum
 import json
 from datetime import datetime
 from typing import Any, Iterator, List, Optional
@@ -37,6 +38,13 @@ from koko_table_server.request import PAGE_SIZE_ALL, SourceRequest
 from koko_table_server.sqlite_compat import register_sqlite_functions
 
 
+class SecRank(enum.Enum):
+    """Stored by name ("SENIOR"), sent to the client by value ("senior")."""
+
+    SENIOR = "senior"
+    JUNIOR = "junior"
+
+
 class SecTenant(SQLModel, table=True):
     __tablename__ = "kts_sec_tenant"
 
@@ -53,6 +61,7 @@ class SecUser(SQLModel, table=True):
     email: str
     password_hash: str
     deleted: bool = False
+    rank: Optional[SecRank] = None
     manager_idx: Optional[int] = Field(default=None, foreign_key="kts_sec_user.idx")
     tenant: Optional[SecTenant] = Relationship(back_populates="users")
     posts: List["SecPost"] = Relationship(back_populates="author")
@@ -94,6 +103,19 @@ class SecComment(SQLModel, table=True):
     internal_note: str = Field(default="", exclude=True)
     deleted: bool = False
     post: Optional[SecPost] = Relationship(back_populates="comments")
+
+
+class SecShift(SQLModel, table=True):
+    """Two hidden columns carry the very names the server once gave to grouped expressions."""
+
+    __tablename__ = "kts_sec_shift"
+
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    post_idx: int = Field(foreign_key="kts_sec_post.idx")
+    at: NaiveDatetime
+    at__by: int = 900
+    post__title: str = "hidden"
+    post: Optional[SecPost] = Relationship()
 
 
 class AuthorOut(BaseModel):
@@ -146,6 +168,24 @@ class PostHiding(BaseModel):
     secret_note: str = ResponseField(exclude=True)
     note_length: int = ResponseField(exclude=True)
     author: Optional[AuthorHiding] = None
+
+
+class AliasedAuthor(BaseModel):
+    """The same author under a response-only name - `password_hash` stays excluded inside it."""
+
+    model_config = {"from_attributes": True, "extra": "allow"}
+
+    idx: int
+    writer: Optional[AuthorHiding] = ResponseField(default=None, validation_alias="author")
+    remarks: List[SecComment] = ResponseField(default=[], validation_alias="comments")
+
+
+class ShiftOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    idx: int
+    at: NaiveDatetime
+    post: Optional[PostTitleOnly] = None
 
 
 POSTS = TableQuery(SecPost, PostOut, relationship_deleted_columns={"comments": "deleted"})
@@ -294,6 +334,28 @@ def test_excluded_fields_are_not_searched_and_open_with_extra_paths(db: Session)
     # without a response model the rows are the table's own - `internal_note` is excluded there
     rejected(TableQuery(SecComment), db, flt("internal_note", "x1"))
     assert idxs(TableQuery(SecComment).run(db, flt("body", "hello"))) == [1]
+
+
+@pytest.mark.parametrize("field, shown, hidden", [("writer", "'idx': 1", "alicehash"), ("remarks", "hello", "x1")])
+def test_a_formula_over_a_nested_response_leaves_its_excluded_fields_out(db: Session, field, shown, hidden) -> None:
+    request = flt("idx", 1, virtualColumns={"x": {"expr": f"[{{{field}}}]", "type": "string"}})
+    text = TableQuery(SecPost, AliasedAuthor).run(db, request).data[0].x
+    assert shown in text and hidden not in text
+
+
+def test_a_group_never_reads_a_hidden_column_named_like_its_label(db: Session) -> None:
+    db.add(SecShift(post_idx=1, at=datetime(2026, 3, 1, 9)))
+    db.commit()
+    shifts = TableQuery(SecShift, ShiftOut)
+    grouping = {"grouping": ["at", "post.title"], "groupingTransforms": {"at": "date"}}
+
+    def groups(*path: Any) -> list:
+        items = [{"key": key, "value": value} for key, value in zip(grouping["grouping"], path)]
+        expansion = {"path": items, "offset": 0, "limit": 10}
+        return shifts.run(db, req(**grouping, groupExpansion=expansion, aggregation={"at": ["count"]})).groups.nodes
+
+    assert [(node.group_key, node.group_value, node.aggregates) for node in groups()] == [("at", "2026-03-01", {})]
+    assert [(node.group_key, node.group_value) for node in groups("2026-03-01")] == [("post.title", "100% 진짜")]
 
 
 def test_vc_alias_cannot_shadow_a_forbidden_physical_column(db: Session) -> None:
@@ -563,6 +625,38 @@ def test_relation_condition_follows_every_hop(db: Session, model, relation, colu
     assert idxs(table.run(db, flt(relation, groups, "hasAny"))) == expected
 
 
+@pytest.mark.parametrize("operator", ["hasAny", "hasAll"])
+def test_relation_filter_on_a_nested_relation(db: Session, operator: str) -> None:
+    """The filter's own id may cross N:1 relations. Behind a list it would repeat the parent row - 400."""
+    column = "comments.post.author.email"
+    posts = TableQuery(SecPost, extra_paths=["author.posts", f"author.posts.{column}"], limits=TableLimits(max_path_depth=9))
+
+    def matching(email: str) -> List[int]:
+        groups = {"groups": [{"conditions": [{"column": column, "operator": "equals", "value": email}]}]}
+        return idxs(posts.run(db, flt("author.posts", groups, operator)))
+
+    assert (matching("alice@a"), matching("bob@b"), matching("gone@a")) == ([1], [2], [])
+    tenants = TableQuery(SecTenant, extra_paths=["users.posts", "users.posts.title"])
+    title = {"groups": [{"conditions": [{"column": "title", "operator": "contains", "value": "a"}]}]}
+    rejected(tenants, db, flt("users.posts", title, operator))
+
+
+def test_relation_condition_reads_an_enum_like_the_dotted_filter(db: Session) -> None:
+    db.get(SecUser, 1).rank = SecRank.SENIOR
+    db.commit()
+    table = TableQuery(SecPost, extra_paths=["comments", "comments.post.author.rank", "author.rank"])
+
+    def condition(operator: str, value: str) -> TableRequest:
+        groups = {"groups": [{"conditions": [{"column": "post.author.rank", "operator": operator, "value": value}]}]}
+        return flt("comments", groups, "hasAny")
+
+    assert idxs(table.run(db, flt("author.rank", "senior"))) == [1]
+    assert idxs(table.run(db, condition("equals", "senior"))) == [1]
+    assert idxs(table.run(db, condition("equals", "SENIOR"))) == [1]
+    assert table.run(db, condition("notEquals", "senior")).data == []
+    assert "SecRank" in rejected(table, db, condition("equals", "boss"))
+
+
 def test_relation_condition_may_come_back_to_the_same_table(db: Session) -> None:
     """bob reports to alice: the author of a report's posts is bob, so alice's own email must not match."""
     db.get(SecUser, 2).manager_idx = 1
@@ -760,6 +854,23 @@ def test_configured_limits(db: Session) -> None:
     with pytest.raises(HTTPException) as exc:
         pivots.pivot(db, spec)
     assert exc.value.status_code == 400 and "3개, 최대 2" in exc.value.detail
+
+
+@pytest.mark.parametrize("cells, status", [(80, 200), (79, 400), (23, 400)])
+def test_pivot_answer_size_is_limited(db: Session, cells: int, status: int) -> None:
+    """3 cells, 3 row totals, 3 column totals and the grand total: 10 lines x (2 levels + 6 aggregates)."""
+    table = TableQuery(SecPost, PostOut, limits=TableLimits(max_pivot_cells=cells))
+    spec = PivotSpec(
+        axes=([ColumnSpec(source="title")], [ColumnSpec(source="author_idx")]),
+        values=[ValueSpec(agg=AggFunc.COUNT, source="idx")],
+        subtotals=True,
+    )
+    if status == 200:
+        assert len(table.pivot(db, spec).facts) == 10
+        return
+    with pytest.raises(HTTPException) as exc:
+        table.pivot(db, spec)
+    assert exc.value.status_code == 400 and f"최대 {cells // 8}줄" in exc.value.detail
 
 
 def test_negative_paging_is_rejected_by_the_schema() -> None:

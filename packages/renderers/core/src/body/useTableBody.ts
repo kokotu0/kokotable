@@ -4,7 +4,8 @@ import type { Cell, Column, Header, Row, RowData, Table } from "@tanstack/react-
 import type { AggFnKey } from "../../../../core/src/grouping/aggregate";
 import { useAppDefaults as useAppTableDefaults } from "../../../../core/src/options/appDefaults";
 import type { FieldErrors } from "../../../../core/src/types/data";
-import type { ExpandState, FlatItem, GroupTreeNode } from "../../../../core/src/grouping/grouping";
+import type { ExpandState, FlatItem, GroupPath, GroupTreeNode } from "../../../../core/src/grouping/grouping";
+import { pathValueText } from "../../../../core/src/grouping/grouping";
 import type { ContentSource } from "../../../../core/src/types/sources";
 import type { FooterPage } from "../../../../core/src/grouping/footerTotal";
 import type { CellAlign } from "../cellAlign";
@@ -626,7 +627,8 @@ export function useTableBody<T extends RowData>(input: UseTableBodyOptions<T>): 
       return { kind: "leaf", key: row.id, row, depth: 0 };
     }
     const item = groupItems![index]!;
-    if (item.type === "group") return { kind: "group", key: `group-${item.node.path.map((p) => String(p.value)).join("/")}`, item };
+    const pathText = (path: GroupPath) => path.map((p) => pathValueText(p.value)).join("/");
+    if (item.type === "group") return { kind: "group", key: `group-${pathText(item.node.path)}`, item };
     if (item.type === "loadMore") return { kind: "loadMore", key: `more-${item.index}`, item };
     if (item.type === "pending") return { kind: "pending", key: `pending-${item.index}`, item };
     if (item.type === "failed") return { kind: "failed", key: `failed-${item.index}`, item };
@@ -634,7 +636,9 @@ export function useTableBody<T extends RowData>(input: UseTableBodyOptions<T>): 
     // 그룹 트리에는 있는데 테이블 행 모델에 없다 — 서버 그룹핑에서 `useServerGrouping().rows` 를 3층에 안 넘긴 경우다.
     // 조용히 비우면 "행이 없는 그룹" 으로 보여 원인을 찾기 어렵다.
     if (!row) return { kind: "missing", key: `missing-${item.index}`, depth: item.depth };
-    return { kind: "leaf", key: `leaf-${item.index}`, row, depth: item.depth };
+    // 서버는 한 기록을 여러 그룹에 줄 수 있다(태그로 묶기) — 그룹까지 적어야 열쇠가 겹치지 않는다
+    const group = groupItems![item.parentIndex ?? -1];
+    return { kind: "leaf", key: `leaf-${group?.type === "group" ? pathText(group.node.path) : ""}\u0000${row.id}`, row, depth: item.depth };
   };
   const itemCount = grouped ? groupItems!.length : rows.length;
 

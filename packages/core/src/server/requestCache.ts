@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DEFAULT_TABLE_STALE_TIME } from "../defaults";
+import { useHydrating } from "../hooks/useHydrating";
 
 /** 한 키의 기억 — 바뀔 때마다 새 객체로 바꿔 넣는다(구독자가 참조로 바뀜을 안다) */
 export interface CacheEntry<V = unknown> {
@@ -203,13 +204,15 @@ export function useCachedRequest<V>(options: CachedRequestOptions<V>): CachedReq
 
   // 키를 볼 때(처음 · 키가 바뀜 · 무효화로 기억이 비었을 때) 없거나 오래됐거나 실패한 결과면 부른다
   const missing = entry === undefined;
+  // 서버가 그린 화면을 이어받는 렌더의 조건에는 아직 링크가 걸리지 않았다 — 다음 렌더의 조건으로 부른다
+  const hydrating = useHydrating();
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || hydrating) return;
     const now = cache.peek<V>(key);
     if (now?.promise) return;
     if (now && now.error === undefined && Date.now() - now.updatedAt < staleTime) return;
     cache.fetch(key, (signal) => fetcherRef.current(signal)).catch(() => {});
-  }, [cache, key, enabled, staleTime, missing]);
+  }, [cache, key, enabled, staleTime, missing, hydrating]);
 
   // 같은 범위의 마지막 결과 — 새 키를 받는 동안 보인다
   const last = useRef<{ scope: string; data: V } | null>(null);

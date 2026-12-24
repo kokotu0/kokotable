@@ -76,6 +76,16 @@ class ListFilter(BaseFilter[ListOperator]):
         # 문자열은 글자 단위로 쪼개져 `IN ('a','b','c')` 가 됐다.
         if not isinstance(value, list):
             value = [value]
+        # 받은 그대로 두 칸이면 범위다 — 빈 칸을 뺀 뒤에 세면 세 칸짜리 목록이 범위가 된다
+        if operator == "between" and len(value) == 2 and EMPTY_FILTER_VALUE not in value:
+            # 비어 있는 끝(null · 빈 글자)은 열린 경계다
+            low, high = value
+            bounds = []
+            if low is not None and low != "":
+                bounds.append(column >= coerce_value(column, low))
+            if high is not None and high != "":
+                bounds.append(column <= coerce_value(column, high))
+            return and_(*bounds) if bounds else true()
         # 빈 문자열 제거 (단, EMPTY 상수는 유지)
         if isinstance(value, list):
             value = [v for v in value if v != "" or v == EMPTY_FILTER_VALUE]
@@ -91,23 +101,17 @@ class ListFilter(BaseFilter[ListOperator]):
             include_empty = True
             value = [v for v in value if v != EMPTY_FILTER_VALUE]
 
-        if operator in ("in", "notIn", "inArray", "inArrayFilter", "notInArray"):
-            # 목록의 null 은 값이 아니다(NOT IN 에 NULL 이 끼면 0건). 나머지는 열 타입으로 — 글자로 온 숫자 · 날짜 · 참거짓
-            value = [coerce_value(column, v) for v in value if v is not None]
+        # 목록의 null 은 값이 아니다(NOT IN 에 NULL 이 끼면 0건). 나머지는 열 타입으로 — 글자로 온 숫자 · 날짜 · 참거짓
+        given = [v for v in value if v is not None]
+        value = [coerce_value(column, v) for v in given]
+        for text, bound in zip(given, value):
+            if bound is None:  # 숫자 열의 공백뿐인 글자 — NULL 로 묶이면 `NOT IN` 이 모든 행을 뺐다
+                raise ValueError(f"숫자 컬럼에 '{text}' 를 넣을 수 없다")
 
         if operator == "in" and isinstance(value, list):
             return self._build_condition_with_empty(column, value, include_empty, negate=False)
         elif operator == "notIn" and isinstance(value, list):
             return self._build_condition_with_empty(column, value, include_empty, negate=True)
-        elif operator == "between" and isinstance(value, list) and len(value) == 2:
-            # 비어 있는 끝(null · 빈 글자)은 열린 경계다
-            low, high = value
-            bounds = []
-            if low is not None and low != "":
-                bounds.append(column >= coerce_value(column, low))
-            if high is not None and high != "":
-                bounds.append(column <= coerce_value(column, high))
-            return and_(*bounds) if bounds else true()
         elif (operator == "inArray" or operator == "inArrayFilter") and isinstance(value, list):
             # 셀 값이 필터 배열에 포함되는지 확인
             return self._build_condition_with_empty(column, value, include_empty, negate=False)

@@ -1,7 +1,7 @@
 use crate::{PivotSpec, SourceRequest, Table, TableError, TableRequest};
 use serde_json::Value;
 /// 쪽 위치 상한 — 드라이버 정수 범위를 넘는 OFFSET 이 500 이 되지 않게.
-const MAX_OFFSET: u64 = 1 << 53;
+pub(crate) const MAX_OFFSET: u64 = 1 << 53;
 /// 항목 수 상한 — 네 백엔드 같은 값. 조건이 끝없이 늘어 SQL 이 커지는 것을 요청에서 막는다.
 const MAX_COLUMN_FILTERS: usize = 100;
 const MAX_SORTING: usize = 20;
@@ -20,6 +20,8 @@ const MAX_PIVOT_AXIS_COLUMNS: usize = 20;
 const MAX_PIVOT_VALUE_COLUMNS: usize = 20;
 const MAX_PIVOT_AGGS: usize = 6;
 const MAX_PIVOT_SUBTOTALS: usize = 35;
+/// 피벗 응답의 칸 수 상한 — 소계까지 더한 줄 수 × (행 · 열 단계 + 값마다의 집계).
+pub(crate) const MAX_PIVOT_CELLS: usize = 5_000_000;
 
 fn too_many(place: &str, count: usize, max: usize) -> Result<(), TableError> {
     if count > max {
@@ -89,7 +91,9 @@ fn relation_lookups(id: &str, op: &str, value: &Value) -> usize {
     if !op.starts_with("has") && !op.starts_with("linear") && (!id.contains('.') || id.contains('|')) {
         return 0;
     }
-    let exact = op == "linearExact" || value.get("mode").is_some_and(|mode| mode == "exact");
+    // 필터가 고르는 순서 그대로 — linearExists 는 저장된 값에 mode "exact" 가 남아 있어도 이긴다
+    let mode = value.get("mode").and_then(Value::as_str).unwrap_or_default();
+    let exact = op != "linearExists" && mode != "exists" && (op == "linearExact" || mode == "exact");
     let any_term = !exact && value.get("match_all") == Some(&Value::Bool(false));
     1 + if op == "hasAll" {
         list_len(value, "groups")
@@ -131,7 +135,8 @@ pub(crate) fn enforce_source_limits(table: &Table, source: &SourceRequest) -> Re
     for (filter, operators) in base.chain(staged) {
         let id: String = filter.id.chars().take(60).collect();
         let place = format!("columnFilters[{id}]");
-        too_many(&place, filter.id.split('|').count(), MAX_FILTER_ID_COLUMNS)?;
+        let columns = filter.id.split('|').count();
+        too_many(&place, columns, MAX_FILTER_ID_COLUMNS)?;
         // 관계 조건(`{groups: [{conditions: [...]}]}`)은 그룹 수와 그룹마다의 조건 수를 따로 센다
         if let Some(groups) = filter.value.get("groups").and_then(Value::as_array) {
             too_many(&place, groups.len(), MAX_RELATION_GROUPS)?;
@@ -141,7 +146,8 @@ pub(crate) fn enforce_source_limits(table: &Table, source: &SourceRequest) -> Re
         }
         too_many(&place, list_len(&filter.value, "terms"), MAX_LINEAR_TERMS)?;
         lookups += relation_lookups(&filter.id, operators.get(&filter.id).map_or("", String::as_str), &filter.value);
-        values += check_value(&filter.value, table, &place, 0)?;
+        // 여러 열을 함께 보면 같은 목록이 열마다 SQL 에 실린다
+        values += check_value(&filter.value, table, &place, 0)? * columns;
         too_many("columnFilters 의 목록 값", values, MAX_FILTER_VALUES.max(limits.max_in_list))?;
     }
     too_many("columnFilters 의 연결된 행 조건", lookups, MAX_RELATION_LOOKUPS)?;

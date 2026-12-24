@@ -3,6 +3,7 @@ import type { FilterOperator } from "../filters/operators";
 import { isListValueOperator, isValuelessOperator } from "../filters/operators";
 import { isFilterValueEmpty, wireOperator } from "../filters/kind";
 import { toListFilterValue } from "../filters/list";
+import { toContractRelationValue } from "../filters/relation";
 
 export type KindMap = ReadonlyMap<string, AnyFilterKind>;
 
@@ -47,7 +48,8 @@ export function normalizeFilters(
  * 센티널(`EMPTY`/`_ALL_SELECTED`)도 배열 원소로 감싸져 의미가 보존된다.
  *
  * 컬럼 kind 에 연산자가 있으면 `operators[op].serialize` 가 값을 정한다 (내장 enum 류가
- * 같은 배열 감싸기를 한다). 값 없는 연산자의 `true` 는 직렬화하지 않는다.
+ * 같은 배열 감싸기를 한다). 값 없는 연산자의 `true` 는 직렬화하지 않는다. kind 없이 `variant` 만 적은
+ * 관계 열의 조건 연산자는 여기서 계약 이름으로 바꾼다.
  */
 export function toRequestFilters(
   filters: ColumnFilterEntry[],
@@ -67,6 +69,12 @@ export function toRequestFilters(
     if (def) {
       if (!def.serialize || def.valueless) return filter;
       const value = def.serialize(filter.value);
+      if (value === filter.value) return filter;
+      changed = true;
+      return { ...filter, value };
+    }
+    if (operator === "hasAny" || operator === "hasAll") {
+      const value = toContractRelationValue(filter.value);
       if (value === filter.value) return filter;
       changed = true;
       return { ...filter, value };

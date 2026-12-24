@@ -342,6 +342,7 @@ useSelectRowControl
 useSelectionBar
 useShareDropdown
 useSortControl
+useStableProps
 useStepExpand
 useStickyHeadOffsets
 useTableBody

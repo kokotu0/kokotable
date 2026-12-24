@@ -5,6 +5,7 @@ import type { FilterOperator, FilterVariant } from "../../../core/src/filters/op
 import { AGG_LABELS, AGG_SHORT_LABELS } from "../../../core/src/grouping/aggregate";
 import { DEFAULT_OPTION_LABELS } from "../../../core/src/columns/optionLabels";
 import { formatExpressionError } from "../../../core/src/formulaColumns/expression";
+import { bucketLabel, type BucketLabel } from "../../../core/src/grouping/transforms";
 import { formatKoreanAmount, TRANSFORM_LABELS, type ColumnTransform } from "../../../core/src/pivot/transforms";
 import type { PivotChartMark } from "../../../core/src/pivot/chart";
 import type { HavingOperator, PivotValueSpec } from "../../../core/src/pivot/runClientPivot";
@@ -194,6 +195,8 @@ export interface KokoUiLabels {
   groupTransformNames: Partial<Record<GroupingTransform, string>> & Record<Exclude<GroupingTransform, `range:${number}`>, string>;
   /** 직접 정한 구간(`range:<N>`)의 이름 */
   groupRangeName: (unit: number) => string;
+  /** 그룹 줄 · 피벗 축 · 차트 눈금의 구간 이름 — `bucketLabel(202605, "year_month")` → "2026년 5월", `(100000, "range_100k")` → "10만~20만". `short` 면 위에 해 · 달이 보이는 자리("5월"). 나중에 더한 문구라, 빼면 기본 문구를 쓴다 */
+  bucketLabel?: BucketLabel;
   /** 그룹 설정의 묶는 방식 칸 제목 — 단계 필드를 가진 통합 열(`cascade({ levels })`) */
   groupCascade: string;
   /** 묶는 방식 이름 — 단계마다 한 겹(`levels`) · 가장 깊은 단계 하나(`leaf`) */
@@ -967,6 +970,7 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
     range_10k: "1만", range_100k: "10만", range_1m: "100만", range_10m: "1천만", range_100m: "1억",
   },
   groupRangeName: (unit) => formatKoreanAmount(unit),
+  bucketLabel,
   groupCascade: "묶는 방식",
   groupCascadeNames: { levels: "단계별", leaf: "하나로" },
   autoSearchHint: "입력하면 바로 조회",
@@ -1382,7 +1386,7 @@ export function periodLabel(ui: KokoUiLabels, token: string): string {
 /** 1.1 · 1.2 에 더한 문구 — 앱이 1.0 에서 만든 묶음에는 없을 수 있어 `KokoUiLabels` 에서는 빼도 된다 */
 const ADDED_UI_KEYS = [
   "loadedRows", "loadMoreRows", "loadMoreFailed", "allRowsLoaded",
-  "exportPage", "exportAll", "exportFailed",
+  "exportPage", "exportAll", "exportFailed", "bucketLabel",
 ] as const;
 type ResolvedUiLabels = KokoUiLabels & Required<Pick<KokoUiLabels, (typeof ADDED_UI_KEYS)[number]>>;
 

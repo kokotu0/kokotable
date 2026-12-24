@@ -9,17 +9,17 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import date, datetime
+from datetime import date, datetime, time, timezone
 from decimal import Decimal
 from typing import Any, Optional
 
 import sqlmodel
-from sqlalchemy import BigInteger, DateTime, Float, Numeric, String, literal
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, Numeric, String, literal
 
 _INTEGER_TEXT = re.compile(r"[+-]?\d+")
 _INT64 = 2**63
 # sqlmodel 이 `datetime` 칸에 쓰는 타입 — 0.0.44 까지는 없다
-_UTC_DATETIME = getattr(sqlmodel, "UTCDateTime", ())
+UTC_DATETIME = getattr(sqlmodel, "UTCDateTime", ())
 
 
 def python_type(column: Any) -> Optional[type]:
@@ -95,28 +95,38 @@ def to_datetime(value: Any) -> datetime:
 
 def datetime_param(column: Any, value: datetime) -> Any:
     """시각을 열에 맞춰 묶는다 — 'Z' · 오프셋은 떼고 벽시계 값을 그대로 쓴다 (열이 시간대 없는 시각이다)."""
-    if not isinstance(getattr(column, "type", None), _UTC_DATETIME):
+    if not isinstance(getattr(column, "type", None), UTC_DATETIME):
         return value.replace(tzinfo=None)
     # UTC 열은 시간대 없는 값을 거부한다 — DB 의 벽시계(SQLite 는 UTC, PostgreSQL 은 세션 시간대)로 견줘 날짜 묶기와 같은 날로 본다
-    return value if value.tzinfo else literal(value, DateTime())
+    if value.tzinfo is None:
+        return literal(value, DateTime())
+    try:
+        return value.astimezone(timezone.utc)
+    except OverflowError as e:
+        raise ValueError(f"UTC 로 바꾸면 범위를 벗어나는 시각: {value.isoformat()}") from e
 
 
 def coerce_value(column: Any, value: Any) -> Any:
-    """값 하나를 열 타입으로 — 숫자는 BIGINT 등으로 묶은 SQL 값이 된다. None 은 그대로."""
+    """값 하나를 열 타입으로 — 숫자 · 참거짓은 묶은 SQL 값이 된다. None 은 그대로."""
     if value is None:
         return None
     kind = python_type(column)
     if kind is bool:
         from .boolean import _to_bool
 
-        return _to_bool(value)
+        # 묶은 값으로 — SQLAlchemy 는 `column >= True` 를 거부한다(500)
+        return literal(_to_bool(value), Boolean())
     if is_number_type(kind):
         return number_param(to_number(value))
+    if kind is str and isinstance(value, int) and not isinstance(value, bool):
+        return str(value)  # 글자 칸의 수는 글자로 — 64비트를 넘으면 드라이버가 묶지 못한다(500)
     try:
         if kind is datetime:
             return datetime_param(column, to_datetime(value))
         if kind is date:
-            return to_datetime(value).date()
+            moment = to_datetime(value)
+            # 자정이 아닌 시각은 떼지 않는다 — DATE 칸은 그 날 0시라 '1/31 23:59:59' 와 같지 않다(DateFilter 와 같은 경계)
+            return moment.date() if moment.time() == time(0) else literal(moment.replace(tzinfo=None), DateTime())
     except ValueError as e:
         raise ValueError(f"날짜 필터 값을 해석할 수 없습니다: {value!r}") from e
     return value

@@ -415,3 +415,167 @@ describe("뒤로/앞으로 뒤의 공유 주소", () => {
     expect(result.current.urlSync.shareUrl).not.toBe(first);
   });
 });
+
+describe("필터 값의 모양이 틀린 공유 링크", () => {
+  interface Order { idx: number; name: string; ordered_on: string; items: Array<{ sku: string; qty: number }> }
+  const orders: Order[] = [
+    { idx: 1, name: "사과", ordered_on: "2025-01-02", items: [{ sku: "A", qty: 1 }] },
+    { idx: 2, name: "배", ordered_on: "2025-01-03", items: [{ sku: "B", qty: 2 }] },
+  ];
+  const orderColumns: TableColumnDefs<Order> = [
+    { id: "name", accessorKey: "name", header: "품명", meta: { dataType: "text" } },
+    { id: "ordered_on", accessorKey: "ordered_on", header: "주문일", meta: { dataType: "date" } },
+    { id: "items", accessorKey: "items", header: "품목", filter: { variant: "relation" } },
+    { id: "needs", accessorKey: "items", header: "수량", filter: { variant: "linear" } },
+  ];
+  const mountOrders = (state: object) => {
+    window.history.replaceState(null, "", `/?tp=${encodeRaw(JSON.stringify(state))}`);
+    const definition = defineTable<Order>({ key: `url-shape-${seq++}`, columns: orderColumns, data: orders, urlSync: true });
+    return renderHook(() => useClientTable(definition)).result.current;
+  };
+  const condition = { column: "sku", operator: "equals", value: "A" };
+  const name = { id: "name", value: "사과" };
+
+  it.each(["constructor", "toString", "__proto__", "thisCentury"])("기간 토큰이 %s 면 그 조건을 버린다 — 서버도 모르는 토큰은 거절한다", (value) => {
+    const { data, search } = mountOrders({ columnFilters: [name, { id: "ordered_on", value }], columnFilterFns: { name: "equals", ordered_on: "inPeriod" } });
+    expect(data.rows.map((row) => row.idx)).toEqual([1]);
+    expect(search.request.columnFilters).toEqual([name]);
+  });
+
+  it.each([
+    ["items", "hasAny", { groups: "abc" }],
+    ["items", "hasAny", { groups: 5 }],
+    ["items", "hasAll", { groups: [null] }],
+    ["items", "hasAny", { groups: [{}] }],
+    ["items", "hasAny", { groups: [{ conditions: "abc" }] }],
+    ["items", "hasAny", { groups: [{ conditions: [null] }] }],
+    ["items", "hasAny", { groups: [{ conditions: [{ operator: "equals", value: "A" }] }] }],
+    ["items", "hasAny", { groups: [{ conditions: [condition] }, { conditions: [{ ...condition, column: 5 }] }] }],
+    ["needs", "linearExists", { terms: "abc", match_all: true }],
+    ["needs", "linearExists", { terms: [null] }],
+    ["needs", "linearExists", true],
+    ["items", "hasAny", { groups: [{ conditions: [{ ...condition, operator: "typo" }] }] }],
+    ["needs", "linearExists", { relation: 1, terms: [{ target_idx: 1 }] }],
+    ["needs", "linearExists", { relation: "items", terms: [{ target_idx: 1 }], target_fk: 1 }],
+    ["needs", "linearContains", { relation: "items", terms: [{ target_idx: 1, quantity: 1 }], quantity_field: 1 }],
+    ["needs", "linearContains", { relation: "items", terms: [{ target_idx: 1, target_name: 7 }] }],
+    ["needs", "linearContains", { relation: "items", terms: [{ target_idx: 1, quantity: 1, quantity_op: "typo" }] }],
+  ])("%s 열의 %s 값 %j 는 버리고 다른 조건은 둔다", (id, operator, value) => {
+    const bad = { columnFilters: [{ id, value }], columnFilterFns: { [id]: operator } };
+    const { search, data } = mountOrders({
+      columnFilters: [name, ...bad.columnFilters], columnFilterFns: { name: "equals", ...bad.columnFilterFns }, filterStages: [bad],
+    });
+    expect(search.request.columnFilters).toEqual([name]);
+    expect(search.request.filterStages).toBeUndefined();
+    expect(data.rows.map((row) => row.idx)).toEqual([1]);
+  });
+
+  it("연산자만 정한 열도, 열 없이 앱이 건 조건도 그 연산자로 값을 가린다", () => {
+    const bad = { columnFilters: [name, { id: "items", value: { groups: [null] } }] };
+    const open = (items: TableColumnDefs<Order>[number] | undefined, extra: object = {}) => {
+      window.history.replaceState(null, "", `/?tp=${encodeRaw(JSON.stringify(bad))}`);
+      const definition = defineTable<Order>({
+        key: `url-operator-${seq++}`, columns: items ? [orderColumns[0]!, items] : [orderColumns[0]!], data: orders, urlSync: true, ...extra,
+      });
+      return renderHook(() => useClientTable(definition)).result.current.search.params.columnFilters;
+    };
+    expect(open({ id: "items", accessorKey: "items", header: "품목", filter: { defaultOperator: "hasAny" } })).toEqual([name]);
+    expect(open(undefined, {
+      initial: { columnFilters: [{ id: "items", value: { groups: [] } }], columnFilterFns: { items: "hasAny" } },
+    })).toEqual([name]);
+    // 스스로 읽는 kind 의 값은 그 kind 의 몫이다
+    const own = defineFilterKind({
+      id: "own", operators: { hasAny: { client: () => true, describe: () => "", serialize: (value: unknown) => value } }, defaultOperator: "hasAny",
+    });
+    expect(open({ id: "items", accessorKey: "items", header: "품목", filter: filterSpec(own, {}) } as TableColumnDefs<Order>[number])).toEqual(bad.columnFilters);
+  });
+
+  it("글자로 바꿀 수 없는 객체를 넣어도 죽지 않는다", () => {
+    const value = { toString: 1, valueOf: 1 };
+    for (const columnFilters of [
+      [{ id: "name", value }], [{ id: "ordered_on", value: [value, null] }],
+      [{ id: "items", value: { groups: [{ conditions: [{ ...condition, value }] }] } }],
+    ]) {
+      expect(() => mountOrders({ columnFilters })).not.toThrow();
+    }
+  });
+
+  it("바른 관계 · 자식 유무 · 수량 조건은 그대로 연다", () => {
+    const groups = [{ conditions: [condition] }, { conditions: [] }];
+    expect(mountOrders({ columnFilters: [{ id: "items", value: { groups: [groups[0]] } }] }).data.rows.map((row) => row.idx)).toEqual([1]);
+    expect(mountOrders({ columnFilters: [{ id: "items", value: { groups } }] }).search.params.columnFilters).toEqual([{ id: "items", value: { groups } }]);
+    expect(mountOrders({ columnFilters: [{ id: "items", value: false }], columnFilterFns: { items: "hasChild" } }).search.params.columnFilters)
+      .toEqual([{ id: "items", value: false }]);
+    const terms = { relation: "items", mode: "exists", terms: [{ target_idx: "A" }], target_fk: "sku", match_all: true };
+    expect(mountOrders({ columnFilters: [{ id: "needs", value: terms }], columnFilterFns: { needs: "linearExists" } }).data.rows.map((row) => row.idx)).toEqual([1]);
+  });
+});
+
+describe("열의 처음 값(filter.defaultValue)과 주소", () => {
+  const defaulted: TableColumnDefs<Row> = [
+    { id: "customer", accessorKey: "customer", header: "거래처", meta: { dataType: "text" }, filter: { defaultOperator: "equals", defaultValue: "ACME" } },
+    ...columns.slice(1),
+  ];
+  const mountDefaulted = (cols: TableColumnDefs<Row> = defaulted, extra: object = {}) => {
+    const definition = defineTable<Row>({ key: `url-default-${seq++}`, columns: cols, data: rows, urlSync: true, ...extra });
+    return renderHook(() => useClientTable(definition));
+  };
+  const open = (state: object) => window.history.replaceState(null, "", `/?tp=${encodeRaw(JSON.stringify(state))}`);
+
+  it("지운 처음 값은 새로고침 · 공유 링크에서 되살아나지 않는다 — 초기화도 링크의 상태로 돌아간다", () => {
+    const first = mountDefaulted();
+    expect(first.result.current.data.rows.map((row) => row.idx)).toEqual([2]);
+    act(() => { first.result.current.search.setFilter("customer", undefined); first.result.current.search.apply(); });
+    expect(first.result.current.data.rows).toHaveLength(3);
+    first.unmount();
+
+    const { result } = mountDefaulted();
+    expect(result.current.search.params.columnFilters).toEqual([]);
+    expect(result.current.search.draft.columnFilters).toEqual([]);
+    expect(result.current.data.rows).toHaveLength(3);
+    act(() => { result.current.search.setFilter("channel", ["쿠팡"]); result.current.search.apply(); });
+    act(() => { result.current.search.reset(); });
+    expect(result.current.search.params.columnFilters).toEqual([]);
+  });
+
+  it("필터를 끈 열의 처음 값만 남은 주소도 지운 것으로 읽는다 — 끈 열의 조건은 뒤로 가도 풀리지 않는다", () => {
+    const locked = [defaulted[0]!, {
+      ...defaulted[1]!, enableColumnFilter: false, filter: { defaultOperator: "inArray", defaultValue: ["네이버"] },
+    } as TableColumnDefs<Row>[number]];
+    const ids = (result: ReturnType<typeof mountDefaulted>["result"]) => result.current.search.params.columnFilters.map((f) => f.id);
+    const first = mountDefaulted(locked);
+    act(() => { first.result.current.search.setFilter("customer", undefined); first.result.current.search.apply(); });
+    expect(ids(first.result)).toEqual(["channel"]);
+    first.unmount();
+    const { result } = mountDefaulted(locked);
+    expect(ids(result)).toEqual(["channel"]);
+    act(() => { result.current.search.reset(); });
+    expect(ids(result)).toEqual(["channel"]);
+    act(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
+    expect(ids(result)).toEqual(["channel"]);
+  });
+
+  it("주소에 필터 목록이 없거나 못 읽으면 처음 값이 그대로 들어간다", () => {
+    for (const state of [{ sorting: [] }, { columnFilters: "abc" }, { columnFilters: [{ id: "nope", value: 1 }] }]) {
+      open(state);
+      const { result, unmount } = mountDefaulted();
+      expect(result.current.search.params.columnFilters).toEqual([{ id: "customer", value: "ACME" }]);
+      unmount();
+    }
+  });
+
+  it("앱이 잠근 처음 값은 주소로 풀리지 않는다 — 필터를 끈 표, 필터를 끈 열", () => {
+    open({ columnFilters: [] });
+    const lockedTable = mountDefaulted(defaulted, {
+      features: { filters: false }, initial: { columnFilters: [{ id: "channel", value: ["네이버"] }] },
+    });
+    expect(lockedTable.result.current.search.params.columnFilters.map((f) => f.id)).toEqual(["channel", "customer"]);
+    lockedTable.unmount();
+
+    open({ columnFilters: [{ id: "customer", value: "ACME" }, { id: "channel", value: ["네이버"] }] });
+    const lockedColumn = mountDefaulted([{ ...defaulted[0]!, enableColumnFilter: false }, ...defaulted.slice(1)]);
+    expect(lockedColumn.result.current.search.params.columnFilters).toEqual([
+      { id: "channel", value: ["네이버"] }, { id: "customer", value: "ACME" },
+    ]);
+  });
+});

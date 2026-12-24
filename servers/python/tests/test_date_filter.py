@@ -4,7 +4,7 @@ DB 없이 SQL 표현식 문자열로 검증한다 — 경계는 "어떤 비교�
 행 수보다 표현식이 정확한 증거다.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 from koko_table_server.errors import HTTPException
@@ -166,3 +166,21 @@ class TestBetweenShapeMismatch:
         with pytest.raises(HTTPException) as exc:
             sql(operator, ["2025-01-01", "2025-01-15", "2025-01-31"])
         assert exc.value.status_code == 400
+
+
+class TestDateObjects:
+    """서버 코드의 `add_column_filter(path, op, date(...))` — 객체도 같은 값을 적은 글자와 같은 조건이다."""
+
+    @pytest.mark.parametrize("value", [date(2025, 1, 31), datetime(2025, 1, 31), datetime(2025, 1, 31, 18, 30)])
+    @pytest.mark.parametrize(
+        "operator",
+        ["equals", "notEquals", "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo"],
+    )
+    def test_single(self, operator, value):
+        assert sql(operator, value) == sql(operator, value.isoformat())
+
+    @pytest.mark.parametrize("operator", ["between", "betweenInclusive", "dateBetween"])
+    def test_between(self, operator):
+        low, high = date(2025, 1, 1), datetime(2025, 1, 31, 18)
+        assert sql(operator, [low, high]) == sql(operator, ["2025-01-01", "2025-01-31T18:00:00"])
+        assert sql(operator, [None, high]) == sql(operator, [None, "2025-01-31T18:00:00"])

@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, isValidElement, type ReactNode } from "react";
-import { defineColumns, invalidateTables, load, type KokoTableInstance, type PivotSpec, type TableRequest, type TableResponse } from "@koko-table/core";
+import { conditions, defineColumns, invalidateTables, load, type KokoTableInstance, type PivotSpec, type TableConditions, type TableRequest, type TableResponse } from "@koko-table/core";
 import { KokoAppContext, type FlatItem, type KokoAppContextValue } from "kokotable/engine";
 import { decodePivotView, encodePivotView, runClientPivot, runClientQuery } from "kokotable/engine";
 import { useKokoTable } from "../options/useKokoTable";
@@ -437,6 +437,25 @@ describe("usePivot — 표와 같은 조건의 교차표", () => {
     expect(result.current.result?.grandTotal.amount_SUM).toBe(100);
   });
 
+  it("서버 모드에서 식 열로 거르면 그 식도 getPivot 에 싣고, 식을 고치면 다시 묻는다 — 식 열이 없으면 싣지 않는다", async () => {
+    const getPivot = vi.fn(async (_body: { request: TableConditions }) => longOf(10));
+    const { result } = renderHook(() => {
+      const table = useKokoTable<Row>({ getRows: serverFn, columns, initial: {
+        formulaColumns: [{ name: "두 배", expr: "{amount} * 2", type: "number" }], filters: { vc_1: 50 }, operators: { vc_1: "greaterThan" },
+      } });
+      return { table, pivot: usePivot(table, spec, { getPivot }) };
+    });
+    await waitFor(() => expect(result.current.pivot.status).toBe("ready"));
+    expect(getPivot.mock.calls[0]![0].request).toMatchObject({
+      columnFilters: [{ id: "vc_1", value: 50 }], virtualColumns: { vc_1: { expr: "{amount} * 2", type: "number" } },
+    });
+    const { state, restore } = result.current.table;
+    act(() => restore({ ...state, virtualColumns: { vc_1: { expr: "{amount} * 3", type: "number" } } }));
+    await waitFor(() => expect(getPivot).toHaveBeenCalledTimes(2));
+    expect(getPivot.mock.calls[1]![0].request.virtualColumns).toEqual({ vc_1: { expr: "{amount} * 3", type: "number" } });
+    expect(conditions({ virtualColumns: {} })).not.toHaveProperty("virtualColumns");
+  });
+
   it("서버 모드는 표를 다시 받으면 피벗도 다시 묻는다 — table.refetch · invalidateTables. 쪽 · 정렬만 바꾸면 묻지 않는다", async () => {
     let amount = 10;
     let broken = false;
@@ -498,6 +517,36 @@ describe("usePivot — 표와 같은 조건의 교차표", () => {
     await act(async () => { release([{ value: "가", label: "과일" }]); await loaded; });
     await waitFor(() => expect(label()).toBe("과일"));
     expect(getPivot).toHaveBeenCalledTimes(mode === "client" ? 0 : 1);
+  });
+
+  it("이름이 오기 전에 들어간 갈래도, 이름이 오면 빵 부스러기에 그 이름으로 보인다", async () => {
+    let release!: (items: Array<{ value: string; label: string }>) => void;
+    const loaded = new Promise<Array<{ value: string; label: string }>>((resolve) => { release = resolve; });
+    const late = defineColumns<Row>([
+      { type: "text", key: "kind", header: "종류", options: load(() => loaded) },
+      { type: "text", key: "name", header: "이름" },
+      { type: "number", key: "amount", header: "금액" },
+    ]);
+    const deep: PivotSpec = { ...spec, axes: [[{ source: "kind" }, { source: "name" }], []] };
+    const { result } = renderHook(() => usePivot(useKokoTable<Row>({ rows: ALL, columns: late }), deep));
+    act(() => result.current.setPath("rows", [{ value: "가", label: "가" }]));
+    expect(result.current.path.rows).toEqual([{ value: "가", label: "가" }]);
+    await act(async () => { release([{ value: "가", label: "과일" }]); await loaded; });
+    await waitFor(() => expect(result.current.path.rows).toEqual([{ value: "가", label: "과일" }]));
+  });
+
+  it.each(["client", "server"])("labelOf 가 내는 이름이 바뀌면 다시 적고, 렌더마다 새 함수여도 이름이 같으면 다시 세지 않는다 — %s", async (mode) => {
+    const named: PivotSpec = { ...spec, axes: [[{ source: "kind", filter: { text: "과일" } }], spec.axes[1]] };
+    const { result, rerender } = renderHook(({ label }) => usePivot(
+      useKokoTable<Row>(mode === "client" ? { rows: ALL, columns } : { getRows: serverFn, columns }), named,
+      { getPivot: async () => longOf(10), labelOf: (_source, value) => (value === "가" ? label : undefined) },
+    ), { initialProps: { label: "과일" } });
+    await waitFor(() => expect(result.current.result?.rows.map((row) => row.label)).toEqual(["과일"]));
+    const before = result.current.result;
+    rerender({ label: "과일" });
+    expect(result.current.result).toBe(before);
+    rerender({ label: "농산물" });
+    expect(result.current.result?.rows).toEqual([]);
   });
 
   it("서버 모드에서 getPivot 이 없으면 던진다", () => {

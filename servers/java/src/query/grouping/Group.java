@@ -58,7 +58,8 @@ public final class Group {
             var field = s.field(key);
             JsonNode value = step.path("value");
             if (value.isContainerNode()) throw new IllegalArgumentException("groupExpansion.path: 그룹 값은 스칼라여야 한다");
-            if (field.relation() != null || field.child() != null) continue;
+            if (field.child() != null) throw new IllegalArgumentException("groupExpansion.path: 1:N 관계의 열로는 묶을 수 없다");
+            if (field.relation() != null) continue;
             String transform = transforms.path(key).isTextual() ? transforms.get(key).asText() : null;
             if (transform != null && !value.isNull() && !value.isMissingNode() && !fits(transform, value))
                 throw new IllegalArgumentException("groupExpansion: 묶는 단위에 맞지 않는 경로 값 — '" + key + "'");

@@ -11,7 +11,8 @@
  * 규칙 — `columns` 를 주면 컬럼 기준까지, 없으면 모양만 본다:
  * - 결과에는 입력에 **있던** 알려진 키(`SearchState` 필드)만 남는다. 모르는 키는 버린다.
  * - `columnFilters` — `{ id, value }` 객체만. id 는 필터를 걸 수 있는 컬럼(`enableColumnFilter: false` 가 아닌 leaf,
- *   통합 cascade 레벨 키, 남은 식 열 슬롯). 값 안의 `__proto__`/`constructor`/`prototype` 키는 지운다.
+ *   통합 cascade 레벨 키, 남은 식 열 슬롯). 값 안의 `prototype` 과 `Object.prototype` 의 이름(`__proto__`/`constructor`/`toString` …)인
+ *   키는 지운다. 관계 · 수량 · 기간 연산자의 값은 모양이 틀리거나 모르는 이름이 들면 그 조건을 버린다.
  * - `columnFilterFns` — 그 컬럼의 값 타입이 받는 연산자만 (선언 `filter.operators` + 파생 기본값 + kind 의 연산자,
  *   kind 가 없으면 variant 의 연산자). 다른 타입의 연산자·모르는 이름은 버린다.
  * - `sorting` — 정렬 가능한 컬럼(`enableSorting: false` 가 아닌 leaf, 식 열 슬롯)만. `key` 는 식별자 경로 모양일 때만.
@@ -24,7 +25,7 @@
  * - `trusted`(정의의 `initial`·지금 걸린 상태)에 있는 필터 id·그 연산자·`pageSize` 는 위 규칙에 걸려도 둔다 —
  *   링크가 그 표가 이미 하는 일 이상을 시킬 수는 없다. 권한 경계는 서버 스코프 훅의 몫이다.
  * - 항목이 **전부** 버려진 배열·맵은 키째 뺀다 — 호출부의 기본값(정의의 `initial` 등)이 살아 있게.
- *   입력이 원래 빈 배열·맵이면 그대로 둔다(사용자가 비운 상태).
+ *   입력이 원래 빈 배열·맵이면 그대로 둔다(사용자가 비운 상태). 앱이 필터를 끈 열의 조건만 남은 목록도 비운 것이다.
  *
  * 멱등이다 — 정규화한 값을 다시 넣으면 같은 값이 나온다.
  */
@@ -45,7 +46,10 @@ import { isValidFilterStages } from "../columnFilters/filterStages";
 import { columnKey, deriveOperators, resolveVariant } from "../columnFilters/deriveOperators";
 import { aggregationOf, flattenColumnDefs, groupTransformOptionsOf, isGroupableColumn, isNeverVisible } from "../columns/read";
 import { cascadeLevelsOf } from "../columns/presets/cascade";
+import { PERIODS } from "../filters/date";
 import { resolveFilterKind } from "../filters/kind";
+import type { LinearQuantityOp } from "../filters/linear";
+import type { RelationCondition } from "../filters/relation";
 import { knownSlots, sanitizeVirtualColumns, sanitizeVirtualColumnNames } from "../formulaColumns/restore";
 import { DANGEROUS_KEYS, isRecord, keepIf, own, type Dict } from "./restore";
 
@@ -126,7 +130,8 @@ function cleanValue(value: unknown, depth = 0): unknown {
   if (proto !== Object.prototype && proto !== null) return value;
   const out: Dict = {};
   for (const key of Object.keys(value)) {
-    if (DANGEROUS_KEYS.has(key)) continue;
+    // `toString` 이 함수가 아닌 객체는 글자로 바꾸는 순간 throw 한다 — `Object.prototype` 의 이름은 값의 칸으로 받지 않는다
+    if (DANGEROUS_KEYS.has(key) || key in Object.prototype) continue;
     const next = cleanValue((value as Dict)[key], depth + 1);
     if (next !== undefined) out[key] = next;
   }
@@ -141,9 +146,32 @@ function toDesc(value: unknown): boolean {
 // 컬럼 색인 — 무엇이 알려진 id 이고 무엇을 허용하는가
 // ─────────────────────────────────────────────────────────────
 
+/** 모양을 볼 수 있는 값 — 관계 조건 묶음 · 수량 조건 · 상대 기간 */
+type ValueShape = "relation" | "linear" | "period";
+
+/** 판정 · 요청은 연산자로 값을 읽는 규칙을 고른다 */
+function operatorShape(operator: string | undefined): ValueShape | undefined {
+  if (operator === "hasAny" || operator === "hasAll") return "relation";
+  if (operator === "inPeriod") return "period";
+  return (LINEAR_OPERATORS as readonly string[]).includes(operator ?? "") ? "linear" : undefined;
+}
+
+function columnShape<T extends RowData>(column: TableColumnDef<T>, operator: string | undefined): ValueShape | undefined {
+  const kind = resolveFilterKind(column);
+  const id = kind?.id ?? resolveVariant(column);
+  if (id === "relation" || id === "linear") return id;
+  // 앱이 만든 kind 가 스스로 읽는 연산자의 값은 모양을 모르므로 보지 않는다
+  if (kind && id !== "date" && id !== "period" && operator && Object.hasOwn(kind.operators, operator)) return undefined;
+  return operatorShape(operator);
+}
+
 interface ColumnIndex {
   /** 필터를 걸 수 있는 id → 허용 연산자 */
   filterOps: Map<string, Set<string>>;
+  /** 열 → 그 연산자의 값을 읽는 내장 규칙 */
+  shapes: Map<string, (operator: string | undefined) => ValueShape | undefined>;
+  /** 열에서 정한 처음 연산자 */
+  derived: Record<string, FilterOperator | undefined>;
   sortable: Set<string>;
   groupable: Set<string>;
   /** 묶을 수 있는 열 → 고를 수 있는 묶는 단위 (날짜 · 숫자 열) */
@@ -175,7 +203,7 @@ function allowedOperatorsOf<T extends RowData>(column: TableColumnDef<T>, derive
 
 function indexColumns<T extends RowData>(columns: TableColumnDefs<T>): ColumnIndex {
   const index: ColumnIndex = {
-    filterOps: new Map(), sortable: new Set(), groupable: new Set(), transformable: new Map(), cascadeGroupable: new Set(), aggregatable: new Set(),
+    filterOps: new Map(), shapes: new Map(), derived: deriveOperators(columns), sortable: new Set(), groupable: new Set(), transformable: new Map(), cascadeGroupable: new Set(), aggregatable: new Set(),
     fields: new Set(), leafKeys: new Set(),
   };
   const addOps = (id: string, ops: ReadonlyArray<string | undefined>) => {
@@ -183,7 +211,7 @@ function indexColumns<T extends RowData>(columns: TableColumnDefs<T>): ColumnInd
     if (!set) index.filterOps.set(id, (set = new Set()));
     for (const op of ops) if (op) set.add(op);
   };
-  const derived = deriveOperators(columns) as Record<string, FilterOperator | undefined>;
+  const { derived } = index;
 
   for (const column of flattenColumnDefs(columns)) {
     const key = columnKey(column);
@@ -191,6 +219,7 @@ function indexColumns<T extends RowData>(columns: TableColumnDefs<T>): ColumnInd
     const flags = column as { enableColumnFilter?: boolean; enableSorting?: boolean };
     index.leafKeys.add(key);
     if (flags.enableColumnFilter !== false) addOps(key, allowedOperatorsOf(column, derived[key]));
+    index.shapes.set(key, (operator) => columnShape(column, operator));
     // 통합 cascade 레벨 — 컬럼이 없어도 서버 필터 키다 (`deriveOperators` 와 같은 규칙)
     for (const level of cascadeLevelsOf(column) ?? []) {
       if (!level || typeof level.key !== "string" || !level.key) continue;
@@ -213,18 +242,50 @@ function indexColumns<T extends RowData>(columns: TableColumnDefs<T>): ColumnInd
 // 필드별 정규화
 // ─────────────────────────────────────────────────────────────
 
-function sanitizeFilters(input: unknown, isKnown: (id: string) => boolean): ColumnFilterEntry[] | undefined {
+const isListOf = (value: unknown, isItem: (item: Dict) => boolean): boolean =>
+  Array.isArray(value) && value.every((item) => isRecord(item) && isItem(item));
+
+const isTextOrUnset = (value: unknown) => value == null || typeof value === "string";
+const QUANTITY_OPS: ReadonlySet<unknown> = new Set<LinearQuantityOp>(["eq", "gte", "lte", "gt", "lt"]);
+const CONDITION_OPS: ReadonlySet<unknown> = new Set<RelationCondition["operator"]>([
+  "equals", "notEquals", "contains", "notContains", "greaterThan", "lessThan", "greaterThanOrEqualTo", "lessThanOrEqualTo",
+  "greaterThanOrEqual", "lessThanOrEqual", "isNull", "isNotNull",
+]);
+
+/** 판정 · 요청 · 입력칸이 읽을 수 있는 값인가 — 관계 열은 자식 유무의 boolean 처럼 묶음이 없는 값도 받는다 */
+function isReadable(value: unknown, shape: ValueShape | undefined): boolean {
+  if (shape === undefined || value == null) return true;
+  if (shape === "period") return value === "" || (typeof value === "string" && Object.hasOwn(PERIODS, value));
+  if (shape === "linear") {
+    return isRecord(value) && [value.relation, value.target_fk, value.quantity_field].every(isTextOrUnset)
+      && isListOf(value.terms, (term) => isTextOrUnset(term.target_name) && (term.quantity_op == null || QUANTITY_OPS.has(term.quantity_op)));
+  }
+  if (!isRecord(value) || value.groups == null) return true;
+  return isListOf(value.groups, (group) =>
+    isListOf(group.conditions, (condition) => typeof condition.column === "string" && CONDITION_OPS.has(condition.operator)));
+}
+
+function sanitizeFilters(
+  input: unknown, isKnown: (id: string) => boolean, shapesOf: (id: string) => ReadonlyArray<ValueShape | undefined>,
+  isLocked: (id: string) => boolean = () => false,
+): ColumnFilterEntry[] | undefined {
   if (!Array.isArray(input)) return undefined;
   const out: ColumnFilterEntry[] = [];
   const seen = new Set<string>();
+  let locked = 0;
   for (const entry of input) {
     if (!isRecord(entry)) continue;
     const id = own(entry, "id");
-    if (!isSafeKey(id) || seen.has(id) || !isKnown(id)) continue;
+    if (!isSafeKey(id) || seen.has(id)) continue;
+    if (!isKnown(id)) {
+      if (isLocked(id)) locked += 1;
+      continue;
+    }
     seen.add(id);
-    out.push({ id, value: cleanValue(own(entry, "value")) });
+    const value = cleanValue(own(entry, "value"));
+    if (shapesOf(id).every((shape) => isReadable(value, shape))) out.push({ id, value });
   }
-  return keepIf(out, out.length, input.length);
+  return keepIf(out, out.length, input.length - locked);
 }
 
 function sanitizeOperators(
@@ -353,25 +414,36 @@ function sanitize<T extends RowData>(
 
   const knownFilter = (id: string) => !index || index.filterOps.has(id) || slots.has(id) || trustedFilterIds.has(id);
   const rawOperators = own(raw, "columnFilterFns");
-  const columnFilters = sanitizeFilters(own(raw, "columnFilters"), (id) =>
-    knownFilter(id) && !(isRecord(rawOperators) && isRetiredOperator(own(rawOperators, id))),
-  );
-  if (columnFilters !== undefined) result.columnFilters = columnFilters;
-
   const allowedFor = index ? (id: string) => {
     if (index.filterOps.has(id)) return index.filterOps.get(id);
     if (slots.has(id)) return VIRTUAL_SLOT_OPERATORS;
     return trustedFilterIds.has(id) ? trustedOperator(id) : undefined;
   } : undefined;
+  /** 값을 읽을 연산자 — 적힌 것, 없으면 앱과 열이 정한 처음 것 */
+  const shapesWith = (operators: Record<string, FilterOperator> | undefined) => (id: string) => {
+    if (!index) return [];
+    const given = operators?.[id];
+    const shapeOf = index.shapes.get(id) ?? operatorShape;
+    return (given ? [given] : [trusted?.columnFilterFns?.[id], index.derived[id]]).map(shapeOf);
+  };
   const columnFilterFns = sanitizeOperators(rawOperators, allowedFor);
+  const columnFilters = sanitizeFilters(
+    own(raw, "columnFilters"),
+    (id) => knownFilter(id) && !(isRecord(rawOperators) && isRetiredOperator(own(rawOperators, id))),
+    shapesWith(columnFilterFns),
+    // 필터를 끈 열의 조건은 앱이 다시 건다 — 이 표가 쓴 주소에는 늘 실려 있다
+    (id) => !!index?.leafKeys.has(id) && !index.filterOps.has(id),
+  );
+  if (columnFilters !== undefined) result.columnFilters = columnFilters;
+
   if (columnFilterFns !== undefined) result.columnFilterFns = columnFilterFns;
 
   // 조건 하나만 빠져도 결과가 바뀌므로 온전히 복원되는 단계 목록만 받는다.
   const stages = own(raw, "filterStages");
   if (isValidFilterStages(stages)) {
     const restored = stages.flatMap((stage) => {
-      const filters = sanitizeFilters(stage.columnFilters, knownFilter);
       const fns = sanitizeOperators(stage.columnFilterFns, allowedFor);
+      const filters = sanitizeFilters(stage.columnFilters, knownFilter, shapesWith(fns));
       if (!filters || filters.length !== stage.columnFilters.length ||
           Object.keys(fns ?? {}).length !== Object.keys(stage.columnFilterFns ?? {}).length) return [];
       return [{ columnFilters: filters, ...(fns && { columnFilterFns: fns }) }];

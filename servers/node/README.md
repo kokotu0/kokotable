@@ -2,7 +2,7 @@
 
 kokotable의 서버 모드(`useKokoTable({ getRows })`)가 보내는 `TableRequest`를 SQL로 바꿔 `TableResponse`를 돌려주는 **Node 백엔드**입니다. 쿼리는 [Kysely](https://kysely.dev)로 만들고 SQLite(better-sqlite3)와 PostgreSQL(pg)에서 실행합니다. 처음 쓴다면 [Node 백엔드 안내서](../../demo-site/docs/guides/backend-node.md)부터 읽으세요.
 
-웹 프레임워크에 의존하지 않습니다. `runTableRequest`는 본문을 받아 결과 객체를 돌려주고, Express는 `examples/`에서만 씁니다. 기준 구현인 Python 서버와 결과가 같은지는 [공통 시험 묶음](#공통-시험-묶음-돌리기) 405건으로 확인합니다.
+웹 프레임워크에 의존하지 않습니다. `runTableRequest`는 본문을 받아 결과 객체를 돌려주고, Express는 `examples/`에서만 씁니다. 기준 구현인 Python 서버와 결과가 같은지는 [공통 시험 묶음](#공통-시험-묶음-돌리기) 444건으로 확인합니다.
 
 | 저장소 폴더 | 내용 |
 |---|---|

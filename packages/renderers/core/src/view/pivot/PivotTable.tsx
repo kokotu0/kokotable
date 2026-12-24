@@ -187,16 +187,17 @@ function PivotContent(props: PivotContentProps) {
   const defaults = useTableDefaults();
   const features = defaults.features;
   const {
-    result, valueKey, showAllValues, sortable = features?.sort ?? true, spec, onSpecChange, columnDrag = features?.columnDrag ?? true,
+    result: given, valueKey, showAllValues, sortable = features?.sort ?? true, spec, onSpecChange, columnDrag = features?.columnDrag ?? true,
     resizable = features?.columnResize ?? true, renderHeaderActions, valueLabels, renderLabel, formatValue, collapsed, onCollapsedChange,
     corner, totalLabel, rowLabels, maxHeight, className, pivotStyles, view, busy, onCellClick, copySelection, ownSpec, Body = TableContentBase,
     layout, subtotalPosition, showRowTotal, showColumnTotal, stickyTotals, defaultCollapsed, cellAlign, heatmap, totalBars, criteria, rowBatchSize,
     showTotal: _showTotal, columnMenuItems, headerCellProps, getRowProps, renderHeader, ...body
   } = resolvePivotProps(props, defaults);
   const pivot = usePivot({
-    result, valueKey, showAllValues, formatValue, collapsed, onCollapsedChange, defaultCollapsed, totalLabel,
+    result: given, valueKey, showAllValues, formatValue, collapsed, onCollapsedChange, defaultCollapsed, totalLabel,
     showRowTotal, showColumnTotal, layout, subtotalPosition,
   });
+  const { result } = pivot;
   // 한꺼번에 그리면 주문번호 같은 축 하나로 탭이 멈춘다. 결과가 바뀌면 처음 묶음부터 다시 그린다
   const [drawn, draw] = useState({ result, count: rowBatchSize });
   const limit = drawn.result === result ? Math.max(drawn.count, rowBatchSize) : rowBatchSize;

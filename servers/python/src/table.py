@@ -249,6 +249,7 @@ class TableQuery(Generic[M, R]):
             builder.authorize_path(path, "pivot")
         builder.project(paths)
         builder.invalid_paths.clear()  # 해석 못 한 축 · 값은 아래 missing 이 이름을 모아 알린다
+        builder.query = builder.query.order_by(None)  # 쪽을 자르지 않는 집계의 원본이라 차례가 답에 쓰이지 않는다
         source = builder.subquery()
 
         # 스펙이 없는 컬럼을 가리키면 여기서 끊는다. 안 그러면 PivotBuilder 깊은 곳에서
@@ -261,7 +262,7 @@ class TableQuery(Generic[M, R]):
             )
 
         return (
-            PivotBuilder(session, meta=meta, code_name_loader=code_name_loader)
+            PivotBuilder(session, meta=meta, code_name_loader=code_name_loader, max_cells=self.limits.max_pivot_cells)
             .from_query(select(source), model=self.model)  # type: ignore[arg-type]
             .pivot(spec)
             .execute_long()

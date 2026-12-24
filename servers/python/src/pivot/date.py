@@ -53,7 +53,7 @@ class YearTransform(Transform):
     def resolve_dynamic(  # type: ignore[override]
         self, cte: CTE, source: str, session: Session, max_values: int
     ) -> List[Tuple[Any, str]] | None:
-        col = getattr(cte.c, source)
+        col = cte.c[source]
         extracted = self.apply(col).label("v")
 
         q = select(extracted).distinct().where(extracted.isnot(None)).order_by("v").limit(max_values)
@@ -183,7 +183,7 @@ class DateTransform(Transform):
         return None
 
     def resolve_dynamic(self, cte: CTE, source: str, session: Session, max_values: int) -> List[Tuple[Any, str]]:
-        col = getattr(cte.c, source)
+        col = cte.c[source]
         date_col = func.date(col).label("v")
 
         q = select(date_col).distinct().where(date_col.isnot(None)).order_by("v").limit(max_values)

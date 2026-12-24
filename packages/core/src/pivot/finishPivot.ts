@@ -4,21 +4,24 @@ import { cellText, formatNumberText, hasNumberFormat, numberFormatOf } from "../
 import { columnDataType, flattenColumnDefs, type ColumnMetaSource } from "../columns/read";
 import { formatLocaleNumber } from "../defaults";
 import type { TableColumnDefs } from "../types/column";
-import type { PivotAxisNode, PivotColumnSpec, PivotResult, PivotRowNode, PivotSpec, PivotValueFormat } from "./runClientPivot";
+import { bucketLabel, relabelBucket, type BucketLabel } from "../grouping/transforms";
+import { relabelPivot, underParent, type PivotAxisNode, type PivotColumnSpec, type PivotResult, type PivotRowNode, type PivotSpec, type PivotValueFormat } from "./runClientPivot";
 
 type Cell = Record<string, unknown>;
 type Group = Pick<PivotRowNode, "cells" | "total">;
 const numeric = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-function matches(node: PivotAxisNode, filter: PivotColumnSpec["filter"]) {
+/** 화면에 보이는 이름과 엔진의 기본 이름 어느 쪽에 맞아도 남긴다 — 저장한 조건은 언어가 바뀌어도 통한다 */
+function matches(node: PivotAxisNode, axis: PivotColumnSpec[], format: BucketLabel) {
+  const filter = axis[node.depth]?.filter;
   if (!filter?.text) return true;
-  const label = node.label.toLowerCase();
   const text = filter.text.toLowerCase();
-  return filter.operator === "startsWith" ? label.startsWith(text) : label.includes(text);
+  const shown = relabelBucket(node.label, node.value, node.transform ?? "none", format, underParent(axis[node.depth], axis[node.depth - 1]));
+  return [node.label, shown].some((label) => filter.operator === "startsWith" ? label.toLowerCase().startsWith(text) : label.toLowerCase().includes(text));
 }
 
 /** 두 엔진이 막 만든 결과만 고친다. 분모가 바뀌기 전에 자식부터 처리한다. */
-export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: TableColumnDefs<T> | undefined, columnSubtotal: (key: string, depth: number) => Cell, request: PivotSpec): PivotResult {
+export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: TableColumnDefs<T> | undefined, columnSubtotal: (key: string, depth: number) => Cell, request: PivotSpec, format: BucketLabel = bucketLabel): PivotResult {
   if (request.path?.columns?.length) result.columnPath = request.path.columns;
   const analysis = sanitizePivotAnalysis(request);
   spec = { ...analysis, axes: spec.axes };
@@ -94,7 +97,7 @@ export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: Ta
   function prepare(rows: PivotRowNode[]): PivotRowNode[] {
     const filter = spec.axes[0][rows[0]?.depth ?? 0]?.filter;
     let kept = rows.filter(row => {
-      if (!matches(row, filter)) return false;
+      if (!matches(row, spec.axes[0], format)) return false;
       if (row.children) {
         row.children = prepare(row.children);
         return row.children.length > 0;
@@ -128,7 +131,7 @@ export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: Ta
     function select(nodes: PivotAxisNode[]): PivotAxisNode[] {
       const filter = spec.axes[1][nodes[0]?.depth ?? 0]?.filter;
       const kept = nodes.filter(node => {
-        if (!matches(node, filter)) return false;
+        if (!matches(node, spec.axes[1], format)) return false;
         if (!node.children) return true;
         node.children = select(node.children);
         return node.children.length > 0;
@@ -210,5 +213,6 @@ export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: Ta
     visit([root], root);
   });
   compare?.();
-  return orderPivotColumns(result, analysis);
+  // 이름은 맨 끝에 바꾼다 — 이름순 정렬이 언어를 따라 달라지지 않게
+  return relabelPivot(orderPivotColumns(result, analysis), format);
 }

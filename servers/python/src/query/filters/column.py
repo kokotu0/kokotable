@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from koko_table_server.errors import HTTPException
 from koko_table_server.query.scope import PathInfo
-from sqlalchemy import or_
+from sqlalchemy import not_, or_
 from sqlmodel.sql._expression_select_cls import SelectOfScalar
 
 from ...request import (
@@ -135,7 +135,7 @@ def _reject_non_scalar_value(value: Any) -> None:
         raise ValueError("필터 값 형식이 올바르지 않다 (스칼라 또는 스칼라 목록이어야 한다)")
 
 
-def _reject_uncastable_value(column: Any, path: str, value: Any) -> None:
+def _reject_uncastable_value(column: Any, filter_fn: Any, value: Any) -> None:
     """숫자 컬럼에 캐스팅 불가능한 값이 오면 ValueError — 400 으로 떨어뜨린다.
 
     이 검사가 없으면 DB 까지 내려가 psycopg2 가 InvalidTextRepresentation 을 던지고,
@@ -147,6 +147,8 @@ def _reject_uncastable_value(column: Any, path: str, value: Any) -> None:
     숫자 컬럼만 본다. 날짜·문자열은 관대한 파싱 경로가 따로 있고, enum 은 위의
     `_coerce_enum_filter_value` 가 맡는다. 넓히려다 정상 요청을 막는 쪽이 더 나쁘다.
     """
+    if filter_fn == "isEmpty":
+        return  # 값과 견주지 않는다 — JSON false 만 방향을 뒤집는다
     col_type = getattr(column, "type", None)
     if col_type is None or getattr(col_type, "enum_class", None) is not None:
         return
@@ -163,7 +165,7 @@ def _reject_uncastable_value(column: Any, path: str, value: Any) -> None:
         if isinstance(v, str):
             text = v.strip()
             # 목록 연산자의 "(비어 있음)" 선택지 — 숫자로 바꾸지 않는다 (ListFilter 가 NULL 로 푼다)
-            if text == "" or text == "EMPTY":
+            if text == "" or (v == "EMPTY" and filter_fn in LIST_OPERATORS):
                 return
             try:
                 number = float(text)
@@ -329,17 +331,17 @@ class ColumnFilterMixin:
             # Linear Filter 특별 처리 (가상 경로 지원)
             if filter_fn in ["linearExact", "linearContains", "linearExists"]:
                 logger.debug(f"[QueryBuilder] Linear 필터 감지 (filterFn): {path} {filter_fn}")
-                if isinstance(value, dict) and "relation" in value:
-                    from ...request import LinearOperator
+                if isinstance(value, dict) and "relation" not in value and isinstance(value.get("terms"), list):
+                    # relation 만 빠진 값은 조건 없이 지나간다(demo-site/docs/client-server-parity.md)
+                    logger.debug(f"  Linear 필터에 relation 이 없음: {value}")
+                    return self
+                from ...request import LinearOperator
 
-                    filter_fn_typed = cast(LinearOperator, filter_fn)
-                    self.query = self._linear_filter.apply(
-                        None, filter_fn_typed, value, self.query, live=self._live_criteria
-                    )
-                    return self
-                else:
-                    logger.debug(f"  Linear 필터 값이 올바르지 않음: {value}")
-                    return self
+                filter_fn_typed = cast(LinearOperator, filter_fn)
+                self.query = self._linear_filter.apply(
+                    None, filter_fn_typed, value, self.query, live=self._live_criteria
+                )
+                return self
 
             # 1. 경로 분석
             path_info = self.column_inspector.analyze_path(path)
@@ -365,7 +367,7 @@ class ColumnFilterMixin:
             self._join_aliases(aliases_needed)
 
             # 2.7. 값이 컬럼 타입에 들어갈 수 있는지 — 못 들어가면 400 (DB 까지 보내지 않는다)
-            _reject_uncastable_value(column, path, value)
+            _reject_uncastable_value(column, filter_fn, value)
 
             # 3. Query에 필터 적용
             self.query = self._apply_filter_by_type(
@@ -405,14 +407,16 @@ class ColumnFilterMixin:
         """
         if filter_fn == "isEmpty":
             # 타입과 상관없이 NULL 인가 — 값 false 는 "비어 있지 않음" (빈 글자 · 공백은 값이다)
-            empty = not (value is False or str(value).strip().lower() == "false")
-            return column.is_(None) if empty else column.isnot(None)
+            return column.isnot(None) if value is False else column.is_(None)
         if column_type == "number" and self._number_filter.supports_operator(filter_fn):
             return self._number_filter.apply(column, cast(NumberOperator, filter_fn), value)
         if column_type == "date" and self._date_filter.supports_operator(filter_fn):
             return self._date_filter.apply(column, cast(DateOperator, filter_fn), value)
         if column_type == "boolean" and self._boolean_filter.supports_operator(filter_fn):
             return self._boolean_filter.apply(column, cast(BooleanOperator, filter_fn), value)
+        if column_type == "boolean" and filter_fn == "notEquals":
+            # 글자 비교로 떨어지면 저장 꼴(1 · true)과 견줘 값이 있는 행이 모두 남았다 — NULL 은 어느 쪽에도 걸리지 않는다
+            return not_(self._boolean_filter.apply(column, "equals", value))
         if self._list_filter.supports_operator(filter_fn):
             return self._list_filter.apply(column, cast(ListOperator, filter_fn), value)
         if self._text_filter.supports_operator(filter_fn):
@@ -425,7 +429,7 @@ class ColumnFilterMixin:
             _reject_non_scalar_value(value)
             coerced = _coerce_enum_filter_value(column, value)
             _reject_unknown_enum_value(column, filter_fn, coerced)
-            _reject_uncastable_value(column, info.path, coerced)
+            _reject_uncastable_value(column, filter_fn, coerced)
             return self._scalar_condition(column, info.column_type, filter_fn, coerced)
 
         if info.crosses_to_many:
@@ -510,6 +514,9 @@ class ColumnFilterMixin:
             # Relation Filter
             if column_type == "relation" and self._relation_filter.supports_operator(filter_fn):
                 logger.debug(f"관계 필터 적용: {column} {filter_fn} {value}")
+                if path_info.is_nested and path_info.crosses_to_many:
+                    # 앞의 목록을 조인하면 부모 행이 겹친다 — 그 목록에 걸고 나머지를 조건의 경로로 적는다
+                    raise ValueError("목록 뒤의 관계에는 관계 필터를 걸 수 없다")
                 filter_fn = cast(RelationOperator, filter_fn)
                 # 조건의 column 은 관계 대상 기준 경로다 — `items` + `sku` = `items.sku`
                 if not trusted and isinstance(value, dict):

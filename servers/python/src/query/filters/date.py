@@ -1,4 +1,5 @@
-from datetime import datetime, time, timedelta
+import time as system_time
+from datetime import date, datetime, time, timedelta
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from koko_table_server.errors import HTTPException
@@ -75,6 +76,10 @@ class DateFilter(BaseFilter[DateOperator]):
         if not isinstance(operator, str) or operator not in DATE_OPERATORS:
             operator = "equals"
 
+        # 서버 코드(add_column_filter)는 날짜 객체도 준다 — 글자로 바꿔 같은 규칙으로 읽는다: date 는 그 날 전체, datetime 은 그 순간
+        items = [v.isoformat() if isinstance(v, date) else v for v in (value if isinstance(value, list) else [value])]
+        value = items if isinstance(value, list) else items[0]
+
         try:
             if operator == "inPeriod":
                 return self._in_period(column, value)
@@ -95,11 +100,14 @@ class DateFilter(BaseFilter[DateOperator]):
         """상대 기간 토큰 -> `[start, end)`. 기준 시각은 `set_now()` 로 정하는 시계다."""
         start, end = resolve_period(str(value))
         # 서버 시계가 UTC 가 아니면 그 시간대의 순간으로 자른다 — UTC 로 저장한 열(datetime_param)이 오늘을 UTC 자정에서 잘랐다
-        if _now == datetime.now and datetime.now().astimezone().utcoffset():
+        # (서머타임을 쓰는 런던은 지금 UTC 와 같아도 다른 경계는 다를 수 있어 시간대 자체를 본다)
+        if _now == datetime.now and (system_time.timezone or system_time.daylight):
             start, end = start.astimezone(), end.astimezone()
         return and_(column >= _bound(column, start), column < _bound(column, end))
 
     def _single(self, column: ColumnElement, operator: str, value: Any) -> ColumnElement:
+        if isinstance(value, (int, float, list, dict)):
+            raise ValueError(f"날짜가 아닌 값: {value!r}")
         if not isinstance(value, str):
             return column == value
         parsed, date_only = _parse(value)

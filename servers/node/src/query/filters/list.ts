@@ -1,26 +1,18 @@
 import { sql, type RawBuilder, type SqlBool } from "kysely";
 import type { Dialect } from "../../dialect.js";
 import type { ColumnType } from "../../table.js";
-import { DateParseError, formatDate, formatDateTime, parseIsoWall } from "./date.js";
-import { EMPTY_FILTER_VALUE, TRUE, category, and, or, not, filterValueToBoolean } from "./common.js";
+import { readBoolean } from "./boolean.js";
+import { parseDateBound, storedMoments } from "./date.js";
+import { EMPTY_FILTER_VALUE, TRUE, category, and, or, not } from "./common.js";
 
-/** 목록 값 하나를 열 타입으로 읽는다 — 숫자 글자는 숫자, 'false' 는 거짓, 시각은 저장 꼴 전부('T' 든 공백이든 같은 시각). */
-function listValues(dialect: Dialect, type: ColumnType, item: unknown): RawBuilder<unknown>[] {
+/** 목록 값 하나를 열 타입으로 읽는다 — 숫자 글자는 숫자, 숫자 칸의 참거짓은 1 · 0, 글자 칸의 숫자는 글자, 'false' 는 거짓, 시각은 저장 꼴 전부('T' 든 공백이든 같은 시각). */
+export function listValues(dialect: Dialect, type: ColumnType, item: unknown): RawBuilder<unknown>[] {
   const kind = category(type);
-  if (kind === "number" && typeof item === "string" && item.trim() !== "") return [dialect.number(Number(item))];
-  if (kind === "boolean") {
-    const wanted = filterValueToBoolean(item);
-    if (wanted !== undefined) return [dialect.value(wanted)];
-  }
-  if (kind === "date" && typeof item === "string") {
-    try {
-      const { wall, dateOnly } = parseIsoWall(item);
-      return type === "date" && dateOnly ? [dialect.date(formatDate(wall))] : dialect.sameTimestamp(formatDateTime(wall));
-    } catch (error) {
-      if (!(error instanceof DateParseError)) throw error;
-    }
-  }
-  return [typeof item === "number" ? dialect.number(item) : dialect.value(item)];
+  if (kind === "number" && (typeof item === "boolean" || (typeof item === "string" && item.trim() !== ""))) return [dialect.number(Number(item))];
+  if (kind === "boolean") return [dialect.value(readBoolean(item))];
+  if (kind === "date") return storedMoments(dialect, type, parseDateBound(item).wall);
+  if (typeof item === "number") return [kind === "text" ? dialect.value(String(item)) : dialect.number(item)];
+  return [dialect.value(item)];
 }
 
 export function listCondition(dialect: Dialect, expr: RawBuilder<unknown>, type: ColumnType, operator: string, raw: unknown): RawBuilder<SqlBool> {

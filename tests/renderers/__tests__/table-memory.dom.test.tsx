@@ -5,7 +5,8 @@ import { StrictMode, useEffect, useMemo } from "react";
 import { configureTableDefaults } from "../../../packages/core/src/defaults";
 import { defineTable } from "../../../packages/core/src/definition/types";
 import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
-import { type TableBundle } from "kokotable/engine";
+import { encodeUrlSearchState, type TableBundle } from "kokotable/engine";
+import { renderToString } from "react-dom/server";
 import { createTableMemoryStore, useTableMemory, reconcileTableMemory, restoreColumnOrder, forgetDisplayColumns, tableMemoryStore, ROW_EXPAND_COLUMN_ID, ROW_SELECT_COLUMN_ID, ROW_ACTIONS_COLUMN_ID, type TableMemoryStore } from "kokotable/renderers/core";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
 import { VirtualKokoTable } from "#kit/virtual";
@@ -627,4 +628,24 @@ describe("집계 방식도 기억한다", () => {
     expect(store.getState().tables[KEY] ?? {}).not.toHaveProperty("aggregation");
     vi.useRealTimers();
   });
+});
+
+it("서버가 그린 화면에서 링크를 열어도 기억한 쪽 크기가 링크의 쪽을 지우지 않는다", async () => {
+  const storage = fakeStorage();
+  const store = createTableMemoryStore({ storage, name: "n" });
+  store.getState().patch("ssr", { pageSize: 50 });
+  function App() {
+    const table = useKokoTable<Row>({ key: "ssr", rows: Array.from({ length: 30 }, () => rows[0]!), columns: stableColumns, rowId: (_row, index) => String(index), initial: { pageSize: 5 }, urlSync: true });
+    const bundle = bundleOf(table);
+    useTableMemory<Row>({ key: "ssr", table: bundle.tanstack, search: bundle.search, store, debounceMs: 0 });
+    return <p>{JSON.stringify(table.page)}</p>;
+  }
+  const { window: w } = globalThis;
+  const container = document.body.appendChild(document.createElement("div"));
+  vi.stubGlobal("window", undefined);
+  try { container.innerHTML = renderToString(<App />); } finally { vi.stubGlobal("window", w); }
+  window.history.replaceState(null, "", `/?tp=${encodeUrlSearchState({ pagination: { pageIndex: 2, pageSize: 5 } })}`);
+  await act(async () => { render(<App />, { container, hydrate: true }); });
+  expect(JSON.parse(container.textContent!)).toMatchObject({ index: 2, size: 5 });
+  window.history.replaceState(null, "", "/");
 });

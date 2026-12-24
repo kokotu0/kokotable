@@ -143,11 +143,19 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
     exportAbortRef.current = controller;
     try {
       const response = await queryFn(request, { signal: controller.signal });
-      return response.data ?? [];
+      const rows = response.data ?? [];
+      const total = response.meta?.total_count;
+      if (total != null && rows.length < total) {
+        throw new Error(
+          `[koko-table] "${definition.key}": 조건에 맞는 ${total}건 가운데 ${rows.length}건만 받아 전체 행을 돌려줄 수 없습니다 — ` +
+            "서버의 쪽 크기 상한에 걸린 것입니다. 상한을 올리거나 파일을 만들어 주는 주소를 따로 두세요.",
+        );
+      }
+      return rows;
     } finally {
       if (exportAbortRef.current === controller) exportAbortRef.current = null;
     }
-  }, [queryFn, search.request]);
+  }, [queryFn, search.request, definition.key]);
 
   const grouping = useMemo((): TableBundleGrouping<T> | undefined => {
     if (!groupingEnabled) return undefined;

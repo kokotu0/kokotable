@@ -127,6 +127,23 @@ async fn pivot_subtotals_add_exact_vertex_facts() {
 }
 
 #[tokio::test]
+async fn values_that_cannot_be_read_are_bad_requests() {
+    let db = seeded().await;
+    let table = support::tables().into_iter().find(|table| table.name == "orders").unwrap();
+    let huge = json!({"virtualColumns":{"v":{"expr":"9".repeat(309),"type":"number"}}});
+    let err = run_table_request(&db, &table, &serde_json::from_value(huge).unwrap()).await.err().unwrap();
+    assert_eq!(err.status, 400, "{}", err.detail);
+    // 쪽을 나누지 않는 피벗도 정렬 열의 값을 읽는다
+    let body = json!({
+        "axes": [[{"source":"region"}], [{"source":"created_at"}]],
+        "values": [{"source":"amount", "agg":"SUM"}],
+        "sort": {"value":"amount", "column":{"created_at":"abc"}}
+    });
+    let err = run_pivot(&db, &table, &serde_json::from_value(body).unwrap(), None).await.err().unwrap();
+    assert_eq!(err.status, 400, "{}", err.detail);
+}
+
+#[tokio::test]
 async fn unknown_relation_operator_is_a_bad_request() {
     let db = seeded().await;
     let tables = support::tables();

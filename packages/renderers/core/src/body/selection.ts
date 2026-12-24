@@ -1,7 +1,7 @@
 'use client';
 import { useState, type MouseEvent } from "react";
 import type { Row, RowData, Table } from "@tanstack/react-table";
-import { toSelectionSource } from "../../../../core/src/adapters/sources";
+import { pageSelection, toSelectionSource } from "../../../../core/src/adapters/sources";
 import type { TableRowAction } from "../../../../core/src/definition/types";
 import type { TableRowContext } from "../../../../core/src/definition/types";
 import type { AnySelectionSource } from "../../../../core/src/types/table";
@@ -166,10 +166,11 @@ export interface UseSelectAllControlReturn {
  */
 export function useSelectAllControl<T extends RowData>(table: Table<T>, selectAll = true): UseSelectAllControlReturn {
   const labels = useTableLabels();
+  const { all, some } = pageSelection(table);
   return {
     visible: selectAll && table.options.enableMultiRowSelection !== false,
-    checked: table.getIsAllPageRowsSelected(),
-    indeterminate: table.getIsSomePageRowsSelected(),
+    checked: all,
+    indeterminate: some,
     onChange: table.getToggleAllPageRowsSelectedHandler(),
     ariaLabel: labels.ui.selectAll,
   };

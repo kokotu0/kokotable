@@ -8,6 +8,7 @@ import type { KokoTableSlot, KokoPivotSlot } from "./slots";
 import type { KokoTableDefaults } from "./config";
 import type { RendererPrimitives } from "../index";
 import type { ViewParts } from "./view/parts";
+import { useStableProps } from "./stableProps";
 import type { KokoTableRegionComponents } from "./view/KokoTable";
 
 /** 스타일과 부품에 전달하는 현재 자리의 상태. `T` 는 원본 행 — 표 하나의 `styles` 면 그 표의 행 타입, 앱 전체(Provider)면 `unknown`. */
@@ -256,8 +257,9 @@ export function useRenderer(): RendererContextValue {
 /** 중첩 설정은 바깥 클래스와 스타일을 유지한다. 포털에도 같은 React 문맥이 이어진다. */
 export function RendererProvider({ children, renderer, styles, pivotStyles, components, filterInputs, filterKinds }: RendererProviderProps) {
   const parent = useContext(Context);
-  const value = useMemo(() => config(parent, { renderer, styles, pivotStyles, components, filterInputs, filterKinds }),
-    [parent, renderer, styles, pivotStyles, components, filterInputs, filterKinds]);
+  const props = useStableProps({ styles, pivotStyles, components, filterInputs, filterKinds });
+  // 렌더러는 참조로 견준다 — 안쪽 Provider 가 같은 객체인지 보고 바깥 `defaults` 를 지킬지 정한다
+  const value = useMemo(() => config(parent, { renderer, ...props }), [parent, renderer, props]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

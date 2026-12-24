@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { columnPin, columnVisibility, flattenColumnDefs, isNeverVisible } from "../columns/read";
-import { startOptionsLoad, subscribeOptionsLoad } from "../columns/options";
+import { isOptionsLoading, startOptionsLoad, subscribeOptionsLoad } from "../columns/options";
 import {
   getCoreRowModel, useReactTable,
   type ColumnDef, type ColumnPinningState, type OnChangeFn, type RowData, type SortingState,
@@ -66,13 +66,15 @@ function useOptionLoads(called: ReturnType<typeof useColumnLoads>[1]): number {
   const started = useRef<typeof loaders>([]);
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    if (loaders.length === 0) return undefined;
-    const bump = () => setVersion((v) => v + 1);
-    const unsubscribe = loaders.map((loader) => subscribeOptionsLoad(loader, bump));
     // 앞에서부터 쓰던 것은 다시 부르지 않는다. 뺐다가 다시 넣은 것은 다시 부른다
     const before = started.current;
     started.current = loaders;
+    if (loaders.length === 0) return undefined;
+    const bump = () => setVersion((v) => v + 1);
+    const unsubscribe = loaders.map((loader) => subscribeOptionsLoad(loader, bump));
     for (const loader of loaders) if (!before.includes(loader)) startOptionsLoad(loader);
+    // 숨어 있던 동안(`<Activity>`) 끝난 것은 소식을 듣지 못했다
+    if (loaders.some((loader) => before.includes(loader) && !isOptionsLoading(loader))) bump();
     return () => { for (const off of unsubscribe) off(); };
   }, [loaders]);
   return version;

@@ -54,7 +54,7 @@ export const CardContent = replaceable("CardContent", function CardContent<T ext
     <div className="relative grid grid-cols-12 gap-4" style={widths} aria-busy={state.status.isLoading}>
       {state.status.isLoading && <ProgressBar />}
       {state.rows.map((row, index) => (
-        <div key={index} className="col-span-(--card-xs) min-w-0 rounded-lg border bg-card p-4 text-card-foreground sm:col-span-(--card-sm) md:col-span-(--card-md) lg:col-span-(--card-lg)">
+        <div key={state.rowKeys[index]} className="col-span-(--card-xs) min-w-0 rounded-lg border bg-card p-4 text-card-foreground sm:col-span-(--card-sm) md:col-span-(--card-md) lg:col-span-(--card-lg)">
           {renderCard ? renderCard(row, index) : modelRows?.[index] ? <ColumnCard row={modelRows[index]!} /> : null}
         </div>
       ))}

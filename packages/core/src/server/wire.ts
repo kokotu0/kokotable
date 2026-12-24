@@ -76,23 +76,43 @@ export function hasUnknownTotal(meta: { total_count?: number | null } | null | u
   return meta?.total_count == null || unknownTotals.has(meta);
 }
 
+/** 서버가 본문에 적은 오류가 있나 — 빈 글자 · 빈 목록 · 빈 객체는 오류가 없다는 뜻이다 */
+function saysError(body: { error?: unknown; errors?: unknown }): boolean {
+  return [body.error, body.errors].some((value) =>
+    (value && typeof value === "object" ? Object.keys(value).length > 0 : !!value));
+}
+
+const areRecords = (list: unknown[]) => list.every((item) => !!item && typeof item === "object");
+
+/** 계약 응답의 묶음 칸인가 — 없거나, 노드 목록이다. Go 처럼 빈 목록을 `null` 로 적는 서버가 있다 */
+function isGroupsPart(groups: unknown): boolean {
+  if (groups == null) return true;
+  const { nodes } = groups as { nodes?: unknown };
+  return nodes === null || (Array.isArray(nodes) && areRecords(nodes));
+}
+
 /**
  * `getRows` 결과의 짧은 꼴을 계약 응답 꼴로 — 아래층(행 · 묶음 펼치기 · 내보내기)은 계약 꼴만 읽는다.
  * - `{ rows, total? }` → `{ data, meta: { total_count } }` (`total` 이 없으면 받은 수)
  * - `{ groups, total? }` → `{ data: [], meta: { total_count }, groups: { nodes } }`
- * - 그 밖(`data` 배열)은 계약 응답 그대로
+ * - 계약 응답(`data` 배열이나 `groups.nodes`)은 그대로
+ * - 건수가 0 이면 목록이 `null` 이거나 없어도 빈 결과다 — 빈 목록을 그렇게 적는 서버가 있다
+ * - 그 밖은 throw — 그대로 두면 다른 이름의 목록이나 오류 본문이 "자료 없음" 으로 보인다
  */
 export function toTableResponse<T>(result: GetRowsResult<T>): TableResponse<T> {
-  if ("rows" in result) {
-    const meta = { total_count: result.total ?? result.rows.length };
-    if (result.total == null) unknownTotals.add(meta);
-    return { data: result.rows, meta };
+  const given = (result ?? {}) as {
+    rows?: T[] | null; groups?: unknown; total?: number; data?: unknown; meta?: TableResponse<T>["meta"]; error?: unknown; errors?: unknown;
+  };
+  if (Array.isArray(given.rows)) {
+    const meta = { total_count: given.total ?? given.rows.length };
+    if (given.total == null) unknownTotals.add(meta);
+    return { data: given.rows, meta };
   }
-  if ("groups" in result && Array.isArray(result.groups)) {
-    const { groups, total } = result as { groups: GroupRow[]; total?: number };
+  if (Array.isArray(given.groups) && areRecords(given.groups)) {
+    const groups = given.groups as GroupRow[];
     return {
       data: [],
-      meta: { total_count: total ?? groups.length },
+      meta: { total_count: given.total ?? groups.length },
       groups: {
         nodes: groups.map((group) => ({
           group_key: group.key, group_value: group.value, count: group.count, aggregates: group.aggregates ?? {},
@@ -100,5 +120,16 @@ export function toTableResponse<T>(result: GetRowsResult<T>): TableResponse<T> {
       },
     };
   }
-  return result as TableResponse<T>;
+  const nodes = (given.groups as TableResponse<T>["groups"])?.nodes;
+  if ((Array.isArray(given.data) || (given.data == null && Array.isArray(nodes))) && isGroupsPart(given.groups)) {
+    return result as TableResponse<T>;
+  }
+  if (given.rows == null && given.data == null && given.groups == null && !saysError(given)) {
+    if (given.meta?.total_count === 0) return result as TableResponse<T>;
+    if (given.total === 0) return { data: [], meta: { total_count: 0 }, ...(given.groups === null && { groups: { nodes: [] } }) };
+  }
+  throw new TypeError(
+    "[koko-table] getRows 의 결과를 읽을 수 없습니다 — { rows, total } · { groups, total } · { data, meta } 가운데 하나를 돌려주고, " +
+      "서버가 실패를 알리면 오류를 던지세요.",
+  );
 }

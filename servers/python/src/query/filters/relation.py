@@ -1,15 +1,16 @@
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, Generic, List, Literal, Optional, Type, TypeVar
+from typing import Any, Dict, Generic, List, Literal, Optional, TypeVar
 
 from koko_table_server.query.filters.common import BaseFilter
 from koko_table_server.query.filters.text import LIKE_ESCAPE, escape_like
 from koko_table_server.query.scope import attribute_kind, relationship_property
 from koko_table_server.request import RelationOperator
 
-from .coerce import coerce_value
+from .coerce import coerce_value, python_type
+from .column import _coerce_enum_filter_value, _reject_unknown_enum_value
 from .linear import LiveCriteria
-from sqlalchemy import ColumnElement, String, and_, case, cast, false, func, inspect, or_, true
+from sqlalchemy import ColumnElement, String, and_, case, cast, false, func, or_, true
 from sqlalchemy.orm import aliased
 from sqlmodel import SQLModel
 from sqlmodel.sql._expression_select_cls import SelectOfScalar
@@ -150,12 +151,8 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         """
         logger.debug(f"RelationFilter 적용: operator={operator}")
 
-        related_model = self._get_related_model_from_relationship(
-            model=self.model, relationship_attr_name=str(column).split(".")[-1]
-        )
-
-        if not related_model:
-            raise ValueError(f"관계 속성 {related_model}을 찾을 수 없습니다.")
+        # 이름이 아니라 해석된 관계에서 읽는다 — `entry.lines` 의 `lines` 는 루트 모델에 없다
+        related_model = column.property.mapper.class_
 
         # 관계 필터 적용
         if operator == "hasAny":
@@ -176,17 +173,6 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
             return current_query.where(condition)
         else:
             raise ValueError(f"지원하지 않는 연산자: {operator}")
-
-    def _get_related_model_from_relationship(self, model: type[T], relationship_attr_name: str) -> Type[T]:
-        """관계 속성에서 연결된 모델 클래스를 추출"""
-
-        mapper = inspect(model)
-        relationship_prop = mapper.relationships.get(relationship_attr_name)
-
-        if relationship_prop:
-            return relationship_prop.mapper.class_
-        else:
-            raise ValueError(f"관계 속성 {relationship_attr_name}을 찾을 수 없습니다.")
 
     def _normalize_value(self, value: Dict) -> RelationFilterValue:
         """입력 값을 RelationFilterValue로 정규화"""
@@ -268,6 +254,8 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
     ) -> ColumnElement:
         """연산자에 따른 필터 조건 생성"""
         operator = condition.operator
+        if isinstance(condition.value, (list, dict)) and python_type(inner_column) not in (list, dict):
+            raise ValueError("관계 필터 조건의 값은 목록이나 객체일 수 없습니다")
         if operator in ("contains", "notContains"):
             # 부분 일치는 글자로 본다(숫자 칸 포함) — 대소문자를 가리지 않는다
             needle = escape_like(str(condition.value).lower())
@@ -275,8 +263,13 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
             return matched if operator == "contains" else ~matched
         if operator == "isNull":
             return inner_column.is_(None) if condition.value is True else inner_column.isnot(None)
-        # 비교는 자식 칸의 타입으로 — 글자로 온 숫자 · 날짜, 못 읽으면 400
-        value = coerce_value(inner_column, condition.value)
+        # 비교는 자식 칸의 타입으로 — 글자로 온 숫자 · 날짜 · enum 의 값, 못 읽으면 400
+        value = _coerce_enum_filter_value(inner_column, condition.value)
+        _reject_unknown_enum_value(inner_column, "equals", value)
+        value = coerce_value(inner_column, value)
+        if value is None and operator in ("equals", "greaterThan", "lessThan", "greaterThanOrEqual", "lessThanOrEqual"):
+            # 빈 값과 같거나, 크거나 작은 값은 없다(빈 칸은 isNull 로 찾는다) — `column > None` 은 ArgumentError(500)였다
+            return false()
         if operator == "equals":
             return inner_column == value
         elif operator == "notEquals":

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { createElement, startTransition, useEffect, useLayoutEffect, useState } from "react";
 import { defineColumns, type TableRequest } from "@koko-table/core";
@@ -162,6 +162,45 @@ describe("useKokoTable — 마지막보다 뒤의 페이지", () => {
       act(() => result.current.page.set({ index: 2 }));
       expect(result.current.page.index).toBe(1);
     }
+  });
+
+  it("같은 건수에서 처음으로 되돌리기를 띄엄띄엄 몇 번이고 눌러도 옮긴다", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { result, resize } = mount("client", 21, { initial: { pageSize: 10, page: 2 } });
+      resize(20);
+      for (let round = 0; round < 12; round += 1) {
+        vi.setSystemTime(Date.now() + 2000);
+        act(() => result.current.sort.set("-idx"));
+        act(() => result.current.reset());
+        expect(result.current.page.index).toBe(1);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("옮긴 상태를 앱이 간직했다가 되살리면 이력에 새로 쌓인다", () => {
+    const { result, resize } = mount("client", 21, { history: true, initial: { pageSize: 10, page: 2 } });
+    const first = result.current.state;
+    resize(20);
+    const moved = result.current.state;
+    resize(21);
+    act(() => result.current.restore(first));
+    act(() => result.current.restore(moved));
+    expect(result.current.page.index).toBe(1);
+    act(() => result.current.history!.back());
+    expect(result.current.page.index).toBe(2);
+  });
+
+  it("여러 쪽이 한꺼번에 사라져도 뒤로 가기 한 번이 다른 쪽으로 간다", () => {
+    const { result, resize } = mount("client", 31, { history: true, initial: { pageSize: 10 } });
+    for (const index of [1, 2, 3]) act(() => result.current.page.set({ index }));
+    resize(11);
+    expect(result.current.page.index).toBe(1);
+    act(() => result.current.history!.back());
+    expect(result.current.page.index).toBe(0);
+    expect(result.current.history!.canGoBack).toBe(false);
   });
 
   it("앱이 없는 페이지를 계속 되돌려 놓아도 다시 그리기가 끝난다", () => {

@@ -1662,6 +1662,50 @@
         "ordered": true,
         "rowCount": 1
       }
+    },
+    {
+      "case": "참거짓 그룹의 경로 값은 글자 'true' 여도 참이다",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "grouping": [
+          "paid",
+          "status"
+        ],
+        "groupExpansion": {
+          "path": [
+            {
+              "key": "paid",
+              "value": "true"
+            }
+          ],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": "대기",
+            "count": 1
+          },
+          {
+            "value": "완료",
+            "count": 3
+          },
+          {
+            "value": "진행",
+            "count": 2
+          }
+        ]
+      }
     }
   ]
 }

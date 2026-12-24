@@ -10,6 +10,7 @@ import { aggRenderOf } from "../../../../core/src/columns/presets/composite";
 import { aggregationOf, columnDataType, columnValueKind, selectOptionsOf } from "../../../../core/src/columns/read";
 import type { Registry } from "../../../../core/src/registry";
 import type { GroupTreeNode } from "../../../../core/src/grouping/grouping";
+import { relabelBucket, type BucketLabel } from "../../../../core/src/grouping/transforms";
 import { groupColumnLabel } from "./columns";
 
 /** depth 1단계당 들여쓰기 (MUI spacing 단위 — 8px). 그룹값 셀과 집계 셀에 같이 적용한다 */
@@ -38,15 +39,16 @@ function isBooleanColumn<T extends RowData>(column: Column<T, unknown>): boolean
  *
  * @param node - 대상 그룹 노드.
  * @param column - 대상 열.
- * @param optionLabels - 전체·빈 값·참/거짓 선택지의 표시 문구.
+ * @param optionLabels - 전체·빈 값·참/거짓 선택지와 묶은 구간의 표시 문구.
  */
 export function resolveGroupValue<T extends RowData>(
   node: GroupTreeNode<T>,
   column: Column<T, unknown> | undefined,
-  optionLabels?: Partial<OptionLabels> & { emptyOption?: string },
+  optionLabels?: Partial<OptionLabels> & { emptyOption?: string; bucketLabel?: BucketLabel },
 ): ReactNode {
   const value = node.groupValue;
   if (node.label !== undefined && node.label !== null && node.label !== "") {
+    if (node.transform && optionLabels?.bucketLabel) return relabelBucket(node.label, value, node.transform, optionLabels.bucketLabel);
     // 코어가 써넣은 선택지("참"·"거짓")는 정의를 만들 때의 기본 문구라 Provider 문구로 다시 찾는다
     const builtin = optionLabels && column
       ? localizeOptions(selectOptionsOf(column.columnDef), optionLabels)?.find((o) => o.labelKey && o.value === String(value))

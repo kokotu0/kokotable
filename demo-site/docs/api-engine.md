@@ -1,6 +1,6 @@
 # API 참조 — `kokotable/engine`
 
-`kokotable/engine`에서 가져오는 이름 550개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
+`kokotable/engine`에서 가져오는 이름 551개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
 
 렌더러나 프리셋 팩을 만들거나 표를 손으로 조립할 때 쓰는 이름입니다. 조립 훅(`useTableSearch` · `useTableData` · `useGrouping` · `useUrlSync`), 상태 codec, 필터 엔진, 연산자 표, 클라이언트 파이프라인, 소스 어댑터, meta 접근자(`…Of`), 구조 값 열의 세터가 여기 있습니다. 배열로 [피벗 교차표](guides/pivot.md)를 만들 때는 여기서 `runClientPivot`을 가져옵니다. 안내: [확장 계약 설계](extension-design.md).
 
@@ -450,6 +450,19 @@ type BooleanProps<T extends RowData, K extends string = string> = ColumnProps<T,
 ```
 
 관련: [`ColumnProps`](api-engine.md#columnprops) · [`ValueOfKey`](api-engine.md#valueofkey)
+
+### `BucketLabel`
+
+타입 · `packages/core/src/grouping/transforms.ts`
+
+묶은 값의 이름을 짓는 함수 — 화면 문구 `labels.ui.bucketLabel` 의 모양이다. 행 묶기와 피벗 축이 함께 쓴다.
+`short` 는 바로 위 단계에 해 · 달이 보일 때의 짧은 이름("2026년 5월" → "5월"), 단위 `"all"` 은 축이 빈 피벗의 "전체"다.
+
+```ts
+type BucketLabel = (value: unknown, transform: ColumnTransform | GroupingTransform | "all", short?: boolean) => string;
+```
+
+관련: [`ColumnTransform`](api-engine.md#columntransform) · [`GroupingTransform`](api-engine.md#groupingtransform)
 
 ### `BuiltinAggFnKey`
 
@@ -2513,6 +2526,7 @@ interface GroupTreeNode<T>
 | `groupKey` | `string` | 해당 없음 (필수) | 이 노드를 만든 컬럼 |
 | `groupValue` | `unknown` | 해당 없음 (필수) | 이 그룹을 구분하는 원본 값. |
 | `label?` | `string` | 미기재 | 표시용 라벨 (선택지가 있는 컬럼) |
+| `transform?` | `GroupingTransform` | 미기재 | 이 단계의 묶는 단위 — 화면이 구간 이름("2026년 11월")을 고른 언어로 바꿀 때 읽는다 |
 | `count` | `number` | 해당 없음 (필수) | 하위 말단 행 총 개수 |
 | `aggregates?` | `AggregateResult` | 미기재 | 이 그룹의 열별 집계 결과. |
 | `children?` | `Array<GroupTreeNode<T>>` | 미기재 | 하위 그룹 (마지막 레벨이면 없음) |
@@ -2525,7 +2539,7 @@ interface GroupTreeNode<T>
 | `isPending?` | `boolean` | 미기재 | 이 경로의 하위를 받는 중인가 — 행 단위 로딩 표시 |
 | `isFailed?` | `boolean` | 미기재 | 이 경로의 하위를 받다가 실패했는가 — 펼쳤으면 그룹 아래에 오류 줄과 다시 시도가 나온다 |
 
-관련: [`AggregateResult`](api-engine.md#aggregateresult) · [`GroupPath`](api-engine.md#grouppath)
+관련: [`GroupingTransform`](api-engine.md#groupingtransform) · [`AggregateResult`](api-engine.md#aggregateresult) · [`GroupPath`](api-engine.md#grouppath)
 
 ### `GroupingResult`
 
@@ -2693,8 +2707,9 @@ interface KokoAppContextValue
 |---|---|---|---|
 | `defaults?` | `KokoTableAppDefaults` | 미기재 | 모든 표의 기본값. |
 | `fetch?` | `typeof fetch` | 미기재 | JSON 꼴 표 옵션의 주소를 부를 때 쓸 `fetch`. |
+| `bucketLabel?` | `BucketLabel` | 미기재 | 피벗의 구간 · 빈 값 · 전체를 부르는 이름 — `labels` 를 준 Provider 가 채운다 |
 
-관련: [`KokoTableAppDefaults`](api-engine.md#kokotableappdefaults)
+관련: [`KokoTableAppDefaults`](api-engine.md#kokotableappdefaults) · [`BucketLabel`](api-engine.md#bucketlabel)
 
 ### `KokoTableAppDefaults`
 
@@ -3447,8 +3462,9 @@ interface PivotOptions<T extends RowData>
 | `columns?` | `TableColumnDefs<T>` | 미기재 | 축 라벨을 찾을 컬럼 정의. 선택지 축은 셀에 idx 가 들어 있어서 그대로 쓰면 "완료" 대신 "3" 이 뜬다. 그룹핑(`groupRows`)과 **같은 해석기**를 쓴다 — 둘이 다르면 같은 컬럼이 그룹 헤더에서는 이름으로, 피벗 축에서는 숫자로 나온다. |
 | `labelOf?` | `LabelResolver` | 미기재 | 직접 지정하는 라벨 해석기. 주면 `columns` 보다 우선한다 |
 | `aggregations?` | `Registry<AggregationDef>` | 미기재 | 집계 레지스트리 — 미지정 시 전역 `aggregations`. 피벗 함수(`sum` 등)는 같은 id 의 정의로 계산한다 |
+| `bucketLabel?` | `BucketLabel` | 미기재 | 구간 · 빈 값 · 전체의 이름. 없으면 한국어("5월" · "10만~20만" · "(비어 있음)") |
 
-관련: [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) · [`LabelResolver`](api-engine.md#labelresolver) · [`Registry`](api-engine.md#registry) · [`AggregationDef`](api-kokotable.md#aggregationdef)
+관련: [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) · [`LabelResolver`](api-engine.md#labelresolver) · [`Registry`](api-engine.md#registry) · [`AggregationDef`](api-kokotable.md#aggregationdef) · [`BucketLabel`](api-engine.md#bucketlabel)
 
 ### `PivotShowAs`
 
@@ -4105,9 +4121,10 @@ interface ServerPivotLongOptions<T = unknown>
 |---|---|---|---|
 | `columns?` | `import("../types/column").TableColumnDefs<T>` | 미기재 | 표의 열 정의 — 선택지가 있는 축의 값에 이름을 붙인다. |
 | `labelOf?` | `LabelResolver` | 미기재 | 변환 없는 축의 값 → 라벨. `undefined` 면 서버가 준 라벨을 쓴다 |
+| `bucketLabel?` | `BucketLabel` | 미기재 | 구간 · 빈 값 · 전체의 이름 — `runClientPivot` 의 것과 같다. 서버가 기본과 다르게 준 이름은 그대로 둔다 |
 | `rowOrder?` | `"value" \| "response"` | `"value"` | 행 순서 — `ServerPivotOptions.rowOrder` 와 같다 |
 
-관련: [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) · [`LabelResolver`](api-engine.md#labelresolver)
+관련: [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) · [`LabelResolver`](api-engine.md#labelresolver) · [`BucketLabel`](api-engine.md#bucketlabel)
 
 ### `ServerPivotLongResponse`
 
@@ -4298,7 +4315,7 @@ interface TableBundle<T extends RowData>
 | `request` | `TableRequest` | 해당 없음 (필수) | = `search.request` |
 | `tableColumns` | `TableColumnDefs<T>` | 해당 없음 (필수) | 3층(TanStack)에 실린 컬럼. 기본은 `definition.columns` 이고, 렌더러가 `setTableColumns` 로 표시 전용 열·식 열을 끼운 목록(또는 그 변환)을 등록하면 그것이 된다. |
 | `setTableColumns` | `(columns: TableColumnDefs<T> \| TableColumnsTransform<T> \| null) => void` | 해당 없음 (필수) | 3층 컬럼 등록 — `null` 이면 `definition.columns` 로 되돌린다. - **목록**을 넣으면 그 목록이 그대로 3층 컬럼이 된다. - **변환 함수** `(base) => columns` 를 넣으면 렌더마다 `definition.columns` 에 적용한 결과가 3층 컬럼이 된다. 정의의 컬럼이 렌더마다 새로 만들어져도(인라인 정의) 상태를 다시 쓰지 않으므로 무한 렌더에 빠지지 않고, 셀 렌더러는 늘 최신 클로저를 쓴다. `KokoTableScreen` 이 이쪽을 쓴다. 함수 참조가 바뀔 때만 다시 등록된다. |
-| `fetchAllRows` | `() => Promise<T[]>` | 해당 없음 (필수) | 현재 조건의 **전체 행**(페이지 무시). 내보내기용 — 클라이언트 모드는 필터·정렬 결과, 서버 모드는 첫 쪽·쪽 크기 `PAGE_SIZE_ALL`(999999)로, 묶음·집계를 빼고 한 번 더 조회한 응답이다. |
+| `fetchAllRows` | `() => Promise<T[]>` | 해당 없음 (필수) | 현재 조건의 **전체 행**(페이지 무시). 내보내기용 — 클라이언트 모드는 필터·정렬 결과, 서버 모드는 첫 쪽·쪽 크기 `PAGE_SIZE_ALL`(999999)로, 묶음·집계를 빼고 한 번 더 조회한 응답이다. 서버가 알려 준 전체 건수보다 적게 오면 오류를 던진다. |
 
 관련: [`TableMode`](api-engine.md#tablemode) · [`TableSearch`](api-engine.md#tablesearch) · [`TableData`](api-engine.md#tabledata) · [`DataTable`](api-engine.md#datatable) · [`TableMore`](api-kokotable.md#tablemore) · [`UrlSync`](api-engine.md#urlsync) · [`SearchHistory`](api-engine.md#searchhistory) · [`TableRequest`](api-kokotable.md#tablerequest) · [`TableColumnDefs`](api-kokotable.md#tablecolumndefs)
 
@@ -5510,7 +5527,7 @@ function columnVisibility<T extends RowData>(column: TableColumnDef<T, any>): Co
 두 값의 앞뒤 — 정렬 · 그룹 · 피벗 축의 순서다. 숫자는 크기로 견주고, 숫자로 시작하는 글자는 그 숫자로 먼저 견준다(9 · 10 · 10A · 11).
 그 밖의 글자는 소문자로 바꾸고 앞뒤 공백을 지워 견준다.
 
-한쪽이 `Date` 인스턴스면 **시각**으로 비교한다 — `String(Date)` 는
+`Date` 와 ISO 날짜 글자는 **시각**으로 비교한다 — `String(Date)` 는
 `"Sat Mar 01 2025 …"` 라 ISO 문자열 셀과 섞이면 문자열 순서로 밀려났다.
 
 ```ts
@@ -7208,7 +7225,7 @@ function isPaginationSource(value: unknown): value is PaginationSource
 함수 · `packages/core/src/grouping/grouping.ts`
 
 `path` 가 `scope` 노드 자신이거나 그 아래인가 — 노드 범위 단계 펼치기(`expandNodeToDepth`)가 쓴다.
-비교는 `pathKey` 와 같은 규칙(`key=String(value)`)이다.
+비교는 `pathKey` 와 같은 규칙이다.
 
 ```ts
 function isPathWithin(path: GroupPath, scope: GroupPath): boolean
@@ -8132,7 +8149,7 @@ function parseTextLogic(value: string): ParsedTextLogic | null
 
 함수 · `packages/core/src/grouping/grouping.ts`
 
-경로를 문자열 키로 — 확장 상태의 Set 키
+경로를 문자열 키로 — 확장 상태의 Set 키. 열 id 안의 `=` 도 가려, 묶는 열을 바꿔도 다른 그룹의 키와 겹치지 않는다
 
 ```ts
 function pathKey(path: GroupPath): string

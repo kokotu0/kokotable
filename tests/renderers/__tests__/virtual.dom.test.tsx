@@ -1,12 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useMemo, type ComponentType } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
+import { useMemo, useState, type ComponentType } from "react";
+import type { TableOptions } from "@tanstack/react-table";
+import { type TableColumnDefs, type TableEdit } from "@koko-table/core";
+import { htmlRenderer } from "kokotable/renderers/core";
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
 import { useGrouping } from "kokotable/engine";
 import { contentSource, runClientPivot } from "kokotable/engine";
 import { VirtualKokoTable, VirtualPivotTable, VirtualTableContent } from "#kit/virtual";
-import type { TableContentProps } from "#kit";
+import { KokoProvider, type TableContentProps } from "#kit";
 import { helper, makeRows, rows, useScreen, type Row } from "./fixture";
 
 const ROWS = 1000;
@@ -88,6 +90,267 @@ describe("VirtualTableContent — 행 가상화", () => {
     const groupRows = container.querySelectorAll("tbody tr[data-index]");
     expect(groupRows.length).toBeGreaterThan(5);
     expect(groupRows.length).toBeLessThan(ROWS);
+  });
+
+  describe("치던 글 — 줄이 창 밖으로 나갔다 돌아와도 남는다", () => {
+    const editColumns = buildColumns<Row>([
+      helper.text({ key: "customer", header: "거래처" }).setEdit(true),
+      helper.number({ key: "amount", header: "금액" }).setEdit(true),
+      helper.date({ key: "ordered_at", header: "주문일" }).setEdit(true),
+    ]);
+    function setup(edit: Partial<TableEdit<Row>>, html = false, tableOptions?: Partial<TableOptions<Row>>) {
+      const saved: unknown[] = [];
+      let setRows!: (next: (rows: Row[]) => Row[]) => void;
+      function Harness() {
+        const [shared, set] = useState(() => makeRows(ROWS));
+        setRows = set;
+        const { table, data } = useScreen({ data: shared, columns: editColumns, pageSize: ROWS, tableOptions });
+        const content = (
+          <VirtualTableContent
+            table={table} content={contentSource(data)} maxHeight={400} virtualize={{ estimateRowHeight: 37, overscan: 5 }}
+            editing={{ onCommit: (value, row, columnId) => { saved.push([row.idx, columnId, value]); }, ...edit }}
+          />
+        );
+        return html ? <KokoProvider renderer={htmlRenderer}>{content}</KokoProvider> : content;
+      }
+      const { container } = render(<Harness />);
+      const cell = (idx: number, column: string) => container.querySelector<HTMLElement>(`tr[data-index="${idx - 1}"] [data-column-id="${column}"]`);
+      const input = (idx: number, column: string) => cell(idx, column)?.querySelector("input") ?? null;
+      const scroll = (top: number) => act(() => {
+        const box = container.querySelector<HTMLElement>(".koko-table")!;
+        box.scrollTop = top;
+        fireEvent.scroll(box);
+      });
+      const type = (idx: number, column: string, value: string) => act(() => { fireEvent.change(input(idx, column)!, { target: { value } }); });
+      return { saved, cell, input, scroll, type, refetch: (next: (rows: Row[]) => Row[]) => act(() => setRows(next)) };
+    }
+
+    it.each([[false], [true]])("연 칸의 글이 남고 Enter 로 한 번만 확정한다 — HTML 부품 %s", (html) => {
+      const { saved, cell, input, scroll, type } = setup({}, html);
+      act(() => { fireEvent.doubleClick(cell(1, "customer")!); });
+      type(1, "customer", "치던 글");
+      scroll(9000);
+      expect(cell(1, "customer")).toBeNull();
+      scroll(0);
+      expect(input(1, "customer")!.value).toBe("치던 글");
+      act(() => { fireEvent.keyDown(input(1, "customer")!, { key: "Enter" }); });
+      expect(saved).toEqual([[1, "customer", "치던 글"]]);
+      // 확정한 글은 다시 열 때 남아 있지 않다
+      act(() => { fireEvent.doubleClick(cell(1, "customer")!); });
+      expect(input(1, "customer")!.value).toBe("거래처 1");
+    });
+
+    it("날짜 칸도 남고, Escape 로 취소한 글은 다시 나오지 않는다", () => {
+      const { saved, cell, input, scroll, type } = setup({});
+      act(() => { fireEvent.doubleClick(cell(1, "ordered_at")!); });
+      type(1, "ordered_at", "2025-03-04");
+      scroll(9000);
+      scroll(0);
+      expect(input(1, "ordered_at")!.value).toBe("2025-03-04");
+      act(() => { fireEvent.keyDown(input(1, "ordered_at")!, { key: "Escape" }); });
+      act(() => { fireEvent.doubleClick(cell(1, "ordered_at")!); });
+      expect(input(1, "ordered_at")!.value).toBe("2025-01-05");
+      expect(saved).toEqual([]);
+    });
+
+    it("창 밖에 글을 둔 채 다른 칸을 열면, 칸을 벗어난 것과 같이 확정한다", () => {
+      const { saved, cell, input, scroll, type } = setup({});
+      act(() => { fireEvent.doubleClick(cell(1, "amount")!); });
+      type(1, "amount", "700");
+      scroll(9000);
+      act(() => { fireEvent.doubleClick(cell(250, "customer")!); });
+      expect(saved).toEqual([[1, "amount", 700]]);
+      expect(input(250, "customer")).toBeTruthy();
+    });
+
+    const byIdx = { getRowId: (row: Row) => String(row.idx) };
+    it.each([
+      ["다른 칸이 바뀌면 지금 행으로 확정한다", (rows: Row[]) => rows.map((row) => ({ ...row, memo: "남이 고침" })), ["치던 글"]],
+      ["그 칸이 바뀌면 확정하지 않는다", (rows: Row[]) => rows.map((row) => ({ ...row, customer: `새 ${row.idx}` })), []],
+      ["그 행이 없어지면 확정하지 않는다", (rows: Row[]) => rows.slice(1), []],
+    ])("창 밖에 글을 둔 사이 자료가 새로 왔을 때 — %s", (_name, next, expected) => {
+      const commits: Array<[unknown, Row]> = [];
+      let latest: Row[] = [];
+      const { cell, scroll, type, refetch } = setup({ onCommit: (value, row) => { commits.push([value, row]); } }, false, byIdx);
+      act(() => { fireEvent.doubleClick(cell(1, "customer")!); });
+      type(1, "customer", "치던 글");
+      scroll(9000);
+      refetch((rows) => (latest = next(rows)));
+      act(() => { fireEvent.doubleClick(cell(250, "customer")!); });
+      expect(commits.map(([value]) => value)).toEqual(expected);
+      for (const [, row] of commits) expect(row).toBe(latest[0]);
+    });
+
+    it("늘 입력은 다른 줄에 치기 시작하면 창 밖의 글을 확정하고, 그 줄이 돌아와도 초점을 뺏지 않는다", () => {
+      const { saved, input, scroll, type } = setup({ activate: "always" }, false, byIdx);
+      act(() => { input(1, "customer")!.focus(); });
+      type(1, "customer", "첫 글");
+      scroll(600);
+      expect(input(1, "customer")).toBeNull();
+      act(() => { input(20, "customer")!.focus(); });
+      scroll(150);
+      expect(input(1, "customer")!.value).toBe("첫 글");
+      expect(document.activeElement).toBe(input(20, "customer"));
+      scroll(600);
+      type(20, "customer", "둘째 글");
+      expect(saved).toEqual([[1, "customer", "첫 글"]]);
+      expect(document.activeElement).toBe(input(20, "customer"));
+    });
+
+    it("읽지 못한 글(숫자 칸의 1-2)은 빈 값으로 남기지 않는다", () => {
+      const { saved, cell, input, scroll, type } = setup({});
+      act(() => { fireEvent.doubleClick(cell(1, "amount")!); });
+      const field = input(1, "amount")!;
+      act(() => { fireEvent.keyDown(field, { key: "-" }); });
+      Object.defineProperty(field, "validity", { value: { badInput: true } });
+      type(1, "amount", "");
+      scroll(9000);
+      scroll(0);
+      expect(input(1, "amount")!.value).toBe("100");
+      act(() => { fireEvent.blur(input(1, "amount")!); });
+      expect(saved).toEqual([]);
+    });
+
+    it("늘 입력은 그 칸에 초점까지 돌려준다 — 그대로 나가도 확정된다", () => {
+      const { saved, input, scroll, type } = setup({ activate: "always" });
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      type(1, "customer", "치던 글");
+      scroll(9000);
+      scroll(0);
+      expect(input(1, "customer")!.value).toBe("치던 글");
+      expect(document.activeElement).toBe(input(1, "customer"));
+      // 돌아온 줄은 보이는 자리 밖일 수 있다 — 초점이 스크롤을 끌고 가지 않는다
+      expect(focus.mock.lastCall).toEqual([{ preventScroll: true }]);
+      focus.mockRestore();
+      act(() => { input(1, "customer")!.blur(); });
+      expect(saved).toEqual([[1, "customer", "치던 글"]]);
+    });
+
+    it("줄 편집의 치던 글도 남고, 그 글이 있으면 다른 줄을 열지 않는다", () => {
+      const { cell, scroll, type } = setup({ mode: "row", onCommit: undefined, onSave: () => {} });
+      act(() => { fireEvent.doubleClick(cell(1, "customer")!); });
+      type(1, "customer", "치던 글");
+      scroll(9000);
+      // 저장하지 않은 줄이 있으면 다른 줄을 열지 않는다
+      act(() => { fireEvent.doubleClick(cell(250, "customer")!); });
+      expect(cell(250, "customer")!.querySelector("input")).toBeNull();
+      scroll(0);
+      expect(cell(1, "customer")!.querySelector("input")!.value).toBe("치던 글");
+    });
+  });
+
+  describe("상세 패널 — 행의 높이에 패널을 더해 잰다", () => {
+    // jsdom 에는 크기 관찰이 없다 — 붙일 때와 `resized()` 를 부를 때 알린다
+    const observers = new Set<{ notify: () => void }>();
+    const originalObserver = window.ResizeObserver;
+    let panelHeight = 700;
+    beforeEach(() => {
+      panelHeight = 700;
+      const rowHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!.get!;
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+        configurable: true,
+        get(this: HTMLElement) { return this.matches(".koko-detail-row, .own-panel") ? panelHeight : rowHeight.call(this); },
+      });
+      window.ResizeObserver = class {
+        targets = new Set<Element>();
+        constructor(private callback: ResizeObserverCallback) { observers.add(this); }
+        notify() { if (this.targets.size > 0) this.callback([...this.targets].map((target) => ({ target }) as ResizeObserverEntry), this); }
+        observe(target: Element) { this.targets.add(target); }
+        unobserve(target: Element) { this.targets.delete(target); }
+        disconnect() { this.targets.clear(); observers.delete(this); }
+      };
+    });
+    afterEach(() => { observers.clear(); window.ResizeObserver = originalObserver; });
+    const resized = () => act(() => { for (const observer of [...observers]) observer.notify(); });
+
+    function setup(own = false, getDetailPanelProps?: TableContentProps<Row>["getDetailPanelProps"]) {
+      const initial = makeRows(ROWS);
+      let toggle = () => {};
+      let collapseAll = () => {};
+      let setRows!: (rows: Row[]) => void;
+      function Harness() {
+        const [shared, set] = useState(initial);
+        setRows = set;
+        const { table, data } = useScreen({ data: shared, pageSize: ROWS, tableOptions: { getRowId: (row) => String(row.idx) } });
+        toggle = () => table.getRowModel().rows[2]!.toggleExpanded();
+        collapseAll = () => table.toggleAllRowsExpanded(false);
+        return (
+          <VirtualTableContent table={table} content={contentSource(data)} maxHeight={400}
+            renderDetailPanel={() => "상세"} getDetailPanelProps={getDetailPanelProps} />
+        );
+      }
+      const DetailPanelRow = () => <tr className="own-panel"><td>상세</td></tr>;
+      const { container } = render(own ? <KokoProvider components={{ DetailPanelRow }}><Harness /></KokoProvider> : <Harness />);
+      resized();
+      return {
+        toggle: () => { act(() => toggle()); resized(); },
+        collapseAll: () => act(async () => collapseAll()),
+        reverse: () => act(async () => setRows([...initial].reverse())),
+        panel: () => container.querySelector(".koko-detail-row, .own-panel"),
+        scroll: (top: number) => {
+          act(() => {
+            const box = container.querySelector<HTMLElement>(".koko-table")!;
+            box.scrollTop = top;
+            fireEvent.scroll(box);
+          });
+          resized();
+        },
+        // 그린 줄과 위 · 아래 채움을 더한 본문 전체 높이
+        height: () => Array.from(container.querySelectorAll<HTMLElement>("tbody > tr")).reduce((sum, tr) =>
+          sum + (tr.dataset.testid?.startsWith("virtual-pad") ? parseFloat(tr.querySelector("td")!.style.height) : tr.offsetHeight), 0),
+      };
+    }
+
+    it.each([[false], [true]])("패널이 화면에 있는 동안 사라지지 않고, 지나가면 빠지고, 접으면 높이가 돌아온다 — 앱의 패널 줄 %s", (own) => {
+      const { toggle, panel, scroll, height } = setup(own);
+      expect(height()).toBe(ROWS * 37);
+      toggle();
+      expect(height()).toBe(ROWS * 37 + 700);
+      // 패널은 111 ~ 811 에 있다
+      for (const top of [400, 500, 800]) {
+        scroll(top);
+        expect(panel()).toBeTruthy();
+      }
+      scroll(3000);
+      expect(panel()).toBeNull();
+      expect(height()).toBe(ROWS * 37 + 700);
+      scroll(500);
+      expect(panel()).toBeTruthy();
+      toggle();
+      expect(height()).toBe(ROWS * 37);
+    });
+
+    it.each(["collapseAll", "reverse"] as const)("창 밖에 있는 패널이 없어지면 그 높이를 바로 뺀다 — %s", async (change) => {
+      const view = setup();
+      view.toggle();
+      view.scroll(3000);
+      expect(view.panel()).toBeNull();
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      await view[change]();
+      expect(view.height()).toBe(ROWS * 37);
+      expect(error).not.toHaveBeenCalled();
+      error.mockRestore();
+    });
+
+    it("앱이 패널 줄에 data-index 를 달아도 패널로 잰다", () => {
+      const { toggle, panel, scroll, height } = setup(false, () => ({ row: { "data-index": "4" } as never }));
+      toggle();
+      expect(height()).toBe(ROWS * 37 + 700);
+      scroll(500);
+      expect(panel()).toBeTruthy();
+    });
+
+    it("열린 뒤 내용이 늦게 와 커져도 다시 잰다", () => {
+      const { toggle, panel, scroll, height } = setup();
+      panelHeight = 50;
+      toggle();
+      expect(height()).toBe(ROWS * 37 + 50);
+      panelHeight = 700;
+      resized();
+      expect(height()).toBe(ROWS * 37 + 700);
+      scroll(700);
+      expect(panel()).toBeTruthy();
+    });
   });
 
   // ── 열 가상화 ──

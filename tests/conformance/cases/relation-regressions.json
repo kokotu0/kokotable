@@ -113,6 +113,13 @@
       "modes": ["server"],
       "request": {"columnFilters": [{"id": "items", "value": {"relation": "items", "mode": "contains", "terms": [{"target_idx": "x"}], "match_all": false, "target_fk": "unit_price", "quantity_field": "qty"}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "선형결합 필터의 대상과 수량은 정수여야 한다"}}
+    },
+    {
+      "case": "관계 조건의 글자 크기 비교는 대소문자를 가린다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "greaterThan", "value": "a"}]}, {"conditions": [{"column": "sku", "operator": "greaterThanOrEqual", "value": "C"}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [13, 9, 7, 4, 3], "rowCount": 5}
     }
   ]
 }

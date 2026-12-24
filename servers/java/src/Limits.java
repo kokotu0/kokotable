@@ -37,9 +37,11 @@ final class Limits {
             throw new IllegalArgumentException(where + ": 항목이 너무 많다 (" + size + "개, 최대 " + max + ")");
     }
 
-    // `name|memo` 처럼 필터 하나가 함께 보는 열은 20개까지
-    private static void columns(String id, String where) {
-        count(id.split("\\|", -1).length, where, 20);
+    // `name|memo` 처럼 필터 하나가 함께 보는 열은 20개까지. 그 수를 돌려준다
+    private static int columns(String id, String where) {
+        int columns = id.split("\\|", -1).length;
+        count(columns, where, 20);
+        return columns;
     }
 
     /** 피벗 스펙의 크기 — 소계는 단계 조합마다 조건에 맞는 행 전체를 다시 묶는다. */
@@ -67,7 +69,10 @@ final class Limits {
         // `a|b` 와 hasAny 의 그룹, 하나만 맞아도 되는 항목은 또는(OR)이라 조인으로 펴지지 않는다
         if (!op.startsWith("has") && !op.startsWith("linear") && (!id.contains(".") || id.contains("|"))) return 0;
         if (op.equals("hasAll")) return 1 + v.path("groups").size();
-        boolean exact = op.equals("linearExact") || v.path("mode").asText().equals("exact");
+        // 필터가 고르는 순서 그대로 — linearExists 는 저장된 값에 mode "exact" 가 남아 있어도 이긴다
+        String mode = v.path("mode").asText();
+        boolean exists = op.equals("linearExists") || mode.equals("exists");
+        boolean exact = !exists && (op.equals("linearExact") || mode.equals("exact"));
         return !exact && v.path("match_all").equals(BooleanNode.FALSE) ? 1 : 1 + v.path("terms").size();
     }
 
@@ -135,13 +140,14 @@ final class Limits {
         int size = length(request.path("globalFilter"));
         if (size > options.maxTextLength())
             throw new IllegalArgumentException("globalFilter 가 너무 길다 (" + size + "자, 최대 " + options.maxTextLength() + ")");
+        // 여러 열을 함께 보면 같은 목록이 열마다 SQL 에 실린다 — 열 수를 곱한다
         int lookups = 0, values = 0;
         for (var filter : request.path("columnFilters")) {
             String key = filter.path("id").asText();
             String where = "columnFilters[" + label(key) + "]";
-            columns(key, where);
+            int columns = columns(key, where);
             lookups += relation(key, request.path("columnFilterFns").path(key).asText(), filter.path("value"), where);
-            values += value(filter.path("value"), options, where, 0);
+            values += value(filter.path("value"), options, where, 0) * columns;
             count(values, "columnFilters 의 목록 값", Math.max(options.maxInList(), 30_000));
         }
         for (var stage : request.path("filterStages")) {
@@ -151,9 +157,9 @@ final class Limits {
                 if (key.isBlank() || !seen.add(key))
                     throw new IllegalArgumentException("filterStages: 같은 단계에 빈 열 ID나 중복된 열 ID가 있다");
                 String where = "filterStages.columnFilters[" + label(key) + "]";
-                columns(key, where);
+                int columns = columns(key, where);
                 lookups += relation(key, stage.path("columnFilterFns").path(key).asText(), filter.path("value"), where);
-                values += value(filter.path("value"), options, where, 0);
+                values += value(filter.path("value"), options, where, 0) * columns;
                 count(values, "columnFilters 의 목록 값", Math.max(options.maxInList(), 30_000));
             }
         }

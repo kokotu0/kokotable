@@ -130,8 +130,12 @@ export function formatByDataType(value: unknown, dataType: ColumnDataType, local
       return formatNumberText(value, {}, locale);
     case "date":
     case "datetime": {
-      // 필터(`parseDateValue`) · 편집과 같은 날로 — 숫자는 epoch ms, 날짜만 적힌 글자는 로컬 자정(그냥 읽으면 UTC 자정이라 미국에서는 전날이 된다)
-      const date = new Date(typeof value === "number" || value instanceof Date ? value : String(value).replace(/^\d{4}-\d{2}-\d{2}$/, "$&T00:00"));
+      // 날짜만 적힌 글자는 적힌 그대로 — Date 로 읽으면 UTC 자정이라 미국에서는 전날이 된다
+      if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return dataType === "datetime" && !Number.isNaN(Date.parse(value)) ? `${value} 00:00` : value;
+      }
+      // 필터(`parseDateValue`) · 편집과 같이 숫자는 epoch ms
+      const date = new Date(typeof value === "number" || value instanceof Date ? value : String(value));
       if (Number.isNaN(date.getTime())) return String(value);
       const ymd = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
       return dataType === "datetime"

@@ -402,7 +402,7 @@ interface KokoTableInstance<T extends RowData>
 | `state` | `TableState` | 해당 없음 (필수) | 지금 조건 스냅숏 |
 | `restore` | `(state: TableState) => void` | 해당 없음 (필수) | 스냅숏으로 되돌린다 |
 | `request` | `TableRequest` | 해당 없음 (필수) | 걸려 있는 조건 — 피벗 · 서버 호출이 읽는다 |
-| `fetchAll` | `() => Promise<T[]>` | 해당 없음 (필수) | 조건에 맞는 전체 행 (내보내기 · 피벗) |
+| `fetchAll` | `() => Promise<T[]>` | 해당 없음 (필수) | 조건에 맞는 전체 행 (내보내기 · 피벗). 서버가 알려 준 전체 건수보다 적게 오면 오류를 던진다 |
 | `urlSync` | `UrlSync \| undefined` | 해당 없음 (필수) | `urlSync` 를 켰을 때 주소와 이어진 상태. 공유 주소를 만든다. |
 | `history` | `SearchHistory \| undefined` | 해당 없음 (필수) | `history` 를 켰을 때 조건 되돌리기 · 다시 하기. |
 | `tanstack` | `DataTable<T>` | 해당 없음 (필수) | TanStack 표 인스턴스 — 엔진을 직접 쓸 때 |
@@ -550,8 +550,11 @@ interface PivotAxisNode
 | `label` | `string` | 해당 없음 (필수) | 헤더에 보일 글 — 변환 없는 축은 컬럼의 값 라벨(코드 → 이름), 아니면 변환한 값의 글 |
 | `value` | `unknown` | 해당 없음 (필수) | 이 노드의 축 값(변환을 거친 값) |
 | `source` | `string` | 해당 없음 (필수) | 이 단계 축의 원본 컬럼 필드(`PivotColumnSpec.source`) |
+| `transform?` | `ColumnTransform` | 미기재 | 이 단계 축의 변환 — 화면이 구간 이름("5월")을 고른 언어로 바꿀 때 읽는다 |
 | `depth` | `number` | 해당 없음 (필수) | 축 안 단계 — 맨 위가 0 |
 | `children?` | `PivotAxisNode[]` | 미기재 | 다음 단계 노드들. 마지막 단계(leaf)에서는 없다 |
+
+관련: [`ColumnTransform`](api-engine.md#columntransform)
 
 ### `PivotChartMark`
 
@@ -731,9 +734,10 @@ interface PivotRowNode extends PivotAxisNode
 | `label` | `string` | 해당 없음 (필수) | 헤더에 보일 글 — 변환 없는 축은 컬럼의 값 라벨(코드 → 이름), 아니면 변환한 값의 글 |
 | `value` | `unknown` | 해당 없음 (필수) | 이 노드의 축 값(변환을 거친 값) |
 | `source` | `string` | 해당 없음 (필수) | 이 단계 축의 원본 컬럼 필드(`PivotColumnSpec.source`) |
+| `transform?` | `ColumnTransform \| undefined` | 미기재 | 이 단계 축의 변환 — 화면이 구간 이름("5월")을 고른 언어로 바꿀 때 읽는다 |
 | `depth` | `number` | 해당 없음 (필수) | 축 안 단계 — 맨 위가 0 |
 
-관련: [`PivotAxisNode`](api-kokotable.md#pivotaxisnode)
+관련: [`PivotAxisNode`](api-kokotable.md#pivotaxisnode) · [`ColumnTransform`](api-engine.md#columntransform)
 
 ### `PivotServerFn`
 
@@ -832,7 +836,7 @@ interface PivotState
 | `setDepth` | `(depth: PivotDepth) => void` | 해당 없음 (필수) | 깊이를 바꾼다 — 바뀐 깊이로 다시 센다. 준 축만 바뀐다. 경로보다 얕게 고르면 경로를 그만큼 거슬러 오른다 |
 | `path` | `{ readonly rows: readonly PivotStep[]; readonly columns: readonly PivotStep[] }` | 해당 없음 (필수) | 축마다 들어간 갈래 — 위 단계부터 `{ value, label }`. 빵 부스러기("전체 › 서울")가 읽는다 |
 | `setPath` | `(axis: "rows" \| "columns", path: readonly PivotStep[]) => void` | 해당 없음 (필수) | 한 축의 갈래를 통째로 정한다(빈 배열이면 전체). 깊이는 경로보다 한 단계 깊게 맞춘다 |
-| `cellFilter` | `(rowKey: string \| null, leafKey: string \| null) => FilterStage[] \| null` | 해당 없음 (필수) | 칸 하나의 원본 행 조건 — 표의 지금 조건 뒤에 걸 `filterStages`(두 모드 같은 행). 행 키 · 열 leaf 키(합계 칸이면 `null`). 해 없는 월처럼 조건으로 못 적는 칸은 `null`. 칸을 눌러 그 칸의 주문 목록을 보일 때 쓴다. |
+| `cellFilter` | `(rowKey: string \| null, leafKey: string \| null) => FilterStage[] \| null` | 해당 없음 (필수) | 칸 하나의 원본 행 조건 — 표의 지금 조건 뒤에 걸 `filterStages`(두 모드 같은 행). 행 키 · 열 leaf 키(합계 칸이면 `null`). 해 없는 월처럼 조건으로 못 적는 칸과, 표의 조건이 바뀌었는데 아직 앞 조건의 결과가 보이는 동안은 `null`. 칸을 눌러 그 칸의 주문 목록을 보일 때 쓴다. |
 | `chart` | `(valueKey?: string, options?: PivotChartOptions) => PivotChartPlan \| undefined` | 해당 없음 (필수) | 지금 보이는 깊이 · 갈래의 차트 모양과 긴 꼴 자료(`planChart`). 결과가 아직 없으면 `undefined` |
 
 관련: [`PivotAction`](api-kokotable.md#pivotaction) · [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotShowAs`](api-kokotable.md#pivotshowas) · [`PivotDepth`](api-kokotable.md#pivotdepth) · [`PivotStep`](api-kokotable.md#pivotstep) · [`FilterStage`](api-kokotable.md#filterstage) · [`PivotChartOptions`](api-kokotable.md#pivotchartoptions) · [`PivotChartPlan`](api-kokotable.md#pivotchartplan)
@@ -1001,10 +1005,10 @@ type TableColumnDefs<T extends RowData, Ext = {}> = Array<TableColumnDef<T, any,
 
 타입 · `packages/core/src/options/conditions.ts`
 
-걸린 조건 가운데 행을 거르는 부분 — 쪽 · 정렬 · 묶기를 뺀 것
+걸린 조건 가운데 행을 거르는 부분과 그 조건이 가리키는 식 열 — 쪽 · 정렬 · 묶기를 뺀 것
 
 ```ts
-type TableConditions = Pick<TableRequest, "columnFilters" | "columnFilterFns" | "globalFilter" | "globalfilterFns" | "filterStages">
+type TableConditions = Pick<TableRequest, "columnFilters" | "columnFilterFns" | "globalFilter" | "globalfilterFns" | "filterStages" | "virtualColumns">
   & { globalFilterFields?: string[] };
 ```
 
@@ -1888,18 +1892,18 @@ function pivotColumnRefs(result: PivotResult, spec: PivotSpec): Map<string, Pivo
 - 시간 축(연도 · 연-월 · 연-분기와 그 연도 띠)은 빈 기간을 채운다 — 합계 · 개수는 0
 
 ```ts
-function planChart(result: PivotResult, spec: PivotSpec, options?: PivotChartOptions & { valueKey?: string }): PivotChartPlan
+function planChart(result: PivotResult, spec: PivotSpec, options?: PivotChartOptions & { valueKey?: string; bucketLabel?: BucketLabel }): PivotChartPlan
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `result` | `PivotResult` | 해당 없음 (필수) | 그 명세로 센 피벗 결과(`usePivot().result`). |
 | `spec` | `PivotSpec` | 해당 없음 (필수) | 깊이 · 경로를 담은 명세(`usePivot` 에 준 것 + 지금 깊이 · 경로면 결과와 맞는다). |
-| `options?` | `PivotChartOptions & { valueKey?: string }` | `{}` | 그릴 값 키(없으면 첫 값) · 모양 · 가로축. |
+| `options?` | `PivotChartOptions & { valueKey?: string; bucketLabel?: BucketLabel }` | `{}` | 그릴 값 키(없으면 첫 값) · 모양 · 가로축 · 채운 기간의 이름(결과에 준 `bucketLabel` 과 같은 것). |
 
 반환: `PivotChartPlan`
 
-관련: [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotChartOptions`](api-kokotable.md#pivotchartoptions) · [`PivotChartPlan`](api-kokotable.md#pivotchartplan)
+관련: [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotChartOptions`](api-kokotable.md#pivotchartoptions) · [`BucketLabel`](api-engine.md#bucketlabel) · [`PivotChartPlan`](api-kokotable.md#pivotchartplan)
 
 ### `safeLinkHref`
 

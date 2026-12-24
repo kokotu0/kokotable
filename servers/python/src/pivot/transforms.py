@@ -62,7 +62,7 @@ class NoneTransform(Transform):
 
         logger = logging.getLogger(__name__)
 
-        col = getattr(cte.c, source)
+        col = cte.c[source]
 
         q = select(col).distinct().limit(max_values)
         rows = session.execute(q).fetchall()
@@ -185,6 +185,8 @@ def _dim_key(value: Any) -> str:
     """
     if isinstance(value, py_enum.Enum):
         return str(value.value)
+    if isinstance(value, datetime):
+        return str(value.replace(tzinfo=None))  # UTC 열은 시간대가 붙은 시각을 준다
     return str(value)
 
 

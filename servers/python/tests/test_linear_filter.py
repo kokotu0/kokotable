@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from sqlmodel import Session
 
-from koko_table_server import TableQuery, TableRequest
+from koko_table_server import HTTPException, TableQuery, TableRequest
 from koko_table_server.query.filters.linear import DEFAULT_TARGET_FK, LinearFilter
 
 from .models import Order
@@ -47,3 +47,16 @@ def test_default_key_matches_item_idx(session: Session, operator: str) -> None:
         {"columnFilterFns": {"items": operator}, "columnFilters": [{"id": "items", "value": value()}]}
     )
     assert [row.idx for row in ORDERS.run(session, request).data] == [2]
+
+
+@pytest.mark.parametrize("field", ["target_idx", "quantity"])
+@pytest.mark.parametrize("number", [2**63, -(2**63) - 1])
+def test_a_number_beyond_64_bits_is_400(session: Session, field: str, number: int) -> None:
+    """드라이버가 묶지 못하는 정수는 500 이 아니라 400 이다."""
+    linear = {"relation": "items", "terms": [{"target_idx": 3, "quantity": 1, field: number}]}
+    request = TableRequest.model_validate(
+        {"columnFilterFns": {"items": "linearContains"}, "columnFilters": [{"id": "items", "value": linear}]}
+    )
+    with pytest.raises(HTTPException) as error:
+        ORDERS.run(session, request)
+    assert error.value.status_code == 400

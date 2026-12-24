@@ -4,7 +4,7 @@ import { Input } from "../ui";
 import { cn } from "../../elements/controls";
 import type { RendererAppearance } from "kokotable/renderers/core";
 // 칸 편집기 — 글자 · 숫자 · 고르기(목록 · 칩 · 단추) · 참거짓 · 날짜(시각). 확정 · 취소 규칙은 kokotable/renderers/core.
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { RowData } from "@tanstack/react-table";
 import { useDateEditInput, useEditInput, useTableLabels, type CellEditorProps } from "kokotable/renderers/core";
 import { SingleSelect } from "../kit";
@@ -12,17 +12,18 @@ import { SingleSelect } from "../kit";
 /** 편집할 셀, 시작 값과 확정·취소 처리기. */
 export type EditCellProps<T extends RowData> = CellEditorProps<T>;
 
-function DateEdit({ value, withTime, onCommit, onCancel, autoFocus, persistent, cancelUnchanged, inputProps, className, style }: RendererAppearance & {
+function DateEdit({ value, withTime, onCommit, onCancel, autoFocus, persistent, cancelUnchanged, draft, inputProps, className, style }: RendererAppearance & {
   value: unknown; withTime: boolean; onCommit: (value: unknown) => void; onCancel?: () => void;
   autoFocus: boolean; persistent: boolean;
   /** 칸 편집이면 바뀌지 않은 채 나갈 때 취소 — 줄 편집은 칸 사이 초점 이동에 줄이 닫히지 않게 끈다 */
   cancelUnchanged: boolean;
+  draft?: CellEditorProps<unknown>["draft"];
   /** 열의 `edit.inputProps` — 편집 창은 여기에 이름표와 잇는 id 를 싣는다 */
   inputProps?: Record<string, unknown>;
 }) {
   const labels = useTableLabels();
   const { boxRef, date, time, setTime, commit, invalidDate, invalidTime, onDateChange, onKeyDown } = useDateEditInput({
-    value, withTime, onCommit, onCancel, autoFocus, persistent, cancelUnchanged,
+    value, withTime, onCommit, onCancel, autoFocus, persistent, cancelUnchanged, draft,
   });
   return (
     <div
@@ -98,14 +99,19 @@ function ChoiceFrame({ label, autoFocus, cancelOnClickAway, onCancel, children }
   );
 }
 
+/** 창 안으로 돌아온 칸은 보이는 자리 밖일 수 있다 — `autoFocus` 는 거기까지 화면을 끌고 간다 */
+const focusInPlace = (input: HTMLInputElement | null) => input?.focus({ preventScroll: true });
+
 /** 열의 편집 규칙에 따라 값을 입력하고 확정하거나 취소한다. */
 export const EditCell = replaceable("EditCell", function EditCell<T extends RowData>({
-  spec, value, row, onCommit, onCancel, autoFocus = true, persistent = false, cancelOnClickAway = false,
+  spec, value, row, onCommit, onCancel, autoFocus = true, persistent = false, cancelOnClickAway = false, draft,
   className, style,
 }: EditCellProps<T> & RendererAppearance) {
   const labels = useTableLabels();
-  const input = useEditInput({ spec, value, row, onCommit, onCancel, persistent, cancelOnClickAway });
+  const input = useEditInput({ spec, value, row, onCommit, onCancel, persistent, cancelOnClickAway, draft });
   const { local, setLocal, select } = input;
+  /** 치던 글이 남은 채 다시 그려진 칸인가 */
+  const [resumed] = useState(() => autoFocus && !!draft?.read());
   const extra = (spec.inputProps ?? {}) as Record<string, unknown>;
 
   if (spec.kind === "boolean") {
@@ -133,7 +139,7 @@ export const EditCell = replaceable("EditCell", function EditCell<T extends RowD
     return (
       <DateEdit className={className} style={style}
         value={value} withTime={spec.kind === "datetime"} onCommit={onCommit} onCancel={onCancel}
-        autoFocus={autoFocus} persistent={persistent} cancelUnchanged={cancelOnClickAway} inputProps={extra}
+        autoFocus={autoFocus} persistent={persistent} cancelUnchanged={cancelOnClickAway} draft={draft} inputProps={extra}
       />
     );
   }
@@ -175,7 +181,8 @@ export const EditCell = replaceable("EditCell", function EditCell<T extends RowD
 
   return (
     <Input
-      autoFocus={autoFocus}
+      autoFocus={autoFocus && !resumed}
+      ref={resumed ? focusInPlace : undefined}
       type={input.inputType}
       aria-label={labels.ui.editInput}
       value={local}

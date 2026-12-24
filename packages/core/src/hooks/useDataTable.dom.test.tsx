@@ -85,6 +85,14 @@ describe("선택지 load(fn)", () => {
     await waitFor(() => expect(result.current).toEqual(["ACME Corp", "ACME Corp", "ACME Corp"]));
     expect(fetchCustomers).toHaveBeenCalledTimes(2);
   });
+
+  it("열 id 까지 렌더마다 새로 지어도 다시 그리기가 끝난다 — 검색만 쓰는 화면", () => {
+    let renders = 0;
+    renderHook(() => {
+      if (++renders > 50) throw new Error("다시 그리기가 끝나지 않습니다");
+      return useTableSearch<Row>({ columns: [{ id: `slot${renders}`, header: "거래처", meta: { optionsLoad: load(async () => []) } }] });
+    });
+  });
 });
 
 describe("컬럼 표시", () => {

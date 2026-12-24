@@ -4,13 +4,13 @@ import { replaceable } from "../replaceable";
 // 피벗 결과 — 머리 왼쪽에 제목과 값 고르기, 오른쪽에 표 / 차트 전환. 몸통은 PivotTable 이나 PivotChart.
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { RowData } from "@tanstack/react-table";
-import type { KokoTableInstance, PivotChartMark, PivotSpec, PivotShowAs, PivotState } from "kokotable";
+import type { KokoTableInstance, PivotChartMark, PivotSpec, PivotShowAs, PivotState, TableConditions } from "kokotable";
 import { PivotOutput, type PivotOutputOptions } from "./PivotOutput";
 import { orderPivotColumns, conditions, useKokoTable, type KokoTableOptions } from "kokotable";
 import { KokoTable } from "../KokoTable";
 import { Button, Popover, PopoverContent, PopoverTrigger, useVariants } from "../ui";
 import { control, Field } from "./panelParts";
-import { escapeSpreadsheetFormula, pivotToCsv, valueKeyOf } from "kokotable/engine";
+import { columnKey, escapeSpreadsheetFormula, flattenColumnDefs, pivotToCsv, valueKeyOf, type FilterStage } from "kokotable/engine";
 import { downloadCsvText, initialCollapsedKeys, resolvePivotProps, usePivotConfig, useTableDefaults, useTableLabels, type PivotField } from "kokotable/renderers/core";
 import { Pagination, type PaginationProps } from "../pagination/Pagination";
 import { cn } from "../../elements/controls";
@@ -151,8 +151,12 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
   const settings = layoutPicker ? layout : {};
   const [picked, setPicked] = useState<{ cell: PivotCellClick; title: string; context: string }>();
   const where = table && detailTable ? conditions(table.request) : undefined;
-  const context = detailTable ? JSON.stringify([where, spec?.axes, pivot.path, pivot.depth]) : "";
+  const context = detailTable ? JSON.stringify([
+    where && { ...where, virtualColumns: usedFormulas(where, [...filteredIds(where), ...(spec?.axes.flat().map(axis => axis.source) ?? [])]) },
+    spec?.axes, pivot.path, pivot.depth,
+  ]) : "";
   const selected = picked?.context === context ? picked : undefined;
+  const detailInitial = detailTable && selected?.cell.filter && sourceConditions(detailTable, where, selected.cell.filter, table?.state.virtualColumnNames);
   const region = useRef<HTMLElement>(null);
   const [selection, setSelection] = useState<Set<string>>();
   const [copyFailed, setCopyFailed] = useState(false);
@@ -186,7 +190,8 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
   const outputSettings = result && {
       valueKeys: (props.showAllValues ?? sideBySide) ? keys : [valueKey],
       valueLabels: props.valueLabels ?? Object.fromEntries(nameOf),
-      rowLabels: props.rowLabels ?? pivot.levels.rows.slice(pivot.path.rows.length, pivot.depth.rows),
+      // 파일에서는 단계마다 열 이름을 붙인다 — 화면처럼 위 단계와 묶어 줄이지 않는다
+      rowLabels: props.rowLabels ?? pivot.levels.rows.slice(pivot.path.rows.length, pivot.depth.rows).map(level => pivotLevelLabels([level], ui.pivotTransformNames)[0]!),
       layout: props.layout, subtotalPosition: props.subtotalPosition,
       showRowTotal: props.showRowTotal, showColumnTotal: props.showColumnTotal,
       totalLabel: props.totalLabel ?? ui.pivotTotal,
@@ -345,22 +350,15 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
         getPagination: () => ({ pageIndex: paging.page, pageSize: paging.pageSize, pageCount: paging.pageCount, total: paging.groupCount ?? 0 }),
         setPageIndex: paging.setPage, setPageSize: paging.setPageSize,
       }} />}
-      {detailTable && selected?.cell.filter && (
+      {detailTable && selected && detailInitial && (
         <section aria-label={ui.pivotSourceRows} className="flex min-w-0 flex-col gap-2">
           <button type="button" className="self-start rounded-full bg-muted px-3 py-1 text-sm" onClick={() => setPicked(undefined)}>
             {ui.pivotCell}: {selected.title} ×
           </button>
-          <DetailRows key={JSON.stringify([context, selected.cell.filter])} options={{
+          <DetailRows key={JSON.stringify([context, selected.cell.filter, detailInitial.formulaColumns])} options={{
             ...detailTable, urlSync: false,
             features: { ...detailTable.features, filters: false },
-            initial: {
-              ...detailTable.initial, page: 0,
-              ...(where && {
-                filters: Object.fromEntries((where.columnFilters ?? []).map(f => [f.id, f.value])),
-                operators: where.columnFilterFns, search: where.globalFilter,
-              }),
-              filterStages: [...(where?.filterStages ?? detailTable.initial?.filterStages ?? []), ...selected.cell.filter],
-            },
+            initial: { ...detailTable.initial, page: 0, ...detailInitial },
           }} />
         </section>
       )}
@@ -372,6 +370,44 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
 const ALL_VALUES = "\u0000all";
 const EMPTY_SPEC: PivotSpec = { axes: [[], []], values: [] };
 const noop = () => {};
+
+const filteredIds = ({ columnFilters, filterStages }: TableConditions) =>
+  [...(columnFilters ?? []), ...(filterStages ?? []).flatMap(stage => stage.columnFilters)].map(filter => filter.id);
+
+/** 이름이 불린 식 열만 — 아무도 안 쓰는 식은 원본 행을 바꾸지 않는다 */
+const usedFormulas = (where: TableConditions | undefined, ids: readonly string[]) =>
+  Object.entries(where?.virtualColumns ?? {}).filter(([slot]) => ids.includes(slot));
+
+/**
+ * 원본 행 표의 처음 조건 — 표의 지금 조건 뒤에 누른 칸의 조건을 건다.
+ * 조건이 쓰는 식은 원본 행 표가 둔 식 뒤에 더하고, 조건의 열 이름을 그 자리(`vc_N`)로 바꾼다.
+ */
+function sourceConditions<T extends RowData>(detail: KokoTableOptions<T>, where: TableConditions | undefined, cell: FilterStage[], names: unknown) {
+  const formulaColumns = [...(detail.initial?.formulaColumns ?? [])];
+  // 원본 행 표가 같은 이름의 열을 스스로 두었으면 그 열로 거른다
+  const declared = new Set(flattenColumnDefs(detail.columns).map(columnKey));
+  const slots = new Map<string, string>();
+  for (const [slot, formula] of usedFormulas(where, filteredIds({ ...where, filterStages: [...(where?.filterStages ?? []), ...cell] }))) {
+    if (declared.has(slot)) continue;
+    const same = formulaColumns.findIndex(own => own.expr === formula.expr && (own.type ?? "number") === (formula.type ?? "number"));
+    slots.set(slot, `vc_${same < 0 ? formulaColumns.push({ ...formula, name: (names as Record<string, string> | undefined)?.[slot] ?? slot }) : same + 1}`);
+  }
+  const at = (id: string) => slots.get(id) ?? id;
+  const moved = <S extends Pick<TableConditions, "columnFilters" | "columnFilterFns">>(part: S): S => ({
+    ...part,
+    columnFilters: part.columnFilters?.map(filter => ({ ...filter, id: at(filter.id) })),
+    ...(part.columnFilterFns && { columnFilterFns: Object.fromEntries(Object.entries(part.columnFilterFns).map(([id, operator]) => [at(id), operator])) }),
+  });
+  const base = where && moved(where);
+  return {
+    ...(base && {
+      filters: Object.fromEntries((base.columnFilters ?? []).map(filter => [filter.id, filter.value])),
+      operators: base.columnFilterFns, search: base.globalFilter,
+    }),
+    formulaColumns,
+    filterStages: [...(where?.filterStages?.map(moved) ?? detail.initial?.filterStages ?? []), ...cell.map(moved)],
+  };
+}
 
 /** 도구 막대 단추 — 옆의 메뉴 · 팝오버 단추와 같은 모양(`buttonVariants`) */
 function ToolButton(props: ComponentProps<"button">) {

@@ -30,7 +30,6 @@ final class ListFilter {
             if ("EMPTY".equals(item.textValue())) empty = true;
             else if (!"".equals(item.textValue())) values.add(Common.bind(s, f, path, item));
         }
-        if (op.equals("between") && values.size() == 2) return x + " BETWEEN " + values.get(0) + " AND " + values.get(1);
         List<String> parts = new ArrayList<>();
         if (empty) {
             String blank = Set.of("text", "enum").contains(f.type()) ? " OR " + x + " = ''" : "";

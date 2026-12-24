@@ -51,8 +51,18 @@ export function useSearchHistory<T extends RowData>(
   const searchRef = useRef(search);
   searchRef.current = search;
 
+  const startedRef = useRef(false);
   useEffect(() => {
     if (!enabled) return;
+    // 기록은 켜진 때의 조건에서 시작한다 — 서버가 그린 화면을 이어받는 표는 링크의 조건이 걸린 뒤에 켜진다
+    if (!startedRef.current) {
+      startedRef.current = true;
+      stackRef.current = [search.params];
+      return;
+    }
+    const { pagination } = search.params;
+    const from = correctedFrom.get(pagination);
+    correctedFrom.delete(pagination);
     if (navigatingRef.current) {
       navigatingRef.current = false;
       return;
@@ -63,13 +73,18 @@ export function useSearchHistory<T extends RowData>(
       return;
     }
     // 표가 쪽만 옮겼으면 지금 자리를 고친다 — 쌓으면 뒤로 가도 사라진 쪽에서 다시 옮겨져 그 앞으로 못 간다
-    const { pagination } = search.params;
-    if (current && correctedFrom.get(pagination) === current.pagination && sameState({ ...current, pagination }, search.params)) {
-      // 앞뒤 칸이 이제 같은 자리면 하나로 — 뒤로 · 앞으로 가도 그대로인 칸이 남지 않게
-      const isSame = (at: number) => !!stackRef.current[at] && sameState(stackRef.current[at], search.params);
+    if (current && from === current.pagination && sameState({ ...current, pagination }, search.params)) {
+      // 앞뒤 칸이 이제 같은 자리면(사라진 쪽이라 같은 쪽으로 옮겨질 것도) 하나로 — 뒤로 · 앞으로 가도 그대로인 칸이 남지 않게
+      const isSame = (at: number) => {
+        const state = stackRef.current[at];
+        if (!state) return false;
+        const { pageIndex, pageSize } = state.pagination;
+        const gone = pageSize === pagination.pageSize && pageIndex > pagination.pageIndex;
+        return sameState(gone ? { ...state, pagination } : state, search.params);
+      };
       stackRef.current[indexRef.current] = search.params;
-      if (isSame(indexRef.current + 1)) stackRef.current.splice(indexRef.current + 1, 1);
-      if (isSame(indexRef.current - 1)) stackRef.current.splice(--indexRef.current, 1);
+      while (isSame(indexRef.current + 1)) stackRef.current.splice(indexRef.current + 1, 1);
+      while (isSame(indexRef.current - 1)) stackRef.current.splice(--indexRef.current, 1);
       setVersion((v) => v + 1);
       return;
     }

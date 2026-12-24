@@ -603,7 +603,7 @@ class QueryBuilder(
     def get_row_count_query(self) -> SelectOfScalar[int]:
         """페이지로 자르기 전의 전체 행 수를 세는 쿼리."""
         self._settle()
-        return select(func.count()).select_from(self.query.limit(None).offset(None).subquery())
+        return select(func.count()).select_from(self.query.order_by(None).limit(None).offset(None).subquery())
 
     def build(self) -> SelectOfScalar[T]:
         """실행 가능한 최종 쿼리. **필터 조립의 끝이자 실행의 유일한 입구다.**

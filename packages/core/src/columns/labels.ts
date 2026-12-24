@@ -43,6 +43,8 @@ export function createLabelResolver<T extends RowData>(
   // 선택지는 부를 때 읽는다 — `load(fn)` 선택지는 해석기를 만든 뒤에 올 수 있다. 같은 목록이면 같은 표를 쓴다
   const tables = new WeakMap<object, Map<string, string>>();
   return (columnId, value) => {
+    // 글자로 바꾸면 빈 값이 값 "null" 인 선택지의 이름을 가져간다
+    if (value === null || value === undefined) return undefined;
     const options = selectOptionsOf(byId.get(columnId));
     if (!options) return undefined;
     let table = tables.get(options);

@@ -111,6 +111,9 @@ describe("칸의 글은 필터가 읽는 값과 같다", () => {
       expect(matchDate(value, "2026-01-01", "equals")).toBe(true);
     }
     expect(cellText(h.date({ key: "due", header: "납기", withTime: true }).build(), "2026-01-01")).toBe("2026-01-01 00:00");
+    // 그 지역이 건너뛴 날과 네 자리를 채운 해도 적힌 그대로다
+    process.env.TZ = "Pacific/Apia";
+    for (const value of ["2011-12-30", "0001-01-01"]) expect(cellText(due, value)).toBe(value);
     // 달력에 없는 날은 다른 날로 바꾸지 않고 적힌 그대로
     expect(cellText(due, "0000-00-00")).toBe("0000-00-00");
   });

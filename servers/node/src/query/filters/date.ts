@@ -23,7 +23,7 @@ export interface WallClock {
 const TIME_MARKS = ["T", " ", ":"];
 
 const ISO =
-  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2})(?::?(\d{2})(?::?(\d{2})(?:[.,](\d{1,6}))?)?)?(Z|[+-]\d{2}(?::?\d{2}(?::?\d{2}(?:\.\d{1,6})?)?)?)?)?$/;
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2})(?::?(\d{2})(?::?(\d{2})(?:[.,](\d{1,6}))?)?)?(?:Z|[+-](\d{2})(?::?\d{2}(?::?\d{2}(?:\.\d{1,6})?)?)?)?)?$/;
 
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -39,7 +39,7 @@ export class DateParseError extends Error {}
 export function parseIsoWall(text: string): { wall: WallClock; dateOnly: boolean } {
   const match = ISO.exec(text);
   if (!match) throw new DateParseError(`Invalid isoformat string: ${pyRepr(text)}`);
-  const [, y, mo, d, h, mi, s, frac] = match;
+  const [, y, mo, d, h, mi, s, frac, offsetHour] = match;
   const wall: WallClock = {
     year: Number(y),
     month: Number(mo),
@@ -49,11 +49,14 @@ export function parseIsoWall(text: string): { wall: WallClock; dateOnly: boolean
     second: s ? Number(s) : 0,
     microsecond: frac ? Number(frac.padEnd(6, "0")) : 0,
   };
+  if (wall.year < 1) throw new DateParseError("year 0 is out of range");
   if (wall.month < 1 || wall.month > 12) throw new DateParseError("month must be in 1..12");
   if (wall.day < 1 || wall.day > daysInMonth(wall.year, wall.month)) throw new DateParseError("day is out of range for month");
   if (wall.hour > 23) throw new DateParseError("hour must be in 0..23");
   if (wall.minute > 59) throw new DateParseError("minute must be in 0..59");
   if (wall.second > 59) throw new DateParseError("second must be in 0..59");
+  // 시차는 떼고 쓰지만, 없는 시차('+25:00')는 잘못 적은 값이다
+  if (Number(offsetHour ?? 0) > 23) throw new DateParseError(`Invalid isoformat string: ${pyRepr(text)}`);
   return { wall, dateOnly: !TIME_MARKS.some((mark) => text.includes(mark)) };
 }
 
@@ -98,7 +101,7 @@ function dateError(message: string) {
   return badRequest(`날짜 필터 값을 해석할 수 없습니다: ${message}`);
 }
 
-function parseDateBound(value: unknown): { wall: WallClock; dateOnly: boolean } {
+export function parseDateBound(value: unknown): { wall: WallClock; dateOnly: boolean } {
   if (typeof value !== "string") throw dateError(`'${pyTypeName(value)}' object has no attribute 'replace'`);
   try {
     return parseIsoWall(value);
@@ -152,7 +155,6 @@ export function dateCondition(scope: Scope, expr: RawBuilder<unknown>, type: Col
     }
     return and(conditions);
   }
-  if (typeof value !== "string") return sql<SqlBool>`${expr} = ${dialect.value(value)}`;
   const { wall, dateOnly } = parseDateBound(value);
   const dt = bound(wall);
   const same = sql`(${sql.join(storedMoments(dialect, type, wall))})`;

@@ -207,6 +207,35 @@ describe("load(fn) — 표가 처음 그려질 때 한 번", () => {
     expect(cellText(column, 7)).toBe("생산팀");
   });
 
+  it("다른 표가 같은 목록을 다시 부르는 동안, 그리고 그것이 실패해도 이미 아는 라벨을 그대로 보인다", async () => {
+    const answers: Array<() => Promise<Array<{ value: number; label: string }>>> = [
+      async () => [{ value: 7, label: "생산팀" }],
+      () => Promise.reject(new Error("끊김")),
+      () => { throw new Error("바로 실패"); },
+      async () => [],
+    ];
+    const loader = load(() => answers.shift()!());
+    const column = h.number({ key: "team_id", header: "팀", options: loader }).build();
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+    startOptionsLoad(loader);
+    await settle();
+
+    startOptionsLoad(loader);
+    expect(optionsLoadingOf(column)).toBe(true);
+    expect(cellText(column, 7)).toBe("생산팀");
+    await settle();
+    expect(optionsLoadingOf(column)).toBe(false);
+    expect(cellText(column, 7)).toBe("생산팀");
+    startOptionsLoad(loader);
+    expect(cellText(column, 7)).toBe("생산팀");
+
+    // 새 목록이 오면 비었어도 그것으로 바꾼다
+    startOptionsLoad(loader);
+    await settle();
+    expect(selectOptionsOf(column)?.slice(1)).toEqual([]);
+    expect(cellText(column, 7)).toBe("7");
+  });
+
   it("cascade 의 items 자리에도", async () => {
     const loader = load(() => [{ value: 11, label: "가-1", parent: 1 }]);
     const columns = buildColumns<Row>([

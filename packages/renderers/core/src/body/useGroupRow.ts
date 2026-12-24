@@ -4,6 +4,7 @@ import type { Column, RowData, Table } from "@tanstack/react-table";
 import { cascadeLevelsOf } from "../../../../core/src/columns/presets/cascade";
 import type { AggFnKey } from "../../../../core/src/grouping/aggregate";
 import type { FlatItem, GroupTreeNode } from "../../../../core/src/grouping/grouping";
+import { pathValueText } from "../../../../core/src/grouping/grouping";
 import type { GroupCountDisplay, GroupRowLayout } from "../config";
 import { isDisplayColumnId } from "../displayColumnIds";
 import type { KokoTableLabels } from "../labels";
@@ -212,7 +213,7 @@ export function groupRowState<T extends RowData>(
   return {
     node,
     depth,
-    key: `group-${node.path.map((p) => String(p.value)).join("/")}`,
+    key: `group-${node.path.map((p) => pathValueText(p.value)).join("/")}`,
     expanded,
     pending: !!node.isPending,
     toggle,

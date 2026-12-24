@@ -1,4 +1,4 @@
-import type { Row, RowData } from "@tanstack/react-table";
+import type { Row, RowData, Table } from "@tanstack/react-table";
 import type { TableRowContext } from "../definition/types";
 
 /** 행 자료의 `id` 칸 — 글자이거나 유한한 숫자일 때만 행 id 로 쓴다 */
@@ -24,6 +24,19 @@ export function idFieldOrIndex<T extends RowData>(row: T, index: number, parent?
 /** 자료 가운데 `id` 칸이 없는 행이 있나 — 있으면 그 행의 id 는 순번이다 */
 export function hasIndexIds(rows: ReadonlyArray<unknown>): boolean {
   return rows.some((row) => rowIdField(row) === undefined);
+}
+
+/**
+ * 행 id 가 순번인가 — 앱이 준 `rowId` 가 순번을 돌려줘도 가려내게, 다음 자리였다면 id 가 달라지는지 본다.
+ * 그런 자리가 없어 앱의 함수가 던지면(`(_, i) => ids[i].id`) 자리를 보는 함수이므로 순번으로 친다.
+ */
+export function isPositionalRow<T extends RowData>(table: Table<T>, row: Row<T>): boolean {
+  const { getRowId } = table.options;
+  try {
+    return !getRowId || getRowId(row.original, row.index + 1, row.getParentRow()) !== row.id;
+  } catch {
+    return true;
+  }
 }
 
 /** TanStack 행 → 정의의 행 콜백이 받는 문맥

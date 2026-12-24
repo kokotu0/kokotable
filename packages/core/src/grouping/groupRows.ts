@@ -86,12 +86,13 @@ function compareGroupValues(a: unknown, b: unknown, desc: boolean): number {
   return desc ? -cmp : cmp;
 }
 
-// 페이지와 트리는 같은 문자열 키로 묶고, 맨 처음 본 원래 값과 행 순서를 유지한다.
+// 페이지와 트리는 같은 문자열 키로 묶고, 맨 처음 본 원래 값과 행 순서를 유지한다. 빈 값(null · undefined · "")은 null 하나로 모은다.
 function groupBuckets<T>(rows: T[], key: string, read: RowValueReader) {
-  const buckets = new Map<string, { value: unknown; rows: T[] }>();
+  const buckets = new Map<string | null, { value: unknown; rows: T[] }>();
   for (const row of rows) {
-    const value = read(row, key);
-    const bucketKey = String(value);
+    const raw = read(row, key);
+    const value = raw === undefined || raw === "" ? null : raw;
+    const bucketKey = value === null ? null : String(value);
     const bucket = buckets.get(bucketKey);
     if (bucket) bucket.rows.push(row);
     else buckets.set(bucketKey, { value, rows: [row] });
@@ -123,6 +124,8 @@ export function groupRows<T extends RowData>(
   const read = withTransforms(readValue, options.transforms);
   const transforms = options.transforms;
   const totalCount = options.totalCount ?? rows.length;
+  // 값이 "" 인 선택지("미지정" 등)의 이름은 빈 값 그룹의 이름이 된다
+  const labelOf = (key: string, value: unknown) => resolveLabel(key, value) ?? (value === null ? resolveLabel(key, "") : undefined);
 
   const build = (subset: T[], depth: number, parentPath: GroupPath): Array<GroupTreeNode<T>> => {
     const key = grouping[depth]!;
@@ -134,7 +137,8 @@ export function groupRows<T extends RowData>(
       nodes.push({
         groupKey: key,
         groupValue: bucket.value,
-        label: (transforms?.[key] && groupingTransformLabel(bucket.value, transforms[key]!)) || resolveLabel(key, bucket.value),
+        label: (transforms?.[key] && groupingTransformLabel(bucket.value, transforms[key]!)) || labelOf(key, bucket.value),
+        transform: transforms?.[key],
         count: bucket.rows.length,
         aggregates: spec ? aggregateRows(bucket.rows, spec, { totalCount }, registry, readValue) : undefined,
         children: isLast ? undefined : build(bucket.rows, depth + 1, path),

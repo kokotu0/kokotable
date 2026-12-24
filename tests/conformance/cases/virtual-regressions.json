@@ -169,6 +169,326 @@
       "modes": ["server"],
       "request": {"virtualColumns": {"vc_double": {"expr": "{amount} * 2", "type": "number"}}, "columnFilters": [{"id": "status", "value": ["완료"]}], "columnFilterFns": {"status": "inArray"}, "grouping": ["vc_double"], "groupingTransforms": {"vc_double": "quantile:4"}, "groupExpansion": {"path": [], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "groupingTransforms"}}
+    },
+    {
+      "case": "숫자 하나뿐인 식으로 묶으면 모든 행이 한 그룹이다",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "v": {
+            "expr": "1",
+            "type": "number"
+          }
+        },
+        "grouping": [
+          "v"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": 1,
+            "count": 14
+          }
+        ]
+      }
+    },
+    {
+      "case": "숫자 하나뿐인 식으로 정렬하면 다음 정렬을 따른다",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "v": {
+            "expr": "1",
+            "type": "number"
+          }
+        },
+        "sorting": [
+          {
+            "id": "v",
+            "desc": false
+          },
+          {
+            "id": "amount",
+            "desc": true
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 3
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          14,
+          12
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "64비트를 넘는 정수는 실수로 센다",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "v": {
+            "expr": "99999999999999999999 + {amount}",
+            "type": "number"
+          }
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 2
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2
+        ],
+        "rowCount": 14,
+        "rows": [
+          {
+            "idx": 1,
+            "v": 1e+20
+          },
+          {
+            "idx": 2,
+            "v": 1e+20
+          }
+        ]
+      }
+    },
+    {
+      "case": "표의 열과 대소문자만 다른 가상 열은 다른 열이다 — 그룹과 집계",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "Amount": {
+            "expr": "0 - {amount}",
+            "type": "number"
+          }
+        },
+        "grouping": [
+          "Amount"
+        ],
+        "groupExpansion": {
+          "path": [],
+          "offset": 0,
+          "limit": 50
+        },
+        "aggregation": {
+          "amount": [
+            "sum"
+          ]
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "groups": [
+          {
+            "value": -12000,
+            "count": 1,
+            "aggregates": {
+              "amount": {
+                "sum": 12000
+              }
+            }
+          },
+          {
+            "value": -9000,
+            "count": 1,
+            "aggregates": {
+              "amount": {
+                "sum": 9000
+              }
+            }
+          },
+          {
+            "value": -4200,
+            "count": 1,
+            "aggregates": {
+              "amount": {
+                "sum": 4200
+              }
+            }
+          },
+          {
+            "value": -3000,
+            "count": 2,
+            "aggregates": {
+              "amount": {
+                "sum": 6000
+              }
+            }
+          },
+          {
+            "value": -2500,
+            "count": 1,
+            "aggregates": {
+              "amount": {
+                "sum": 2500
+              }
+            }
+          },
+          {
+            "value": -1500,
+            "count": 3,
+            "aggregates": {
+              "amount": {
+                "sum": 4500
+              }
+            }
+          },
+          {
+            "value": -800,
+            "count": 1,
+            "aggregates": {
+              "amount": {
+                "sum": 800
+              }
+            }
+          },
+          {
+            "value": -700,
+            "count": 1,
+            "aggregates": {
+              "amount": {
+                "sum": 700
+              }
+            }
+          },
+          {
+            "value": -500,
+            "count": 1,
+            "aggregates": {
+              "amount": {
+                "sum": 500
+              }
+            }
+          },
+          {
+            "value": 0,
+            "count": 2,
+            "aggregates": {
+              "amount": {
+                "sum": 0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "표의 열과 대소문자만 다른 가상 열은 다른 열이다 — 피벗",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "virtualColumns": {
+          "Amount": {
+            "expr": "0 - {amount}",
+            "type": "number"
+          }
+        }
+      },
+      "pivot": {
+        "axes": [
+          [
+            {
+              "source": "status"
+            }
+          ],
+          []
+        ],
+        "values": [
+          {
+            "agg": "SUM",
+            "source": "Amount"
+          },
+          {
+            "agg": "SUM",
+            "source": "amount"
+          }
+        ]
+      },
+      "expect": {
+        "pivot": [
+          {
+            "dims": {
+              "status": "대기"
+            },
+            "values": {
+              "Amount@@SUM": -7000.0,
+              "amount@@SUM": 7000.0
+            }
+          },
+          {
+            "dims": {
+              "status": "완료"
+            },
+            "values": {
+              "Amount@@SUM": -19200.0,
+              "amount@@SUM": 19200.0
+            }
+          },
+          {
+            "dims": {
+              "status": "진행"
+            },
+            "values": {
+              "Amount@@SUM": -13500.0,
+              "amount@@SUM": 13500.0
+            }
+          },
+          {
+            "dims": {
+              "status": "취소"
+            },
+            "values": {
+              "Amount@@SUM": -500.0,
+              "amount@@SUM": 500.0
+            }
+          }
+        ]
+      }
     }
   ]
 }

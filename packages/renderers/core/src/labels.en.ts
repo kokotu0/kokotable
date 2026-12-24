@@ -1,5 +1,6 @@
 import type { AggFnKey } from "../../../core/src/grouping/aggregate";
 import type { FilterOperator } from "../../../core/src/filters/operators";
+import { groupingRangeUnit } from "../../../core/src/grouping/transforms";
 import type { KokoTableLabelsInput, KokoUiLabels } from "./labels";
 
 /**
@@ -155,6 +156,25 @@ export const EN_UI_LABELS: KokoUiLabels = {
     range_10k: "10K", range_100k: "100K", range_1m: "1M", range_10m: "10M", range_100m: "100M",
   },
   groupRangeName: (unit) => unit.toLocaleString("en-US"),
+  bucketLabel: (value, transform, short) => {
+    // 엔진에 바로 넘기면 빈 값과 빈 축도 온다 — 수로 바꾸면 빈 값이 0 구간과 같은 이름이 된다
+    if (transform === "all") return "All";
+    if (value === null || value === undefined) return "(empty)";
+    const n = Number(value);
+    const unit = groupingRangeUnit(transform);
+    if (unit !== undefined) return `${n.toLocaleString("en-US")}–${(n + unit).toLocaleString("en-US")}`;
+    switch (transform) {
+      case "quarter": return `Q${n}`;
+      case "month": return EN_MONTHS[n - 1] ?? String(value);
+      case "week": return `Week ${n}`;
+      case "day_of_week": return EN_WEEKDAYS[n] ?? String(value);
+      case "year_month": return `${EN_MONTHS[n % 100 - 1] ?? n % 100}${short ? "" : ` ${Math.floor(n / 100)}`}`;
+      case "year_quarter": return `Q${n % 10}${short ? "" : ` ${Math.floor(n / 10)}`}`;
+      case "date": return short ? String(Number(String(value).slice(-2))) : String(value);
+      case "hour": return `${value}:00`;
+      default: return String(value);
+    }
+  },
   groupCascade: "Levels",
   groupCascadeNames: { levels: "Nested", leaf: "Combined" },
   autoSearchHint: "Searches as you type",

@@ -1,9 +1,10 @@
 // 편집 마무리 — 행 끝 '수정' · '삭제'(편집 중 '저장' · '취소'), 열 선언으로 만든 기본 편집 창과 onSave(patch, row), 표 위 '추가'와 onCreate
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { defineColumns, type KokoTableOptions } from "kokotable";
+import { defineColumns, type KokoTableInstance, type KokoTableOptions } from "kokotable";
 import { KokoProvider, KokoTable, useKokoTable } from "#kit";
+import { useTableEditing } from "../../../packages/renderers/core/src/body/useTableEditing";
 import { muiRenderer } from "kokotable/renderers/mui";
 import { shadcnRenderer } from "kokotable/renderers/shadcn";
 import { tailwindRenderer } from "kokotable/renderers/tailwind";
@@ -190,6 +191,73 @@ describe("row 방식 저장 · 취소", () => {
     await act(async () => { finish[1]!(); });
     expect(screen.queryByRole("button", { name: "저장" })).toBeNull();
   });
+
+  it("저장을 기다리는 동안 치고 있던 글도 지킨다 — 칸을 아직 벗어나지 않았어도", async () => {
+    let finish!: () => void;
+    render(<Table edit={{ mode: "row", onSave: () => new Promise<void>((done) => { finish = done; }) }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    type("사과", "풋사과");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    fireEvent.input(screen.getByDisplayValue("3"), { target: { value: "9" } });
+    await act(async () => { finish(); });
+    expect(screen.getByDisplayValue("9")).toBeTruthy();
+  });
+
+  it("저장을 기다리는 동안 원래 값으로 되돌린 것도 다음 '저장' 이 넘긴다 — 표가 새 자료를 받았든 아니든", async () => {
+    for (const refetched of [true, false]) {
+      let finish!: () => void;
+      const onSave = vi.fn((_patch: Partial<Row>, _row: Row) => new Promise<void>((done) => { finish = done; }));
+      const edit = { mode: "row", onSave } as const;
+      const view = render(<Table edit={edit} />);
+      fireEvent.click(button(rowOf("사과"), "수정"));
+      type("3", "9");
+      fireEvent.click(screen.getByRole("button", { name: "저장" }));
+      type("9", "3");
+      if (refetched) view.rerender(<Table edit={edit} rows={makeRows().map((row) => (row.idx === 1 ? { ...row, qty: 9 } : row))} />);
+      await act(async () => { finish(); });
+      fireEvent.click(screen.getByRole("button", { name: "저장" }));
+      expect(onSave.mock.calls.map(([patch]) => patch)).toEqual([{ qty: 9 }, { qty: 3 }]);
+      view.unmount();
+    }
+  });
+
+  it("앞 행의 저장이 먼저 끝나도 뒤 행의 저장은 잠긴 채다 — 같은 값을 두 번 보내지 않는다", async () => {
+    const finish: Array<() => void> = [];
+    const onSave = vi.fn(() => new Promise<void>((done) => { finish.push(done); }));
+    render(<Table edit={{ mode: "row", onSave }} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    type("사과", "풋사과");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    fireEvent.keyDown(screen.getByDisplayValue("풋사과"), { key: "Escape" });
+    fireEvent.doubleClick(screen.getByText("배"));
+    type("배", "돌배");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await act(async () => { finish[0]!(); });
+    expect((screen.getByRole("button", { name: "저장 중…" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { finish[1]!(); });
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: /저장/ })).toBeNull();
+  });
+
+  it("고치던 행이 다른 쪽에 있으면 이 쪽의 행을 열지 않고, 그 쪽이 없어졌으면 연다", () => {
+    const edit = { mode: "row", onSave: () => {} } as const;
+    const fruits = ["사과", "배", "감"].map((name, i) => ({ ...makeRows()[0]!, idx: i + 1, name }));
+    function Paged({ rows }: { rows: Row[] }) {
+      return <KokoTable table={useKokoTable<Row>({ rows, columns, initial: { pageSize: 2, page: 1 }, edit })} />;
+    }
+    const view = render(<Paged rows={fruits} />);
+    fireEvent.click(button(rowOf("감"), "수정"));
+    type("감", "단감");
+    fireEvent.click(screen.getByLabelText("이전 페이지"));
+    fireEvent.doubleClick(screen.getByText("배"));
+    expect(screen.queryByDisplayValue("배")).toBeNull();
+    fireEvent.click(screen.getByLabelText("다음 페이지"));
+    expect(screen.getByDisplayValue("단감")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("이전 페이지"));
+    view.rerender(<Paged rows={fruits.slice(0, 2)} />);
+    fireEvent.doubleClick(screen.getByText("배"));
+    expect(screen.getByDisplayValue("배")).toBeTruthy();
+  });
 });
 
 describe("onSave 만 준 칸 편집", () => {
@@ -254,15 +322,15 @@ describe("편집 창의 취소", () => {
 });
 
 describe("행 id 가 순번인 표의 row 방식 저장", () => {
-  interface Bare { code: string; name: string }
+  interface Bare { id?: number; code: string; name: string }
   const bareColumns = defineColumns<Bare>([
     { type: "text", key: "code", header: "코드" },
     { type: "text", key: "name", header: "품명", edit: true },
   ]);
   const makeBare = (): Bare[] => ["사과", "배", "감", "귤"].map((name, i) => ({ code: `c${i}`, name }));
 
-  function BareTable({ rows, onSave }: { rows: Bare[]; onSave: (patch: Partial<Bare>, row: Bare) => void }) {
-    const table = useKokoTable<Bare>({ rows, columns: bareColumns, initial: { pageSize: 2 }, edit: { mode: "row", onSave } });
+  function BareTable({ rows, onSave, rowId }: { rows: Bare[]; onSave: (patch: Partial<Bare>, row: Bare) => void; rowId?: (row: Bare) => string }) {
+    const table = useKokoTable<Bare>({ rows, columns: bareColumns, rowId, initial: { pageSize: 2 }, edit: { mode: "row", onSave } });
     return <KokoTable table={table} />;
   }
   /** 첫 행(c0)을 열어 이름을 고친다 */
@@ -285,6 +353,27 @@ describe("행 id 가 순번인 표의 row 방식 저장", () => {
     for (const save of screen.queryAllByRole("button", { name: "저장" })) fireEvent.click(save);
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.queryByDisplayValue("풋사과")).toBeNull();
+  });
+
+  it.each([
+    ["그 자리에 온 기록의 id 가 마침 같은 순번이어도", (): Bare[] => makeBare().map((row, i) => (i === 2 ? { ...row, id: 0 } : row))],
+    ["다음 쪽의 기록이 글자까지 똑같아도", (): Bare[] => makeBare().map((row, i) => (i === 2 ? { code: "c0", name: "사과" } : row))],
+  ])("%s 다른 기록에 저장하지 않는다", (_when, make) => {
+    const onSave = vi.fn();
+    render(<BareTable rows={make()} onSave={onSave} />);
+    editFirst();
+    fireEvent.click(screen.getByLabelText("다음 페이지"));
+    expect(screen.queryByRole("button", { name: "저장" })).toBeNull();
+    expect(screen.queryByDisplayValue("풋사과")).toBeNull();
+  });
+
+  it("앱이 준 rowId 가 마침 순번과 같아도, 다시 받은 같은 기록에서 치던 값을 지킨다", () => {
+    const numbered = (last: string) => makeBare().map((row, i) => ({ ...row, code: String(i), maker: last }));
+    const byCode = (row: Bare) => row.code;
+    const view = render(<BareTable rows={numbered("가")} onSave={() => {}} rowId={byCode} />);
+    editFirst();
+    view.rerender(<BareTable rows={numbered("나")} onSave={() => {}} rowId={byCode} />);
+    expect(screen.getByDisplayValue("풋사과")).toBeTruthy();
   });
 
   it("같은 기록이 새 객체로 다시 오면 치던 값을 지킨다", () => {
@@ -404,6 +493,84 @@ describe("새 행 · 삭제", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "삭제" }));
     expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ idx: 2 }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("지운 행은 선택에서 빠진다 — 지우지 못했으면 고른 채로 둔다", async () => {
+    let table!: KokoTableInstance<Row>;
+    let answer!: { resolve: () => void; reject: (error: Error) => void };
+    // 서버 모드 — 표는 어느 행이 지워졌는지 자료만 보고는 모른다
+    function Server() {
+      table = useKokoTable<Row>({
+        getRows: async () => ({ rows: makeRows(), total: 2 }), columns, select: true,
+        edit: { onDelete: () => new Promise<void>((resolve, reject) => { answer = { resolve, reject }; }) },
+      });
+      return <KokoTable table={table} />;
+    }
+    render(<Server />);
+    await screen.findByText("배");
+    act(() => table.selection.set(["1", "2"]));
+    const remove = () => {
+      fireEvent.click(button(rowOf("배"), "삭제"));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "삭제" }));
+    };
+    remove();
+    await act(async () => { answer.reject(new Error("지울 수 없음")); });
+    expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toBe("지울 수 없음");
+    expect(table.selection.ids).toEqual(["1", "2"]);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "취소" }));
+    remove();
+    await act(async () => { answer.resolve(); });
+    expect(table.selection.ids).toEqual(["1"]);
+  });
+
+  /** 지우기의 답을 쥔 서버 모드 표 — 화면 단추 대신 편집 상태(`deleteRow`)를 바로 부른다 */
+  function setupDelete(options: Partial<KokoTableOptions<Row>>, onDelete?: () => void) {
+    const answers: Array<() => void> = [];
+    const { result } = renderHook(() => {
+      const table = useKokoTable<Row>({
+        getRows: async ({ pagination }) => ({ rows: makeRows().slice(pagination?.pageIndex ?? 0, (pagination?.pageIndex ?? 0) + (pagination?.pageSize ?? 2)), total: 2 }),
+        columns, select: true, ...options,
+      } as KokoTableOptions<Row>);
+      const editing = useTableEditing({ table: table.tanstack, editing: { onDelete: onDelete ? () => onDelete() : () => new Promise<void>((resolve) => { answers.push(resolve); }) } });
+      return { table, editing };
+    });
+    const start = (index: number) => { void result.current.editing.deleteRow(result.current.table.tanstack.getRowModel().rows[index]!); };
+    return { result, answers, start, loaded: (count: number) => waitFor(() => expect(result.current.table.tanstack.getRowModel().rows).toHaveLength(count)) };
+  }
+
+  it("onSelectedChange 만 준 표에서 두 삭제가 한꺼번에 끝나도 둘 다 빠진다", async () => {
+    const changed: string[][] = [];
+    const { result, answers, start, loaded } = setupDelete({ select: { onSelectedChange: (ids) => { changed.push(ids); } } });
+    await loaded(2);
+    act(() => result.current.table.selection.set(["1", "2"]));
+    start(0);
+    start(1);
+    await act(async () => { for (const answer of answers) answer(); });
+    expect(result.current.table.selection.ids).toEqual([]);
+    expect(changed).toEqual([["1", "2"], ["2"], []]);
+  });
+
+  it("onDelete 안에서 선택을 비우면 빈 채로 둔다", async () => {
+    const changed: string[][] = [];
+    const { result, start, loaded } = setupDelete(
+      { select: { onSelectedChange: (ids) => { changed.push(ids); } } }, () => result.current.table.selection.clear(),
+    );
+    await loaded(2);
+    act(() => result.current.table.selection.set(["1", "2"]));
+    act(() => start(0));
+    expect(changed).toEqual([["1", "2"], []]);
+    expect(result.current.table.selection.ids).toEqual([]);
+  });
+
+  it("행 id 가 순번이면, 지우기를 기다리는 동안 다른 쪽에서 고른 같은 순번의 행은 고른 채로 둔다", async () => {
+    const { result, answers, start, loaded } = setupDelete({ rowId: (_row, index) => String(index), initial: { pageSize: 1 } });
+    await loaded(1);
+    start(0);
+    act(() => result.current.table.page.set({ index: 1 }));
+    await waitFor(() => expect(result.current.table.tanstack.getRowModel().rows[0]?.original.idx).toBe(2));
+    act(() => result.current.table.selection.set(["0"]));
+    await act(async () => { answers[0]!(); });
+    expect(result.current.table.selection.ids).toEqual(["0"]);
   });
 
   it("확인 창의 '취소' 는 지우지 않는다", () => {

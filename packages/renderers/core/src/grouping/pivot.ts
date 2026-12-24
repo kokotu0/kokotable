@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { PivotAxisNode, PivotResult, PivotRowNode } from "../../../../core/src/pivot/runClientPivot";
+import { relabelPivot, type PivotAxisNode, type PivotResult, type PivotRowNode } from "../../../../core/src/pivot/runClientPivot";
 import { pivotDisplayRows, type PivotDisplayRow } from "../../../../core/src/pivot/displayRows";
 import { formatLocaleNumber } from "../../../../core/src/defaults";
 import { useAppDefaults } from "../../../../core/src/options/appDefaults";
-import { useTableLabels } from "../provider";
+import { useBucketLabel, useTableLabels } from "../provider";
 import { slotClass } from "../slots";
 import { useStickyHeadOffsets } from "../stickyHeadOffsets";
 
@@ -166,6 +166,8 @@ export interface PivotClassNames {
 
 /** `usePivot` 이 돌려주는 것. */
 export interface UsePivotReturn {
+  /** 받은 결과 — 구간 · 빈 값 · 전체의 이름을 지금 문구로 바꾼 것 */
+  result: PivotResult;
   /** 그릴 값 키 — 없으면 `noValueText` 경고만 그린다 */
   valueKey: string | undefined;
   /** 값 키가 없을 때의 문구 (`labels.ui.pivotNoValue`) */
@@ -240,7 +242,7 @@ const PIVOT_CLASS_NAMES: PivotClassNames = {
  * @param options - 피벗 결과·값 키·서식·접힘.
  */
 export function usePivot({
-  result,
+  result: given,
   valueKey, showAllValues,
   formatValue: givenFormatValue,
   collapsed: collapsedProp,
@@ -253,6 +255,8 @@ export function usePivot({
 }: UsePivotOptions): UsePivotReturn {
   const ui = useTableLabels().ui;
   const locale = useAppDefaults().locale;
+  const bucketLabel = useBucketLabel(ui);
+  const result = useMemo(() => relabelPivot(given, bucketLabel), [given, bucketLabel]);
   const formats = new Map(result.valueKeys.map(key => [key, pivotNumberFormat(result, key, locale)]));
   const formatValue = givenFormatValue ?? ((value: unknown, ctx: PivotFormatContext) => {
     const format = formats.get(ctx.valueKey);
@@ -263,7 +267,7 @@ export function usePivot({
   const key = valueKey ?? result.valueKeys[0];
   // 빈 축은 이미 한 칸에 전체를 담으므로 같은 합계를 한 번 더 그리지 않는다.
   const showTotal = showRowTotal && !isAll(result.columns[0]);
-  const levels = useMemo(() => pivotHeaderLevels(localizeAll(result.columns, ui.pivotAll)), [result.columns, ui.pivotAll]);
+  const levels = useMemo(() => pivotHeaderLevels(result.columns), [result.columns]);
   const width = showAllValues ? Math.max(1, result.valueKeys.length) : 1;
   const rowLevels = useMemo(() => layout === "tabular" ? pivotHeaderLevels(result.rows) : [], [layout, result.rows]);
   const columnCount = Math.max(1, rowLevels.length) + (result.leafKeys.length + Number(showTotal)) * width;
@@ -296,8 +300,8 @@ export function usePivot({
   const colTotals = (result as { colTotals?: Record<string, Record<string, unknown>> }).colTotals;
 
   // 접힘을 반영한 보이는 행 — 가상화기는 이 길이를 센다
-  const display = useMemo(() => pivotDisplayRows(localizeAll(result.rows, ui.pivotAll), collapsed, { layout, subtotalPosition }),
-    [result.rows, ui.pivotAll, collapsed, layout, subtotalPosition]);
+  const display = useMemo(() => pivotDisplayRows(result.rows, collapsed, { layout, subtotalPosition }),
+    [result.rows, collapsed, layout, subtotalPosition]);
   const visibleRows = useMemo(() => display.map(item => item.row), [display]);
   const visibleCount = visibleRows.length;
   useEffect(() => { onVisibleRowsChange?.(visibleCount); }, [onVisibleRowsChange, visibleCount]);
@@ -346,6 +350,7 @@ export function usePivot({
       }, 0));
 
   return {
+    result,
     valueKey: key,
     noValueText: ui.pivotNoValue,
     droppedText: result.droppedColumns > 0 ? ui.pivotColumnsDropped(result.droppedColumns) : null,
@@ -378,9 +383,4 @@ export function usePivot({
 
 function isAll(node?: PivotAxisNode) {
   return node?.source === "" && node.key === "" && node.value === null;
-}
-
-function localizeAll<T extends PivotAxisNode>(nodes: T[], label: string): T[] {
-  const first = nodes[0];
-  return first && isAll(first) && first.label !== label ? [{ ...first, label }] : nodes;
 }

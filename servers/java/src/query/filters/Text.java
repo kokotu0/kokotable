@@ -8,6 +8,11 @@ final class Text {
         return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
+    // normalize 가 지우는 글자 전부 — SQLite 에는 정규식이 없어 칸에서는 하나씩 지운다
+    private static final int[] SPACES = {9, 10, 11, 12, 13, 32, 0x85, 0xA0, 0x1680,
+        0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A,
+        0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF};
+
     static String normalize(String text) {
         return text.toLowerCase(Locale.ROOT).replaceAll("(?U)[\\s\\uFEFF]+", "");
     }
@@ -25,8 +30,7 @@ final class Text {
             if (s.pg) {
                 x = "regexp_replace(" + x + ", '\\s+', '', 'g')";
             } else {
-                for (int c : new int[]{32, 9, 10, 11, 12, 13, 160, 12288})
-                    x = "replace(" + x + ", char(" + c + "), '')";
+                for (int c : SPACES) x = "replace(" + x + ", char(" + c + "), '')";
             }
         }
         String pattern = (op.equals("startsWith") ? "" : "%") + escape(needle) + (op.equals("endsWith") ? "" : "%");
