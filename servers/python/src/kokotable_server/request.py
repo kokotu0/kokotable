@@ -12,6 +12,7 @@ from pydantic import (
     Field,
     TypeAdapter,
     ValidationError,
+    WrapValidator,
     create_model,
     field_validator,
     model_serializer,
@@ -304,8 +305,40 @@ class TableRequest(SourceRequest):
     fields: ClassVar[Optional[type]] = None
 
 
+def _validate_body(value: Any, handler: Any) -> TableRequest:
+    try:
+        return handler(value)
+    except ValidationError as exc:
+        unknown = ("extra_forbidden", "unexpected_keyword_argument")
+        errors = exc.errors()
+        error = next((error for error in errors if error["type"] in unknown), errors[0])
+        loc = error["loc"]
+        contract = "request: 계약(table-request.schema.json)에 맞지 않는다 — "
+        if error["type"] in unknown:
+            where = "/" + "/".join(map(str, loc[:-1]))
+            detail = f"{contract}{where} must NOT have additional properties ('{loc[-1]}')"
+            raise HTTPException(status_code=400, detail=detail) from exc
+        path = loc[2:] if loc[:1] == ("filterStages",) else loc
+        if path[:1] in (("columnFilterFns",), ("globalfilterFns",)):
+            raise HTTPException(status_code=400, detail="지원하지 않는 필터 연산자입니다") from exc
+        # 모르는 단위만 400 이다 — 목록이나 숫자처럼 모양이 틀린 것은 다른 칸과 같이 422 로 둔다
+        if loc[:1] == ("groupingTransforms",) and len(loc) > 1 and isinstance(error["input"], str):
+            raise HTTPException(status_code=400, detail="groupingTransforms: 지원하지 않는 묶는 단위입니다") from exc
+        if loc[:1] != ("sorting",):
+            raise
+        expected = {1: "array", 2: "object"}.get(len(loc))
+        if not expected:
+            expected = {"id": "string", "desc": "boolean", "key": "string or null"}[loc[-1]]
+        path = "/".join(map(str, loc))
+        raise HTTPException(status_code=400, detail=f"{contract}/{path} must be {expected}") from exc
+
+
+#: 라우트의 본문 타입. 모양이 틀린 요청에 라우터와 같은 상태(400 · 422)와 글로 답한다
+QueryBody = Annotated[TableRequest, WrapValidator(_validate_body)]
+
+
 @lru_cache(maxsize=None)
-def narrow(fields: type[BaseModel]) -> type[TableRequest]:
+def narrow(fields: type[BaseModel]) -> Any:
     """`fields` 에 적은 열만 이름 댈 수 있는 요청 모델 — 라우트 하나에서만 표의 `request=` 를 줄이거나 늘릴 때.
 
     안에 든 모델은 연결된 표의 열이다(`customer: CustomerFields` → `customer.name`). 적지 않은 열을 보내면
@@ -313,7 +346,7 @@ def narrow(fields: type[BaseModel]) -> type[TableRequest]:
     """
     request = create_model(f"{fields.__name__}Request", __base__=TableRequest)
     request.fields = fields
-    return request
+    return Annotated[request, WrapValidator(_validate_body)]
 
 
 # ============================================================

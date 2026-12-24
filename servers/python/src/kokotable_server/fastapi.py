@@ -13,9 +13,9 @@
 from __future__ import annotations
 
 import json
-from typing import Annotated, Any, Callable, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence
 
-from pydantic import TypeAdapter, ValidationError, WrapValidator
+from pydantic import TypeAdapter, ValidationError
 
 try:
     from fastapi import APIRouter, Depends, HTTPException, Query
@@ -26,39 +26,11 @@ except ImportError as exc:  # pragma: no cover - import-time guard
     ) from exc
 
 from kokotable_server.limits import check_filter_json_size
-from kokotable_server.request import TableRequest
+from kokotable_server.request import QueryBody, TableRequest
 from kokotable_server.table import TableQuery
 from sqlmodel import Session
 
 
-def _validate_body(value: Any, handler: Any) -> TableRequest:
-    try:
-        return handler(value)
-    except ValidationError as exc:
-        error = exc.errors()[0]
-        loc = error["loc"]
-        contract = "request: 계약(table-request.schema.json)에 맞지 않는다 — "
-        if error["type"] in ("extra_forbidden", "unexpected_keyword_argument"):
-            where = "/" + "/".join(map(str, loc[:-1]))
-            detail = f"{contract}{where} must NOT have additional properties ('{loc[-1]}')"
-            raise HTTPException(status_code=400, detail=detail) from exc
-        path = loc[2:] if loc[:1] == ("filterStages",) else loc
-        if path[:1] in (("columnFilterFns",), ("globalfilterFns",)):
-            raise HTTPException(status_code=400, detail="지원하지 않는 필터 연산자입니다") from exc
-        # 모르는 단위만 400 이다 — 목록이나 숫자처럼 모양이 틀린 것은 다른 칸과 같이 422 로 둔다
-        if loc[:1] == ("groupingTransforms",) and len(loc) > 1 and isinstance(error["input"], str):
-            raise HTTPException(status_code=400, detail="groupingTransforms: 지원하지 않는 묶는 단위입니다") from exc
-        if loc[:1] != ("sorting",):
-            raise
-        expected = {1: "array", 2: "object"}.get(len(loc))
-        if not expected:
-            expected = {"id": "string", "desc": "boolean", "key": "string or null"}[loc[-1]]
-        path = "/".join(map(str, loc))
-        raise HTTPException(status_code=400, detail=f"{contract}/{path} must be {expected}") from exc
-
-
-#: 직접 만든 주소의 본문 타입. 모양이 틀린 요청에 라우터와 같은 상태(400 · 422)와 글로 답한다
-QueryBody = Annotated[TableRequest, WrapValidator(_validate_body)]
 #: 피벗의 `request`. 화면은 표의 요청을 통째로 보내므로 받기는 다 받고, 피벗이 쪽 · 정렬 · 묶기를 보지 않는다
 SourceBody = QueryBody
 
@@ -113,6 +85,8 @@ def table_query_router(
         path, prefix, tags: `APIRouter` 의 것과 같다.
         allow_get: False 면 `POST` 만 연다 (`GET` 은 405).
     """
+    if scope is None:
+        raise TypeError("scope 가 없습니다. 누구에게나 모든 행을 보여 줄 표는 scope=ALL_ROWS 로 적습니다")
     router = APIRouter(prefix=prefix, tags=list(tags or []), route_class=_TableRoute)
     # 칸의 이름은 요청이 부르는 이름이어야 한다 — 화면은 받은 이름으로 거르고 정렬한다
     answer = {"response_model": orders.response, "response_model_by_alias": False}

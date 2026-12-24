@@ -13,7 +13,7 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlmodel import Session, select  # noqa: E402
 
-from kokotable_server import ALL_ROWS, TableQuery  # noqa: E402
+from kokotable_server import ALL_ROWS, TableQuery, narrow  # noqa: E402
 from kokotable_server.fastapi import table_query_router  # noqa: E402
 
 from .models import Order  # noqa: E402
@@ -29,6 +29,13 @@ def client(engine):
 
     app = FastAPI()
     app.include_router(table_query_router(ORDERS, get_session, scope=ALL_ROWS, prefix="/orders"))
+
+    @app.post("/own")
+    def own(request: ORDERS.request) -> None: ...
+
+    @app.post("/narrowed")
+    def narrowed(request: narrow(Order)) -> None: ...
+
     return TestClient(app)
 
 
@@ -123,6 +130,8 @@ def test_deeply_nested_value_is_400(client) -> None:
 
 def test_scope_must_be_given() -> None:
     """빠뜨린 권한은 앱이 뜰 때 드러난다 — 남의 행이 나간 뒤가 아니라."""
+    with pytest.raises(TypeError, match="scope=ALL_ROWS"):
+        table_query_router(ORDERS, lambda: None, scope=None)
     with pytest.raises(TypeError, match="scope"):
         table_query_router(ORDERS, lambda: None)
 
@@ -131,6 +140,7 @@ def test_scope_must_be_given() -> None:
     "body, where",
     [
         ({"paginaton": {"pageIndex": 0}}, "/ must NOT have additional properties ('paginaton')"),
+        ({"filterStages": [{"columnFilters": []}], "wher": 1}, "/ must NOT have additional properties ('wher')"),
         ({"pagination": {"pageIndex": 0, "size": 5}}, "/pagination must NOT have additional properties ('size')"),
         ({"sorting": [{"id": "idx", "dir": "asc"}]}, "/sorting/0 must NOT have additional properties ('dir')"),
         (
@@ -145,7 +155,8 @@ def test_scope_must_be_given() -> None:
 )
 def test_unknown_keys_are_400_with_the_same_words_as_the_other_servers(client, body, where) -> None:
     detail = f"request: 계약(table-request.schema.json)에 맞지 않는다 — {where}"
-    posted = client.post("/orders/query", json=body)
-    assert (posted.status_code, posted.json()) == (400, {"detail": detail})
+    for path in ("/orders/query", "/own", "/narrowed"):
+        posted = client.post(path, json=body)
+        assert (posted.status_code, posted.json()) == (400, {"detail": detail}), path
     asked = client.get("/orders/query", params={"filter_json": json.dumps(body)})
     assert (asked.status_code, asked.json()) == (400, {"detail": detail})

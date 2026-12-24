@@ -23,7 +23,7 @@ from kokotable_server.marks import Search, Secret, marked
 from kokotable_server.query.builder import QueryBuilder, read_select
 from kokotable_server.query.grouping.aggregate import GroupAggregation, group_registry
 from kokotable_server.query.scope import PathPolicy, ReadNode, is_secret, is_selectable, path_kind, secret_columns
-from kokotable_server.request import QueryResult, SourceRequest, TableRequest, narrow
+from kokotable_server.request import QueryBody, QueryResult, SourceRequest, TableRequest, narrow
 from kokotable_server.serialize import LabelledRow, TableResponse, TableResponseMeta
 from kokotable_server.tree import as_conditions, fresh_lists, hide_deleted, tree
 from pydantic import BaseModel
@@ -112,8 +112,8 @@ class TableQuery:
         self._policy(request, frozenset())
         self._search = self._search_paths(search)
 
-        #: 라우트의 요청 타입. 이름 댈 수 있는 열이 다른 표와 섞이지 않는다
-        self.request: type[TableRequest] = narrow(request) if request else TableRequest
+        #: 라우트의 요청 타입 — `request: orders.request`. 이름 댈 수 있는 열이 다른 표와 섞이지 않고, 모르는 칸은 400 이다
+        self.request: Any = narrow(request) if request else QueryBody
         whole = None if self._reads is None or labels else model
         #: 라우트의 응답 타입
         self.response: type[TableResponse] = TableResponse[response or whole] if response or whole else TableResponse
