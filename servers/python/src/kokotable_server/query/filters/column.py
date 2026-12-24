@@ -13,16 +13,17 @@ from typing import TYPE_CHECKING, Any, cast
 
 from kokotable_server.errors import HTTPException
 from kokotable_server.query.scope import PathInfo
-from sqlalchemy import not_, or_
-from sqlmodel.sql._expression_select_cls import SelectOfScalar
+from sqlalchemy import ColumnElement, not_, or_
 
 from ...request import (
     FILTER_OPERATOR,
     LIST_OPERATORS,
     BooleanOperator,
+    ColumnFilter,
     DateOperator,
     FilterFns,
     FilterStage,
+    LinearOperator,
     ListOperator,
     NumberOperator,
     RelationOperator,
@@ -203,19 +204,25 @@ class ColumnFilterMixin:
     """컬럼 필터 관련 메서드"""
 
     def apply_column_filter(self: "QueryBuilder") -> "QueryBuilder":
-        # 서버 조건이 먼저다 — 그 시점의 쿼리가 `server_query` 로 남는다 (builder.apply_server_conditions)
-        self.apply_server_conditions()
-        self._apply_filter_batch(self.request, server=False)
-        for stage in self.request.filterStages:
-            self._apply_filter_batch(stage, server=False)
+        self._collect_server_filters()
+        for batch in (self.request, *self.request.filterStages):
+            self._collect_filters(batch, [f for f in batch.columnFilters if not self._is_server_filter(f)])
         return self
 
-    def _apply_filter_batch(self: "QueryBuilder", batch: TableRequest | FilterStage, *, server: bool) -> None:
-        """`server` 가 참이면 서버가 건 조건(`add_column_filter`)만, 거짓이면 요청의 조건만 건다."""
+    def _is_server_filter(self: "QueryBuilder", column_filter: ColumnFilter) -> bool:
+        return any(column_filter is server_filter for server_filter in self._server_filters)
+
+    def _collect_server_filters(self: "QueryBuilder") -> None:
+        """`add_column_filter` 로 더한 조건 가운데 아직 싣지 않은 것 — 문장은 끝에 만들므로 언제 더해도 모두에 걸린다."""
+        pending = self._server_filters[self._server_filters_done :]
+        self._server_filters_done = len(self._server_filters)
+        self._collect_filters(self.request, pending)
+
+    def _collect_filters(self: "QueryBuilder", batch: TableRequest | FilterStage, filters: list[ColumnFilter]) -> None:
         # 요청 객체의 사전을 직접 수정한 경우에도 연산자를 확인한다.
         for operator in batch.columnFilterFns.values():
             FILTER_OPERATOR.validate_python(operator)
-        for column_filter in batch.columnFilters:
+        for column_filter in filters:
             filter_fn = batch.columnFilterFns.get(column_filter.id)
             if filter_fn is None:
                 logger.debug(f"  ✗ 필터 함수 찾을 수 없음: {column_filter.id} - fuzzy 적용")
@@ -245,10 +252,11 @@ class ColumnFilterMixin:
                     value = True
             elif _is_unset_filter_value(value):
                 continue
-            trusted = any(column_filter is server_filter for server_filter in self._trusted_filters)
-            if trusted != server or any(column_filter is done for done in self._applied_trusted):
-                continue
-            self._apply_filter(column_filter.id, filter_fn, value, trusted=trusted)
+            condition = self._filter_condition(
+                column_filter.id, filter_fn, value, trusted=self._is_server_filter(column_filter)
+            )
+            if condition is not None:
+                self.conditions.append(condition)
 
     def _ensure_filters(self: "QueryBuilder"):  # pyright: ignore[reportGeneralTypeIssues]
         """Filter 인스턴스 lazy 초기화"""
@@ -284,27 +292,20 @@ class ColumnFilterMixin:
         **서버 코드의 조건이다** — 클라이언트 경로 정책(`authorize_path`)을 거치지 않는다.
         soft delete·테넌트처럼 응답에 없는 컬럼으로 거는 조건이 여기로 온다.
         """
-        from ...request import ColumnFilter
-
         FILTER_OPERATOR.validate_python(filter_fn)
-        if self.group_expansion_query is not None:
-            # 그룹 쿼리는 이미 만들어져 조건이 들어갈 자리가 없다. 조용히 두면 거르지 않은 그룹이 나간다
+        if self._group_state is not None and self._group_state.mode == "groups":
             raise RuntimeError("그룹 쿼리를 만든 뒤에는 조건을 더할 수 없다 — builder(where=...) 로 넘긴다")
         server_filter = ColumnFilter(id=path, value=value)
         self.request.columnFilters.append(server_filter)
         self.request.columnFilterFns[path] = filter_fn
-        self._trusted_filters.append(server_filter)
+        self._server_filters.append(server_filter)
         logger.debug(f"컬럼 필터 추가: {path} {filter_fn} {value}")
         return self
 
-    def _apply_filter(
-        self: QueryBuilder,
-        path: str,
-        filter_fn: FilterFns,
-        value: Any,  # pyright: ignore[reportGeneralTypeIssues]
-        trusted: bool = False,
-    ) -> QueryBuilder:
-        """Query에 필터를 직접 적용 (내부용)
+    def _filter_condition(
+        self: "QueryBuilder", path: str, filter_fn: FilterFns, value: Any, *, trusted: bool = False
+    ) -> ColumnElement | None:
+        """필터 하나의 조건 — 걸 것이 없으면 None. 해석하지 못한 경로는 `invalid_paths` 에 남는다(→ 400).
 
         `trusted` 는 서버가 `add_column_filter` 로 건 조건이다. 그 밖의 경로는 **해석 전에**
         `authorize_path` 를 지난다 — 선형·관계 필터가 값 안에 실어 오는 경로까지.
@@ -312,14 +313,14 @@ class ColumnFilterMixin:
         self._ensure_filters()
         # custom 은 앱이 화면에서 직접 거르는 칸이다 — 서버는 조건을 걸지 않고 값도 보지 않는다(여러 열 id 포함)
         if filter_fn == "custom":
-            return self
+            return None
         # 한 칸이 여러 컬럼을 보는 필터 — id 에 `|` 로 경로를 잇는다 (`sender_name|address`).
         # 컬럼명에 쓰일 수 없는 글자라 기존 경로와 섞이지 않는다.
         if ANY_OF_SEPARATOR in path:
             paths = [part.strip() for part in path.split(ANY_OF_SEPARATOR) if part.strip()]
             if len(paths) > 1:
-                return self._apply_any_of(paths, filter_fn, value, trusted=trusted)
-        is_linear = filter_fn in ["linearExact", "linearContains", "linearExists"]
+                return self._any_of_condition(paths, filter_fn, value, trusted=trusted)
+        is_linear = self._linear_filter.supports_operator(filter_fn)
         if not trusted:
             if is_linear:
                 if isinstance(value, dict):
@@ -328,67 +329,65 @@ class ColumnFilterMixin:
             else:
                 self._authorize(path, "columnFilters")
         try:
-            # Linear Filter 특별 처리 (가상 경로 지원)
-            if filter_fn in ["linearExact", "linearContains", "linearExists"]:
-                logger.debug(f"[QueryBuilder] Linear 필터 감지 (filterFn): {path} {filter_fn}")
-                from ...request import LinearOperator
+            # 선형결합 필터는 값 안에 관계를 적는다 — 열 id 는 가상 경로라 해석하지 않는다
+            if is_linear:
+                return self._linear_filter.apply(None, cast(LinearOperator, filter_fn), value, live=self._live_criteria)
 
-                filter_fn_typed = cast(LinearOperator, filter_fn)
-                self.query = self._linear_filter.apply(
-                    None, filter_fn_typed, value, self.query, live=self._live_criteria
-                )
-                return self
-
-            # 1. 경로 분석
             path_info = self.column_inspector.analyze_path(path)
-            if path_info.column_type != "relation" and path_info.crosses_to_many and filter_fn != "custom":
-                condition = self._scalar_path_condition(path_info, filter_fn, value)
-                self.query = self.query.where(condition)
-                return self
+            if path_info.column_type != "relation" and path_info.crosses_to_many:
+                return self._scalar_path_condition(path_info, filter_fn, value)
 
-            # 2. SQLAlchemy 컬럼 해결 — 서버 조건(soft delete 등)은 매핑된 열 그 자체에 건다.
+            # 서버 조건(soft delete 등)은 매핑된 열 그 자체에 건다.
             # 이름으로 해석하면 같은 이름의 가상 열이 열을 가릴 수 있다.
             if trusted and path in self.column_inspector.columns:
-                column, aliases_needed = self.column_inspector.columns[path], []
+                column = self.column_inspector.columns[path]
             else:
-                column, aliases_needed = self.path_resolver.resolve_nested_path(path)
+                column = self._column(path)
 
-            logger.debug("필터 적용:")
-            logger.debug(f"  경로: {path}")
-            logger.debug(f"  타입: {path_info.column_type}")
-            logger.debug(f"  연산자: {filter_fn}")
-            logger.debug(f"  값: {value}")
-
-            # 2.5. JOIN 추가 (중첩된 경로인 경우) — 1:N 대상은 살아있는 행만 (`_join_aliases`)
-            self._join_aliases(aliases_needed)
-
-            # 2.7. 값이 컬럼 타입에 들어갈 수 있는지 — 못 들어가면 400 (DB 까지 보내지 않는다)
+            # 값이 컬럼 타입에 들어갈 수 있는지 — 못 들어가면 400 (DB 까지 보내지 않는다)
             _reject_uncastable_value(column, filter_fn, value)
-
-            # 3. Query에 필터 적용
-            self.query = self._apply_filter_by_type(
-                column=column,
-                path_info=path_info,
-                filter_fn=filter_fn,
-                value=value,
-                path=path,
-                trusted=trusted,
-            )
+            # Enum 컬럼은 응답 직렬화형(값)과 저장형(이름)이 달라 그대로 비교하면 0건이 된다.
+            value = _coerce_enum_filter_value(column, value)
+            # 그러고도 안 읽히는 값은 DB 로 보내지 않는다 (IN 으로 내려가면 500 이 된다).
+            _reject_unknown_enum_value(column, filter_fn, value)
+            if path_info.column_type == "relation":
+                return self._relation_condition(path_info, column, filter_fn, value, trusted=trusted)
+            _reject_non_scalar_value(value)
+            return self._scalar_condition(column, path_info.column_type, filter_fn, value)
 
         except TextLogicError as e:
             raise _text_logic_rejection(path, e) from e
 
         except ValueError as e:
-            error_msg = f"{path}: {str(e)}"
-            self.invalid_paths.append(error_msg)
-            logger.debug(f"  ✗ 경로 오류: {str(e)}")
+            self.invalid_paths.append(f"{path}: {e}")
+            return None
 
-        except Exception as e:
-            error_msg = f"{path}: 예상치 못한 오류 - {str(e)}"
-            self.invalid_paths.append(error_msg)
-            logger.debug(f"  ✗ 예상치 못한 오류: {str(e)}")
-            raise e
-        return self
+    def _relation_condition(
+        self: "QueryBuilder", path_info: PathInfo, column, filter_fn: FilterFns, value: Any, *, trusted: bool
+    ) -> ColumnElement:
+        path = path_info.path
+        if not self._relation_filter.supports_operator(filter_fn):
+            # 관계 자체에 스칼라 연산자(contains 등)를 걸면 관계 속성이 CAST 로 내려가 500 이었다
+            raise ValueError(
+                f"관계 경로에는 관계 연산자(hasAny/hasAll/hasChild/hasNotChild)만 쓸 수 있다 ({filter_fn})"
+            )
+        if path_info.is_nested and path_info.crosses_to_many:
+            # 앞의 목록을 조인하면 부모 행이 겹친다 — 그 목록에 걸고 나머지를 조건의 경로로 적는다
+            raise ValueError("목록 뒤의 관계에는 관계 필터를 걸 수 없다")
+        # 조건의 column 은 관계 대상 기준 경로다 — `items` + `sku` = `items.sku`
+        # hasChild · hasNotChild 는 값을 읽지 않으니 검사할 이름도 없다
+        if not trusted and filter_fn not in FILTER_VALUELESS_OPERATORS:
+            for condition_column in self._relation_filter.condition_columns(value):
+                self._authorize(f"{path}.{condition_column}", "columnFilters")
+        # EXISTS 도 1:N 의 삭제된 자식을 세지 않는다 — 응답의 자식 목록과 같은 기준
+        prop = column.property
+        return self._relation_filter.apply(
+            column,
+            cast(RelationOperator, filter_fn),
+            value,
+            live=self._live_criteria(prop, prop.mapper.class_, path),
+            nested_live=lambda prop, target, sub: self._live_criteria(prop, target, f"{path}.{sub}"),
+        )
 
     def _scalar_condition(
         self: "QueryBuilder",
@@ -397,10 +396,7 @@ class ColumnFilterMixin:
         filter_fn: FilterFns,
         value: Any,  # pyright: ignore[reportGeneralTypeIssues]
     ):
-        """스칼라 계열 필터의 **조건**. query 에 붙이지 않는다 — 여러 경로를 OR 로 묶는 쪽이 쓴다.
-
-        관계·선형은 여기 없다: 그쪽은 EXISTS·서브쿼리라 query 를 직접 조립한다.
-        """
+        """스칼라 계열(숫자·날짜·불린·리스트·텍스트) 필터의 조건."""
         if filter_fn == "isEmpty":
             # 타입과 상관없이 NULL 인가 — 값 false 는 "비어 있지 않음" (빈 글자 · 공백은 값이다)
             return column.isnot(None) if value is False else column.is_(None)
@@ -436,17 +432,15 @@ class ColumnFilterMixin:
             )
             if exists is not None:
                 return exists
-        column, aliases_needed = self.path_resolver.resolve_nested_path(info.path)
-        self._join_aliases(aliases_needed)
-        return condition(column)
+        return condition(self._column(info.path))
 
-    def _apply_any_of(
+    def _any_of_condition(
         self: "QueryBuilder",
         paths: list[str],
         filter_fn: FilterFns,
         value: Any,  # pyright: ignore[reportGeneralTypeIssues]
         trusted: bool = False,
-    ) -> QueryBuilder:
+    ) -> ColumnElement | None:
         """한 칸이 여러 컬럼을 본다 — 같은 조건을 각 경로에 걸어 OR 로 묶는다.
 
         화면의 한 칸이 여러 값을 **함께 보여줄 때**(발송처 = 업체명·연락처·주소) 그 칸의
@@ -455,7 +449,6 @@ class ColumnFilterMixin:
         경로 하나라도 해석되지 않으면 `invalid_paths` 에 쌓여 400 이다(단일 경로와 같은 규약) —
         조용히 일부만 걸리면 "걸렀다고 믿고 전량을 보는" 그 사고가 다시 난다.
         """
-        self._ensure_filters()
         if not trusted:
             for path in paths:
                 self._authorize(path, "columnFilters")
@@ -470,77 +463,4 @@ class ColumnFilterMixin:
                 raise _text_logic_rejection(path, e) from e
             except ValueError as e:
                 self.invalid_paths.append(f"{path}: {str(e)}")
-        if conditions:
-            self.query = self.query.where(or_(*conditions) if len(conditions) > 1 else conditions[0])
-        return self
-
-    def _apply_filter_by_type(
-        self: "QueryBuilder",
-        column,
-        path_info: PathInfo,
-        filter_fn: FilterFns,
-        value: Any,
-        path: str,  # pyright: ignore[reportGeneralTypeIssues]
-        trusted: bool = False,
-    ) -> SelectOfScalar:
-        """타입에 따른 필터 적용"""
-        try:
-            column_type = path_info.column_type
-            logger.debug("column_type: " + column_type)
-            logger.debug("filter_fn: " + filter_fn)
-            logger.debug("value: " + str(value))
-            logger.debug("path: " + path)
-            # 관계 필터 (우선순위 최고) - 모든 관계 연산자 지원 확인
-            if filter_fn == "custom":
-                return self.query
-
-            # Enum 컬럼은 응답 직렬화형(값)과 저장형(이름)이 달라 그대로 비교하면 0건이 된다.
-            value = _coerce_enum_filter_value(column, value)
-            # 그러고도 안 읽히는 값은 DB 로 보내지 않는다 (IN 으로 내려가면 500 이 된다).
-            _reject_unknown_enum_value(column, filter_fn, value)
-
-            # Linear Filter 폴백 처리 (_apply_filter()에서 먼저 처리되지만 폴백용)
-            if self._linear_filter.supports_operator(filter_fn):
-                logger.debug(f"Linear 필터 적용 (폴백): {column} {filter_fn} {value}")
-                from ...request import LinearOperator
-
-                filter_fn_typed = cast(LinearOperator, filter_fn)
-                return self._linear_filter.apply(column, filter_fn_typed, value, self.query, live=self._live_criteria)
-
-            # Relation Filter
-            if column_type == "relation" and self._relation_filter.supports_operator(filter_fn):
-                logger.debug(f"관계 필터 적용: {column} {filter_fn} {value}")
-                if path_info.is_nested and path_info.crosses_to_many:
-                    # 앞의 목록을 조인하면 부모 행이 겹친다 — 그 목록에 걸고 나머지를 조건의 경로로 적는다
-                    raise ValueError("목록 뒤의 관계에는 관계 필터를 걸 수 없다")
-                filter_fn = cast(RelationOperator, filter_fn)
-                # 조건의 column 은 관계 대상 기준 경로다 — `items` + `sku` = `items.sku`
-                # hasChild · hasNotChild 는 값을 읽지 않으니 검사할 이름도 없다
-                if not trusted and filter_fn not in FILTER_VALUELESS_OPERATORS:
-                    for condition_column in self._relation_filter.condition_columns(value):
-                        self._authorize(f"{path}.{condition_column}", "columnFilters")
-                # EXISTS 도 1:N 의 삭제된 자식을 세지 않는다 — 응답의 자식 목록과 같은 기준
-                prop = getattr(column, "property", None)
-                target = getattr(getattr(prop, "mapper", None), "class_", None)
-                live = self._live_criteria(prop, target, path) if target is not None else None
-                return self._relation_filter.apply(
-                    column,
-                    filter_fn,
-                    value,
-                    self.query,
-                    live=live,
-                    nested_live=lambda prop, target, sub: self._live_criteria(prop, target, f"{path}.{sub}"),
-                )
-            if column_type == "relation":
-                # 관계 자체에 스칼라 연산자(contains 등)를 걸면 관계 속성이 CAST 로 내려가 500 이었다
-                raise ValueError(
-                    f"관계 경로에는 관계 연산자(hasAny/hasAll/hasChild/hasNotChild)만 쓸 수 있다 ({filter_fn})"
-                )
-
-            # 스칼라 계열(숫자·날짜·불린·리스트·텍스트) — 조건 하나로 접힌다
-            _reject_non_scalar_value(value)
-            return self.query.where(self._scalar_condition(column, column_type, filter_fn, value))
-
-        except Exception as e:
-            logger.debug(f"    필터 적용 중 오류: {e}")
-            raise e
+        return or_(*conditions) if conditions else None

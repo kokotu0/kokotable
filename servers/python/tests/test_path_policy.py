@@ -23,10 +23,11 @@ from pydantic import BaseModel, NaiveDatetime
 from pydantic import Field as ResponseField
 from sqlalchemy import create_engine, func
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Field, Relationship, Session, SQLModel, select
+from sqlmodel import Relationship, Session, SQLModel, select
 
 from kokotable_server import (
     ALLOW_ALL_PATHS,
+    Field,
     HTTPException,
     QueryBuilder,
     TableLimits,
@@ -60,7 +61,7 @@ class SecUser(SQLModel, table=True):
     tenant_idx: int = Field(foreign_key="kts_sec_tenant.idx")
     email: str
     password_hash: str
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
     rank: Optional[SecRank] = None
     manager_idx: Optional[int] = Field(default=None, foreign_key="kts_sec_user.idx")
     tenant: Optional[SecTenant] = Relationship(back_populates="users")
@@ -77,7 +78,7 @@ class SecPost(SQLModel, table=True):
     title: str
     secret_note: str = ""
     published_at: Optional[NaiveDatetime] = None
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
     author: Optional[SecUser] = Relationship(back_populates="posts")
     comments: List["SecComment"] = Relationship(back_populates="post")
     summary: Optional["SecSummary"] = Relationship(sa_relationship_kwargs={"uselist": False})
@@ -101,7 +102,7 @@ class SecComment(SQLModel, table=True):
     post_idx: int = Field(foreign_key="kts_sec_post.idx")
     body: str
     internal_note: str = Field(default="", exclude=True)
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
     post: Optional[SecPost] = Relationship(back_populates="comments")
 
 

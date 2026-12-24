@@ -11,11 +11,11 @@ import enum as py_enum
 import logging
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import and_, false, or_
+from sqlalchemy import ColumnElement, and_, false, or_
 from sqlalchemy.inspection import inspect
 
 from ...request import FILTER_OPERATOR, FilterFns
-from ..scope import attribute_kind, is_selectable, relationship_property
+from ..scope import Join, attribute_kind, is_selectable, relationship_property
 from .text import LIKE_ESCAPE, column_text_no_space, escape_like, normalize_search_text
 
 if TYPE_CHECKING:
@@ -39,30 +39,19 @@ class GlobalFilterMixin:
         logger.debug(f"전역 필터 설정: '{global_filter}' ({filter_fn})")
         return self
 
-    def _apply_global_filter(
-        self: QueryBuilder,
-        global_filter: str,
-        filter_fn: FilterFns = "fuzzy",  # pyright: ignore[reportGeneralTypeIssues]
-        columns: Optional[List[str]] = None,
-    ) -> QueryBuilder:
-        """
-        Query에 전역 필터를 직접 적용 (내부용)
+    def _search_condition(
+        self: QueryBuilder, global_filter: str, columns: Optional[List[str]] = None
+    ) -> Optional[ColumnElement]:
+        """검색어의 조건 — 검색어가 비면 None.
 
         Args:
-            global_filter: 검색어
-            filter_fn: 필터 함수
             columns: 검색 대상 컬럼 경로 목록.
                      None이면 자동탐색 (텍스트 컬럼과 관계 경로)
                      예: ["name", "code", "supplier.name"]
         """
-        if not global_filter:
-            return self
-
-        logger.debug(f"전역 필터 적용: '{global_filter}' ({filter_fn})")
-
-        needle = normalize_search_text(global_filter)
+        needle = normalize_search_text(global_filter or "")
         if not needle:
-            return self
+            return None
 
         # 프론트가 보낸 대상 열 — 서버가 허용한 열(선언 목록 또는 자동 탐색 경계)과 겹치는 것만 본다.
         # 허용 밖 이름은 조용히 버린다: 오류로 알리면 숨은 열이 있는지 떠보는 통로가 된다.
@@ -71,22 +60,14 @@ class GlobalFilterMixin:
             if requested is not None:
                 allowed = set(columns)
                 columns = [path for path in requested if path in allowed]
-            conditions, joins, searched = self._collect_explicit_columns(needle, columns)
+            conditions, searched = self._collect_explicit_columns(needle, columns)
         else:
-            conditions, joins, searched = self._collect_auto_columns(needle, only=None if requested is None else set(requested))
+            conditions, searched = self._collect_auto_columns(needle, only=None if requested is None else set(requested))
         if requested is not None:
             self.global_filter_searched = [path for path in requested if path in searched]
 
-        # JOIN 적용
-        for join_key, join_fn in joins.items():
-            if join_key not in self.applied_joins:
-                join_fn()
-                self.applied_joins.add(join_key)
-
         # 볼 열이 하나도 없으면 맞는 행도 없다 — 조건 없이 두면 찾지 못한 검색어에 모든 행이 나간다
-        self.query = self.query.where(or_(*conditions) if conditions else false())
-        logger.debug(f"  전역 필터 조건 {len(conditions)}개 적용")
-        return self
+        return or_(*conditions) if conditions else false()
 
     def _add_text_conditions(
         self: "QueryBuilder",
@@ -123,7 +104,6 @@ class GlobalFilterMixin:
         (`_check_global_filter_columns`, 밖이면 설정 오류).
         """
         conditions = []
-        joins = {}  # {join_key: join_fn}
         searched = set()
 
         for col_path in columns:
@@ -137,22 +117,14 @@ class GlobalFilterMixin:
                     logger.debug(f"  명시적 컬럼 '{col_path}' EXISTS 검색 추가 (1:N 경로)")
                     continue
 
-                column, aliases_needed = self.path_resolver.resolve_nested_path(col_path)
-
-                # 중첩 경로인 경우 JOIN 등록 (LEFT — 검색은 행을 지우는 조인이 아니다)
-                for needed in aliases_needed:
-                    jk = f"global_filter_{needed[2]}"
-                    if jk not in joins:
-                        joins[jk] = lambda needed=needed: self._join_aliases([needed], key_prefix="global_filter_")
-
-                conditions.extend(self._add_text_conditions(column, needle))
+                conditions.extend(self._add_text_conditions(self._column(col_path), needle))
                 searched.add(col_path)
                 logger.debug(f"  명시적 컬럼 '{col_path}' 검색 추가")
             except Exception as e:
                 logger.debug(f"  명시적 컬럼 '{col_path}' 처리 중 오류: {e}")
                 continue
 
-        return conditions, joins, searched
+        return conditions, searched
 
     def _to_many_exists_condition(
         self: "QueryBuilder",
@@ -184,8 +156,7 @@ class GlobalFilterMixin:
             else:
                 attr = getattr(model, part)
                 if i and not hops:
-                    attr, joins = self.path_resolver.resolve_nested_path(join_path)
-                    self._join_aliases(joins)
+                    attr = self._column(join_path)
                 live = self._live_criteria(prop, target, join_path)
                 hops.append((attr, bool(prop.uselist), live))
             model = target
@@ -225,7 +196,6 @@ class GlobalFilterMixin:
         FK 대상(관계가 없는 FK)은 프론트가 이름 댈 수 없으므로 빠진다.
         """
         conditions = []
-        joins = {}  # {join_key: join_fn}
         searched = set()
 
         from kokotable_server.query.scope import PathInfo
@@ -303,11 +273,10 @@ class GlobalFilterMixin:
                                     has_searchable = True
 
                             if has_searchable:
-                                jk = f"global_filter_{alias_name}"
-                                if jk not in joins:
-                                    joins[jk] = lambda m=model_col, a=fk_alias, tcn=target_col_name: setattr(
-                                        self, "query", self.query.outerjoin(a, m == getattr(a, tcn))
-                                    )
+                                # 빈칸이 든 이름이라 관계 경로와 겹치지 않는다
+                                self.joins[f"search {alias_name}"] = Join(
+                                    fk_alias, (fk_alias, model_col == getattr(fk_alias, target_col_name)), isouter=True
+                                )
                         except Exception as e:
                             logger.debug(f"  FK '{column.name}' 대상 탐색 실패: {e}")
                             continue
@@ -315,7 +284,7 @@ class GlobalFilterMixin:
                 logger.debug(f"  컬럼 '{name}' 처리 중 오류: {e}")
                 continue
 
-        return conditions, joins, searched
+        return conditions, searched
 
     def _relationship_for_fk(self: "QueryBuilder", fk_column, target_table) -> Optional[str]:
         """FK 컬럼을 로컬 컬럼으로 쓰고 대상 테이블로 가는 N:1 관계 이름 — 없으면 None."""

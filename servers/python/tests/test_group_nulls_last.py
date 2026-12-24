@@ -2,7 +2,7 @@
 
 Left to the database, SQLite put NULL first on ascending and PostgreSQL last, so the first
 page of groups differed by backend. Row sorting already puts NULL last
-(``SortingMixin._apply_sorting``); group ordering follows the same rule.
+(``SortingMixin._order_of``); group ordering follows the same rule.
 
 Seed regions (live orders): 서울 ×3, 부산 ×1, NULL ×1.
 """

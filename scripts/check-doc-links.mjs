@@ -1,35 +1,16 @@
 #!/usr/bin/env node
 // 문서 안의 링크와 #앵커가 실제 파일·머리말에 닿는지 본다.
 // 앵커는 GitHub(github-slugger) 규칙으로 만든다 — 사이트(demo-site/src/Docs.tsx)도 같은 규칙이다.
-// 쓰는 법: node scripts/check-doc-links.mjs [파일·폴더 …]  (없으면 README.md 와 demo-site/docs · docs/structure 아래 전부)
+// 쓰는 법: node scripts/check-doc-links.mjs [파일·폴더 …]  (없으면 README.md 와 demo-site/docs 아래 전부)
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { collectDocTargets } from "./doc-headings.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const structure = path.join(root, "docs/structure");
-const macProject = /^\/Users\/[^/]+\/projects\/koko-table\//;
-
-function linkTarget(file, p) {
-  if (!p) return file;
-  const dest = decodeURI(p);
-  // 구조 글에 적힌 화면 주소와 Mac 경로는 검사를 실행한 작업 트리에서 찾는다.
-  if (file.startsWith(structure + path.sep)) {
-    const screen = dest.match(/^\/p\/koko-table\/screens\/doc-([^/]+)$/);
-    const plan = dest.match(/^\/p\/koko-table\/plans\/plan-([\w-]+)$/);
-    if (plan) return path.join(root, "docs/plans", plan[1], plan[1] + ".md");
-    if (screen) return path.join(structure, screen[1] + ".md");
-    if (macProject.test(dest)) {
-      return path.join(root, dest.replace(macProject, "").replace(/:[1-9]\d*$/, ""));
-    }
-  }
-  return path.resolve(path.dirname(file), dest);
-}
 
 function walk(p, out) {
   const st = statSync(p);
   if (st.isDirectory()) {
-    if (path.basename(p) === "plans") return;
     for (const name of readdirSync(p)) walk(path.join(p, name), out);
   } else if (p.endsWith(".md")) out.push(p);
 }
@@ -53,7 +34,7 @@ function headingAnchors(file) {
 
 const args = process.argv.slice(2);
 const files = [];
-for (const a of args.length ? args : ["README.md", "demo-site/README.md", "demo-site/docs", ...(existsSync(structure) ? ["docs/structure"] : [])]) walk(path.resolve(root, a), files);
+for (const a of args.length ? args : ["README.md", "demo-site/README.md", "demo-site/docs"]) walk(path.resolve(root, a), files);
 
 const cache = new Map();
 const anchorSet = (f) => {
@@ -72,7 +53,7 @@ for (const file of files) {
       if (/^[a-z][a-z\d+.-]*:/i.test(href)) continue; // http:, mailto: …
       count++;
       const [p, anchor] = href.split("#");
-      const target = linkTarget(file, p);
+      const target = p ? path.resolve(path.dirname(file), decodeURI(p)) : file;
       const where = `${path.relative(root, file)}:${i + 1}`;
       if (!existsSync(target)) {
         console.log(`${where}  없는 파일  ${href}`);
