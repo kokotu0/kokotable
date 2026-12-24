@@ -45,9 +45,11 @@ const dependentColumns: TableColumnDefs<Row> = [
 
 describe("resolveCascadeOptions — 분류 계층", () => {
   it("상위가 안 골라졌으면 하위는 비어 있다", () => {
-    const options = resolveCascadeOptions(dependentColumns, []);
-    // "전체" 센티널만 남는다
-    expect(options.get("중분류")).toEqual([{ label: "전체", value: "_ALL_SELECTED" }]);
+    for (const filters of [[], [{ id: "대분류", value: [] }]]) {
+      const options = resolveCascadeOptions(dependentColumns, filters);
+      // "전체" 센티널만 남는다
+      expect(options.get("중분류")).toEqual([{ label: "전체", value: "_ALL_SELECTED" }]);
+    }
   });
 
   it("상위 선택으로 하위가 좁혀진다", () => {

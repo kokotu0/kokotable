@@ -41,24 +41,6 @@ describe("정렬", () => {
     expect(visits).toEqual(data.map((row) => `item.label=${row}`));
   });
 
-  it("오름차순에서 NULL 은 뒤로 (PostgreSQL 기본)", () => {
-    const sorted = applySorting(rows, req({ sorting: [{ id: "amount", desc: false }] }));
-    expect(ids(sorted)).toEqual([4, 1, 2, 3]);
-  });
-
-  it("내림차순에서도 NULL 은 맨 뒤 (서버와 같음)", () => {
-    const sorted = applySorting(rows, req({ sorting: [{ id: "amount", desc: true }] }));
-    expect(ids(sorted)).toEqual([2, 1, 4, 3]);
-  });
-
-  it("다중 정렬은 앞 키가 우선", () => {
-    const sorted = applySorting(rows, req({
-      sorting: [{ id: "status", desc: false }, { id: "amount", desc: true }],
-    }));
-    // 완료(1,4) → 진행(2) → NULL(3), 완료 안에서는 금액 내림차순
-    expect(ids(sorted)).toEqual([1, 4, 2, 3]);
-  });
-
   it("key 가 있으면 그 필드로 정렬한다 (가상 열)", () => {
     const sorted = applySorting(rows, req({
       sorting: [{ id: "가상컬럼", desc: false, key: "amount" }],

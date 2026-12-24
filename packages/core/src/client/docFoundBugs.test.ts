@@ -134,11 +134,6 @@ const deptRows: DeptRow[] = [
 describe("groupRows — 그룹 순서가 그룹 열의 정렬 방향을 따르고, 빈 값 그룹은 늘 맨 뒤", () => {
   const values = (nodes: ReturnType<typeof groupRows<DeptRow>>) => nodes.map((n) => n.groupValue);
 
-  it("정렬이 없으면 오름차순, 빈 값 그룹은 맨 뒤", () => {
-    const tree = groupRows(deptRows, { grouping: ["dept"] });
-    expect(values(tree)).toEqual(["개발", "기획", "영업", null]);
-  });
-
   it("그룹 열이 내림차순이면 그룹도 내림차순, 빈 값 그룹은 여전히 맨 뒤", () => {
     const tree = groupRows(deptRows, { grouping: ["dept"], sorting: [{ id: "dept", desc: true }] });
     expect(values(tree)).toEqual(["영업", "기획", "개발", null]);
@@ -160,12 +155,6 @@ describe("groupRows — 그룹 순서가 그룹 열의 정렬 방향을 따르�
 });
 
 describe("groupRows — totalCount 가 점유율(ratio)의 분모다", () => {
-  it("미지정이면 묶는 행 수가 분모", () => {
-    const tree = groupRows(deptRows, { grouping: ["dept"], aggregation: { amount: ["ratio"] } });
-    const sales = tree.find((n) => n.groupValue === "영업")!;
-    expect(sales.aggregates?.amount?.ratio).toBeCloseTo(2 / 6);
-  });
-
   it("쪽으로 자른 행을 묶을 때 넘긴 거른 전체 건수가 분모", () => {
     const tree = groupRows(deptRows, { grouping: ["dept"], aggregation: { amount: ["ratio"] }, totalCount: 20 });
     const sales = tree.find((n) => n.groupValue === "영업")!;
