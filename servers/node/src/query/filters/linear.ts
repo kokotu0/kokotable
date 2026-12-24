@@ -1,7 +1,17 @@
 import { sql, type RawBuilder, type SqlBool } from "kysely";
 import { badRequest } from "../../errors.js";
 import type { Scope } from "../scope.js";
-import { type LinearFilterValue, and, or, not } from "./common.js";
+import { and, or, not } from "./common.js";
+
+interface LinearFilterValue {
+  relation: string;
+  mode: "exact" | "contains" | "exists";
+  terms: { target_idx: number; quantity?: number | null; quantity_op?: "eq" | "gte" | "lte" | "gt" | "lt" }[];
+  /** 거짓이면 항 하나만 맞아도 된다. */
+  match_all: boolean;
+  target_fk?: string;
+  quantity_field?: string;
+}
 
 const QUANTITY_COMPARISON = { eq: "=", gte: ">=", lte: "<=", gt: ">", lt: "<" };
 

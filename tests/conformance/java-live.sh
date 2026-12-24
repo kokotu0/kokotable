@@ -8,9 +8,8 @@ npm install --prefix "$work" --no-audit --no-fund playwright@1.66.0
 "$work/node_modules/.bin/playwright" install chromium
 export NODE_PATH="$work/node_modules"
 copy=$work/copy
-mkdir -p "$copy/servers/java" "$copy/servers/rust" "$copy/packages"
+mkdir -p "$copy/servers/java" "$copy/servers/rust"
 cp -r scripts package.json contract "$copy/"
-cp -r packages/core "$copy/packages/"
 mkdir "$copy/servers/node"
 cp -r servers/node/{src,examples,node_modules,package.json,tsconfig.json} "$copy/servers/node/"
 cp -r servers/java/target "$copy/servers/java/"

@@ -1,5 +1,6 @@
 import { sql, type RawBuilder, type SqlBool } from "kysely";
-import { category, filterValueToBoolean } from "../filters/common.js";
+import { filterValueToBoolean } from "../filters/boolean.js";
+import { category } from "../filters/common.js";
 import { DateParseError, formatDateTime, parseIsoWall } from "../filters/date.js";
 import { readNumber, rejectUncastable } from "../filters/number.js";
 import { PathError, badRequest } from "../../errors.js";
@@ -57,7 +58,7 @@ interface GroupLabel {
 }
 
 /**
- * 묶는 단위를 씌운 식 — 클라이언트 엔진(`packages/core/src/grouping/transforms.ts`)과 같은 값:
+ * 묶는 단위를 씌운 식 — 클라이언트 엔진과 같은 값:
  * `date` → 'YYYY-MM-DD' 글자, `year_month` → 연*100+월, `year_quarter` → 연*10+분기, `year` → 연, `hour` · `minute` · `second` → 'YYYY-MM-DD HH[:MM[:SS]]' 글자, `range_*` · `range:N` → floor(값/단위)*단위.
  */
 function transformSql(scope: Scope, label: GroupLabel): RawBuilder<unknown> {
