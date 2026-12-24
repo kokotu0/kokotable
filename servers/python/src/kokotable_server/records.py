@@ -4,7 +4,7 @@
     key = records.patch(session, 7, data, where=Order.tenant_idx == 1, version=3)
     session.commit()
 
-commit 은 앱이 한다. 쓰기는 번호만 돌려주고, 다시 읽을 때는 `get` 을 쓴다.
+commit 은 앱이 한다. 오류가 나면 rollback 한다. 먼저 옮긴 칸이 세션에 남아 있다. 쓰기는 번호만 돌려주고, 다시 읽을 때는 `get` 을 쓴다.
 입력 모델에 적은 칸은 모두 클라이언트가 쓸 수 있다. `where` 는 이미 있는 행을 찾을 때만 보고 `create` 에는 없다.
 """
 
@@ -239,7 +239,7 @@ def _ask(work: Callable[[], T]) -> T:
         return work()
     except IntegrityError as exc:
         raise HTTPException(409, "저장할 수 없습니다. 이미 있는 값이거나 다른 자료와 이어져 있습니다") from exc
-    except DataError as exc:
+    except (DataError, OverflowError, UnicodeEncodeError) as exc:  # 뒤의 둘은 드라이버가 보내기 전에 낸다
         raise HTTPException(400, "열에 들어갈 수 없는 값이 있습니다") from exc
 
 
@@ -270,6 +270,7 @@ def _refuse_if_used(session: Session, row: Any) -> None:
         if link.direction is not ONETOMANY or link.viewonly or link.passive_deletes:
             continue
         below = select(link.mapper.class_).where(with_parent(row, link.class_attribute))
+        below = below.execution_options(populate_existing=True)
         if link.cascade.delete:
             children = session.exec(below).unique().all()
             # cascade 가 볼 목록을 채워 둔다. get 이 지운 줄을 빼고 읽은 행이면 다시 읽을 때도 그 줄이 빠진다
@@ -287,9 +288,9 @@ def _by_default(column: Column) -> bool:
 
 
 def _generated(node: Node) -> bool:
-    """줄의 번호를 서버나 DB 가 정하는가. 아니면 사람이 정하는 번호다. 부모의 번호가 섞인 키는 나머지로 본다."""
-    own = [node.columns[name] for name in node.key if name not in node.parent]
-    return any(_by_default(column) and not getattr(column.default, "is_scalar", False) for column in own)
+    """줄의 번호를 서버나 DB 가 정하는가. 아니면 사람이 정하는 번호다."""
+    key = [node.columns[name] for name in node.key]
+    return any(_by_default(column) and not getattr(column.default, "is_scalar", False) for column in key)
 
 
 def _named(node: Node, items: Sequence[BaseModel]) -> list:

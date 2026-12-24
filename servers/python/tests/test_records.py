@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError, create_model
-from sqlalchemy import Boolean, Column, UniqueConstraint, event
+from sqlalchemy import Boolean, Column, Integer, UniqueConstraint, event
 from sqlalchemy.orm import registry
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel, create_engine, select
@@ -88,6 +88,7 @@ class Item(Base, table=True):
     name: str
     qty: int = 1
     memo: Optional[str] = None
+    rank: int = Field(default=None, sa_column=Column(Integer, nullable=False, server_default="3"))
     removed: bool = Field(sa_column=Column("is_removed", Boolean, nullable=False), deleted=True)
     doc: Doc = Relationship(back_populates="items")
 
@@ -102,6 +103,23 @@ class Shelf(Base, table=True):
     idx: Optional[int] = Field(default=None, primary_key=True)
     label: Optional[str] = Field(default=None, unique=True)
     boxes: List["Box"] = Relationship(sa_relationship_kwargs={"cascade": "all, delete-orphan", "lazy": "raise"})
+    card: Optional["Card"] = Relationship(sa_relationship_kwargs={"uselist": False, "cascade": "all, delete-orphan"})
+    slips: List["Slip"] = Relationship(sa_relationship_kwargs={"passive_deletes": True})
+
+
+class Card(Base, table=True):
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    shelf_idx: int = Field(foreign_key="shelf.idx")
+
+
+class Slip(Base, table=True):
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    shelf_idx: int = Field(foreign_key="shelf.idx", ondelete="CASCADE")
+
+
+class BoxGood(Base, table=True):
+    box_idx: int = Field(foreign_key="box.idx", primary_key=True)
+    good_idx: int = Field(foreign_key="good.idx", primary_key=True)
 
 
 class Box(Base, table=True):
@@ -109,6 +127,7 @@ class Box(Base, table=True):
     shelf_idx: int = Field(foreign_key="shelf.idx")
     goods: List["Good"] = Relationship(sa_relationship_kwargs={"cascade": "all, delete-orphan", "lazy": "raise"})
     seals: List["Seal"] = Relationship()
+    lent: List["Good"] = Relationship(link_model=BoxGood)
 
 
 class Good(Base, table=True):
@@ -266,6 +285,7 @@ def db(request: pytest.FixtureRequest) -> Iterator[Database]:
 NOT_HERE = (404, "찾을 수 없습니다")
 STALE = (409, "다른 사람이 먼저 고쳤습니다. 다시 불러온 뒤 고치세요")
 IN_USE = (409, "저장할 수 없습니다. 이미 있는 값이거나 다른 자료와 이어져 있습니다")
+NO_ROOM = (400, "열에 들어갈 수 없는 값이 있습니다")
 
 
 # ── 등록 ──
@@ -284,9 +304,18 @@ def test_create_refused(db: Database) -> None:
     assert create({"order_no": "C", "lines": [{"qty": 2}]}) == (400, "lines[0].product: 값이 필요합니다")
     line = {"idx": 1, "product": "의자"}
     assert create({"order_no": "C", "lines": [line]}) == (400, "lines[0]: 이 문서에 없는 줄입니다")
+    assert create({"order_no": "C", "lines": [{"product": "의자", "qty": None}]}) == (400, "lines[0].qty: 비울 수 없습니다")
+    numbered = create_model("Numbered", __base__=OrderIn, idx=(int, 9))
+    assert db.refused(lambda s: orders.create(s, numbered(order_no="C"))) == (400, "idx: 번호는 바꿀 수 없습니다")
     assert create({"order_no": "B"}) == IN_USE
     assert db.refused(lambda s: docs.create(s, DocIn(title="t"))) == (400, "code: 값이 필요합니다")
     assert db.refused(lambda s: docs.create(s, DocIn(code="KR", title="t"))) == IN_USE
+
+
+def test_create_uses_the_default_list_of_the_input_model(db: Database) -> None:
+    filled = create_model("Filled", __base__=OrderIn, lines=(List[LineIn], [LineIn(product="기본")]))
+    db.do(lambda s: orders.create(s, filled(order_no="C")))
+    assert [line[0] for line in db.lines(3).values()] == ["기본"]
 
 
 # ── 통째로 바꾸기 ──
@@ -395,6 +424,11 @@ def test_the_database_refuses_with_409_at_any_moment(db: Database) -> None:
     assert db.refused(lambda s: shelves.patch(s, 1, body)) == IN_USE
 
 
+def test_values_the_driver_cannot_send(db: Database) -> None:
+    assert db.refused(lambda s: orders.get(s, 2**63)) == NO_ROOM
+    assert db.bad_patch(1, {"buyer": "\ud800"}) == NO_ROOM
+
+
 # ── 범위 ──
 def test_where_hides_the_document_from_every_call(db: Database) -> None:
     other = {"where": [Order.tenant == 2, None]}
@@ -434,6 +468,12 @@ def test_delete_without_a_mark_is_physical(db: Database) -> None:
     assert db.do(lambda s: s.exec(select(Item)).all()) == []
 
 
+def test_what_goes_along_is_what_the_model_says(db: Database) -> None:
+    db.do(lambda s: s.add(Shelf(idx=1, card=Card(), slips=[Slip()])))
+    db.do(lambda s: shelves.delete(s, 1))
+    assert db.do(lambda s: [s.exec(select(model)).all() for model in (Shelf, Card, Slip)]) == [[], [], []]
+
+
 def test_a_physical_delete_reaches_deleted_rows_two_levels_down(db: Database) -> None:
     box = Box(idx=1, goods=[Good(), Good(deleted=True)], seals=[Seal(idx=1)])
     db.do(lambda s: s.add(Shelf(idx=1, boxes=[box])))
@@ -443,6 +483,19 @@ def test_a_physical_delete_reaches_deleted_rows_two_levels_down(db: Database) ->
     db.do(lambda s: s.delete(s.get(Seal, 1)))
     db.do(lambda s: (shelves.get(s, 1), shelves.delete(s, 1)))
     assert db.do(lambda s: [s.exec(select(model)).all() for model in (Shelf, Box, Good)]) == [[], [], []]
+
+
+def test_a_physical_delete_unlinks_deleted_rows_of_a_shared_list(db: Database) -> None:
+    lent = Good(idx=1, box_idx=2, deleted=True)
+    db.do(lambda s: s.add_all([Shelf(idx=1, boxes=[Box(idx=1, lent=[lent])]), Shelf(idx=2, boxes=[Box(idx=2)])]))
+
+    def read_then_delete(session: Session) -> Any:
+        boxes = list(shelves.get(session, 1).boxes)  # 앱이 쥐고 있어 세션에 남는 줄. lent 는 지운 것을 빼고 읽혔다
+        shelves.delete(session, 1)
+        return len(boxes)
+
+    assert db.do(read_then_delete) == 1
+    assert db.do(lambda s: (s.exec(select(BoxGood)).all(), s.get(Good, 1).box_idx)) == ([], 2)
 
 
 # ── 번호를 사람이 정하는 줄 ──
@@ -468,6 +521,7 @@ def test_a_deleted_line_with_a_chosen_key_comes_back_as_a_new_line(db: Database)
     assert db.refused(add({"sku": "b", "name": "나", "removed": True}))[0] == 400
     db.do(add({"sku": "b", "name": "새로"}))
     assert db.items() == {"a": ("가", 1, None), "b": ("새로", 1, None)}  # 지우기 전의 2 · 급함은 남지 않는다
+    assert db.do(lambda s: s.get(Item, ("KR", "b")).rank) == 3  # DB 가 채우는 열은 비우지 않는다
 
 
 # ── 자기 자신을 가리키는 목록 ──
@@ -506,8 +560,11 @@ def test_number_of_statements(db: Database) -> None:
     assert len(db.sql) == 3  # 세 층: 층마다 하나
     db.patch(1, {"lines": [{"product": "줄", "parts": [{"code": "x"}]} for _ in range(50)]})
     db.sql.clear()
-    assert len(db.lines(1)) == 52
+    assert len(lines := db.lines(1)) == 52
     assert len(db.sql) == 3
+    db.sql.clear()
+    db.patch(1, {"lines": [{"idx": idx, "parts": []} for idx in lines]})
+    assert len(db.sql) == 4  # 고칠 때도 층마다 하나 · 판을 올리는 수정 하나
 
 
 # ── 개발자의 실수는 400 이 아니라 ValueError ──
@@ -573,8 +630,11 @@ def test_partial_requires_nothing_but_still_checks() -> None:
     assert OrderPatch.model_validate(body).model_dump(exclude_unset=True) == body
     assert ShelfPatch(boxes=[{}]).boxes[0].model_fields_set == set()
     assert "required" not in OrderPatch.model_json_schema()
-    with pytest.raises(ValidationError):
-        OrderIn.model_validate(body)  # 원래 모델은 그대로다
+    maybe = partial(create_model("Maybe", lines=(Optional[List[LineIn]], None)))
+    assert maybe.model_validate(body).model_dump(exclude_unset=True) == body
+    for whole in (OrderIn, create_model("Below", __base__=OrderIn)):  # 원래 모델과, 뒤에 물려받은 모델은 그대로다
+        with pytest.raises(ValidationError):
+            whole.model_validate({"lines": []})
     for bad, where in [
         ({"order_no": None}, ("order_no",)),
         ({"lines": None}, ("lines",)),
@@ -613,10 +673,9 @@ def test_the_second_writer_waits_and_gets_409(postgres: Database) -> None:
 
 def test_values_the_columns_cannot_hold(postgres: Database) -> None:
     db = postgres
-    too_big = (400, "열에 들어갈 수 없는 값이 있습니다")
-    assert db.bad_patch(1, {"order_no": "열한글자가넘는주문번호다"}) == too_big
-    assert db.bad_patch(1, {"lines": [{"idx": 1, "qty": 2**40}]}) == too_big
-    assert db.refused(lambda s: orders.get(s, 2**40)) == too_big
+    assert db.bad_patch(1, {"order_no": "열한글자가넘는주문번호다"}) == NO_ROOM
+    assert db.bad_patch(1, {"lines": [{"idx": 1, "qty": 2**40}]}) == NO_ROOM
+    assert db.refused(lambda s: orders.get(s, 2**40)) == NO_ROOM
 
 
 def test_the_session_works_after_a_rollback(postgres: Database) -> None:
