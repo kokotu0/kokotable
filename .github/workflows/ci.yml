@@ -146,8 +146,7 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: servers/java/pom.xml
-      - run: mvn -B package
-        working-directory: servers/java
+      - run: sh tests/conformance/conformance-pg.sh -- sh -c "cd servers/java && mvn -B package"
       - name: Java 주문 데모와 SQLite·PostgreSQL 공통 조회
         run: |
           DB=$(node scripts/demo-db.mjs)

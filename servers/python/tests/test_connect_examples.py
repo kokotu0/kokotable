@@ -45,10 +45,12 @@ def database(request, tmp_path_factory):
     if request.param == "sqlite":
         url = f"sqlite:///{tmp_path_factory.mktemp('connect') / 'shop.db'}"
     elif PG_URL:
+        # 시험 일꾼 여럿이 한 DB 를 쓴다 — 저마다 제 스키마에 표를 만든다
+        schema = f"koko_connect_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
         with create_engine(PG_URL.replace("postgresql://", "postgresql+psycopg://")).begin() as conn:
-            conn.execute(text("DROP SCHEMA IF EXISTS koko_connect CASCADE"))
-            conn.execute(text("CREATE SCHEMA koko_connect"))
-        url = f"{PG_URL.replace('postgresql://', 'postgresql+psycopg://')}?options=-csearch_path%3Dkoko_connect"
+            conn.execute(text(f"DROP SCHEMA IF EXISTS {schema} CASCADE"))
+            conn.execute(text(f"CREATE SCHEMA {schema}"))
+        url = f"{PG_URL.replace('postgresql://', 'postgresql+psycopg://')}?options=-csearch_path%3D{schema}"
     else:
         pytest.skip("KOKO_CONFORMANCE_PG_URL 이 없다 — tests/conformance/conformance-pg.sh 가 Postgres 를 띄워 넘긴다")
     seed(url)
