@@ -208,6 +208,46 @@
       }
     },
     {
+      "case": "equals [EMPTY, true] — 순서가 달라도 둘 중 하나",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": [
+              "EMPTY",
+              "true"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          12,
+          10,
+          9,
+          7,
+          6,
+          4,
+          3,
+          1
+        ],
+        "rowCount": 9
+      }
+    },
+    {
       "case": "참거짓 열의 between 은 거짓 0 · 참 1 로 견준다",
       "table": "orders",
       "modes": [
