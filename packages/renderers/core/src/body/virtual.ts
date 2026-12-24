@@ -61,37 +61,3 @@ export function virtualItemCount(
 export function columnSizeKey(columns: ReadonlyArray<{ id: string; getSize: () => number }>): string {
   return columns.map((column) => `${column.id}:${column.getSize()}`).join("|");
 }
-
-/** `features.virtualize` 를 푼 것 — 행 · 열 가상화 옵션과 스크롤 상자 높이의 출처. */
-export interface ResolvedVirtualizeFeature {
-  /** 행 가상화 — `false` 면 끔, `true` 또는 옵션. */
-  rows: boolean | { estimateRowHeight?: number; overscan?: number };
-  /** 열 가상화 — `false` 면 끔, `true` 또는 옵션. */
-  columns: boolean | { overscan?: number };
-  /** 둘 중 하나라도 켜졌나. */
-  enabled: boolean;
-  /** 정의가 준 스크롤 상자 높이. */
-  maxHeight: number | string | undefined;
-}
-
-/**
- * 정의의 `features.virtualize` → 행 · 열 가상화 옵션. `true` 면 행만, 객체면 `rows`(기본 true) · `columns`(기본 false) ·
- * `estimateRowHeight` · `maxHeight`, `false` 면 둘 다 끈다.
- * @param feature - `definition.features.virtualize`.
- */
-export function resolveVirtualizeFeature(
-  feature: boolean | {
-    rows?: boolean | { estimateRowHeight?: number; overscan?: number };
-    columns?: boolean | { overscan?: number };
-    estimateRowHeight?: number;
-    maxHeight?: number | string;
-  } | undefined,
-): ResolvedVirtualizeFeature {
-  const options = typeof feature === "object" ? feature : {};
-  const rows = feature === false ? false : (options.rows ?? true);
-  const virtualize = rows === true
-    ? (options.estimateRowHeight !== undefined ? { estimateRowHeight: options.estimateRowHeight } : true)
-    : rows;
-  const columns = options.columns ?? false;
-  return { rows: virtualize, columns, enabled: virtualize !== false || columns !== false, maxHeight: options.maxHeight };
-}

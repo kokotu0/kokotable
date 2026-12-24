@@ -851,7 +851,7 @@
       "name": "koko-table-virtual",
       "type": "registry:block",
       "title": "VirtualKokoTable",
-      "description": "긴 목록을 가상 스크롤로 그리는 KokoTable(features.virtualize)",
+      "description": "긴 목록을 가상 스크롤로 그리는 KokoTable",
       "dependencies": [
         "@tanstack/react-table",
         "kokotable"
