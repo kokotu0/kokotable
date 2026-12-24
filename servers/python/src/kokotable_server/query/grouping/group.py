@@ -55,7 +55,7 @@ def _source_column_names(model) -> set:
     return {c.name for c in model.__table__.columns}
 
 
-def _is_relationship(column) -> bool:
+def is_relationship(column) -> bool:
     """해석 결과가 관계 속성인가 — 그룹 축·경로 값으로 쓰면 SQL 이 깨진다."""
     return isinstance(getattr(column, "property", None), RelationshipProperty)
 
@@ -140,7 +140,7 @@ class GroupMixin(AggMixin):
 
             try:
                 column = self._column(col_name)
-                if _is_relationship(column):
+                if is_relationship(column):
                     if col_name in transforms:
                         raise unit_mismatch(col_name)
                     raise ValueError("관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다")
@@ -301,7 +301,7 @@ class GroupMixin(AggMixin):
                 column = self.extras.get(path_item.key) if transform is not None else None
                 if column is None:
                     column = self._column(path_item.key)
-                    if _is_relationship(column):
+                    if is_relationship(column):
                         raise ValueError("관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다")
                 if transform is not None:
                     # 묶는 단위가 있으면 그 단위의 값으로 펼친다 — 빈 그룹은 원래 열이 NULL 인 행이다

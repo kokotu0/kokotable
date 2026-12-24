@@ -24,6 +24,7 @@ from .filters.column import ANY_OF_SEPARATOR, ColumnFilterMixin
 from .filters.global_search import GlobalFilterMixin
 from .grouping import GroupMixin
 from .grouping.aggregate import ADDED, AGGREGATION_SKIPPED_KEYS, ROW_KEY, GroupAggregation, inside
+from .grouping.group import is_relationship
 from .pagination import PaginationMixin
 from .scope import (
     AllowedPaths,
@@ -357,9 +358,10 @@ class QueryBuilder(
         마저 판단해야 해서 여기서 예외로 끊지 않는다.
         """
         try:
-            return self._column(path, isouter=True)
+            column = self._column(path, isouter=True)
         except ValueError:
             return None
+        return None if is_relationship(column) else column
 
     def _resolve_virtual_column(self, path: str):
         # 가상 열은 부모마다 값 하나다. 자식마다 펼치는 그룹·피벗의 투영과 다르다.

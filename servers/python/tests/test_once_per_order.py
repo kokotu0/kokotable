@@ -219,6 +219,15 @@ def test_a_pivot_keeps_a_matching_order_without_lines(db: Session) -> None:
     assert facts(db, ["lines.product"], ["amount"], request=request(**filters(("lines.product", "isEmpty", True)))) == {}
 
 
+@pytest.mark.parametrize("rows, values", [(["lines.parts"], ["amount"]), (["status"], ["lines.shipment"])])
+def test_a_relation_is_not_a_column_of_a_pivot(db: Session, rows: List[str], values: List[str]) -> None:
+    """목록 안의 관계 이름을 축에 쓰면 이은 조건의 참 · 거짓으로 묶고, 두 표를 조건 없이 곱했다."""
+    spec = PivotSpec.model_validate({"axes": [[{"source": path} for path in rows], []], "values": [{"source": path, "agg": "COUNT"} for path in values]})
+    with pytest.raises(HTTPException) as error:
+        TableQuery(Shipment, extra_paths=["lines.parts", "lines.shipment"]).pivot(db, spec)
+    assert (error.value.status_code, "피벗 스펙이 없는 컬럼" in error.value.detail) == (400, True)
+
+
 def test_every_subtotal_counts_the_order_again_from_the_source(db: Session) -> None:
     """칸을 더하면 1번 주문이 의자와 책상에 한 번씩 들어간다 — 소계는 축을 접은 뒤에 한 번만 센다."""
     result = pivot(db, ["status"], ["amount", "lines.qty"], columns=["lines.product"], subtotals=True)
