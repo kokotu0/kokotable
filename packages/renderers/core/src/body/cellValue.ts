@@ -95,7 +95,7 @@ export function resolveCellRenderer<T extends RowData>(
     if (!best || order < best.order || (order === best.order && index < best.index)) best = { def, order, index };
   });
   if (best) return best.def;
-  // 선택지가 있는 글자 열은 `enum` 렌더러에 닿는다 — 헬퍼는 enum 열을 만들지 않는다
+  // 선택지가 있는 글자 열은 `enum` 렌더러에 닿는다 — `defineColumns` 는 enum 열을 만들지 않는다
   const dataType = columnValueKind(ctx.column.columnDef);
   const byType = defs.find((def) => def.id === dataType && !def.when);
   return byType ?? undefined;
@@ -149,7 +149,7 @@ export function renderCellContent<T extends RowData>(
   }
 
   const baseContext = cell.getContext();
-  // 선택지 문구를 컨텍스트에 실어 보낸다 — 코어의 기본 셀·`setCell` 렌더러가 라벨을 이 문구로 그린다
+  // 선택지 문구를 컨텍스트에 실어 보낸다 — 코어의 기본 셀과 열의 `cell` 렌더러가 라벨을 이 문구로 그린다
   const context = {
     ...baseContext,
     ...(override ? { getValue: () => override.value, renderValue: () => override.value } : {}),

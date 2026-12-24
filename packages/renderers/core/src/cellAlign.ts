@@ -8,7 +8,7 @@ export const DEFAULT_CELL_ALIGN: CellAlign = "center";
 
 /**
  * 컬럼 정렬 — **헤더·본문 셀·그룹 행 집계 셀이 같은 값**을 쓴다.
- * 우선순위: 컬럼 `setAlign`(`headerMetaOf(column).align`) > 표 옵션(`TableContent cellAlign` /
+ * 우선순위: 컬럼 `align`(`headerMetaOf(column).align`) > 표 옵션(`TableContent cellAlign` /
  * `features.cellAlign` / Provider `defaults.cellAlign`) > `DEFAULT_CELL_ALIGN`(center).
  * dataType 으로 자동 판정하지 않는다 — 숫자만 오른쪽, 나머지 왼쪽 식으로 갈라 놓으면 그룹 집계와
  * 어긋나 보였고, 화면마다 기준이 달라졌다. 타입별 정렬이 필요하면 컬럼 정의에서 명시한다.

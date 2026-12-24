@@ -1,7 +1,7 @@
 /**
  * 셀 정의 슬라이스 — 칸이 값을 **어떻게 보이는지**(`demo-site/docs/cell-definition.md`).
  *
- * 쓰는 곳: `ColumnBuilder.setCell(render | { render, format, chip, placeholder, ellipsis, link, tooltip })`. `link` 만은 자기 슬라이스(`presets/link.ts` 의 `LinkMeta`)에 놓인다.
+ * 쓰는 곳: 열의 `cell` 칸 — 렌더러 함수나 `{ render, format, chip, placeholder, ellipsis, link, tooltip }`. `link` 만은 자기 슬라이스(`presets/link.ts` 의 `LinkMeta`)에 놓인다.
  * 읽는 곳: 코어 기본 포맷(`cellText`) · 내보내기 · mui `content/cellValue.tsx`(빈 값 → placeholder 슬롯, chip 슬롯) ·
  * `content/BodyCell.tsx`(ellipsis · tooltip).
  *
@@ -61,7 +61,7 @@ export interface CellLink<T extends RowData = any, V = any> {
   external?: boolean;
 }
 
-/** `setCell` 객체 인자 — 칸이 보이는 법을 모두 여기 하나에 */
+/** 열의 `cell` 에 적는 객체 — 칸이 보이는 법을 모두 여기 하나에 */
 export interface CellSpec<T extends RowData, V = unknown> {
   /** 앱이 그림 — `renderedValue` 는 라벨과 포맷을 거친 글자 */
   render?: CellRender<T, V>;

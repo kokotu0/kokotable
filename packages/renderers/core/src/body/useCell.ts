@@ -39,7 +39,7 @@ export interface UseCellOptions<T extends RowData> {
   draftCells?: ReadonlyMap<string, unknown>;
   /** 셀 단위 검증 오류 — `fieldErrors[rowId][columnId]`. */
   fieldErrors?: FieldErrors;
-  /** 표 전체 셀 정렬(열의 `setAlign` 이 우선). */
+  /** 표 전체 셀 정렬(열의 `align` 이 우선). */
   cellAlign?: CellAlign;
   /** 값을 그리지 않을 열 — 그룹 모드에서 묶인 열의 말단 칸(`groupedLeafCells: "hide"`). */
   blankCells?: ReadonlySet<string>;

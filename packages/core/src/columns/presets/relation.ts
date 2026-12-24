@@ -1,5 +1,5 @@
 /**
- * 관계(1:N) 열 — `h.relation`. 슬라이스 `RelationMeta { relationColumns }`.
+ * 관계(1:N) 열 — `type: "relation"`. 슬라이스 `RelationMeta { relationColumns }`.
  * 하위 컬럼 `type`/`operators`/`options` 는 조건 편집기의 연산자·기본값·값 입력을 정한다
  * (`relationConditionOperators` · `relationConditionDefaultValue` · `newRelationCondition`).
  * 읽는 곳: mui `filter/inputs/RelationFilterInput.tsx` · `filter/CompactFilterField.tsx`(요약 문구);
@@ -29,7 +29,7 @@ export interface RelationInnerOption {
   parent?: string | number;
 }
 
-/** 관계 열(`h.relation`)의 하위 컬럼 하나 — 조건 편집기에서 고를 필드와, 그 연산자 · 값 입력을 정하는 `type` · `operators` · `options`. */
+/** 관계 열의 하위 컬럼 하나 — 조건 편집기에서 고를 필드와, 그 연산자 · 값 입력을 정하는 `type` · `operators` · `options`. */
 export interface RelationInnerColumn {
   /** 관계 행 안에서 비교할 필드 경로. */
   key: string;

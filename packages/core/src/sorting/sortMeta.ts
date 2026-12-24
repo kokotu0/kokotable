@@ -1,7 +1,7 @@
 /**
  * 정렬 슬라이스 — `sortExpandsTo`.
  *
- * 쓰는 곳: `ColumnBuilder.setSort({ expandsTo })` · 단계 선택지(`options: cascade({ levels })`).
+ * 쓰는 곳: 열의 `sort: { expandsTo }` · 단계 선택지(`options: cascade({ levels })`).
  * 읽는 곳: core `sorting/expandSorting.ts`(요청 `sorting[].key` 펼침 ← `state/useTableSearch.ts`) · `contracts/describeColumns.ts`.
  */
 import type { ColumnMetaSource } from "../columns/read";

@@ -129,7 +129,7 @@ interface CellEditorProps<T extends RowData>
 셀 렌더러 레지스트리 — 설계 문서 4절.
 
 해석 순서(`renderCellValue`):
-1. 컬럼 `cell`(코어 포맷터·`setCell`) 결과가 `ctx.renderedValue` 로 들어온다 — 항상 먼저.
+1. 컬럼 `cell`(코어 포맷터 · 앱의 렌더러) 결과가 `ctx.renderedValue` 로 들어온다 — 항상 먼저.
 2. 값이 비었고 `meta.placeholder` 가 있으면 `placeholder` 정의 → 끝.
 3. `when(ctx)` 가 참인 정의 중 `order` 오름차순(같으면 등록 순) 첫 것 → 없으면 `id === meta.dataType` 이고 `when` 이 없는 정의
    → 없으면 `renderedValue` 그대로.
@@ -4255,7 +4255,7 @@ function resolveAggregateCell<T extends RowData>(props: ResolveAggregateCellOpti
 함수 · `packages/renderers/core/src/cellAlign.ts`
 
 컬럼 정렬 — **헤더·본문 셀·그룹 행 집계 셀이 같은 값**을 쓴다.
-우선순위: 컬럼 `setAlign`(`headerMetaOf(column).align`) > 표 옵션(`TableContent cellAlign` /
+우선순위: 컬럼 `align`(`headerMetaOf(column).align`) > 표 옵션(`TableContent cellAlign` /
 `features.cellAlign` / Provider `defaults.cellAlign`) > `DEFAULT_CELL_ALIGN`(center).
 dataType 으로 자동 판정하지 않는다 — 숫자만 오른쪽, 나머지 왼쪽 식으로 갈라 놓으면 그룹 집계와
 어긋나 보였고, 화면마다 기준이 달라졌다. 타입별 정렬이 필요하면 컬럼 정의에서 명시한다.

@@ -1,24 +1,32 @@
 /**
- * `defineColumns` — 열을 평범한 객체로 적는다. `type` 이 열 종류, 나머지 칸은 그 종류의 props 다.
+ * `defineColumns` — 열을 평범한 객체로 적는다. `type` 이 열 종류, 나머지 칸은 그 종류가 받는 것이다.
  *
- * 객체 하나가 헬퍼의 같은 이름 생성자를 부른 것과 같다(`{ type: "number", … }` = `number({ … })`).
- * 칸을 적용하는 순서는 헬퍼 생성자와 같다(columns/ColumnBuilder.ts).
+ * 종류마다의 기본은 `columns/kinds.ts` 의 표 하나에 있고, 여기서는 그 위에 앱이 적은 칸을 얹어 표 열 정의를 한 번에 만든다.
  */
 import type { RowData } from "@tanstack/react-table";
-import type { Path, TableColumnDef } from "../types/column";
+import type { ColumnMeta, Path, TableColumnDef } from "../types/column";
+import type { FilterSpec } from "../columnFilters/filter";
+import type { AnyFilterKind } from "../filters/filterKind";
 import type { AggregationId } from "../grouping/aggregate";
+import type { ApplyMode } from "../options/types";
+import { inferVariant } from "../columnFilters/deriveOperators";
+import { filterKindVariant } from "../filters/kind";
+import { builtinKindForVariant, cascadeKind } from "../filters/kinds";
+import { cascadeTreeKind } from "../filters/kinds/cascade";
+import { offeredOperators, OPERATORS_BY_VARIANT, type FilterOperator, type FilterVariant } from "../filters/operators";
 import { footerTotal, type FooterTotalFn } from "../grouping/footerTotal";
-import { OPERATORS_BY_VARIANT, type FilterOperator, type FilterVariant } from "../filters/operators";
-import { buildColumns, type BuildColumnsInput } from "./ColumnBuilder";
-import { createColumnHelper } from "./helper";
-import { isLoadedOptions } from "./props";
+import { tableLocaleOf } from "../tableLocale";
+import { pathAccessor } from "../utils/getValue";
+import { cellOptionLabelsOf, cellText, type CellSpec } from "./cellDecor";
+import { KINDS, type AnyColumn, type ColumnKind } from "./kinds";
+import { toSelectOptions, withAllOption } from "./options";
+import { isCascadeOptions, isLoadedOptions } from "./props";
 import type {
-  BooleanProps, ColumnBuilder, CompositeProps, DateProps, DisplayProps, LinearProps, LoadedOptions, NumberProps, OptionItem,
-  OptionList, PassThroughProps, RelationProps, TextProps,
+  BooleanProps, CompositeProps, DateProps, DisplayProps, LinearProps, LoadedOptions, NumberProps, OptionItem, OptionList,
+  Options, PassThroughProps, RelationProps, TextProps,
 } from "./props";
 import type { RelationInnerColumn, RelationInnerOption } from "./presets/relation";
-import { builderImpl } from "./internal";
-import type { ApplyMode } from "../options/types";
+import type { ColumnMetaSource } from "./read";
 
 /** 관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다 */
 export interface RelationField {
@@ -149,94 +157,155 @@ export interface KokoColumnGroup<T extends RowData> {
 /** `defineColumns` 배열의 한 칸 — 열, 열 묶음, 또는 직접 쓴 TanStack 열 정의 */
 export type KokoColumnInput<T extends RowData> = KokoColumn<T> | KokoColumnGroup<T> | (TableColumnDef<T, any> & { type?: never });
 
-const COLUMN_TYPES: ReadonlySet<string> = new Set<ColumnType>([
-  "text", "number", "date", "boolean", "relation", "linear", "composite", "display",
-]);
-const make = createColumnHelper<any>() as unknown as Record<ColumnType, (p: object) => ColumnBuilder<any, any, any>>;
+/** 만들고 있는 필터 — 종류(`variant`)는 처음부터 정해져 있다 */
+type ColumnFilter = Omit<FilterSpec<any>, "kind" | "variant"> & { kind?: AnyFilterKind; variant: FilterVariant };
 
-/** 객체 꼴의 줄임(`hidden` · `agg` 이름 · 값 배열 선택지 · 필터 줄임 · `fields`)을 빌더 props 로 편다 */
-function expand(type: string, input: Record<string, unknown>): Record<string, unknown> {
-  const { hidden, agg, total, filter, options, fields, ...rest } = input;
-  const out: Record<string, unknown> = { ...rest };
-  // 선택지가 있는 숫자 열(공통코드 idx 등)은 라벨을 그리므로 글자처럼 왼쪽
-  if (type === "number" && out.align === undefined && options === undefined) out.align = "right";
-  if (Array.isArray(options)) {
-    out.options = options.map((o) => (o !== null && typeof o === "object" ? o : { value: o, label: String(o) }));
-  } else if (options !== undefined) out.options = options;
-  const aggregations: AggregationId[] = agg === undefined || agg === false ? [] : typeof agg === "string" ? [agg as AggregationId] : [...(agg as AggregationId[])];
-  if (total !== undefined) {
-    if (agg === false) throw new Error(`[kokotable] defineColumns: 열 "${String(rest.key ?? rest.id)}" 에 agg: false 와 total 을 함께 줄 수 없습니다 — 바닥 합계는 같은 집계를 씁니다.`);
-    // 묶었을 때 바닥 줄은 맨 위 그룹의 집계를 합치므로 같은 함수가 열 집계에 있어야 한다
-    if (!aggregations.includes(total as AggregationId)) aggregations.push(total as AggregationId);
+/** 앱이 적은 필터 칸을 지금 필터 위에 얹는다 — 종류(`kind` · `variant`)가 바뀌면 판정과 연산자도 그 종류의 것으로 간다 */
+function mergeFilter(current: ColumnFilter, { kind, variant, ...rest }: Partial<ColumnFilter>): ColumnFilter {
+  if (kind) {
+    return {
+      ...current, ...rest, kind, variant: variant ?? filterKindVariant(kind),
+      operators: rest.operators ?? kind.offered ?? kind.operatorNames,
+      // 연산자를 하나도 적지 않았을 때만 종류의 기본 연산자를 쓴다 — 안 적으면 연산자 목록의 첫째가 기본이 된다
+      ...(rest.operators === undefined && rest.defaultOperator === undefined && kind.defaultOperator !== undefined
+        ? { defaultOperator: kind.defaultOperator }
+        : {}),
+    };
   }
-  if (aggregations.length) out.agg = { aggregations };
-  else if (agg === false) out.agg = false;
-  if (fields !== undefined) {
-    out.innerColumns = (fields as RelationField[]).map(({ header, type: kind, options: choices, ...f }) => ({
-      ...f, label: header, ...(kind ? { type: kind === "text" ? "string" : kind } : {}),
-      // 불러오는 선택지는 안쪽의 `loadOptions`(편집기가 열릴 때 한 번)로
-      ...(isLoadedOptions(choices as never)
-        ? { loadOptions: async () => [...await (choices as LoadedOptions<RelationInnerOption>).load()] }
-        : choices ? { options: [...(choices as readonly RelationInnerOption[])] } : {}),
-    }));
+  if (variant && variant !== current.variant) {
+    return {
+      ...current, ...rest, kind: builtinKindForVariant(variant), variant, operators: rest.operators ?? offeredOperators(variant),
+    };
   }
-  const visibility: Record<string, string> = {};
-  if (hidden === true) visibility.column = "hidden";
-  if (hidden === "always") { visibility.column = "never"; visibility.filter = "visible"; }
-  if (filter === false) visibility.filter = "hidden";
-  else if (filter === true) { /* 기본 필터 그대로 */ }
-  else if (typeof filter === "string") out.filter = { variant: filter };
-  else if (filter !== undefined) {
-    const { apply, ...spec } = filter as Record<string, unknown>;
-    if (apply !== undefined) spec.applyOnChange = apply === "instant";
-    if (spec.operators === "all") {
-      const variant = (spec.variant as FilterVariant | undefined) ?? (out.options !== undefined ? "select"
-        : type === "date" && out.withTime ? "datetime" : type as FilterVariant);
-      const all = OPERATORS_BY_VARIANT[variant];
-      if (!all) throw new Error(`[kokotable] defineColumns: "${String(out.key ?? out.id)}" 열의 필터 종류 "${variant}" 에는 operators: "all" 을 쓸 수 없습니다.`);
-      spec.operators = all;
-    }
-    out.filter = spec;
-  }
-  if (Object.keys(visibility).length) out.visibility = visibility;
-  return out;
+  return { ...current, ...rest };
 }
 
-function toBuilder(entry: { type: string } & Record<string, unknown>): ColumnBuilder<any, any, any> {
-  const { type, value, pin, ...shaped } = entry;
-  // 열 `total` → 바닥 줄 footer(앱이 props.footer 를 따로 주면 그쪽)
-  const total = shaped.total as FooterTotalFn | undefined;
-  const props = total && !(entry.props as { footer?: unknown } | undefined)?.footer
-    ? { ...(entry.props as object | undefined), footer: footerTotal(String(entry.id ?? entry.key), total) }
-    : entry.props;
-  delete shaped.props;
-  if (!COLUMN_TYPES.has(type)) {
-    throw new Error(
-      `[kokotable] defineColumns: 열 종류 "${type}" 를 모릅니다 — ${[...COLUMN_TYPES].join(" · ")} 가운데 하나를 쓰세요.`,
-    );
+/** 열의 필터 — 데이터 종류의 기본 → 열 종류의 것 → 선택지가 있으면 고르기 → 앱이 적은 것. 뒤의 것이 이긴다 */
+function toFilter(column: AnyColumn, kind: ColumnKind, options: Options | undefined): ColumnFilter {
+  const { type, hidden, filter: given } = column;
+  const variant = inferVariant({ dataType: kind.dataType });
+  let filter: ColumnFilter = { kind: builtinKindForVariant(variant), variant, operators: offeredOperators(variant) };
+  if (hidden || given === false) filter.hidden = given === false;
+  if (kind.filter) filter = mergeFilter(filter, kind.filter);
+
+  if (isCascadeOptions(options) && options.levels) {
+    // 나무 입력의 부정 연산자는 단계 AND 로 뜻이 서지 않아 없다
+    filter = mergeFilter(filter, options.tree
+      ? { kind: cascadeTreeKind(options.levels), variant: "multiSelect", operators: ["inArray"] }
+      : { kind: cascadeKind, variant: "select", operators: ["inArray", "notInArray"] });
+  } else if (options && (filter.variant === "text" || filter.variant === "number")) {
+    // 라벨과 저장값이 다른데 자유 입력이면 화면의 라벨을 쳐서 조용히 0건이 된다
+    filter = mergeFilter(filter, { variant: "select" });
   }
-  const rest = expand(type, shaped);
-  let builder: ColumnBuilder<any, any, any>;
-  if (type === "display") builder = make.display(rest);
+
+  if (typeof given === "string") filter = mergeFilter(filter, { variant: given });
+  else if (typeof given === "object") {
+    const { apply, allOption: _all, dateMode: _mode, operators, ...spec } = given;
+    const patch: Partial<ColumnFilter> = { ...spec, ...(apply !== undefined ? { applyOnChange: apply === "instant" } : {}) };
+    if (operators === "all") {
+      const asked = spec.variant ?? (column.options !== undefined ? "select" : kind.dataType === "datetime" ? "datetime" : type as FilterVariant);
+      patch.operators = OPERATORS_BY_VARIANT[asked];
+      if (!patch.operators) throw new Error(`[kokotable] defineColumns: "${String(column.key ?? column.id)}" 열의 필터 종류 "${asked}" 에는 operators: "all" 을 쓸 수 없습니다.`);
+    } else if (operators !== undefined) patch.operators = operators;
+    filter = mergeFilter(filter, patch);
+  }
+  if (kind.showFilter === false && hidden !== "always") filter.hidden = true;
+  return filter;
+}
+
+/** 선택지가 meta 에 남기는 것 — 고정 목록이나 불러오는 함수, 단계 선택지면 단계와 정렬까지 */
+function optionsMeta(options: Options, allOption: boolean): Partial<ColumnMeta> {
+  const source = (isCascadeOptions(options) ? options.items : options) as OptionList | LoadedOptions;
+  return {
+    ...(!isCascadeOptions(options) ? {}
+      : options.levels ? {
+        // 한 열이 단계 필드마다 필터와 정렬을 건다
+        cascadeFilterLevels: options.levels.map((key) => ({ key, operator: "inArray", operatorOptions: ["inArray", "notInArray"] })),
+        sortExpandsTo: [...options.levels],
+      } : { dependentFilter: { dependsOn: options.dependsOn!, items: options.items } }),
+    ...(isLoadedOptions(source)
+      ? { optionsLoad: source, optionsAll: allOption }
+      : { selectOptions: withAllOption(toSelectOptions(source), allOption) }),
+  };
+}
+
+/** 열이 켜는 집계 — `total` 의 함수도 넣는다: 묶었을 때 바닥 줄은 맨 위 그룹의 집계를 합친다 */
+function aggregationsOf({ agg, total, key, id }: AnyColumn): AggregationId[] {
+  if (agg === false && total !== undefined) {
+    throw new Error(`[kokotable] defineColumns: 열 "${String(key ?? id)}" 에 agg: false 와 total 을 함께 줄 수 없습니다 — 바닥 합계는 같은 집계를 씁니다.`);
+  }
+  const list = agg === undefined || agg === false ? [] : typeof agg === "string" ? [agg as AggregationId] : [...agg as readonly AggregationId[]];
+  return total === undefined || list.includes(total) ? list : [...list, total];
+}
+
+/** 열 하나를 표 열 정의로 만든다 — 열 종류의 기본 위에 앱이 적은 칸을 얹고, 딸린 열이 있으면 그 앞에 둔다 */
+function toColumnDefs<T extends RowData>(column: AnyColumn): Array<TableColumnDef<T, any>> {
+  const { header, sort, align, group, edit, total } = column;
+  const kind = KINDS[column.type](column);
   // 계산 열(`value`)과 필터로만 쓰는 열(`key` 없이 `id`)은 id 가 열 id 다
-  else if (value !== undefined || (rest.key === undefined && rest.id !== undefined)) {
-    const { id, ...others } = rest;
-    builder = make[type as ColumnType]({ ...others, key: id });
-  } else builder = make[type as ColumnType](rest);
-  // value 는 accessorFn 이다 — 앱이 props 로 준 것과 한 번에 넘긴다(setProps 는 덮어쓴다)
-  const passThrough = value !== undefined ? { ...(props as object | undefined), accessorFn: value } : props;
-  if (passThrough) builder.setProps(passThrough as PassThroughProps<any>);
-  if (pin === "left" || pin === "right") builderImpl(builder).mergeMeta({ pin });
-  return builder;
-}
+  const id = String(column.value !== undefined || column.key === undefined ? column.id : column.key);
+  const label = typeof header === "string" ? { label: header } : header;
+  const options = Array.isArray(column.options)
+    ? column.options.map((o: unknown) => (o !== null && typeof o === "object" ? o as OptionItem : { value: o, label: String(o) }))
+    : column.options as Options | undefined ?? kind.options;
+  const filter = typeof column.filter === "object" ? column.filter : undefined;
+  const aggregations = aggregationsOf(column);
+  const cell: CellSpec<any> = typeof column.cell === "function" ? { render: column.cell } : column.cell ?? {};
 
-function toBuildInput<T extends RowData>(entries: ReadonlyArray<KokoColumnInput<T>>): BuildColumnsInput<T> {
-  return entries.map((entry) => {
-    const e = entry as { type?: unknown; columns?: unknown };
-    if (typeof e.type === "string") return toBuilder(entry as unknown as { type: string } & Record<string, unknown>);
-    if (Array.isArray(e.columns)) return { ...entry, columns: toBuildInput(e.columns as ReadonlyArray<KokoColumnInput<T>>) };
-    return entry as TableColumnDef<T, any>;
-  }) as BuildColumnsInput<T>;
+  const meta: ColumnMeta = { dataType: kind.dataType, ...kind.meta };
+  if (label.tooltip !== undefined) meta.headerTooltip = label.tooltip;
+  if (label.def !== undefined) meta.header = label.def;
+  if (column.hidden || column.filter === false) {
+    meta.visibility = column.hidden === "always" ? "never" : column.hidden ? "hidden" : "visible";
+  }
+  if (options) Object.assign(meta, optionsMeta(options, filter?.allOption ?? true));
+  if (filter?.dateMode !== undefined) meta.dateFilterMode = filter.dateMode;
+  if (typeof sort === "object" && sort.expandsTo !== undefined) meta.sortExpandsTo = sort.expandsTo;
+  if (typeof group === "object") {
+    if (group.transform !== undefined) meta.groupTransform = group.transform;
+    if (group.transforms) meta.groupTransforms = [...group.transforms];
+    if (group.cascade) meta.groupCascade = group.cascade;
+  }
+  if (aggregations.length > 0) Object.assign(meta, { enableAgg: true, aggregations });
+  else if (column.agg === false || kind.agg === false) meta.enableAgg = false;
+  if (column.custom !== undefined) meta.custom = { ...column.custom };
+  for (const name of ["chip", "placeholder", "ellipsis", "tooltip"] as const) {
+    if (cell[name] !== undefined) Object.assign(meta, { [name]: cell[name] });
+  }
+  if (cell.format !== undefined) meta.format = { ...cell.format };
+  if (cell.link !== undefined) meta.link = { to: cell.link.to as (props: unknown) => string, ...(cell.link.external ? { external: true } : {}) };
+  if (edit !== undefined) meta.edit = typeof edit === "boolean" ? { enabled: edit } : { ...edit, enabled: edit.enabled ?? true };
+  const aligned = typeof align === "object" ? align : { cell: align ?? kind.align };
+  if (aligned.cell !== undefined) meta.align = aligned.cell;
+  if (aligned.header !== undefined) meta.headerAlign = aligned.header;
+
+  const def: Record<string, unknown> = { id, header: label.label, meta, filter: toFilter(column, kind, options) };
+  // 값은 바꾸지 않고 읽는다 — 필터 · 정렬 · 집계가 원값으로 계산하므로 셀만 다른 값을 보면 어긋난다
+  if (kind.accessor !== false) def.accessorFn = pathAccessor(id);
+
+  // 선택지는 표가 그려진 뒤에 올 수도 있다 — 표가 지금 쓰는 정의에서 라벨과 표기를 읽는다
+  const textOf = (ctx: any, value: unknown) =>
+    cellText((ctx.column?.columnDef ?? def) as ColumnMetaSource, value, cellOptionLabelsOf(ctx), tableLocaleOf(ctx.table));
+  const { render } = cell;
+  def.cell = render
+    ? (ctx: any) => {
+      const value = ctx.getValue();
+      const drawn = render({ value, row: ctx.row.original, rowIndex: ctx.row.index, columnId: id, renderedValue: textOf(ctx, value) });
+      return kind.dash ? drawn ?? "-" : drawn;
+    }
+    : kind.dash ? () => "-" : (ctx: any) => textOf(ctx, ctx.getValue());
+
+  for (const name of ["size", "minSize", "maxSize"] as const) if (column[name] !== undefined) def[name] = column[name];
+  const sortable = (typeof sort === "object" ? sort.enabled : sort) ?? kind.sort;
+  if (sortable !== undefined) def.enableSorting = sortable;
+  if (typeof sort === "object" && sort.descFirst !== undefined) def.sortDescFirst = sort.descFirst;
+  if ((group ?? kind.group) !== undefined) def.enableGrouping = (group ?? kind.group) !== false;
+
+  Object.assign(def, column.props);
+  if (total && !column.props?.footer) def.footer = footerTotal(String(column.id ?? column.key), total);
+  if (column.value !== undefined) def.accessorFn = column.value;
+  if (column.pin) def.meta = { ...def.meta as ColumnMeta, pin: column.pin };
+  return [...(kind.before ?? []).flatMap((c) => toColumnDefs<T>(c)), def as unknown as TableColumnDef<T, any>];
 }
 
 /**
@@ -253,5 +322,15 @@ function toBuildInput<T extends RowData>(entries: ReadonlyArray<KokoColumnInput<
  * @param entries - 열 · 열 묶음 · 직접 쓴 TanStack 열 정의.
  */
 export function defineColumns<T extends RowData>(entries: ReadonlyArray<KokoColumnInput<T>>): Array<TableColumnDef<T, any>> {
-  return buildColumns<T>(toBuildInput(entries));
+  return entries.flatMap((entry): Array<TableColumnDef<T, any>> => {
+    const { type, columns } = entry as { type?: unknown; columns?: unknown };
+    if (typeof type === "string") {
+      if (!Object.hasOwn(KINDS, type)) {
+        throw new Error(`[kokotable] defineColumns: 열 종류 "${type}" 를 모릅니다 — ${Object.keys(KINDS).join(" · ")} 가운데 하나를 쓰세요.`);
+      }
+      return toColumnDefs<T>(entry as unknown as AnyColumn);
+    }
+    if (Array.isArray(columns)) return [{ ...entry, columns: defineColumns<T>(columns as ReadonlyArray<KokoColumnInput<T>>) } as TableColumnDef<T, any>];
+    return [entry as TableColumnDef<T, any>];
+  });
 }

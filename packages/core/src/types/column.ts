@@ -2,7 +2,7 @@
  * 컬럼 정의 시 받는 타입 — 한눈에 보는 표.
  *
  * `TableColumnDef<T, V, Ext>` = TanStack `ColumnDef<T, V>` + 아래 세 필드.
- * `V` 는 셀 값 타입(helper 프리셋은 `key` 의 값 타입으로 추론한다. 점 경로는 `unknown`),
+ * `V` 는 셀 값 타입(`defineColumns` 의 열은 `key` 의 값 타입을 따른다),
  * `Ext` 는 `meta.custom` 의 타입(소비 앱 확장 슬롯. 기본 `{}`).
  *
  * | 위치 | 필드 | 뜻 |
@@ -19,25 +19,25 @@
  * | `FilterSpec` | `applyOnChange` / `debounceMs` | 값 변경 즉시 조회 · 그 지연(ms, 컬럼 단위가 `TableSearchOptions.debounceMs` 보다 우선) |
  * | `FilterSpec` | `defaultValue` | 초기값 |
  *
- * `ColumnMeta` 는 **슬라이스의 합**이다. 키마다 쓰는 메서드/프리셋과 읽는 접근자가 **한 모듈**에 있고, 이 파일은 그 모듈들을
+ * `ColumnMeta` 는 **슬라이스의 합**이다. 키마다 읽는 접근자가 **한 모듈**에 있고, 이 파일은 그 모듈들을
  * `import type` 으로 모아 합칠 뿐이다. `meta?.x` 를 직접 읽지 말고 그 모듈의 접근자를 부른다.
  *
  * | 슬라이스 | 모듈 | 키 | 쓰는 곳 → 읽는 접근자 |
  * |---|---|---|---|
- * | `CoreMeta` | `columns/read.ts` | `dataType` · `visibility` · `selectOptions` · `enableAgg` · `aggregations` | 생성자 · `setVisibility` · `setOptions` · `setAgg` → `columnDataType` · `columnVisibility` · `selectOptionsOf` · `aggregationOf` |
- * | `HeaderMeta` | `columns/headerMeta.ts` | `align` · `headerAlign` · `headerTooltip` · `header` | `setAlign` · `setHeader({ label, tooltip, def })` → `headerMetaOf` |
- * | `CellDecorMeta` | `columns/cellDecor.ts` | `chip` · `placeholder` · `ellipsis` · `tooltip` · `format` | `setCell({ format, chip, placeholder, ellipsis, tooltip })` → `cellDecorOf` · `numberFormatOf` |
- * | `EditMeta` | `columns/editMeta.ts` | `edit` | `setEdit` → `editOf` · `editKindOf` · `editOptionsOf` |
- * | `SortMeta` | `sorting/sortMeta.ts` | `sortExpandsTo` | `setSort({ expandsTo })` → `sortExpandsToOf` |
- * | `DateFilterMeta` | `columns/dateMeta.ts` | `dateFilterMode` | `setFilter({ dateMode })` → `dateFilterModeOf` |
- * | `LinkMeta` | `columns/presets/link.ts` | `link` | `setCell({ link })` → `linkOf` |
- * | `RelationMeta` | `columns/presets/relation.ts` | `relationColumns` | `h.relation` → `relationColumnsOf` |
- * | `LinearMeta` | `columns/presets/linear.ts` | `linearConfig` | `h.linear` → `linearConfigOf` |
- * | `AggRenderMeta` | `columns/presets/composite.ts` | `aggRender` | `h.composite` → `aggRenderOf` |
+ * | `CoreMeta` | `columns/read.ts` | `dataType` · `visibility` · `selectOptions` · `enableAgg` · `aggregations` | 열의 `type` · `hidden` · `options` · `agg` → `columnDataType` · `columnVisibility` · `selectOptionsOf` · `aggregationOf` |
+ * | `HeaderMeta` | `columns/headerMeta.ts` | `align` · `headerAlign` · `headerTooltip` · `header` | `align` · `header: { label, tooltip, def }` → `headerMetaOf` |
+ * | `CellDecorMeta` | `columns/cellDecor.ts` | `chip` · `placeholder` · `ellipsis` · `tooltip` · `format` | `cell: { format, chip, placeholder, ellipsis, tooltip }` → `cellDecorOf` · `numberFormatOf` |
+ * | `EditMeta` | `columns/editMeta.ts` | `edit` | `edit` → `editOf` · `editKindOf` · `editOptionsOf` |
+ * | `SortMeta` | `sorting/sortMeta.ts` | `sortExpandsTo` | `sort: { expandsTo }` → `sortExpandsToOf` |
+ * | `DateFilterMeta` | `columns/dateMeta.ts` | `dateFilterMode` | `filter: { dateMode }` → `dateFilterModeOf` |
+ * | `LinkMeta` | `columns/presets/link.ts` | `link` | `cell: { link }` → `linkOf` |
+ * | `RelationMeta` | `columns/presets/relation.ts` | `relationColumns` | `type: "relation"` 의 `fields` → `relationColumnsOf` |
+ * | `LinearMeta` | `columns/presets/linear.ts` | `linearConfig` | `type: "linear"` 의 `config` · `editor` → `linearConfigOf` |
+ * | `AggRenderMeta` | `columns/presets/composite.ts` | `aggRender` | `type: "composite"` 의 `aggRender` → `aggRenderOf` |
  * | `CascadeMeta` | `columns/presets/cascade.ts` | `cascadeFilterLevels` | `options: cascade({ levels })` → `cascadeLevelsOf` |
  * | `DependentFilterSlice` | `columnFilters/dependentFilter.ts` | `dependentFilter` | `options: cascade({ dependsOn })` → `dependentFilterOf` |
  * | `OptionsMeta` | `columns/options.ts` | `optionsLoad` · `optionsAll` | `options: load(fn)` → `selectOptionsOf` · `optionsLoadingOf` |
- * | — | `columns/read.ts` | `custom?: Ext` | `setCustom` → `customOf` |
+ * | — | `columns/read.ts` | `custom?: Ext` | `custom` → `customOf` |
  *
  * 필터 값 타입은 셀 값 타입 `V` 와 **독립**이다(숫자 컬럼의 범위 필터는 `[number, number]`).
  * `filter.kind` 가 있으면 필터 값·연산자 타입은 kind 가 정한다(`FilterSpecOf<K>`, `FilterSpecInput`).
@@ -82,7 +82,7 @@ export interface EditSpec<T extends RowData = any> {
    */
   variant?: "dropdown" | "chip" | "button";
   /**
-   * 고르기 목록 — 기본은 열의 선택지(`setFilter({ options })`, 참거짓 열이면 "참"·"거짓")다.
+   * 고르기 목록 — 기본은 열의 선택지(`options`, 참거짓 열이면 "참"·"거짓")다.
    * 행마다 좁힐 때만 함수 `(row, options) => options` 를 준다. 배열을 주면 열 선택지 대신 그 목록을 쓴다.
    */
   options?: SelectOption[] | ((row: T, options: SelectOption[]) => SelectOption[]);
@@ -134,15 +134,15 @@ export type ColumnDataType =
 
 /**
  * 날짜 열 필터의 범위 입력 방식 — `month` · `quarter` · `year` 는 그 기간 하나를 골라 범위로 채우고, `range` 는 시작·끝 날짜를 직접 넣는다.
- * 열에서는 `setFilter({ dateMode })` 로 정한다.
+ * 열에서는 `filter: { dateMode }` 로 정한다.
  */
 export type DateFilterMode = "month" | "quarter" | "year" | "range";
 
 /**
- * 컬럼 표시 — 표 축만 말한다. 필터 축은 `filter.hidden`(`setVisibility({ filter })`) 이 따로 정한다.
+ * 컬럼 표시 — 표 축만 말한다. 필터 축은 `filter.hidden` 이 따로 정한다. 열에서는 `hidden: true` 가 `"hidden"`, `hidden: "always"` 가 `"never"` 다.
  * - `"hidden"` — 기본 숨김. 열 표시 메뉴·프리셋으로 켤 수 있다.
  * - `"never"` — 영구 숨김. 토글·프리셋으로도 안 보이고 정렬·그룹·집계 후보·내보내기에서도 빠진다.
- *   필터는 **기본으로 같이 꺼지지만**(고스트 필터 방지) `filter: "visible"` 을 명시하면 남는다 —
+ *   필터는 **기본으로 같이 꺼지지만**(고스트 필터 방지) `filter.hidden: false` 면 남는다(`hidden: "always"` 가 그렇다) —
  *   통합 열이 이미 보여 주는 값을 필터로만 쓰고 싶을 때.
  */
 export type ColumnVisibility = "visible" | "hidden" | "never";
@@ -169,7 +169,7 @@ export type AggRenderFn = (values: AggRenderValues, column?: unknown) => ReactNo
  * 컬럼 메타 — 슬라이스의 합. 각 슬라이스는 자기 모듈이 쓰고 읽는다(파일 머리 표).
  *
  * 필터 관련 항목은 `FilterSpec` 에 있다(`filter.hidden` 등). `visibility` 는 순수하게 **컬럼 표시** 여부이며
- * 빌더(`setVisibility`)가 정의 시점에 확정해 둔다 — 읽는 쪽은 `columns/read.ts` 의 접근자를 쓰고 다시 해석하지 않는다.
+ * `defineColumns` 가 정의 시점에 확정해 둔다 — 읽는 쪽은 `columns/read.ts` 의 접근자를 쓰고 다시 해석하지 않는다.
  */
 export interface ColumnMeta<Ext = {}>
   extends CoreMeta, HeaderMeta, CellDecorMeta, EditMeta, SortMeta, DateFilterMeta,
@@ -189,7 +189,7 @@ export interface ColumnMeta<Ext = {}>
  *
  * `V` 의 기본값이 `any` 인 이유: `ColumnDef<T, V>` 는 `cell` 콜백 때문에 `V` 에 반변이라
  * `TableColumnDef<T, number>` 가 `TableColumnDef<T, unknown>` 에 들어가지 않는다.
- * helper 가 값 타입을 추론해 내놓는 컬럼을 `TableColumnDef<T>` 파라미터가 그대로 받으려면
+ * 값 타입이 정해진 컬럼을 `TableColumnDef<T>` 파라미터가 그대로 받으려면
  * 기본값이 `any` 여야 한다 (기존 호출부는 전부 `TableColumnDef<T, any>` 를 받고 있었다).
  */
 export type TableColumnDef<T extends RowData, V = any, Ext = {}> = ColumnDef<T, V> & {
@@ -232,7 +232,7 @@ export type ColumnKey<T> = Path<T> | (string & {});
 
 /**
  * 행 타입 `T` 에서 키 `K` 의 값 타입. **점 경로도 푼다**. 어느 쪽도 아니면 `unknown`.
- * helper 프리셋이 `key` 리터럴로 `TableColumnDef<T, V>` 의 `V` 를 추론하는 데 쓴다.
+ * `defineColumns` 가 `key` 로 셀 값 타입을 정하는 데 쓴다.
  */
 export type ValueOfKey<T, K extends string> =
   K extends keyof T ? T[K]

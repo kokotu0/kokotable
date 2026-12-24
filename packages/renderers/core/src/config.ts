@@ -110,7 +110,7 @@ export interface KokoTableDefaults {
    */
   debounceMs: number;
   /**
-   * 표 전체 셀 정렬 기본값 (컬럼 `setAlign` 이 우선). 기본 center
+   * 표 전체 셀 정렬 기본값 (컬럼 `align` 이 우선). 기본 center
    * @default "center"
    */
   cellAlign: CellAlign;

@@ -33,7 +33,7 @@ export interface TableDefinition<T extends RowData> {
   /** 화면 식별자 — 서버 캐시 키 접두·URL·프리셋 저장 키의 기준 */
   key: string;
   /**
-   * 열 빌더를 buildColumns로 만든 열 정의. 필터·정렬·그룹·셀 표시가 같은 정의를 읽는다.
+   * `defineColumns` 로 만든 열 정의. 필터·정렬·그룹·셀 표시가 같은 정의를 읽는다.
    */
   columns: TableColumnDefs<T>;
   /**

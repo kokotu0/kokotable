@@ -245,7 +245,7 @@ interface AiInnerColumnMeta
 
 타입 · `packages/core/src/columns/props.ts`
 
-열의 `align` 칸(= `setAlign`) — 글자면 칸 정렬, `{ cell, header }` 면 칸·머리글을 따로 정한다.
+열의 `align` 칸 — 글자면 칸 정렬, `{ cell, header }` 면 칸·머리글을 따로 정한다.
 
 ```ts
 type AlignProp = CellAlign | { cell?: CellAlign; header?: CellAlign };
@@ -410,7 +410,7 @@ const BUILTIN_FILTER_KINDS: readonly [FilterKind<"text", TextFilterValue, TextOp
 
 값 · `packages/core/src/filters/kinds/index.ts`
 
-variant → 내장 kind. `ColumnBuilder.setFilter({ variant })` / `dataType` 유추가 kind 를 함께 붙이는 표.
+variant → 내장 kind. 열의 `filter: { variant }` 와 `dataType` 유추가 kind 를 함께 붙이는 표.
 `custom` 은 kind 가 없다(호출부가 `render` 로 값 해석을 전담).
 
 ```ts
@@ -689,7 +689,7 @@ type CellRender<T extends RowData, V = unknown> = (props: CellRenderProps<T, V>)
 
 타입 · `packages/core/src/columns/cellDecor.ts`
 
-`setCell` 객체 인자 — 칸이 보이는 법을 모두 여기 하나에
+열의 `cell` 에 적는 객체 — 칸이 보이는 법을 모두 여기 하나에
 
 ```ts
 interface CellSpec<T extends RowData, V = unknown>
@@ -890,7 +890,7 @@ type ColumnKey<T> = Path<T> | (string & {});
 컬럼 메타 — 슬라이스의 합. 각 슬라이스는 자기 모듈이 쓰고 읽는다(파일 머리 표).
 
 필터 관련 항목은 `FilterSpec` 에 있다(`filter.hidden` 등). `visibility` 는 순수하게 **컬럼 표시** 여부이며
-빌더(`setVisibility`)가 정의 시점에 확정해 둔다 — 읽는 쪽은 `columns/read.ts` 의 접근자를 쓰고 다시 해석하지 않는다.
+`defineColumns` 가 정의 시점에 확정해 둔다 — 읽는 쪽은 `columns/read.ts` 의 접근자를 쓰고 다시 해석하지 않는다.
 
 ```ts
 interface ColumnMeta<Ext = {}> extends CoreMeta, HeaderMeta, CellDecorMeta, EditMeta, SortMeta, DateFilterMeta,
@@ -905,9 +905,9 @@ interface ColumnMeta<Ext = {}> extends CoreMeta, HeaderMeta, CellDecorMeta, Edit
 | `selectOptions?` | `SelectOption[] \| undefined` | 미기재 | select/multiSelect 선택지 |
 | `enableAgg?` | `boolean \| undefined` | 미기재 | 집계 활성 여부 |
 | `aggregations?` | `AggregationId[] \| undefined` | 미기재 | 집계 함수 id — 내장 키는 자동완성, 레지스트리에 등록한 사용자 집계는 문자열 |
-| `groupTransform?` | `GroupingTransform \| null \| undefined` | 미기재 | 그룹 기본 묶는 단위 — `setGroup({ transform })`. 사용자가 그룹 설정에서 바꿀 수 있다 |
-| `groupTransforms?` | `readonly GroupingTransform[] \| undefined` | 미기재 | 그룹 설정에서 고를 단위 목록 — `setGroup({ transforms })`. 없으면 열 타입의 기본 목록 |
-| `groupCascade?` | `CascadeGrouping \| undefined` | 미기재 | 통합 열의 기본 묶는 방식 — `setGroup({ cascade })` |
+| `groupTransform?` | `GroupingTransform \| null \| undefined` | 미기재 | 그룹 기본 묶는 단위 — `group: { transform }`. 사용자가 그룹 설정에서 바꿀 수 있다 |
+| `groupTransforms?` | `readonly GroupingTransform[] \| undefined` | 미기재 | 그룹 설정에서 고를 단위 목록 — `group: { transforms }`. 없으면 열 타입의 기본 목록 |
+| `groupCascade?` | `CascadeGrouping \| undefined` | 미기재 | 통합 열의 기본 묶는 방식 — `group: { cascade }` |
 | `pin?` | `"left" \| "right" \| undefined` | 미기재 | 처음 고정할 쪽 — `defineColumns` 의 `pin`. 표의 처음 열 고정(`columnPinning`)이 이것을 모은다 |
 | `align?` | `CellAlign \| undefined` | 미기재 | 셀 내용 정렬 — 렌더러가 읽는다. 미지정 시 표 기본(`cellAlign`) |
 | `headerAlign?` | `CellAlign \| undefined` | 미기재 | 헤더 정렬 — 미지정 시 `align` 을 따른다 |
@@ -960,17 +960,17 @@ interface ColumnProps<T extends RowData, K extends string = string, V = ValueOfK
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `key` | `K` | 해당 없음 (필수) | 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id |
-| `header` | `HeaderProp` | 해당 없음 (필수) | = `setHeader` |
-| `visibility?` | `VisibilitySpec` | 미기재 | = `setVisibility` |
-| `filter?` | `FilterProps<D>` | 미기재 | = `setFilter` |
-| `sort?` | `boolean \| SortSpec` | 미기재 | = `setSort` |
-| `group?` | `GroupProp` | 미기재 | = `setGroup` |
-| `agg?` | `AggProp` | 미기재 | = `setAgg` |
-| `options?` | `Options<OptionValue<V>>` | 미기재 | = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
-| `custom?` | `ColumnCustom` | 미기재 | = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
-| `cell?` | `CellProp<T, V, D>` | 미기재 | = `setCell` (셀 정의) |
-| `edit?` | `EditProp<T>` | 미기재 | = `setEdit` (셀 정의) |
-| `align?` | `AlignProp` | 미기재 | = `setAlign` (셀 정의) |
+| `header` | `HeaderProp` | 해당 없음 (필수) | 머리글 — 글자, 또는 툴팁 · 헤더 정의까지 적은 객체 |
+| `visibility?` | `VisibilitySpec` | 미기재 | 표와 필터 구역에서의 표시 |
+| `filter?` | `FilterProps<D>` | 미기재 | 필터 — 입력 종류 · 연산자 · 거는 때 |
+| `sort?` | `boolean \| SortSpec` | 미기재 | 정렬 — 켜고 끄기, 첫 클릭 방향, 서버에 대신 보낼 필드 |
+| `group?` | `GroupProp` | 미기재 | 이 열로 묶을 수 있는가(기본 꺼짐). 객체면 묶는 단위까지 정한다 |
+| `agg?` | `AggProp` | 미기재 | 묶은 그룹 줄의 집계 |
+| `options?` | `Options<OptionValue<V>>` | 미기재 | 선택지 — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
+| `custom?` | `ColumnCustom` | 미기재 | 앱의 칸 — 라이브러리는 읽지 않는다. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
+| `cell?` | `CellProp<T, V, D>` | 미기재 | 셀 — 렌더러 함수, 또는 표기 · 칩 · 링크 · 툴팁 등을 적은 객체 |
+| `edit?` | `EditProp<T>` | 미기재 | 셀 편집 — 켜고 끄기, 또는 편집 정의 객체 |
+| `align?` | `AlignProp` | 미기재 | 칸 정렬 — 글자, 또는 `{ cell, header }` |
 | `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
 | `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
 | `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
@@ -1013,10 +1013,10 @@ type ColumnTransform =
 
 타입 · `packages/core/src/types/column.ts`
 
-컬럼 표시 — 표 축만 말한다. 필터 축은 `filter.hidden`(`setVisibility({ filter })`) 이 따로 정한다.
+컬럼 표시 — 표 축만 말한다. 필터 축은 `filter.hidden` 이 따로 정한다. 열에서는 `hidden: true` 가 `"hidden"`, `hidden: "always"` 가 `"never"` 다.
 - `"hidden"` — 기본 숨김. 열 표시 메뉴·프리셋으로 켤 수 있다.
 - `"never"` — 영구 숨김. 토글·프리셋으로도 안 보이고 정렬·그룹·집계 후보·내보내기에서도 빠진다.
-  필터는 **기본으로 같이 꺼지지만**(고스트 필터 방지) `filter: "visible"` 을 명시하면 남는다 —
+  필터는 **기본으로 같이 꺼지지만**(고스트 필터 방지) `filter.hidden: false` 면 남는다(`hidden: "always"` 가 그렇다) —
   통합 열이 이미 보여 주는 값을 필터로만 쓰고 싶을 때.
 
 ```ts
@@ -1027,7 +1027,7 @@ type ColumnVisibility = "visible" | "hidden" | "never";
 
 타입 · `packages/core/src/columns/presets/composite.ts`
 
-합성 열(`h.composite`)의 부품 하나 — 서버가 집계할 열 `key` 와 집계 함수 `agg`. 부품마다 숨김 집계 열이 딸려 나온다
+합성 열의 부품 하나 — 서버가 집계할 열 `key` 와 집계 함수 `agg`. 부품마다 숨김 집계 열이 딸려 나온다
 
 ```ts
 interface CompositeComponent
@@ -1053,18 +1053,18 @@ interface CompositeProps<T extends RowData, K extends string = string> extends O
 | `components` | `CompositeComponent[]` | 해당 없음 (필수) | 복합 값을 구성할 필드 목록. |
 | `cell` | `CellProp<T, ValueOfKey<T, K>, "composite">` | 해당 없음 (필수) | 복합 값을 표시할 셀 렌더러. |
 | `aggRender?` | `AggRenderFn` | 미기재 | 복합 열의 집계 결과 렌더러. |
-| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
+| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | 선택지 — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
 | `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
-| `custom?` | `ColumnCustom \| undefined` | 미기재 | = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
-| `header` | `HeaderProp` | 해당 없음 (필수) | = `setHeader` |
+| `custom?` | `ColumnCustom \| undefined` | 미기재 | 앱의 칸 — 라이브러리는 읽지 않는다. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
+| `header` | `HeaderProp` | 해당 없음 (필수) | 머리글 — 글자, 또는 툴팁 · 헤더 정의까지 적은 객체 |
 | `key` | `K` | 해당 없음 (필수) | 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id |
-| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | = `setVisibility` |
-| `agg?` | `AggProp \| undefined` | 미기재 | = `setAgg` |
-| `filter?` | `FilterProps<"composite"> \| undefined` | 미기재 | = `setFilter` |
-| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | = `setSort` |
-| `group?` | `GroupProp \| undefined` | 미기재 | = `setGroup` |
-| `edit?` | `EditProp<T> \| undefined` | 미기재 | = `setEdit` (셀 정의) |
-| `align?` | `AlignProp \| undefined` | 미기재 | = `setAlign` (셀 정의) |
+| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | 표와 필터 구역에서의 표시 |
+| `agg?` | `AggProp \| undefined` | 미기재 | 묶은 그룹 줄의 집계 |
+| `filter?` | `FilterProps<"composite"> \| undefined` | 미기재 | 필터 — 입력 종류 · 연산자 · 거는 때 |
+| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | 정렬 — 켜고 끄기, 첫 클릭 방향, 서버에 대신 보낼 필드 |
+| `group?` | `GroupProp \| undefined` | 미기재 | 이 열로 묶을 수 있는가(기본 꺼짐). 객체면 묶는 단위까지 정한다 |
+| `edit?` | `EditProp<T> \| undefined` | 미기재 | 셀 편집 — 켜고 끄기, 또는 편집 정의 객체 |
+| `align?` | `AlignProp \| undefined` | 미기재 | 칸 정렬 — 글자, 또는 `{ cell, header }` |
 | `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
 | `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
 
@@ -1113,8 +1113,8 @@ interface ContentStatus
 
 타입 · `packages/core/src/columns/read.ts`
 
-코어 슬라이스 — 이 모듈이 소유하는 키. `dataType`(생성자) · `visibility`(`setVisibility`) ·
-`selectOptions`(`setOptions`) · `enableAgg`/`aggregations`(`setAgg`). 읽기는 아래 접근자.
+코어 슬라이스 — 이 모듈이 소유하는 키. `dataType`(열의 `type`) · `visibility`(`hidden`) ·
+`selectOptions`(`options`) · `enableAgg`/`aggregations`(`agg` · `total`). 읽기는 아래 접근자.
 
 ```ts
 interface CoreMeta
@@ -1127,9 +1127,9 @@ interface CoreMeta
 | `selectOptions?` | `SelectOption[]` | 미기재 | select/multiSelect 선택지 |
 | `enableAgg?` | `boolean` | 미기재 | 집계 활성 여부 |
 | `aggregations?` | `AggregationId[]` | 미기재 | 집계 함수 id — 내장 키는 자동완성, 레지스트리에 등록한 사용자 집계는 문자열 |
-| `groupTransform?` | `GroupingTransform \| null` | 미기재 | 그룹 기본 묶는 단위 — `setGroup({ transform })`. 사용자가 그룹 설정에서 바꿀 수 있다 |
-| `groupTransforms?` | `readonly GroupingTransform[]` | 미기재 | 그룹 설정에서 고를 단위 목록 — `setGroup({ transforms })`. 없으면 열 타입의 기본 목록 |
-| `groupCascade?` | `CascadeGrouping` | 미기재 | 통합 열의 기본 묶는 방식 — `setGroup({ cascade })` |
+| `groupTransform?` | `GroupingTransform \| null` | 미기재 | 그룹 기본 묶는 단위 — `group: { transform }`. 사용자가 그룹 설정에서 바꿀 수 있다 |
+| `groupTransforms?` | `readonly GroupingTransform[]` | 미기재 | 그룹 설정에서 고를 단위 목록 — `group: { transforms }`. 없으면 열 타입의 기본 목록 |
+| `groupCascade?` | `CascadeGrouping` | 미기재 | 통합 열의 기본 묶는 방식 — `group: { cascade }` |
 | `pin?` | `"left" \| "right"` | 미기재 | 처음 고정할 쪽 — `defineColumns` 의 `pin`. 표의 처음 열 고정(`columnPinning`)이 이것을 모은다 |
 
 관련: [`ColumnDataType`](api-engine.md#columndatatype) · [`ColumnVisibility`](api-engine.md#columnvisibility) · [`SelectOption`](api-engine.md#selectoption) · [`AggregationId`](api-kokotable.md#aggregationid) · [`GroupingTransform`](api-engine.md#groupingtransform) · [`CascadeGrouping`](api-engine.md#cascadegrouping)
@@ -1350,7 +1350,7 @@ interface DateFilterMeta
 타입 · `packages/core/src/types/column.ts`
 
 날짜 열 필터의 범위 입력 방식 — `month` · `quarter` · `year` 는 그 기간 하나를 골라 범위로 채우고, `range` 는 시작·끝 날짜를 직접 넣는다.
-열에서는 `setFilter({ dateMode })` 로 정한다.
+열에서는 `filter: { dateMode }` 로 정한다.
 
 ```ts
 type DateFilterMode = "month" | "quarter" | "year" | "range";
@@ -1395,17 +1395,17 @@ interface DateProps<T extends RowData, K extends string = string> extends Column
 |---|---|---|---|
 | `withTime?` | `boolean` | 미기재 | 시각까지 받음(dataType `datetime`). 기본 꺼짐 |
 | `key` | `K` | 해당 없음 (필수) | 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id |
-| `header` | `HeaderProp` | 해당 없음 (필수) | = `setHeader` |
-| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | = `setVisibility` |
-| `filter?` | `FilterProps<"date"> \| undefined` | 미기재 | = `setFilter` |
-| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | = `setSort` |
-| `group?` | `GroupProp \| undefined` | 미기재 | = `setGroup` |
-| `agg?` | `AggProp \| undefined` | 미기재 | = `setAgg` |
-| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
-| `custom?` | `ColumnCustom \| undefined` | 미기재 | = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
-| `cell?` | `CellProp<T, ValueOfKey<T, K>, "date"> \| undefined` | 미기재 | = `setCell` (셀 정의) |
-| `edit?` | `EditProp<T> \| undefined` | 미기재 | = `setEdit` (셀 정의) |
-| `align?` | `AlignProp \| undefined` | 미기재 | = `setAlign` (셀 정의) |
+| `header` | `HeaderProp` | 해당 없음 (필수) | 머리글 — 글자, 또는 툴팁 · 헤더 정의까지 적은 객체 |
+| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | 표와 필터 구역에서의 표시 |
+| `filter?` | `FilterProps<"date"> \| undefined` | 미기재 | 필터 — 입력 종류 · 연산자 · 거는 때 |
+| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | 정렬 — 켜고 끄기, 첫 클릭 방향, 서버에 대신 보낼 필드 |
+| `group?` | `GroupProp \| undefined` | 미기재 | 이 열로 묶을 수 있는가(기본 꺼짐). 객체면 묶는 단위까지 정한다 |
+| `agg?` | `AggProp \| undefined` | 미기재 | 묶은 그룹 줄의 집계 |
+| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | 선택지 — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
+| `custom?` | `ColumnCustom \| undefined` | 미기재 | 앱의 칸 — 라이브러리는 읽지 않는다. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
+| `cell?` | `CellProp<T, ValueOfKey<T, K>, "date"> \| undefined` | 미기재 | 셀 — 렌더러 함수, 또는 표기 · 칩 · 링크 · 툴팁 등을 적은 객체 |
+| `edit?` | `EditProp<T> \| undefined` | 미기재 | 셀 편집 — 켜고 끄기, 또는 편집 정의 객체 |
+| `align?` | `AlignProp \| undefined` | 미기재 | 칸 정렬 — 글자, 또는 `{ cell, header }` |
 | `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
 | `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
 | `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
@@ -1589,7 +1589,7 @@ interface EditMeta
 
 타입 · `packages/core/src/columns/props.ts`
 
-열의 `edit` 칸(= `setEdit`) — `true`/`false` 로 켜고 끄거나, 편집 정의 객체를 준다(객체에서 `enabled` 를 빼면 켠다).
+열의 `edit` 칸 — `true`/`false` 로 켜고 끄거나, 편집 정의 객체를 준다(객체에서 `enabled` 를 빼면 켠다).
 
 ```ts
 type EditProp<T extends RowData> = boolean | EditSpecInput<T>;
@@ -1612,7 +1612,7 @@ interface EditSpec<T extends RowData = any>
 | `enabled` | `boolean` | 해당 없음 (필수) | 셀 편집을 허용할지 여부. |
 | `kind?` | `EditKind` | 미기재 | 값을 편집할 입력 종류. |
 | `variant?` | `"dropdown" \| "chip" \| "button"` | `"dropdown"` | 선택형 편집기의 표시 방식. |
-| `options?` | `SelectOption[] \| ((row: T, options: SelectOption[]) => SelectOption[])` | 미기재 | 고르기 목록 — 기본은 열의 선택지(`setFilter({ options })`, 참거짓 열이면 "참"·"거짓")다. 행마다 좁힐 때만 함수 `(row, options) => options` 를 준다. 배열을 주면 열 선택지 대신 그 목록을 쓴다. |
+| `options?` | `SelectOption[] \| ((row: T, options: SelectOption[]) => SelectOption[])` | 미기재 | 고르기 목록 — 기본은 열의 선택지(`options`, 참거짓 열이면 "참"·"거짓")다. 행마다 좁힐 때만 함수 `(row, options) => options` 를 준다. 배열을 주면 열 선택지 대신 그 목록을 쓴다. |
 | `color?` | `string` | `"primary"` | 칩·버튼 편집기에 적용할 MUI 색상. |
 | `size?` | `"small" \| "medium"` | `"small"` | 칩·버튼 편집기의 크기. |
 | `onCommit?` | `EditCommit<T>` | 미기재 | 이 열의 값 확정 — 있으면 표의 `edit.onCommit` 대신 이것만 불린다(좁은 것이 이긴다, 두 번 저장하지 않는다). 둘 다 없으면 `row[key]` 에 직접 반영한다 |
@@ -2211,7 +2211,7 @@ interface FilterSpec<V = unknown>
 | `operators?` | `readonly FilterOperator[]` | 미기재 | 미지정 시 `OPERATORS_BY_VARIANT[variant]` |
 | `defaultOperator?` | `FilterOperator` | 미기재 | 미지정 시 `operators[0]` |
 | `render?` | `FilterRender<V>` | 미기재 | 커스텀 입력. 지정하면 variant 기본 렌더러 대신 이것이 쓰인다 |
-| `hidden?` | `boolean` | 미기재 | 필터 UI 에서 완전히 제외 (`setVisibility({ filter: "hidden" })`). `column: "never"` 의 기본값은 true 이고 `filter: "visible"` 을 명시하면 false |
+| `hidden?` | `boolean` | 미기재 | 필터 UI 에서 완전히 제외 — 열의 `filter: false`. `hidden: "always"` 인 열은 false 로 남아 필터만 보인다 |
 | `detail?` | `boolean` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean` | 미기재 | 선택·다중선택 입력에 **"(비어 있음)" 선택지**를 둘지 (기본 false — `true` 일 때만 나온다). NOT NULL 컬럼에는 뜻이 없는 선택지라 켜지 않는다. 컬럼이 nullable 인지는 코어가 알 수 없으므로 자동 판정하지 않는다. 센티널(`EMPTY_FILTER_VALUE`) 의 의미는 그대로다 — 이 값이 정하는 것은 **선택지 노출**뿐이라, URL·프리셋으로 복원된 EMPTY 값은 계속 동작한다. |
@@ -2894,18 +2894,18 @@ interface LinearProps<T extends RowData, K extends string = string> extends Colu
 |---|---|---|---|
 | `config` | `Partial<LinearFilterValue>` | 해당 없음 (필수) | 선형 필터의 테이블·대상·측정값 연결 설정. |
 | `editor?` | `LinearEditorMeta` | 미기재 | 편집기 재료 — 대상 검색·후보·수량 사용 여부. 값에는 실리지 않는다 |
-| `filter?` | `FilterProps<"linear"> & { operators?: readonly LinearOperatorName[] }` | 미기재 | = `setFilter` |
+| `filter?` | `FilterProps<"linear"> & { operators?: readonly LinearOperatorName[] }` | 미기재 | 필터 — 입력 종류 · 연산자 · 거는 때 |
 | `key` | `K` | 해당 없음 (필수) | 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id |
-| `header` | `HeaderProp` | 해당 없음 (필수) | = `setHeader` |
-| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | = `setVisibility` |
-| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | = `setSort` |
-| `group?` | `GroupProp \| undefined` | 미기재 | = `setGroup` |
-| `agg?` | `AggProp \| undefined` | 미기재 | = `setAgg` |
-| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
-| `custom?` | `ColumnCustom \| undefined` | 미기재 | = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
-| `cell?` | `CellProp<T, ValueOfKey<T, K>, "linear"> \| undefined` | 미기재 | = `setCell` (셀 정의) |
-| `edit?` | `EditProp<T> \| undefined` | 미기재 | = `setEdit` (셀 정의) |
-| `align?` | `AlignProp \| undefined` | 미기재 | = `setAlign` (셀 정의) |
+| `header` | `HeaderProp` | 해당 없음 (필수) | 머리글 — 글자, 또는 툴팁 · 헤더 정의까지 적은 객체 |
+| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | 표와 필터 구역에서의 표시 |
+| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | 정렬 — 켜고 끄기, 첫 클릭 방향, 서버에 대신 보낼 필드 |
+| `group?` | `GroupProp \| undefined` | 미기재 | 이 열로 묶을 수 있는가(기본 꺼짐). 객체면 묶는 단위까지 정한다 |
+| `agg?` | `AggProp \| undefined` | 미기재 | 묶은 그룹 줄의 집계 |
+| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | 선택지 — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
+| `custom?` | `ColumnCustom \| undefined` | 미기재 | 앱의 칸 — 라이브러리는 읽지 않는다. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
+| `cell?` | `CellProp<T, ValueOfKey<T, K>, "linear"> \| undefined` | 미기재 | 셀 — 렌더러 함수, 또는 표기 · 칩 · 링크 · 툴팁 등을 적은 객체 |
+| `edit?` | `EditProp<T> \| undefined` | 미기재 | 셀 편집 — 켜고 끄기, 또는 편집 정의 객체 |
+| `align?` | `AlignProp \| undefined` | 미기재 | 칸 정렬 — 글자, 또는 `{ cell, header }` |
 | `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
 | `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
 | `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
@@ -3379,7 +3379,7 @@ type PassOperator = "auto" | "custom";
 
 타입 · `packages/core/src/columns/props.ts`
 
-`setProps` — 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길.
+열의 `props` — 이름 붙은 칸이 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길.
 `sortingFn` · `filterFn` 은 받아도 쓰지 않는다 — 정렬과 필터는 서버와 같은 규칙으로 표가 한다.
 
 ```ts
@@ -3800,7 +3800,7 @@ interface RelationFilterValue
 
 타입 · `packages/core/src/columns/presets/relation.ts`
 
-관계 열(`h.relation`)의 하위 컬럼 하나 — 조건 편집기에서 고를 필드와, 그 연산자 · 값 입력을 정하는 `type` · `operators` · `options`.
+관계 열의 하위 컬럼 하나 — 조건 편집기에서 고를 필드와, 그 연산자 · 값 입력을 정하는 `type` · `operators` · `options`.
 
 ```ts
 interface RelationInnerColumn
@@ -3895,18 +3895,18 @@ interface RelationProps<T extends RowData, K extends string = string> extends Co
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `innerColumns` | `RelationInnerColumn[]` | 해당 없음 (필수) | 관계 필터에서 조건을 걸 수 있는 하위 필드. |
-| `filter?` | `FilterProps<"relation"> & { operators?: readonly RelationOperatorName[] }` | 미기재 | = `setFilter` |
+| `filter?` | `FilterProps<"relation"> & { operators?: readonly RelationOperatorName[] }` | 미기재 | 필터 — 입력 종류 · 연산자 · 거는 때 |
 | `key` | `K` | 해당 없음 (필수) | 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id |
-| `header` | `HeaderProp` | 해당 없음 (필수) | = `setHeader` |
-| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | = `setVisibility` |
-| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | = `setSort` |
-| `group?` | `GroupProp \| undefined` | 미기재 | = `setGroup` |
-| `agg?` | `AggProp \| undefined` | 미기재 | = `setAgg` |
-| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
-| `custom?` | `ColumnCustom \| undefined` | 미기재 | = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
-| `cell?` | `CellProp<T, ValueOfKey<T, K>, "relation"> \| undefined` | 미기재 | = `setCell` (셀 정의) |
-| `edit?` | `EditProp<T> \| undefined` | 미기재 | = `setEdit` (셀 정의) |
-| `align?` | `AlignProp \| undefined` | 미기재 | = `setAlign` (셀 정의) |
+| `header` | `HeaderProp` | 해당 없음 (필수) | 머리글 — 글자, 또는 툴팁 · 헤더 정의까지 적은 객체 |
+| `visibility?` | `VisibilitySpec \| undefined` | 미기재 | 표와 필터 구역에서의 표시 |
+| `sort?` | `boolean \| SortSpec \| undefined` | 미기재 | 정렬 — 켜고 끄기, 첫 클릭 방향, 서버에 대신 보낼 필드 |
+| `group?` | `GroupProp \| undefined` | 미기재 | 이 열로 묶을 수 있는가(기본 꺼짐). 객체면 묶는 단위까지 정한다 |
+| `agg?` | `AggProp \| undefined` | 미기재 | 묶은 그룹 줄의 집계 |
+| `options?` | `Options<OptionValue<ValueOfKey<T, K>>> \| undefined` | 미기재 | 선택지 — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 |
+| `custom?` | `ColumnCustom \| undefined` | 미기재 | 앱의 칸 — 라이브러리는 읽지 않는다. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 |
+| `cell?` | `CellProp<T, ValueOfKey<T, K>, "relation"> \| undefined` | 미기재 | 셀 — 렌더러 함수, 또는 표기 · 칩 · 링크 · 툴팁 등을 적은 객체 |
+| `edit?` | `EditProp<T> \| undefined` | 미기재 | 셀 편집 — 켜고 끄기, 또는 편집 정의 객체 |
+| `align?` | `AlignProp \| undefined` | 미기재 | 칸 정렬 — 글자, 또는 `{ cell, header }` |
 | `size?` | `number \| undefined` | 미기재 | 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 |
 | `minSize?` | `number \| undefined` | 미기재 | 사용자가 줄일 수 있는 가장 좁은 폭(px) — TanStack `minSize` |
 | `maxSize?` | `number \| undefined` | 미기재 | 사용자가 늘릴 수 있는 가장 넓은 폭(px) — TanStack `maxSize` |
@@ -4189,7 +4189,7 @@ interface ServerPivotResponse
 
 타입 · `packages/core/src/columns/props.ts`
 
-폭 셋 — `setSizing` 이 받는 것과 같다
+열 폭 셋
 
 ```ts
 interface SizingProps
@@ -4330,7 +4330,7 @@ interface TableBundle<T extends RowData>
 
 `V` 의 기본값이 `any` 인 이유: `ColumnDef<T, V>` 는 `cell` 콜백 때문에 `V` 에 반변이라
 `TableColumnDef<T, number>` 가 `TableColumnDef<T, unknown>` 에 들어가지 않는다.
-helper 가 값 타입을 추론해 내놓는 컬럼을 `TableColumnDef<T>` 파라미터가 그대로 받으려면
+값 타입이 정해진 컬럼을 `TableColumnDef<T>` 파라미터가 그대로 받으려면
 
 ```ts
 type TableColumnDef<T extends RowData, V = any, Ext = {}> = ColumnDef<T, V> & {
@@ -4792,7 +4792,7 @@ const VALUELESS_OPERATORS: readonly ["empty", "notEmpty", "isEmpty", "hasChild",
 타입 · `packages/core/src/types/column.ts`
 
 행 타입 `T` 에서 키 `K` 의 값 타입. **점 경로도 푼다**. 어느 쪽도 아니면 `unknown`.
-helper 프리셋이 `key` 리터럴로 `TableColumnDef<T, V>` 의 `V` 를 추론하는 데 쓴다.
+`defineColumns` 가 `key` 로 셀 값 타입을 정하는 데 쓴다.
 
 ```ts
 type ValueOfKey<T, K extends string> =
@@ -5424,7 +5424,7 @@ function cellText(column: ColumnMetaSource, value: unknown, labels?: Partial<Opt
 
 함수 · `packages/core/src/columns/read.ts`
 
-데이터 타입 — 미지정이면 `"text"`. 빌더는 생성자에서 항상 채우므로 손으로 쓴 정의만 기본값을 탄다.
+데이터 타입 — 미지정이면 `"text"`. `defineColumns` 는 항상 채우므로 손으로 쓴 정의만 기본값을 탄다.
 "선언됐는가" 자체가 판정 기준인 곳(`resolveDataKind` 의 variant 폴백, `isDataColumnDef`)은 이걸 쓰지 않는다.
 
 ```ts
@@ -5487,7 +5487,7 @@ function columnMetaOf<Ext = {}>(columnDef: { meta?: unknown } | undefined): Colu
 함수 · `packages/core/src/columns/read.ts`
 
 선택지까지 본 데이터 종류 — `enum`(별칭 `select`)이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로.
-헬퍼는 `enum` 열을 만들지 않고 글자 열에 선택지를 얹으므로, enum 을 보던 곳(즉석 집계 후보 · 내보내기 포맷 id ·
+`defineColumns` 는 `enum` 열을 만들지 않고 글자 열에 선택지를 얹으므로, enum 을 보던 곳(즉석 집계 후보 · 내보내기 포맷 id ·
 Provider 셀 렌더러 id · 그룹 행)은 이것으로 읽는다. 숫자 · 날짜 · 참거짓 열은 선택지가 있어도 그 종류다.
 
 ```ts
@@ -7049,8 +7049,7 @@ function isEmptyBound(value: unknown): boolean
 함수 · `packages/core/src/columns/read.ts`
 
 필터 구역에서 빠지는가 — `filter.hidden` 이 **명시돼 있으면 그 값**, 없으면 `never` 여부.
-빌더는 `never` 의 filter 기본값을 `hidden` 으로 채우고 `filter: "visible"` 을 주면 `hidden: false` 를 명시하므로,
-`setVisibility({ column: "never", filter: "visible" })` 열은 표에는 없어도 필터에는 남는다.
+`defineColumns` 는 `hidden: "always"` 열에 `filter.hidden: false` 를 적으므로 그 열은 표에는 없어도 필터에는 남는다.
 손으로 쓴 `meta.visibility: "never"` 정의(filter 미지정)는 지금처럼 필터도 없다.
 
 ```ts
@@ -8864,7 +8863,7 @@ function selectOptionLabel(column: ColumnMetaSource, value: unknown): string | u
 
 함수 · `packages/core/src/columns/read.ts`
 
-열의 선택지(저장 모양, 값은 글자) — `setOptions` 의 고정 목록, 또는 `load(fn)` 으로 불러온 것. 없거나 아직 못 불렀으면 `undefined`.
+열의 선택지(저장 모양, 값은 글자) — `options` 의 고정 목록, 또는 `load(fn)` 으로 불러온 것. 없거나 아직 못 불렀으면 `undefined`.
 '전체' 항목이 앞에 붙어 있을 수 있다(`filter.allOption`).
 
 ```ts

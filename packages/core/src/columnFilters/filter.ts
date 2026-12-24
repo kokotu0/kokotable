@@ -98,7 +98,7 @@ export interface FilterSpec<V = unknown> {
   defaultOperator?: FilterOperator;
   /** 커스텀 입력. 지정하면 variant 기본 렌더러 대신 이것이 쓰인다 */
   render?: FilterRender<V>;
-  /** 필터 UI 에서 완전히 제외 (`setVisibility({ filter: "hidden" })`). `column: "never"` 의 기본값은 true 이고 `filter: "visible"` 을 명시하면 false */
+  /** 필터 UI 에서 완전히 제외 — 열의 `filter: false`. `hidden: "always"` 인 열은 false 로 남아 필터만 보인다 */
   hidden?: boolean;
   /** @deprecated 입력해도 무시됨. 배치는 `layout` 을 쓴다. */
   detail?: boolean;

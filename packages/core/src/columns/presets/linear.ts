@@ -1,5 +1,5 @@
 /**
- * 선형결합(수량 조건) 열 — `h.linear`. 슬라이스 `LinearMeta { linearConfig, linearEditor }`.
+ * 선형결합(수량 조건) 열 — `type: "linear"`. 슬라이스 `LinearMeta { linearConfig, linearEditor }`.
  * 읽는 곳: mui `filter/inputs/LinearFilterInput.tsx`(값 초기 구성 · 대상 검색).
  *
  * `linearConfig` 는 **값에 실려 wire 로 나가는 것**(relation·target_fk·quantity_field),

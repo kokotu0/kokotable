@@ -1,8 +1,7 @@
 /**
  * 열 정의 props — 열 하나를 선언하는 모양 (demo-site/docs/column-definition.md).
  *
- * 어느 데이터 종류든 같은 공통 칸(`ColumnProps`)을 받고, 칸 이름은 같은 이름 메서드에서 `set` 을 뺀 것이며
- * 넣는 값도 그 메서드가 받는 값과 같다. 선택지(`options`)는 열 종류가 아니라 어느 열에나 얹는 성질이다.
+ * 어느 데이터 종류든 같은 공통 칸(`ColumnProps`)을 받는다. 선택지(`options`)는 열 종류가 아니라 어느 열에나 얹는 성질이다.
  *
  * 이 모듈의 `ColumnBuilder` · `ColumnHelper` · `ColumnFactory` 가 빌더·헬퍼의 공개 타입이다. 빌더 클래스
  * (`columns/ColumnBuilder.ts`)와 헬퍼(`columns/helper.ts`)가 이것을 지킨다.
@@ -180,7 +179,7 @@ export function isCascadeOptions(options: Options<unknown> | undefined): options
 /** `header` — 글자, 또는 툴팁·헤더 정의까지. 글자가 아닌 머리글은 헤더 정의 `def` 로 그린다 */
 export type HeaderProp = string | { label: string; tooltip?: string; def?: HeaderDefRef };
 
-/** 폭 셋 — `setSizing` 이 받는 것과 같다 */
+/** 열 폭 셋 */
 export interface SizingProps {
   /** 열 폭(px) — TanStack `size`. 열 가상화 · `colgroup` 은 선언한 폭을 그대로 쓴다 */
   size?: number;
@@ -217,9 +216,9 @@ type DateModeProp<D extends ColumnDataKind> =
 export type CellProp<T extends RowData, V = unknown, D extends ColumnDataKind = ColumnDataKind> =
   | CellRender<T, V>
   | ([D] extends ["number"] ? CellSpec<T, V> : Omit<CellSpec<T, V>, "format"> & { format?: undefined });
-/** 열의 `edit` 칸(= `setEdit`) — `true`/`false` 로 켜고 끄거나, 편집 정의 객체를 준다(객체에서 `enabled` 를 빼면 켠다). */
+/** 열의 `edit` 칸 — `true`/`false` 로 켜고 끄거나, 편집 정의 객체를 준다(객체에서 `enabled` 를 빼면 켠다). */
 export type EditProp<T extends RowData> = boolean | EditSpecInput<T>;
-/** 열의 `align` 칸(= `setAlign`) — 글자면 칸 정렬, `{ cell, header }` 면 칸·머리글을 따로 정한다. */
+/** 열의 `align` 칸 — 글자면 칸 정렬, `{ cell, header }` 면 칸·머리글을 따로 정한다. */
 export type AlignProp = CellAlign | { cell?: CellAlign; header?: CellAlign };
 
 // ─────────────────────────────────────────────────────────────
@@ -238,27 +237,27 @@ export interface ColumnProps<
 > extends SizingProps {
   /** 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id */
   key: K;
-  /** = `setHeader` */
+  /** 머리글 — 글자, 또는 툴팁 · 헤더 정의까지 적은 객체 */
   header: HeaderProp;
-  /** = `setVisibility` */
+  /** 표와 필터 구역에서의 표시 */
   visibility?: VisibilitySpec;
-  /** = `setFilter` */
+  /** 필터 — 입력 종류 · 연산자 · 거는 때 */
   filter?: FilterProps<D>;
-  /** = `setSort` */
+  /** 정렬 — 켜고 끄기, 첫 클릭 방향, 서버에 대신 보낼 필드 */
   sort?: boolean | SortSpec;
-  /** = `setGroup` */
+  /** 이 열로 묶을 수 있는가(기본 꺼짐). 객체면 묶는 단위까지 정한다 */
   group?: GroupProp;
-  /** = `setAgg` */
+  /** 묶은 그룹 줄의 집계 */
   agg?: AggProp;
-  /** = `setOptions` — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 */
+  /** 선택지 — 필터 입력을 고르기로, 칸에 라벨을, 편집을 고르기로 */
   options?: Options<OptionValue<V>>;
-  /** = `setCustom` — 앱의 칸. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 */
+  /** 앱의 칸 — 라이브러리는 읽지 않는다. 타입은 앱이 `ColumnCustom` 에 한 번 선언한다 */
   custom?: ColumnCustom;
-  /** = `setCell` (셀 정의) */
+  /** 셀 — 렌더러 함수, 또는 표기 · 칩 · 링크 · 툴팁 등을 적은 객체 */
   cell?: CellProp<T, V, D>;
-  /** = `setEdit` (셀 정의) */
+  /** 셀 편집 — 켜고 끄기, 또는 편집 정의 객체 */
   edit?: EditProp<T>;
-  /** = `setAlign` (셀 정의) */
+  /** 칸 정렬 — 글자, 또는 `{ cell, header }` */
   align?: AlignProp;
 }
 
@@ -325,7 +324,7 @@ export interface DisplayProps<T extends RowData> extends SizingProps {
 // 빌더 · 헬퍼
 // ─────────────────────────────────────────────────────────────
 
-/** `setProps` 가 받지 않는 칸 — 이름 붙은 메서드가 맡거나(`filter` · `cell` · 폭 · 정렬 · 묶기) 앱이 쓰지 않는 칸(`meta`) */
+/** 열의 `props` 가 받지 않는 칸 — 이름 붙은 칸이 맡거나(`filter` · `cell` · 폭 · 정렬 · 묶기) 앱이 쓰지 않는 칸(`meta`) */
 type ManagedColumnKey =
   | "meta" | "filter" | "cell" | "header" | "size" | "minSize" | "maxSize"
   | "enableSorting" | "sortDescFirst" | "enableGrouping";
@@ -333,7 +332,7 @@ type ManagedColumnKey =
 type DistributiveOmit<U, K extends PropertyKey> = U extends unknown ? Omit<U, K> : never;
 
 /**
- * `setProps` — 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길.
+ * 열의 `props` — 이름 붙은 칸이 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길.
  * `sortingFn` · `filterFn` 은 받아도 쓰지 않는다 — 정렬과 필터는 서버와 같은 규칙으로 표가 한다.
  */
 export type PassThroughProps<T extends RowData> = DistributiveOmit<Partial<TableColumnDef<T, any>>, ManagedColumnKey>;

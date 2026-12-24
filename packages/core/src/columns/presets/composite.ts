@@ -1,5 +1,5 @@
 /**
- * 합성 집계 열 — `h.composite`. 슬라이스 `AggRenderMeta { aggRender }`.
+ * 합성 집계 열 — `type: "composite"`. 슬라이스 `AggRenderMeta { aggRender }`.
  * 읽는 곳: mui `grouping/groupRow.tsx`(그룹 행 집계 셀 — 있으면 칩 대신 이 렌더러를 부른다).
  */
 import type { RowData } from "@tanstack/react-table";
@@ -11,7 +11,7 @@ import type { ColumnMetaSource } from "../read";
 import { assignMeta } from "../internal";
 import { applyColumnProps, createBuilder, keepFilterHidden } from "../applyProps";
 
-/** 합성 열(`h.composite`)의 부품 하나 — 서버가 집계할 열 `key` 와 집계 함수 `agg`. 부품마다 숨김 집계 열이 딸려 나온다 */
+/** 합성 열의 부품 하나 — 서버가 집계할 열 `key` 와 집계 함수 `agg`. 부품마다 숨김 집계 열이 딸려 나온다 */
 export interface CompositeComponent {
   /** 복합 열을 구성하는 원본 필드 경로. */
   key: string;
