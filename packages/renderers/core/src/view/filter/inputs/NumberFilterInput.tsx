@@ -4,7 +4,7 @@ import { Input, Badge } from "../../ui";
 import type { KeyboardEvent } from "react";
 import type { FilterField } from "kokotable/engine";
 import { numberFilterMode, useNumberFilter, useNumberListFilter } from "kokotable/renderers/core";
-import { useSlotClass } from "../../kit";
+import { useFilterInputClass } from "../filterInputClass";
 import { XIcon } from "../../icons";
 import { OperatorMenu } from "./OperatorMenu";
 
@@ -15,7 +15,7 @@ export const NumberFilterInput = replaceable("NumberFilterInput", function Numbe
 
 function NumberScalarInput({ field }: { field: FilterField }) {
   const num = useNumberFilter(field);
-  const slot = useSlotClass("filterInput", { columnId: field.id, value: field.value, disabled: field.disabled });
+  const slot = useFilterInputClass({ columnId: field.id, value: field.value, disabled: field.disabled });
   const name = typeof field.header === "string" ? field.header : field.id;
   const operator = <OperatorMenu operator={field.operator} options={field.disabled ? [field.operator] : field.operatorOptions} onChange={field.onOperatorChange} />;
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -69,7 +69,7 @@ function NumberScalarInput({ field }: { field: FilterField }) {
 
 function NumberListInput({ field }: { field: FilterField }) {
   const list = useNumberListFilter(field);
-  const slot = useSlotClass("filterInput", { columnId: field.id, value: field.value, disabled: field.disabled });
+  const slot = useFilterInputClass({ columnId: field.id, value: field.value, disabled: field.disabled });
   return (
     <div style={slot.style} className={slot(list.className, "flex items-center gap-1")}>
       <OperatorMenu operator={field.operator} options={field.disabled ? [field.operator] : field.operatorOptions} onChange={field.onOperatorChange} />
