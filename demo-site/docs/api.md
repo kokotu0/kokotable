@@ -221,7 +221,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`ColumnMeta`](api-engine.md#columnmeta) | 타입 | 컬럼 메타 — 슬라이스의 합. |  |
 | [`ColumnMetaSource`](api-engine.md#columnmetasource) | 타입 | `meta` 를 가진 것이면 된다 |  |
 | [`ColumnSortState`](api-engine.md#columnsortstate) | 타입 | 열 하나의 정렬 상태 — 방향(`desc`)과 다중 정렬에서의 순서(`index`)다. |  |
-| [`ColumnTransform`](api-engine.md#columntransform) | 타입 | 피벗 축 변환 — 백엔드 `PivotBuilder/transforms` 와 값·라벨을 맞춘다. | [Node 백엔드 API › 타입](guides/backend-node-api.md#타입) |
+| [`ColumnTransform`](api-engine.md#columntransform) | 타입 | 피벗 축 변환 — 백엔드와 값·라벨을 맞춘다. | [Node 백엔드 API › 타입](guides/backend-node-api.md#타입) |
 | [`ColumnVisibility`](api-engine.md#columnvisibility) | 타입 | 컬럼 표시 — 표 축만 말한다. |  |
 | [`CompositeComponent`](api-engine.md#compositecomponent) | 타입 | 합성 열의 부품 하나 — 서버가 집계할 열 `key` 와 집계 함수 `agg`. |  |
 | [`ContentSource`](api-engine.md#contentsource) | 타입 | 콘텐츠 구역 — 테이블 본문이든 카드 그리드든 차트든 이것만 있으면 그린다 |  |
@@ -412,7 +412,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`ServerPivotLongOptions`](api-engine.md#serverpivotlongoptions) | 타입 | `serverPivotResultFromLong` 의 옵션 — 축 값 라벨 바꾸기와 행 순서를 정한다. |  |
 | [`ServerPivotLongResponse`](api-engine.md#serverpivotlongresponse) | 타입 | `kokotable-server` 의 `TableQuery.pivot` 이 주는 long 형식 응답(`PivotLongResult`). |  |
 | [`ServerPivotOptions`](api-engine.md#serverpivotoptions) | 타입 | `serverPivotResult` 의 옵션 — 축 값 라벨 바꾸기·값 키·행 순서를 정한다. |  |
-| [`ServerPivotResponse`](api-engine.md#serverpivotresponse) | 타입 | 백엔드 `PivotBuilder` 응답. |  |
+| [`ServerPivotResponse`](api-engine.md#serverpivotresponse) | 타입 | 백엔드의 피벗 응답. |  |
 | [`SizingProps`](api-engine.md#sizingprops) | 타입 | 열 폭 셋 |  |
 | [`SortEntry`](api-engine.md#sortentry) | 타입 | 정렬 항목 하나 — 열 id 와 방향(`desc`). |  |
 | [`SortMeta`](api-engine.md#sortmeta) | 타입 | 열 meta 의 정렬 슬라이스 — `sortExpandsTo`(정렬할 때 서버에 대신 보낼 필드)를 담는다. |  |
@@ -646,8 +646,8 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`resolvePeriod`](api-engine.md#resolveperiod) | 함수 | 토큰 → 반열림 [start, end). |  |
 | [`resolveVariant`](api-engine.md#resolvevariant) | 함수 | `filter.variant` > kind 의 힌트(`variant`/`dataKind`) > `meta.dataType` 유추 |  |
 | [`rowContextOf`](api-engine.md#rowcontextof) | 함수 | TanStack 행 → 정의의 행 콜백이 받는 문맥 |  |
-| [`runClientPivot`](api-engine.md#runclientpivot) | 함수 | 클라이언트 피벗 — 백엔드 `PivotBuilder` 와 같은 계약으로 계산한다. | [피벗 페이지 나누기 › 서버가 돌려줄 것](guides/pivot-pages.md#서버가-돌려줄-것) |
-| [`runClientQuery`](api-engine.md#runclientquery) | 함수 | 클라이언트 모드의 전체 파이프라인 — 서버 QueryBuilder 와 같은 순서로 적용한다. | [클라이언트 모드 › 화면 없이 계산하기](guides/client-mode.md#화면-없이-계산하기) |
+| [`runClientPivot`](api-engine.md#runclientpivot) | 함수 | 클라이언트 피벗 — 백엔드의 피벗과 같은 계약으로 계산한다. | [피벗 페이지 나누기 › 서버가 돌려줄 것](guides/pivot-pages.md#서버가-돌려줄-것) |
+| [`runClientQuery`](api-engine.md#runclientquery) | 함수 | 클라이언트 모드의 전체 파이프라인 — 서버와 같은 순서로 적용한다. | [클라이언트 모드 › 화면 없이 계산하기](guides/client-mode.md#화면-없이-계산하기) |
 | [`sanitizePivotSpec`](api-engine.md#sanitizepivotspec) | 함수 | 저장소에서 온 피벗 명세의 모양 검사 — 축 배열 둘(빈 축 허용) · 값 1개 이상이 아니면 통째로 버린다(`undefined`). |  |
 | [`sanitizeSearchState`](api-engine.md#sanitizesearchstate) | 함수 | 신뢰할 수 없는 값(URL·popstate·프리셋 저장소) → 안전한 `Partial<SearchState>`. |  |
 | [`selectOptionLabel`](api-engine.md#selectoptionlabel) | 함수 | 컬럼 하나의 저장값 → 선택지 라벨. |  |

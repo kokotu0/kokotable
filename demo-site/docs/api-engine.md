@@ -909,7 +909,7 @@ interface ColumnSortState
 
 타입 · `packages/core/src/pivot/transforms.ts` · 안내: [Node 백엔드 API › 타입](guides/backend-node-api.md#타입)
 
-피벗 축 변환 — 백엔드 `PivotBuilder/transforms` 와 값·라벨을 맞춘다.
+피벗 축 변환 — 백엔드와 값·라벨을 맞춘다.
 변환된 **값**이 같은 그룹으로 묶이므로, 값이 어긋나면 축이 쪼개진다.
 `month` · `quarter` · `week` 는 해를 담지 않는 주기 값(11월)이다. 해를 담은 달력 구간은 `year_month`(연*100+월, 202611 → "2026년 11월") ·
 `year_quarter`(연*10+분기, 20264 → "2026년 4분기")로, 행 묶기의 같은 이름 단위와 값 · 라벨이 같다.
@@ -1956,7 +1956,7 @@ type FilterLayout = "inline" | "compact";
 타입 · `packages/core/src/filters/filterKind.ts` · 안내: [확장 계약 설계 › 연산자에 적는 항목](extension-design.md#연산자에-적는-항목)
 
 필터 kind 의 연산자 하나의 정의 — 클라이언트 판정(`client`), 요청 값 직렬화, 사람이 읽는 문구를 정한다.
-`client` 는 서버 QueryBuilder 와 같은 뜻이어야 한다.
+`client` 는 서버와 같은 뜻이어야 한다.
 
 ```ts
 interface FilterOperatorDef<TValue, TRow = unknown>
@@ -1964,7 +1964,7 @@ interface FilterOperatorDef<TValue, TRow = unknown>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `client` | `(cell: unknown, value: TValue, ctx: FilterClientContext<TRow>) => boolean` | 해당 없음 (필수) | 클라이언트 모드 판정. 서버 QueryBuilder 와 같은 의미여야 한다 |
+| `client` | `(cell: unknown, value: TValue, ctx: FilterClientContext<TRow>) => boolean` | 해당 없음 (필수) | 클라이언트 모드 판정. 서버와 같은 의미여야 한다 |
 | `serialize?` | `(value: TValue) => unknown` | 미기재 | 요청(`columnFilters[].value`)에 실을 값. 미지정 시 그대로 |
 | `describe` | `(value: TValue, ctx: FilterDescribeContext) => string` | 해당 없음 (필수) | 사람이 읽는 문구 — 필터 상태 모달·칩·AI 컨텍스트. 값이 비어 있거나(`isEmpty`) 값 없는 연산자면 `describeFilter` 가 먼저 처리하므로 여기는 **값이 있을 때만** 불린다. |
 | `valueless?` | `boolean` | 미기재 | 값 없는 연산자(empty/hasChild 류) — 값은 `true` 로 실리고 입력창을 그리지 않는다 |
@@ -3853,7 +3853,7 @@ interface ServerPivotOptions
 
 타입 · `packages/core/src/pivot/serverPivot.ts`
 
-백엔드 `PivotBuilder` 응답.
+백엔드의 피벗 응답.
 
 서버는 **평평한 행**과 **컬럼 메타 트리**를 준다. 행에는 축 컬럼 값과
 `채널|1월` 처럼 합쳐진 피벗 키가 한 객체에 섞여 있다.
@@ -8364,7 +8364,7 @@ function rowContextOf<T extends RowData>(row: Row<T>): TableRowContext
 
 함수 · `packages/core/src/pivot/runClientPivot.ts` · 안내: [피벗 페이지 나누기 › 서버가 돌려줄 것](guides/pivot-pages.md#서버가-돌려줄-것)
 
-클라이언트 피벗 — 백엔드 `PivotBuilder` 와 같은 계약으로 계산한다.
+클라이언트 피벗 — 백엔드의 피벗과 같은 계약으로 계산한다.
 
 두 축은 **동등**하다. 행/열 전환은 `axes` 를 뒤집으면 되고 별도 경로가 없다.
 
@@ -8386,7 +8386,7 @@ function runClientPivot<T extends RowData>(rows: T[], spec: PivotSpec, options?:
 
 함수 · `packages/core/src/client/runClientQuery.ts` · 안내: [클라이언트 모드 › 화면 없이 계산하기](guides/client-mode.md#화면-없이-계산하기)
 
-클라이언트 모드의 전체 파이프라인 — 서버 QueryBuilder 와 같은 순서로 적용한다.
+클라이언트 모드의 전체 파이프라인 — 서버와 같은 순서로 적용한다.
 (기존 필터 → 명시한 단계 → 정렬 → 페이지)
 서버가 400 을 내는 필터 값이면 `FilterValueError`(`status` 400)를 던진다.
 

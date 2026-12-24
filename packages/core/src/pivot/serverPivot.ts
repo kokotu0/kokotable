@@ -8,7 +8,7 @@ import { compareValues } from "../utils/compare";
 import type { BucketLabel } from "../grouping/transforms";
 
 /**
- * 백엔드 `PivotBuilder` 응답.
+ * 백엔드의 피벗 응답.
  *
  * 서버는 **평평한 행**과 **컬럼 메타 트리**를 준다. 행에는 축 컬럼 값과
  * `채널|1월` 처럼 합쳐진 피벗 키가 한 객체에 섞여 있다.

@@ -64,10 +64,10 @@ export interface FilterDescribeContext {
 
 /**
  * 필터 kind 의 연산자 하나의 정의 — 클라이언트 판정(`client`), 요청 값 직렬화, 사람이 읽는 문구를 정한다.
- * `client` 는 서버 QueryBuilder 와 같은 뜻이어야 한다.
+ * `client` 는 서버와 같은 뜻이어야 한다.
  */
 export interface FilterOperatorDef<TValue, TRow = unknown> {
-  /** 클라이언트 모드 판정. 서버 QueryBuilder 와 같은 의미여야 한다 */
+  /** 클라이언트 모드 판정. 서버와 같은 의미여야 한다 */
   client(cell: unknown, value: TValue, ctx: FilterClientContext<TRow>): boolean;
   /** 요청(`columnFilters[].value`)에 실을 값. 미지정 시 그대로 */
   serialize?(value: TValue): unknown;

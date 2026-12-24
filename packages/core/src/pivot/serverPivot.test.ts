@@ -6,7 +6,7 @@ import {
   type ServerPivotFact, type ServerPivotLongResponse, type ServerPivotResponse,
 } from "./serverPivot";
 
-/** 서버 `PivotBuilder` 응답 모양 — 행 축 값 + `열키|값키` 셀이 한 객체에 섞여 있다 */
+/** 서버의 피벗 응답 모양 — 행 축 값 + `열키|값키` 셀이 한 객체에 섞여 있다 */
 const response: ServerPivotResponse = {
   data: [
     { channel: "쿠팡", "1|amount_SUM": 1500, "2|amount_SUM": 2000, amount_SUM: 3500 },

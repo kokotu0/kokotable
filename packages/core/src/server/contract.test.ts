@@ -165,7 +165,7 @@ async function captureRequests(): Promise<Captured[]> {
     result.current.search.apply();
   });
 
-  // 피벗 요청의 소스 부분 — `PivotBuilder` 가 받는 `filter` 는 TableRequest(SourceRequest 부분)다
+  // 피벗 요청의 소스 부분 — 본문의 `filter` 는 TableRequest(SourceRequest 부분)다
   const source = result.current.search.request;
   captured.push({
     name: "15-pivot-source-filter",
