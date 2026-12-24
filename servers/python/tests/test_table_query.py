@@ -677,6 +677,13 @@ def test_mistyped_name_in_the_response_is_told_when_the_table_is_declared(statem
         TableQuery(statement, response=response)
 
 
+@pytest.mark.parametrize("shape", [dict, List[LineTypo], list[LineTypo]])
+@pytest.mark.parametrize("name", ["request", "response"])
+def test_shape_that_is_not_one_model_is_told_when_the_table_is_declared(name, shape) -> None:
+    with pytest.raises(TypeError, match=f"{name}= 는 한 행의 모양을 적은 pydantic 모델 하나"):
+        TableQuery(select(Order), **{name: shape})
+
+
 def test_response_may_have_fields_the_row_does_not(db: Session) -> None:
     """기본값이 있거나, 행 전체를 받는 검증기가 채우거나, 라벨을 붙여 고른 열이면 오타가 아니다."""
 

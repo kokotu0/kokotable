@@ -95,6 +95,9 @@ class TableQuery:
         """
         if not isinstance(statement, SelectBase):
             raise TypeError(f"TableQuery 는 select 를 받습니다 — TableQuery(select({getattr(statement, '__name__', '모델')}))")
+        for name, shape in (("request", request), ("response", response)):
+            if shape is not None and not (isinstance(shape, type) and issubclass(shape, BaseModel)):
+                raise TypeError(f"{name}= 는 한 행의 모양을 적은 pydantic 모델 하나를 받습니다 — {shape!r} 는 모델이 아닙니다")
         self.statement = statement
         self.limits = limits or DEFAULT_LIMITS
         self.aggregations = group_registry(aggregations)
