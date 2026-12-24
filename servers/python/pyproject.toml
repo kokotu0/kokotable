@@ -22,10 +22,10 @@ classifiers = [
   "Topic :: Database",
 ]
 dependencies = [
-  # 전체 시험이 통과하는 가장 낮은 판이다. 아래 판에서는 기본값을 함수로 정한 열이 있는 행을 만들지 못한다
-  "pydantic>=2.11",
-  # 아래 판은 NaiveDatetime 열을 모르고, 시간대 있는 시각을 UTC 로 맞춰 저장하지 않는다
-  "sqlmodel>=0.0.45",
+  # 2.10.0 에서는 기본값을 함수로 정한 열이 있는 행을 만들지 못한다
+  "pydantic>=2.10.1",
+  # 0.0.45 부터 datetime 열이 UTC 로 저장된다. 그 판으로 올리는 때는 앱이 정한다
+  "sqlmodel>=0.0.22",
   "sqlalchemy>=2.0.36",
 ]
 

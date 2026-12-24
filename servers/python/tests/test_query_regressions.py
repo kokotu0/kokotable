@@ -20,6 +20,7 @@ from sqlmodel import Field, Session, SQLModel, select
 from kokotable_server import HTTPException, PivotSpec, TableQuery, TableRequest, response_to_json
 from kokotable_server.sqlite_compat import register_sqlite_functions
 
+from .conftest import needs_utc_datetime
 from .fields import fields
 from .models import Order, OrderStatus, Trip, TripStop
 
@@ -419,6 +420,7 @@ def test_today_on_a_datetime_column_starts_at_local_midnight(
         assert in_period(visits, column, "today") == [12, 13]
 
 
+@needs_utc_datetime
 def test_a_period_across_a_clock_change_uses_the_offset_of_each_boundary(visits: Session, monkeypatch) -> None:
     """런던의 11월은 UTC 와 같지만 10월 1일 자정은 서머타임이라 UTC 로 9월 30일 23시다."""
     instants = [(9, 30, 22, 30), (9, 30, 23, 30), (10, 31, 23, 30), (11, 1, 0, 30)]
@@ -438,6 +440,7 @@ def test_a_number_is_not_a_date(visits: Session, column, value) -> None:
     assert exc.value.status_code == 400
 
 
+@needs_utc_datetime
 @pytest.mark.parametrize("value", ["0001-01-01T00:30:00+09:00", "9999-12-31T23:00:00-08:00"])
 def test_an_instant_outside_the_utc_range_is_400(visits: Session, value) -> None:
     by_filter = request(columnFilters=[{"id": "aware", "value": value}], columnFilterFns={"aware": "equals"})
