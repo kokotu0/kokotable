@@ -16,7 +16,10 @@ from typing import Any, Optional
 import sqlmodel
 from sqlalchemy import BigInteger, Boolean, DateTime, Float, Numeric, String, literal
 
-_INTEGER_TEXT = re.compile(r"[+-]?\d+")
+# int · float · fromisoformat 은 '1_500' · '１５００' · '20260115' · '2026-W03-4' 도 읽는다 — 네 서버가 같이 받는 꼴만 넘긴다
+_INTEGER_TEXT = re.compile(r"[+-]?\d+", re.ASCII)
+_DECIMAL_TEXT = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?", re.ASCII | re.IGNORECASE)
+_ISO_TEXT = re.compile(r"\d{4}-\d\d-\d\d([T ]\d\d(:?\d\d(:?\d\d([.,]\d+)?)?)?(Z|[+-]\d\d(:?\d\d(:?\d\d(\.\d+)?)?)?)?)?", re.ASCII)
 _INT64 = 2**63
 # sqlmodel 이 `datetime` 칸에 쓰는 타입 — 0.0.44 까지는 없다
 UTC_DATETIME = getattr(sqlmodel, "UTCDateTime", ())
@@ -61,10 +64,7 @@ def to_number(value: Any) -> Any:
             return None
         if _INTEGER_TEXT.fullmatch(text):
             return int(text)
-        try:
-            number = float(text)
-        except ValueError:
-            number = math.nan
+        number = float(text) if _DECIMAL_TEXT.fullmatch(text) else math.nan
         if not math.isfinite(number):
             raise ValueError(f"숫자 컬럼에 '{value}' 를 넣을 수 없다")
         return number
@@ -90,7 +90,9 @@ def to_datetime(value: Any) -> datetime:
         return datetime(value.year, value.month, value.day)
     if not isinstance(value, str):
         raise ValueError(f"시각 컬럼에 넣을 수 없는 값: {value!r}")
-    return datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    if not _ISO_TEXT.fullmatch(value):
+        raise ValueError(f"Invalid isoformat string: {value!r}")
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def datetime_param(column: Any, value: datetime) -> Any:

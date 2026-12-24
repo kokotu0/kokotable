@@ -11,7 +11,7 @@ final class NumberFilter {
 
     static Number number(JsonNode v) {
         if (v.isBoolean()) return v.asBoolean() ? 1 : 0;
-        String text = v.asText("").strip();
+        String text = Text.trim(v.asText(""));
         if (text.isEmpty()) return null;
         try {
             // 64비트를 넘는 정수는 실수로 견준다
@@ -39,9 +39,9 @@ final class NumberFilter {
                 + (outside ? " OR " : " AND ") + x + (outside ? " > " : open ? " < " : " <= ") + s.bind(hi) + ")";
         }
         if (lo == null) return switch (op) {
-            case "equals" -> x + " IS NULL";
             case "notEquals" -> x + " IS NOT NULL";
-            default -> "1=1";
+            case "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo" -> "1=1";
+            default -> x + " IS NULL";
         };
         return x + Common.COMPARISON.getOrDefault(op, " = ") + s.bind(lo);
     }

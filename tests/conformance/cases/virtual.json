@@ -297,6 +297,13 @@
           "detailPrefix": "virtualColumns: 'vc_price': 허용되지 않는 식별자: 'items.unit_price'"
         }
       }
+    },
+    {
+      "case": "정수 열에 정수를 곱한 식은 글자로 봐도 소수점이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"virtualColumns": {"twice": {"expr": "{amount} * 2", "type": "number"}}, "columnFilters": [{"id": "twice", "value": ".0"}], "columnFilterFns": {"twice": "contains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
     }
   ]
 }

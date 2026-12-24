@@ -31,6 +31,7 @@ from ...request import (
     TextLogicError,
     TextOperator,
 )
+from .coerce import _DECIMAL_TEXT
 
 #: 한 칸이 여러 컬럼을 보는 필터의 경로 구분자 — `sender_name|primary_contact|address`.
 #: 컬럼명·관계 경로에 쓸 수 없는 글자라 기존 경로와 섞이지 않는다.
@@ -168,12 +169,8 @@ def _reject_uncastable_value(column: Any, filter_fn: Any, value: Any) -> None:
             # 목록 연산자의 "(비어 있음)" 선택지 — 숫자로 바꾸지 않는다 (ListFilter 가 NULL 로 푼다)
             if text == "" or (v == "EMPTY" and filter_fn in LIST_OPERATORS):
                 return
-            try:
-                number = float(text)
-            except ValueError:
-                number = math.nan
-            # 'NaN' · 'Infinity' 는 float 이 읽지만 숫자 칸의 값이 아니다
-            if not math.isfinite(number):
+            # 'NaN' · 'Infinity' · '1_500' 은 float 이 읽지만 숫자 칸의 값이 아니다
+            if not _DECIMAL_TEXT.fullmatch(text) or not math.isfinite(float(text)):
                 raise ValueError(f"숫자 컬럼에 '{v}' 를 넣을 수 없다 (코드 컬럼이면 라벨이 아니라 idx 를 보내야 한다)")
             return
         raise ValueError(f"숫자 컬럼에 넣을 수 없는 값 타입: {type(v).__name__}")
