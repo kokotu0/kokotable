@@ -4,6 +4,7 @@ from datetime import date
 from typing import Annotated, Iterator, List, Optional
 
 import pytest
+import sqlalchemy
 from sqlalchemy import Column, Label, event, func
 from sqlalchemy import Boolean as SaBoolean
 from sqlalchemy.orm import aliased
@@ -59,6 +60,23 @@ class BillLine(SQLModel, table=True):
     )
 
 
+class Place(SQLModel, table=True):
+    """자기 자신을 가리킨다. 거래처는 외래 키만 있고 관계가 없다."""
+
+    __tablename__ = "kts_qb_place"
+
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    parent_idx: Optional[int] = Field(default=None, foreign_key="kts_qb_place.idx")
+    vendor_idx: Optional[int] = Field(default=None, foreign_key="kts_qb_vendor.idx")
+    deleted: bool = Field(default=False, deleted=True)
+
+    parent: Optional["Place"] = Relationship(
+        back_populates="children", sa_relationship_kwargs={"remote_side": "Place.idx"}
+    )
+    children: List["Place"] = Relationship(back_populates="parent")
+
+
 class Price(SQLModel, table=True):
     """이름이 유일하지 않다 — 줄은 이름으로 단가를 찾는다."""
 
@@ -84,7 +102,7 @@ def db() -> Iterator[Session]:
     engine = register_sqlite_functions(
         create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     )
-    tables = [model.__table__ for model in (Vendor, Bill, BillLine, BillPart, Price)]
+    tables = [model.__table__ for model in (Vendor, Bill, BillLine, BillPart, Place, Price)]
     SQLModel.metadata.create_all(engine, tables=tables)
     with Session(engine) as session:
         session.add_all([Vendor(idx=1, name="가람", grade="VIP"), Vendor(idx=2, name="나래", deleted=True)])
@@ -190,6 +208,27 @@ def test_count_joins_only_what_the_conditions_read(db: Session, statements: List
     assert "JOIN kts_qb_vendor" in count_sql(1, virtualColumns=vendor, **filtered(who=("contains", "가람")))
 
 
+def test_count_keeps_the_join_that_leads_to_the_one_it_reads(db: Session) -> None:
+    table = TableQuery(BillLine, extra_paths=["bill.vendor.grade"])
+    page = table.run(db, request(**filtered(bill__vendor__grade=("equals", "VIP"))))
+    assert (page.meta.total_count, [line.idx for line in page.data]) == (1, [1])
+
+
+def test_search_keeps_rows_without_the_linked_row(db: Session) -> None:
+    db.add_all([Place(idx=1, name="창고"), Place(idx=2, name="매장", vendor_idx=1)])
+    db.commit()
+    table = TableQuery(Place, allowed_paths=ALLOW_ALL_PATHS)
+    for word, expected in (("창고", 1), ("가람", 2)):
+        page = table.run(db, request(globalFilter=word))
+        assert (page.meta.total_count, [place.idx for place in page.data]) == (1, [expected])
+
+
+def test_groups_without_the_other_steps_skip_deleted_rows(db: Session) -> None:
+    """앱이 `apply_table_request` 를 거치지 않고 묶기만 해도 지운 문서는 세지 않는다."""
+    nodes = QueryBuilder(Bill, request=request(grouping=["region"])).apply_grouping().execute(db).groups.nodes
+    assert {node.group_value: node.count for node in nodes} == {"부산": 1, "서울": 2}
+
+
 def test_count_keeps_the_join_that_repeats_rows(db: Session) -> None:
     """줄로 묶어 펼친 그룹은 줄마다 한 행이다 — 그 조인을 빼면 건수가 행보다 적어진다."""
     db.add(BillLine(bill_number=3, name="의자"))
@@ -215,12 +254,16 @@ def test_count_keeps_a_link_that_finds_two_rows(db: Session) -> None:
 
 
 def test_an_app_may_replace_the_statement(db: Session) -> None:
-    sorted_page = request(sorting=[{"id": "amount", "desc": True}], pagination={"pageIndex": 0, "pageSize": 1})
-    before = QueryBuilder(Bill, request=sorted_page, session=db)
+    by_vendor = [{"id": "vendor.name", "desc": False}, {"id": "amount", "desc": True}]
+    sorted_page = request(sorting=by_vendor, pagination={"pageIndex": 0, "pageSize": 1})
+    before = QueryBuilder(Bill, request=sorted_page, session=db, allowed_paths=ALLOW_ALL_PATHS)
     before.query = before.query.where(Bill.region == "서울")
     before.apply_table_request()
-    after = QueryBuilder(Bill, request=sorted_page, session=db).apply_table_request()
+    after = QueryBuilder(Bill, request=sorted_page, session=db, allowed_paths=ALLOW_ALL_PATHS).apply_table_request()
     after.query = after.query.where(Bill.region == "서울")
+    written = str(after.query)
+    after.query = after.query
+    assert str(after.query) == written  # 받은 문장에 든 조인 · 조건 · 차례 · 쪽을 다시 얹지 않는다
     for builder in (before, after):
         result = builder.execute(db)
         assert (result.total_count, [row.number for row in result.rows]) == (2, [1])
@@ -276,6 +319,20 @@ def test_select_keeps_its_condition_and_order(db: Session) -> None:
     assert numbers(db, built(by_vendor, sorting=[{"id": "region", "desc": False}])) == [3, 2, 1]
 
 
+def test_the_select_of_sqlalchemy_gives_the_same_rows(db: Session) -> None:
+    """앱은 `select` 를 sqlmodel 에서도 sqlalchemy 에서도 가져온다."""
+    opened = {"path": [{"key": "region", "value": "서울"}], "offset": 0, "limit": 5}
+    assert numbers(db, built(sqlalchemy.select(Bill))) == [3, 2, 1]
+    assert numbers(db, built(sqlalchemy.select(Bill), grouping=["region"], groupExpansion=opened)) == [2, 1]
+
+
+def test_the_order_of_the_select_does_not_count_deleted_lines(db: Session) -> None:
+    db.add(BillLine(bill_number=2, name="지운 책상", gone=True))
+    db.commit()
+    assert numbers(db, built(select(Bill).order_by(LINES.desc()))) == [3, 1, 2]
+    assert numbers(db, built(select(Bill).order_by(LINES.desc()), with_deleted=[BillLine])) == [3, 2, 1]
+
+
 def test_marks_decide_what_is_deleted(db: Session) -> None:
     bill = built(select(Bill), **filtered(number=("equals", 1))).execute(db).rows[0]
     assert [(line.name, [part.code for part in line.parts]) for line in bill.lines] == [("책상", ["다리"])]
@@ -320,6 +377,28 @@ def test_the_app_condition_skips_deleted_lines_everywhere(db: Session, condition
         assert PivotBuilder(db).from_query(source).pivot(spec).execute_long().total_source_rows == len(expected)
 
 
+def test_a_line_under_another_name_is_a_live_line_too(db: Session) -> None:
+    line = aliased(BillLine)
+    assert numbers(db, built(select(Bill).where(Bill.lines.of_type(line).any(line.name == "의자")))) == [3]
+
+
+def test_a_model_that_points_to_itself(db: Session) -> None:
+    """하위는 한 층만 미리 읽고 지운 것을 빼지만, 하나뿐인 상위는 지워졌어도 보인다."""
+    db.add_all([Place(idx=1, name="창고", deleted=True), Place(idx=2, name="1층", parent_idx=1)])
+    db.flush()
+    db.add_all([Place(idx=3, name="선반", parent_idx=2), Place(idx=4, name="지운 선반", parent_idx=2, deleted=True)])
+    db.commit()
+    db.expunge_all()
+
+    def places(statement, **fields) -> list:
+        return built(statement, **fields).execute(db).rows
+
+    assert [(row.idx, [child.idx for child in row.children]) for row in places(select(Place))] == [(3, []), (2, [3])]
+    assert [row.idx for row in places(select(Place), **filtered(children=("hasChild", True)))] == [2]
+    assert [row.idx for row in places(select(Place), **filtered(parent__name=("equals", "창고")))] == [2]
+    assert [row.idx for row in places(select(Place).where(Place.parent.has(Place.name == "창고")))] == [2]
+
+
 def test_a_joined_line_is_a_live_line(db: Session) -> None:
     joined = select(Bill).join(BillLine).where(BillLine.name == "의자")
     assert numbers(db, built(joined)) == [3]
@@ -345,6 +424,8 @@ def test_a_labelled_column_is_a_column_of_the_table(db: Session) -> None:
     assert "lines_count" in built(counted).source([]).c
     with_formula = built(counted, virtualColumns={"twice": {"expr": "{amount} * 2", "type": "number"}}).execute(db)
     assert with_formula.values[0] == {"lines_count": 0, "twice": 20}
+    closed = QueryBuilder(counted, request=request(**filtered(lines_count=("equals", 2)))).apply_table_request()
+    assert numbers(db, closed) == [3]  # 앱이 고른 열이라 경로를 따로 열지 않아도 된다
     with pytest.raises(HTTPException, match="lines_count"):
         built(counted, virtualColumns={"lines_count": {"expr": "{amount}", "type": "number"}})
 
@@ -355,6 +436,17 @@ def test_a_labelled_column_of_a_joined_alias(db: Session) -> None:
     named = select(Bill, vendor.name.label("vendor_name")).join(Bill.vendor.of_type(vendor)).order_by(vendor.name)
     assert numbers(db, built(named)) == [1, 3]
     assert numbers(db, built(named, where=vendor.grade == "VIP", **filtered(vendor__name=("isEmpty", False)))) == [1]
+
+
+def test_a_joined_subquery_stays_the_one_the_app_wrote(db: Session) -> None:
+    """라벨 · 차례 · `where` 가 FROM 의 서브쿼리를 가리킨다 — 사본으로 바꾸면 SQLAlchemy 가 조인할 곳을 못 정한다."""
+    sums = select(BillLine.bill_number, func.sum(BillLine.count).label("total")).group_by(BillLine.bill_number).subquery()
+    summed = select(Bill, sums.c.total.label("total")).join(sums, sums.c.bill_number == Bill.number)
+    result = built(summed.order_by(sums.c.total), where=sums.c.total < 5).execute(db)
+    assert [(row.number, value) for row, value in zip(result.rows, result.values)] == [(1, {"total": 2})]
+    big = aliased(BillLine, select(BillLine).where(BillLine.count > 3, BillLine.gone == False).subquery())  # noqa: E712
+    named = select(Bill, big.name.label("big")).join(big, big.bill_number == Bill.number)
+    assert numbers(db, built(named, where=big.count < 9)) == [3]
 
 
 @pytest.mark.parametrize(
@@ -374,6 +466,11 @@ def test_any_other_select_is_a_table_of_its_columns(db: Session, statement) -> N
     assert result.total_count == 2
     with pytest.raises(HTTPException):
         built(statement, **filtered(amount=("equals", 1)))
+
+
+def test_a_select_of_one_column_gives_rows(db: Session) -> None:
+    rows = built(select(Bill.region).distinct(), sorting=[{"id": "region", "desc": False}]).execute(db).rows
+    assert [row.region for row in rows] == ["부산", "서울"]
 
 
 @pytest.mark.parametrize(

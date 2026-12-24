@@ -86,7 +86,7 @@ def read_select(statement: SelectBase) -> Tuple[Select, Any, Dict[str, ColumnEle
     models = [item["expr"] for item in chosen if item["expr"] is item.get("entity")]
     if len(models) != 1 or not isinstance(models[0], type):  # 별칭(`aliased(Order)`)은 타입이 아니다
         source = statement.subquery()
-        return select(*source.c), source, {}
+        return Select(*source.c), source, {}  # sqlmodel 의 select 는 열이 하나면 행이 아니라 값을 준다
     model = models[0]
     cut = (statement._limit_clause, statement._offset_clause, statement._fetch_clause)
     if any(clause is not None for clause in cut) or statement._distinct or statement._group_by_clauses:
@@ -173,13 +173,17 @@ class QueryBuilder(
         if isinstance(model, SelectBase):
             self.base, model, labels = read_select(model)
             if not is_selectable(model):
-                self._root = tree(model)
-                self.base_order = self.base._order_by_clauses  # 요청의 정렬 뒤에 붙는다
-                self.base = hide_deleted(self.base.order_by(None), self._root, self._shows_deleted)
-                labels = {name: hide_deleted(expr, self._root, self._shows_deleted) for name, expr in labels.items()}
-                conditions = [hide_deleted(condition, self._root, self._shows_deleted) for condition in conditions]
+                self._root = root = tree(model)
+
+                def live(clause: Any) -> Any:
+                    return hide_deleted(clause, root, self._shows_deleted)
+
+                self.base_order = [live(item) for item in self.base._order_by_clauses]  # 요청의 정렬 뒤에 붙는다
+                self.base = live(self.base.order_by(None))
+                labels = {name: live(expr) for name, expr in labels.items()}
+                conditions = [live(condition) for condition in conditions]
                 if not self._shows_deleted(model):
-                    conditions.extend(self._root.live(model))
+                    conditions.extend(root.live(model))
         elif is_selectable(model):
             # 컬럼을 펼쳐서 고른다 — `select(sub)` 는 단일 엔티티 취급이라 exec 가 첫 컬럼만
             # 스칼라로 돌려준다(행이 사라진다).
@@ -735,6 +739,8 @@ class QueryBuilder(
         if is_selectable(self.model) or not (self.labels or formulas):
             return QueryResult(total_count=total_count, rows=list(self.execute_query(session)))
         names = [*self.labels, *formulas]
+        # shortcut: PostgreSQL 은 차례를 정하기 전에 쪽 밖의 행에서도 식을 계산한다. 결과가 64비트를 넘는 행이 하나라도 있으면
+        # 정렬한 쪽이 500 이다 — 그런 표가 나오면 쪽의 행을 먼저 고르고 그 행에서만 식을 읽는다
         query = self.build().add_columns(*(expr.label(name) for name, expr in formulas.items()))
         found = session.execute(query).all()
         return QueryResult(
@@ -764,6 +770,8 @@ class QueryBuilder(
         if logger.isEnabledFor(logging.DEBUG):
             logger.debug(f"쿼리: {query.compile(compile_kwargs={'literal_binds': True})}")
 
+        if self._root:
+            return session.execute(query).scalars().all()  # sqlalchemy 의 select 에 exec 는 `(행,)` 을 준다
         return session.exec(query).all()
 
     # ===== Properties =====
