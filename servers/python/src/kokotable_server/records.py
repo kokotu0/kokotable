@@ -270,6 +270,7 @@ def _refuse_if_used(session: Session, row: Any) -> None:
         if link.direction is not ONETOMANY or link.viewonly or link.passive_deletes:
             continue
         below = select(link.mapper.class_).where(with_parent(row, link.class_attribute))
+        # 아래 행의 N:M 목록도 get 이 지운 것을 빼고 읽었을 수 있다. 연결이 남지 않게 비워 둔다
         below = below.execution_options(populate_existing=True)
         if link.cascade.delete:
             children = session.exec(below).unique().all()
