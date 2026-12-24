@@ -60,9 +60,9 @@ class Order(ShopTable, table=True):
     memo: Optional[str] = None
     paid: bool = Field(index=True)  # 입금했는가
 
-    # N:1 — 주문 한 페이지의 고객을 IN 한 번으로 같이 읽는다(lazy="selectin")
+    # N:1 — 표를 거치지 않고 전체 행을 읽는 주소도 고객을 IN 한 번으로 읽는다. TableQuery 만 쓰면 lazy 는 적지 않아도 된다
     customer: Customer = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
-    # 1:N — TableQuery 가 루트의 1:N 관계에는 selectinload 를 스스로 건다
+    # 1:N — TableQuery 가 응답에 있는 관계를 몇 층이든 스스로 미리 읽는다
     items: List["OrderItem"] = Relationship(back_populates="order")
 
 

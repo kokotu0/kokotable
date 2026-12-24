@@ -1153,9 +1153,13 @@ class ReadNode(Node):
         for link in sa_inspect(self.model).relationships:
             name, target = link.key, link.mapper.class_
             nested = shown.get(name) if shown else None
-            # 되돌아가는 관계는 응답이 보여 줄 때만 읽는다. 자기를 담는 응답 모델은 한 층에서 멈춘다
-            back = target in self.above and (nested is None or nested in (*self.passed, self.response))
-            if back or name in left_out or (shown is not None and name not in shown):
+            back = target in self.above  # 되돌아가는 관계는 응답이 보여 줄 때만 읽는다
+            if back and nested and nested in (*self.passed, self.response):
+                raise ValueError(
+                    f"{self.response.__name__}.{name}: {nested.__name__} 이 자기 안에 다시 들어 있습니다. "
+                    "되돌아가는 관계는 한 층만 읽으므로 안쪽에는 그 칸이 없는 모델을 적습니다"
+                )
+            if (back and nested is None) or name in left_out or (shown is not None and name not in shown):
                 continue
             path = f"{self.path}.{name}".lstrip(".")
             passed = (*self.passed, self.response) if self.response else self.passed
@@ -1163,8 +1167,8 @@ class ReadNode(Node):
         return found
 
     @property
-    def loaded(self) -> bool:
-        return self.many or self.response is not None
+    def loaded(self) -> List[Node]:
+        return super().loaded if self.response is None else list(self.children.values())
 
     def walk(self, depth: int) -> Iterator[Node]:
         """이 마디부터 관계를 `depth` 번 지난 곳까지."""

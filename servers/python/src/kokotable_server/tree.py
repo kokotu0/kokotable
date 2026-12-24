@@ -3,12 +3,15 @@
 관계의 끝은 정해져 있지 않으므로 마디는 볼 때 만든다. 모든 관계를 한꺼번에 훑지 않는다.
 """
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, Iterator, List, Optional
 
 from sqlalchemy import Boolean, Column, Join, inspect
-from sqlalchemy.orm import ONETOMANY, RelationshipProperty, selectinload
+from sqlalchemy.orm import ONETOMANY, RelationshipProperty, Session, selectinload
+from sqlalchemy.orm.attributes import set_committed_value
+from sqlalchemy.orm.collections import collection_adapter
 from sqlalchemy.sql import ClauseElement, visitors
 from sqlalchemy.sql.selectable import AliasedReturnsRows
 
@@ -88,9 +91,9 @@ class Node:
         return self.link is not None and bool(self.link.uselist)
 
     @property
-    def loaded(self) -> bool:
-        """행과 함께 미리 읽는가"""
-        return self.many
+    def loaded(self) -> list["Node"]:
+        """행과 함께 미리 읽는 관계. 하나만 연결된 모델(주문의 거래처)의 목록은 뺀다. 그 거래처의 모든 문서일 수 있다."""
+        return [child for child in self.children.values() if self.link is None or self.many or not child.many]
 
     @cached_property
     def lists(self) -> dict[str, "Node"]:
@@ -112,14 +115,45 @@ def tree(model: type) -> Node:
 
 
 def loads(node: Node, shown: Callable[[type], bool] = lambda model: False) -> list:
-    """목록을 몇 층이든 미리 읽는다. `shown(모델)` 이 참이면 그 모델의 지운 줄도 싣는다."""
+    """목록과 하나만 연결된 행을 몇 층이든 미리 읽는다. `shown(모델)` 이 참이면 그 모델의 지운 줄도 싣는다."""
     return [
         selectinload(
-            getattr(node.model, name).and_(*(child.live(child.model) if child.many and not shown(child.model) else []))
+            getattr(node.model, child.link.key).and_(
+                *(child.live(child.model) if child.many and not shown(child.model) else [])
+            )
         ).options(*loads(child, shown))
-        for name, child in node.children.items()
-        if child.loaded
+        for child in node.loaded
     ]
+
+
+@contextmanager
+def fresh_lists(session: Session) -> Iterator[None]:
+    """이 안에서 읽는 행은 목록을 새로 읽는다. 세션이 읽어 둔 목록에는 그 뒤에 지운 줄이 남아 있다.
+
+    읽어 둔 목록을 치웠다가, 이번에 읽지 않은 행에는 돌려준다. `populate_existing` 은 저장하지 않은 값을 덮어쓰고,
+    한 행이 두 길로 읽히면(자기 자신을 가리키는 관계) 먼저 채운 목록을 비운다.
+    앱이 전에 읽은 행은 이번 문장의 `raiseload` 를 물려받지 않는다.
+    """
+    if session.autoflush:
+        session.flush()
+    before, aside = [], []
+    for row in session.identity_map.values():
+        state = inspect(row)
+        before.append((row, state, set(state.callables)))
+        for link in state.mapper.relationships:
+            if link.uselist and link.key in state.dict and not state.attrs[link.key].history.has_changes():
+                aside.append((row, link.key, list(collection_adapter(state.dict[link.key]))))
+    for row, name, _ in aside:
+        session.expire(row, [name])
+    try:
+        yield
+    finally:
+        for row, name, items in aside:
+            if name in inspect(row).unloaded:
+                set_committed_value(row, name, items)
+        for _, state, own in before:
+            for name in state.callables.keys() - own:
+                del state.callables[name]
 
 
 @lru_cache(maxsize=None)

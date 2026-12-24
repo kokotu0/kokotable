@@ -4,6 +4,7 @@ from typing import Annotated, Any, Iterator, List, Optional
 
 import pytest
 from sqlalchemy import ForeignKey, event, func, union_all
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import aliased, joinedload, registry, selectinload
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel, create_engine, select
@@ -13,6 +14,7 @@ from kokotable_server import (
     Field,
     HTTPException,
     PivotSpec,
+    Records,
     Search,
     Secret,
     TableQuery,
@@ -75,6 +77,22 @@ class Log(Shop, table=True):
     text: str
 
 
+class Place(Shop, table=True):
+    """자기 자신을 가리키는 관계와 그 뒤의 다른 목록"""
+
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    parent_idx: Optional[int] = Field(default=None, foreign_key="place.idx")
+    children: List["Place"] = Relationship()
+    tags: List["Tag"] = Relationship()
+
+
+class Tag(Shop, table=True):
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    place_idx: int = Field(foreign_key="place.idx")
+    text: str
+
+
 class PartRow(SQLModel):
     code: str
 
@@ -117,7 +135,12 @@ class WideRow(ShortRow):
     contact: str
 
 
+class FullRow(OrderRow):
+    buyer: Optional[BuyerFields]
+
+
 ORDERS = TableQuery(select(Order), request=OrderFields, response=OrderRow)
+WIDER = TableQuery(select(Order).options(selectinload(Order.buyer)), request=OrderFields, response=OrderRow)
 OPEN = TableQuery(select(Order), response=OrderRow)
 
 
@@ -216,7 +239,7 @@ def client(db: Session):
 
     @app.post("/orders/wide")
     def wide(request: ORDERS.request, session: Session = Depends(get_session)) -> TableResponse[WideRow]:
-        return ORDERS.run(session, request)
+        return WIDER.run(session, request)
 
     @app.post("/orders/bare")
     def bare(request: ORDERS.request, session: Session = Depends(get_session)):
@@ -414,6 +437,108 @@ def test_without_leaves_a_big_list_unread(db: Session, statements: List[str]) ->
         TableQuery(select(Order), response=OrderRow, without=[Order.lines])
     with pytest.raises(ValueError, match="without: 관계를 적습니다"):
         TableQuery(select(Order), without=[Order.amount])
+
+
+def test_each_level_is_read_with_one_statement(db: Session, statements: List[str]) -> None:
+    for no in range(100):
+        lines = [Line(product=f"품목 {i}", parts=[Part(code="다리"), Part(code="못")]) for i in range(3)]
+        db.add(Order(order_no=f"N{no}", status="대기", buyer=Buyer(name=f"거래처 {no}"), lines=lines))
+    db.commit()
+    db.expunge_all()
+    page = req(pagination={"pageIndex": 0, "pageSize": 100})
+    everything = TableQuery(select(Order))
+    for table, count in ((ORDERS, 4), (TableQuery(select(Order), response=FullRow), 5), (everything, 6)):
+        statements.clear()
+        shape = FullRow if table is everything else table._shape
+        answer = TableResponse[shape].model_validate(table.run(db, page)).model_dump()["data"]
+        assert len(answer) == 100 and all(len(line["parts"]) == 2 for row in answer for line in row["lines"])
+        assert len(statements) == count  # 건수 · 주문 · 층마다 하나 · 거래처 하나 · 기록 하나
+
+
+def test_a_relation_that_was_not_read_is_an_error(db: Session) -> None:
+    b, a = ORDERS.run(db).data
+    assert a.lines[0].order is a  # 이미 읽은 행은 SQL 없이 나온다
+    with pytest.raises(InvalidRequestError, match="Order.buyer"):
+        a.buyer
+    with pytest.raises(ValueError, match="Order.buyer"):
+        TableResponse[WideRow].model_validate(ORDERS.run(db))
+    assert [row["buyer"]["name"] for row in TableResponse[WideRow].model_validate(WIDER.run(db)).model_dump()["data"]] == [
+        "나래",  # 지운 거래처도 보인다
+        "가람",
+    ]
+    # 응답 모델이 없으면 거래처의 목록까지는 읽지 않는다 — 거래처 하나에 모든 주문의 줄이 딸려 올 수 있다
+    line = TableQuery(select(Line)).run(db, flt("product", "책상"), where=Line.order_idx == 1).data[0]
+    db.expire(line.order, ["lines"])
+    assert line.order.order_no == "A"
+    with pytest.raises(InvalidRequestError, match="Order.logs"):
+        line.order.logs
+
+
+def test_a_row_the_app_read_before_still_reads_its_relations(db: Session) -> None:
+    mine = db.get(Order, 1)
+    assert nos(ORDERS.run(db)) == ["B", "A"]
+    assert mine.buyer.name == "가람"
+
+
+def test_a_line_deleted_in_the_same_session_is_gone(db: Session) -> None:
+    before = ORDERS.run(db, flt("order_no", "A"))
+    order = before.data[0]
+    order.lines[0].deleted = True
+    assert nos(ORDERS.run(db, flt("order_no", "B"))) == ["B"]
+    assert [line["product"] for line in rows(before)[0]["lines"]] == ["책상"]  # 이번 쪽에 없는 행은 그대로 둔다
+    assert rows(ORDERS.run(db, flt("order_no", "A")))[0]["lines"] == []
+    assert len(rows(ORDERS.run(db, flt("order_no", "A"), with_deleted=True))[0]["lines"]) == 2
+
+
+def test_reading_keeps_what_the_app_has_not_saved_yet(db: Session) -> None:
+    order = ORDERS.run(db, flt("order_no", "A")).data[0]
+    with db.no_autoflush:
+        order.amount = 99
+        order.lines.append(Line(product="새 줄"))
+        ORDERS.run(db)
+    assert (order.amount, [line.product for line in order.lines]) == (99, ["책상", "새 줄"])
+
+
+def test_a_list_saved_with_records_shows_the_same_lines(db: Session) -> None:
+    class LineIn(SQLModel):
+        idx: int
+        deleted: bool = False
+
+    class OrderIn(SQLModel):
+        lines: List[LineIn] = []
+
+    records = Records(Order)
+    kept = ORDERS.run(db)  # 이 세션이 줄까지 읽어 둔 주문
+    records.patch(db, 1, OrderIn(lines=[LineIn(idx=1, deleted=True)]))
+    assert records.get(db, 1).lines == [] and len(kept.data) == 2
+    assert rows(ORDERS.run(db, flt("order_no", "A")))[0]["lines"] == []
+    db.commit()
+    with Session(db.get_bind()) as fresh:
+        assert rows(ORDERS.run(fresh, flt("order_no", "A")))[0]["lines"] == []
+
+
+def test_a_self_relation_is_read_one_level(db: Session) -> None:
+    class TagRow(SQLModel):
+        text: str
+
+    class ChildRow(SQLModel):
+        name: str
+
+    class PlaceRow(ChildRow):
+        children: List[ChildRow]
+        tags: List[TagRow]
+
+    class TreeRow(SQLModel):
+        children: List["TreeRow"]
+
+    db.add(Place(name="창고", tags=[Tag(text="큰")], children=[Place(name="선반", tags=[Tag(text="작은")])]))
+    db.commit()
+    # 선반은 이 쪽의 행이면서 창고의 하위 행이다. 두 길로 읽혀도 자기 목록을 잃지 않는다
+    shelf, store = rows(TableQuery(select(Place), response=PlaceRow).run(db))
+    assert shelf == {"name": "선반", "children": [], "tags": [{"text": "작은"}]}
+    assert store == {"name": "창고", "children": [{"name": "선반"}], "tags": [{"text": "큰"}]}
+    with pytest.raises(ValueError, match="TreeRow.children: .*한 층"):
+        TableQuery(select(Place), response=TreeRow)
 
 
 # ──────────────────────────────────────────────────────────────────────────────

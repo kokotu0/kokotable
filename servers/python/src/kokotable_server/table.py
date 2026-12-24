@@ -25,12 +25,12 @@ from kokotable_server.query.grouping.aggregate import GroupAggregation, group_re
 from kokotable_server.query.scope import PathPolicy, ReadNode, is_secret, is_selectable, path_kind, secret_columns
 from kokotable_server.request import QueryResult, SourceRequest, TableRequest, narrow
 from kokotable_server.serialize import LabelledRow, TableResponse, TableResponseMeta
-from kokotable_server.tree import as_conditions, hide_deleted, tree
+from kokotable_server.tree import as_conditions, fresh_lists, hide_deleted, tree
 from pydantic import BaseModel
 from sqlalchemy import Select, SelectBase
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.exc import CompileError, InvalidRequestError
-from sqlalchemy.orm import RelationshipProperty
+from sqlalchemy.orm import RelationshipProperty, raiseload
 from sqlmodel import Session, select
 
 if TYPE_CHECKING:
@@ -82,6 +82,10 @@ class TableQuery:
             limits: 요청 크기 상한. 넘으면 400.
             aggregations: 이 표에서만 계산할 그룹 집계.
 
+        응답에 있는 관계는 몇 층이든 층마다 SQL 하나로 미리 읽는다. `response` 가 없으면 목록과 하나만 연결된 행을 모두 읽는다.
+        읽지 않은 관계를 행에서 꺼내면 InvalidRequestError 다. 라우트 하나에서만 더 보여 줄 관계는
+        `select(Order).options(selectinload(Order.buyer))` 처럼 select 에 적는다.
+
         선언이 틀렸으면(없는 열, 표시 없는 `deleted` 열, 서로 부딪히는 `options` 등) 첫 요청이 아니라 여기서 ValueError 다.
         """
         if not isinstance(statement, SelectBase):
@@ -100,6 +104,8 @@ class TableQuery:
         else:
             left_out = frozenset(self._relation(item) for item in without)
             self._reads = ReadNode(model, response=response, without=left_out)
+            # 미리 읽지 않은 관계를 행마다 SQL 하나로 읽는 대신, 관계 이름을 적은 오류를 낸다
+            self.statement = statement.options(raiseload("*", sql_only=True))
         self._model, self._labels = model, labels
         self._secrets = secret_columns(statement, dict(model.c) if self._reads is None else labels)
         self._policies: Dict[Tuple[Optional[type], FrozenSet], PathPolicy] = {}
@@ -139,7 +145,8 @@ class TableQuery:
         둘 다 서버 코드만 정하고 요청 본문으로는 풀지 못한다.
         """
         builder = self._builder(request, session=session, where=where, with_deleted=with_deleted, unlock=unlock)
-        result = builder.execute(session)
+        with fresh_lists(session):
+            result = builder.execute(session)
         rows = list(result.rows or [])
         if self._labels and result.values:
             rows = [

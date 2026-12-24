@@ -55,7 +55,7 @@ class Order(Base, table=True):
     ordered_at: NaiveDatetime
 
     # N:1 — 응답의 customer 필드가 이 관계에서 나온다
-    customer: Customer = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
+    customer: Customer = Relationship()
 
 
 # ── 응답 모양 ───────────────────────────────────────────

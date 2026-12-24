@@ -20,7 +20,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Session, SQLModel, select
 
 from kokotable_server.errors import HTTPException
-from kokotable_server.tree import Node, as_conditions, loads, tree
+from kokotable_server.tree import Node, as_conditions, fresh_lists, loads, tree
 
 M = TypeVar("M", bound=SQLModel)
 T = TypeVar("T")
@@ -43,7 +43,12 @@ class Records(Generic[M]):
             return with_deleted if isinstance(with_deleted, bool) else model in with_deleted
 
         state = [] if shown(self.model) else self.root.live(self.model)
-        return self._one(session, key, [*state, *as_conditions(where)], loads(self.root, shown))
+
+        def read() -> M:
+            with fresh_lists(session):
+                return self._one(session, key, [*state, *as_conditions(where)], loads(self.root, shown))
+
+        return _ask(read)
 
     def create(self, session: Session, data: BaseModel) -> Any:
         row = self.model()
@@ -95,8 +100,8 @@ class Records(Generic[M]):
         statement = select(self.model).where(*same, *conditions).options(*options)
         if lock:  # shortcut: SQLite 는 행을 잠그지 않는다. 여럿이 함께 쓰면 PostgreSQL 을 쓴다
             statement = statement.with_for_update(of=self.model)
-        # 이 세션이 읽어 둔 목록은 지운 줄이 섞였거나 빠져 있을 수 있어 새로 읽는다
-        statement = statement.execution_options(populate_existing=True)
+            # 이 세션이 읽어 둔 값은 낡았거나 목록에 지운 줄이 빠져 있을 수 있어 새로 읽는다
+            statement = statement.execution_options(populate_existing=True)
         row = _ask(lambda: session.exec(statement).unique().one_or_none())
         return row if row is not None else _bad("찾을 수 없습니다", 404)
 
