@@ -88,7 +88,7 @@ export async function publicDocs(root: string): Promise<PublicDocs> {
   const full = assets.get("llms-full.txt")!;
   const raw = Object.fromEntries([...assets].filter(([file]) => file.startsWith("llms/"))
     .map(([file, text]) => [`/${file}`, text]));
-  return { version: "1.2.0", example: firstTable(index), index, full, raw };
+  return { version: "1.3.0", example: firstTable(index), index, full, raw };
 }
 
 function contentType(file: string) {

@@ -185,11 +185,11 @@ Rust에서 라우터를 쓰지 않고 본문을 직접 읽는다면 `axum::valid
 
 | 패키지 | 릴리스 번호 | 계약 번호 |
 |---|---|---|
-| `kokotable` | `1.2.0` | `0.102.0` |
-| [Python](server/README.md) | `0.102.0` | `0.102.0` |
-| [Node](guides/backend-node.md) | `0.1.0` | `0.102.0` |
-| [Rust](guides/backend-rust.md) | `0.1.0` | `0.102.0` |
-| [Java](guides/backend-java.md) | `0.1.0` | `0.102.0` |
+| `kokotable` | `1.3.0` | `0.102.0` |
+| [Python](server/README.md) | `0.103.0` | `0.102.0` |
+| [Node](guides/backend-node.md) | `0.103.0` | `0.102.0` |
+| [Rust](guides/backend-rust.md) | `0.103.0` | `0.102.0` |
+| [Java](guides/backend-java.md) | `0.103.0` | `0.102.0` |
 
 코드에서는 `kokotable`과 `kokotable_server`(Python)의 `CONTRACT_VERSION`으로 확인합니다. 다른 세 패키지는 계약 번호를 내보내지 않으므로 위 표에서 확인하세요.
 

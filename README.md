@@ -34,7 +34,7 @@
 React 19.2 이상이 필요합니다.
 
 ```bash
-npm i kokotable@1.2.0 @tanstack/react-table@8
+npm i kokotable@1.3.0 @tanstack/react-table@8
 ```
 
 앱에서 쓰는 UI 라이브러리를 골라 추가로 설치하고 CSS를 불러옵니다.
