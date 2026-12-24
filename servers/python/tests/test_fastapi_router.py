@@ -64,6 +64,20 @@ def test_bad_path_is_400(client) -> None:
     assert "nope" in response.json()["detail"]
 
 
+def test_unknown_grouping_unit_is_400(client) -> None:
+    response = client.post(
+        "/orders/query", json={"grouping": ["amount"], "groupingTransforms": {"amount": "quantile:4"}}
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"].startswith("groupingTransforms")
+
+
+@pytest.mark.parametrize("transforms", [[], {"amount": 5}])
+def test_misshapen_grouping_units_stay_422(client, transforms) -> None:
+    response = client.post("/orders/query", json={"grouping": ["amount"], "groupingTransforms": transforms})
+    assert response.status_code == 422, response.text
+
+
 def test_virtual_columns_are_serialized(client) -> None:
     body = {
         "virtualColumns": {

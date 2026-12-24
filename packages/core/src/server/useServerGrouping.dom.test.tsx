@@ -479,6 +479,29 @@ describe("서버 그룹핑 초기 펼침", () => {
     expect(result.current.tree[1]!.children).toBeDefined();
   });
 
+  it.each([
+    ["조건이", { request: { ...REQUEST, globalFilter: "가" }, batchSize: 2 }],
+    ["배치 크기가", { request: REQUEST, batchSize: 5 }],
+  ])("하위를 받는 동안 %s 바뀌어도 새로 받아 펼치고, 옛 요청이 끝나도 두 번 받지 않는다", async (_name, changed) => {
+    const waiting: Array<() => void> = [];
+    const queryFn = vi.fn((): Promise<TableResponse<Row>> => new Promise((resolve) => { waiting.push(() => resolve(sub())); }));
+    const { result, rerender } = renderHook((props: { request: TableRequest; batchSize: number }) =>
+      useServerGrouping<Row>({
+        ...props, queryFn, grouping: REQUEST.grouping!, columns, headers: NODES, initialExpandDepth: 1,
+      }),
+      { wrapper: wrap(), initialProps: { request: REQUEST, batchSize: 2 } },
+    );
+    await waitFor(() => expect(waiting).toHaveLength(2));
+
+    rerender(changed);
+    await act(async () => { for (const finish of waiting.slice(0, 2)) finish(); });
+    await waitFor(() => expect(waiting).toHaveLength(4));
+    await act(async () => { for (const finish of waiting.slice(2)) finish(); });
+    expect(result.current.tree.map((node) => node.children?.length)).toEqual([2, 2]);
+    expect(result.current.expand.isLoading).toBe(false);
+    expect(queryFn).toHaveBeenCalledTimes(4);
+  });
+
   it("미지정이면 전과 같이 접힌 채 시작한다 — 요청도 안 나간다", async () => {
     const queryFn = vi.fn(async (): Promise<TableResponse<Row>> => sub());
     const { result } = renderHook(() =>

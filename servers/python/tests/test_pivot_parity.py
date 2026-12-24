@@ -15,15 +15,18 @@ from typing import Optional
 
 import pytest
 from pydantic import BaseModel
+from sqlalchemy import event
 from sqlmodel import Session
 
 from koko_table_server import (
     AggFunc,
     ColumnSpec,
     GroupPaginationSpec,
+    HTTPException,
     PivotSortSpec,
     PivotSpec,
     TableQuery,
+    TableRequest,
     ValueSpec,
 )
 from koko_table_server.pivot import Fact, PivotBuilder
@@ -150,8 +153,8 @@ def test_sort_nested_rows_keeps_sum_precision_and_page_priority(session: Session
         cell("서울", "d", -1e16),
         cell("서울", "e", 99, "대기"),
     ]
-    assert builder._sort_facts(facts, None) == facts[1:] + facts[:1]
-    assert builder._sort_facts(facts, [None, "서울"]) == facts
+    assert builder._sort_facts(facts, None, {"status": "완료"}) == facts[1:] + facts[:1]
+    assert builder._sort_facts(facts, [None, "서울"], {"status": "완료"}) == facts
 
 
 def test_sort_rejects_a_value_that_is_not_in_values(session: Session) -> None:
@@ -262,3 +265,88 @@ def test_subtotals_skip_an_empty_result(session: Session) -> None:
         session, distinct_spec(subtotals=True, group_pagination=GroupPaginationSpec(enabled=True, page=99, page_size=1))
     )
     assert result.facts == []
+
+
+def test_counts_and_the_pivot_source_are_not_sorted(session: Session) -> None:
+    """세기만 하는 쿼리와 피벗의 원본은 정렬하지 않는다 — 쪽을 자르는 쿼리만 정렬한다."""
+    seen: list[str] = []
+
+    def record(_conn, _cursor, statement, *_rest) -> None:
+        seen.append(" ".join(statement.split()))
+
+    request = TableRequest.model_validate(
+        {"sorting": [{"id": "amount", "desc": True}], "pagination": {"pageIndex": 0, "pageSize": 2}}
+    )
+    event.listen(session.get_bind(), "before_cursor_execute", record)
+    try:
+        listed = ORDERS.run(session, request)
+        pivoted = ORDERS.pivot(
+            session, spec(subtotals=True, group_pagination=GroupPaginationSpec(enabled=True, page=1, page_size=2)), request
+        )
+    finally:
+        event.remove(session.get_bind(), "before_cursor_execute", record)
+
+    assert [row.idx for row in listed.data] == [4, 3]
+    assert listed.meta.total_count == 5
+    assert (pivoted.total_row_groups, pivoted.total_source_rows) == (3, 5)
+    # 목록의 정렬은 쪽을 자르는 쿼리 하나에만 실린다
+    ordered = [sql for sql in seen if "kts_order.idx DESC" in sql]
+    assert len(ordered) == 1 and "LIMIT" in ordered[0]
+    # 목록 · 행 축 · 원본 행 — 수를 세는 쿼리 셋
+    counts = [sql for sql in seen if "SELECT count(*) AS count_1 FROM" in sql]
+    assert len(counts) == 3 and not any("ORDER BY" in sql for sql in counts)
+
+
+def by_created_at(value) -> PivotSpec:
+    """행 축 = region 첫 쪽, 정렬 = 고른 시각 열의 금액."""
+    return PivotSpec(
+        axes=([ColumnSpec(source="region")], [ColumnSpec(source="created_at")]),
+        values=[ValueSpec(agg=AggFunc.SUM, source="amount")],
+        sort=PivotSortSpec(value="amount", column={"created_at": value}),
+        group_pagination=GroupPaginationSpec(enabled=True, page=1, page_size=1),
+    )
+
+
+def test_the_sort_column_value_is_read_as_the_column_type(session: Session) -> None:
+    """응답의 시각 글자를 그대로 되보내도 그 열로 정렬한다 — PostgreSQL 은 글자와 시각을 견주지 못해 500 이었다."""
+    dated = TableQuery(Order, OrderOut, extra_paths=["created_at"])
+    assert set(row_values(dated.pivot(session, by_created_at("2026-01-20T09:00:00")))) == {"부산"}
+    with pytest.raises(HTTPException) as error:
+        dated.pivot(session, by_created_at("abc"))
+    assert error.value.status_code == 400
+
+
+@pytest.mark.parametrize("paged", [False, True])
+@pytest.mark.parametrize("value", ["2026-01-10T09:00:00", "2026-01-10 09:00:00"])
+def test_rows_follow_the_sort_column_value_with_or_without_pages(session: Session, value, paged) -> None:
+    """쪽을 나누지 않으면 시각을 글자로 견줘 'T' 로 적은 값(응답이 준 꼴)이 아무 칸과도 맞지 않았다."""
+    dated = TableQuery(Order, OrderOut, extra_paths=["created_at"])
+    pivot = by_created_at(value)
+    pivot.group_pagination = GroupPaginationSpec(enabled=paged, page_size=10)
+    assert row_values(dated.pivot(session, pivot))[0] == "서울"
+
+
+def test_a_wrong_sort_column_value_is_400_without_pages_too(session: Session) -> None:
+    pivot = by_created_at("abc")
+    pivot.group_pagination = None
+    with pytest.raises(HTTPException) as error:
+        TableQuery(Order, OrderOut, extra_paths=["created_at"]).pivot(session, pivot)
+    assert error.value.status_code == 400
+
+
+def test_the_sort_column_is_on_the_column_axis_even_if_a_row_has_its_name(session: Session) -> None:
+    pivot = PivotSpec(
+        axes=([ColumnSpec(source="amount", alias="s")], [ColumnSpec(source="region", alias="s")]),
+        values=[ValueSpec(agg=AggFunc.SUM, source="amount")],
+        sort=PivotSortSpec(value="amount", column={"s": "부산"}),
+        group_pagination=GroupPaginationSpec(enabled=True, page=1, page_size=1),
+    )
+    assert [fact.values["amount@@SUM"] for fact in ORDERS.pivot(session, pivot).facts] == [800]
+
+
+@pytest.mark.parametrize("run", ["execute", "execute_long"])
+def test_the_builder_rejects_a_page_beyond_the_cap_before_any_query(run) -> None:
+    pivot = spec(group_pagination=GroupPaginationSpec(enabled=True, page=2**63 - 1, page_size=10))
+    with pytest.raises(HTTPException) as error:
+        getattr(PivotBuilder(None).from_model(Order).pivot(pivot), run)()
+    assert error.value.status_code == 400

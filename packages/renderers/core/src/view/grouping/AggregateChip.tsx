@@ -31,9 +31,9 @@ function GroupChip(props: AggregateChipProps) {
 }
 
 /** 집계 함수와 결과를 표시하고 가능한 함수가 여럿이면 다른 집계로 전환한다. */
-export const AggregateChip = replaceable("AggregateChip", function AggregateChip({ aggFn, value, onChangeAggFn, options, columnLabel, registry, className }: AggregateChipProps) {
+export const AggregateChip = replaceable("AggregateChip", function AggregateChip({ aggFn, value, onChangeAggFn, options, columnLabel, registry, column, className }: AggregateChipProps) {
   const slotClass = useSlotClass("aggregationChip");
-  const chip = useAggregateChip({ aggFn, value, onChangeAggFn, options, columnLabel, registry });
+  const chip = useAggregateChip({ aggFn, value, onChangeAggFn, options, columnLabel, registry, column });
   const shown: ReactNode = chip.valueText ?? value;
   const body = shown === "" ? chip.fnLabel : <>{chip.fnLabel}: <span className="tabular-nums">{shown}</span></>;
   const base = cn(
@@ -88,7 +88,7 @@ export function renderAggregateCellContent<T extends RowData>({ column, node, se
   return (
     <GroupChip
       aggFn={model.aggFn} value={model.value as ReactNode} options={model.options} columnLabel={model.columnLabel}
-      registry={registry} onChangeAggFn={model.onChangeAggFn}
+      registry={registry} onChangeAggFn={model.onChangeAggFn} column={column.columnDef}
     />
   );
 }

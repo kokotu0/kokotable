@@ -8,13 +8,14 @@
 // 숫자를 상한으로 단언하므로, 뒤 단계가 더 낮추면 테스트는 그대로 통과하고 기준만 조여 간다.
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { type TableColumnDefs } from "@koko-table/core";
 import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
 import { createColumnHelper } from "../../../packages/core/src/columns/helper";
 import { useDataTable, useTableData, useTableSearch, type DataTable } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
-import { TableContent } from "#kit";
+import { defineRenderer, htmlRenderer, useTableDefaults } from "kokotable/renderers/core";
+import { KokoProvider, KokoTable, TableContent, useKokoTable, type KokoProviderProps, type KokoTableProps } from "#kit";
 
 interface CostRow { idx: number; c0: string; c1: string; c2: string; c3: string; c4: string; c5: string; c6: string; c7: string }
 
@@ -196,5 +197,77 @@ describe("렌더 비용 — 셀 렌더러 호출 수", () => {
     });
     fireEvent.mouseUp(document, { clientX: 130 });
     expect(drawn).toBe(MEASURED.handleDrag);
+  });
+});
+
+// 문서의 예처럼 모양을 JSX 안에 바로 적으면, 앱이 다시 그려질 때마다 모든 칸이 다시 그려졌다
+describe("모양을 JSX 안에 바로 적은 완성 화면", () => {
+  type Row = { id: number; code: string };
+  const rows: Row[] = Array.from({ length: 20 }, (_, i) => ({ id: i, code: `c${i}` }));
+  let drawn = 0;
+  const columns = buildColumns<Row>([
+    createColumnHelper<Row>().text({ key: "code", header: "코드" }).setCell((p) => { drawn += 1; return String(p.value); }),
+  ]);
+
+  type Look = (n: number) => { app?: Partial<KokoProviderProps>; table?: Partial<KokoTableProps<Row>> };
+  function open(look: Look) {
+    let set!: (n: number) => void;
+    function App() {
+      const [n, setN] = useState(0);
+      set = setN;
+      const { app, table: props } = look(n);
+      const table = useKokoTable<Row>({ rows, columns });
+      return <KokoProvider {...app}><KokoTable {...({ table, ...props } as KokoTableProps<Row>)} /></KokoProvider>;
+    }
+    drawn = 0;
+    render(<App />);
+    const mount = drawn;
+    return { mount, step: (n: number) => { drawn = 0; act(() => set(n)); return drawn; } };
+  }
+
+  const Empty = () => null;
+  it.each<[string, Look]>([
+    ["classNames", () => ({ table: { classNames: { cell: "x" } } })],
+    ["styles", () => ({ table: { styles: { cell: { className: "x", style: { color: "red" } } } } })],
+    ["slotProps", () => ({ table: { slotProps: { cell: { className: "x", style: { color: "red" } } } } })],
+    ["components", () => ({ table: { components: { EmptyState: Empty } } })],
+    ["labels", () => ({ table: { labels: { ui: { selectAll: "x" } } } })],
+    ["앱 defaults · classNames · slotProps", () => ({ app: { defaults: { density: "compact" }, classNames: { cell: "x" }, slotProps: { cell: { title: "x" } } } })],
+  ])("%s — 처음에 한 번만 그리고, 내용이 같으면 다시 그리지 않는다", (_name, look) => {
+    const screen = open(look);
+    expect(screen.mount).toBe(rows.length);
+    expect(screen.step(1)).toBe(0);
+  });
+
+  it("내용이 바뀌면 바뀐 모양이 보인다", () => {
+    const { step } = open((n) => ({
+      app: { slotProps: { cell: { title: `t${n}` } } },
+      table: { classNames: { cell: `k${n}` }, styles: { cell: { style: { opacity: n ? 0.5 : 1 } } } },
+    }));
+    const cell = () => screen.getByText("c0").closest("td")!;
+    expect([cell().className.includes("k0"), cell().title, cell().style.opacity]).toEqual([true, "t0", "1"]);
+    step(1);
+    expect([cell().className.includes("k1"), cell().className.includes("k0"), cell().title, cell().style.opacity]).toEqual([true, false, "t1", "0.5"]);
+  });
+
+  it("렌더마다 새로 만든 렌더러를 겹친 두 Provider 에 함께 줘도 바깥 defaults 가 남는다", () => {
+    let set!: (n: number) => void;
+    const seen: unknown[] = [];
+    const Probe = () => { seen.push(useTableDefaults().density); return null; };
+    function App() {
+      const [, setN] = useState(0);
+      set = setN;
+      const renderer = defineRenderer(htmlRenderer, { defaults: { density: "compact" } });
+      return <KokoProvider renderer={renderer} defaults={{ density: "spacious" }}><KokoProvider renderer={renderer}><Probe /></KokoProvider></KokoProvider>;
+    }
+    render(<App />);
+    act(() => set(1));
+    expect(new Set(seen)).toEqual(new Set(["spacious"]));
+  });
+
+  it("자리 하나가 함수여도 나머지 자리 때문에 낡은 함수를 쓰지 않는다", () => {
+    const { step } = open((n) => ({ table: { slotProps: { cell: () => ({ title: `f${n}` }) } } }));
+    step(1);
+    expect(screen.getByText("c0").closest("td")!.title).toBe("f1");
   });
 });

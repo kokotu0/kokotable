@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook, waitFor } from "@testing-library/react";
-import { createElement, type ReactNode } from "react";
-import { defineColumns, type TableRequest, type TableResponse } from "@koko-table/core";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
+import { Activity, createElement, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { defineColumns, load, type TableRequest, type TableResponse } from "@koko-table/core";
 import { KokoAppContext, type KokoAppContextValue } from "kokotable/engine";
 import { runClientQuery } from "kokotable/engine";
 import { useKokoTable } from "./useKokoTable";
+import { toSelectionSource } from "../adapters/sources";
+import { bundleOf } from "./instance";
+import type { KokoTableInstance, KokoTableOptions } from "./types";
 import { applyPresetState } from "../addons/preset";
+import { cellText } from "../columns/cellDecor";
 import { flattenColumnDefs } from "../columns/read";
 import { resolveFeatures, toDefinition } from "./normalize";
 
@@ -88,6 +92,178 @@ describe("표 묶기 기본값", () => {
   });
 });
 
+describe("선택지 load(fn) — 표마다 한 번만 부른다", () => {
+  type Names = Array<{ value: string; label: string }>;
+  const columnsWith = (options: ReturnType<typeof load<Names[number]>>) => defineColumns<Row>([
+    { type: "number", key: "idx", header: "번호" },
+    { type: "text", key: "name", header: "이름", options },
+  ]);
+  type Columns = ReturnType<typeof columnsWith>;
+  const namesOf = async (team: string): Promise<Names> => [{ value: "가", label: `${team} 과일` }];
+  const shown = (table: KokoTableInstance<Row>, value: string) => cellText(table.tanstack.getColumn("name")!.columnDef, value);
+  /** 끝없이 다시 그리면 시험도 끝나지 않는다 */
+  function stopAt50() {
+    let renders = 0;
+    return () => { if (++renders > 50) throw new Error("다시 그리기가 끝나지 않습니다"); };
+  }
+
+  it.each(["client", "server"])("열을 컴포넌트 안에서 렌더마다 만들어도 한 번만 부르고 이름이 남는다 — %s", async (mode) => {
+    const fetchNames = vi.fn(namesOf);
+    const count = stopAt50();
+    const { result, rerender } = renderHook(() => {
+      count();
+      const inline = columnsWith(load(() => fetchNames("A")));
+      const table = useKokoTable<Row>(mode === "client" ? { rows: ALL, columns: inline } : { getRows: async (request) => answer(request), columns: inline });
+      const pivotColumn = flattenColumnDefs(bundleOf(table).definition.columns)[1]!;
+      // 목록에 없는 값은 받은 뒤에 값 그대로 보인다. 마지막은 피벗이 읽는 열이다
+      return [shown(table, "가"), shown(table, "나"), cellText(pivotColumn, "가")];
+    });
+    await waitFor(() => expect(result.current).toEqual(["A 과일", "나", "A 과일"]));
+    rerender();
+    expect(result.current).toEqual(["A 과일", "나", "A 과일"]);
+    expect(fetchNames).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, (team: string, fetchNames: typeof namesOf, sameFunction: () => Promise<Names>) => Columns]>([
+    ["useMemo 로 붙든 열", (team, fetchNames) => useMemo(() => columnsWith(load(() => fetchNames(team))), [team])],
+    ["useMemo 로 붙든 열, 늘 같은 함수", (team, _, sameFunction) => useMemo(() => columnsWith(load(sameFunction)), [team])],
+    ["useMemo 로 붙든 열, 렌더 중에 맞추는 상태", (team, fetchNames) => {
+      const [saved, setSaved] = useState("");
+      if (saved !== team) setSaved(team);
+      return useMemo(() => columnsWith(load(() => fetchNames(team))), [team, saved]);
+    }],
+    ["렌더마다 만든 열, useCallback 으로 붙든 함수", (team, fetchNames) => columnsWith(load(useCallback(() => fetchNames(team), [team])))],
+    ["렌더마다 만든 열, useMemo 로 붙든 load", (team, _, sameFunction) => columnsWith(useMemo(() => load(sameFunction), [team]))],
+    ["붙든 열에서 렌더마다 만드는 열로", (team, fetchNames) => {
+      const [kept] = useState(() => columnsWith(load(() => fetchNames("A"))));
+      return team === "A" ? kept : columnsWith(load(() => fetchNames(team)));
+    }],
+    ["렌더마다 만드는 열에서 붙든 열로", (team, fetchNames) => {
+      const [kept] = useState(() => columnsWith(load(() => fetchNames("B"))));
+      return team === "B" ? kept : columnsWith(load(() => fetchNames(team)));
+    }],
+  ])("앱이 붙든 것이 바뀌면 새로 부르고, 받는 동안 앞의 이름을 보이지 않는다 — %s", async (_, useColumns) => {
+    let team = "A";
+    const fetchNames = vi.fn(namesOf);
+    const sameFunction = () => fetchNames(team);
+    const count = stopAt50();
+    const { result, rerender } = renderHook(() => {
+      count();
+      return shown(useKokoTable<Row>({ rows: ALL, columns: useColumns(team, fetchNames, sameFunction) }), "가");
+    });
+    await waitFor(() => expect(result.current).toBe("A 과일"));
+    team = "B";
+    rerender();
+    expect(result.current).toBe("");
+    await waitFor(() => expect(result.current).toBe("B 과일"));
+    expect(fetchNames.mock.calls).toEqual([["A"], ["B"]]);
+  });
+
+  it("앞서 쓰던 열로 돌아오면 다시 부른다 — 처음에 실패한 목록도 그때 온다", async () => {
+    const fetchNames = vi.fn(namesOf).mockRejectedValueOnce(new Error("끊김"));
+    const kept = { A: columnsWith(load(() => fetchNames("A"))), B: columnsWith(load(() => fetchNames("B"))) };
+    const { result, rerender } = renderHook(({ team }: { team: "A" | "B" }) => shown(useKokoTable<Row>({ rows: ALL, columns: kept[team] }), "가"), { initialProps: { team: "A" } });
+    await waitFor(() => expect(result.current).toBe("가"));
+    rerender({ team: "B" });
+    await waitFor(() => expect(result.current).toBe("B 과일"));
+    rerender({ team: "A" });
+    await waitFor(() => expect(result.current).toBe("A 과일"));
+    expect(fetchNames.mock.calls).toEqual([["A"], ["B"], ["A"]]);
+  });
+
+  it("불러오는 열을 뺐다가 다시 넣어도 다시 부른다 — 처음에 실패했어도", async () => {
+    const fetchNames = vi.fn(namesOf).mockRejectedValueOnce(new Error("끊김"));
+    const loading = columnsWith(load(() => fetchNames("A")));
+    const { result, rerender } = renderHook(({ given }: { given: typeof loading }) => shown(useKokoTable<Row>({ rows: ALL, columns: given }), "가"), { initialProps: { given: loading } });
+    await waitFor(() => expect(result.current).toBe("가"));
+    rerender({ given: columns });
+    rerender({ given: loading });
+    await waitFor(() => expect(result.current).toBe("A 과일"));
+    expect(fetchNames).toHaveBeenCalledTimes(2);
+  });
+
+  it("불러오는 동안 숨었다가(<Activity>) 다시 보여도 이름이 나온다", async () => {
+    let finish!: (names: Names) => void;
+    const fetchNames = vi.fn(() => new Promise<Names>((done) => { finish = done; }));
+    const kept = columnsWith(load(fetchNames));
+    const Table = () => {
+      const table = useKokoTable<Row>({ rows: ALL, columns: kept });
+      // 화면의 칸처럼 열이 바뀔 때만 다시 그린다
+      return useMemo(() => shown(table, "가"), [table.tanstack.options.columns]);
+    };
+    const at = (mode: "visible" | "hidden") => createElement(Activity, { mode, children: createElement(Table) });
+    const { container, rerender } = render(at("visible"));
+    rerender(at("hidden"));
+    await act(async () => finish(await namesOf("A")));
+    rerender(at("visible"));
+    await waitFor(() => expect(container.textContent).toBe("A 과일"));
+    expect(fetchNames).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["client", "server"])("머리 묶음(tanstack.columns)에 같은 열을 넣어도 칸에 이름이 보인다 — %s", async (mode) => {
+    const fetchNames = vi.fn(namesOf);
+    const count = stopAt50();
+    const { result } = renderHook(() => {
+      count();
+      const inline = columnsWith(load(() => fetchNames("A")));
+      const tanstack = { columns: [{ id: "group", header: "묶음", columns: inline }] } as KokoTableOptions<Row>["tanstack"];
+      return shown(useKokoTable<Row>(mode === "client" ? { rows: ALL, columns: inline, tanstack } : { getRows: async (request) => answer(request), columns: inline, tanstack }), "가");
+    });
+    await waitFor(() => expect(result.current).toBe("A 과일"));
+    expect(fetchNames).toHaveBeenCalledTimes(1);
+  });
+
+  it("한 컴포넌트의 표 둘 가운데 하나가 다른 표의 선택지를 기다려 열을 더해도 그리기가 끝난다", async () => {
+    const fetchNames = vi.fn(namesOf);
+    const count = stopAt50();
+    const { result } = renderHook(() => {
+      count();
+      const first = useKokoTable<Row>({ rows: ALL, columns: columnsWith(load(() => fetchNames("A"))) });
+      const ready = shown(first, "가") === "A 과일";
+      return [first, useKokoTable<Row>({ rows: ALL, columns: ready ? columnsWith(load(() => fetchNames("B"))) : columns })].map((table) => shown(table, "가"));
+    });
+    await waitFor(() => expect(result.current).toEqual(["A 과일", "B 과일"]));
+    expect(fetchNames.mock.calls).toEqual([["A"], ["B"]]);
+  });
+
+  it("그리자마자 열이 바뀌면 나중 것을 부른다", async () => {
+    const fetchNames = vi.fn(namesOf);
+    const { result } = renderHook(() => {
+      const [team, setTeam] = useState("A");
+      useEffect(() => setTeam("B"), []);
+      const table = useKokoTable<Row>({ rows: ALL, columns: useMemo(() => columnsWith(load(() => fetchNames(team))), [team]) });
+      return shown(table, "가");
+    });
+    await waitFor(() => expect(result.current).toBe("B 과일"));
+    expect(fetchNames.mock.calls).toEqual([["B"]]);
+  });
+
+  it("그리자마자 열이 몇 번이고 바뀌어도 마지막 것을 부른다 — 앞의 목록이 오지 않아도", async () => {
+    const fetchNames = vi.fn((team: string) => (team === "4" ? namesOf(team) : new Promise<Names>(() => {})));
+    const { result } = renderHook(() => {
+      const [team, setTeam] = useState(1);
+      useEffect(() => { if (team < 4) setTeam(team + 1); }, [team]);
+      const table = useKokoTable<Row>({ rows: ALL, columns: useMemo(() => columnsWith(load(() => fetchNames(String(team)))), [team]) });
+      return shown(table, "가");
+    });
+    await waitFor(() => expect(result.current).toBe("4 과일"));
+  });
+
+  it("렌더마다 만든 열을 자식의 표와 같이 써도 부르기가 끝나고 둘 다 이름이 보인다", async () => {
+    const fetchNames = vi.fn(namesOf);
+    const count = stopAt50();
+    const Child = ({ columns: given }: { columns: Columns }) => shown(useKokoTable<Row>({ rows: ALL, columns: given }), "가");
+    function Parent() {
+      count();
+      const inline = columnsWith(load(() => fetchNames("A")));
+      return [shown(useKokoTable<Row>({ rows: ALL, columns: inline }), "가"), createElement(Child, { key: "child", columns: inline })];
+    }
+    const { container } = render(createElement(Parent));
+    await waitFor(() => expect(container.textContent).toBe("A 과일A 과일"));
+    expect(fetchNames.mock.calls.length).toBeLessThan(5);
+  });
+});
+
 describe("useKokoTable — 자료 칸이 모드를 정한다", () => {
   it("배열이면 클라이언트 — 행 · 건수 · 상태가 표 객체 맨 위에 있다", () => {
     const { result } = renderHook(() => useKokoTable({ rows: ALL, columns }));
@@ -126,6 +302,17 @@ describe("useKokoTable — 자료 칸이 모드를 정한다", () => {
     );
     await waitFor(() => expect(result.current.status).toBe("error"));
     expect(result.current.error?.message).toBe("서버 다운");
+  });
+
+  it("getRows 가 200 으로 온 오류 본문을 돌려주면 '자료 없음' 이 아니라 오류고, refetch 로 되살아난다", async () => {
+    let body: unknown = { error: "권한이 없습니다" };
+    const { result } = renderHook(() => useKokoTable<Row>({ getRows: async () => body as { rows: Row[] }, columns }));
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current.error?.message).toContain("getRows 의 결과를 읽을 수 없습니다");
+    body = { rows: ALL };
+    await act(async () => { await result.current.refetch(); });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.rows).toHaveLength(3);
   });
 
   it("rows · getRows 는 둘 중 하나만 — 둘 다 · 둘 다 없음 · 함수 아닌 getRows 는 던진다", () => {
@@ -231,10 +418,94 @@ describe("useKokoTable — 말하듯 적는 처음 상태와 나눠진 조작", 
     expect(result.current.selection.ids).toEqual([]);
   });
 
+  it("앱이 넘긴 전체 자료에서 지워진 행은 다른 쪽에서 골랐어도 선택과 일괄 작업에서 빠진다", () => {
+    const { result, rerender } = renderHook(
+      ({ rows }: { rows: Row[] | undefined }) => useKokoTable<Row>({ rows, columns, select: true, initial: { pageSize: 1 } }),
+      { initialProps: { rows: ALL as Row[] | undefined } },
+    );
+    act(() => result.current.selection.set(["11"]));
+    act(() => result.current.page.set({ index: 1 }));
+    // 다른 쪽 · 거른 행은 자료에 있으므로 선택에 남는다
+    act(() => result.current.selection.set(["11", "12", "없던 id"]));
+    act(() => result.current.filters.set({ name: "다" }));
+    const picked = () => toSelectionSource<Row>(result.current.tanstack).getSelectedRows().map((row) => row.idx);
+    expect(picked()).toEqual([11, 12]);
+    // 다시 받는 동안(rows 가 undefined)은 지워진 것이 아니다
+    rerender({ rows: undefined });
+    expect(result.current.selection.ids).toEqual(["11", "12", "없던 id"]);
+    rerender({ rows: ALL.slice(1).map((row) => ({ ...row })) });
+    expect(result.current.selection.ids).toEqual(["12", "없던 id"]);
+    expect(picked()).toEqual([12]);
+    rerender({ rows: [] });
+    expect(result.current.selection.ids).toEqual(["없던 id"]);
+    expect(picked()).toEqual([]);
+  });
+
+  it("지워진 하위 행도 선택에서 빠진다", () => {
+    type Tree = Row & { children?: Row[] };
+    const tree = (children: Row[]): Tree[] => [{ idx: 1, name: "부모", children }];
+    const { result, rerender } = renderHook(({ rows }) => useKokoTable<Tree>({
+      rows, columns: columns as never, select: true, tanstack: { getSubRows: (row) => row.children as Tree[] | undefined },
+    }), { initialProps: { rows: tree([ALL[0]!, ALL[1]!]) } });
+    act(() => result.current.selection.set(["11", "12"]));
+    rerender({ rows: tree([ALL[1]!]) });
+    expect(result.current.selection.ids).toEqual(["12"]);
+  });
+
+  it("행 id 를 지금 배열의 자리로 찾는 표도, id 없는 행이 섞인 표도 지워진 행을 뺀다", () => {
+    const byPlace = renderHook(({ rows }) => useKokoTable<Row>({
+      rows, columns, select: true, rowId: (_row, index) => rows[index]!.name,
+    }), { initialProps: { rows: ALL } });
+    act(() => byPlace.result.current.selection.set(["가", "다"]));
+    byPlace.rerender({ rows: ALL.slice(0, 2) });
+    expect(byPlace.result.current.selection.ids).toEqual(["가"]);
+
+    const noId = { name: "번호 없음" } as Row;
+    const mixed = renderHook(({ rows }) => useKokoTable<Row>({ rows, columns, select: true }), { initialProps: { rows: [...ALL, noId] } });
+    act(() => mixed.result.current.selection.set(["11", "12"]));
+    mixed.rerender({ rows: [...ALL.slice(1), noId] });
+    expect(mixed.result.current.selection.ids).toEqual(["12"]);
+  });
+
+  it("고른 행이 지워지면 앱이 쥔 선택(selected)에도 알린다", () => {
+    const changed: string[][] = [];
+    const { rerender } = renderHook(({ rows }) => useKokoTable<Row>({
+      rows, columns, select: { selected: ["11", "12"], onSelectedChange: (ids) => { changed.push(ids); } },
+    }), { initialProps: { rows: ALL } });
+    rerender({ rows: ALL.slice(1) });
+    expect(changed).toEqual([["12"]]);
+  });
+
   it("features.page: false 면 조건에 맞는 행 전부다", () => {
     const many = Array.from({ length: 80 }, (_, i) => ({ idx: i, name: "x" + i }));
     const { result } = renderHook(() => useKokoTable({ rows: many, columns, features: { page: false } }));
     expect(result.current.rows).toHaveLength(80);
+  });
+});
+
+describe("useKokoTable — 정한 순서로 정렬", () => {
+  type Order = { idx: number; status: string };
+  const ORDER: Record<string, number> = { 대기: 0, 진행: 1, 완료: 2 };
+  const rows: Order[] = ["완료", "보류", "대기", "진행", "완료", "대기"].map((status, idx) => ({ idx, status }));
+  // 정렬 안내서의 예와 같은 선언
+  const ordered = defineColumns<Order>([
+    { type: "text", key: "status", header: "상태", group: true, sort: { expandsTo: ["status_order"] } },
+    { type: "number", id: "status_order", header: "상태 순서", hidden: "always", filter: false,
+      value: (row) => ORDER[row.status] ?? null },
+  ]);
+
+  it("순서를 계산하는 숨긴 열로 정렬하고, 목록에 없는 값은 맨 뒤다", () => {
+    const { result } = renderHook(() => useKokoTable({ rows, columns: ordered, initial: { sort: "status" } }));
+    expect(result.current.rows.map((row) => row.status)).toEqual(["대기", "대기", "진행", "완료", "완료", "보류"]);
+    act(() => result.current.sort.set("-status"));
+    expect(result.current.rows.map((row) => row.status)).toEqual(["완료", "완료", "진행", "대기", "대기", "보류"]);
+    expect(result.current.request.sorting).toEqual([{ id: "status_order", desc: true }]);
+    expect(result.current.sort.by).toEqual(["-status"]);
+  });
+
+  it("그룹의 순서는 값의 순서 그대로다", () => {
+    const { result } = renderHook(() => useKokoTable({ rows, columns: ordered, initial: { sort: "status", groupBy: ["status"] } }));
+    expect(result.current.group.items.map((item) => item.type === "group" && item.node.path[0]!.value)).toEqual(["대기", "보류", "완료", "진행"]);
   });
 });
 

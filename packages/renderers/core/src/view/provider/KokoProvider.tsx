@@ -20,7 +20,9 @@ export interface KokoProviderProps<T extends RowData = unknown> extends Omit<Kok
   /** 열 메뉴에서 필터를 열 때 해당 열과 표를 받는다. */
   onOpenFilter?: (column: Column<T, unknown>, table: Table<T>) => void;
   components?: Partial<KokoTableComponents>;
+  /** 모든 표의 자리마다 더할 속성. */
   slotProps?: KokoTableSlotProps<T>;
+  /** 모든 피벗의 자리마다 더할 속성. */
   pivotSlotProps?: KokoPivotSlotProps;
   /** 영어를 고르면 영문 문구 위에 앱의 문구를 얹는다. */
   locale?: "ko" | "en";

@@ -72,7 +72,14 @@ const sqlite: Dialect = {
   value: (value) => sql`${typeof value === "boolean" ? (value ? 1 : 0) : value}`,
   number: (value) => sql`${value}`,
   timestamp: (text) => sql`${text}`,
-  sameTimestamp: (text) => (text.includes(".") ? [text] : [text, `${text}.000000`]).map((form) => sql`${form}`),
+  // 둘째 꼴부터는 글자로 박는다 — 목록이 길면 변수가 두 배가 되어 SQLite 의 상한(32,766개)을 넘는다
+  sameTimestamp(text) {
+    if (!text.includes(".")) return [sql`${text}`, sql.lit(`${text}.000000`)];
+    // 소수 초는 '.125' 로도 '.125000' 으로도 저장한다 — 끝의 0 을 뗀 꼴부터 여섯 자리까지
+    const shortest = text.replace(/0+$/, "");
+    const spellings = Array.from({ length: text.length - shortest.length }, (_, i) => sql.lit(shortest.padEnd(shortest.length + i + 1, "0")));
+    return [sql`${shortest}`, ...spellings];
+  },
   date: (text) => sql`${text}`,
   text: (value) => sql`${value}`,
   castText: (expr) => sql`CAST(${expr} AS VARCHAR)`,

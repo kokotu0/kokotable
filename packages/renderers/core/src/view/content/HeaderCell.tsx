@@ -8,7 +8,7 @@ import type { Column, Header, RowData, Table } from "@tanstack/react-table";
 import { headerMetaOf, type AggregationSpec, type SortSource } from "kokotable/engine";
 import {
   columnPinOffset, headerGroupPinOffset, useHeaderCell, useRenderer,
-  type CellAlign, type ColumnDropTarget, type ColumnMenuItemsFn, type HeaderDef, type RenderHeaderContext,
+  type CellAlign, type ColumnDropTarget, type ColumnMenuItemsFn, type HeaderDef, type PinOffsets, type RenderHeaderContext,
 } from "kokotable/renderers/core";
 import { useSlotClass } from "../kit";
 import { LayersIcon } from "../icons";
@@ -44,6 +44,8 @@ export interface HeaderCellProps<T extends RowData> {
   onOpenFilter?: (column: Column<T, unknown>, table: Table<T>) => void;
   renderHeader?: (ctx: RenderHeaderContext<T>) => ReactNode;
   headerDef?: HeaderDef<T>;
+  /** 좁은 자리에서 붙여 둘 고정 열 — 없으면 고정한 그대로 */
+  pins?: PinOffsets;
   /** 내용 앞 노드 — 단계 펼치기 단추 */
   leading?: ReactNode;
   cellAlign?: CellAlign;
@@ -58,7 +60,7 @@ export function HeaderCell<T extends RowData>({
   header, sort, table: tableProp, enableColumnMenu = true, stickyHeader = true, stickyTop = 0, widthFromColgroup = false,
   dropTarget = null, onDropTargetChange, groupHeaderRow = false, handleLiftTop = 0, boundary = false, paddingX,
   resizeHandleVisibility = "hover", draggableGroup, draggableOrder, columnMenuItems, grouping, onGroupingChange,
-  aggregation, onAggregationChange, onOpenFilter, renderHeader, headerDef, leading, cellAlign, className, cellProps,
+  aggregation, onAggregationChange, onOpenFilter, renderHeader, headerDef, pins, leading, cellAlign, className, cellProps,
 }: HeaderCellProps<T>) {
   const Head = useRenderer().components.HeaderCell ?? TableHead;
   const column = header.column;
@@ -91,8 +93,8 @@ export function HeaderCell<T extends RowData>({
   ) : cell.content;
 
   // 고정 칸은 sticky 라 바탕이 불투명해야 하고, 묶음 칸(윗줄)은 아래 잎이 모두 같은 쪽에 고정됐을 때 따라간다
-  const pin = columnPinOffset(column);
-  const groupPin = pin ? undefined : headerGroupPinOffset(header);
+  const pin = pins ? pins.get(column.id) : columnPinOffset(column);
+  const groupPin = pin || pins ? undefined : headerGroupPinOffset(header);
   const inset = isDisplay && paddingX !== undefined
     ? `var(--koko-cell-px, ${paddingX}px)` : "var(--koko-cell-px, var(--koko-header-px, 8px))";
   const style: CSSProperties = {

@@ -33,6 +33,7 @@ import {
   useColumnResizeSpill,
   useKokoHeadlessConfig,
   useRowContextMenu,
+  useNarrowPins,
   useStickyHeadOffsets,
   useTableBody,
   type CellContentOptions,
@@ -82,50 +83,115 @@ export interface TableContentProps<T extends RowData> extends Partial<Omit<Table
   /** 그릴 표 — `useKokoTable` 이 준 표 객체를 넘기면 본문 연결(행 상태 · 정렬 · 편집)을 그 표에서 만든다. TanStack 표도 받는다 */
   table: Table<T>;
   // ── 상태 ──
+  /** 조건에 맞는 행이 없을 때의 문구. 없으면 `labels.ui.empty`. */
   emptyMessage?: ReactNode;
+  /** 행이 없을 때의 자리를 직접 그린다. `emptyMessage` 보다 먼저 쓴다. */
   renderEmpty?: () => ReactNode;
+  /** 첫 조회를 기다리는 동안 그릴 빈 줄 수. */
   skeletonRows?: number;
+  /** 조회 실패 자리를 직접 그린다. 두 번째 값을 부르면 다시 조회한다. */
   renderError?: (error: Error | undefined, retry: () => void) => ReactNode;
   // ── 크기 · 모양 ──
+  /**
+   * `density` 를 정하지 않았을 때 셀 여백을 줄일지.
+   * @default true
+   */
   dense?: boolean;
+  /** 표 상자의 최대 높이. 넘치면 안에서 스크롤한다. */
   maxHeight?: number | string;
   /** 바깥 자리의 높이를 채우고 그 안에서 스크롤한다 */
   fillHeight?: boolean;
+  /**
+   * 표 안에서 스크롤해도 헤더를 위에 붙여 둘지.
+   * @default true
+   */
   stickyHeader?: boolean;
+  /**
+   * 열 너비를 `<colgroup>` 으로 정할지. 행이 아주 많을 때 폭 조절이 가벼워진다.
+   * @default false
+   */
   colgroup?: boolean;
+  /**
+   * 셀보다 긴 내용을 그대로 둘지(`"visible"`) 자를지(`"hidden"`).
+   * @default "visible"
+   */
   cellOverflow?: "visible" | "hidden";
+  /**
+   * 열 너비 손잡이를 헤더에 마우스를 올렸을 때만 보일지, 늘 보일지.
+   * @default "hover"
+   */
   resizeHandleVisibility?: "hover" | "always";
+  /**
+   * 공통 헤더로 묶은 열 사이에 세로선을 그을지. CSS 색을 주면 그 색으로 긋는다.
+   * @default false
+   */
   groupBoundary?: boolean | string;
+  /**
+   * 다시 조회하는 동안 표를 흐릴지. `"request"` 면 조건이 바뀐 조회에서만 흐린다.
+   * @default false
+   */
   dimWhileLoading?: boolean | "request";
   // ── 행 ──
+  /** 행(`<tr>`)마다 더할 속성. */
   getRowProps?: (row: Row<T>, table: Table<T>) => RowProps | undefined;
+  /** 펼친 행 아래에 그릴 내용. 표 옵션 `detail` 을 주면 그것이 들어온다. */
   renderDetailPanel?: UseRowOptions<T>["renderDetailPanel"];
+  /** 상세 패널의 행과 셀에 더할 속성. */
   getDetailPanelProps?: (row: Row<T>, table: Table<T>) => DetailPanelProps | undefined;
+  /**
+   * 상세 패널의 배경 — 키트의 바탕색(`"background.default"` · `"background.paper"`) 또는 CSS 색.
+   * @default "background.default"
+   */
   detailPanelBackground?: string;
   // ── 편집 (방식 · 확정은 표 옵션 `edit`) ──
+  /** `mode: "modal"` 의 편집 창을 직접 그린다. `close` 를 부르면 닫힌다. */
   renderEditDialog?: (row: Row<T>, close: () => void) => ReactNode;
   /** 칸 편집기를 바꿔 끼운다 */
   EditCellComponent?: ComponentType<CellEditorProps<T>>;
   // ── 칸 ──
+  /** 셀마다 보일 오류. 표 옵션 `cellErrors` 를 주면 그것이 들어온다. */
   fieldErrors?: FieldErrors;
+  /** 링크 셀을 눌렀을 때 — 앱의 라우터로 보낼 때 쓴다. */
   onNavigate?: CellContentOptions<T>["onNavigate"];
   // ── 머리 ──
+  /** 헤더 메뉴의 항목을 더하거나 뺀다. */
   columnMenuItems?: ColumnMenuItemsFn<T>;
+  /** 헤더 메뉴의 '필터 열기' 를 눌렀을 때. */
   onOpenFilter?: (column: Column<T, unknown>, table: Table<T>) => void;
+  /** 헤더 이름 자리를 직접 그린다. */
   renderHeader?: (ctx: RenderHeaderContext<T>) => ReactNode;
   // ── 행 메뉴 ──
+  /** 행의 우클릭 메뉴 항목을 더하거나 뺀다. */
   rowMenuItems?: RowMenuItemsFn<T>;
   // ── 그룹 ──
+  /** 묶은 열 ID. 없으면 표의 상태를 따른다. */
   grouping?: string[];
+  /**
+   * 그룹 행의 배치 — 열마다 셀을 나누거나(`"columns"`) 한 셀에 모은다(`"inline"`).
+   * @default "columns"
+   */
   groupRowLayout?: GroupRowLayout;
+  /** 그룹 행의 높이(px). 없으면 내용에 맞춘다. */
   groupRowHeight?: number;
+  /**
+   * 그룹 이름 옆의 건수 — 늘(`"always"`), 여럿일 때만(`"multiple"`), 없음(`"never"`).
+   * @default "always"
+   */
   groupCount?: GroupCountDisplay;
+  /**
+   * 묶은 열의 값을 안쪽 행에도 보일지.
+   * @default "show"
+   */
   groupedLeafCells?: "show" | "hide";
+  /** 그룹 이름 자리를 직접 그린다. */
   renderGroupValue?: (ctx: { node: GroupTreeNode<T>; column: Column<T, unknown> | undefined; label: ReactNode; depth: number }) => ReactNode;
+  /** 열마다 보일 집계 함수를 앱이 정한다. 없으면 표가 기억한다. */
   aggregateSelection?: Record<string, AggFnKey>;
+  /** 사용자가 그룹 행에서 집계 함수를 바꿨을 때. */
   onAggregateSelectionChange?: (columnId: string, fn: AggFnKey) => void;
   /** 헤더 칸(`<th>`)마다 더할 속성 — 헤더와 표를 받아 돌려준다 */
   headerCellProps?: (header: Header<T, unknown>, table: Table<T>) => import("react").ThHTMLAttributes<HTMLTableCellElement> | undefined;
+  /** 표의 자리마다 더할 속성. */
   slotProps?: KokoTableSlotProps<T>;
   /** 스크롤 상자(`koko-table`)에 덧붙일 class */
   className?: string;
@@ -226,15 +292,22 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
     ? (typeof groupBoundary === "string" ? groupBoundary : "color-mix(in oklab, var(--foreground,var(--color-foreground)) 24%, transparent)")
     : null;
 
+  // 고정한 열이 좁은 화면을 다 덮으면 첫 데이터 열만 붙인다 — 값이 같으면 참조를 지켜 칸 메모를 깨지 않는다
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const measuredPins = useNarrowPins(table, scrollRef);
+  const pinsKey = measuredPins && [...measuredPins.keys()].join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pins = useMemo(() => measuredPins, [pinsKey]);
+
   const cellConfig = useMemo<BodyCellConfig<T>>(() => ({
     table, editing, fieldErrors, spec, cellAlign, cellOverflow, widthsFromColgroup, resizingEnabled, EditCellComponent,
-    cellOptions, baseRegistry: cellRenderers, pinLayoutKey, boundaryLeaf: body.boundaryLeaf, boundaryColor,
+    cellOptions, baseRegistry: cellRenderers, pinLayoutKey, pins, boundaryLeaf: body.boundaryLeaf, boundaryColor,
     blankCells: blankLeafCells,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
     table, editing.editing, editing.commit, editing.pendingCells, editing.commitErrors, editing.draftCells, editing.enterRowEdit, editing.rowButtons, fieldErrors,
     spec, cellAlign, cellOverflow, widthsFromColgroup, resizingEnabled, EditCellComponent, cellOptions, cellRegistry,
-    pinLayoutKey, body.boundaryLeaf, boundaryColor, blankLeafCells,
+    pinLayoutKey, pins, body.boundaryLeaf, boundaryColor, blankLeafCells,
   ]);
 
   // 열린 칸은 그 행과 칸에만 넘겨 다른 행의 메모를 유지한다.
@@ -275,7 +348,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
       onExpandGroupToDepth, renderGroupValue, groupLevels: groupExpand?.levels,
       onContextMenu: (event, ctx) => openRowMenu(event, { table, group: ctx }),
     }, virtualIndex);
-    return renderGroupRow({ Custom: GroupRow, group, table, body, virtual, groupRowHeight, aggregationRegistry });
+    return renderGroupRow({ Custom: GroupRow, group, table, body, virtual, groupRowHeight, aggregationRegistry, pins });
   };
 
   /**
@@ -419,7 +492,6 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
 
   // ── 폭 조절 · 끌기 · 다단 머리 ──
   const outerRef = useRef<HTMLDivElement | null>(null);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const setContainer = useCallback((node: HTMLDivElement | null) => {
     scrollRef.current = node;
     if (typeof containerRef === "function") containerRef(node);
@@ -478,6 +550,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
       onAggregationChange={onAggregationChange}
       onOpenFilter={onOpenFilter}
       renderHeader={renderHeader}
+      pins={pins}
       cellAlign={cellAlign}
     />
   );
@@ -491,7 +564,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
       style={{
         ...padding(spec),
         ...(columnLayout ? { width: header.column.getSize(), minWidth: header.column.getSize() } : null),
-        ...pinStyle(header.column, 1),
+        ...pinStyle(header.column, 1, pins),
         ...footerClass.style, ...extra?.style,
       }}
       className={footerClass(
@@ -522,6 +595,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
       <div
         ref={setContainer}
         data-koko-dimmed={dimmed ? "" : undefined}
+        data-koko-pins={pins ? (pins.size ? "first" : "none") : undefined}
         style={{ maxHeight: containerMaxHeight, ...tableClass.style }}
         className={tableClass(
           body.classNames.table,
@@ -587,7 +661,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
         ? renderEditDialog(editing.modalRow, editing.closeModal)
         : (
           <EditFormDialog
-            key={editing.modalRow.id} table={table} row={editing.modalRow} onClose={editing.closeModal}
+            key={editing.modalRow.id} table={table} row={editing.modalRow} onClose={editing.closeModal} onCancel={editing.cancelModal}
             onSubmit={(changes) => editing.saveValues(editing.modalRow!, changes)} EditCellComponent={EditCellComponent}
           />
         ))}

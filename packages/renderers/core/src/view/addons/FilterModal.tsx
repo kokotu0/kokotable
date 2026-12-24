@@ -68,6 +68,7 @@ export const FilterModal = replaceable("FilterModal", function FilterModal<T ext
 export interface FilterModalButtonProps<T extends RowData> extends Omit<FilterModalProps<T>, "open" | "onClose"> {
   /** 단추 글자 — 없으면 아이콘 단추 */
   label?: ReactNode;
+  /** 단추의 도움말이자 접근성 이름. */
   tooltip?: string;
 }
 

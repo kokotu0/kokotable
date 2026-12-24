@@ -6,7 +6,7 @@
 
 | 상황 | 방식 | 표 옵션 |
 |---|---|---|
-| 목록에서 값 하나만 빠르게 고칩니다. | 셀 편집(기본) | `onCommit` |
+| 목록에서 값 하나만 빠르게 고칩니다. | 셀 편집(기본) | `onCommit` 또는 `onSave` |
 | 한 행의 여러 값을 표 안에서 함께 고칩니다. | 행 편집 | `mode: "row"`, `onSave` |
 | 고칠 값이 많거나 새 행도 입력합니다. | 편집 창 | `mode: "modal"`, `onSave`, `onCreate` |
 | 발주서처럼 처음부터 입력칸이 보여야 합니다. | 셀 편집 | `activate: "always"`, `onCommit` |
@@ -61,7 +61,8 @@ const table = useKokoTable({
 | 참거짓 | 스위치. 두 번 누르지 않아도 바로 바뀝니다. | 누르는 순간 | — |
 
 - Escape를 누르면 원래 값으로 돌아갑니다. 값을 바꾸지 않고 셀을 벗어나면 저장하지 않습니다.
-- 날짜는 원래 값과 같은 형식으로 돌려줍니다. 원래 글자였으면 글자, `Date`였으면 `Date`입니다.
+- 숫자로 읽을 수 없는 입력(`1-2`)이나 덜 채운 날짜는 저장하지 않고 입력칸을 연 채로 둡니다. 고치거나 Escape를 누르세요.
+- 날짜는 원래 값과 같은 형식으로 돌려줍니다. 원래 글자였으면 글자, `Date`였으면 `Date`입니다. 날짜만 고치면 시각은 그대로 남고, 시각을 고쳐도 입력칸에 보이지 않는 초는 그대로 남습니다.
 
 열의 `edit`에 객체를 적으면 입력칸을 바꿀 수 있습니다.
 
@@ -78,7 +79,7 @@ const table = useKokoTable({
 
 ### 저장하는 동안과 실패했을 때
 
-`onCommit`이 Promise를 돌려주면 끝날 때까지 셀이 흐려집니다. 실패하면 값이 원래대로 돌아가고 셀이 빨갛게 바뀝니다. 마우스를 올리면 오류의 `message`가 나옵니다. 그래서 값을 거절할 때도 `throw new Error("수량은 5 이상")`처럼 적으면 됩니다.
+`onCommit`이 Promise를 돌려주면 끝날 때까지 셀이 흐려집니다. 실패하면 값이 원래대로 돌아가고 셀이 빨갛게 바뀝니다. 마우스를 올리면 오류의 `message`가 나오고, 휴대폰에서는 셀 안에 나옵니다. 그래서 값을 거절할 때도 `throw new Error("수량은 5 이상")`처럼 적으면 됩니다.
 
 <!-- example: editing/pending-commit -->
 
@@ -124,7 +125,7 @@ const table = useKokoTable({
 
 - `customer.name`처럼 점으로 이은 열은 `{ customer: { name: "김철수" } }`로 넘어옵니다.
 - 저장하는 동안에는 버튼이 잠깁니다. 실패하면 창이나 행을 닫지 않고 오류의 `message`를 보여 줍니다.
-- 한 행을 고치는 동안 다른 행의 **수정**과 **삭제**는 잠깁니다.
+- 한 행을 고치는 동안 다른 행의 **수정**과 **삭제**는 잠깁니다. 저장하지 않은 값이 있으면 다른 행을 두 번 눌러도 열리지 않습니다. 고치던 행이 다른 페이지에 있으면 그 페이지로 돌아가 저장하거나 취소하세요.
 - `rowActions`가 있으면 **수정**과 **삭제**가 같은 열의 앞쪽에 놓입니다.
 - 버튼 없이 두 번 누르기로만 편집하려면 `actions: false`를 적습니다.
 - 표를 [다른 사이트에 넣었을 때(`embed`)](presets-url.md#링크-공유와-임베드--노션--슬랙)는 편집할 수 없습니다.
@@ -143,13 +144,15 @@ const table = useKokoTable({
 }} />
 ```
 
+모든 표의 편집 창이나 삭제 확인 창을 앱의 것으로 바꾸려면 [렌더러의 `parts`](../customization.md#부품-하나-바꾸기)에서 `EditFormDialog`와 `DeleteConfirmDialog`를 바꾸세요. 받는 속성은 [컴포넌트 API](../api-table-components.md)에 있습니다.
+
 `<TableRoot>`로 직접 배치한 화면에서는 **추가** 버튼도 직접 놓습니다. `<AddRowButton table={table.tanstack} onCreate={…} />`를 원하는 자리에 두세요.
 
 ### `onSave` 없이 행 편집 쓰기
 
 `onSave`가 없으면 값마다 `onCommit`을 호출합니다.
 
-- **행 편집**: 셀을 벗어날 때마다 저장합니다. Enter를 눌러도 행 편집은 끝나지 않고, Escape로 나옵니다. **취소** 버튼도 필요하면 `actions: true`를 적으세요.
+- **행 편집**: 고친 셀을 벗어날 때마다 저장합니다. Enter를 눌러도 행 편집은 끝나지 않고, Escape로 나옵니다. **취소** 버튼도 필요하면 `actions: true`를 적으세요.
 - **편집 창**: **저장**을 누르면 바뀐 값마다 한 번씩 호출합니다.
 
 <a id="표의-edit"></a>
@@ -165,19 +168,19 @@ const table = useKokoTable({
 | `activate` | 셀 편집을 시작하는 동작. `"doubleClick"`, `"singleClick"`, `"always"`. 셀 편집에서만 씁니다. | `"doubleClick"` |
 | `enabled(row)` | `false`를 돌려준 행은 고칠 수 없습니다. **삭제**는 막지 않습니다. | 모든 행 |
 | `onCommit(value, row, columnId)` | 셀의 값을 저장합니다. | 없음 |
-| `onSave(patch, row)` | 행의 바뀐 값을 한 번에 저장합니다. | 없음 |
+| `onSave(patch, row)` | 행의 바뀐 값을 한 번에 저장합니다. 셀 편집에서 `onCommit`이 없으면 셀을 고칠 때마다 호출합니다. | 없음 |
 | `onCreate(values)` · `onDelete(row)` | 행을 추가하거나 삭제합니다. | 없음 |
-| `onCancel(row)` · `onEditRow(row)` | `onCancel`은 셀이나 행 편집을 취소했을 때, `onEditRow`는 행 편집이나 편집 창을 열 때 호출합니다. 편집 창을 취소할 때는 `onCancel`을 호출하지 않습니다. | 없음 |
+| `onCancel(row)` · `onEditRow(row)` | `onCancel`은 저장하지 않고 편집을 끝냈을 때, `onEditRow`는 행 편집이나 편집 창을 열 때 호출합니다. [직접 만든 창](#편집-창)은 왜 닫혔는지 알 수 없어 `onCancel`을 호출하지 않습니다. | 없음 |
 | `actions` | 행 끝의 버튼을 보여 줄지 | `onSave`, `onCreate`, `onDelete` 중 하나라도 있으면 `true` |
 | `rowId` | 편집 중인 행의 ID를 앱이 직접 관리할 때 씁니다. | 표가 관리 |
 
-모든 표의 시작 동작은 `<KokoProvider defaults={{ editActivate: "singleClick" }}>`로 정합니다.
+모든 표의 시작 동작은 `<KokoProvider defaults={{ editActivate: "singleClick" }}>`로 정합니다. 휴대폰에서 자주 고치는 표라면 한 번에 열리는 `"singleClick"`이 편합니다.
 
 <a id="저장-함수-선택하기"></a>
 
 ## 저장한 값이 표에 나오려면
 
-표는 저장 함수가 있으면 데이터를 직접 고치지 않습니다. 앱이 새 데이터를 넘겨야 합니다. 셀 편집은 `onCommit`만 저장 함수로 봅니다. `onSave`만 적으면 저장 함수를 부르지 않고 행 객체를 직접 고치므로 `onCommit`을 적으세요.
+표는 저장 함수가 있으면 데이터를 직접 고치지 않습니다. 앱이 새 데이터를 넘겨야 합니다.
 
 | 데이터 모드 | 저장 함수에서 할 일 |
 |---|---|

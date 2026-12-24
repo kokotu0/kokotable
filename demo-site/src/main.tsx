@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { KitTheme } from "./kits";
 import { SiteDocs } from "./SiteDocs";
 import { readSiteHash } from "./availableDocs";
+import { forgetFailedDocs } from "./docsData";
 
 const initialHash = readSiteHash();
 // 공유 · 임베드 페이지 — 문서 사이트를 싣지 않는다(노션 iframe 안에서 가볍게)
@@ -16,7 +17,10 @@ const SharePage = lazy(() => import("./SharePage"));
 function useRoute() {
   const [hash, setHash] = useState(initialHash);
   useEffect(() => {
-    const on = () => setHash(readSiteHash());
+    const on = () => {
+      forgetFailedDocs();
+      setHash(readSiteHash());
+    };
     window.addEventListener("hashchange", on);
     // 모드 변경으로 쿼리 문자열까지 달라진 방문 기록은 hashchange 없이 돌아오기도 한다.
     window.addEventListener("popstate", on);

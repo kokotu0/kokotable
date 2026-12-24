@@ -1,5 +1,5 @@
 import { isRetiredOperator } from "./operators";
-import { compareValues, isEmptyBound } from "../utils/compare";
+import { compareBound, isEmptyBound } from "../utils/compare";
 
 /** 문자열 값을 숫자로 (실패 시 원본 유지 — 백엔드 `_to_number` 와 같다)
  * @param value - 숫자로 변환할 값.
@@ -44,21 +44,21 @@ export function matchRange(
   const outside = operator === "outsideRange";
   // 한쪽만 있으면 열림/닫힘 구분 없이 포함 비교, 범위 밖은 그 여집합 (백엔드와 동일)
   if (hiEmpty) {
-    const cmp = compareValues(cellValue, rawLo);
+    const cmp = compareBound(cellValue, rawLo);
     return outside ? cmp < 0 : cmp >= 0;
   }
   if (loEmpty) {
-    const cmp = compareValues(cellValue, rawHi);
+    const cmp = compareBound(cellValue, rawHi);
     return outside ? cmp > 0 : cmp <= 0;
   }
 
   if (outside) {
-    return compareValues(cellValue, rawLo) < 0 || compareValues(cellValue, rawHi) > 0;
+    return compareBound(cellValue, rawLo) < 0 || compareBound(cellValue, rawHi) > 0;
   }
   if (operator === "between") {
-    return compareValues(cellValue, rawLo) > 0 && compareValues(cellValue, rawHi) < 0;
+    return compareBound(cellValue, rawLo) > 0 && compareBound(cellValue, rawHi) < 0;
   }
-  return compareValues(cellValue, rawLo) >= 0 && compareValues(cellValue, rawHi) <= 0;
+  return compareBound(cellValue, rawLo) >= 0 && compareBound(cellValue, rawHi) <= 0;
 }
 
 /**
@@ -91,7 +91,7 @@ export function matchNumber(cellValue: unknown, filterValue: unknown, operator: 
   const raw = Array.isArray(filterValue) ? filterValue[0] : filterValue;
   if (cellValue === null || cellValue === undefined) return false;
 
-  const cmp = compareValues(cellValue, raw);
+  const cmp = compareBound(cellValue, raw);
   switch (operator) {
     case "notEquals": return cmp !== 0;
     case "lessThan": return cmp < 0;

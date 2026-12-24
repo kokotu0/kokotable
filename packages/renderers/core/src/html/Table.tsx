@@ -68,9 +68,9 @@ function Field({ field }: { field: FilterField }) {
   return <div {...styled("koko-filter", renderer.slot("filter", state), { display: "grid", gap: 4 })}>
     <span {...styled("koko-filter-label", renderer.slot("filterLabel", state))}>{field.header}</span>
     {editor ? editor(field) : <>
-      {input.operators.length > 1 && <select aria-label={input.name + " 연산자"} value={input.operator} disabled={input.disabled}
+      {input.operators.length > 1 && <select aria-label={`${input.name} ${labels.ui.changeFilterMode}`} value={input.operator} disabled={input.disabled}
         onChange={event => input.setOperator(event.target.value as typeof input.operator)}>
-        {input.operators.map(op => <option key={op} value={op}>{operatorLabel(op, labels.operators)}</option>)}
+        {input.operators.map(op => <option key={op} value={op}>{operatorLabel(op, labels.operators, input.variant)}</option>)}
       </select>}
       {!input.valueless && (input.inputKind === "text" ? <TextFilter field={field} /> : <ValueInput field={field} />)}
     </>}
@@ -201,7 +201,7 @@ function Screen<T>({ bundle, caption }: { bundle: TableBundle<T>; caption?: Reac
               <td colSpan={body.columnCount} style={padding}>
                 <Button aria-label={group.toggleLabel} aria-expanded={group.expanded} onClick={group.toggle}>{group.expanded ? "−" : "+"}</Button>
                 {group.value} {group.showCount && group.countText}
-                {group.inlineAggregates.map(a => <span key={a.key}> {a.fnLabel} {a.valueText}</span>)}
+                {group.inlineAggregates.map(a => <span key={a.key}> {a.columnLabel} {a.fnLabel} {a.valueText}</span>)}
               </td>
             </tr>;
           }

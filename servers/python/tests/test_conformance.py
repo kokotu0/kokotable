@@ -13,11 +13,12 @@ import os
 from typing import Any, Dict, List
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter
 from sqlmodel import Session
 
 from examples.conformance.app import CONFORMANCE, REPO_ROOT, TABLES, Order, OrderRow, database_engine, load_seed, sqlite_engine
-from koko_table_server import GroupAggregation, HTTPException, PivotSpec, SourceRequest, TableQuery, TableRequest, response_to_json
+from koko_table_server import ColumnSpec, GroupAggregation, HTTPException, PivotSpec, SourceRequest, TableQuery, TableRequest, response_to_json
+from koko_table_server.fastapi import QueryBody
 
 PG_URL = os.environ.get("KOKO_CONFORMANCE_PG_URL")
 
@@ -34,6 +35,7 @@ def _load_cases() -> List[Dict[str, Any]]:
     return cases
 
 
+QUERY_BODY = TypeAdapter(QueryBody)
 SERVER_CASES = [case for case in _load_cases() if "server" in case["modes"]]
 
 
@@ -56,6 +58,11 @@ def is_ordered(case: dict) -> bool:
     if isinstance(case["expect"].get("ordered"), bool):
         return case["expect"]["ordered"]
     return bool(case["request"].get("sorting"))
+
+
+def axis_name(axis: dict) -> str:
+    transform = axis.get("transform") or "none"
+    return axis.get("alias") or (axis["source"] if transform == "none" else f"{axis['source']}_{transform}")
 
 
 def compare(case: dict, actual: dict) -> List[str]:
@@ -118,6 +125,14 @@ def compare(case: dict, actual: dict) -> List[str]:
             for value_key, value in want["values"].items():
                 if not same_value(value, got["values"].get(value_key)):
                     problems.append(f"pivot {want['dims']} {value_key}: 기대 {value} · 받음 {got['values'].get(value_key)}")
+        if expect.get("ordered"):
+            axes = [axis_name(axis) for axis in case["pivot"]["axes"][0]]
+            want, got = (
+                list(dict.fromkeys(json.dumps([fact["dims"].get(name) for name in axes], ensure_ascii=False) for fact in facts))
+                for facts in (expect["pivot"], actual.get("pivot") or [])
+            )
+            if want != got:
+                problems.append(f"피벗 행 순서: 기대 {want} · 받음 {got}")
     return problems
 
 
@@ -132,11 +147,8 @@ def run_case(engine, case: dict) -> dict:
                 source = SourceRequest.model_validate(case["request"]) if case["request"] else None
                 result = table.pivot(session, PivotSpec.model_validate(case["pivot"]), source).model_dump(mode="json")
                 return {"pivot": [{"dims": fact["dim_values"], "values": fact["values"]} for fact in result["facts"]]}
-            body = response_to_json(table.run(session, TableRequest.model_validate(case["request"])))
-        except ValidationError as exc:
-            if not all(error["loc"][:1] == ("groupingTransforms",) for error in exc.errors()):
-                raise
-            return {"error": {"status": 400, "detail": str(exc)}}
+            # 라우터가 본문을 읽는 그 타입으로 읽는다 — 형식 오류의 상태까지 라우터의 답이다
+            body = response_to_json(table.run(session, QUERY_BODY.validate_python(case["request"])))
         except HTTPException as exc:
             return {"error": {"status": exc.status_code, "detail": exc.detail}}
     nodes = (body.get("groups") or {}).get("nodes")
@@ -207,6 +219,16 @@ def test_postgres(postgres_seeded, case: dict) -> None:
     assert compare(case, run_case(postgres_seeded, case)) == []
 
 
+@pytest.mark.parametrize("axis", [{}, {"transform": "none"}, {"transform": "none", "alias": ""}, {"alias": "이름"}, {"transform": "month"}])
+def test_compare_sees_reversed_pivot_rows(axis: dict) -> None:
+    axis = {"source": "a", **axis}
+    name = ColumnSpec.model_validate(axis).result_name
+    facts = [{"dims": {name: value}, "values": {}} for value in (1, 2)]
+    case = {"pivot": {"axes": [[axis], []]}, "expect": {"pivot": facts, "ordered": True}}
+    assert compare(case, {"pivot": facts}) == []
+    assert len(compare(case, {"pivot": facts[::-1]})) == 1
+
+
 def test_case_count_is_not_trivial() -> None:
     # 케이스 파일을 못 읽어 0건으로 '통과' 하는 것을 막는다
     assert len(SERVER_CASES) >= 150
@@ -235,3 +257,27 @@ def test_custom_group_values(database, request):
             "paid": {"paidCount": 3, "missing": 2},
             "planned_process_date": {"firstTime": "2026-01-11T09:00:00", "missing": 3},
         }
+
+
+@pytest.mark.parametrize("database", ["sqlite_seeded", "postgres_seeded"])
+def test_values_reach_the_database_as_the_column_type(database, request) -> None:
+    """PostgreSQL 은 `integer = varchar` · `date = varchar` 를 견주지 못해 500 이었다."""
+    engine = request.getfixturevalue(database)
+    with Session(engine) as session:
+        for value, expected in [("1500", [1, 6, 13]), (1500, [1, 6, 13]), ("abc", []), ("", []), (True, [])]:
+            path = {"path": [{"key": "amount", "value": value}], "offset": 0, "limit": 10}
+            query = {"grouping": ["amount"], "groupExpansion": path, "sorting": [{"id": "idx", "desc": False}]}
+            assert [row.idx for row in TABLES["orders"].run(session, TableRequest.model_validate(query)).data] == expected
+        for axis, value, first in [
+            ({"source": "created_at", "transform": "date"}, "2026-01-20", "부산"),
+            ({"source": "created_at", "transform": "month"}, 3, "대구"),
+            ({"source": "amount", "transform": "range_10k"}, "10000", "서울"),
+        ]:
+            spec = {
+                "axes": [[{"source": "region"}], [axis]],
+                "values": [{"agg": "SUM", "source": "amount"}],
+                "sort": {"value": "amount", "column": {f"{axis['source']}_{axis['transform']}": value}},
+                "group_pagination": {"enabled": True, "page_size": 1},
+            }
+            facts = TABLES["orders"].pivot(session, PivotSpec.model_validate(spec)).facts
+            assert {fact.dim_values["region"] for fact in facts} == {first}

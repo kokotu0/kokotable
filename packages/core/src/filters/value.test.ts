@@ -177,8 +177,58 @@ describe("relation — 그룹 내 AND, 그룹 간 OR/AND", () => {
     expect(matchRelation(row, "items", crossRow, "hasAny")).toBe(false);
   });
 
+  it("크기 비교는 날짜와 글자도 견준다 — 서버처럼 값의 종류를 따른다", () => {
+    const found = (values: unknown[], value: unknown, operators = ["greaterThan", "lessThan", "greaterThanOrEqualTo", "lessThanOrEqualTo"]) => operators
+      .map((operator) => matchRelation({ items: values.map((at) => ({ at })) }, "items", { groups: [{ conditions: [{ column: "at", operator, value }] }] }, "hasAny"));
+    const nothing = [false, false, false, false];
+    expect(found(["2026-05-01", "2026-07-01"], "2026-06-01")).toEqual([true, true, true, true]);
+    expect(found(["2026-07-01"], "2026-06-01")).toEqual([true, false, true, false]);
+    // 날짜만 적은 조건은 그 날 0시다
+    expect(found(["2026-06-01 00:00:00"], "2026-06-01")).toEqual([false, false, true, true]);
+    expect(found(["2026-06-01T00:00:00"], "2026-06-01", ["equals", "notEquals"])).toEqual([true, false]);
+    expect(found([new Date(2026, 5, 1, 9)], "2026-06-01T10:00:00")).toEqual([false, true, false, true]);
+    // 조건의 시간대 표기는 서버처럼 버린다
+    expect(found(["2026-06-01T10:00:00"], "2026-06-01T10:00:00Z")).toEqual([false, false, true, true]);
+    expect(found(["나"], "가")).toEqual([true, false, true, false]);
+    expect(found(["10A"], "9")).toEqual([false, true, false, true]);
+    // 대문자는 소문자보다 앞이다
+    expect(found(["A"], "a")).toEqual([false, true, false, true]);
+    expect(found(["b"], "B")).toEqual([true, false, true, false]);
+    expect(found(["10"], "9")).toEqual([true, false, true, false]);
+    expect(found([5], "3")).toEqual([true, false, true, false]);
+    expect(found([null], "2026-06-01")).toEqual(nothing);
+    // 빈 값보다 크거나 작은 값은 없다
+    for (const [cell, value] of [[5, ""], [5, null], ["A", null], ["2026-06-01", ""], [5, "abc"]]) expect(found([cell], value)).toEqual(nothing);
+  });
+
   it("자식이 없으면 조건과 무관하게 탈락", () => {
     expect(matchRelation(empty, "items", { groups: [] }, "hasAny")).toBe(false);
+  });
+
+  it("조건 경로가 목록을 지나면 그 안의 하나만 맞아도 맞는다 — Python 서버와 같다", () => {
+    const order = { items: [{ product: { tags: [{ name: "red" }, { name: "blue" }] } }, { product: null }] };
+    const tag = (operator: "equals" | "isNull", value: string | boolean) =>
+      matchRelation(order, "items", groups({ conditions: [{ column: "product.tags.name", operator, value }] }), "hasAny");
+    expect(tag("equals", "blue")).toBe(true);
+    expect(tag("equals", "green")).toBe(false);
+    expect(tag("isNull", false)).toBe(true);
+    expect(tag("isNull", true)).toBe(true); // 제품이 없는 품목
+    order.items.pop();
+    expect(tag("isNull", true)).toBe(false);
+    order.items = [{ product: { tags: [] } }];
+    expect(tag("isNull", true)).toBe(false);
+  });
+
+  it("조건 경로의 번호와 length 는 목록 자체를 읽는다 — 안의 행에 length 칸이 있으면 그 칸이다", () => {
+    const matches = (items: unknown[], column: string, operator: "equals" | "isNull", value: string | number | boolean) =>
+      matchRelation({ items }, "items", groups({ conditions: [{ column, operator, value }] }), "hasAny");
+    const tagged = [{ tags: [{ name: "A" }, { name: "B" }] }];
+    expect(matches(tagged, "tags.0.name", "equals", "A")).toBe(true);
+    expect(matches(tagged, "tags.1.name", "equals", "A")).toBe(false);
+    expect(matches(tagged, "tags.5.name", "isNull", true)).toBe(true);
+    expect(matches(tagged, "tags.length", "equals", 2)).toBe(true);
+    expect(matches([{ tags: ["빨강"] }], "tags.length", "equals", 1)).toBe(true);
+    expect(matches([{ parts: [{ length: 30 }, { length: 5 }] }], "parts.length", "equals", 30)).toBe(true);
   });
 
   it("크기 비교는 열 필터 이름(…OrEqualTo)과 계약 이름(…OrEqual)이 같은 판정 · 같은 요청이다", () => {
@@ -197,6 +247,24 @@ describe("relation — 그룹 내 AND, 그룹 간 OR/AND", () => {
     }
     // 바꿀 것이 없으면 같은 참조를 둔다(요청 메모가 깨지지 않게)
     expect(relationKind.operators.hasAny!.serialize!(wire)).toBe(wire);
+  });
+
+  it("「값 있음」(isNotNull)은 네 서버가 받는 꼴(값이 false 인 isNull)로 실리고 판정이 같다", () => {
+    const app = groups({ conditions: [{ column: "name", operator: "isNotNull", value: true }] });
+    const wire = groups({ conditions: [{ column: "name", operator: "isNull", value: false }] });
+    for (const kind of [relationKind, relationTreeKind(new Map())]) {
+      expect(kind.operators.hasAny!.serialize!(app)).toEqual(wire);
+    }
+    // kind 없이 variant 만 적은 관계 열(`filter: { variant: "relation", operators: ["hasAny"] }`)도 같다
+    for (const operator of ["hasAny", "hasAll"] as const) {
+      expect(toRequestFilters([{ id: "items", value: app }], { items: operator })).toEqual([{ id: "items", value: wire }]);
+    }
+    const sent = [{ id: "items", value: wire }];
+    expect(toRequestFilters(sent, { items: "hasAny" })).toBe(sent);
+    for (const value of [app, wire]) {
+      expect(matchRelation(row, "items", value, "hasAny")).toBe(true);
+      expect(matchRelation({ items: [{ name: null, quantity: 1 }] }, "items", value, "hasAny")).toBe(false);
+    }
   });
 });
 

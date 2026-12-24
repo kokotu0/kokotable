@@ -2,7 +2,7 @@
 //!
 //! 뜻은 Python `PivotBuilder.execute_long` 과 같다 — 값은 늘 실수(없으면 0), 축 값의 정수 꼴 실수는 정수로.
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use sea_query::{Alias, Expr, ExprTrait, NullOrdering, Order, Query};
 use serde::Deserialize;
 use serde_json::Value;
@@ -14,7 +14,7 @@ use super::types::{
 };
 use crate::db::{Db, Dialect, Hint};
 use crate::errors::TableError;
-use crate::limits::enforce_source_limits;
+use crate::limits::{MAX_OFFSET, MAX_PIVOT_CELLS, enforce_pivot_limits, enforce_source_limits};
 use crate::query::builder::source_conditions;
 use crate::query::filters::common::py_str;
 use crate::query::{Ctx, Target, custom};
@@ -74,6 +74,9 @@ fn validate_spec(spec: &PivotSpec) -> Result<Option<Page>, TableError> {
                     shown.join(", ")
                 )));
             }
+            if column.values().any(|value| value.is_array() || value.is_object()) {
+                return Err(TableError::bad_request("spec: sort.column 의 값은 목록이나 객체일 수 없다"));
+            }
         }
     }
     let Some(paging) = &spec.group_pagination else { return Ok(None) };
@@ -111,7 +114,7 @@ fn validate_spec(spec: &PivotSpec) -> Result<Option<Page>, TableError> {
         };
     let offset = (options.page - 1)
         .checked_mul(size)
-        .filter(|n| i64::try_from(*n).is_ok())
+        .filter(|n| *n <= MAX_OFFSET)
         .ok_or_else(|| TableError::bad_request(INVALID_SPEC))?;
     Ok(Some(Page { axis, size, offset }))
 }
@@ -141,6 +144,35 @@ fn agg_expr(dialect: Dialect, agg: AggFunc, expr: Expr) -> Expr {
         AggFunc::Max if pg => custom(dialect, "CAST(MAX($1) AS DOUBLE PRECISION)", [expr]),
         AggFunc::Max => custom(dialect, "MAX($1)", [expr]),
         AggFunc::CountDistinct => custom(dialect, "COUNT(DISTINCT $1)", [expr]),
+    }
+}
+
+/// 응답에 더 실을 수 있는 줄 수. 다 받기 전에 끊는다 — 값이 수만 가지인 축에 소계를 겹치면 줄이 원본의 수십 배가 된다.
+struct RowsLeft {
+    max: usize,
+    left: usize,
+}
+
+impl RowsLeft {
+    fn new(max: usize) -> Self {
+        Self { max, left: max }
+    }
+
+    async fn fetch(
+        &mut self,
+        db: &Db,
+        select: &mut sea_query::SelectStatement,
+        hints: &[Hint],
+    ) -> Result<Vec<Vec<Value>>, TableError> {
+        let rows = db.fetch(select.limit(self.left as u64 + 1), hints).await?;
+        if rows.len() > self.left {
+            return Err(TableError::bad_request(format!(
+                "pivot: 결과가 너무 크다 (최대 {}줄). 필터로 줄이거나 행이나 열의 단계를 줄이세요",
+                self.max
+            )));
+        }
+        self.left -= rows.len();
+        Ok(rows)
     }
 }
 
@@ -176,6 +208,7 @@ async fn execute(
     request: Option<&SourceRequest>,
 ) -> Result<PivotLongResult, TableError> {
     let table = ctx.table;
+    enforce_pivot_limits(spec)?;
     let page = validate_spec(spec)?;
     let source = request.cloned().unwrap_or_default();
     enforce_source_limits(table, &source)?;
@@ -287,6 +320,25 @@ async fn execute(
             sort.agg.as_str()
         )));
     }
+    // 쪽을 나누지 않아도 만든다 — 정렬 열의 값이 틀리면 늘 400
+    let mut sort_metric = None;
+    if let Some(sort) = &spec.sort {
+        let mut source = resolved[&sort.value].0.clone();
+        // 열 좌표가 지정되면 그 칸에 들어갈 행만 정렬 지표에 포함한다.
+        for (name, raw) in sort.column.iter().flatten() {
+            let index = specs
+                .iter()
+                .rposition(|c| c.result_name() == *name)
+                .ok_or_else(|| TableError::bad_request(INVALID_SPEC))?;
+            source = custom(
+                ctx.dialect,
+                "CASE WHEN $1 THEN $2 ELSE NULL END",
+                [match_key(&ctx, &dims[index], raw)?, source],
+            );
+        }
+        let order = if sort.direction == SortDirection::Asc { Order::Asc } else { Order::Desc };
+        sort_metric = Some((agg_expr(ctx.dialect, sort.agg, source), order));
+    }
     let mut total_row_groups = None;
     let mut ranks = None;
     let mut page_condition: Option<Expr> = None;
@@ -300,22 +352,8 @@ async fn execute(
         let mut count = Query::select();
         count.expr(Expr::cust("COUNT(*)")).from_subquery(keys.clone(), Alias::new("groups"));
         total_row_groups = db.fetch(&count, &[Hint::Integer]).await?.first().and_then(|row| row[0].as_i64());
-        if let Some(sort) = &spec.sort {
-            let mut source = resolved[&sort.value].0.clone();
-            // 열 좌표가 지정되면 그 칸에 들어갈 행만 정렬 지표에 포함한다.
-            for (name, raw) in sort.column.iter().flatten() {
-                let index = specs
-                    .iter()
-                    .rposition(|c| c.result_name() == *name)
-                    .ok_or_else(|| TableError::bad_request(INVALID_SPEC))?;
-                source = custom(
-                    ctx.dialect,
-                    "CASE WHEN $1 THEN $2 ELSE NULL END",
-                    [match_key(&ctx, &dims[index], raw)?, source],
-                );
-            }
-            let order = if sort.direction == SortDirection::Asc { Order::Asc } else { Order::Desc };
-            keys.order_by_expr_with_nulls(agg_expr(ctx.dialect, sort.agg, source), order, NullOrdering::Last);
+        if let Some((metric, order)) = sort_metric {
+            keys.order_by_expr_with_nulls(metric, order, NullOrdering::Last);
         }
         keys.order_by_expr_with_nulls(Expr::cust("1"), Order::Asc, NullOrdering::Last)
             .limit(page.size)
@@ -338,7 +376,8 @@ async fn execute(
     for i in 1..=specs.len() {
         select.order_by_expr_with_nulls(Expr::cust(i.to_string()), Order::Asc, NullOrdering::Last);
     }
-    let rows = db.fetch(&select, &hints).await?;
+    let mut left = RowsLeft::new(MAX_PIVOT_CELLS / hints.len());
+    let rows = left.fetch(db, &mut select, &hints).await?;
 
     let names: Vec<String> = specs.iter().map(|c| c.result_name()).collect();
     // 결과 한 줄 → Fact. 앞 칸은 `kept` 축 값, 뒤 칸은 값(없거나 수가 아니면 0)
@@ -388,7 +427,7 @@ async fn execute(
             for i in 1..=kept.len() {
                 vertex.order_by_expr_with_nulls(Expr::cust(i.to_string()), Order::Asc, NullOrdering::Last);
             }
-            for row in db.fetch(&vertex, &vertex_hints).await? {
+            for row in left.fetch(db, &mut vertex, &vertex_hints).await? {
                 rolled.push(to_fact(row, &kept, folded.clone()));
             }
         }
@@ -398,13 +437,8 @@ async fn execute(
         .iter()
         .zip(names.iter())
         .map(|(column, name)| {
-            let mut seen: Vec<Value> = Vec::new();
-            for fact in &facts {
-                let raw = fact.dim_values.get(name).cloned().unwrap_or(Value::Null);
-                if !seen.contains(&raw) {
-                    seen.push(raw);
-                }
-            }
+            let seen: IndexSet<&Value> =
+                facts.iter().map(|fact| fact.dim_values.get(name).unwrap_or(&Value::Null)).collect();
             DimensionMeta {
                 source: name.clone(),
                 transform: column.transform,
@@ -412,7 +446,7 @@ async fn execute(
                 kind: resolved[&column.source].1.as_str().into(),
                 values: seen
                     .into_iter()
-                    .map(|raw| DimensionValue { label: dimension_label(column.transform, &raw), raw })
+                    .map(|raw| DimensionValue { label: dimension_label(column.transform, raw), raw: raw.clone() })
                     .collect(),
             }
         })
@@ -496,6 +530,21 @@ fn sort_facts(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[tokio::test]
+    async fn rows_are_counted_across_queries_and_cut_off() {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::query("CREATE TABLE t AS SELECT 1 AS n UNION ALL SELECT 2 UNION ALL SELECT 3")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let db = Db::Sqlite(pool);
+        let mut select = Query::select().expr(Expr::cust("n")).from(Alias::new("t")).to_owned();
+        let mut left = RowsLeft::new(5);
+        assert_eq!(left.fetch(&db, &mut select, &[Hint::Integer]).await.unwrap().len(), 3);
+        let error = left.fetch(&db, &mut select, &[Hint::Integer]).await.unwrap_err();
+        assert!(error.to_string().contains("최대 5줄"), "{error}");
+    }
 
     #[test]
     fn nested_rows_keep_ties_and_missing_metrics_when_sorting_by_one_column() {

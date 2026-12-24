@@ -3,7 +3,7 @@
 kokotable의 서버 모드가 보내는 `TableRequest`를 SQL로 바꿔 실행하는 Rust 백엔드입니다. SeaQuery로 SQL을 만들고 sqlx로 SQLite와 PostgreSQL에서 실행합니다. 처음 쓴다면 [Rust 백엔드 안내서](../../demo-site/docs/guides/backend-rust.md)부터 읽으세요.
 
 - 웹 프레임워크에 의존하지 않습니다. `run_table_request(&db, &table, &request)`와 `run_pivot(...)`이 `Result<_, TableError>`를 돌려줍니다. axum 라우터는 기능 플래그 `axum`을 켜면 쓸 수 있습니다.
-- Python 서버(`servers/python/`)와 같은 요청에 같은 결과를 돌려줍니다. `cargo test`가 [공통 시험 묶음](../../tests/conformance/README.md)의 서버 사례 386건을 SQLite와 PostgreSQL에서 확인합니다.
+- Python 서버(`servers/python/`)와 같은 요청에 같은 결과를 돌려줍니다. `cargo test`가 [공통 시험 묶음](../../tests/conformance/README.md)의 서버 사례 444건을 SQLite와 PostgreSQL에서 확인합니다.
 - 프런트엔드와는 계약 스키마([`contract/table-request.schema.json`](../../contract/table-request.schema.json))만 함께 씁니다.
 
 <a id="들이기"></a>

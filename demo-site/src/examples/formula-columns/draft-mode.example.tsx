@@ -5,7 +5,7 @@ import type { ExampleProps, ExampleMeta, ExampleControl, OrderRow } from "../_sh
 export const meta: ExampleMeta = {
   title: "식 열을 언제 조회에 반영할지 정하기",
   try: "데모 설정의 필터 적용을 '검색 버튼'로 바꾸고 식 열을 추가하세요. '검색'을 눌러야 열에 값이 나옵니다.",
-  modes: ["server"],
+  modes: ["server", "client"],
   resource: "orders",
 };
 

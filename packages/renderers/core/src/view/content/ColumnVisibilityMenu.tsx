@@ -11,11 +11,13 @@ import { CheckIcon, ColumnsIcon, RotateCcwIcon } from "../icons";
 
 /** `ColumnVisibilityMenu` 의 props — 표와 단추 글, "기본값으로 초기화" 처리. */
 export interface ColumnVisibilityMenuProps<T extends RowData> {
+  /** 열을 보이고 숨길 표. */
   table: Table<T>;
   /** 단추 글 — `null` 이면 아이콘만. 기본 `labels.ui.columnsButton` */
   label?: ReactNode;
   /** 있으면 맨 아래에 "기본값으로 초기화" 항목이 생긴다 */
   onReset?: () => void;
+  /** 단추에 더할 class. */
   className?: string;
 }
 

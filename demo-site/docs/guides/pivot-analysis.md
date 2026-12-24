@@ -152,6 +152,15 @@ columnOrder: [{ status: "완료" }, { status: "대기" }]
 
 순서만 바뀌고 다시 계산하지 않습니다. 단계가 여럿이면 같은 상위 열 안에서만 옮길 수 있습니다.
 
+열을 옮기는 화면을 직접 만들 때는 `kokotable`의 함수를 씁니다.
+
+| 함수 | 하는 일 |
+|---|---|
+| `withPivotColumnOrder(result, spec, leafKeys)` | 화면에 놓인 열 이름의 순서를 `columnOrder`로 바꾼 새 설정을 돌려줍니다. |
+| `orderPivotColumns(result, spec)` | 이미 계산한 결과의 열만 `columnOrder` 순서로 다시 놓습니다. |
+| `pivotColumnRefs(result, spec)` | 열 이름마다 원래 값(`{ status: "완료" }`)을 찾아 한 번에 돌려줍니다. |
+| `sanitizePivotAnalysis(spec)` | 저장해 둔 설정에서 지금의 행, 열, 값과 맞지 않는 조건과 순서를 뺍니다. |
+
 ## 사용자가 헤더에서 바꾸게 하기
 
 정렬(`rowSort`, `prioritySort`), 집계 조건(`valueFilters`), 열 순서(`columnOrder`)는 사용자가 헤더에서 바로 바꿀 수 있습니다. 따로 켤 것은 없습니다([일반 표처럼 다루기](pivot.md#일반-표처럼-다루기)).

@@ -4,7 +4,7 @@ import { cn } from "../../elements/controls";
 import { type KokoTableComponents, useTableSlots, resolveSlotValue } from "../kit";
 import { type ComponentPropsWithRef, type CSSProperties, type ReactNode } from "react";
 import { type Column, type RowData, type Table } from "@tanstack/react-table";
-import { explicitWidth, groupRowState, resolveCellAlign, useAggregations, useTableBody } from "kokotable/renderers/core";
+import { explicitWidth, groupRowState, resolveCellAlign, useAggregations, useTableBody, type PinOffsets } from "kokotable/renderers/core";
 import { Spinner, titleWhenCut, useSlotClass } from "../kit";
 import { ChevronDownIcon, ChevronRightIcon } from "../icons";
 import { renderAggregateCellContent } from "./AggregateChip";
@@ -42,9 +42,11 @@ interface GroupRowOptions<T extends RowData> {
   virtual: TableContentInternalProps<T>["virtual"];
   groupRowHeight: TableContentProps<T>["groupRowHeight"];
   aggregationRegistry: ReturnType<typeof useAggregations>;
+  /** 좁은 자리에서 붙여 둘 고정 열 — 없으면 고정한 그대로 */
+  pins?: PinOffsets;
 }
 
-export function renderGroupRow<T extends RowData>({ Custom, group, table, body, virtual, groupRowHeight, aggregationRegistry }: GroupRowOptions<T>) {
+export function renderGroupRow<T extends RowData>({ Custom, group, table, body, virtual, groupRowHeight, aggregationRegistry, pins }: GroupRowOptions<T>) {
   const { spec, columnCount, columnSlots, widthsFromColgroup, aggregateSelection, selectAggregate } = body;
   const { cellAlign } = body.resolved;
   const { node, depth, expanded, toggle } = group;
@@ -100,7 +102,7 @@ export function renderGroupRow<T extends RowData>({ Custom, group, table, body, 
             {groupValue(false)}
             {group.inlineAggregates.map((aggregate) => (
               <span key={aggregate.key} className="text-xs text-muted-foreground">
-                {aggregate.columnId} {aggregate.fnLabel} {aggregate.valueText}
+                {aggregate.columnLabel} {aggregate.fnLabel} {aggregate.valueText}
               </span>
             ))}
           </div>
@@ -132,20 +134,23 @@ export function renderGroupRow<T extends RowData>({ Custom, group, table, body, 
     const style: CSSProperties = {
       ...padding(spec), paddingTop: 4, paddingBottom: 4,
       ...(width !== undefined ? { width, minWidth: width } : null),
-      ...pinStyle(merged ? firstColumn : column, 1),
+      ...pinStyle(merged ? firstColumn : column, 1, pins),
     };
     // 고정 칸은 sticky 라 줄의 (불투명한) 단계 색을 그대로 물려받는다
-    const pinnedBg = column.getIsPinned() ? "bg-inherit" : undefined;
+    const pinnedBg = (pins ? pins.has(column.id) : column.getIsPinned()) ? "bg-inherit" : undefined;
     const kind = group.cellKind(column);
     if (kind === "value") {
+      // 묶은 열이 본문에 없으면 첫 열이 그룹 이름을 대신 맡는다 — 그 열의 집계가 이름에 가려 사라지지 않게 같은 칸에 둔다
+      const own = column.id === group.groupColumnId ? null : aggregateContent(column);
       return (
         <td
           key={column.id} data-column-id={column.id} data-group-cell="value" colSpan={merged ? leading + 1 : undefined}
           style={style} className={cn("align-middle", pinnedBg)}
         >
-          <div className="flex min-w-0 items-center gap-1" style={{ paddingLeft: depth * 2 * UNIT }}>
+          <div className={cn("flex min-w-0 items-center gap-1", own ? "flex-wrap" : undefined)} style={{ paddingLeft: depth * 2 * UNIT }}>
             {toggleButton}
             {groupValue(beforeAggregate)}
+            {own ? <div className="ml-auto flex max-w-full min-w-0 items-center">{own}</div> : null}
           </div>
         </td>
       );

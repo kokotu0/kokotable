@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  functionalUpdate, type OnChangeFn, type RowData, type RowSelectionState, type TableOptions,
+  createRow, functionalUpdate, type OnChangeFn, type Row, type RowData, type RowSelectionState, type TableOptions,
 } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../types/column";
 import type { TableData } from "../types/data";
@@ -13,9 +13,12 @@ import type { AggregationSpec } from "../grouping/aggregate";
 import { runClientQuery } from "../client/runClientQuery";
 import { DEFAULT_GROUP_BATCH_SIZE, PAGE_SIZE_ALL, getTableDefaults } from "../defaults";
 import { useClientInfinite, useClientMore } from "../pagination/infinite";
+import { useLastPage } from "../pagination/usePagination";
 import { useAppDefaults } from "../options/appDefaults";
-import { useTableSearch } from "../state/useTableSearch";
+import { FILTERS_FROM_URL, RESTART, useTableSearch, type Restart } from "../state/useTableSearch";
 import { useTableData } from "../hooks/useTableData";
+import { useHydrating } from "../hooks/useHydrating";
+import { useColumnLoads } from "../hooks/useColumnLoads";
 import { useDataTable } from "../hooks/useDataTable";
 import { useGrouping } from "../grouping/useGrouping";
 import { useAggregationRegistry } from "../grouping/aggregationRegistry";
@@ -56,21 +59,29 @@ export function disabledStateKeys<T extends RowData>(definition: TableDefinition
   return keys;
 }
 
-/** 주소창의 값이 정의 초기값을 마지막에 덮는다 (공유 링크가 기본값을 이긴다) */
+/**
+ * 주소창의 값이 정의 초기값을 마지막에 덮는다 (공유 링크가 기본값을 이긴다).
+ * `filtersFromUrl` 은 필터 목록이 주소에서 왔는가다 — 열의 `filter.defaultValue` 도 그 목록을 덧쓰지 않는다.
+ */
 function resolveInitialSearch<T extends RowData>(
   definition: TableDefinition<T>,
   base: Partial<SearchState> | undefined,
   trusted: Partial<SearchState> | undefined,
   pageSize: number,
-): Partial<SearchState> | undefined {
-  if (!definition.urlSync) return base;
+): { value: Partial<SearchState> | undefined; filtersFromUrl: boolean; linked: boolean } {
+  if (!definition.urlSync) return { value: base, filtersFromUrl: false, linked: false };
   const options = typeof definition.urlSync === "object" ? definition.urlSync : {};
+  const drop = disabledStateKeys(definition);
   const fromUrl = readUrlSearchState({
     ...options,
     columns: definition.columns,
-    sanitize: { pageSize, ...options.sanitize, trusted, drop: disabledStateKeys(definition) },
+    sanitize: { pageSize, ...options.sanitize, trusted, drop },
   });
-  return fromUrl ? { ...base, ...fromUrl } : base;
+  return {
+    value: fromUrl ? { ...base, ...fromUrl } : base,
+    filtersFromUrl: fromUrl?.columnFilters !== undefined && !drop.includes("columnFilters"),
+    linked: fromUrl !== undefined,
+  };
 }
 
 /**
@@ -106,19 +117,23 @@ export interface DefinitionSearch<T extends RowData> {
 export function useDefinitionSearch<T extends RowData>(definition: TableDefinition<T>): DefinitionSearch<T> {
   const appPageSize = useAppDefaults().pageSize;
   // 초기값은 마운트 시 한 번만 계산한다 — URL 읽기가 렌더마다 돌면 popstate 복원과 경쟁한다
-  const initialRef = useRef<{ trusted: Partial<SearchState> | undefined; value: Partial<SearchState> | undefined } | null>(null);
-  if (initialRef.current === null) {
+  const initialRef = useRef<{
+    trusted: Partial<SearchState> | undefined; value: Partial<SearchState> | undefined; filtersFromUrl: boolean; linked: boolean;
+  } | null>(null);
+  const hydrating = useHydrating();
+  const readInitial = (urlSync: typeof definition.urlSync) => {
     const base = definitionInitial(definition);
     // 정의의 연산자(`initialOperators`)도 정의가 쓴 것이다 — 빠지면 선언 안 된 조건이 서버 기본 연산자로 넓어진다
     const trusted = definition.initialOperators
       ? { ...base, columnFilterFns: { ...definition.initialOperators, ...base?.columnFilterFns } }
       : base;
-    initialRef.current = {
-      trusted, value: withoutDisabledGrouping(definition, resolveInitialSearch(definition, base, trusted, appPageSize)),
-    };
-  }
+    const { value, ...rest } = resolveInitialSearch({ ...definition, urlSync }, base, trusted, appPageSize);
+    return { trusted, value: withoutDisabledGrouping(definition, value), ...rest };
+  };
+  if (initialRef.current === null) initialRef.current = readInitial(hydrating ? undefined : definition.urlSync);
 
-  const searchOptions: TableSearchOptions<T> & { debounceMs?: number } = {
+  const searchOptions: TableSearchOptions<T> & { debounceMs?: number; [FILTERS_FROM_URL]?: boolean } = {
+    [FILTERS_FROM_URL]: initialRef.current.filtersFromUrl,
     columns: definition.columns,
     initial: initialRef.current.value,
     initialOperators: definition.initialOperators,
@@ -136,11 +151,20 @@ export function useDefinitionSearch<T extends RowData>(definition: TableDefiniti
   if (definition.features?.infinite) searchOptions.infinite = true;
   const search = useTableSearch<T>(searchOptions);
 
+  // 서버는 주소를 모른다 — 서버가 그린 화면을 그대로 이어받은 뒤에 링크의 조건을 건다. 첫 요청 · 주소 쓰기 · 이력은 그다음이다
+  useLayoutEffect(() => {
+    if (!hydrating) return;
+    const start = readInitial(definition.urlSync);
+    if (!start.linked) return;
+    initialRef.current = start;
+    (search as { [RESTART]?: Restart })[RESTART]?.(start.value, start.filtersFromUrl);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const urlOptions = definition.urlSync
     ? (typeof definition.urlSync === "object" ? definition.urlSync : {})
     : undefined;
   const urlSync = useUrlSync(search, {
-    enabled: !!urlOptions,
+    enabled: !!urlOptions && !hydrating,
     paramKey: urlOptions?.paramKey,
     fallback: urlOptions?.fallback,
     // 초기 읽기(`resolveInitialSearch`)와 같은 정규화 옵션으로 뒤로/앞으로 복원도 거른다
@@ -150,7 +174,7 @@ export function useDefinitionSearch<T extends RowData>(definition: TableDefiniti
   });
 
   const historyLimit = typeof definition.history === "object" ? definition.history.limit : undefined;
-  const history = useSearchHistory(search, { limit: historyLimit, enabled: !!definition.history });
+  const history = useSearchHistory(search, { limit: historyLimit, enabled: !!definition.history && !hydrating });
 
   return useMemo(
     (): DefinitionSearch<T> => ({
@@ -206,11 +230,6 @@ function rowIdIsImplicit<T extends RowData>(definition: TableDefinition<T>): boo
   return !(definition.row?.id || definition.tableOptions?.getRowId || getTableDefaults().getRowId);
 }
 
-/** 앱이 행 id 를 주지 않았고, 자료에 `id` 칸이 없는 행이 있다 — 그 행의 id 는 쪽 안 순번이다 */
-function rowIdIsIndex<T extends RowData>(definition: TableDefinition<T>, rows: ReadonlyArray<T>): boolean {
-  return rowIdIsImplicit(definition) && hasIndexIds(rows);
-}
-
 /** 자료의 `id` 칸이 겹치는 첫 값 — 겹치면 두 행이 같은 행 id 가 되어 함께 골라지고 그려지는 키도 겹친다 */
 function duplicateIdField(rows: ReadonlyArray<unknown>): string | undefined {
   const seen = new Set<string>();
@@ -223,18 +242,23 @@ function duplicateIdField(rows: ReadonlyArray<unknown>): string | undefined {
   return undefined;
 }
 
+/** 행 id 에 매인 상태(선택 · 펼침 · 행 편집)를 켠 정의인가 */
+function keepsRowState<T extends RowData>(definition: TableDefinition<T>): boolean {
+  return !!definition.row?.select || !!definition.row?.detail || definition.edit?.mode === "row";
+}
+
 /** 경고를 이미 낸 정의 key — 마운트·StrictMode 재실행마다 같은 말을 반복하지 않는다 */
 const rowIdWarned = new Set<string>();
 
 /**
- * 선택·펼침을 켰는데 행 id 가 순번이면 한 번 경고한다 — 쪽을 넘기거나 정렬·재조회로 순번이 바뀌면
- * 고른 행·펼친 행이 다른 행으로 옮겨 간다. 읽기 전용 화면은 문제가 없어 보지 않는다.
+ * 선택·펼침·행 편집을 켰는데 행 id 가 순번이면 한 번 경고한다 — 쪽을 넘기거나 정렬·재조회로 순번이 바뀌면
+ * 고른 행·펼친 행이 다른 행으로 옮겨 가고, 저장하지 않은 행 편집은 버린다. 읽기 전용 화면은 문제가 없어 보지 않는다.
  * 자료가 와야 `id` 칸이 있는지 알 수 있어 행이 없으면 아직 판단하지 않는다.
  *
  * 열 정의가 아니라 **조립할 때** 본다 — 행 id 를 정하는 앱 기본값(`<KokoProvider defaults={{ rowId }}>`)은 렌더 때에야 안다.
  */
 function warnIfRowIdIsIndex<T extends RowData>(definition: TableDefinition<T>, rows: ReadonlyArray<T>): void {
-  if (rows.length === 0 || !rowIdIsImplicit(definition)) return;
+  if (rows.length === 0) return;
   if (rowIdWarned.has(definition.key) || typeof console === "undefined") return;
   const duplicate = duplicateIdField(rows);
   if (duplicate !== undefined) {
@@ -245,13 +269,12 @@ function warnIfRowIdIsIndex<T extends RowData>(definition: TableDefinition<T>, r
     );
     return;
   }
-  if (!definition.row?.select && !definition.row?.detail) return;
-  if (!hasIndexIds(rows)) return;
+  if (!keepsRowState(definition) || !hasIndexIds(rows)) return;
   rowIdWarned.add(definition.key);
   console.warn(
-    `[koko-table] "${definition.key}": 선택·펼침을 켰는데 행 id 가 쪽 안 순번입니다 — ` +
+    `[koko-table] "${definition.key}": 선택·펼침·행 편집을 켰는데 행 id 가 쪽 안 순번입니다 — ` +
       "표 옵션 `rowId`(또는 앱 기본 `<KokoProvider defaults={{ rowId }}>`)를 주거나 자료에 `id` 칸을 두세요. " +
-      "순번이면 정렬·재조회 뒤 고른 행이 다른 행으로 옮겨 가고, 쪽을 넘길 때 선택을 지웁니다.",
+      "순번이면 정렬·재조회 뒤 고른 행이 다른 행으로 옮겨 가고, 쪽을 넘길 때 선택과 저장하지 않은 행 편집을 버립니다.",
   );
 }
 
@@ -283,7 +306,9 @@ function useRowSelectionOptions<T extends RowData>(definition: TableDefinition<T
   const onRowSelectionChange = useCallback<OnChangeFn<RowSelectionState>>((updater) => {
     const { rowSelection: current, selected: controlled, onSelectedChange } = latest.current;
     const next = functionalUpdate(updater, current);
-    if (controlled === undefined) setInner(next);
+    if (next === current) return;
+    // 다시 그리기 전에 한 번 더 바꿀 수 있다(한꺼번에 끝난 두 삭제) — 다음 것이 이 결과에서 이어 가게 한다
+    if (controlled === undefined) setInner(latest.current.rowSelection = next);
     onSelectedChange?.(selectedIdsOf(next));
   }, []);
 
@@ -291,6 +316,50 @@ function useRowSelectionOptions<T extends RowData>(definition: TableDefinition<T
     () => (active ? { state: { rowSelection }, onRowSelectionChange } : undefined),
     [active, rowSelection, onRowSelectionChange],
   );
+}
+
+/**
+ * 전체 자료의 행 id — 표가 매기는 것과 같게, 하위 행까지. 쪽 안의 자리만 아는 앱의 `rowId` 처럼 전체에 매길 수 없으면 `undefined`
+ */
+function allRowIds<T extends RowData>(table: DataTable<T>, data: T[]): ReadonlySet<string> | undefined {
+  const { getRowId, getSubRows } = table.options;
+  if (!getRowId) return undefined;
+  const ids = new Set<string>();
+  const walk = (rows: T[], parent?: Row<T>) => rows.forEach((row, index) => {
+    const id = getRowId(row, index, parent);
+    ids.add(id);
+    const children = getSubRows?.(row, index);
+    if (children?.length) walk(children, createRow(table, id, row, index, parent ? parent.depth + 1 : 0, undefined, parent?.id));
+  });
+  try {
+    walk(data);
+    return ids;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 클라이언트 모드는 전체 자료를 안다 — 앞 자료에 있다가 새 자료에서 사라진 행을 선택에서도 뺀다. 두면 일괄 작업이 지워진 행을 다시 받는다.
+ * 다른 쪽 · 거른 행은 자료에 있으므로 남는다. 받는 중 · 실패한 자료는 보지 않는다.
+ */
+function useDeselectRemoved<T extends RowData>(table: DataTable<T>, definition: TableDefinition<T>): void {
+  const { data, status } = definition;
+  const settled = !(status?.isLoading || status?.isInitialLoading || status?.isError);
+  // `tableOptions` 로 선택을 직접 쥔 표도 있다
+  const selectable = !!(definition.row?.select || definition.tableOptions);
+  /** 마지막으로 본 자료와 그때 매긴 id — 앱의 `rowId` 는 지금 자료만 알 수 있어 앞 자료에는 다시 부르지 않는다 */
+  const last = useRef<{ data: T[]; ids: ReadonlySet<string> | undefined }>(undefined);
+  useEffect(() => {
+    if (!selectable || !settled || !data || last.current?.data === data) return;
+    const before = last.current?.ids;
+    const now = allRowIds(table, data);
+    last.current = { data, ids: now };
+    if (!before || !now) return;
+    const isRemoved = (id: string) => before.has(id) && !now.has(id);
+    if (!selectedIdsOf(table.getState().rowSelection ?? {}).some(isRemoved)) return;
+    table.setRowSelection((prev) => selectionStateOf(selectedIdsOf(prev).filter((id) => !isRemoved(id))));
+  }, [table, data, settled, selectable]);
 }
 
 /** `useDefinitionTable` 의 입력이다 — 표 정의와, 이미 만든 검색 상태·데이터를 함께 넘긴다. */
@@ -349,7 +418,11 @@ export function useDefinitionTable<T extends RowData>(options: UseDefinitionTabl
     });
   }, []);
 
-  useEffect(() => warnIfRowIdIsIndex(definition, data.rows), [definition, data.rows]);
+  // 정의는 렌더마다 새 객체다 — 모든 행을 훑는 일은 행이나 판단이 바뀔 때만 한다
+  const implicitIds = rowIdIsImplicit(definition);
+  useEffect(() => {
+    if (implicitIds) warnIfRowIdIsIndex(definition, data.rows);
+  }, [definition.key, data.rows, implicitIds, keepsRowState(definition)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectionOptions = useRowSelectionOptions(definition);
   const tableOptions = useMemo((): Partial<TableOptions<T>> => {
@@ -367,17 +440,20 @@ export function useDefinitionTable<T extends RowData>(options: UseDefinitionTabl
 
   // 행 id 가 순번이면 쪽마다 같은 id 가 되풀이된다 — 쪽을 넘길 때 선택을 지워 다른 쪽의 같은 순번 행이 골라져 보이지 않게
   const { pageIndex, pageSize } = search.params.pagination;
-  const pageKey = `${pageIndex}:${pageSize}`;
+  // 이어받는 첫 렌더의 쪽은 세지 않는다 — 곧 걸리는 링크의 쪽은 사용자가 넘긴 것이 아니다
+  const pageKey = useHydrating() ? undefined : `${pageIndex}:${pageSize}`;
   const lastPageKey = useRef(pageKey);
   // 자료가 비어 있는 동안(쪽을 넘겨 불러오는 중, 거른 결과 0건)은 순번인지 알 수 없다 — 마지막으로 본 자료의 판단을 쓰고,
   // 아직 아무 자료도 못 봤으면 지운다(그때는 지울 선택도 쪽 밖에서 온 것뿐이다)
   const lastIndexIds = useRef<boolean | undefined>(undefined);
-  if (data.rows.length > 0) lastIndexIds.current = rowIdIsIndex(definition, data.rows);
-  const clearsOnPage = !!definition.row?.select && rowIdIsImplicit(definition) && (lastIndexIds.current ?? true);
+  const indexIds = useMemo(() => implicitIds && hasIndexIds(data.rows), [implicitIds, data.rows]);
+  if (data.rows.length > 0) lastIndexIds.current = indexIds;
+  const clearsOnPage = !!definition.row?.select && implicitIds && (lastIndexIds.current ?? true);
   useEffect(() => {
-    if (lastPageKey.current === pageKey) return;
+    const before = lastPageKey.current;
+    if (before === pageKey) return;
     lastPageKey.current = pageKey;
-    if (clearsOnPage && Object.keys(table.getState().rowSelection ?? {}).length > 0) table.setRowSelection({});
+    if (before !== undefined && clearsOnPage && Object.keys(table.getState().rowSelection ?? {}).length > 0) table.setRowSelection({});
   }, [pageKey, clearsOnPage, table]);
 
   return useMemo(
@@ -418,6 +494,7 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
     );
   }
 
+  definition = useColumnLoads(definition)[0];
   const { search, urlSync, history } = useDefinitionSearch(definition);
 
   // 사용 중 묶기 도구만 꺼도 현재 묶음과 요청은 그대로 유지한다.
@@ -440,6 +517,7 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
     grouping: groupingColumns,
   });
 
+  useLastPage(search, data, infinite);
   const more = useClientMore(infinite, data.rows.length, data.total, infiniteKey, open);
 
   const rowCount = data.meta?.row_count;
@@ -464,6 +542,7 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
   });
 
   const { table, tableColumns, setTableColumns } = useDefinitionTable({ definition, search, data });
+  useDeselectRemoved(table, definition);
 
   const fetchAllRows = useCallback(async (): Promise<T[]> => {
     const { filtered } = runClientQuery(

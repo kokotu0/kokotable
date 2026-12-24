@@ -1,6 +1,6 @@
 # API 참조 — `kokotable/renderers/core`
 
-`kokotable/renderers/core`에서 가져오는 이름 359개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotablerendererscore)을 보세요.
+`kokotable/renderers/core`에서 가져오는 이름 364개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotablerendererscore)을 보세요.
 
 기본 HTML 표(`HtmlTable`)와 HTML·MUI·shadcn·Tailwind·Mantine이 공유하는 React 훅과 부품 규약입니다. 안내: [기본 HTML과 직접 조립하기](guides/headless.md) · [shadcn/ui 화면](guides/shadcn.md).
 
@@ -110,10 +110,11 @@ interface CellEditorProps<T extends RowData>
 | `value` | `unknown` | 해당 없음 (필수) | 편집할 값 — 기다리는 확정 중이면 고친 값. |
 | `row` | `T` | 해당 없음 (필수) | 원본 행. |
 | `persistent` | `boolean` | 해당 없음 (필수) | 늘 떠 있는 입력(`activate: "always"` 또는 참거짓 칸) — 값이 그대로면 확정하지 않는다. |
-| `autoFocus` | `boolean` | 해당 없음 (필수) | 열릴 때 입력에 초점을 맞출지. |
+| `autoFocus` | `boolean` | 해당 없음 (필수) | 열릴 때 입력에 초점을 맞출지. 치던 글이 남은 칸이면 늘 떠 있는 입력도 참이다. |
 | `cancelOnClickAway` | `boolean` | 해당 없음 (필수) | 편집기 바깥을 누르면 취소할지(칸 편집의 칩·단추 고르기, 바뀌지 않은 채 나간 날짜 칸). 줄 편집은 `false`. |
 | `onCommit` | `(value: unknown) => void` | 해당 없음 (필수) | 값 확정 — 숫자 열의 고르기 값은 숫자로 되돌린 뒤 표의 확정으로 간다. |
 | `onCancel` | `() => void` | 해당 없음 (필수) | 편집 취소. |
+| `draft?` | `EditDraftSlot` | 미기재 | 치던 글을 두는 자리 — `useEditInput` · `useDateEditInput` 에 넘기면, 가상화로 칸이 사라졌다 다시 그려져도 글이 남는다. |
 
 관련: [`EditSpec`](api-engine.md#editspec)
 
@@ -460,6 +461,16 @@ type EditingOptions<T extends RowData> = TableEdit<T>;
 ```
 
 관련: [`TableEdit`](api-kokotable.md#tableedit)
+
+### `ExportFormat`
+
+타입 · `packages/renderers/core/src/screen/export.ts`
+
+내보낼 형식 — CSV 말고는 어댑터에 변환 함수가 있어야 한다.
+
+```ts
+type ExportFormat = "csv" | "xlsx" | "pdf" | "print";
+```
 
 ### `ExpressionValidation`
 
@@ -1059,6 +1070,34 @@ const OPERATOR_LABELS: Partial<Record<FilterOperator, string>>
 type PeriodMode = "month" | "quarter" | "year";
 ```
 
+### `PinOffset`
+
+타입 · `packages/renderers/core/src/columns/pinning.ts`
+
+고정 열 칸의 sticky 자리 — 어느 쪽에 몇 px 떨어져 붙는지와 고정 묶음의 경계 칸인지.
+
+```ts
+interface PinOffset
+```
+
+| 속성 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `side` | `"left" \| "right"` | 해당 없음 (필수) | 붙는 쪽. |
+| `offset` | `number` | 해당 없음 (필수) | `left`(왼쪽 고정) 또는 `right`(오른쪽 고정) 값(px). |
+| `boundary` | `boolean` | 해당 없음 (필수) | 고정 묶음의 마지막(왼쪽) · 첫(오른쪽) 열인가 — 경계선을 긋는 칸이다. |
+
+### `PinOffsets`
+
+타입 · `packages/renderers/core/src/columns/pinning.ts`
+
+붙여 둘 열과 그 자리 — 열 id → `PinOffset`. 없는 열은 고정했어도 붙이지 않는다.
+
+```ts
+type PinOffsets = ReadonlyMap<string, PinOffset>;
+```
+
+관련: [`PinOffset`](api-renderers-core.md#pinoffset)
+
 ### `PivotAxisItem`
 
 타입 · `packages/renderers/core/src/grouping/usePivotConfig.ts`
@@ -1072,8 +1111,8 @@ interface PivotAxisItem
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `key` | `string` | 해당 없음 (필수) | 목록 안의 키 — 필드와 변환 |
-| `spec` | `PivotColumnSpec` | 해당 없음 (필수) | 설명 미기재 |
-| `field` | `PivotField \| undefined` | 해당 없음 (필수) | 설명 미기재 |
+| `spec` | `PivotColumnSpec` | 해당 없음 (필수) | 이 단계의 명세(필드 · 변환 · 거르기). |
+| `field` | `PivotField \| undefined` | 해당 없음 (필수) | 고른 필드. 목록에 없는 필드면 `undefined`. |
 | `label` | `string` | 해당 없음 (필수) | "주문일(연-월)" |
 | `fieldOptions` | `PivotConfigOption[]` | 해당 없음 (필수) | 고를 수 있는 필드(같은 필드 · 같은 변환이 이미 있으면 막힘) |
 | `transformOptions` | `PivotConfigOption<ColumnTransform>[]` | 해당 없음 (필수) | 고를 수 있는 변환 — 변환이 없는 필드는 `"none"` 하나 |
@@ -1126,13 +1165,13 @@ interface PivotChartModel
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `mark` | `PivotChartMark \| "empty"` | 해당 없음 (필수) | 그릴 모양 — `"empty"` 는 그릴 값이 없음 |
-| `series` | `PivotChartSeries[]` | 해당 없음 (필수) | 설명 미기재 |
-| `ticks` | `PivotChartTick[]` | 해당 없음 (필수) | 설명 미기재 |
+| `series` | `PivotChartSeries[]` | 해당 없음 (필수) | 색으로 나뉜 계열. |
+| `ticks` | `PivotChartTick[]` | 해당 없음 (필수) | 가로축의 눈금과 계열별 값. |
 | `domain` | `[number, number]` | 해당 없음 (필수) | 값 축의 범위 — 0 을 늘 포함한다. 쌓는 모양은 눈금마다의 합 기준 |
 | `axisTicks` | `number[]` | 해당 없음 (필수) | 값 축의 깔끔한 눈금(0 · 1만 · 2만 …) |
 | `legend` | `boolean` | 해당 없음 (필수) | 범례가 필요한가 — 계열이 둘 이상 |
 | `notes` | `string[]` | 해당 없음 (필수) | 쌓지 않은 까닭 · 접은 갈래 · 히트맵 안내 — 화면 문구 |
-| `format` | `(value: number \| null \| undefined) => string` | 해당 없음 (필수) | 설명 미기재 |
+| `format` | `(value: number \| null \| undefined) => string` | 해당 없음 (필수) | 값을 화면 글로 — 없는 값은 `—`. |
 | `formatAxis` | `(value: number) => string` | 해당 없음 (필수) | 값 축 눈금 글 — 1만 이상은 줄여 쓴다 |
 | `span` | `(value: number) => [number, number]` | 해당 없음 (필수) | 0 에서 값까지의 가로 위치(0–1) — `[시작, 끝]` |
 
@@ -1150,10 +1189,10 @@ interface PivotChartSeries
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `key` | `string` | 해당 없음 (필수) | 설명 미기재 |
-| `label` | `string` | 해당 없음 (필수) | 설명 미기재 |
-| `color` | `string` | 해당 없음 (필수) | 설명 미기재 |
-| `other` | `boolean` | 해당 없음 (필수) | 설명 미기재 |
+| `key` | `string` | 해당 없음 (필수) | 계열의 키. |
+| `label` | `string` | 해당 없음 (필수) | 범례에 보일 이름. |
+| `color` | `string` | 해당 없음 (필수) | 계열의 CSS 색. |
+| `other` | `boolean` | 해당 없음 (필수) | 색 수를 넘은 갈래를 모은 '기타' 인가. |
 
 ### `PivotChartTick`
 
@@ -1167,7 +1206,7 @@ interface PivotChartTick
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `key` | `string` | 해당 없음 (필수) | 설명 미기재 |
+| `key` | `string` | 해당 없음 (필수) | 눈금의 키. |
 | `label` | `string` | 해당 없음 (필수) | 위 단계 이름까지 붙인 이름("2026년 4분기") |
 | `short` | `string` | 해당 없음 (필수) | 짧은 이름(마지막 단계) |
 | `values` | `Array<number \| null>` | 해당 없음 (필수) | 계열 순서대로 — 값이 없으면 `null` |
@@ -1195,8 +1234,8 @@ interface PivotConfigOption<V extends string = string>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `value` | `V` | 해당 없음 (필수) | 설명 미기재 |
-| `label` | `string` | 해당 없음 (필수) | 설명 미기재 |
+| `value` | `V` | 해당 없음 (필수) | 고르면 넘길 값. |
+| `label` | `string` | 해당 없음 (필수) | 화면에 보일 이름. |
 | `disabled?` | `boolean` | 미기재 | 다른 항목이 이미 써서 고를 수 없음 |
 
 ### `PivotExecutionMode`
@@ -1254,10 +1293,10 @@ interface PivotHavingItem
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `spec` | `PivotHaving` | 해당 없음 (필수) | 설명 미기재 |
+| `spec` | `PivotHaving` | 해당 없음 (필수) | 집계 조건의 명세. |
 | `valueKey` | `string` | 해당 없음 (필수) | 비교할 값의 키 |
-| `valueOptions` | `PivotConfigOption[]` | 해당 없음 (필수) | 설명 미기재 |
-| `operatorOptions` | `PivotConfigOption<HavingOperator>[]` | 해당 없음 (필수) | 설명 미기재 |
+| `valueOptions` | `PivotConfigOption[]` | 해당 없음 (필수) | 조건을 걸 수 있는 값. |
+| `operatorOptions` | `PivotConfigOption<HavingOperator>[]` | 해당 없음 (필수) | 고를 수 있는 비교 연산자. |
 
 관련: [`PivotHaving`](api-engine.md#pivothaving) · [`PivotConfigOption`](api-renderers-core.md#pivotconfigoption) · [`HavingOperator`](api-engine.md#havingoperator)
 
@@ -1278,11 +1317,11 @@ interface PivotValueItem
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `key` | `string` | 해당 없음 (필수) | 값 키(`amount_SUM`) — 결과의 `valueKeys` 와 같다 |
-| `spec` | `PivotValueSpec` | 해당 없음 (필수) | 설명 미기재 |
-| `field` | `PivotField \| undefined` | 해당 없음 (필수) | 설명 미기재 |
+| `spec` | `PivotValueSpec` | 해당 없음 (필수) | 이 값의 명세(필드 · 집계 · 형식). |
+| `field` | `PivotField \| undefined` | 해당 없음 (필수) | 고른 필드. 목록에 없는 필드면 `undefined`. |
 | `label` | `string` | 해당 없음 (필수) | "금액 합계" |
-| `fieldOptions` | `PivotConfigOption[]` | 해당 없음 (필수) | 설명 미기재 |
-| `aggOptions` | `PivotConfigOption<Lowercase<PivotAggFunc>>[]` | 해당 없음 (필수) | 설명 미기재 |
+| `fieldOptions` | `PivotConfigOption[]` | 해당 없음 (필수) | 고를 수 있는 필드. |
+| `aggOptions` | `PivotConfigOption<Lowercase<PivotAggFunc>>[]` | 해당 없음 (필수) | 이 필드에 쓸 수 있는 집계. |
 
 관련: [`PivotValueSpec`](api-kokotable.md#pivotvaluespec) · [`PivotField`](api-table-props.md#pivotfield) · [`PivotConfigOption`](api-renderers-core.md#pivotconfigoption) · [`PivotAggFunc`](api-kokotable.md#pivotaggfunc)
 
@@ -2139,8 +2178,9 @@ interface UseEditInputOptions<T>
 | `row` | `T` | 해당 없음 (필수) | 원본 행 — 함수 꼴 선택지를 좁힐 때 쓴다. |
 | `onCommit` | `(value: unknown) => void` | 해당 없음 (필수) | 값 확정. |
 | `onCancel?` | `() => void` | 미기재 | 편집 취소(Escape). |
-| `persistent?` | `boolean` | 미기재 | 늘 떠 있는 입력 — 값이 그대로면 확정하지 않는다. |
-| `cancelOnClickAway?` | `boolean` | 미기재 | 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 확정하지 않고 취소한다. 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다. |
+| `persistent?` | `boolean` | 미기재 | 늘 떠 있는 입력 — 값이 그대로면 취소하지 않는다. |
+| `cancelOnClickAway?` | `boolean` | 미기재 | 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 취소해 칸을 닫는다. 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다. |
+| `draft?` | `EditDraftSlot` | 미기재 | 치던 글을 둘 자리(`CellEditorProps.draft`) — 없으면 입력이 사라질 때 치던 글도 사라진다. |
 
 관련: [`EditSpec`](api-engine.md#editspec)
 
@@ -2160,6 +2200,7 @@ interface UseExportOptions<T extends RowData>
 | `adapter?` | `ExportAdapter<T>` | 미기재 | XLSX · PDF · 인쇄 어댑터 — 변환은 앱 몫이다. 렌더마다 새로 만들지 않게 메모해 둔다. |
 | `fileName?` | `string` | `"export"` | 내려받을 파일 이름(확장자 제외). |
 | `csvOptions?` | `CsvOptions` | 미기재 | CSV 옵션 — 구분자 · BOM 등. 포맷터는 Provider 것이 기본이다. |
+| `fetchAll?` | `() => Promise<T[]>` | 미기재 | 조건에 맞는 전체 행을 받는 함수 — 표의 `fetchAll`. 있어야 `exportAll` 이 동작한다. |
 
 관련: [`DataTable`](api-engine.md#datatable) · [`ExportAdapter`](api-engine.md#exportadapter) · [`CsvOptions`](api-engine.md#csvoptions)
 
@@ -2345,10 +2386,10 @@ interface UsePivotChartModelOptions
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `plan` | `PivotChartPlan \| undefined` | 해당 없음 (필수) | `pivot.chart(valueKey)` 의 결과 |
-| `result?` | `PivotResult` | 미기재 | 값 글 — 없으면 앱 로캘의 천 단위(소수 둘째 자리까지) |
-| `valueKey?` | `string` | 미기재 | 설명 미기재 |
-| `formatValue?` | `(value: number) => string` | 미기재 | 설명 미기재 |
-| `seriesColor?` | `PivotSeriesColor` | 미기재 | 설명 미기재 |
+| `result?` | `PivotResult` | 미기재 | 값의 표시 형식을 읽을 피벗 결과 |
+| `valueKey?` | `string` | 미기재 | 그릴 값의 키. 없으면 결과의 첫 값. |
+| `formatValue?` | `(value: number) => string` | 미기재 | 값 글 — 없으면 앱 로캘의 천 단위(100 미만은 소수 둘째 자리까지). |
+| `seriesColor?` | `PivotSeriesColor` | 미기재 | 계열마다 색을 정한다. 없으면 `--koko-chart-1`…`8`. |
 
 관련: [`PivotChartPlan`](api-kokotable.md#pivotchartplan) · [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotSeriesColor`](api-table-props.md#pivotseriescolor)
 
@@ -2365,7 +2406,7 @@ interface UsePivotConfigOptions<T extends RowData = unknown>
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `spec` | `PivotSpec` | 해당 없음 (필수) | 지금 명세 — 훅은 상태를 들지 않는다(바꾼 명세는 `onChange` 로) |
-| `onChange` | `(spec: PivotSpec) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `onChange` | `(spec: PivotSpec) => void` | 해당 없음 (필수) | 바꾼 명세를 받는다. |
 | `table?` | `KokoTableInstance<T>` | 미기재 | 고를 거리를 만들 표 — 열 정의에서 필드를 뽑는다. `fields` 를 주면 그것이 이긴다 |
 | `columns?` | `TableColumnDefs<T>` | 미기재 | 고를 거리를 만들 열 정의 — `table` 없이 쓸 때 |
 | `fields?` | `readonly PivotField[]` | 미기재 | 고를 거리를 직접 — 표에 없는 원본(조인 필드)을 쓰거나 고를 열을 줄일 때 |
@@ -2385,43 +2426,43 @@ interface UsePivotConfigReturn
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `spec` | `PivotSpec` | 해당 없음 (필수) | 설명 미기재 |
-| `fields` | `readonly PivotField[]` | 해당 없음 (필수) | 설명 미기재 |
-| `field` | `(id: string) => PivotField \| undefined` | 해당 없음 (필수) | 설명 미기재 |
+| `spec` | `PivotSpec` | 해당 없음 (필수) | 지금 명세. |
+| `fields` | `readonly PivotField[]` | 해당 없음 (필수) | 고를 수 있는 필드 전부. |
+| `field` | `(id: string) => PivotField \| undefined` | 해당 없음 (필수) | 필드를 id 로 찾는다. |
 | `fieldLabel` | `(id: string) => string` | 해당 없음 (필수) | 필드 이름 — 없으면 id |
-| `rows` | `PivotAxisItem[]` | 해당 없음 (필수) | 설명 미기재 |
-| `columns` | `PivotAxisItem[]` | 해당 없음 (필수) | 설명 미기재 |
-| `values` | `PivotValueItem[]` | 해당 없음 (필수) | 설명 미기재 |
-| `having` | `PivotHavingItem[]` | 해당 없음 (필수) | 설명 미기재 |
+| `rows` | `PivotAxisItem[]` | 해당 없음 (필수) | 행 축의 단계 — 위에서 아래로. |
+| `columns` | `PivotAxisItem[]` | 해당 없음 (필수) | 열 축의 단계 — 위에서 아래로. |
+| `values` | `PivotValueItem[]` | 해당 없음 (필수) | 집계 값 목록. |
+| `having` | `PivotHavingItem[]` | 해당 없음 (필수) | 집계 조건 목록. |
 | `canAdd` | `(axis: PivotAxisName) => boolean` | 해당 없음 (필수) | 축에 더 넣을 거리가 있는가 |
 | `canRemove` | `(axis: PivotAxisName) => boolean` | 해당 없음 (필수) | 축에서 뺄 수 있는가 — 빈 축은 전체로 센다 |
 | `addOptions` | `PivotConfigOption[]` | 해당 없음 (필수) | 축에 더 놓을 수 있는 필드 — 두 축을 통틀어 아직 남은 것 |
 | `add` | `(axis: PivotAxisName, source?: string) => void` | 해당 없음 (필수) | `source` 를 주지 않으면 아직 안 쓴 필드부터 고른다 |
-| `remove` | `(axis: PivotAxisName, index: number) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `move` | `(axis: PivotAxisName, from: number, to: number) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setField` | `(axis: PivotAxisName, index: number, source: string) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setAxisFilter` | `(axis: PivotAxisName, index: number, filter: PivotColumnSpec["filter"]) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `remove` | `(axis: PivotAxisName, index: number) => void` | 해당 없음 (필수) | 축에서 단계 하나를 뺀다. |
+| `move` | `(axis: PivotAxisName, from: number, to: number) => void` | 해당 없음 (필수) | 축 안에서 단계의 순서를 바꾼다. |
+| `setField` | `(axis: PivotAxisName, index: number, source: string) => void` | 해당 없음 (필수) | 단계의 필드를 바꾼다. |
+| `setAxisFilter` | `(axis: PivotAxisName, index: number, filter: PivotColumnSpec["filter"]) => void` | 해당 없음 (필수) | 단계의 값 거르기를 바꾼다. `undefined` 면 지운다. |
 | `canMoveField` | `(from: PivotAxisName \| "values", index: number, to: PivotAxisName \| "values") => boolean` | 해당 없음 (필수) | `moveField` 로 그 구역에 놓을 수 있는가 — 마지막 값, 계산 값, 이미 쓴 필드는 옮기지 못한다 |
-| `moveField` | `(from: PivotAxisName \| "values", index: number, to: PivotAxisName \| "values", position?: number) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setTransform` | `(axis: PivotAxisName, index: number, transform: ColumnTransform) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `moveField` | `(from: PivotAxisName \| "values", index: number, to: PivotAxisName \| "values", position?: number) => void` | 해당 없음 (필수) | 행 · 열 · 값 사이로 옮긴다. `position` 이 없으면 맨 뒤. |
+| `setTransform` | `(axis: PivotAxisName, index: number, transform: ColumnTransform) => void` | 해당 없음 (필수) | 단계의 변환을 바꾼다(날짜의 연 · 월, 숫자의 구간 …). |
 | `swap` | `() => void` | 해당 없음 (필수) | 행과 열을 맞바꾼다(깊이도 함께) |
-| `canAddValue` | `boolean` | 해당 없음 (필수) | 설명 미기재 |
+| `canAddValue` | `boolean` | 해당 없음 (필수) | 값을 더 넣을 거리가 있는가. |
 | `canRemoveValue` | `boolean` | 해당 없음 (필수) | 값은 하나는 남는다 |
 | `addValueOptions` | `PivotConfigOption[]` | 해당 없음 (필수) | 값으로 더할 수 있는 필드 |
 | `addValue` | `(source?: string) => void` | 해당 없음 (필수) | `source` 를 주지 않으면 숫자 필드의 합계부터 고른다 |
-| `addRatio` | `() => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setRatio` | `(index: number, patch: Partial<NonNullable<PivotValueSpec["ratio"]>>) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `removeValue` | `(index: number) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `moveValue` | `(from: number, to: number) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setValueField` | `(index: number, source: string) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setRowSort` | `(sort: PivotSpec["rowSort"]) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setTopN` | `(limit: PivotSpec["topN"]) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setFormat` | `(index: number, format: PivotValueSpec["format"]) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setShowAs` | `(index: number, mode: NonNullable<PivotValueSpec["showAs"]>) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setValueAgg` | `(index: number, agg: PivotAggFunc) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `addRatio` | `() => void` | 해당 없음 (필수) | 두 값으로 계산하는 비율 값을 더한다. |
+| `setRatio` | `(index: number, patch: Partial<NonNullable<PivotValueSpec["ratio"]>>) => void` | 해당 없음 (필수) | 비율 값의 분자 · 분모 · 기준을 바꾼다. |
+| `removeValue` | `(index: number) => void` | 해당 없음 (필수) | 값 하나를 뺀다. |
+| `moveValue` | `(from: number, to: number) => void` | 해당 없음 (필수) | 값의 순서를 바꾼다. |
+| `setValueField` | `(index: number, source: string) => void` | 해당 없음 (필수) | 값이 집계할 필드를 바꾼다. |
+| `setRowSort` | `(sort: PivotSpec["rowSort"]) => void` | 해당 없음 (필수) | 행 정렬을 바꾼다. `undefined` 면 푼다. |
+| `setTopN` | `(limit: PivotSpec["topN"]) => void` | 해당 없음 (필수) | 맨 위 단계에서 남길 행 수를 정한다. `undefined` 면 모두 남긴다. |
+| `setFormat` | `(index: number, format: PivotValueSpec["format"]) => void` | 해당 없음 (필수) | 값의 단위 · 소수 자리 · 백분율 표시를 바꾼다. |
+| `setShowAs` | `(index: number, mode: NonNullable<PivotValueSpec["showAs"]>) => void` | 해당 없음 (필수) | 값 보기 방식을 바꾼다. |
+| `setValueAgg` | `(index: number, agg: PivotAggFunc) => void` | 해당 없음 (필수) | 값의 집계 함수를 바꾼다. |
 | `addHaving` | `(valueKey?: string) => void` | 해당 없음 (필수) | `valueKey` 를 주지 않으면 첫 값에 건다 |
-| `removeHaving` | `(index: number) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `setHaving` | `(index: number, patch: Partial<Pick<PivotHaving, "operator" \| "value">> & { valueKey?: string }) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `removeHaving` | `(index: number) => void` | 해당 없음 (필수) | 집계 조건 하나를 지운다. |
+| `setHaving` | `(index: number, patch: Partial<Pick<PivotHaving, "operator" \| "value">> & { valueKey?: string }) => void` | 해당 없음 (필수) | 집계 조건의 연산자 · 숫자 · 값을 바꾼다. |
 | `reset` | `() => void` | 해당 없음 (필수) | 처음 명세(`initialSpec`)로 |
 | `pristine` | `boolean` | 해당 없음 (필수) | 지금 명세가 처음 명세와 같은가 |
 
@@ -2469,6 +2510,7 @@ interface UsePivotReturn
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
+| `result` | `PivotResult` | 해당 없음 (필수) | 받은 결과 — 구간 · 빈 값 · 전체의 이름을 지금 문구로 바꾼 것 |
 | `valueKey` | `string \| undefined` | 해당 없음 (필수) | 그릴 값 키 — 없으면 `noValueText` 경고만 그린다 |
 | `noValueText` | `string` | 해당 없음 (필수) | 값 키가 없을 때의 문구 (`labels.ui.pivotNoValue`) |
 | `droppedText` | `string \| null` | 해당 없음 (필수) | 잘려 나간 열 안내 — 잘린 열이 없으면 `null` |
@@ -2477,7 +2519,7 @@ interface UsePivotReturn
 | `totalLabel` | `string` | 해당 없음 (필수) | 합계 열 머리·합계 줄 이름 |
 | `showTotal` | `boolean` | 해당 없음 (필수) | 오른쪽 합계 열을 그리는가 |
 | `showTotalRow` | `boolean` | 해당 없음 (필수) | 아래 합계 줄을 그리는가 |
-| `rowLevels` | `PivotAxisNode[][]` | 해당 없음 (필수) | 설명 미기재 |
+| `rowLevels` | `PivotAxisNode[][]` | 해당 없음 (필수) | 행 축의 단계마다 그 단계의 노드. |
 | `levels` | `PivotAxisNode[][]` | 해당 없음 (필수) | 열 헤더 단계 — 머리 줄마다 그 단계의 노드 |
 | `leafSpan` | `(node: PivotAxisNode) => number` | 해당 없음 (필수) | 노드의 `colSpan` |
 | `leafKeys` | `string[]` | 해당 없음 (필수) | 열 leaf 키 (왼 → 오) |
@@ -2498,7 +2540,7 @@ interface UsePivotReturn
 | `grandTotalText` | `(valueKey?: string) => string` | 해당 없음 (필수) | 총계 칸 글 |
 | `classNames` | `PivotClassNames` | 해당 없음 (필수) | 자리 class |
 
-관련: [`PivotAxisNode`](api-kokotable.md#pivotaxisnode) · [`PivotRowNode`](api-kokotable.md#pivotrownode) · [`PivotBodyRow`](api-renderers-core.md#pivotbodyrow)
+관련: [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotAxisNode`](api-kokotable.md#pivotaxisnode) · [`PivotRowNode`](api-kokotable.md#pivotrownode) · [`PivotBodyRow`](api-renderers-core.md#pivotbodyrow)
 
 ### `UseRowOptions`
 
@@ -2677,8 +2719,9 @@ interface UseTableEditingReturn<T extends RowData>
 | `setInternalEditingRowId` | `(next: string \| null) => void` | 해당 없음 (필수) | 내부(비제어) 편집 행 id 를 정한다. |
 | `modalRow` | `Row<T> \| null` | 해당 없음 (필수) | modal 모드에서 편집 창이 열린 행 — 없으면 `null`. |
 | `closeModal` | `() => void` | 해당 없음 (필수) | 편집 창을 닫는다. |
-| `commit` | `(value: unknown, row: Row<T>, columnId: string) => void` | 해당 없음 (필수) | 값 확정 — 열의 `edit.onCommit` → 표의 `edit.onCommit` → 원본에 직접 쓰기 순. Promise 면 기다리는 칸·오류를 기록한다. |
-| `enterRowEdit` | `(row: Row<T>) => void` | 해당 없음 (필수) | 행 편집 진입(row/modal 모드의 행 두 번 누름). |
+| `cancelModal` | `() => void` | 해당 없음 (필수) | 저장하지 않고 편집 창을 닫는다 — `onCancel` 을 부른다. |
+| `commit` | `(value: unknown, row: Row<T>, columnId: string) => void` | 해당 없음 (필수) | 값 확정 — 열의 `edit.onCommit` → 표의 `edit.onCommit` → (칸 편집) 표의 `edit.onSave` → 원본에 직접 쓰기 순. Promise 면 기다리는 칸·오류를 기록한다. |
+| `enterRowEdit` | `(row: Row<T>) => void` | 해당 없음 (필수) | 행 편집 진입(row/modal 모드의 행 두 번 누름). 저장하지 않은 값이 모인 다른 행이 있으면(다른 쪽이어도) 열지 않는다. |
 | `pendingCells` | `ReadonlyMap<string, unknown>` | 해당 없음 (필수) | 기다리는 확정 중인 칸 → 고친 값. 키는 `cellStateKey(rowId, columnId)`. |
 | `commitErrors` | `ReadonlyMap<string, string>` | 해당 없음 (필수) | 거부된 확정의 칸 → 오류 문구. 키는 `cellStateKey(rowId, columnId)`. |
 | `isRowEditing` | `(rowId: string) => boolean` | 해당 없음 (필수) | 이 행이 row 모드로 편집 중인가. |
@@ -2687,7 +2730,7 @@ interface UseTableEditingReturn<T extends RowData>
 | `saveRow` | `(row: Row<T>) => void` | 해당 없음 (필수) | row 방식 '저장' — 모은 값을 `onSave(patch, row)` 로 넘기고 닫는다(`onSave` 가 없으면 이미 칸마다 확정했으니 닫기만). |
 | `cancelRow` | `(row: Row<T>) => void` | 해당 없음 (필수) | row 방식 '취소' — 모은 값을 버리고 닫는다(`onCancel`). |
 | `saveValues` | `(row: Row<T>, changes: ReadonlyArray<readonly [columnId: string, value: unknown]>) => void \| Promise<unknown>` | 해당 없음 (필수) | 바뀐 칸 묶음 저장 — 편집 창이 부른다. `onSave` 가 있으면 그것을 한 번, 없으면 칸마다 `commit`. Promise 를 돌려주면 창이 기다린다. |
-| `deleteRow` | `(row: Row<T>) => void \| Promise<unknown>` | 해당 없음 (필수) | 삭제 — `onDelete(row)` 의 결과(Promise 면 확인 창이 기다린다). |
+| `deleteRow` | `(row: Row<T>) => void \| Promise<unknown>` | 해당 없음 (필수) | 삭제 — `onDelete(row)` 의 결과(Promise 면 확인 창이 기다린다). 지우고 나면 그 행을 선택에서 뺀다. |
 | `savingRowId` | `string \| null` | 해당 없음 (필수) | row 방식 저장을 기다리는 행 id. |
 | `rowErrors` | `ReadonlyMap<string, string>` | 해당 없음 (필수) | row 방식 저장이 거부된 행 → 오류 문구. |
 
@@ -3044,6 +3087,8 @@ function columnPinOffset<T extends RowData>(column: Column<T, unknown>): PinOffs
 | `column` | `Column<T, unknown>` | 해당 없음 (필수) | 대상 열. |
 
 반환: `PinOffset \| undefined`
+
+관련: [`PinOffset`](api-renderers-core.md#pinoffset)
 
 ### `columnResizeHandlers`
 
@@ -3464,25 +3509,30 @@ function forgetDisplayColumns(order: readonly string[] | undefined): string[] | 
 
 ### `formatAggValue`
 
-함수 · `packages/renderers/core/src/grouping/aggregateChip.ts`
+함수 · `packages/core/src/grouping/aggregateText.ts`
 
-칩에 찍을 값 문자열.
-정의에 `format` 이 있으면 그것(내장 `ratio` 는 퍼센트). 없으면 정수는 천 단위 구분, 소수는 최대 2자리, 그 외는 문자열 그대로.
+집계 값의 글자 — 그룹 줄의 칩 · 한 줄 그룹 · 합계 줄이 모두 이것을 쓴다.
+
+1. 정의에 `format` 이 있으면 그것(내장 `ratio` 는 퍼센트).
+2. 결과가 열의 값과 같은 단위인 함수(`inheritFormat` — 합계 · 평균 · 최소 · 최대 …)는 열의 표기를 따른다.
+   금액 열의 합계는 `₩46,000`, 날짜 열의 최대는 `2026-11-30`.
+3. 그 밖(개수 등)은 숫자 규칙 — 정수는 천 단위 구분, 소수는 최대 2자리. 숫자가 아니면 글자 그대로.
 
 ```ts
-function formatAggValue(value: unknown, fn?: AggregationId, registry?: Registry<AggregationDef>, locale?: string): string
+function formatAggValue(value: unknown, fn?: AggregationId, registry?: Registry<AggregationDef>, locale?: string, column?: ColumnMetaSource): string
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `value` | `unknown` | 해당 없음 (필수) | 화면에 표시할 집계 결과 값. |
-| `fn?` | `AggregationId` | 미기재 | 속성은 [`AggregationId`](api-kokotable.md#aggregationid) |
-| `registry?` | `Registry<AggregationDef>` | `defaultAggregations` | 속성은 [`Registry`](api-engine.md#registry) |
+| `value` | `unknown` | 해당 없음 (필수) | 화면에 표시할 집계 결과 값. 없으면 빈 글자. |
+| `fn?` | `AggregationId` | 미기재 | 집계 함수 id. |
+| `registry?` | `Registry<AggregationDef>` | `aggregations` | 집계 레지스트리. 안 주면 앱 전체 기본(`aggregations`). |
 | `locale?` | `string` | 미기재 | 숫자 로캘. 안 주면 앱 기본. |
+| `column?` | `ColumnMetaSource` | 미기재 | 집계한 열의 정의(`column.columnDef`). 안 주면 열의 표기를 쓰지 않는다. |
 
 반환: `string`
 
-관련: [`AggregationId`](api-kokotable.md#aggregationid) · [`Registry`](api-engine.md#registry) · [`AggregationDef`](api-kokotable.md#aggregationdef)
+관련: [`AggregationId`](api-kokotable.md#aggregationid) · [`Registry`](api-engine.md#registry) · [`AggregationDef`](api-kokotable.md#aggregationdef) · [`ColumnMetaSource`](api-engine.md#columnmetasource)
 
 ### `formatConditionValue`
 
@@ -4071,7 +4121,7 @@ function pivotTransformOptions(field: PivotField): ColumnTransform[]
 
 함수 · `packages/renderers/core/src/filters/date.ts`
 
-빠른 기간 — 범위 달력 위의 칩. 서버 토큰(inPeriod)이 아니라 구체 날짜를 채운다. `id` 는 같은 뜻의 기간 토큰이다
+빠른 기간 — 범위 달력 위의 칩. 서버 토큰(inPeriod)이 아니라 구체 날짜를 채운다. `id` 는 같은 뜻의 기간 토큰이고 범위도 그것과 같다(이번 주는 월요일부터)
 
 ```ts
 function quickRanges(now?: Date, ui?: KokoUiLabels): Array<{ id: string; label: string; range: [Date, Date] }>
@@ -4180,8 +4230,8 @@ function reorderList<T>(list: readonly T[], from: number, to: number): T[]
 
 집계 셀 내용 모델. 그릴 것이 없으면 `null`.
 
-우선순위: `aggRenderOf(column)` → 카테고리형은 `count`·`count_distinct` + 사용자 집계(`applies` 참)만, boolean 은
-`applies("boolean")` 인 것만 (내장: `count_true`·`count`·`count_distinct`·`ratio`) → 칩
+우선순위: `aggRenderOf(column)` → 카테고리형과 boolean 은 `applies(열 종류)` 인 것만(집계 메뉴가 내놓는 후보와 같다.
+내장: 카테고리형 `count`·`count_distinct`·`ratio`·`mode`, boolean `count_true`·`count`·`count_distinct`·`ratio`) → 칩
 (선택된 함수 = `selection[columnId]`, 없으면 첫 값. 함수가 둘 이상이면 칩을 눌러 바꾼다).
 대상은 `aggregationOf(column).enabled` / `aggRenderOf(column)` 이 있거나 `node.aggregates[columnId]` 가 있는 컬럼뿐이다.
 
@@ -4672,7 +4722,7 @@ function toggleAggregation(spec: AggregationSpec, columnId: string, fn: Aggregat
 
 ### `useAggregateChip`
 
-훅 · `packages/renderers/core/src/grouping/aggregateChip.ts`
+훅 · `packages/renderers/core/src/grouping/aggregateChip.ts` · 안내: [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기)
 
 집계 칩 하나의 상태 — `"합계: 1,234"` 의 글·접근명·색과 함수 바꾸기 메뉴.
 
@@ -4692,6 +4742,7 @@ function useAggregateChip(props: UseAggregateChipOptions): UseAggregateChipRetur
 | `props.options?` | `AggregationId[] \| undefined` | 미기재 | 메뉴에 올릴 함수. 미지정 시 레지스트리 전체 |
 | `props.columnLabel?` | `string \| undefined` | 미기재 | 접근성 라벨 접두 — "금액 합계: 1,234" 처럼 컬럼 이름을 앞에 붙인다 |
 | `props.registry?` | `Registry<AggregationDef> \| undefined` | 미기재 | 집계 레지스트리 — 미지정 시 Provider(`useAggregations()`) |
+| `props.column?` | `ColumnMetaSource` | 미기재 | 집계한 열의 정의(`column.columnDef`) — 합계 · 최대처럼 열과 단위가 같은 값을 열의 표기(통화 · 단위 · 날짜)로 찍는다 |
 
 반환: `UseAggregateChipReturn`
 
@@ -4999,6 +5050,7 @@ function useDateEditInput(props: UseDateEditInputOptions): UseDateEditInputRetur
 | `props.autoFocus` | `boolean` | 해당 없음 (필수) | 열릴 때 첫 입력에 초점을 맞출지. |
 | `props.persistent` | `boolean` | 해당 없음 (필수) | 늘 떠 있는 입력 — 값이 그대로면 취소하지 않는다. |
 | `props.cancelUnchanged?` | `boolean \| undefined` | `true` | 바뀌지 않은 채 확정(포커스 이탈)하면 편집을 취소할지. 기본 `true`(칸 편집). 줄 편집은 `false` — 칸 사이로 초점이 옮겨 갈 때마다 줄 전체가 닫히면 안 된다. |
+| `props.draft?` | `EditDraftSlot \| undefined` | 미기재 | 치던 글을 둘 자리(`CellEditorProps.draft`) — 없으면 입력이 사라질 때 치던 글도 사라진다. |
 
 반환: `UseDateEditInputReturn`
 
@@ -5104,8 +5156,9 @@ function useEditInput<T>(props: UseEditInputOptions<T>): UseEditInputReturn
 | `props.row` | `T` | 해당 없음 (필수) | 원본 행 — 함수 꼴 선택지를 좁힐 때 쓴다. |
 | `props.onCommit` | `(value: unknown) => void` | 해당 없음 (필수) | 값 확정. |
 | `props.onCancel?` | `(() => void) \| undefined` | 미기재 | 편집 취소(Escape). |
-| `props.persistent?` | `boolean \| undefined` | `false` | 늘 떠 있는 입력 — 값이 그대로면 확정하지 않는다. |
-| `props.cancelOnClickAway?` | `boolean \| undefined` | `false` | 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 확정하지 않고 취소한다. 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다. |
+| `props.persistent?` | `boolean \| undefined` | `false` | 늘 떠 있는 입력 — 값이 그대로면 취소하지 않는다. |
+| `props.cancelOnClickAway?` | `boolean \| undefined` | `false` | 칸 편집(`CellEditorProps.cancelOnClickAway`) — 바뀌지 않은 채 확정(포커스 이탈·Enter)하면 취소해 칸을 닫는다. 줄 편집은 끈다 — 칸 사이로 초점이 옮겨 갈 때 줄이 닫히면 안 된다. |
+| `props.draft?` | `EditDraftSlot \| undefined` | 미기재 | 치던 글을 둘 자리(`CellEditorProps.draft`) — 없으면 입력이 사라질 때 치던 글도 사라진다. |
 
 반환: `UseEditInputReturn`
 
@@ -5206,7 +5259,7 @@ function useExportFormatters(): Registry<ExportFormatterDef>
 
 ### `useFilterArea`
 
-훅 · `packages/renderers/core/src/filters/area.ts` · 안내: [기본 HTML과 직접 조립하기 › 영역마다 쓰는 훅](guides/headless.md#영역마다-쓰는-훅)
+훅 · `packages/renderers/core/src/filters/area.ts` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
 
 필터 구역의 배치 — 그릴 필드, 격자 칸 폭, 간격, 요약 배치 여부.
 `getFilterFields()` 만 요구하므로 표 인스턴스 없이 검색 상태만으로도 그린다(카드 · 차트 화면).
@@ -5548,6 +5601,25 @@ function useMultiSelectFilter(field: FilterField): UseMultiSelectFilterReturn
 
 관련: [`FilterField`](api-engine.md#filterfield) · [`UseMultiSelectFilterReturn`](api-renderers-core.md#usemultiselectfilterreturn)
 
+### `useNarrowPins`
+
+훅 · `packages/renderers/core/src/columns/pinning.ts`
+
+스크롤 상자의 너비를 재어 `narrowPinOffsets` 를 돌려준다. 고정한 열이 없으면 재지 않는다.
+
+```ts
+function useNarrowPins<T extends RowData>(table: Table<T>, ref: RefObject<HTMLElement | null>): PinOffsets | undefined
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `table` | `Table<T>` | 해당 없음 (필수) | 표 인스턴스. |
+| `ref` | `RefObject<HTMLElement \| null>` | 해당 없음 (필수) | 표를 담은 스크롤 상자. |
+
+반환: `PinOffsets \| undefined`
+
+관련: [`PinOffsets`](api-renderers-core.md#pinoffsets)
+
 ### `useNumberFilter`
 
 훅 · `packages/renderers/core/src/filters/number.ts`
@@ -5602,6 +5674,7 @@ function useOperatorMenu(props: UseOperatorMenuOptions): UseOperatorMenuReturn
 | `props.operator` | `FilterOperator` | 해당 없음 (필수) | 필터 값을 비교할 지금 연산자. |
 | `props.options` | `readonly FilterOperator[]` | 해당 없음 (필수) | 사용자가 고를 수 있는 연산자 목록. |
 | `props.onChange` | `(operator: FilterOperator) => void` | 해당 없음 (필수) | 고른 연산자를 받는다. |
+| `props.variant?` | `FilterVariant \| undefined` | 미기재 | 필드의 입력 종류 — 같은 연산자라도 종류에 따라 뜻이 다른 이름(목록의 `between`)을 고르는 데 쓴다. |
 
 반환: `UseOperatorMenuReturn`
 
@@ -5695,10 +5768,10 @@ function usePivotChartModel(props: UsePivotChartModelOptions): PivotChartModel
 |---|---|---|---|
 | `props` | `UsePivotChartModelOptions` | 해당 없음 (필수) | 속성은 [`UsePivotChartModelOptions`](api-renderers-core.md#usepivotchartmodeloptions) |
 | `props.plan` | `PivotChartPlan \| undefined` | 해당 없음 (필수) | `pivot.chart(valueKey)` 의 결과 |
-| `props.result?` | `PivotResult \| undefined` | 미기재 | 값 글 — 없으면 앱 로캘의 천 단위(소수 둘째 자리까지) |
-| `props.valueKey?` | `string \| undefined` | 미기재 | 설명 미기재 |
-| `props.formatValue?` | `((value: number) => string) \| undefined` | 미기재 | 설명 미기재 |
-| `props.seriesColor?` | `PivotSeriesColor \| undefined` | 미기재 | 설명 미기재 |
+| `props.result?` | `PivotResult \| undefined` | 미기재 | 값의 표시 형식을 읽을 피벗 결과 |
+| `props.valueKey?` | `string \| undefined` | 미기재 | 그릴 값의 키. 없으면 결과의 첫 값. |
+| `props.formatValue?` | `((value: number) => string) \| undefined` | 미기재 | 값 글 — 없으면 앱 로캘의 천 단위(100 미만은 소수 둘째 자리까지). |
+| `props.seriesColor?` | `PivotSeriesColor \| undefined` | 미기재 | 계열마다 색을 정한다. 없으면 `--koko-chart-1`…`8`. |
 
 반환: `PivotChartModel`
 
@@ -6133,6 +6206,24 @@ function useSortControl<T extends RowData>(props: UseSortControlOptions<T>): Use
 반환: `UseSortControlReturn`
 
 관련: [`UseSortControlOptions`](api-renderers-core.md#usesortcontroloptions)
+
+### `useStableProps`
+
+훅 · `packages/renderers/core/src/stableProps.ts`
+
+내용이 같은 설정 객체면 앞의 객체를 돌려준다. `classNames={{ cell: "x" }}` 처럼 렌더링 때 새로 만든 것도 같다.
+일부만 달라지면 그대로인 칸은 앞의 값을 둔다.
+문맥으로 내리는 설정에 쓴다 — 새 객체가 내려가면 그것을 읽는 칸이 모두 다시 그려진다. 함수와 부품은 참조가 같아야 같다.
+
+```ts
+function useStableProps<V>(value: V): V
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `value` | `V` | 해당 없음 (필수) | 앱이 준 설정. |
+
+반환: `V`
 
 ### `useStepExpand`
 

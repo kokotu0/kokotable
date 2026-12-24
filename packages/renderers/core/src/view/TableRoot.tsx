@@ -68,11 +68,11 @@ function RootValue<T extends RowData>({ table: instance, children }: { table: Ko
       FilterModalButton: { search },
       SortControl: { source: table, columns: definition.columns },
       CardContent: { source: table, more: bundle.more },
-      ExportButtons: { table },
+      ExportButtons: { table, fetchAll: bundle.fetchAllRows },
       ShareMenu: urlSync && { urlSync },
       SearchField: { search },
       SearchBar: { search },
     },
-  }), [instance, screen, search, table, grouping, definition.columns, definition.features?.group, urlSync, mode, vc, bundle.more]);
+  }), [instance, screen, search, table, grouping, definition.columns, definition.features?.group, urlSync, mode, vc, bundle.more, bundle.fetchAllRows]);
   return <TableRootContext.Provider value={value}>{children}</TableRootContext.Provider>;
 }

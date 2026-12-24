@@ -9,7 +9,7 @@
  * 피벗 축 변환(`pivot/transforms`)의 `month`·`quarter` 는 해를 넘어 같은 달을 합치는 주기 값이라
  * 행 그룹에는 쓰지 않는다 — 그룹은 시간 순서대로 이어지는 구간이어야 한다.
  */
-import { formatKoreanAmount } from "../pivot/transforms";
+import { formatKoreanAmount, TRANSFORM_LABELS, transformedLabel, type ColumnTransform } from "../pivot/transforms";
 
 /**
  * 그룹 값을 묶는 단위 — 날짜는 일 · 월 · 분기 · 연, 금액은 만 · 10만 · 100만 · 1천만 · 1억 구간이나 직접 정한 구간(`range:5000`).
@@ -132,6 +132,33 @@ export function groupingTransformLabel(value: unknown, transform: GroupingTransf
     case "hour": return `${String(value)}시`;
     default: return String(value);
   }
+}
+
+/**
+ * 묶은 값의 이름을 짓는 함수 — 화면 문구 `labels.ui.bucketLabel` 의 모양이다. 행 묶기와 피벗 축이 함께 쓴다.
+ * `short` 는 바로 위 단계에 해 · 달이 보일 때의 짧은 이름("2026년 5월" → "5월"), 단위 `"all"` 은 축이 빈 피벗의 "전체"다.
+ */
+export type BucketLabel = (value: unknown, transform: ColumnTransform | GroupingTransform | "all", short?: boolean) => string;
+
+/** 엔진이 붙이는 기본(한국어) 이름 */
+export const bucketLabel: BucketLabel = (value, transform, short) => {
+  if (transform === "all") return "전체";
+  if (value === null || value === undefined) return "(비어 있음)";
+  if (short) {
+    if (transform === "year_month") return `${Number(value) % 100}월`;
+    if (transform === "year_quarter") return `${Number(value) % 10}분기`;
+    if (transform === "date") return `${Number(String(value).slice(-2))}일`;
+  }
+  return (transform in TRANSFORM_LABELS
+    ? transformedLabel(value, transform as ColumnTransform)
+    : groupingTransformLabel(value, transform as GroupingTransform)) ?? String(value);
+};
+
+/** 엔진이 붙인 기본 이름만 `format` 의 이름으로 바꾼다 — 앱이나 서버가 따로 정한 이름은 그대로 둔다 */
+export function relabelBucket(
+  label: string, value: unknown, transform: Parameters<BucketLabel>[1], format: BucketLabel, short?: boolean,
+): string {
+  return (value == null || transform !== "none") && label === bucketLabel(value, transform, short) ? format(value, transform, short) : label;
 }
 
 /**

@@ -494,6 +494,123 @@ describe("PivotView — 표 / 차트 전환", () => {
     expect(screen.queryByRole("region", { name: "원본 행" })).toBeNull();
   });
 
+  it("식 열로 거른 표의 칸을 눌러도 원본 행이 같은 식으로 걸러진다 — 앞 식 열을 지워 vc_2 만 남아도", async () => {
+    function Screen() {
+      const table = useKokoTable({ rows: SALES, columns });
+      const pivot = usePivot(table, BY_REGION);
+      return <>
+        <button onClick={() => table.restore({
+          ...table.state, virtualColumns: { vc_2: { expr: "{amount} * 2", type: "number" } }, virtualColumnNames: { vc_2: "두 배" },
+          columnFilters: [{ id: "vc_2", value: 500 }], columnFilterFns: { vc_2: "greaterThan" },
+        })}>거르기</button>
+        <PivotView pivot={pivot} spec={BY_REGION} table={table} detailTable={{ rows: SALES, columns }} />
+      </>;
+    }
+    const { container } = render(<Screen />);
+    await screen.findByText("1,500");
+    fireEvent.click(screen.getByText("거르기"));
+    await screen.findByText("1,200");
+    fireEvent.click(Array.from(container.querySelectorAll("button[data-pivot-cell]")).find(b => b.textContent === "300")!);
+    const detail = screen.getByRole("region", { name: "원본 행" });
+    await within(detail).findByText("300");
+    expect(within(detail).getByText("두 배")).toBeTruthy();
+    expect(within(detail).getByText("600")).toBeTruthy();
+  });
+
+  /** 식 열을 `table.restore` 로 바꾸는 단추와 피벗 — 단추 이름마다 그 상태 조각을 얹는다 */
+  function FormulaView({ patches, spec = BY_REGION, ...props }: Partial<PivotViewProps<Sale>> & { patches: Record<string, object> }) {
+    const table = useKokoTable({ rows: SALES, columns });
+    const pivot = usePivot(table, spec);
+    return <>
+      {Object.entries(patches).map(([name, patch]) => <button key={name} onClick={() => table.restore({ ...table.state, ...patch })}>{name}</button>)}
+      <PivotView pivot={pivot} spec={spec} table={table} detailTable={{ rows: SALES, columns }} {...props} />
+    </>;
+  }
+  const openCell = (container: HTMLElement, text: string) => {
+    fireEvent.click(Array.from(container.querySelectorAll("button[data-pivot-cell]")).find(b => b.textContent === text)!);
+    return screen.getByRole("region", { name: "원본 행" });
+  };
+  const over500 = (slot: string, name = "두 배") => ({
+    virtualColumns: { [slot]: { expr: "{amount} * 2", type: "number" } }, virtualColumnNames: { [slot]: name },
+    columnFilters: [{ id: slot, value: 500 }], columnFilterFns: { [slot]: "greaterThan" },
+  });
+
+  it.each(["calc_1", "vc_100"])("원본 행 표는 vc_1 ~ vc_99 밖의 식 열(%s)로도 거른다 — 이름을 바꾸면 머리도 바뀐다", async (slot) => {
+    const { container } = render(<FormulaView patches={{ 거르기: over500(slot), "이름 바꾸기": over500(slot, "곱절") }} />);
+    await screen.findByText("1,500");
+    fireEvent.click(screen.getByText("거르기"));
+    await screen.findByText("1,200");
+    await within(openCell(container, "300")).findByText("600");
+    fireEvent.click(screen.getByText("이름 바꾸기"));
+    const detail = screen.getByRole("region", { name: "원본 행" });
+    await within(detail).findByText("곱절");
+    expect(within(detail).queryByText("두 배")).toBeNull();
+  });
+
+  it("조건이 쓰지 않는 식 열은 원본 행 표에 넘기지 않는다 — 그 식이 읽는 열이 없는 표도 행을 보이고, 열린 표가 닫히지 않는다", async () => {
+    const unused = { virtualColumns: { vc_1: { expr: "{amount} * 2" } }, virtualColumnNames: { vc_1: "두 배" } };
+    const { container } = render(<FormulaView patches={{ 더하기: unused }} detailTable={{ rows: SALES, columns: columns.slice(0, 2) }} />);
+    await screen.findByText("1,500");
+    await within(openCell(container, "300")).findByText("네이버");
+    fireEvent.click(screen.getByText("더하기"));
+    const detail = screen.getByRole("region", { name: "원본 행" });
+    expect(within(detail).getByText("네이버")).toBeTruthy();
+    expect(within(detail).queryByRole("alert")).toBeNull();
+    expect(within(detail).queryByText("두 배")).toBeNull();
+  });
+
+  it("식 열이 피벗의 축이면 거르는 조건이 없어도 그 식으로 칸의 행을 찾는다", async () => {
+    const formulas = { virtualColumns: { vc_3: { expr: "{amount} * 2" } }, virtualColumnNames: { vc_3: "두 배" } };
+    const { container } = render(<FormulaView patches={{ 더하기: formulas }} spec={{ axes: [[{ source: "vc_3" }], []], values: sum }} />);
+    fireEvent.click(await screen.findByText("더하기"));
+    await screen.findByText("600");
+    const detail = openCell(container, "300");
+    await within(detail).findByText("600");
+    expect(within(detail).queryByText("400")).toBeNull();
+  });
+
+  it("원본 행 표가 둔 식 열과 그 식을 쓰는 단계는 기준 표의 식 열과 함께 남는다", async () => {
+    const own = { formulaColumns: [{ name: "세 배", expr: "{amount} * 3", type: "number" as const }],
+      filterStages: [{ columnFilters: [{ id: "vc_1", value: 1000 }], columnFilterFns: { vc_1: "greaterThan" as const } }] };
+    const { container } = render(<FormulaView patches={{ 거르기: over500("vc_1") }} detailTable={{ rows: SALES, columns, initial: own }} />);
+    await screen.findByText("1,500");
+    fireEvent.click(screen.getByText("거르기"));
+    await screen.findByText("1,200");
+    // 네이버 부산 400 — 세 배 1,200 은 남고, 네이버 서울 300 은 세 배 900 이라 원본 행 표의 단계에서 빠진다
+    const detail = openCell(container, "400");
+    await within(detail).findByText("800");
+    expect(within(detail).getByText("1,200")).toBeTruthy();
+    expect(within(detail).getByText("세 배")).toBeTruthy();
+    openCell(container, "300");
+    await waitFor(() => expect(within(screen.getByRole("region", { name: "원본 행" })).queryByText("900")).toBeNull());
+  });
+
+  it("식을 고친 뒤 피벗을 다시 받지 못하면 앞 결과의 칸은 원본 행을 열지 않는다 — 칸의 수와 행이 다른 식으로 갈린다", async () => {
+    const ask = vi.fn(async () => SERVER_LONG);
+    function Screen() {
+      const table = useKokoTable<Sale>({
+        getRows: async () => ({ data: SALES, meta: { total_count: SALES.length }, groups: null }) as TableResponse<Sale>, columns,
+      });
+      const pivot = usePivot(table, BY_REGION, { getPivot: ask });
+      return <>
+        <button onClick={() => table.restore({ ...table.state, ...over500("vc_1") })}>거르기</button>
+        <button onClick={() => table.restore({ ...table.state, virtualColumns: undefined, columnFilters: [], columnFilterFns: {} })}>되돌리기</button>
+        <PivotView pivot={pivot} spec={BY_REGION} table={table} detailTable={{ rows: SALES, columns }} />
+      </>;
+    }
+    const { container } = render(<Screen />);
+    const cells = () => container.querySelectorAll("button[data-pivot-cell]").length;
+    await waitFor(() => expect(cells()).toBeGreaterThan(0));
+    const before = cells();
+    ask.mockRejectedValueOnce(new Error("끊김"));
+    fireEvent.click(screen.getByText("거르기"));
+    await screen.findByText(/끊김/);
+    expect(screen.getByText("600")).toBeTruthy();
+    expect(cells()).toBe(0);
+    fireEvent.click(screen.getByText("되돌리기"));
+    await waitFor(() => expect(cells()).toBe(before));
+  });
+
   it("값마다 보기를 바꾸고 나란히 읽는다", async () => {
     const { container } = render(<ClientView spec={TWO_VALUES} showAsPicker />);
     await screen.findByText("1,500");

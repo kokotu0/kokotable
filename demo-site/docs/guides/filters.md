@@ -87,7 +87,7 @@ const columns = defineColumns<Order>([
 |---|---|---|
 | 텍스트 | `fuzzy` · `equals` · `empty` | `contains` · `notContains` · `notEquals` · `startsWith` · `endsWith` · `notEmpty` |
 | 숫자 | `betweenInclusive` · `outsideRange` · `isEmpty` | `between` · `equals` · `notEquals` · `lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo` |
-| 날짜 | `betweenInclusive` · `inPeriod` | `between` · `equals` · `notEquals` · `lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo` |
+| 날짜 | `betweenInclusive` · `inPeriod` · `isEmpty` | `between` · `equals` · `notEquals` · `lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo` |
 | 하나 고르기 | `inArray` · `notInArray` | `equals` |
 | 여러 개 고르기 | `inArray` · `notInArray` | 없음 |
 | 참거짓 | `equals` | 없음 |
@@ -160,7 +160,7 @@ table.apply();                                                // 적용
 |---|---|
 | `initial.filters` · `initial.operators` | 열마다 처음 값과 처음 연산자 |
 | `filters.set(열, 값, 연산자?)` | 입력칸의 값을 바꿉니다. 적용 시점이 `"button"`이면 `table.apply()`를 호출해야 조회합니다. |
-| `filters.clear(열?)` | 한 열의 조건을 지웁니다. 열을 생략하면 모두 지웁니다. |
+| `filters.clear(열?)` | 한 열의 조건을 지웁니다. 열을 생략하면 모두 지웁니다. `set`처럼 적용 시점이 `"button"`이면 `table.apply()`가 필요합니다. |
 | `filters.values` · `filters.operators` | 입력칸에 있는 값과, 기본값에서 바뀐 연산자 |
 | `table.reset()` | **초기화** 버튼과 같습니다. `initial`의 조건으로 돌아갑니다. |
 

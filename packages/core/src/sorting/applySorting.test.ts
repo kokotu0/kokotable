@@ -4,6 +4,10 @@ import { runClientQuery } from "../client/runClientQuery";
 import type { TableColumnDefs } from "../types/column";
 import { ids, req, rows } from "../__tests__/queryRows";
 import { applySorting } from "./applySorting";
+import { matchListBetween } from "../filters/list";
+import { groupRows } from "../grouping/groupRows";
+import { runClientPivot } from "../pivot/runClientPivot";
+import { serverPivotResult } from "../server/serverPivot";
 
 describe("정렬", () => {
   it("중첩 경로와 계산 열의 문자열을 비교하고 편집한 값을 다음 조회에서 다시 읽는다", () => {
@@ -66,6 +70,40 @@ describe("정렬", () => {
     const before = ids(rows);
     applySorting(rows, req({ sorting: [{ id: "amount", desc: true }] }));
     expect(ids(rows)).toEqual(before);
+  });
+});
+
+describe("숫자와 글자가 섞인 열 — 행이 어떤 차례로 와도 한 순서다", () => {
+  const permutations = (list: unknown[]): unknown[][] => list.length < 2 ? [list]
+    : list.flatMap((item, i) => permutations(list.filter((_, j) => j !== i)).map((rest) => [item, ...rest]));
+  const orders: Record<string, (data: Array<{ code: unknown }>) => unknown[]> = {
+    행: (data) => applySorting(data, { sorting: [{ id: "code", desc: false }] }).map((row) => row.code),
+    "내림차순 행": (data) => applySorting(data, { sorting: [{ id: "code", desc: true }] }).map((row) => row.code).reverse(),
+    그룹: (data) => groupRows(data, { grouping: ["code"] }).map((node) => node.groupValue),
+    "피벗 축": (data) => runClientPivot(data, { axes: [[{ source: "code" }], []], values: [{ source: "code", agg: "count" }] }).rows.map((node) => node.value),
+    "서버 피벗 축": (data) => serverPivotResult({ data, columns: [{ key: "code", label: "코드", type: "row" }] }).rows.map((node) => node.value),
+  };
+
+  it.each<[string, unknown[]]>([
+    ["숫자로 시작하는 코드는 그 숫자 자리에 선다", ["1a", "2", "10", "10a", "10b", "101"]],
+    ["호실 — 102A 는 102 옆이다", ["101", "102", "102A", "103", "201"]],
+    ["기호로 시작하는 글자 · 숫자 · 그 밖의 글자", ["-", -5, 0, "3개", "N/A"]],
+    ["2^53 을 넘는 번호", ["9007199254740992", "9007199254740993", "9007199254740993A", "10000000000000000"]],
+    ["epoch ms · Date · 날짜 글자", [Date.UTC(2025, 11, 31), new Date(Date.UTC(2026, 0, 1)), "2026-01-02", "2026-01-02T12:00:00.123456", "2026-01-02T12:00:00.123789", "N/A"]],
+  ])("%s", (_, expected) => {
+    for (const [name, order] of Object.entries(orders)) {
+      for (const values of permutations(expected)) expect(order(values.map((code) => ({ code }))), name).toEqual(expected);
+    }
+  });
+
+  it("빈 글자는 기호보다 앞이다 — 그룹만 빈 값 그룹(null)에 넣어 맨 뒤에 둔다", () => {
+    for (const [name, order] of Object.entries(orders)) {
+      for (const values of permutations(["", "-", 0])) expect(order(values.map((code) => ({ code }))), name).toEqual(name === "그룹" ? ["-", 0, null] : ["", "-", 0]);
+    }
+  });
+
+  it("목록 필터의 between 은 서버와 같은 글자 순서 그대로다", () => {
+    expect(["1층", "2층", "10층"].filter((floor) => matchListBetween(floor, ["10층", "1층"]))).toEqual(["1층", "10층"]);
   });
 });
 

@@ -52,7 +52,7 @@ describe("행 id 를 고르는 차례", () => {
     }))).toEqual(["own-1", "own-2", "own-3"]);
   });
 
-  it("순번이 되면 선택·펼침을 켠 표만 클라이언트 모드에서도 한 번 경고한다", () => {
+  it("순번이 되면 선택·펼침·행 편집을 켠 표만 클라이언트 모드에서도 한 번 경고한다", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const rowIdWarnings = () => warn.mock.calls.filter(([msg]) => /행 id 가 쪽 안 순번/.test(String(msg)));
 
@@ -64,6 +64,9 @@ describe("행 id 를 고르는 차례", () => {
     renderHook(() => useClientTable(bare));
     renderHook(() => useClientTable(bare));
     expect(rowIdWarnings()).toHaveLength(1);
+    renderHook(() => useClientTable(defineTable<Row>({ key: "w-cell", columns, data: noIdx(rows), edit: {} })));
+    renderHook(() => useClientTable(defineTable<Row>({ key: "w-row", columns, data: noIdx(rows), edit: { mode: "row" } })));
+    expect(rowIdWarnings()).toHaveLength(2);
     warn.mockRestore();
   });
 

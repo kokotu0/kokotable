@@ -16,11 +16,11 @@ export type NumberOperator =
   | "lessThan" | "lessThanOrEqualTo" | "greaterThan" | "greaterThanOrEqualTo"
   | "between" | "betweenInclusive" | "outsideRange" | "isEmpty";
 
-/** 날짜 필터 연산자 — 비교, 범위(`between` · `betweenInclusive` · `dateBetween`), 상대 기간(`inPeriod`). */
+/** 날짜 필터 연산자 — 비교, 범위(`between` · `betweenInclusive` · `dateBetween`), 상대 기간(`inPeriod`), 비어 있음(`isEmpty`). */
 export type DateOperator =
   | "equals" | "notEquals"
   | "lessThan" | "lessThanOrEqualTo" | "greaterThan" | "greaterThanOrEqualTo"
-  | "between" | "betweenInclusive" | "dateBetween" | "inPeriod";
+  | "between" | "betweenInclusive" | "dateBetween" | "inPeriod" | "isEmpty";
 
 /** 목록 필터 연산자 — 선택지 고르기(`inArray` · `notInArray`)와 `in` · `notIn` · `between` 등. */
 export type ListOperator =
@@ -68,7 +68,7 @@ export function isRetiredOperator(op: unknown): boolean {
   return op === "topPercent" || op === "bottomPercent";
 }
 
-/** 백엔드가 받는 날짜 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다. */
+/** 백엔드의 날짜 필터가 받는 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다. `isEmpty` 는 백엔드가 열 종류와 상관없이 먼저 처리해 여기 없다. */
 export const DATE_OPERATORS = [
   "equals", "notEquals", "lessThan", "lessThanOrEqualTo",
   "greaterThan", "greaterThanOrEqualTo", "between", "betweenInclusive",
@@ -106,11 +106,11 @@ export const OPERATORS_BY_VARIANT: Record<FilterVariant, readonly FilterOperator
   ],
   date: [
     "betweenInclusive", "between", "inPeriod", "equals", "notEquals",
-    "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo",
+    "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo", "isEmpty",
   ],
   datetime: [
     "betweenInclusive", "between", "inPeriod", "equals", "notEquals",
-    "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo",
+    "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo", "isEmpty",
   ],
   boolean: BOOLEAN_OPERATORS,
   select: ["inArray", "notInArray", "equals"],
@@ -128,8 +128,8 @@ export const OPERATORS_BY_VARIANT: Record<FilterVariant, readonly FilterOperator
 export const OFFERED_OPERATORS: Partial<Record<FilterVariant, readonly FilterOperator[]>> = {
   text: ["fuzzy", "equals", "empty"],
   number: ["betweenInclusive", "outsideRange", "isEmpty"],
-  date: ["betweenInclusive", "inPeriod"],
-  datetime: ["betweenInclusive", "inPeriod"],
+  date: ["betweenInclusive", "inPeriod", "isEmpty"],
+  datetime: ["betweenInclusive", "inPeriod", "isEmpty"],
   boolean: ["equals"],
   select: ["inArray", "notInArray"],
   multiSelect: ["inArray", "notInArray"],

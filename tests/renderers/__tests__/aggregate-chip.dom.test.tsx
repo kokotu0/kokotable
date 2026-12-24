@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { AGG_CHIP_COLORS, formatAggValue } from "kokotable/renderers/core";
+import { defineColumns } from "kokotable";
+import { AGG_CHIP_COLORS, formatAggValue, useAggregateChip } from "kokotable/renderers/core";
+import type { AggregateChipProps } from "kokotable/table";
 import { AggregateChip } from "../../../packages/renderers/core/src/view/grouping/AggregateChip";
+import { KokoTable, useKokoTable } from "#kit";
 
 describe("AggregateChip", () => {
   it("라벨은 `함수: 값` — 정수는 천 단위, 소수는 2자리, 점유율은 퍼센트", () => {
@@ -64,5 +67,27 @@ describe("AggregateChip", () => {
     expect(readonly.getAttribute("aria-haspopup")).toBeNull();
     act(() => { fireEvent.click(readonly); });
     expect(screen.queryByRole("menuitem")).toBeNull();
+  });
+
+  it("앱이 바꾼 AggregateChip 도 useAggregateChip 에 받은 속성을 넘기면 열의 통화로 적는다", () => {
+    interface Order { idx: number; status: string; name: string; amount: number }
+    const rows: Order[] = [
+      { idx: 1, status: "완료", name: "가", amount: 12000 }, { idx: 2, status: "완료", name: "나", amount: 34000 },
+    ];
+    const columns = defineColumns<Order>([
+      { type: "text", key: "status", header: "상태", group: true },
+      { type: "text", key: "name", header: "이름" },
+      { type: "number", key: "amount", header: "금액", agg: "sum", cell: { format: { currency: "KRW" } } },
+    ]);
+    function Total(props: AggregateChipProps) {
+      const chip = useAggregateChip(props);
+      return <b aria-label={chip.ariaLabel}>{chip.valueText}</b>;
+    }
+    function Orders() {
+      const table = useKokoTable({ rows, columns, features: { group: true }, initial: { groupBy: ["status"] } });
+      return <KokoTable table={table} components={{ AggregateChip: Total }} />;
+    }
+    render(<Orders />);
+    expect(screen.getByLabelText("금액 합계: ₩46,000").textContent).toBe("₩46,000");
   });
 });

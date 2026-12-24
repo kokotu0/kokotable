@@ -1,6 +1,6 @@
 # kokotable/table — props와 타입
 
-`kokotable/table`에서 가져오는 이름 71개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotabletable)을 보세요.
+`kokotable/table`에서 가져오는 이름 72개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotabletable)을 보세요.
 
 앱 코드가 한 import 줄로 쓰는 이름입니다. 표 만들기(`defineColumns` · `useKokoTable`), `KokoProvider` · `KokoTable` · `TableRoot`, 자리에 놓는 부품이 여기 있습니다. 키트 모양은 `KokoProvider`의 `renderer`에 `kokotable/renderers/<키트>`의 렌더러(`muiRenderer` 등)를 넘겨 고릅니다. 안내: [KokoTable props](guides/table-screen.md) · [덮어쓰기와 확장](customization.md) · [테마](theming.md).
 
@@ -25,6 +25,29 @@ interface AddRowButtonProps<T extends RowData>
 | `table` | `Table<T>` | 해당 없음 (필수) | 열을 읽을 표. |
 | `onCreate` | `(values: Partial<T>) => void \| Promise<unknown>` | 해당 없음 (필수) | 새 행 — 입력한 칸만 담긴 값. 넣는 것은 앱 몫이다. |
 
+### `AggregateChipProps`
+
+타입 · `packages/renderers/core/src/view/kit.tsx` · 안내: [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기)
+
+그룹 줄의 집계값 하나 — `components.AggregateChip` 이 받는다. `useAggregateChip(props)` 가 표시할 글과 메뉴를 돌려준다.
+
+```ts
+interface AggregateChipProps
+```
+
+| 속성 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `aggFn` | `AggregationId` | 해당 없음 (필수) | 지금 보이는 집계 함수. |
+| `value` | `ReactNode` | 해당 없음 (필수) | 그 함수의 값. 단위를 붙이기 전의 숫자나 글자다. |
+| `onChangeAggFn?` | `(fn: AggregationId) => void` | 미기재 | 다른 함수로 바꾼다. 고를 함수가 하나뿐이면 없다. |
+| `options?` | `AggregationId[]` | 미기재 | 바꿀 수 있는 함수. |
+| `registry?` | `Registry<AggregationDef>` | 미기재 | 함수의 이름과 계산을 찾을 목록. 없으면 Provider 의 것. |
+| `columnLabel?` | `string` | 미기재 | 집계한 열의 이름 — 접근성 이름 "금액 합계: ₩1,234" 의 앞부분. |
+| `column?` | `ColumnMetaSource` | 미기재 | 집계한 열의 정의. 합계 · 최대처럼 열과 단위가 같은 값은 이 열의 표기(통화 · 단위 · 날짜)로 적는다. |
+| `className?` | `string` | 미기재 | 덧붙일 class. |
+
+관련: [`AggregationId`](api-kokotable.md#aggregationid) · [`Registry`](api-engine.md#registry) · [`AggregationDef`](api-kokotable.md#aggregationdef) · [`ColumnMetaSource`](api-engine.md#columnmetasource)
+
 ### `AppliedFiltersButtonProps`
 
 타입 · `packages/renderers/core/src/view/addons/FilterStatusModal.tsx`
@@ -38,12 +61,12 @@ interface AppliedFiltersButtonProps<T extends RowData> extends FilterStatusConte
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `onApply?` | `() => void` | 미기재 | 있으면 초안이 남았을 때 '초안으로 검색' 단추가 생긴다 (`search.apply`) |
-| `title?` | `ReactNode` | 미기재 | 설명 미기재 |
-| `tooltip?` | `string` | 미기재 | 설명 미기재 |
-| `highlightDirty?` | `boolean` | 미기재 | 설명 미기재 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
-| `search` | `FilterStatusSearch<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `columns?` | `TableColumnDefs<T> \| undefined` | 미기재 | 설명 미기재 |
+| `title?` | `ReactNode` | 미기재 | 조건 창의 제목. |
+| `tooltip?` | `string` | 미기재 | 단추의 도움말이자 접근성 이름. |
+| `highlightDirty?` | `boolean` | `true` | 아직 검색하지 않은 조건이 남으면 배지를 경고 색으로 칠할지. |
+| `className?` | `string` | 미기재 | 단추에 더할 class. |
+| `search` | `FilterStatusSearch<T>` | 해당 없음 (필수) | 조건을 읽을 검색 상태. |
+| `columns?` | `TableColumnDefs<T> \| undefined` | 미기재 | 조건에 이름을 붙일 열 정의. 없으면 검색 상태의 열. |
 | `compareDraft?` | `boolean \| undefined` | 미기재 | 초안(아직 검색하지 않은 값)과 견줄지 |
 | `showImmediate?` | `boolean \| undefined` | 미기재 | 정렬 · 그룹 · 쪽 — 단추 없이 바로 걸리는 조건 |
 
@@ -61,10 +84,10 @@ interface CardContentProps<T extends RowData>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `source` | `Parameters<typeof useContentState<T>>[0]` | 해당 없음 (필수) | 설명 미기재 |
+| `source` | `Parameters<typeof useContentState<T>>[0]` | 해당 없음 (필수) | 행을 읽을 표 또는 조회 상태. |
 | `renderCard?` | `(row: T, index: number) => ReactNode` | 미기재 | 카드 하나 — 메서드 꼴이라 `TableRoot` 안에서 `source` 없이 써도 행 타입을 적은 함수(`(row: Order) => …`)를 받는다. 없으면 `source` 가 표일 때 열 선언으로 만든 기본 카드(첫 열은 제목, 나머지는 이름표 · 값, 칸 그리기는 표와 같다). |
 | `columns?` | `{ xs?: number; sm?: number; md?: number; lg?: number }` | 미기재 | 12칸 격자에서 카드 하나가 차지하는 폭. 생략한 구간에는 바로 앞 구간의 폭을 쓴다. |
-| `emptyMessage?` | `ReactNode` | 미기재 | 설명 미기재 |
+| `emptyMessage?` | `ReactNode` | 미기재 | 조건에 맞는 행이 없을 때의 문구. |
 | `more?` | `TableMore` | 미기재 | 무한 스크롤 — `table.more`. 카드 끝이 보이면 다음 행을 받는다 |
 
 관련: [`TableMore`](api-kokotable.md#tablemore)
@@ -139,10 +162,10 @@ interface ColumnVisibilityMenuProps<T extends RowData>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `table` | `Table<T>` | 해당 없음 (필수) | 설명 미기재 |
+| `table` | `Table<T>` | 해당 없음 (필수) | 열을 보이고 숨길 표. |
 | `label?` | `ReactNode` | 미기재 | 단추 글 — `null` 이면 아이콘만. 기본 `labels.ui.columnsButton` |
 | `onReset?` | `() => void` | 미기재 | 있으면 맨 아래에 "기본값으로 초기화" 항목이 생긴다 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `className?` | `string` | 미기재 | 단추에 더할 class. |
 
 ### `DeleteConfirmDialogProps`
 
@@ -171,10 +194,10 @@ interface DetailPanelRowContext<T extends RowData = unknown>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `row` | `Row<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `table` | `Table<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `columnCount` | `number` | 해당 없음 (필수) | 설명 미기재 |
-| `content` | `ReactNode` | 해당 없음 (필수) | 설명 미기재 |
+| `row` | `Row<T>` | 해당 없음 (필수) | 펼친 행. |
+| `table` | `Table<T>` | 해당 없음 (필수) | 지금 표. |
+| `columnCount` | `number` | 해당 없음 (필수) | 그려진 열 수 — 셀 하나로 줄을 채울 때 `colSpan` 에 쓴다. |
+| `content` | `ReactNode` | 해당 없음 (필수) | 상세 패널의 내용. |
 
 ### `EditFormDialogProps`
 
@@ -192,7 +215,8 @@ interface EditFormDialogProps<T extends RowData>
 | `row?` | `Row<T> \| null` | 미기재 | 고칠 행 — 없으면 새 행. |
 | `title?` | `string` | 미기재 | 제목 — 없으면 `labels.ui.editDialogTitle` · `createDialogTitle`. |
 | `onSubmit` | `(changes: ReadonlyArray<readonly [columnId: string, value: unknown]>) => void \| Promise<unknown>` | 해당 없음 (필수) | 저장 — 바뀐 칸(새 행이면 입력한 칸)을 받는다. Promise 면 기다린다. |
-| `onClose` | `() => void` | 해당 없음 (필수) | 닫기. |
+| `onClose` | `() => void` | 해당 없음 (필수) | 닫기 — 저장이 끝났거나 바뀐 것이 없을 때. |
+| `onCancel?` | `() => void` | 미기재 | 저장하지 않고 닫기 — '취소' · Escape · 창 밖 누르기. 없으면 `onClose`. |
 | `EditCellComponent?` | `ComponentType<CellEditorProps<T>>` | 미기재 | 칸 편집기를 바꿔 끼운다 — 표의 `EditCellComponent` 와 같다. |
 
 관련: [`CellEditorProps`](api-renderers-core.md#celleditorprops)
@@ -209,9 +233,9 @@ interface EmptyStateProps<T extends RowData = unknown>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `message` | `ReactNode` | 해당 없음 (필수) | 설명 미기재 |
-| `table` | `Table<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `columnCount` | `number` | 해당 없음 (필수) | 설명 미기재 |
+| `message` | `ReactNode` | 해당 없음 (필수) | 보일 문구. |
+| `table` | `Table<T>` | 해당 없음 (필수) | 지금 표. |
+| `columnCount` | `number` | 해당 없음 (필수) | 그려진 열 수 — 셀 하나로 줄을 채울 때 `colSpan` 에 쓴다. |
 
 ### `ExportButtonsProps`
 
@@ -226,12 +250,14 @@ interface ExportButtonsProps<T extends RowData> extends UseExportOptions<T>
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `label?` | `ReactNode` | `내려받기 아이콘만` | 단추 글 |
+| `all?` | `boolean` | `false` | 조건에 맞는 전체 행을 내보내는 줄도 둔다. 누르면 전체 행을 한 번 더 조회하므로(서버 모드) 서버가 그만큼 큰 쪽을 받아 줄 때 켠다. `KokoTable` · `TableRoot` 안이거나 `table` 에 `useKokoTable` 이 준 표를 넘겼을 때 쓴다 — 그 밖에는 `fetchAll` 도 넘긴다. |
 | `formatLabels?` | `{ csv?: string; xlsx?: string; pdf?: string; print?: string }` | 미기재 | 형식 이름 — 언어와 무관한 낱말이라 문구 묶음에 두지 않았다 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `className?` | `string` | 미기재 | 단추에 더할 class. |
 | `table` | `Table<T> \| DataTable<T>` | 해당 없음 (필수) | 내보낼 표 — TanStack 인스턴스 또는 `useDataTable` 결과. |
 | `adapter?` | `ExportAdapter<T> \| undefined` | 미기재 | XLSX · PDF · 인쇄 어댑터 — 변환은 앱 몫이다. 렌더마다 새로 만들지 않게 메모해 둔다. |
 | `fileName?` | `string \| undefined` | `"export"` | 내려받을 파일 이름(확장자 제외). |
 | `csvOptions?` | `CsvOptions \| undefined` | 미기재 | CSV 옵션 — 구분자 · BOM 등. 포맷터는 Provider 것이 기본이다. |
+| `fetchAll?` | `(() => Promise<T[]>) \| undefined` | 미기재 | 조건에 맞는 전체 행을 받는 함수 — 표의 `fetchAll`. 있어야 `exportAll` 이 동작한다. |
 
 관련: [`UseExportOptions`](api-renderers-core.md#useexportoptions) · [`DataTable`](api-engine.md#datatable) · [`ExportAdapter`](api-engine.md#exportadapter) · [`CsvOptions`](api-engine.md#csvoptions)
 
@@ -270,16 +296,16 @@ interface FilterModalButtonProps<T extends RowData> extends Omit<FilterModalProp
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `label?` | `ReactNode` | 미기재 | 단추 글자 — 없으면 아이콘 단추 |
-| `tooltip?` | `string` | 미기재 | 설명 미기재 |
+| `tooltip?` | `string` | 미기재 | 단추의 도움말이자 접근성 이름. |
 | `labels?` | `Partial<{ search: string; cancel: string; reset: string; }> \| undefined` | 미기재 | 설명 미기재 |
 | `search` | `FilterModalSearch<T>` | 해당 없음 (필수) | 설명 미기재 |
+| `className?` | `string \| undefined` | 미기재 | 설명 미기재 |
 | `source?` | `AnyFilterSource<T> \| undefined` | 미기재 | 필드를 읽을 곳 — 없으면 `search` |
 | `title?` | `ReactNode` | 미기재 | 설명 미기재 |
 | `direction?` | `"column" \| "grid" \| undefined` | 미기재 | 설명 미기재 |
 | `gridCols?` | `Partial<GridColsConfig> \| GridColCount \| undefined` | 미기재 | 설명 미기재 |
 | `children?` | `ReactNode` | 미기재 | 설명 미기재 |
 | `closeOnReset?` | `boolean \| undefined` | 미기재 | 설명 미기재 |
-| `className?` | `string \| undefined` | 미기재 | 설명 미기재 |
 
 관련: [`FilterModalSearch`](api-renderers-core.md#filtermodalsearch) · [`AnyFilterSource`](api-engine.md#anyfiltersource) · [`GridColsConfig`](api-renderers-core.md#gridcolsconfig) · [`GridColCount`](api-renderers-core.md#gridcolcount)
 
@@ -295,8 +321,8 @@ interface FilterStatusContentProps<T extends RowData>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `search` | `FilterStatusSearch<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `columns?` | `TableColumnDefs<T>` | 미기재 | 설명 미기재 |
+| `search` | `FilterStatusSearch<T>` | 해당 없음 (필수) | 조건을 읽을 검색 상태. |
+| `columns?` | `TableColumnDefs<T>` | 미기재 | 조건에 이름을 붙일 열 정의. 없으면 검색 상태의 열. |
 | `compareDraft?` | `boolean` | 미기재 | 초안(아직 검색하지 않은 값)과 견줄지 |
 | `showImmediate?` | `boolean` | 미기재 | 정렬 · 그룹 · 쪽 — 단추 없이 바로 걸리는 조건 |
 
@@ -314,14 +340,14 @@ interface FormulaColumnSectionProps<T extends RowData = RowData>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `virtualColumns` | `UseVirtualColumnsReturn<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `fields?` | `ReadonlyArray<VirtualColumnField>` | 미기재 | 설명 미기재 |
-| `enableFilter?` | `boolean` | 미기재 | 설명 미기재 |
-| `addLabel?` | `ReactNode` | 미기재 | 설명 미기재 |
+| `virtualColumns` | `UseVirtualColumnsReturn<T>` | 해당 없음 (필수) | 식 열의 상태와 바꾸는 함수. |
+| `fields?` | `ReadonlyArray<VirtualColumnField>` | 미기재 | 식에서 쓸 수 있는 필드. 없으면 표의 열. |
+| `enableFilter?` | `boolean` | `false` | 카드마다 그 열의 필터 입력칸을 둘지. |
+| `addLabel?` | `ReactNode` | 미기재 | 추가 칸의 글. 없으면 `labels.ui` 의 문구. |
 | `gridSize?` | `Record<string, number>` | 미기재 | 필터 슬롯의 반응형 칸 폭. 지정하면 같은 격자 안에 카드와 추가 단추를 놓는다. |
 | `inGrid?` | `boolean` | `gridSize를 지정하면 true` | 필터 구역이 격자면 카드를 그 격자의 칸으로 바로 낸다(`display: contents`) — 감싸면 카드 여럿이 한 칸에 몰린다. |
 | `itemClassName?` | `string` | 미기재 | 격자에서 카드 한 칸의 폭 class. 직접 지정하면 gridSize보다 우선한다. |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `className?` | `string` | 미기재 | 구역에 더할 class. |
 
 관련: [`UseVirtualColumnsReturn`](api-renderers-core.md#usevirtualcolumnsreturn) · [`VirtualColumnField`](api-renderers-core.md#virtualcolumnfield)
 
@@ -349,17 +375,17 @@ interface GroupRowRenderContext<T extends RowData = unknown>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `node` | `GroupTreeNode<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `depth` | `number` | 해당 없음 (필수) | 설명 미기재 |
-| `table` | `Table<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `columns` | `Array<Column<T, unknown>>` | 해당 없음 (필수) | 설명 미기재 |
-| `aggregates` | `AggregateResult` | 해당 없음 (필수) | 설명 미기재 |
-| `toggle` | `() => void` | 해당 없음 (필수) | 설명 미기재 |
-| `expanded` | `boolean` | 해당 없음 (필수) | 설명 미기재 |
-| `columnCount` | `number` | 해당 없음 (필수) | 설명 미기재 |
-| `groupColumn?` | `Column<T, unknown>` | 미기재 | 설명 미기재 |
-| `groupValue` | `ReactNode` | 해당 없음 (필수) | 설명 미기재 |
-| `rowProps` | `ComponentProps<"tr">` | 해당 없음 (필수) | 설명 미기재 |
+| `node` | `GroupTreeNode<T>` | 해당 없음 (필수) | 이 그룹 — 값 · 건수 · 하위 그룹. |
+| `depth` | `number` | 해당 없음 (필수) | 묶은 단계(0부터). |
+| `table` | `Table<T>` | 해당 없음 (필수) | 지금 표. |
+| `columns` | `Array<Column<T, unknown>>` | 해당 없음 (필수) | 그려지는 순서의 열. |
+| `aggregates` | `AggregateResult` | 해당 없음 (필수) | 열마다의 집계 결과. |
+| `toggle` | `() => void` | 해당 없음 (필수) | 펼치거나 접는다. |
+| `expanded` | `boolean` | 해당 없음 (필수) | 펼쳐져 있는가. |
+| `columnCount` | `number` | 해당 없음 (필수) | 그려진 열 수 — 셀 하나로 줄을 채울 때 `colSpan` 에 쓴다. |
+| `groupColumn?` | `Column<T, unknown>` | 미기재 | 묶은 열. 표에 없는 열이면 `undefined`. |
+| `groupValue` | `ReactNode` | 해당 없음 (필수) | 그룹 이름 자리의 기본 그림(값과 건수). |
+| `rowProps` | `ComponentProps<"tr">` | 해당 없음 (필수) | `<tr>` 에 펼칠 속성 — 키보드 · 가상화 · class 가 들어 있다. |
 
 관련: [`GroupTreeNode`](api-engine.md#grouptreenode) · [`AggregateResult`](api-engine.md#aggregateresult)
 
@@ -375,14 +401,14 @@ interface GroupingBarProps<T extends RowData>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `grouping` | `string[]` | 해당 없음 (필수) | 설명 미기재 |
-| `onChange` | `(grouping: string[]) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `columns` | `TableColumnDefs<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `placeholder?` | `string` | 미기재 | 설명 미기재 |
+| `grouping` | `string[]` | 해당 없음 (필수) | 묶은 열 ID — 위 단계부터. |
+| `onChange` | `(grouping: string[]) => void` | 해당 없음 (필수) | 묶는 열이 바뀌면 새 목록을 받는다. |
+| `columns` | `TableColumnDefs<T>` | 해당 없음 (필수) | 묶을 열을 고를 열 정의. `group` 을 켠 열만 나온다. |
+| `placeholder?` | `string` | 미기재 | 아무것도 묶지 않았을 때의 안내 글. |
 | `firstAddLabel?` | `string` | 미기재 | 첫 묶기 전까지 + 단추에 함께 보일 글. |
 | `enableDrag?` | `boolean` | `true` | 칩 끌어 옮기기 · 머리 칸 끌어 놓기 |
 | `extra?` | `ReactNode` | 미기재 | 오른쪽 끝 — 그룹 설정 단추 자리 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `className?` | `string` | 미기재 | 막대에 더할 class. |
 | `transforms?` | `Readonly<Record<string, GroupingTransform>>` | 미기재 | 열마다 지금 쓰는 묶는 단위 — 칩에 단위를 붙인다 |
 
 관련: [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) · [`GroupingTransform`](api-engine.md#groupingtransform)
@@ -399,12 +425,12 @@ interface GroupingSettingsButtonProps<T extends RowData> extends Partial<Omit<Ag
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `columns` | `TableColumnDefs<T>` | 해당 없음 (필수) | 설명 미기재 |
-| `groupedColumnMode?` | `GroupedColumnMode` | 미기재 | 설명 미기재 |
-| `onGroupedColumnModeChange?` | `(mode: GroupedColumnMode) => void` | 미기재 | 설명 미기재 |
-| `batchSize?` | `number` | 미기재 | 설명 미기재 |
-| `onBatchSizeChange?` | `(size: number) => void` | 미기재 | 설명 미기재 |
-| `tooltip?` | `string` | 미기재 | 설명 미기재 |
+| `columns` | `TableColumnDefs<T>` | 해당 없음 (필수) | 집계 함수를 고를 열 정의. |
+| `groupedColumnMode?` | `GroupedColumnMode` | 미기재 | 묶은 열을 어디에 둘지. |
+| `onGroupedColumnModeChange?` | `(mode: GroupedColumnMode) => void` | 미기재 | 묶은 열의 자리를 바꿨을 때. 없으면 그 칸이 나오지 않는다. |
+| `batchSize?` | `number` | 미기재 | 그룹 안에서 한 번에 보일 행 수. |
+| `onBatchSizeChange?` | `(size: number) => void` | 미기재 | 한 번에 보일 행 수를 바꿨을 때. 없으면 그 칸이 나오지 않는다. |
+| `tooltip?` | `string` | 미기재 | 단추의 도움말이자 접근성 이름. |
 | `transforms?` | `Readonly<Record<string, GroupingTransform>>` | 미기재 | 열마다 지금 쓰는 묶는 단위 |
 | `onTransformChange?` | `(columnId: string, transform: GroupingTransform \| null) => void` | 미기재 | 묶는 단위 변경(`null` = 그대로) — 없으면 묶는 단위 칸이 안 보인다 |
 | `cascade?` | `Readonly<Record<string, CascadeGrouping>>` | 미기재 | 통합 열마다 지금 쓰는 묶는 방식 |
@@ -490,12 +516,12 @@ interface KokoColumnJson
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `type` | `"text" \| "number" \| "date" \| "boolean"` | 해당 없음 (필수) | 설명 미기재 |
-| `key` | `string` | 해당 없음 (필수) | 설명 미기재 |
-| `header` | `string` | 해당 없음 (필수) | 설명 미기재 |
-| `size?` | `number` | 미기재 | 설명 미기재 |
-| `minSize?` | `number` | 미기재 | 설명 미기재 |
-| `maxSize?` | `number` | 미기재 | 설명 미기재 |
+| `type` | `"text" \| "number" \| "date" \| "boolean"` | 해당 없음 (필수) | 열의 종류. |
+| `key` | `string` | 해당 없음 (필수) | 행의 필드 경로 — `customer.name` 처럼 점으로 이을 수 있다. |
+| `header` | `string` | 해당 없음 (필수) | 헤더에 보일 이름. |
+| `size?` | `number` | 미기재 | 처음 너비(px). |
+| `minSize?` | `number` | 미기재 | 끌어 줄일 수 있는 가장 좁은 너비(px). |
+| `maxSize?` | `number` | 미기재 | 끌어 넓힐 수 있는 가장 넓은 너비(px). |
 | `align?` | `"left" \| "center" \| "right"` | 미기재 | 숫자는 기본 right |
 | `options?` | `Array<string \| number \| boolean \| { label: string; value: string \| number \| boolean }>` | 미기재 | 고를 값 — 있으면 필터가 고르기가 된다. 값 배열이면 라벨 = 값 |
 | `agg?` | `AggregationId \| AggregationId[] \| false` | 미기재 | 묶은 그룹 줄의 집계. `false` 면 메뉴에서도 더하지 못한다 |
@@ -540,8 +566,8 @@ interface KokoProviderProps<T extends RowData = unknown> extends Omit<KokoHeadle
 | `cellRenderers?` | `CellRendererDef<T>[] \| Registry<CellRendererDef<T>>` | 미기재 | 셀 렌더러를 추가하거나 레지스트리를 교체한다. |
 | `onOpenFilter?` | `(column: Column<T, unknown>, table: Table<T>) => void` | 미기재 | 열 메뉴에서 필터를 열 때 해당 열과 표를 받는다. |
 | `components?` | `Partial<KokoTableComponents>` | 미기재 | 렌더러 위에 덮을 부품. |
-| `slotProps?` | `KokoTableSlotProps<T>` | 미기재 | 설명 미기재 |
-| `pivotSlotProps?` | `KokoPivotSlotProps` | 미기재 | 설명 미기재 |
+| `slotProps?` | `KokoTableSlotProps<T>` | 미기재 | 모든 표의 자리마다 더할 속성. |
+| `pivotSlotProps?` | `KokoPivotSlotProps` | 미기재 | 모든 피벗의 자리마다 더할 속성. |
 | `locale?` | `"ko" \| "en"` | 미기재 | 영어를 고르면 영문 문구 위에 앱의 문구를 얹는다. |
 | `classNames?` | `KokoClassNames` | 미기재 | 자리마다 덧붙일 Tailwind class. |
 | `children?` | `ReactNode` | 미기재 | 설정을 적용할 영역. |
@@ -610,13 +636,13 @@ interface KokoTableComponents extends RendererComponents
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `EmptyState` | `<T extends RowData>(props: EmptyStateProps<T>) => ReactNode` | 해당 없음 (필수) | 설명 미기재 |
-| `LoadingFallback` | `<T extends RowData>(props: LoadingFallbackProps<T>) => ReactNode` | 해당 없음 (필수) | 설명 미기재 |
-| `GroupRow` | `<T extends RowData>(props: GroupRowRenderContext<T>) => ReactNode` | 해당 없음 (필수) | 설명 미기재 |
-| `DetailPanelRow` | `<T extends RowData>(props: DetailPanelRowContext<T>) => ReactNode` | 해당 없음 (필수) | 설명 미기재 |
-| `ErrorFallback` | `ComponentType<{ error?: Error \| null; onRetry?: () => void; onResetFilters?: () => void; compact?: boolean; }>` | 해당 없음 (필수) | 설명 미기재 |
-| `EditCell` | `RendererComponents["EditInput"]` | 해당 없음 (필수) | 설명 미기재 |
-| `AggregateChip` | `ComponentType<AggregateChipProps>` | 해당 없음 (필수) | 설명 미기재 |
+| `EmptyState` | `<T extends RowData>(props: EmptyStateProps<T>) => ReactNode` | 해당 없음 (필수) | 행이 없을 때의 자리. |
+| `LoadingFallback` | `<T extends RowData>(props: LoadingFallbackProps<T>) => ReactNode` | 해당 없음 (필수) | 첫 조회를 기다리는 동안의 본문. |
+| `GroupRow` | `<T extends RowData>(props: GroupRowRenderContext<T>) => ReactNode` | 해당 없음 (필수) | 그룹 행 한 줄. |
+| `DetailPanelRow` | `<T extends RowData>(props: DetailPanelRowContext<T>) => ReactNode` | 해당 없음 (필수) | 펼친 행 아래의 상세 패널 줄. |
+| `ErrorFallback` | `ComponentType<{ error?: Error \| null; onRetry?: () => void; onResetFilters?: () => void; compact?: boolean; }>` | 해당 없음 (필수) | 조회가 실패했을 때의 자리. |
+| `EditCell` | `RendererComponents["EditInput"]` | 해당 없음 (필수) | 셀 편집기. |
+| `AggregateChip` | `ComponentType<AggregateChipProps>` | 해당 없음 (필수) | 그룹 행의 집계 칩. |
 | `TextInput` | `ComponentType<RendererTextInputProps>` | 해당 없음 (필수) | 필터 문자열 입력. |
 | `EditInput` | `<T>(props: CellEditorProps<T> & RendererAppearance) => ReactNode` | 해당 없음 (필수) | 셀 값 편집과 확정·취소. |
 | `ColumnMenu` | `ComponentType<RendererColumnMenuProps>` | 해당 없음 (필수) | 열 작업 메뉴. |
@@ -626,7 +652,7 @@ interface KokoTableComponents extends RendererComponents
 | `Row` | `ComponentType<DetailedHTMLProps<HTMLAttributes<HTMLTableRowElement>, HTMLTableRowElement>>` | 해당 없음 (필수) | 행. |
 | `Button` | `ComponentType<DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>>` | 해당 없음 (필수) | 정렬·검색·메뉴·쪽 이동 단추. |
 
-관련: [`RendererComponents`](api-renderers-core.md#renderercomponents) · [`EmptyStateProps`](api-table-props.md#emptystateprops) · [`LoadingFallbackProps`](api-table-props.md#loadingfallbackprops) · [`GroupRowRenderContext`](api-table-props.md#grouprowrendercontext) · [`DetailPanelRowContext`](api-table-props.md#detailpanelrowcontext) · [`RendererTextInputProps`](api-renderers-core.md#renderertextinputprops) · [`CellEditorProps`](api-renderers-core.md#celleditorprops) · [`RendererAppearance`](api-renderers-core.md#rendererappearance) · [`RendererState`](api-renderers-core.md#rendererstate)
+관련: [`RendererComponents`](api-renderers-core.md#renderercomponents) · [`EmptyStateProps`](api-table-props.md#emptystateprops) · [`LoadingFallbackProps`](api-table-props.md#loadingfallbackprops) · [`GroupRowRenderContext`](api-table-props.md#grouprowrendercontext) · [`DetailPanelRowContext`](api-table-props.md#detailpanelrowcontext) · [`AggregateChipProps`](api-table-props.md#aggregatechipprops) · [`RendererTextInputProps`](api-renderers-core.md#renderertextinputprops) · [`CellEditorProps`](api-renderers-core.md#celleditorprops) · [`RendererAppearance`](api-renderers-core.md#rendererappearance) · [`RendererState`](api-renderers-core.md#rendererstate)
 
 ### `KokoTableInstance`
 
@@ -716,10 +742,10 @@ interface LoadingFallbackProps<T extends RowData = unknown>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `rows` | `number` | 해당 없음 (필수) | 설명 미기재 |
-| `columns` | `Array<Column<T, unknown>>` | 해당 없음 (필수) | 설명 미기재 |
-| `columnCount` | `number` | 해당 없음 (필수) | 설명 미기재 |
-| `size` | `"small" \| "medium"` | 해당 없음 (필수) | 설명 미기재 |
+| `rows` | `number` | 해당 없음 (필수) | 그릴 빈 줄 수(`skeletonRows`). |
+| `columns` | `Array<Column<T, unknown>>` | 해당 없음 (필수) | 그려질 열. |
+| `columnCount` | `number` | 해당 없음 (필수) | 그려질 열 수. |
+| `size` | `"small" \| "medium"` | 해당 없음 (필수) | 셀 크기 — 밀도에서 온다. |
 
 ### `OperatorMenuProps`
 
@@ -733,12 +759,13 @@ interface OperatorMenuProps
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `operator` | `FilterOperator` | 해당 없음 (필수) | 설명 미기재 |
-| `options` | `readonly FilterOperator[]` | 해당 없음 (필수) | 설명 미기재 |
-| `onChange` | `(operator: FilterOperator) => void` | 해당 없음 (필수) | 설명 미기재 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `operator` | `FilterOperator` | 해당 없음 (필수) | 지금 연산자. |
+| `options` | `readonly FilterOperator[]` | 해당 없음 (필수) | 고를 수 있는 연산자. 하나뿐이면 누를 수 없는 아이콘만 둔다. |
+| `onChange` | `(operator: FilterOperator) => void` | 해당 없음 (필수) | 고른 연산자를 받는다. |
+| `variant?` | `FilterVariant` | 미기재 | 필드의 입력 종류 — 종류에 따라 뜻이 다른 연산자의 이름을 고른다. |
+| `className?` | `string` | 미기재 | 단추에 더할 class. |
 
-관련: [`FilterOperator`](api-kokotable.md#filteroperator)
+관련: [`FilterOperator`](api-kokotable.md#filteroperator) · [`FilterVariant`](api-kokotable.md#filtervariant)
 
 ### `PaginationProps`
 
@@ -756,10 +783,10 @@ interface PaginationProps<T extends RowData> extends UsePaginationOptions<T>
 | `showEdges?` | `boolean` | `true` | 처음 · 끝 단추 |
 | `pageSizeWidth?` | `number` | 미기재 | 쪽 크기 선택 폭(px). |
 | `dense?` | `boolean` | 미기재 | 위아래 여백을 뺀다. |
-| `density?` | `Density` | 미기재 | 설명 미기재 |
-| `style?` | `import("react").CSSProperties` | 미기재 | 설명 미기재 |
-| `slotProps?` | `Pick<KokoTableSlotProps, "pagination">` | 미기재 | 설명 미기재 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `density?` | `Density` | 미기재 | 위아래 여백을 정하는 밀도. 없으면 Provider 기본값. |
+| `style?` | `import("react").CSSProperties` | 미기재 | 가장 바깥 요소의 style. |
+| `slotProps?` | `Pick<KokoTableSlotProps, "pagination">` | 미기재 | 페이지 줄의 자리에 더할 속성. |
+| `className?` | `string` | 미기재 | 가장 바깥 요소에 더할 class. |
 | `more?` | `TableMore` | 미기재 | 무한 스크롤 — `table.more`. 있으면 쪽 번호 대신 받은 건수와 이어 받기 상태를 그린다 |
 | `table?` | `KokoTableInstance<T> \| undefined` | 미기재 | `useKokoTable` 이 준 표 — 쪽 상태와, 묶였으면 그룹 단위 세기를 그 표에서 읽는다. |
 | `pageSizeOptions?` | `number[] \| undefined` | 미기재 | 쪽 크기 후보. 없으면 Provider `defaults.pageSizeOptions`. |
@@ -784,10 +811,10 @@ interface PivotCellClick
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `row` | `PivotRowNode \| null` | 해당 없음 (필수) | 설명 미기재 |
-| `leafKey` | `string \| null` | 해당 없음 (필수) | 설명 미기재 |
-| `value` | `unknown` | 해당 없음 (필수) | 설명 미기재 |
-| `valueKey?` | `string` | 미기재 | 설명 미기재 |
+| `row` | `PivotRowNode \| null` | 해당 없음 (필수) | 누른 셀의 행. 합계 줄이면 `null`. |
+| `leafKey` | `string \| null` | 해당 없음 (필수) | 누른 셀의 열 키. 합계 열이면 `null`. |
+| `value` | `unknown` | 해당 없음 (필수) | 셀의 값(형식을 붙이기 전). |
+| `valueKey?` | `string` | 미기재 | 누른 값의 키. |
 | `filter` | `FilterStage[] \| null` | 해당 없음 (필수) | 그 칸의 원본 행 조건 — `pivot` 이 없거나 조건으로 못 적는 칸(해 없는 월 등)이면 `null` |
 
 관련: [`PivotRowNode`](api-kokotable.md#pivotrownode) · [`FilterStage`](api-kokotable.md#filterstage)
@@ -810,13 +837,13 @@ interface PivotChartProps extends PivotChartOptions
 | `onSwap?` | `() => void` | 미기재 | 주면 범례 앞에 두 축의 이름과 축 전환 단추를 그린다 |
 | `onResolvedMark?` | `(mark: PivotChartMark \| undefined) => void` | 미기재 | 실제로 그린 모양을 알린다. 그릴 값이 없으면 `undefined` |
 | `valueKey?` | `string` | 미기재 | 그릴 값 키 — 없으면 결과의 첫 값 |
-| `renderLabel?` | `PivotTableProps["renderLabel"]` | 미기재 | 설명 미기재 |
+| `renderLabel?` | `PivotTableProps["renderLabel"]` | 미기재 | 눈금 · 범례 · 툴팁의 이름을 직접 그린다. |
 | `formatValue?` | `(value: number) => string` | 미기재 | 값 글 — 막대 끝 · 툴팁. 기본은 앱 로캘의 천 단위 |
 | `seriesColor?` | `PivotSeriesColor` | 미기재 | 계열 색 — 기본은 `--koko-chart-1`…`8` |
 | `height?` | `number` | `280` | 세로 막대 · 선 · 면적 차트의 높이(px). |
 | `maxHeight?` | `number \| string` | 미기재 | 가로 막대 목록이 길면 이 높이에서 스크롤 |
 | `heatmapProps?` | `Omit<PivotTableProps, "pivot" \| "result" \| "valueKey" \| "heatmap">` | 미기재 | 히트맵으로 대신할 때 표에 넘길 props |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `className?` | `string` | 미기재 | 차트에 더할 class. |
 | `mark?` | `PivotChartMark \| undefined` | 미기재 | 지정하지 않으면 모양을 추천한다 |
 | `x?` | `"rows" \| "columns" \| undefined` | 미기재 | 가로축으로 쓸 그룹 — 기본은 행, 한 축만 있으면 그 축 |
 
@@ -849,11 +876,11 @@ interface PivotConfigPanelProps<T extends RowData = unknown>
 | `initialSpec?` | `PivotSpec` | 미기재 | 「초기화」의 목적지 — 없으면 처음 받은 `spec` |
 | `title?` | `ReactNode` | 미기재 | 머리 제목 — 기본 "피벗 설정" |
 | `collapsible?` | `boolean` | `true` | 접기 단추. |
-| `collapsed?` | `boolean` | 미기재 | 설명 미기재 |
-| `defaultCollapsed?` | `boolean` | 미기재 | 설명 미기재 |
-| `onCollapsedChange?` | `(collapsed: boolean) => void` | 미기재 | 설명 미기재 |
+| `collapsed?` | `boolean` | 미기재 | 접힘 — 주면 앱이 정한다. |
+| `defaultCollapsed?` | `boolean` | `false` | 접은 채 시작할지. |
+| `onCollapsedChange?` | `(collapsed: boolean) => void` | 미기재 | 접거나 폈을 때. |
 | `collapsedDirection?` | `"auto" \| "vertical" \| "horizontal"` | `"auto"` | 접혔을 때의 띠 — `"vertical"` 세로 띠(옆에 둔 패널) · `"horizontal"` 가로 띠(위에 둔 패널) · `"auto"` 넓은 화면은 세로, 좁은 화면은 가로. |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `className?` | `string` | 미기재 | 패널에 더할 class. |
 
 관련: [`KokoTableInstance`](api-kokotable.md#kokotableinstance) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotField`](api-table-props.md#pivotfield) · [`PivotState`](api-kokotable.md#pivotstate) · [`PivotResult`](api-kokotable.md#pivotresult)
 
@@ -869,11 +896,11 @@ interface PivotCriteriaProps
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `spec` | `PivotSpec` | 해당 없음 (필수) | 설명 미기재 |
-| `onSpecChange` | `(next: PivotSpec) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `spec` | `PivotSpec` | 해당 없음 (필수) | 고칠 피벗 명세. |
+| `onSpecChange` | `(next: PivotSpec) => void` | 해당 없음 (필수) | 바꾼 명세를 받는다. |
 | `result?` | `PivotResult` | 미기재 | 고를 열을 읽을 결과 |
 | `header?` | `{ leafKey: string \| null; valueKey: string }` | 미기재 | 이 열과 값의 집계 조건만 고친다 |
-| `valueLabels?` | `Record<string, string>` | 미기재 | 설명 미기재 |
+| `valueLabels?` | `Record<string, string>` | 미기재 | 값 키 → 화면에 보일 이름. |
 | `having?` | `boolean` | `true` | 집계 조건을 표시할지. |
 
 관련: [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotResult`](api-kokotable.md#pivotresult)
@@ -890,9 +917,9 @@ interface PivotDocument
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `rows` | `ReturnType<typeof pivotMatrix>` | 해당 없음 (필수) | 설명 미기재 |
-| `csv` | `string` | 해당 없음 (필수) | 설명 미기재 |
-| `signal` | `AbortSignal` | 해당 없음 (필수) | 설명 미기재 |
+| `rows` | `ReturnType<typeof pivotMatrix>` | 해당 없음 (필수) | 머리와 표시 행을 표의 순서대로 담은 이차원 배열. |
+| `csv` | `string` | 해당 없음 (필수) | 같은 내용의 CSV 글. |
+| `signal` | `AbortSignal` | 해당 없음 (필수) | 내보내기를 취소하면 끊긴다. |
 
 ### `PivotField`
 
@@ -908,7 +935,7 @@ interface PivotField
 |---|---|---|---|
 | `id` | `string` | 해당 없음 (필수) | 원본 필드 경로 — 축 · 값 명세의 `source` |
 | `label` | `string` | 해당 없음 (필수) | 화면에 보일 이름 |
-| `type` | `PivotFieldType` | 해당 없음 (필수) | 설명 미기재 |
+| `type` | `PivotFieldType` | 해당 없음 (필수) | 값의 종류 — 고를 수 있는 집계와 변환을 정한다. |
 | `axis?` | `boolean` | `true` | 행 · 열 축에 둘 수 있는가. |
 | `value?` | `boolean` | `true` | 값(집계)으로 쓸 수 있는가. |
 | `aggs?` | `ReadonlyArray<Lowercase<PivotAggFunc>>` | 미기재 | 이 필드에 허용할 집계 — 없으면 값 종류의 기본(날짜는 최솟값 · 최댓값 제외) |
@@ -928,11 +955,11 @@ interface PivotHeaderContext
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `result` | `PivotResult` | 해당 없음 (필수) | 설명 미기재 |
-| `valueKey` | `string` | 해당 없음 (필수) | 설명 미기재 |
-| `leafKey` | `string \| null` | 해당 없음 (필수) | 설명 미기재 |
-| `column?` | `PivotColumnRef` | 미기재 | 설명 미기재 |
-| `label` | `string` | 해당 없음 (필수) | 설명 미기재 |
+| `result` | `PivotResult` | 해당 없음 (필수) | 지금 피벗 결과. |
+| `valueKey` | `string` | 해당 없음 (필수) | 이 헤더의 값 키. |
+| `leafKey` | `string \| null` | 해당 없음 (필수) | 열의 키. 합계 열이면 `null`. |
+| `column?` | `PivotColumnRef` | 미기재 | 열의 원래 값. 합계 열에는 없다. |
+| `label` | `string` | 해당 없음 (필수) | 헤더에 보이는 이름. |
 
 관련: [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotColumnRef`](api-kokotable.md#pivotcolumnref)
 
@@ -948,10 +975,10 @@ interface PivotOutputOptions
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `can?` | `(action: PivotAction) => boolean` | 미기재 | 설명 미기재 |
-| `csv?` | `(document: PivotDocument) => void \| Promise<void>` | 미기재 | 설명 미기재 |
-| `xlsx?` | `(document: PivotDocument) => void \| Promise<void>` | 미기재 | 설명 미기재 |
-| `print?` | `(document: PivotDocument) => void \| Promise<void>` | 미기재 | 설명 미기재 |
+| `can?` | `(action: PivotAction) => boolean` | 미기재 | 그 출력을 허락할지. 없으면 모두 허락한다. |
+| `csv?` | `(document: PivotDocument) => void \| Promise<void>` | 미기재 | CSV 저장을 대신한다. 없으면 파일을 내려받는다. |
+| `xlsx?` | `(document: PivotDocument) => void \| Promise<void>` | 미기재 | 엑셀 파일을 만든다. 주어야 메뉴에 나온다. |
+| `print?` | `(document: PivotDocument) => void \| Promise<void>` | 미기재 | 인쇄를 대신한다. 없으면 브라우저의 인쇄 창을 연다. |
 
 관련: [`PivotAction`](api-kokotable.md#pivotaction) · [`PivotDocument`](api-table-props.md#pivotdocument)
 
@@ -1005,42 +1032,42 @@ interface PivotTableProps extends PivotTableBodyProps, KokoPivotDefaults
 | `showAllValues?` | `boolean` | 미기재 | 각 열 아래에 모든 값을 나란히 표시한다. |
 | `sortable?` | `boolean` | 미기재 | 열 머리를 눌러 행을 세운다. 없으면 `defaults.features.sort`. |
 | `spec?` | `PivotSpec` | 미기재 | 결과를 계산한 명세와, 머리에서 바꾼 정렬 · 열 순서 · 조건을 받는 함수. `pivot` 을 주면 그 안의 명세를 쓰므로 주지 않아도 된다. 둘 다 주면 이것이 이긴다. |
-| `onSpecChange?` | `(next: PivotSpec) => void` | 미기재 | 설명 미기재 |
+| `onSpecChange?` | `(next: PivotSpec) => void` | 미기재 | 헤더에서 정렬 · 열 순서 · 조건을 바꿨을 때 새 명세를 받는다. |
 | `columnDrag?` | `boolean` | 미기재 | 머리를 끌어 같은 부모 아래의 열을 옮긴다. 없으면 `defaults.features.columnDrag`. |
 | `resizable?` | `boolean` | 미기재 | 머리 가장자리를 끌어 폭을 바꾼다. 없으면 `defaults.features.columnResize`. |
 | `renderHeaderActions?` | `(context: PivotHeaderContext) => ReactNode` | 미기재 | 값 머리의 메뉴 단추 앞에 앱의 단추를 둔다. |
 | `renderLabel?` | `(item: { kind: "row" \| "column" \| "tick" \| "legend" \| "tooltip"; key: string; label: string; node?: PivotAxisNode; }) => ReactNode` | 미기재 | 표 머리와 차트의 라벨. 표에서는 원래 축 노드도 넘긴다. |
-| `valueLabels?` | `Record<string, string>` | 미기재 | 설명 미기재 |
-| `formatValue?` | `(value: unknown, ctx: PivotFormatContext) => string` | 미기재 | 설명 미기재 |
+| `valueLabels?` | `Record<string, string>` | 미기재 | 값 키 → 화면에 보일 이름. |
+| `formatValue?` | `(value: unknown, ctx: PivotFormatContext) => string` | 미기재 | 셀의 값 글을 직접 만든다. |
 | `showTotal?` | `boolean` | 미기재 | 행 합계 열과 열 합계 줄을 함께 켜고 끈다. `showRowTotal` · `showColumnTotal` 이 우선한다. |
 | `rowLabels?` | `readonly string[]` | 미기재 | 칸 나눔 머리 이름. 없으면 피벗의 단계 이름을 쓴다. |
-| `maxHeight?` | `number \| string` | 미기재 | 설명 미기재 |
-| `collapsed?` | `ReadonlySet<string>` | 미기재 | 설명 미기재 |
-| `onCollapsedChange?` | `(next: ReadonlySet<string>) => void` | 미기재 | 설명 미기재 |
+| `maxHeight?` | `number \| string` | 미기재 | 표 상자의 최대 높이. 넘치면 안에서 스크롤한다. |
+| `collapsed?` | `ReadonlySet<string>` | 미기재 | 접은 행의 키 — 주면 앱이 정한다. |
+| `onCollapsedChange?` | `(next: ReadonlySet<string>) => void` | 미기재 | 행을 접거나 폈을 때. |
 | `corner?` | `ReactNode` | 미기재 | 왼쪽 위 모서리 칸 |
-| `totalLabel?` | `string` | 미기재 | 설명 미기재 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `totalLabel?` | `string` | 미기재 | 합계 줄과 합계 열의 이름. |
+| `className?` | `string` | 미기재 | 표 상자에 더할 class. |
 | `components?` | `Partial<Pick<RendererComponents, "Table" \| "Row" \| "Cell" \| "HeaderCell" \| "Button">>` | 미기재 | 이 피벗에서만 바꿀 표, 행, 칸, 열 머리, 접기 단추. |
-| `pivotStyles?` | `RendererPivotStyles` | 미기재 | 설명 미기재 |
-| `slotProps?` | `KokoPivotSlotProps` | 미기재 | 설명 미기재 |
+| `pivotStyles?` | `RendererPivotStyles` | 미기재 | 이 피벗에서만 바꿀 자리별 모양. |
+| `slotProps?` | `KokoPivotSlotProps` | 미기재 | 피벗의 자리마다 더할 속성. |
 | `onCellClick?` | `(cell: PivotCellClick) => void` | 미기재 | 칸을 누를 때 — 행(합계 줄이면 `null`) · 열 leaf 키(합계 열이면 `null`) · 값, 그리고 `pivot` 을 줬으면 그 칸의 원본 행 조건 `filter`(`filterStages`, 표의 지금 조건 뒤에 건다). 주면 칸이 단추가 된다. |
 | `copySelection?` | `ReadonlySet<string>` | 미기재 | 복사할 칸의 키 집합. [행 키, 열 키, 값 키]를 JSON 문자열로 쓰며 합계의 축 키는 null이다. |
 | `density?` | `Density \| undefined` | 미기재 | 정의의 밀도. |
-| `stickyHeader?` | `boolean \| undefined` | 미기재 | 설명 미기재 |
-| `dimWhileLoading?` | `boolean \| "request" \| undefined` | 미기재 | 설명 미기재 |
+| `stickyHeader?` | `boolean \| undefined` | `true` | 표 안에서 스크롤해도 헤더를 위에 붙여 둘지. |
+| `dimWhileLoading?` | `boolean \| "request" \| undefined` | `false` | 다시 조회하는 동안 표를 흐릴지. `"request"` 면 조건이 바뀐 조회에서만 흐린다. |
 | `columnResizeSpill?` | `ColumnResizeSpill \| undefined` | 미기재 | 열 폭 넘침. |
-| `cellOverflow?` | `"hidden" \| "visible" \| undefined` | 미기재 | 설명 미기재 |
-| `resizeHandleVisibility?` | `"always" \| "hover" \| undefined` | 미기재 | 설명 미기재 |
-| `dense?` | `boolean \| undefined` | 미기재 | 설명 미기재 |
+| `cellOverflow?` | `"hidden" \| "visible" \| undefined` | `"visible"` | 셀보다 긴 내용을 그대로 둘지(`"visible"`) 자를지(`"hidden"`). |
+| `resizeHandleVisibility?` | `"always" \| "hover" \| undefined` | `"hover"` | 열 너비 손잡이를 헤더에 마우스를 올렸을 때만 보일지, 늘 보일지. |
+| `dense?` | `boolean \| undefined` | `true` | `density` 를 정하지 않았을 때 셀 여백을 줄일지. |
 | `fillHeight?` | `boolean \| undefined` | 미기재 | 바깥 자리의 높이를 채우고 그 안에서 스크롤한다 |
 | `enableColumnMenu?` | `boolean \| undefined` | 미기재 | 열 머리 메뉴. |
-| `columnMenuItems?` | `ColumnMenuItemsFn<PivotRowNode> \| undefined` | 미기재 | 설명 미기재 |
-| `renderHeader?` | `((ctx: RenderHeaderContext<PivotRowNode>) => ReactNode) \| undefined` | 미기재 | 설명 미기재 |
+| `columnMenuItems?` | `ColumnMenuItemsFn<PivotRowNode> \| undefined` | 미기재 | 헤더 메뉴의 항목을 더하거나 뺀다. |
+| `renderHeader?` | `((ctx: RenderHeaderContext<PivotRowNode>) => ReactNode) \| undefined` | 미기재 | 헤더 이름 자리를 직접 그린다. |
 | `headerCellProps?` | `((header: Header<PivotRowNode, unknown>, table: Table<PivotRowNode>) => ThHTMLAttributes<HTMLTableCellElement> \| undefined) \| undefined` | 미기재 | 헤더 칸(`<th>`)마다 더할 속성 — 헤더와 표를 받아 돌려준다 |
-| `getRowProps?` | `((row: Row<PivotRowNode>, table: Table<PivotRowNode>) => RowProps \| undefined) \| undefined` | 미기재 | 설명 미기재 |
-| `rowMenuItems?` | `RowMenuItemsFn<PivotRowNode> \| undefined` | 미기재 | 설명 미기재 |
-| `emptyMessage?` | `ReactNode` | 미기재 | 설명 미기재 |
-| `renderEmpty?` | `(() => ReactNode) \| undefined` | 미기재 | 설명 미기재 |
+| `getRowProps?` | `((row: Row<PivotRowNode>, table: Table<PivotRowNode>) => RowProps \| undefined) \| undefined` | 미기재 | 행(`<tr>`)마다 더할 속성. |
+| `rowMenuItems?` | `RowMenuItemsFn<PivotRowNode> \| undefined` | 미기재 | 행의 우클릭 메뉴 항목을 더하거나 뺀다. |
+| `emptyMessage?` | `ReactNode` | 미기재 | 조건에 맞는 행이 없을 때의 문구. 없으면 `labels.ui.empty`. |
+| `renderEmpty?` | `(() => ReactNode) \| undefined` | 미기재 | 행이 없을 때의 자리를 직접 그린다. `emptyMessage` 보다 먼저 쓴다. |
 | `layout?` | `"compact" \| "tabular" \| undefined` | `"compact"` | 행 단계를 한 열에 들여 쓸지(`"compact"`), 단계마다 열로 나눌지(`"tabular"`). |
 | `subtotalPosition?` | `"top" \| "bottom" \| "off" \| undefined` | `"top"` | 소계를 그룹의 위 · 아래에 둘지, 숨길지. |
 | `showRowTotal?` | `boolean \| undefined` | `true` | 오른쪽 행 합계 열. |
@@ -1081,18 +1108,18 @@ interface PivotViewProps<T extends RowData = unknown>
 | `spec?` | `PivotSpec` | 미기재 | 피벗 명세 — 값 이름("금액 합계")과 모서리 칸을 만든다. 없으면 값 키를 그대로 쓴다 |
 | `table?` | `KokoTableInstance<T>` | 미기재 | 값 · 축 이름을 읽을 표(열 머리) — `fields` 를 주면 그것이 이긴다 |
 | `detailTable?` | `KokoTableOptions<T>` | 미기재 | 원본 표 옵션. 누른 칸의 조건을 현재 표 검색 뒤에 추가한다. |
-| `fields?` | `readonly PivotField[]` | 미기재 | 설명 미기재 |
+| `fields?` | `readonly PivotField[]` | 미기재 | 값과 축의 이름을 찾을 필드 목록. |
 | `view?` | `PivotViewMode` | 미기재 | 보기 — 주면 제어 |
-| `defaultView?` | `PivotViewMode` | `"table"` | 설명 미기재 |
-| `onViewChange?` | `(view: PivotViewMode) => void` | 미기재 | 설명 미기재 |
+| `defaultView?` | `PivotViewMode` | `"table"` | 처음 보기. |
+| `onViewChange?` | `(view: PivotViewMode) => void` | 미기재 | 표와 차트를 바꿨을 때. |
 | `chartMark?` | `PivotChartMark \| "auto"` | 미기재 | 차트 종류 — "auto" 면 값 · 축에 맞게 추천 |
-| `defaultChartMark?` | `PivotChartMark \| "auto"` | `"auto"` | 설명 미기재 |
-| `onChartMarkChange?` | `(mark: PivotChartMark \| "auto") => void` | 미기재 | 설명 미기재 |
+| `defaultChartMark?` | `PivotChartMark \| "auto"` | `"auto"` | 처음 차트 종류. |
+| `onChartMarkChange?` | `(mark: PivotChartMark \| "auto") => void` | 미기재 | 차트 종류를 바꿨을 때. |
 | `chartX?` | `"rows" \| "columns"` | 미기재 | 차트의 가로축 — 행 그룹("rows")과 열 그룹("columns") 중 하나 |
-| `defaultChartX?` | `"rows" \| "columns"` | `"rows"` | 설명 미기재 |
-| `onChartXChange?` | `(x: "rows" \| "columns") => void` | 미기재 | 설명 미기재 |
+| `defaultChartX?` | `"rows" \| "columns"` | `"rows"` | 처음 가로축. |
+| `onChartXChange?` | `(x: "rows" \| "columns") => void` | 미기재 | 가로축을 바꿨을 때. |
 | `valueKey?` | `string` | 미기재 | 그릴 값 키 — 주면 제어. 없으면 첫 값 |
-| `onValueKeyChange?` | `(valueKey: string) => void` | 미기재 | 설명 미기재 |
+| `onValueKeyChange?` | `(valueKey: string) => void` | 미기재 | 그릴 값을 바꿨을 때. |
 | `showAsPicker?` | `boolean` | 미기재 | 결과에서 선택한 값의 보기 방식을 바꾼다 |
 | `layoutPicker?` | `boolean` | 미기재 | 소계 위치, 축별 총계, 단계별 칸 나눔을 결과 위에서 바꾼다. |
 | `exportable?` | `boolean` | 미기재 | 결과 표의 CSV와 칸 선택 복사 단추를 보인다. |
@@ -1105,7 +1132,7 @@ interface PivotViewProps<T extends RowData = unknown>
 | `tableProps?` | `Omit<PivotTableProps, "pivot" \| "result" \| "valueKey">` | 미기재 | 표에 넘길 props(`pivot` · `valueKey` 빼고) |
 | `paginationProps?` | `Omit<PaginationProps<RowData>, "table" \| "source" \| "unit">` | 미기재 | 그룹 페이지 넘김에 넘길 props — 일반 표의 `Pagination` 과 같다. 크기 후보 · 문구 · 이동 입력의 기본은 `KokoProvider defaults` |
 | `chartProps?` | `Omit<PivotChartProps, "pivot" \| "plan" \| "valueKey" \| "mark" \| "x" \| "onSwap" \| "onResolvedMark">` | 미기재 | 차트에 넘길 props(`pivot` · `valueKey` 빼고) |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `className?` | `string` | 미기재 | 가장 바깥 요소에 더할 class. |
 
 관련: [`PivotState`](api-kokotable.md#pivotstate) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`KokoTableInstance`](api-kokotable.md#kokotableinstance) · [`KokoTableOptions`](api-kokotable.md#kokotableoptions) · [`PivotField`](api-table-props.md#pivotfield) · [`PivotViewMode`](api-table-props.md#pivotviewmode) · [`PivotChartMark`](api-kokotable.md#pivotchartmark) · [`PivotOutputOptions`](api-table-props.md#pivotoutputoptions) · [`PivotTableProps`](api-table-props.md#pivottableprops) · [`PaginationProps`](api-table-props.md#paginationprops) · [`PivotChartProps`](api-table-props.md#pivotchartprops)
 
@@ -1121,16 +1148,16 @@ interface PresetBarProps
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `presets` | `Presets` | 해당 없음 (필수) | 설명 미기재 |
-| `allowSave?` | `boolean` | 미기재 | 설명 미기재 |
-| `allowManage?` | `boolean` | 미기재 | 설명 미기재 |
-| `scopes?` | `PresetScope[]` | 미기재 | 설명 미기재 |
-| `canModify?` | `(preset: TablePreset) => boolean` | 미기재 | 설명 미기재 |
+| `presets` | `Presets` | 해당 없음 (필수) | `usePresets` 의 결과. |
+| `allowSave?` | `boolean` | `true` | 지금 조건을 저장하는 단추를 둘지. |
+| `allowManage?` | `boolean` | `true` | 칩마다 덮어쓰기 · 이름 바꾸기 · 기본 · 지우기 메뉴를 둘지. |
+| `scopes?` | `PresetScope[]` | `["user", "shared"]` | 저장할 때 고를 수 있는 범위. |
+| `canModify?` | `(preset: TablePreset) => boolean` | 미기재 | 그 프리셋을 고치거나 지울 수 있는지. 없으면 모두 고칠 수 있다. |
 | `saveVariant?` | `"icon" \| "button"` | `"icon"` | 저장 단추 모양 |
 | `showDefaultMark?` | `boolean` | `true` | 기본 프리셋 칩의 ★ 표시. 앱이 시작 조건을 따로 정해 ★ 가 뜻이 없을 때 끈다 |
-| `messages?` | `Partial<PresetBarMessages>` | 미기재 | 설명 미기재 |
-| `actions?` | `ReactNode` | 미기재 | 설명 미기재 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `messages?` | `Partial<PresetBarMessages>` | 미기재 | 막대의 문구를 일부만 바꾼다. |
+| `actions?` | `ReactNode` | 미기재 | 막대 끝에 놓을 단추. |
+| `className?` | `string` | 미기재 | 막대에 더할 class. |
 
 관련: [`Presets`](api-engine.md#presets) · [`PresetScope`](api-engine.md#presetscope) · [`TablePreset`](api-kokotable.md#tablepreset) · [`PresetBarMessages`](api-renderers-core.md#presetbarmessages)
 
@@ -1169,8 +1196,8 @@ interface SearchBarProps<T extends RowData = RowData> extends UseSearchBarOption
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `start?` | `ReactNode` | 미기재 | 왼쪽 자리 — 전역 검색 칸을 검색 · 초기화 단추와 한 줄에 둔다 |
-| `slotProps?` | `Pick<KokoTableSlotProps, "searchBar">` | 미기재 | 설명 미기재 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `slotProps?` | `Pick<KokoTableSlotProps, "searchBar">` | 미기재 | 검색 줄의 자리에 더할 속성. |
+| `className?` | `string` | 미기재 | 검색 줄에 더할 class. |
 | `search?` | `Pick<TableSearch<T>, "isDirty" \| "apply" \| "reset" \| "searchMode"> \| undefined` | 미기재 | 검색 상태 — 주면 `apply` · `reset` · `isDirty` · `searchMode` 를 여기서 읽는다. |
 | `onSearch?` | `(() => void) \| undefined` | 미기재 | 지금 초안으로 검색한다. |
 | `onReset?` | `(() => void) \| undefined` | 미기재 | 검색 조건을 비운다. |
@@ -1193,10 +1220,10 @@ interface SearchFieldProps<T extends RowData> extends UseGlobalSearchOptions<T>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `actions?` | `ReactNode` | 미기재 | 설명 미기재 |
-| `fullWidth?` | `boolean` | 미기재 | 설명 미기재 |
-| `slotProps?` | `Pick<KokoTableSlotProps, "globalSearch">` | 미기재 | 설명 미기재 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `actions?` | `ReactNode` | 미기재 | 검색칸 오른쪽에 놓을 단추. |
+| `fullWidth?` | `boolean` | `false` | 가로를 가득 채울지. |
+| `slotProps?` | `Pick<KokoTableSlotProps, "globalSearch">` | 미기재 | 검색칸의 자리에 더할 속성. |
+| `className?` | `string` | 미기재 | 검색칸에 더할 class. |
 | `table?` | `KokoTableInstance<T> \| undefined` | 미기재 | `useKokoTable` 이 준 표 — 그 표의 위쪽 검색창 값을 읽고 쓴다. |
 | `applyOnEnter?` | `boolean \| undefined` | 미기재 | Enter 로 바로 조회한다. 끄면 Enter · blur 는 draft 만 바꾸고 검색 단추가 적용한다. 기본 true. |
 | `applyOnChange?` | `boolean \| undefined` | 미기재 | 타이핑만으로 조회한다 — 마지막 입력 뒤 `debounceMs` 가 지나면 적용. 기본은 검색 상태가 `auto` 모드인지. |
@@ -1219,10 +1246,10 @@ interface SelectionBarProps<T extends RowData> extends UseSelectionBarOptions<T>
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `renderActions?` | `(selectedRows: T[]) => ReactNode` | 미기재 | 선택한 행을 받아 작업 단추를 그린다 |
-| `children?` | `ReactNode` | 미기재 | 설명 미기재 |
+| `children?` | `ReactNode` | 미기재 | 작업 단추 뒤에 더 놓을 것. |
 | `actionsAlign?` | `"start" \| "end"` | `"start"` | 작업 단추 자리 |
 | `keepMounted?` | `boolean` | 미기재 | 선택이 없을 때도 작업 부품의 상태를 유지한다. |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `className?` | `string` | 미기재 | 막대에 더할 class. |
 | `source` | `AnySelectionSource<T>` | 해당 없음 (필수) | 테이블 인스턴스 또는 `SelectionSource`. |
 | `showDeselect?` | `boolean \| undefined` | 미기재 | 오른쪽 끝 "해제" 단추를 그릴지 (기본 `true`) — 끄면 부분 선택의 체크 상자가 해제로 바뀐다. |
 | `partialAction?` | `"selectAll" \| "deselectAll" \| undefined` | 미기재 | 부분 선택에서 체크 상자를 눌렀을 때 — 기본은 `showDeselect` 면 `"selectAll"`, 아니면 `"deselectAll"`. |
@@ -1241,8 +1268,8 @@ interface ShareMenuProps extends UseShareDropdownOptions
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `variant?` | `"icon" \| "button"` | 미기재 | 설명 미기재 |
-| `className?` | `string` | 미기재 | 설명 미기재 |
+| `variant?` | `"icon" \| "button"` | `"icon"` | 아이콘만 둘지 글자도 붙일지. |
+| `className?` | `string` | 미기재 | 단추에 더할 class. |
 | `urlSync` | `Pick<UrlSync, "shareUrl" \| "copyShareUrl">` | 해당 없음 (필수) | `useUrlSync(search)` 결과 — `shareUrl` 과 `copyShareUrl` 만 쓴다. |
 | `extraActions?` | `ShareAction[] \| undefined` | 미기재 | URL 복사 아래에 놓일 앱 액션. |
 | `tooltip?` | `string \| undefined` | 미기재 | 단추 툴팁 — 없으면 "공유". |
@@ -1266,13 +1293,13 @@ interface SideFilterLayoutProps extends TableLayoutProps, CollapsibleFilterProps
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `filterWidth?` | `number` | `280` | 패널 폭(px) |
-| `collapsedWidth?` | `number` | 미기재 | 설명 미기재 |
-| `collapseTransition?` | `boolean` | 미기재 | 설명 미기재 |
+| `collapsedWidth?` | `number` | `44` | 접었을 때의 세로 탭 폭(px). |
+| `collapseTransition?` | `boolean` | `false` | 접고 펼 때 폭을 부드럽게 바꿀지. 좁은 화면에서는 쓰지 않는다. |
 | `filterPosition?` | `"left" \| "right"` | `"right"` | 패널 자리 |
 | `resizable?` | `boolean` | 미기재 | 안쪽 변을 끌어 폭을 바꾼다 |
-| `minWidth?` | `number` | 미기재 | 설명 미기재 |
-| `maxWidth?` | `number` | 미기재 | 설명 미기재 |
-| `onFilterWidthChange?` | `(width: number) => void` | 미기재 | 설명 미기재 |
+| `minWidth?` | `number` | `200` | 끌어 줄일 수 있는 가장 좁은 폭(px). |
+| `maxWidth?` | `number` | `640` | 끌어 넓힐 수 있는 가장 넓은 폭(px). |
+| `onFilterWidthChange?` | `(width: number) => void` | 미기재 | 폭이 바뀔 때마다 — 끄는 동안에도 부른다. |
 | `filter?` | `ReactNode` | 미기재 | 설명 미기재 |
 | `content` | `ReactNode` | 해당 없음 (필수) | 설명 미기재 |
 | `pagination?` | `ReactNode` | 미기재 | 설명 미기재 |
@@ -1326,41 +1353,41 @@ interface TableContentProps<T extends RowData> extends Partial<Omit<TableScreenC
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `table` | `Table<T>` | 해당 없음 (필수) | 그릴 표 — `useKokoTable` 이 준 표 객체를 넘기면 본문 연결(행 상태 · 정렬 · 편집)을 그 표에서 만든다. TanStack 표도 받는다 |
-| `emptyMessage?` | `ReactNode` | 미기재 | 설명 미기재 |
-| `renderEmpty?` | `() => ReactNode` | 미기재 | 설명 미기재 |
-| `skeletonRows?` | `number` | 미기재 | 설명 미기재 |
-| `renderError?` | `(error: Error \| undefined, retry: () => void) => ReactNode` | 미기재 | 설명 미기재 |
-| `dense?` | `boolean` | 미기재 | 설명 미기재 |
-| `maxHeight?` | `number \| string` | 미기재 | 설명 미기재 |
+| `emptyMessage?` | `ReactNode` | 미기재 | 조건에 맞는 행이 없을 때의 문구. 없으면 `labels.ui.empty`. |
+| `renderEmpty?` | `() => ReactNode` | 미기재 | 행이 없을 때의 자리를 직접 그린다. `emptyMessage` 보다 먼저 쓴다. |
+| `skeletonRows?` | `number` | 미기재 | 첫 조회를 기다리는 동안 그릴 빈 줄 수. |
+| `renderError?` | `(error: Error \| undefined, retry: () => void) => ReactNode` | 미기재 | 조회 실패 자리를 직접 그린다. 두 번째 값을 부르면 다시 조회한다. |
+| `dense?` | `boolean` | `true` | `density` 를 정하지 않았을 때 셀 여백을 줄일지. |
+| `maxHeight?` | `number \| string` | 미기재 | 표 상자의 최대 높이. 넘치면 안에서 스크롤한다. |
 | `fillHeight?` | `boolean` | 미기재 | 바깥 자리의 높이를 채우고 그 안에서 스크롤한다 |
-| `stickyHeader?` | `boolean` | 미기재 | 설명 미기재 |
-| `colgroup?` | `boolean` | 미기재 | 설명 미기재 |
-| `cellOverflow?` | `"visible" \| "hidden"` | 미기재 | 설명 미기재 |
-| `resizeHandleVisibility?` | `"hover" \| "always"` | 미기재 | 설명 미기재 |
-| `groupBoundary?` | `boolean \| string` | 미기재 | 설명 미기재 |
-| `dimWhileLoading?` | `boolean \| "request"` | 미기재 | 설명 미기재 |
-| `getRowProps?` | `(row: Row<T>, table: Table<T>) => RowProps \| undefined` | 미기재 | 설명 미기재 |
-| `renderDetailPanel?` | `UseRowOptions<T>["renderDetailPanel"]` | 미기재 | 설명 미기재 |
-| `getDetailPanelProps?` | `(row: Row<T>, table: Table<T>) => DetailPanelProps \| undefined` | 미기재 | 설명 미기재 |
-| `detailPanelBackground?` | `string` | 미기재 | 설명 미기재 |
-| `renderEditDialog?` | `(row: Row<T>, close: () => void) => ReactNode` | 미기재 | 설명 미기재 |
+| `stickyHeader?` | `boolean` | `true` | 표 안에서 스크롤해도 헤더를 위에 붙여 둘지. |
+| `colgroup?` | `boolean` | `false` | 열 너비를 `<colgroup>` 으로 정할지. 행이 아주 많을 때 폭 조절이 가벼워진다. |
+| `cellOverflow?` | `"visible" \| "hidden"` | `"visible"` | 셀보다 긴 내용을 그대로 둘지(`"visible"`) 자를지(`"hidden"`). |
+| `resizeHandleVisibility?` | `"hover" \| "always"` | `"hover"` | 열 너비 손잡이를 헤더에 마우스를 올렸을 때만 보일지, 늘 보일지. |
+| `groupBoundary?` | `boolean \| string` | `false` | 공통 헤더로 묶은 열 사이에 세로선을 그을지. CSS 색을 주면 그 색으로 긋는다. |
+| `dimWhileLoading?` | `boolean \| "request"` | `false` | 다시 조회하는 동안 표를 흐릴지. `"request"` 면 조건이 바뀐 조회에서만 흐린다. |
+| `getRowProps?` | `(row: Row<T>, table: Table<T>) => RowProps \| undefined` | 미기재 | 행(`<tr>`)마다 더할 속성. |
+| `renderDetailPanel?` | `UseRowOptions<T>["renderDetailPanel"]` | 미기재 | 펼친 행 아래에 그릴 내용. 표 옵션 `detail` 을 주면 그것이 들어온다. |
+| `getDetailPanelProps?` | `(row: Row<T>, table: Table<T>) => DetailPanelProps \| undefined` | 미기재 | 상세 패널의 행과 셀에 더할 속성. |
+| `detailPanelBackground?` | `string` | `"background.default"` | 상세 패널의 배경 — 키트의 바탕색(`"background.default"` · `"background.paper"`) 또는 CSS 색. |
+| `renderEditDialog?` | `(row: Row<T>, close: () => void) => ReactNode` | 미기재 | `mode: "modal"` 의 편집 창을 직접 그린다. `close` 를 부르면 닫힌다. |
 | `EditCellComponent?` | `ComponentType<CellEditorProps<T>>` | 미기재 | 칸 편집기를 바꿔 끼운다 |
-| `fieldErrors?` | `FieldErrors` | 미기재 | 설명 미기재 |
-| `onNavigate?` | `CellContentOptions<T>["onNavigate"]` | 미기재 | 설명 미기재 |
-| `columnMenuItems?` | `ColumnMenuItemsFn<T>` | 미기재 | 설명 미기재 |
-| `onOpenFilter?` | `(column: Column<T, unknown>, table: Table<T>) => void` | 미기재 | 설명 미기재 |
-| `renderHeader?` | `(ctx: RenderHeaderContext<T>) => ReactNode` | 미기재 | 설명 미기재 |
-| `rowMenuItems?` | `RowMenuItemsFn<T>` | 미기재 | 설명 미기재 |
-| `grouping?` | `string[]` | 미기재 | 설명 미기재 |
-| `groupRowLayout?` | `GroupRowLayout` | 미기재 | 설명 미기재 |
-| `groupRowHeight?` | `number` | 미기재 | 설명 미기재 |
-| `groupCount?` | `GroupCountDisplay` | 미기재 | 설명 미기재 |
-| `groupedLeafCells?` | `"show" \| "hide"` | 미기재 | 설명 미기재 |
-| `renderGroupValue?` | `(ctx: { node: GroupTreeNode<T>; column: Column<T, unknown> \| undefined; label: ReactNode; depth: number }) => ReactNode` | 미기재 | 설명 미기재 |
-| `aggregateSelection?` | `Record<string, AggFnKey>` | 미기재 | 설명 미기재 |
-| `onAggregateSelectionChange?` | `(columnId: string, fn: AggFnKey) => void` | 미기재 | 설명 미기재 |
+| `fieldErrors?` | `FieldErrors` | 미기재 | 셀마다 보일 오류. 표 옵션 `cellErrors` 를 주면 그것이 들어온다. |
+| `onNavigate?` | `CellContentOptions<T>["onNavigate"]` | 미기재 | 링크 셀을 눌렀을 때 — 앱의 라우터로 보낼 때 쓴다. |
+| `columnMenuItems?` | `ColumnMenuItemsFn<T>` | 미기재 | 헤더 메뉴의 항목을 더하거나 뺀다. |
+| `onOpenFilter?` | `(column: Column<T, unknown>, table: Table<T>) => void` | 미기재 | 헤더 메뉴의 '필터 열기' 를 눌렀을 때. |
+| `renderHeader?` | `(ctx: RenderHeaderContext<T>) => ReactNode` | 미기재 | 헤더 이름 자리를 직접 그린다. |
+| `rowMenuItems?` | `RowMenuItemsFn<T>` | 미기재 | 행의 우클릭 메뉴 항목을 더하거나 뺀다. |
+| `grouping?` | `string[]` | 미기재 | 묶은 열 ID. 없으면 표의 상태를 따른다. |
+| `groupRowLayout?` | `GroupRowLayout` | `"columns"` | 그룹 행의 배치 — 열마다 셀을 나누거나(`"columns"`) 한 셀에 모은다(`"inline"`). |
+| `groupRowHeight?` | `number` | 미기재 | 그룹 행의 높이(px). 없으면 내용에 맞춘다. |
+| `groupCount?` | `GroupCountDisplay` | `"always"` | 그룹 이름 옆의 건수 — 늘(`"always"`), 여럿일 때만(`"multiple"`), 없음(`"never"`). |
+| `groupedLeafCells?` | `"show" \| "hide"` | `"show"` | 묶은 열의 값을 안쪽 행에도 보일지. |
+| `renderGroupValue?` | `(ctx: { node: GroupTreeNode<T>; column: Column<T, unknown> \| undefined; label: ReactNode; depth: number }) => ReactNode` | 미기재 | 그룹 이름 자리를 직접 그린다. |
+| `aggregateSelection?` | `Record<string, AggFnKey>` | 미기재 | 열마다 보일 집계 함수를 앱이 정한다. 없으면 표가 기억한다. |
+| `onAggregateSelectionChange?` | `(columnId: string, fn: AggFnKey) => void` | 미기재 | 사용자가 그룹 행에서 집계 함수를 바꿨을 때. |
 | `headerCellProps?` | `(header: Header<T, unknown>, table: Table<T>) => import("react").ThHTMLAttributes<HTMLTableCellElement> \| undefined` | 미기재 | 헤더 칸(`<th>`)마다 더할 속성 — 헤더와 표를 받아 돌려준다 |
-| `slotProps?` | `KokoTableSlotProps<T>` | 미기재 | 설명 미기재 |
+| `slotProps?` | `KokoTableSlotProps<T>` | 미기재 | 표의 자리마다 더할 속성. |
 | `className?` | `string` | 미기재 | 스크롤 상자(`koko-table`)에 덧붙일 class |
 | `sort?` | `SortSource \| undefined` | 미기재 | 정렬 출처. |
 | `groupedColumnMode?` | `GroupedColumnMode \| undefined` | 미기재 | 그룹 열 배치. |

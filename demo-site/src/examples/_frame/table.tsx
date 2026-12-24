@@ -85,7 +85,8 @@ function adapt<T extends RowData>(options: KokoTableOptions<T>, frame: ExampleFr
     // 예제가 감싼 `readOrders` 가 이 예제의 백엔드(기록하는 조회)로 가게 ctx 에 싣는다
     const read: GetRows<T> = options.getRows;
     (next as { getRows: GetRows<T> }).getRows = (request, ctx) =>
-      read(request, { ...ctx, [FRAME_READER]: frame.recorder.getRows } as typeof ctx);
+      read(request, { ...ctx, columns: options.columns, [FRAME_READER]: (asked: typeof request, given: typeof ctx) =>
+        frame.recorder.getRows(asked, { ...given, columns: options.columns } as typeof ctx) } as typeof ctx);
   }
   return next;
 }

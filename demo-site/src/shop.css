@@ -1,4 +1,5 @@
 @import "tailwindcss/theme.css" theme(inline);
+@import "../../touch.css";
 @import "tw-animate-css";
 @source "./shadcn/components/ui";
 @source "./examples/styling";

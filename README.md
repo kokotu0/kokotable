@@ -34,7 +34,7 @@
 React 19.2 이상이 필요합니다.
 
 ```bash
-npm i kokotable@1.1.1 @tanstack/react-table@8
+npm i kokotable@1.2.0 @tanstack/react-table@8
 ```
 
 앱에서 쓰는 UI 라이브러리를 골라 추가로 설치하고 CSS를 불러옵니다.
@@ -120,7 +120,7 @@ export function OrdersPage() {
 FastAPI와 SQLModel을 쓰는 서버라면 주소를 한 줄로 만들 수 있습니다.
 
 ```bash
-pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.101.0#subdirectory=servers/python"
+pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.102.0#subdirectory=servers/python"
 ```
 
 ```python
@@ -160,7 +160,7 @@ packages/renderers/{kit}/  → kokotable/renderers/{kit}  키트마다의 버튼
 packages/registry/shadcn/  → shadcn 레지스트리       npx shadcn add 로 앱에 복사
 contract/                  → JSON Schema             프런트엔드와 백엔드가 공유하는 요청 형식
 tests/                     → 공통 시험               api · contract · conformance · e2e · perf · unit
-tests/conformance/         → 결과 비교               같은 데이터로 서버 386건, 클라이언트 318건 검사
+tests/conformance/         → 결과 비교               같은 데이터로 서버 444건, 클라이언트 344건 검사
 servers/python/            → koko-table-server       Python 백엔드 (기준 구현, TableRequest → SQLAlchemy → TableResponse)
 servers/node/              → koko-table-server-node  Node 백엔드 (Kysely, SQLite · Postgres)
 servers/rust/              → koko-table-server-rs    Rust 백엔드 (SeaQuery + sqlx, SQLite · Postgres, axum)

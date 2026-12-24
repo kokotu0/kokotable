@@ -31,6 +31,7 @@ EN_UI_LABELS
 EditFormField
 EditingCellRef
 EditingOptions
+ExportFormat
 ExpressionValidation
 FilterInputKind
 FilterModalSearch
@@ -75,6 +76,8 @@ MenuPatch
 MenuPosition
 OPERATOR_LABELS
 PeriodMode
+PinOffset
+PinOffsets
 PivotAxisItem
 PivotAxisName
 PivotBodyRow
@@ -309,6 +312,7 @@ useLinearTargetPicker
 useLoadedText
 useMonthCalendar
 useMultiSelectFilter
+useNarrowPins
 useNumberFilter
 useNumberListFilter
 useOperatorMenu
@@ -338,6 +342,7 @@ useSelectRowControl
 useSelectionBar
 useShareDropdown
 useSortControl
+useStableProps
 useStepExpand
 useStickyHeadOffsets
 useTableBody

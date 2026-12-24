@@ -38,6 +38,8 @@ const table = useKokoTable({ getRows: fetchOrders, columns });
 
 `total`을 빼면 받은 개수를 전체로 봅니다. 그러면 페이지가 하나만 나옵니다.
 
+배열만 돌려주거나 `{ items, total }`처럼 이름이 다르면 표가 읽지 못하므로 오류 화면을 보여 줍니다. 서버가 200으로 보낸 오류 본문도 마찬가지입니다.
+
 ## 요청 — `TableRequest`
 
 | 필드 | 내용 | 언제 보내나 | koko 백엔드의 기본값 |
@@ -145,7 +147,7 @@ if (!res.ok) throw Object.assign(new Error(await res.text()), { status: res.stat
 
 <a id="현재-표-새로고침하기"></a>
 
-같은 화면에서 저장했다면 `table.refetch()`를 호출하세요. 저장해 둔 조회 결과를 버리고, 지금 페이지와 펼친 그룹의 행을 다시 받습니다. 새 응답이 올 때까지 화면의 행은 그대로입니다.
+같은 화면에서 저장했다면 `table.refetch()`를 호출하세요. 저장해 둔 조회 결과를 버리고, 지금 페이지와 펼친 그룹의 행을 다시 받습니다. 이 표로 만든 [피벗](pivot-server.md)도 함께 다시 받습니다. 새 응답이 올 때까지 화면의 행은 그대로입니다.
 
 <a id="다른-화면에서-목록-갱신하기"></a>
 

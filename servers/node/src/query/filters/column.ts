@@ -19,6 +19,7 @@ import {
   ANY_OF_SEPARATOR,
   includes,
   category,
+  not,
   or,
 } from "./common.js";
 import { dateCondition } from "./date.js";
@@ -44,6 +45,8 @@ function scalarCondition(scope: Scope, expr: RawBuilder<unknown>, type: ColumnTy
   if (kind === "number" && includes(NUMBER_OPERATORS, operator)) return numberCondition(dialect, expr, operator, value);
   if (kind === "date" && includes(DATE_OPERATORS, operator)) return dateCondition(scope, expr, type, operator, value);
   if (kind === "boolean" && includes(BOOLEAN_OPERATORS, operator)) return booleanCondition(dialect, expr, value);
+  // 글자 비교로 떨어지면 저장 꼴(1 · true)과 견줘 값이 있는 행이 모두 남았다 — NULL 은 어느 쪽에도 걸리지 않는다
+  if (kind === "boolean" && operator === "notEquals") return not(booleanCondition(dialect, expr, value));
   if (includes(LIST_OPERATORS, operator)) return listCondition(dialect, expr, type, operator, value);
   if (includes(TEXT_OPERATORS, operator)) return textCondition(dialect, expr, operator, value);
   // 아무 데도 맞지 않으면 텍스트 fuzzy — Python 의 옛 동작과 같다
@@ -63,7 +66,7 @@ function anyOfCondition(scope: Scope, paths: string[], operator: string, value: 
       const field = scope.field(path);
       if (field.kind === "relation") throw new PathError("관계 경로는 여러 컬럼 필터(`a|b`)에 쓸 수 없다");
       rejectNonScalar(value);
-      if (category(field.type) === "number") rejectUncastable(value);
+      if (category(field.type) === "number") rejectUncastable(value, operator);
       conditions.push(scope.wrap(field, scalarCondition(scope, field.sql, field.type, operator, value)));
     } catch (error) {
       if (error instanceof TextLogicError) throw textLogicRejection(path, error);
@@ -86,7 +89,7 @@ function filterCondition(scope: Scope, path: string, operator: string, value: un
   scope.authorize(path, "columnFilters");
   try {
     const field = scope.field(path);
-    if (field.kind === "value" && category(field.type) === "number") rejectUncastable(value);
+    if (field.kind === "value" && category(field.type) === "number") rejectUncastable(value, operator);
     if (field.kind === "relation") {
       if (includes(RELATION_OPERATORS, operator)) return relationCondition(scope, field, operator, value);
       // 관계 자체에 스칼라 연산자를 걸면 뜻이 없다

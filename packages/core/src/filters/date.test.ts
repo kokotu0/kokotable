@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { matchDate, parseDateValue, resolvePeriod, dayAfter } from "./date";
+import { matchDate, matchDateEmpty, parseDateValue, resolvePeriod, dayAfter } from "./date";
+import { DATE_OPERATORS, offeredOperators } from "./operators";
 
 /**
  * 백엔드 `DateFilter` 와의 의미 일치 검증.
@@ -167,5 +168,22 @@ describe("inPeriod — 반열림 [start, end)", () => {
 
   it("모르는 토큰은 필터를 적용하지 않는다 (서버는 400)", () => {
     expect(matchDate("2025-06-17T00:00:00", "nextCentury", "inPeriod", now)).toBe(true);
+  });
+});
+
+describe("isEmpty — 출고일이 아직 없는 주문처럼 날짜가 빈 행", () => {
+  it("null · undefined · 빈 글자만 비었다고 보고, false 면 뒤집는다", () => {
+    for (const value of [null, undefined, ""]) {
+      expect(matchDateEmpty(value, true)).toBe(true);
+      expect(matchDateEmpty(value, false)).toBe(false);
+    }
+    expect(matchDateEmpty("2025-01-31", true)).toBe(false);
+    expect(matchDateEmpty(new Date(2025, 0, 31), false)).toBe(true);
+  });
+
+  it("날짜 · 일시 열의 메뉴에 나온다. 백엔드의 날짜 필터 목록은 그대로다(열 종류와 상관없이 먼저 처리한다)", () => {
+    expect(offeredOperators("date")).toContain("isEmpty");
+    expect(offeredOperators("datetime")).toContain("isEmpty");
+    expect(DATE_OPERATORS).not.toContain("isEmpty");
   });
 });

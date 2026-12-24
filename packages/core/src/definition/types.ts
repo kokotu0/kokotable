@@ -356,7 +356,7 @@ export interface TableRowDefinition<T extends RowData> {
   /**
    * 행 id. 선택·펼침 상태와 편집 중인 행의 키다.
    * 없으면 `tableOptions.getRowId` → 앱 기본 `<KokoProvider defaults={{ rowId }}>` → 행 자료의 `id` 칸(글자·숫자) → 쪽 안 순번.
-   * 순번이 되면 선택·펼침을 켠 표는 한 번 경고하고, 쪽을 넘길 때 선택을 지운다.
+   * 순번이 되면 선택·펼침·행 편집을 켠 표는 한 번 경고하고, 쪽을 넘길 때 선택과 저장하지 않은 행 편집을 버린다.
    */
   id?: (row: T, index: number) => string;
   /** 행 선택 열 + 선택 바. `true` 면 기본값 */
@@ -605,6 +605,7 @@ export interface TableBundle<T extends RowData> {
   /**
    * 현재 조건의 **전체 행**(페이지 무시). 내보내기용 — 클라이언트 모드는 필터·정렬 결과,
    * 서버 모드는 첫 쪽·쪽 크기 `PAGE_SIZE_ALL`(999999)로, 묶음·집계를 빼고 한 번 더 조회한 응답이다.
+   * 서버가 알려 준 전체 건수보다 적게 오면 오류를 던진다.
    */
   fetchAllRows: () => Promise<T[]>;
 }

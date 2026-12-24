@@ -89,7 +89,7 @@ export const SelectFilterInput = replaceable("SelectFilterInput", function Selec
     if (select.selected && !items.some(item => item.value === select.value)) items.push(select.selected);
     return (
       <div style={slot.style} className={slot(select.className, "flex items-center gap-1")}>
-        <OperatorMenu operator={field.operator} options={field.operatorOptions} onChange={field.onOperatorChange} />
+        <OperatorMenu operator={field.operator} options={field.operatorOptions} variant={field.variant} onChange={field.onOperatorChange} />
         <SingleSelect label={name} value={select.value} items={items} onValueChange={select.selectValue}
           className="koko-field min-w-0 flex-1" searchable menuStyle={popoverSlot.style} menuClassName={popoverSlot("koko-filter-popover")} />
       </div>
@@ -97,7 +97,7 @@ export const SelectFilterInput = replaceable("SelectFilterInput", function Selec
   }
   return (
     <div style={slot.style} className={slot(select.className, "flex items-center gap-1")}>
-      <OperatorMenu operator={field.operator} options={field.operatorOptions} onChange={field.onOperatorChange} />
+      <OperatorMenu operator={field.operator} options={field.operatorOptions} variant={field.variant} onChange={field.onOperatorChange} />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger aria-label={name} role="combobox" aria-expanded={open} className={fieldTrigger}>
           <span className={cn("truncate", !select.selected && "text-muted-foreground")}>
@@ -283,7 +283,7 @@ export const MultiSelectFilterInput = replaceable("MultiSelectFilterInput", func
 
   return (
     <div style={slot.style} className={slot(multi.className, "flex items-center gap-1")}>
-      {!compact && <OperatorMenu operator={field.operator} options={field.operatorOptions} onChange={field.onOperatorChange} />}
+      {!compact && <OperatorMenu operator={field.operator} options={field.operatorOptions} variant={field.variant} onChange={field.onOperatorChange} />}
       <Popover>
         {trigger}
         <PopoverContent align="start" style={popoverSlot.style} className={popoverSlot("koko-filter-popover", "w-[var(--radix-popover-trigger-width,var(--anchor-width,14rem))] min-w-48 p-0")}>

@@ -1,6 +1,6 @@
 # 공통 시험 묶음 (conformance)
 
-`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`koko-table-server`) · Node · Rust · Java 서버가 386건을, 클라이언트 모드 엔진이 그중 318건을 검사합니다. 클라이언트는 `knownClientGap` 1건(해석할 수 없는 날짜)에 한해 서버 기대값과 **다른지** 봅니다.
+`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`koko-table-server`) · Node · Rust · Java 서버가 444건을, 클라이언트 모드 엔진이 그중 344건을 검사합니다. 클라이언트는 `knownClientGap` 1건(해석할 수 없는 날짜)에 한해 서버 기대값과 **다른지** 봅니다.
 
 계약(요청 모양)은 [`contract/table-request.schema.json`](../../contract/table-request.schema.json) 이고, 이 묶음은 그 계약의 **뜻**을 못 박습니다. 두 모드가 어디까지 같은지는 [클라이언트 / 서버 의미 일치](../../demo-site/docs/client-server-parity.md), 백엔드 배포 쪽은 [백엔드 고르기와 계약](../../demo-site/docs/backend-contract.md) 에 있습니다.
 
@@ -134,6 +134,7 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 - `{table}` 은 위 표 이름입니다. 행의 기본 키 칸은 `idx` 입니다.
 - 그룹 요청(`grouping` + `groupExpansion`)에서 path 가 grouping 보다 얕으면 `data` 는 빈 배열 · `groups.nodes` 는 다음 단계 노드 · `total_count` 는 그 단계 그룹 수이고, path 가 grouping 과 같으면 그 그룹의 말단 행이 `data` · `total_count` 는 그 행 수입니다. 둘 다 `groupExpansion.offset` · `limit` 으로 자릅니다.
 - 피벗 축 이름은 `alias`, 없으면 변환이 없을 때 `source`, 있으면 `source_transform`(`created_at_month`). 값 키는 `source@@AGG`(`amount@@SUM`).
+- Python 과 Rust 의 본보기 서버는 라우터가 422 로 답하는 형식 오류 몇 가지(쪽과 펼친 그룹의 형식, 같은 단계에 겹친 열)를 400 으로 바꿔 내보냅니다. `whole.mjs` 가 네 서버의 상태를 똑같이 견주기 때문입니다. 케이스가 보는 오류는 바꾸지 않습니다 — 라우터의 답 그대로입니다.
 - 문구는 프론트가 사용자에게 그대로 보여 주므로, 케이스가 적은 앞부분(또는 포함 글)까지 같아야 합니다.
 
 ## 케이스 파일
@@ -176,7 +177,7 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 | `rowCount` | `meta.total_count` |
 | `rows` | `idx` 로 행을 찾아 적힌 칸만(계산 필드 · 가상 열 값) |
 | `groups` | `groups.nodes` 를 순서대로: `group_value` · `count` · `aggregates`(있으면 열 이름까지 같아야 한다 — 묶은 열을 집계하지 않는다는 규칙이 여기서 걸린다) |
-| `pivot` | `facts` 를 집합으로: `dim_values` 가 같은 칸끼리, `values` 는 적힌 키만. 칸 수도 같아야 한다 |
+| `pivot` | `facts` 를 집합으로: `dim_values` 가 같은 칸끼리, `values` 는 적힌 키만. 칸 수도 같아야 한다. `ordered: true` 면 행 축 값이 처음 나온 차례까지 |
 | `error` | 상태 `400` 과 `detail` 의 앞부분(`detailPrefix`) 또는 포함 글(`detailContains` — 앞에 서버의 표 선언 이름이 붙는 문구) |
 
 - 숫자는 상대 오차 1e-9 까지 같다고 봅니다(AVG 같은 실수 집계). 정수 `1500` 과 실수 `1500.0` 은 같습니다. 참 · 거짓은 숫자 `1` · `0` 과 다릅니다.

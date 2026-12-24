@@ -17,6 +17,7 @@ import type { ColumnOrderState, ColumnPinningState, ColumnSizingState, RowData, 
 import type { AggregationSpec } from "../../../core/src/grouping/aggregate";
 import { isNeverVisible } from "../../../core/src/columns/read";
 import { PAGE_SIZE_ALL } from "../../../core/src/defaults";
+import { useHydrating } from "../../../core/src/hooks/useHydrating";
 import type { TableSearch } from "../../../core/src/state/search";
 import type { GroupedColumnMode } from "./config";
 import { isDisplayColumnId } from "./displayColumnIds";
@@ -454,7 +455,10 @@ export function useTableMemory<T extends RowData>(options: UseTableMemoryOptions
   const beforeRestore = useRef<{ pageSize: number; aggregation: AggregationSpec | undefined } | null>(null);
 
   // ── 복원: (store, key) 마다 한 번 ──
+  // 서버가 그린 화면을 이어받는 렌더에는 링크의 쪽이 아직 없다 — 다음 렌더에서 되살려야 링크의 쪽을 지킨다
+  const hydrating = useHydrating();
   useEffect(() => {
+    if (hydrating) return;
     const done = restoredFor.current;
     if (!(done && done.store === store && done.key === key)) {
       restoredFor.current = { store, key };
@@ -490,7 +494,7 @@ export function useTableMemory<T extends RowData>(options: UseTableMemoryOptions
     // 타이머는 가드 밖에서 건다 — StrictMode 가 이펙트를 정리·재실행할 때 첫 타이머가 지워지므로, 재실행에서도 다시 걸어야 저장이 열린다
     const id = setTimeout(() => { restored.current = true; }, 0);
     return () => clearTimeout(id);
-  }, [key, store]);
+  }, [key, store, hydrating]);
 
   // 표시 열(`koko-row-*`)은 복원보다 늦게 등록된다(화면이 레이아웃 이펙트로 끼운다). 그때 되살린 순서에 없으면
   // TanStack 이 뒤로 흘려 선택·펼침 열이 오른쪽 끝에 가므로, 등록된 뒤 제자리(앞·뒤)에 끼운다

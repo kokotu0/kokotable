@@ -8,7 +8,12 @@ import { CopyIcon, ShareIcon } from "../icons";
 
 /** `ShareMenu` 의 props — URL 동기화(`table.urlSync`)와 더할 작업, 단추 모양. */
 export interface ShareMenuProps extends UseShareDropdownOptions {
+  /**
+   * 아이콘만 둘지 글자도 붙일지.
+   * @default "icon"
+   */
   variant?: "icon" | "button";
+  /** 단추에 더할 class. */
   className?: string;
 }
 

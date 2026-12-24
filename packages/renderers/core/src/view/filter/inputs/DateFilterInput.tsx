@@ -37,6 +37,15 @@ export const DateFilterInput = replaceable("DateFilterInput", function DateFilte
   if (date.periodMode) return <PeriodModeInput field={field} mode={date.periodMode} />;
   const operator = <OperatorMenu operator={field.operator} options={field.operatorOptions} onChange={field.onOperatorChange} />;
 
+  if (date.mode === "valueless") {
+    return (
+      <div style={slot.style} className={slot(date.className, "flex items-center gap-1")}>
+        {operator}
+        <span className="text-xs text-muted-foreground">{date.valuelessHint}</span>
+      </div>
+    );
+  }
+
   if (date.mode === "token") {
     return (
       <div style={slot.style} className={slot(date.className, "flex items-center gap-1")}>

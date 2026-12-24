@@ -33,6 +33,7 @@ BUILTIN_KIND_BY_VARIANT
 BooleanFilterValue
 BooleanOperator
 BooleanProps
+BucketLabel
 BuiltinAggFnKey
 BuiltinFilterKindMap
 CASCADE_GROUPINGS

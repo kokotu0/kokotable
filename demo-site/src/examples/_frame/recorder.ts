@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
-import type { TableRequest, TableResponse } from "kokotable";
+import type { TableColumnDefs, TableRequest, TableResponse } from "kokotable";
 import type { DemoRead } from "../_shared/contract";
 import type { SearchState } from "kokotable/engine";
 import type { DemoResource } from "../_shared/contract";
-import { fetchMeasured, isWakeError, retryWake, type BytesSource } from "./api";
+import { answerInBrowser, fetchMeasured, isWakeError, retryWake, type BytesSource } from "./api";
+import { STATIC_SITE } from "../../siteMode";
 
 /** 서버 모드에서 나간 요청 하나 — 패널(요청 · SQL · 응답)과 숫자 줄이 이것을 본다 */
 export interface RequestRecord {
@@ -92,14 +93,14 @@ export function createRecorder(resource: DemoResource, api: string): Recorder {
     emit();
   };
 
-  const send = async (request: TableRequest, signal: AbortSignal): Promise<TableResponse<any>> => {
+  const send = async (request: TableRequest, signal: AbortSignal, columns: TableColumnDefs<object> = []): Promise<TableResponse<any>> => {
     const n = ++seq;
     // 본문으로 나가는 모양 그대로 적는다(`undefined` 칸은 JSON 에 없다)
     const sent = JSON.parse(JSON.stringify(request)) as TableRequest;
     records = [{ seq: n, request: sent, state: "pending" as const, startedAt: performance.now() }, ...records].slice(0, MAX_RECORDS);
     emit();
     try {
-      const m = await fetchMeasured<TableResponse<unknown>>(endpoint, {
+      const m = STATIC_SITE ? await answerInBrowser(resource, api, request, columns, signal) : await fetchMeasured<TableResponse<unknown>>(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
@@ -113,7 +114,9 @@ export function createRecorder(resource: DemoResource, api: string): Recorder {
       throw error;
     }
   };
-  const getRows: DemoRead<any> = (request, { signal }) => retryWake(() => send(request, signal), signal);
+  // 열 정의는 서버에 가지 않는다 — 서버 없는 사이트에서 브라우저가 대신 답할 때 조건을 읽는 데만 쓴다(`table.tsx` 의 adapt 가 싣는다)
+  const getRows: DemoRead<any> = (request, ctx) =>
+    retryWake(() => send(request, ctx.signal, (ctx as { columns?: TableColumnDefs<object> }).columns), ctx.signal);
 
   return {
     endpoint,

@@ -169,6 +169,14 @@ export function useServerGrouping<T extends RowData>(
 
   const [levels, setLevels] = useState<Record<string, LoadedLevel<T>>>({});
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
+  /**
+   * 단계 펼치기 목표 깊이. 서버 모드는 하위를 **받아 와야** 펼쳐지므로, 목표를 상태로 두고
+   * 트리·레벨이 바뀔 때마다 "목표보다 얕은 노드 중 아직 안 받은 것" 을 받아 오는 effect 가 채운다.
+   * 예전 구현은 키만 켜고 받아 오지 않아 헤더의 단계 펼치기가 최상위에서 멈췄다(실측).
+   */
+  const [targetDepth, setTargetDepth] = useState<number | null>(null);
+  /** 목표 깊이를 채울 범위 — 없으면 표 전체, 있으면 그 노드 아래만 (행 메뉴 "하위 펼치기") */
+  const [targetScope, setTargetScope] = useState<GroupPath | null>(null);
 
   /**
    * 첫 응답이 오면 `initialExpandDepth` 까지 펼친다.
@@ -181,21 +189,36 @@ export function useServerGrouping<T extends RowData>(
   // 요청이 바뀌면(필터·정렬) 받아 둔 하위는 전부 무효다 — 안 버리면 새 조건에
   // 맞지 않는 행이 펼친 그룹 아래 그대로 남는다
   const requestRef = useRef(request);
+  // 아무것도 바꾸지 않고 '조회' 를 눌러도 요청은 새 객체다 — 맨 위 요청처럼 내용으로 본다. 접어 둔 그룹이 다시 펼쳐지지 않게
+  const requestKey = useMemo(() => stableKey(request), [request]);
+  const requestKeyRef = useRef(requestKey);
   /** 진행 중인 재조회 묶음의 번호 — 바뀌면 남은 재조회를 멈춘다 */
   const refreshGeneration = useRef(0);
-  if (requestRef.current !== request) {
+  /**
+   * 지금 받는 중인 경로 — 단계 펼치기 · 빈 레벨 메우기가 "동시 4개" 를 지키려고 센다.
+   * 상태(`levels[key].pending`)는 다음 렌더에야 보이므로 같은 렌더의 두 effect 가 따로 4개씩 쏘지 않게 ref 로 둔다.
+   * 레벨을 비울 때는 새 것으로 바꾼다 — 옛 요청의 경로가 남으면 새 조건의 같은 경로를 받지 않는다.
+   */
+  const inFlightRef = useRef(new Set<string>());
+  if (requestKeyRef.current !== requestKey) {
+    requestKeyRef.current = requestKey;
     requestRef.current = request;
     refreshGeneration.current += 1;
+    inFlightRef.current = new Set();
     // 조건이 바뀌면 초기 펼침도 다시 한 번
     initialExpandDone.current = false;
     if (Object.keys(levels).length > 0) setLevels({});
     if (expandedKeys.size > 0) setExpandedKeys(new Set());
+    // 하던 단계 펼치기도 앞 조건의 것이다 — 남기면 새 그룹을 건너뛰거나, 새 최상위를 받지 못했을 때 끝나지 않는다
+    if (targetDepth !== null) setTargetDepth(null);
+    if (targetScope !== null) setTargetScope(null);
   }
   // 배치 크기가 바뀌면 받아 둔 레벨은 옛 배치로 잘린 것이다 — 비우고, 펼쳐진 경로는 아래 effect 가 새 배치로 다시 받는다(즉시 반영)
   const batchRef = useRef(batchSize);
   if (batchRef.current !== batchSize) {
     batchRef.current = batchSize;
     refreshGeneration.current += 1;
+    inFlightRef.current = new Set();
     if (Object.keys(levels).length > 0) setLevels({});
   }
 
@@ -208,13 +231,14 @@ export function useServerGrouping<T extends RowData>(
         groupKey: key,
         groupValue: node.group_value ?? null,
         label: resolveLabel(key, node.group_value) ?? undefined,
+        transform: transforms?.[key],
         count: node.count,
         aggregates: toAggregates(node.aggregates),
         path: [{ key, value: node.group_value ?? null }],
         depth: 0,
       } satisfies GroupTreeNode<T>;
     });
-  }, [headers, grouping, resolveLabel]);
+  }, [headers, grouping, resolveLabel, transforms]);
 
   /** 받아 둔 레벨을 노드에 붙여 트리를 만든다 */
   const attach = useCallback(
@@ -254,11 +278,6 @@ export function useServerGrouping<T extends RowData>(
   const aggregationRegistryRef = useRef(aggregationRegistry);
   aggregationRegistryRef.current = aggregationRegistry;
 
-  /**
-   * 지금 받는 중인 경로 — 단계 펼치기 · 빈 레벨 메우기가 "동시 4개" 를 지키려고 센다.
-   * 상태(`levels[key].pending`)는 다음 렌더에야 보이므로 같은 렌더의 두 effect 가 따로 4개씩 쏘지 않게 ref 로 둔다.
-   */
-  const inFlightRef = useRef(new Set<string>());
   /** 받는 중인 것을 빼고 새로 보낼 경로 — 동시 요청이 `EXPANSION_CONCURRENCY` 를 넘지 않게 자른다 */
   const takeExpansionSlots = useCallback((paths: GroupPath[]): GroupPath[] => {
     const inFlight = inFlightRef.current;
@@ -270,7 +289,8 @@ export function useServerGrouping<T extends RowData>(
     async (path: GroupPath, offset: number, fetchOptions: FetchLevelOptions = {}) => {
       const key = pathKey(path);
       const limit = fetchOptions.limit ?? batchSize;
-      inFlightRef.current.add(key);
+      const inFlight = inFlightRef.current;
+      inFlight.add(key);
       const startedRequest = requestRef.current;
       if (!fetchOptions.silent) {
         setLevels((prev) => ({
@@ -300,6 +320,7 @@ export function useServerGrouping<T extends RowData>(
           groupKey: node.group_key,
           groupValue: node.group_value,
           label: resolveLabel(node.group_key, node.group_value),
+          transform: transforms?.[node.group_key],
           count: node.count,
           aggregates: toAggregates(node.aggregates),
           path: [...path, { key: node.group_key, value: node.group_value }],
@@ -360,7 +381,7 @@ export function useServerGrouping<T extends RowData>(
           },
         }));
       } finally {
-        inFlightRef.current.delete(key);
+        inFlight.delete(key);
       }
     },
     [queryFn, batchSize, resolveLabel, cache, scope, staleTime],
@@ -475,26 +496,20 @@ export function useServerGrouping<T extends RowData>(
 
   useEffect(() => () => { refreshGeneration.current += 1; }, []);
 
-  /**
-   * 단계 펼치기 목표 깊이. 서버 모드는 하위를 **받아 와야** 펼쳐지므로, 목표를 상태로 두고
-   * 트리·레벨이 바뀔 때마다 "목표보다 얕은 노드 중 아직 안 받은 것" 을 받아 오는 effect 가 채운다.
-   * 예전 구현은 키만 켜고 받아 오지 않아 헤더의 단계 펼치기가 최상위에서 멈췄다(실측).
-   */
-  const [targetDepth, setTargetDepth] = useState<number | null>(null);
-  /** 목표 깊이를 채울 범위 — 없으면 표 전체, 있으면 그 노드 아래만 (행 메뉴 "하위 펼치기") */
-  const [targetScope, setTargetScope] = useState<GroupPath | null>(null);
+  /** 조건이 바뀌어 이전 최상위를 잠시 보이는 중 — 곧 사라질 그룹의 하위를 받지 않고, 새 최상위가 오면 펼친다 */
+  const rootsPending = dataUpdatedAt === 0;
 
   useEffect(() => {
-    if (!enabled || initialExpandDepth <= 0) return;
+    if (!enabled || rootsPending || initialExpandDepth <= 0) return;
     if (initialExpandDone.current) return;
     if (roots.length === 0) return;
     initialExpandDone.current = true;
     setTargetScope(null);
     setTargetDepth(Math.min(initialExpandDepth, grouping.length));
-  }, [enabled, initialExpandDepth, roots.length, grouping.length]);
+  }, [enabled, rootsPending, request, initialExpandDepth, roots.length, grouping.length]);
 
   useEffect(() => {
-    if (targetDepth == null || !enabled) return;
+    if (targetDepth == null || !enabled || rootsPending) return;
     const need = new Set<string>();
     const toFetch: GroupPath[] = [];
     let pending = false;
@@ -527,7 +542,7 @@ export function useServerGrouping<T extends RowData>(
       return;
     }
     if (!pending) { setTargetDepth(null); setTargetScope(null); }
-  }, [targetDepth, targetScope, enabled, tree, levels, fetchLevel, takeExpansionSlots]);
+  }, [targetDepth, targetScope, enabled, rootsPending, tree, levels, fetchLevel, takeExpansionSlots]);
 
   /**
    * 펼쳐져 있는데 레벨이 없는 경로를 받아 온다 — 배치 변경으로 레벨을 비웠을 때, 또는

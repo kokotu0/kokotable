@@ -156,6 +156,8 @@ html:has(.demo-settings[open]) { overflow: hidden; }
   .demo-tools { gap: 6px; }
   .demo-tools { min-width: 0; }
   .demo-settings-open { padding-inline: 10px; gap: 6px; min-width: 0; }
+  /* 데이터 모드는 창을 열면 보인다 — 좁은 화면에서는 가장 자주 바꾸는 화면 키트만 남긴다. 글자는 이름으로 읽힌다 */
+  .demo-chip-runtime { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* 좁은 화면에서는 경고를 점으로 줄인다 — 글자는 남아 이름으로 읽힌다 */
   .demo-chip-warn { width: 8px; height: 8px; padding: 0; overflow: hidden; font-size: 0; background: light-dark(#ea580c, #fb923c); }
   .demo-settings-panel { padding: 14px; }
@@ -293,6 +295,8 @@ html:has(.library-docs dialog[open]) { overflow: hidden; }
 .story-link span { font-size: 0.8em; margin-left: 2px; }
 
 .doc-body { min-width: 0; font-size: 16px; }
+/* 한국어는 낱말 가운데서 줄이 바뀌면 읽기 어렵다 — 띄어쓰기에서만 바꾼다. 띄어쓰기 없이 긴 글은 아래 overflow-wrap 이 나눈다 */
+:is(.doc-body :is(h1, h2, h3, h4, p, li, dd, td):not(.ex *), .hero h1, .hero-install-note, .section h2, .card :is(h3, p)) { word-break: keep-all; }
 .doc-body :is(h1, h2, h3, h4, h5, h6):not(.ex *) { overflow-wrap: anywhere; }
 .doc-body h1 { font-size: clamp(26px, 3.4vw, 34px); letter-spacing: -0.02em; line-height: 1.25; margin: 8px 0 20px; }
 .doc-body h2 { font-size: 23px; margin: 48px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); letter-spacing: -0.01em; }
@@ -361,6 +365,10 @@ article h1:focus { outline: none; }
 .ex-side { min-width: 0; }
 .ex-stats { margin: 0 0 8px; font-size: 12.5px; color: var(--text-muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .ex-stats b { color: var(--fg); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .ex-stats { display: block; font-size: 12px; word-break: keep-all; }
+  .ex-stats-more { display: none; }
+}
 .ex-stats code, .exf-wait code, .exf-start code { background: var(--accent-soft); color: var(--accent); padding: 0 4px; border-radius: 4px; }
 .ex-mode { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-right: 4px; }
 .ex-mode.client { background: light-dark(#dcfce7, #12382c); color: light-dark(#166534, #86efac); }
@@ -409,6 +417,9 @@ article h1:focus { outline: none; }
 .ex-sample th { background: #111827; }
 
 .page-loading { padding: 80px 20px; text-align: center; color: var(--text-muted); }
+.page-loading button { min-height: 40px; margin-left: 8px; }
+/* 다음 글을 받는 동안 앞 글을 흐리게 — 금방 끝나면(0.25초) 보이지 않는다 */
+[aria-busy="true"] .docs-main { opacity: .5; transition: opacity .2s .25s; }
 
 .footer { border-top: 1px solid var(--line); padding: 28px 0; font-size: 14px; color: var(--text-muted); }
 .footer .wrap > p { flex-basis: 100%; margin: 0; }
@@ -465,3 +476,21 @@ article h1:focus { outline: none; }
   color: var(--text-muted); font-size: 14px;
 }
 .library-docs .docs-sec .docs-page[aria-current] { border-left: 2px solid var(--accent); padding-left: 13px; color: var(--accent); }
+
+/* ── 휴대폰 ── */
+/* 손가락으로 쓰는 기기에서 16px 보다 작은 입력칸은 iOS 가 화면을 확대한다. 표 안쪽은 라이브러리(touch.css)가 맡는다 */
+@media (pointer: coarse) {
+  .library-docs :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):not([class*="koko-"] *) { font-size: max(16px, 1em); }
+  .ex-copy, .ex-btn { min-height: 36px; }
+}
+@media (max-width: 760px) {
+  .library-docs .docs-crumb { padding-top: 14px; }
+  /* 찾기 — 거르는 칸이 결과 자리의 절반을 차지한다. 분류와 글을 한 줄씩 옆으로 밀게 두고 결과를 바로 보인다 */
+  .library-docs .search-panel { height: min(620px, 78dvh); }
+  .library-docs .search-panel .search-filters { display: flex; flex-wrap: nowrap; max-height: none; padding-block: 6px; overflow: auto hidden; scrollbar-width: none; }
+  .library-docs .search-panel .search-filters button { flex: none; width: auto; white-space: nowrap; }
+  .library-docs .search-body { grid-template-rows: auto minmax(0, 1fr); }
+  /* 옵션 표 — 셀 속 코드가 한 줄을 지키면 설명 열이 화면 밖으로 밀린다. 띄어쓰기에서 나누고, 이름 하나는 자르지 않는다 */
+  .doc-body td:not(.ex *) code { white-space: normal; overflow-wrap: break-word; }
+  .doc-body :is(th, td):not(.ex *) { padding-inline: 9px; }
+}

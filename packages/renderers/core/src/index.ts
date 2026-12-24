@@ -81,7 +81,7 @@ export {
   type RowMenuItemsFn,
 } from "./columns/menuItems";
 export {
-  columnPinOffset, explicitWidth, headerGroupPinOffset, useColumnPinning,
+  columnPinOffset, explicitWidth, headerGroupPinOffset, type PinOffset, type PinOffsets, useColumnPinning, useNarrowPins,
 } from "./columns/pinning";
 export {
   clampWidth, columnResizeHandlers, type ResizeHandleBinding, useResizeWidth,
@@ -273,9 +273,14 @@ export {
   useColumnResizeSafety, useColumnResizeSpill,
 } from "./resizeSpill";
 
+// ── stableProps ──
+export {
+  useStableProps,
+} from "./stableProps";
+
 // ── screen ──
 export {
-  downloadCsvText, useExport, type UseExportOptions,
+  downloadCsvText, type ExportFormat, useExport, type UseExportOptions,
 } from "./screen/export";
 export {
   type FilterModalSearch, filterStatusLabel, type FilterStatusSearch, useFilterModal, useFilterModalTrigger,

@@ -97,6 +97,18 @@ fn sorted_ids(ids: &[Value]) -> Vec<Value> {
     list
 }
 
+/// 피벗 축의 이름 — README 'HTTP 약속' 의 규칙.
+fn axis_name(axis: &Value) -> String {
+    let text = |key: &str| axis.get(key).and_then(Value::as_str);
+    // 빈 별칭과 `none` 변환은 적지 않은 것과 같다
+    match (text("alias").filter(|alias| !alias.is_empty()), text("transform").filter(|transform| *transform != "none"))
+    {
+        (Some(alias), _) => alias.into(),
+        (None, Some(transform)) => format!("{}_{transform}", text("source").unwrap_or_default()),
+        (None, None) => text("source").unwrap_or_default().into(),
+    }
+}
+
 fn compare(case: &Case, actual: &Actual) -> Vec<String> {
     let expect = &case.expect;
     let mut problems = Vec::new();
@@ -226,6 +238,24 @@ fn compare(case: &Case, actual: &Actual) -> Vec<String> {
                         }
                     }
                 }
+                if expect.get("ordered") == Some(&Value::Bool(true)) {
+                    let spec = case.pivot.as_ref().expect("피벗 스펙");
+                    let axes: Vec<String> = spec["axes"][0].as_array().expect("행 축").iter().map(axis_name).collect();
+                    let order = |facts: &[Value], dims: &str| {
+                        let mut rows: Vec<Vec<Value>> = Vec::new();
+                        for fact in facts {
+                            let row = axes.iter().map(|name| fact[dims][name].clone()).collect();
+                            if !rows.contains(&row) {
+                                rows.push(row);
+                            }
+                        }
+                        rows
+                    };
+                    let (want, got) = (order(want, "dims"), order(&facts, "dim_values"));
+                    if want != got {
+                        problems.push(format!("피벗 행 순서: 기대 {want:?} · 받음 {got:?}"));
+                    }
+                }
             }
             problems
         }
@@ -328,6 +358,29 @@ async fn conformance_postgres() {
     let empty = Db::connect(&empty_url).await.expect("PostgreSQL 연결(빈 스키마)");
     support::load_seed(&empty, false).await;
     run_all("PostgreSQL", seeded, empty).await;
+}
+
+#[test]
+fn reversed_pivot_rows_are_a_problem() {
+    for (axis, name) in [
+        (json!({"source":"a"}), "a"),
+        (json!({"source":"a", "transform":"none"}), "a"),
+        (json!({"source":"a", "transform":"none", "alias":""}), "a"),
+        (json!({"source":"a", "transform":"month"}), "a_month"),
+    ] {
+        let facts = |key: &str, values: [i32; 2]| values.map(|v| json!({key: {name: v}, "values": {}})).to_vec();
+        let case = Case {
+            area: String::new(),
+            name: String::new(),
+            table: String::new(),
+            request: json!({}),
+            pivot: Some(json!({"axes": [[axis], []]})),
+            expect: json!({"pivot": facts("dims", [1, 2]), "ordered": true}),
+        };
+        let answer = |values| Actual::Pivot(json!({"facts": facts("dim_values", values)}));
+        assert_eq!(compare(&case, &answer([1, 2])), Vec::<String>::new());
+        assert_eq!(compare(&case, &answer([2, 1])).len(), 1, "{axis}", axis = case.pivot.as_ref().unwrap());
+    }
 }
 
 #[test]

@@ -119,7 +119,15 @@ impl Ctx<'_> {
             let list = LIST_OPERATORS.contains(&op);
             for item in items {
                 if !item.is_object() && !(list && item.as_str() == Some(EMPTY_VALUE)) {
-                    to_number(item).map_err(FilterError::Invalid)?;
+                    let number = to_number(item).map_err(FilterError::Invalid)?;
+                    // 목록의 공백뿐인 글자는 빈 값도 수도 아니다 — 버리면 조건 없이 모든 행이 나갔다
+                    if let (None, Some(text)) = (number, item.as_str())
+                        && list
+                        && op != "between"
+                        && !text.is_empty()
+                    {
+                        return Err(FilterError::Invalid(format!("숫자 컬럼에 '{text}' 를 넣을 수 없다")));
+                    }
                 }
             }
         }
@@ -139,6 +147,9 @@ impl Ctx<'_> {
             self.date_condition(scalar, op, value)?
         } else if kind == ColumnType::Boolean && op == "equals" {
             self.boolean_condition(scalar, value)?
+        } else if kind == ColumnType::Boolean && op == "notEquals" {
+            // 글자 비교로 떨어지면 저장 꼴(1 · true)과 견줘 값이 있는 행이 모두 남았다 — NULL 은 어느 쪽에도 걸리지 않는다
+            self.boolean_condition(scalar, value)?.not()
         } else if LIST_OPERATORS.contains(&op) {
             self.list_condition(scalar, op, value)?
         } else if TEXT_OPERATORS.contains(&op) {

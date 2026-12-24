@@ -78,11 +78,13 @@ html:has(.exf-view[aria-modal]), body:has(.exf-view[aria-modal]) { overflow: hid
 .ex-inspector .ld-example-code { display: flex; flex-direction: column; }
 .ex-inspector .ld-example-code pre { min-height: 100px; flex: 1; max-height: none; }
 .ex-inspector .ex-panel .ex-code-wrap.numbered .ex-code { max-height: none; }
+/* 좁은 화면 — 표가 첫 화면에 들어오게 위쪽 줄 수를 줄인다. 보기 전환은 한 줄로 두고 옆으로 민다 */
 @media (max-width: 760px) {
-  .ex-inspector .ld-example-tabs { padding: 0 5px; }
-  .ex-inspector .ld-example-tabs > button, .ex-inspector .ld-example-tabs [role="tab"] {
-    font-size: 12px; padding: 9px 7px;
-  }
+  .exf-view .ex-head { padding: 6px 10px; }
+  .ex-inspector .ld-example-tabs { padding: 0 5px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .ex-inspector .ld-example-tabs, .ex-inspector .ld-example-tabs > [role="tablist"] { display: flex; flex-wrap: nowrap; }
+  .ex-inspector .ld-example-tabs > button, .ex-inspector .ld-example-tabs [role="tab"] { padding: 11px 9px; }
+  .ex-live { padding: 10px; }
 }
 
 /* 공통 실행 화면은 바깥 예제와 같은 테두리를 쓴다. */
@@ -126,33 +128,11 @@ html:has(.exf-view[aria-modal]), body:has(.exf-view[aria-modal]) { overflow: hid
 .exf-opt-number { gap: 10px; }
 .exf-opt-value { min-width: 34px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 
-/* 양쪽에 고정한 열이 본문을 덮을 때는 첫 칸만 붙여 나머지 열까지 스크롤할 수 있게 한다. */
 .ex-live { container-type: inline-size; }
 .ex-live:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ex-live :is(.koko-column-menu-button, .koko-pin-indicator) { color: inherit; opacity: 0.85; }
 .ex-live th:not([aria-sort]) .koko-sort-indicator { color: inherit; opacity: 0.85; }
 .ex-live .koko-column-menu-button:focus-visible { opacity: 1; }
-/* 고정한 공통 헤더가 여러 열을 덮으면 첫 열만 남길 때 머리와 본문이 어긋나므로 그대로 둔다. */
-@container (width < 600px) {
-  .ex-live table:not(:has(th.koko-pinned[colspan]:not([colspan="1"]))) tr:has(> .koko-pinned:first-child) > .koko-pinned:not(:first-child) {
-    left: auto !important;
-    right: auto !important;
-    z-index: 0 !important;
-  }
-  .ex-live table:not(:has(th.koko-pinned[colspan]:not([colspan="1"]))) thead tr:has(> .koko-pinned:first-child) > .koko-pinned:not(:first-child) { z-index: 2 !important; }
-}
-@container (600px <= width < 840px) {
-  .ex:is([data-example="column-layout/pinning"], [data-example="quick/pinning"]) .ex-live tr:has(> .koko-pinned:first-child) > .koko-pinned:not(:first-child) {
-    left: auto !important;
-    right: auto !important;
-    z-index: 0 !important;
-  }
-  .ex:is([data-example="column-layout/pinning"], [data-example="quick/pinning"]) .ex-live thead tr:has(> .koko-pinned:first-child) > .koko-pinned:not(:first-child) { z-index: 2 !important; }
-}
-/* 주문번호(180px)가 맨 앞에서 화면 절반을 넘으면 가운데로 이동한 셀까지 덮는다. */
-@container (width < 360px) {
-  .ex-live table:has(th:first-child[data-column-id="order_no"]) .koko-pinned:first-child { left: auto !important; }
-}
 
 /* 코드 탭 — 줄 번호 · 바뀐 줄 · 복사는 공통 코드 블록(code/code.css). 패널 안에서는 높이만 묶는다 */
 .ex-panel .code-block { margin: 0 0 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.55; }

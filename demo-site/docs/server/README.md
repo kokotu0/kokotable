@@ -23,10 +23,10 @@ pip install "./servers/python[fastapi]" uvicorn
 저장소를 내려받지 않고 GitHub에서 바로 설치할 수도 있습니다. `requirements.txt`에는 따옴표 안의 한 줄을 그대로 적습니다.
 
 ```bash
-pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.101.0#subdirectory=servers/python"
+pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.102.0#subdirectory=servers/python"
 ```
 
-`@server-v0.101.0`은 설치할 버전입니다. 이 부분을 빼면 그날의 최신 코드가 설치되므로 앱에서는 버전을 적어 두세요.
+`@server-v0.102.0`은 설치할 버전입니다. 이 부분을 빼면 그날의 최신 코드가 설치되므로 앱에서는 버전을 적어 두세요.
 
 uv를 쓴다면 `pyproject.toml`에 경로를 지정합니다.
 
@@ -35,7 +35,7 @@ uv를 쓴다면 `pyproject.toml`에 경로를 지정합니다.
 dependencies = ["koko-table-server[fastapi]"]
 
 [tool.uv.sources]
-koko-table-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "server-v0.101.0", subdirectory = "servers/python" }
+koko-table-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "server-v0.102.0", subdirectory = "servers/python" }
 ```
 
 `[fastapi]`는 아래에서 쓰는 FastAPI 라우터를 함께 설치합니다. 다른 프레임워크를 쓰면 빼도 됩니다. Pydantic 2.10, SQLModel 0.0.22, SQLAlchemy 2.0.36 이상을 사용합니다.
@@ -51,7 +51,7 @@ from koko_table_server import TableQuery, TableRequest
 orders = TableQuery(Order, OrderRow)
 ```
 
-**응답 모델에 있는 필드만 조회할 수 있습니다.** `OrderRow`에 고객 정보가 들어 있으므로 `customer.grade`로 필터를 적용할 수 있습니다. 응답에 없는 `customer_idx`로 정렬하면 400을 돌려줍니다.
+**응답 모델에 있는 필드만 조회할 수 있습니다.** `OrderRow`에 고객 정보가 들어 있으므로 `customer.grade`로 필터를 적용할 수 있습니다. 응답에 없는 `customer_idx`로 정렬하면 400을 돌려줍니다. `Field(exclude=True)`로 응답에서 뺀 필드도 마찬가지입니다.
 
 자주 쓰는 선언 옵션은 다음과 같습니다.
 
@@ -107,6 +107,10 @@ def query_orders(request: QueryBody, session: Session = Depends(get_session)):
 ### SQLite와 PostgreSQL
 
 PostgreSQL은 앱의 SQLAlchemy 엔진을 그대로 쓰면 됩니다. 드라이버가 없다면 `pip install "psycopg[binary]"`로 설치하고 주소를 `postgresql+psycopg://…`로 적으세요. SQLite는 엔진을 만든 뒤 `register_sqlite_functions(engine)`을 한 번 호출하세요. SQLite에 없는 `regexp_replace`와 `trunc`를 등록하는 함수이며 `koko_table_server.sqlite_compat`에 있습니다.
+
+SQLModel 0.0.45부터 `datetime`으로 적은 열은 UTC로 저장됩니다. 이 열을 날짜로 거르거나 묶을 때 하루가 바뀌는 시각은 SQLite에서는 UTC 자정, PostgreSQL에서는 접속한 세션의 시간대 자정입니다. 한국 날짜로 나누려면 PostgreSQL 세션의 시간대를 `Asia/Seoul`로 정하거나, 열을 시간대가 없는 `NaiveDatetime`(pydantic)으로 적으세요.
+
+“오늘”, “최근 7일” 같은 기간은 다릅니다. 서버의 시간대가 한국이면 이 열도 한국 자정부터 셉니다. 서버가 UTC로 돌면 [`set_now`](../guides/backend-python-api.md#상한과-설정)로 한국 시각을 넘기세요.
 
 <a id="3-연결하고-조회하기"></a>
 <a id="4-fastapi-연결"></a>
@@ -219,8 +223,8 @@ app.include_router(table_query_router(
 
 | 선언 | 허용하는 열 |
 |---|---|
-| `TableQuery(Order, OrderRow)` | 응답 모델의 필드. 중첩한 관계 모델의 필드도 포함 |
-| `TableQuery(Order)` | `Order`의 열만. 관계는 제외 |
+| `TableQuery(Order, OrderRow)` | 응답 모델의 필드. 중첩한 관계 모델의 필드도 포함하고, `exclude=True`인 필드는 제외 |
+| `TableQuery(Order)` | `Order`의 열만. 관계와 `exclude=True`인 필드는 제외 |
 | `TableQuery.from_selectable(subquery)` | 서브쿼리의 결과 열 |
 | `extra_paths=["created_at", "items.*"]` | 기본 범위에 더할 열. `items.*`는 그 관계의 모든 열 |
 | `allowed_paths=[...]` | 기본 범위 대신 쓸 목록. `"*"`는 루트의 모든 열 |
@@ -251,21 +255,28 @@ app.include_router(table_query_router(
 | `max_page_size` | 없음 | `pageSize`. 정하면 전체 행 조회(`fetchAll`)도 400이 되므로, 전체 내보내기가 필요하면 파일을 만들어 주는 주소를 따로 만드세요. |
 | `max_group_expansion_limit` | `max_page_size`와 같음 | 그룹을 펼칠 때 한 번에 받는 수 |
 | `max_column_filters` | 100 | 필터 수. 단계별 필터는 단계마다 |
-| `max_sorting` · `max_grouping` | 20 · 10 | 정렬 · 그룹 열 수 |
+| `max_filter_id_columns` | 20 | `name\|memo`처럼 필터 하나가 함께 보는 열 수 |
+| `max_sorting` · `max_grouping` | 20 · 10 | 정렬 · 그룹 열 수. 펼칠 그룹의 경로도 `max_grouping`까지 |
 | `max_relation_groups` · `max_relation_conditions` | 20 · 50 | 관계 필터의 조건 그룹 수 · 그룹마다 조건 수 |
-| `max_in_list` | 10,000 | 필터 값에 든 목록의 길이 |
+| `max_linear_terms` | 100 | 선형 필터 하나의 항목 수 |
+| `max_relation_lookups` | 30 | 연결된 행을 찾는 조건 수. 요청 전체에서 [세는 법](../backend-contract.md#모든-백엔드에-공통인-규칙)은 계약 글에 있습니다. |
+| `max_virtual_columns` | 100 | 식 열 수 |
+| `max_pivot_axis_columns` · `max_pivot_value_columns` | 20 · 20 | 피벗의 행이나 열 하나에 놓는 단계 수 · 값으로 쓰는 열 수 |
+| `max_pivot_subtotals` | 35 | 피벗의 소계 조합 수. (행 단계 + 1) × (열 단계 + 1) − 1이고, 조합마다 SQL을 하나씩 더 실행합니다. |
+| `max_pivot_cells` | 5,000,000 | 피벗 응답의 칸 수. 소계까지 더한 줄 수 × (행과 열의 단계 수 + 값마다의 집계 수)이고, 넘으면 다 읽지 않고 멈춥니다. |
+| `max_in_list` | 10,000 | 필터 값에 든 목록 하나의 길이. 요청 하나의 목록을 모두 더해 30,000개(이 값이 더 크면 이 값)를 넘어도 400입니다. 여러 열을 함께 보는 필터의 목록은 열마다 셉니다. |
 | `max_text_length` | 1,000자 | 필터 문자열, 검색어, 식 열의 수식 |
 | `max_path_depth` | 3 | `a.b.c.열`처럼 거치는 관계 수 |
 | `max_filter_json_bytes` | 64KB | GET 요청의 `filter_json` |
 
-POST 본문의 전체 크기는 이 설정으로 막지 못합니다. ASGI 서버나 프록시에서 제한하세요.
+POST 본문의 전체 크기와 SQL의 실행 시간은 이 설정으로 막지 못합니다. 본문은 ASGI 서버나 프록시에서, 시간은 [데이터베이스에서](../backend-contract.md#모든-백엔드에-공통인-규칙) 제한하세요.
 
 ### 오류 응답
 
 | 상태 | 원인 |
 |---|---|
-| 400 | 허용하지 않은 열, 지원하지 않는 연산자, 잘못된 날짜나 열거형 값, 상한 초과, `sorting` 형식 오류, JSON이 아닌 `filter_json` |
-| 422 | 그 밖의 요청 형식 오류. 음수 페이지 번호나 빈 단계 목록. GET의 `filter_json`은 지원하지 않는 연산자와 `sorting` 형식 오류도 422입니다. |
+| 400 | 허용하지 않은 열, 지원하지 않는 연산자, 잘못된 날짜나 열거형 값, 상한 초과, `sorting` 형식 오류, 지원하지 않는 묶는 단위, JSON이 아닌 `filter_json` |
+| 422 | 그 밖의 요청 형식 오류. 음수 페이지 번호나 빈 단계 목록. GET의 `filter_json`은 지원하지 않는 연산자와 묶는 단위, `sorting` 형식 오류도 422입니다. |
 | 404 | `get_by_idx()`로 찾는 행이 없음 |
 
 <a id="contract"></a>
@@ -317,7 +328,7 @@ orders = TableQuery(Order, OrderRow, aggregations=[p90])
 
 ### GraphQL, 웹소켓, 메시지 큐
 
-`response_to_json(response)`은 REST와 같은 형식의 딕셔너리를 돌려줍니다. 다른 전송 방식에서도 이 값을 그대로 보내면 됩니다. GraphQL 연결 예는 [GraphQL 로 붙이기](../graphql.md)에 있습니다.
+`response_to_json(response)`은 REST와 같은 형식의 딕셔너리를 돌려줍니다. 다른 전송 방식에서도 이 값을 그대로 보내면 됩니다. GraphQL 연결 예는 [GraphQL로 붙이기](../graphql.md)에 있습니다.
 
 표의 필터와 열 배치를 저장하는 기능은 이 패키지에 없습니다. 앱에서 만드는 방법은 [서버에 프리셋 저장하기](docs/preset-api.md)에 있습니다.
 

@@ -154,7 +154,7 @@ export function compareCase(c, actual, primaryKey = "idx") {
   if (expect.groups !== undefined) problems.push(...compareGroups(expect.groups, actual.groups));
   if (expect.pivot !== undefined) problems.push(...comparePivot(expect.pivot, actual.pivot));
   if (expect.pivot && expect.ordered && actual.pivot) {
-    const axes = c.pivot.axes[0].map(axis => axis.alias ?? axis.source);
+    const axes = c.pivot.axes[0].map(axis => axis.alias || ((axis.transform ?? "none") === "none" ? axis.source : `${axis.source}_${axis.transform}`));
     const order = facts => [...new Set(facts.map(fact => show(axes.map(key => fact.dims[key]))))];
     const want = order(expect.pivot), got = order(actual.pivot);
     if (show(want) !== show(got)) problems.push(`피벗 행 순서: 기대 ${show(want)} · 받음 ${show(got)}`);

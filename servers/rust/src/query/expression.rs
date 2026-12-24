@@ -365,6 +365,11 @@ pub(crate) fn validate_arith(
                 if !arg.is_temporal() {
                     return Err(format!("{INVALID_OPERAND} {name} 에는 날짜 · 시각만 쓸 수 있습니다."));
                 }
+                // 빈 괄호 `()` 가 끼면 앞의 검사는 바깥 함수의 이름으로 본다 — 짝이 정해진 여기서 다시 본다
+                let allowed: &[&str] = if *name == "DATE_TRUNC" { &DATE_PRECISIONS } else { &EXTRACT_FIELDS };
+                if !allowed.contains(&field.as_str()) {
+                    return Err(format!("{INVALID_OPERAND} {name} 의 첫 인자가 올바르지 않습니다."));
+                }
                 if arg == IdentKind::Date && matches!(field.as_str(), "hour" | "minute" | "second") {
                     return Err(format!("{INVALID_OPERAND} 날짜 열에는 시각 단위 '{field}' 가 없습니다."));
                 }
@@ -383,6 +388,9 @@ pub(crate) fn validate_arith(
     }
     if stack[0].0.is_temporal() {
         return Err("날짜 결과는 아직 지원하지 않습니다 — 가상 컬럼 결과는 숫자·글자·참/거짓만 됩니다.".into());
+    }
+    if stack[0].0 != IdentKind::Value {
+        return Err(format!("{INVALID_OPERAND} 숫자 식의 결과가 숫자가 아닙니다."));
     }
     Ok(())
 }
@@ -462,10 +470,13 @@ impl<'a> Ctx<'a> {
                     stack.push(Item::Sql(value));
                 }
                 Token::Number(text) => {
-                    let value = if text.contains('.') {
-                        Expr::val(text.parse::<f64>().map_err(|e| e.to_string())?)
-                    } else {
-                        Expr::val(text.parse::<i64>().map_err(|e| e.to_string())?)
+                    // 소수와 64비트를 넘는 정수는 실수로
+                    let value = match text.parse::<i64>() {
+                        Ok(integer) => Expr::val(integer),
+                        Err(_) => {
+                            let number = text.parse::<f64>().ok().filter(|n| n.is_finite());
+                            Expr::val(number.ok_or("수식의 숫자가 너무 크다")?)
+                        }
                     };
                     stack.push(Item::Sql(value));
                 }

@@ -5,6 +5,7 @@ import type {
 } from "../pivot/runClientPivot";
 import { pivotSegment, PIVOT_SEPARATOR, allPivotNode, pivotAxisLabel, axisKeyOf, contractAggOf, valueKeyOf, pivotSpecAtDepth, samePivotValue, splitPivotPath } from "../pivot/runClientPivot";
 import { compareValues } from "../utils/compare";
+import type { BucketLabel } from "../grouping/transforms";
 
 /**
  * 백엔드 `PivotBuilder` 응답.
@@ -306,9 +307,12 @@ export interface ServerPivotLongResponse {
 
 /** `serverPivotResultFromLong` 의 옵션 — 축 값 라벨 바꾸기와 행 순서를 정한다. */
 export interface ServerPivotLongOptions<T = unknown> {
+  /** 표의 열 정의 — 선택지가 있는 축의 값에 이름을 붙인다. */
   columns?: import("../types/column").TableColumnDefs<T>;
   /** 변환 없는 축의 값 → 라벨. `undefined` 면 서버가 준 라벨을 쓴다 */
   labelOf?: LabelResolver;
+  /** 구간 · 빈 값 · 전체의 이름 — `runClientPivot` 의 것과 같다. 서버가 기본과 다르게 준 이름은 그대로 둔다 */
+  bucketLabel?: BucketLabel;
   /**
    * 행 순서 — `ServerPivotOptions.rowOrder` 와 같다
    * @default "value"
@@ -497,6 +501,7 @@ export function serverPivotResultFromLong<T = unknown>(
         label,
         value: bucket.value,
         source: axis.source,
+        transform: axis.transform,
         depth,
         children: isLeaf ? undefined : buildColumns(bucket.facts, depth + 1, key, labels),
       });
@@ -582,6 +587,7 @@ export function serverPivotResultFromLong<T = unknown>(
         label: pivotAxisLabel(rowSpecs, depth, bucket.value, labelFor(axis, name, bucket.value)),
         value: bucket.value,
         source: axis.source,
+        transform: axis.transform,
         depth,
         cells: exactCells(bucket.facts, rowValues),
         total: exactOr(bucket.facts, rowValues, []),
@@ -604,5 +610,5 @@ export function serverPivotResultFromLong<T = unknown>(
   }, options.columns, (key, depth) => {
     const facts = groups.get(key)!;
     return exactOr(facts, [], colNames.slice(0, depth + 1).map(name => dimValue(facts[0]!, name)));
-  }, request);
+  }, request, options.bucketLabel);
 }

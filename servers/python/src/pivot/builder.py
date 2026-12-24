@@ -14,13 +14,15 @@ import logging
 import math
 from typing import Any, Callable, Dict, List, Optional, Tuple, Type
 
-from sqlalchemy import Boolean, Date, DateTime, Enum, Float, Integer, Numeric, String, and_, case, false, or_
+from sqlalchemy import Boolean, Date, DateTime, Enum, Float, Integer, Numeric, String, and_, case, false, or_, type_coerce
 from sqlalchemy.sql import Select
 from sqlalchemy.sql.expression import CTE
 from sqlalchemy.types import TypeDecorator
 from sqlmodel import Session, SQLModel, func, select
 
 from ..errors import HTTPException
+from ..limits import MAX_OFFSET
+from ..query.filters.coerce import coerce_value, python_type
 from .transforms import TransformRegistry, _dim_key, transform_labels
 from .types import (
     COLUMN_TYPE_AGG_FUNCS,
@@ -69,6 +71,7 @@ class PivotBuilder:
         session: Session,
         meta: Optional[Dict[str, ColumnMetaInfo]] = None,
         code_name_loader: Optional["CodeNameLoader"] = None,
+        max_cells: Optional[int] = None,
     ):
         """
         Args:
@@ -78,8 +81,10 @@ class PivotBuilder:
                   호출자가 도메인별 메타를 만들어 주입한다 (PivotBuilder 는 도메인 무지).
             code_name_loader: ``type == "common_code"`` 컬럼의 값(idx)을 표시 이름으로 바꾸는
                   콜백 ``(session, [idx, ...]) -> {idx: name}``. 없으면 원래 값을 쓴다.
+            max_cells: 응답의 칸 수(줄 × 축 단계와 집계 수) 상한. 넘으면 400. None 이면 없다.
         """
         self.session = session
+        self._max_cells = max_cells
         self._code_name_loader = code_name_loader
         self._cte: Optional[CTE] = None
         self._spec: Optional[PivotSpec] = None
@@ -143,19 +148,21 @@ class PivotBuilder:
 
         # ── GROUP BY 컬럼 표현식 ──────────────────────────────────────
         group_exprs = []
-        for cs in all_col_specs:
+        for i, cs in enumerate(all_col_specs):
             kind = self._column_type(cs.source)
             if cs.transform != ColumnTransform.NONE and kind and cs.transform not in COLUMN_TYPE_TRANSFORMS.get(kind, []):
                 raise HTTPException(400, f"pivot: '{cs.source}' 에는 {cs.transform.value} 변환을 쓸 수 없다")
             transform = TransformRegistry.get(cs.transform)
             expr = transform.apply(self._source_column(cs.source))
-            group_exprs.append(expr.label(cs.result_name))
+            # 별칭을 SQL 이름으로 쓰면 `amount@@SUM` 같은 별칭이 집계 칸과 겹친다
+            group_exprs.append(expr.label(f"d{i}"))
 
         # ── SELECT: dim 컬럼 + value agg 컬럼 ───────────────────────
         select_cols = list(group_exprs)
         unique_vals = self._unique_values()
         if spec.sort:
             self._validate_agg(spec.sort.value, spec.sort.agg)
+        sort_column = self._sort_column(group_exprs[len(spec.rows):])
         for v in unique_vals:
             for agg_fn in self._resolve_aggs_for_value(v):
                 self._validate_agg(v.source, agg_fn)
@@ -178,14 +185,16 @@ class PivotBuilder:
                     if cs.source == page_spec.group_column:
                         group_expr = expr
                         break
-            sort_metric = self._sort_metric(all_col_specs, group_exprs)
+            sort_metric = self._sort_metric([condition for condition, _ in sort_column.values()])
             keys_query = select(group_expr).select_from(self._cte).group_by(group_expr)
             if sort_metric is not None:
                 order = sort_metric.desc() if spec.sort and spec.sort.direction == "desc" else sort_metric.asc()
                 keys_query = keys_query.order_by(order.nulls_last(), group_expr.asc().nulls_last())
             else:
                 keys_query = keys_query.order_by(group_expr.asc().nulls_last())
-            total_row_groups = self.session.execute(select(func.count()).select_from(keys_query.subquery())).scalar()
+            total_row_groups = self.session.execute(
+                select(func.count()).select_from(keys_query.order_by(None).subquery())
+            ).scalar()
             page_keys = [
                 r[0]
                 for r in self.session.execute(
@@ -202,13 +211,26 @@ class PivotBuilder:
             query = query.where(page_cond)
         # 차원 레이블과 동점 정렬이 첫 등장 순서를 쓰므로 두 DB에서 같은 순서를 보장한다.
         query = query.order_by(*(expr.asc().nulls_last() for expr in group_exprs))
-        rows = self.session.execute(query).fetchall()
+        rows_left = max_rows = None if self._max_cells is None else self._max_cells // len(select_cols)
+
+        def fetch(statement) -> list:
+            """다 받기 전에 끊는다 — 값이 수만 가지인 축에 소계를 겹치면 줄이 원본의 수십 배가 된다."""
+            nonlocal rows_left
+            if rows_left is None:
+                return self.session.execute(statement).fetchall()
+            fetched = self.session.execute(statement.limit(rows_left + 1)).fetchall()
+            if len(fetched) > rows_left:
+                raise HTTPException(400, f"pivot: 결과가 너무 크다 (최대 {max_rows}줄). 필터로 줄이거나 행이나 열의 단계를 줄이세요")
+            rows_left -= len(fetched)
+            return fetched
+
+        rows = fetch(query)
 
         # ── Fact 목록 생성 ────────────────────────────────────────────
         facts = [self._fact(row, all_col_specs, unique_vals) for row in rows]
 
         if spec.rows and spec.sort is not None:
-            facts = self._sort_facts(facts, page_keys)
+            facts = self._sort_facts(facts, page_keys, {name: key for name, (_, key) in sort_column.items()})
 
         # 소계 · 총계 꼭짓점 — 같은 소스 · 같은 페이지 조건으로 축 앞부분만 다시 묶는다 (HAVING 은 화면이 말단 행에만 건다)
         rolled: List[Fact] = []
@@ -225,7 +247,7 @@ class PivotBuilder:
                 if kept_exprs:
                     vertex = vertex.group_by(*kept_exprs).order_by(*(e.asc().nulls_last() for e in kept_exprs))
                 folded = [cs.result_name for i, cs in enumerate(all_col_specs) if i not in kept]
-                for row in self.session.execute(vertex).fetchall():
+                for row in fetch(vertex):
                     fact = self._fact(row, kept_specs, unique_vals)
                     fact.rolled_up = folded
                     rolled.append(fact)
@@ -298,23 +320,26 @@ class PivotBuilder:
         """소계 꼭짓점 (행 앞 r 단계, 열 앞 c 단계) — 큰 것부터, 맨 아래 칸 (R, C) 는 뺀다. 네 백엔드가 같은 차례다."""
         return [(r, c) for r in range(n_rows, -1, -1) for c in range(n_cols, -1, -1) if (r, c) != (n_rows, n_cols)]
 
+    @staticmethod
+    def _axis_value(val: Any) -> Any:
+        # int / str / bool 은 그대로. Decimal / numpy 등만 float 으로.
+        if val is not None and hasattr(val, "__float__") and not isinstance(val, (str, bool, int, float)):
+            val = float(val)
+        # SQL EXTRACT('year'/'month'/'quarter'/...) 는 double 반환 →
+        # 정수 float (1.0, 2023.0) 은 int 로 정규화하여 transform_label_map (key=int) 와 매칭.
+        if isinstance(val, float) and val.is_integer():
+            val = int(val)
+        # 소스 데이터의 NaN/Inf 는 JSON 직렬화 불가 → NULL 취급
+        if isinstance(val, float) and not math.isfinite(val):
+            val = None
+        return val
+
     def _fact(self, row, col_specs, unique_vals) -> Fact:
         """SQL 결과 한 줄 → Fact. 축 값은 JSON 에 맞게 고르고, 값은 수(없으면 0)로 싣는다."""
         row_dict = row._mapping if hasattr(row, "_mapping") else dict(zip(row.keys(), row))
         dim_values: Dict[str, Any] = {}
-        for cs in col_specs:
-            val = row_dict.get(cs.result_name)
-            # int / str / bool 은 그대로. Decimal / numpy 등만 float 으로.
-            if val is not None and hasattr(val, "__float__") and not isinstance(val, (str, bool, int, float)):
-                val = float(val)
-            # SQL EXTRACT('year'/'month'/'quarter'/...) 는 double 반환 →
-            # 정수 float (1.0, 2023.0) 은 int 로 정규화하여 transform_label_map (key=int) 와 매칭.
-            if isinstance(val, float) and val.is_integer():
-                val = int(val)
-            # 소스 데이터의 NaN/Inf 는 JSON 직렬화 불가 → NULL 취급
-            if isinstance(val, float) and not math.isfinite(val):
-                val = None
-            dim_values[cs.result_name] = val
+        for cs, val in zip(col_specs, row):  # 축 칸이 앞이고 집계 칸이 뒤다
+            dim_values[cs.result_name] = self._axis_value(val)
 
         values: Dict[str, float] = {}
         for v in unique_vals:
@@ -358,23 +383,43 @@ class PivotBuilder:
             return [AggFunc.COUNT, AggFunc.COUNT_DISTINCT]
         return COLUMN_TYPE_AGG_FUNCS.get(col_type, COLUMN_TYPE_AGG_FUNCS["number"])
 
-    def _sort_metric(self, all_col_specs, group_exprs):
+    def _sort_column(self, column_exprs) -> Dict[str, Tuple[Any, str]]:
+        """정렬 열의 값을 그 열의 타입으로 읽는다 — {이름: (SQL 조건, facts 와 견줄 키)}. 쪽을 나누지 않아도 읽지 못하면 400."""
+        assert self._spec is not None
+        wanted = (self._spec.sort.column if self._spec.sort else None) or {}
+        out: Dict[str, Tuple[Any, str]] = {}
+        for cs, expr in zip(self._spec.columns, column_exprs):
+            if cs.result_name not in wanted:
+                continue
+            raw = wanted[cs.result_name]
+            if isinstance(raw, (list, dict)):
+                raise HTTPException(400, "spec: sort.column 의 값은 목록이나 객체일 수 없다")
+            # `date()` · `floor()` 의 식은 타입을 모른다 — 값을 읽을 타입을 알려 준다
+            if cs.transform == ColumnTransform.DATE:
+                expr = type_coerce(expr, Date())
+            elif cs.transform != ColumnTransform.NONE:
+                expr = type_coerce(expr, Float())
+            try:
+                value = coerce_value(expr, raw)
+            except ValueError as e:
+                raise HTTPException(400, f"spec: sort.column 의 값이 '{cs.result_name}' 에 맞지 않다 — {e}") from e
+            # 타입을 모르는 열(enum)은 값을 바꾸지 않았다
+            key = raw if python_type(expr) is None else self._axis_value(getattr(value, "value", value))
+            out[cs.result_name] = (expr == value, _dim_key(key))
+        return out
+
+    def _sort_metric(self, conds: List[Any]):
         """정렬 기준 집계식 — 고른 말단 열에만 값을 흘려(CASE) 집계한다. 열 조건이 없으면 행 합계다."""
         assert self._spec is not None
         sort = self._spec.sort
         if sort is None:
             return None
         src = self._source_column(sort.value)
-        if sort.column:
-            conds = []
-            for cs, expr in zip(all_col_specs, group_exprs):
-                if cs.result_name in sort.column:
-                    conds.append(expr == sort.column[cs.result_name])
-            if conds:
-                src = case((and_(*conds), src), else_=None)
+        if conds:
+            src = case((and_(*conds), src), else_=None)
         return self._agg(src, sort.agg)
 
-    def _sort_facts(self, facts: List["Fact"], page_keys):
+    def _sort_facts(self, facts: List["Fact"], page_keys, wanted: Dict[str, str]):
         """facts 를 정렬 기준으로 세운다 — 첫 행 축 그룹은 SQL 이 정한 페이지 순서(있으면)를, 그 아래 행은 파이썬 합으로.
 
         프론트는 facts 의 등장 순서로 행을 세우므로 여기 순서가 곧 화면 순서다.
@@ -383,12 +428,10 @@ class PivotBuilder:
         sort = self._spec.sort
         assert sort is not None
         row_names = [cs.result_name for cs in self._spec.rows]
-        col_names = [cs.result_name for cs in self._spec.columns]
         value_key = f"{sort.value}@@{sort.agg.value}"
-        wanted = {k: _dim_key(v) for k, v in (sort.column or {}).items()}
 
         def matches(fact: Fact) -> bool:
-            return all(_dim_key(fact.dim_values.get(k)) == v for k, v in wanted.items() if k in col_names)
+            return all(_dim_key(fact.dim_values.get(k)) == v for k, v in wanted.items())
 
         # 행 조합(전 행 축) 별 지표 — 고른 열(또는 전 열)의 값 합
         metric: Dict[tuple, float] = {}
@@ -462,7 +505,7 @@ class PivotBuilder:
         된다. 틀린 요청은 서버 오류가 아니다 — ValueError 는 400 으로 매핑된다.
         """
         assert self._cte is not None
-        col = getattr(self._cte.c, name, None)
+        col = self._cte.c.get(name)  # getattr 는 `keys` 같은 이름에 열 대신 메서드를 준다
         if col is None:
             raise ValueError(f"피벗 소스에 없는 컬럼: {name}")
         return col
@@ -472,6 +515,9 @@ class PivotBuilder:
             raise ValueError("소스 설정 필요: from_model(), from_query(), from_cte()")
         if self._spec is None:
             raise ValueError("Pivot 스펙 설정 필요: pivot(spec)")
+        page = self._spec.group_pagination
+        if self._spec.rows and page is not None and page.enabled and (page.page - 1) * page.page_size > MAX_OFFSET:
+            raise HTTPException(400, "spec.group_pagination: 페이지 위치(page × page_size)가 너무 크다")
 
     def _count_total_rows(self) -> Optional[int]:
         assert self._cte is not None

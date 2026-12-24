@@ -1,5 +1,6 @@
 import { PIVOT_SEPARATOR, contractAggOf, pivotSpecAtDepth, splitPivotPath, valueKeyOf, type PivotColumnSpec, type PivotResult, type PivotRowNode, type PivotSpec } from "./runClientPivot";
 import type { ColumnTransform } from "./transforms";
+import { bucketLabel, type BucketLabel } from "../grouping/transforms";
 
 /** 차트 모양 — 그리기는 앱의 차트 라이브러리가 한다 */
 export type PivotChartMark = "bar" | "stackedBar" | "groupedBar" | "line" | "area" | "stackedArea" | "heatmap";
@@ -14,6 +15,7 @@ export interface PivotChartOptions {
 
 /** `planChart` 의 결과 — 그릴 모양과 긴 꼴 자료 */
 export interface PivotChartPlan {
+  /** 그릴 모양. */
   mark: PivotChartMark;
   /** 지정한 모양이면 추천과 달리 음수가 있어도 쌓는 등 그대로 그린다 */
   explicit?: true;
@@ -62,9 +64,9 @@ const transformOf = (axis: readonly PivotColumnSpec[]) => (axis[axis.length - 1]
  *
  * @param result - 그 명세로 센 피벗 결과(`usePivot().result`).
  * @param spec - 깊이 · 경로를 담은 명세(`usePivot` 에 준 것 + 지금 깊이 · 경로면 결과와 맞는다).
- * @param options - 그릴 값 키(없으면 첫 값) · 모양 · 가로축.
+ * @param options - 그릴 값 키(없으면 첫 값) · 모양 · 가로축 · 채운 기간의 이름(결과에 준 `bucketLabel` 과 같은 것).
  */
-export function planChart(result: PivotResult, spec: PivotSpec, options: PivotChartOptions & { valueKey?: string } = {}): PivotChartPlan {
+export function planChart(result: PivotResult, spec: PivotSpec, options: PivotChartOptions & { valueKey?: string; bucketLabel?: BucketLabel } = {}): PivotChartPlan {
   const { view } = splitPivotPath(pivotSpecAtDepth(spec));
   const valueKey = options.valueKey ?? result.valueKeys[0]!;
   const value = spec.values.find((v) => valueKeyOf(v) === valueKey) ?? spec.values[0]!;
@@ -111,7 +113,7 @@ export function planChart(result: PivotResult, spec: PivotSpec, options: PivotCh
   const yearBand = axis.length === 2 && axis[0]?.transform === "year" && axis[0].source === axis[1]?.source
     && (xT === "year_month" || xT === "year_quarter");
   if (!customTicks && (axis.length === 1 || yearBand) && (xT === "year" || xT === "year_month" || xT === "year_quarter") && ticks.length > 1) {
-    ticks = fillPeriods(ticks, xT, yearBand);
+    ticks = fillPeriods(ticks, xT, yearBand, options.bucketLabel ?? bucketLabel);
   }
 
   const seriesOver = !(xAxis === "columns" ? ranked : filteredCols) && series.length > MAX_SERIES;
@@ -199,7 +201,7 @@ function topBy<T>(items: readonly T[], score: (item: T) => number, n: number): T
 }
 
 /** 연도 · 연-월 · 연-분기 눈금 사이의 빈 기간을 채운다 — 키는 그 변환의 값(2026 · 202611 · 20264) */
-function fillPeriods(all: Leaf[], transform: "year" | "year_month" | "year_quarter", yearBand: boolean): Leaf[] {
+function fillPeriods(all: Leaf[], transform: "year" | "year_month" | "year_quarter", yearBand: boolean, name: BucketLabel): Leaf[] {
   // 날짜 없는 행의 눈금(빈 값)은 채우기에서 빼고 맨 뒤에 둔다
   const period = (t: Leaf) => Number(yearBand ? t.key.split(PIVOT_SEPARATOR)[1] : t.key);
   const isPeriod = (t: Leaf) => t.key !== "" && Number.isInteger(period(t));
@@ -210,12 +212,9 @@ function fillPeriods(all: Leaf[], transform: "year" | "year_month" | "year_quart
   const toIndex = (n: number) => transform === "year" ? n : transform === "year_month" ? Math.floor(n / 100) * 12 + (n % 100) - 1 : Math.floor(n / 10) * 4 + (n % 10) - 1;
   const fromIndex = (i: number) => transform === "year" ? i : transform === "year_month" ? Math.floor(i / 12) * 100 + (i % 12) + 1 : Math.floor(i / 4) * 10 + (i % 4) + 1;
   const missing = (n: number): Leaf => {
-    if (transform === "year") return { key: String(n), label: `${n}년` };
+    if (!yearBand) return { key: String(n), label: name(n, transform) };
     const year = Math.floor(n / (transform === "year_month" ? 100 : 10));
-    const label = transform === "year_month" ? `${n % 100}월` : `${n % 10}분기`;
-    return yearBand
-      ? { key: `${year}${PIVOT_SEPARATOR}${n}`, label, band: `${year}년` }
-      : { key: String(n), label: `${year}년 ${label}` };
+    return { key: `${year}${PIVOT_SEPARATOR}${n}`, label: name(n, transform, true), band: name(year, "year") };
   };
   const indexes = nums.map(toIndex);
   const lo = Math.min(...indexes), hi = Math.max(...indexes);

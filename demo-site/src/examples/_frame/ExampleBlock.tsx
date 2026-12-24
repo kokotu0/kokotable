@@ -190,7 +190,9 @@ function ExampleBlock({ name, mod, source }: { name: string; mod: ExampleModule;
   const hasBoth = modes.includes("client") && modes.includes("server");
   const compare = Boolean(meta.compare) && hasBoth && !STATIC_SITE;
   const siteMode = useSiteMode();
-  const mode = meta.local ? "client" : siteMode;
+  // 서버 없이 올린 사이트에서도 서버 모드 전용 예제를 눌러 볼 수 있게 브라우저가 대신 답한다(recorder)
+  const simulated = STATIC_SITE && !modes.includes("client") && !meta.backendOnly;
+  const mode = meta.local ? "client" : simulated ? "server" : siteMode;
   const { backend, renderer, density, spacing, striped, lines, searchMode, batchSize } = useDemoSettings();
   const api = DEMO_APIS[backend];
   const supported = modes.includes(mode) && (meta.local || !!api);
@@ -701,7 +703,7 @@ function Stats({ mode, recorder, resource, pivot }: { mode: ExampleMode; recorde
         {v.state === "ok" && (
           <>
             <code>GET /{resource}/all</code> <b>{formatReceived(v.value)}</b> · <b>{formatMs(v.value.ms)}</b> ·{" "}
-            {v.value.body.length.toLocaleString()}행 — 그 뒤 조작은 요청 없이 브라우저가 계산
+            {v.value.body.length.toLocaleString()}행<span className="ex-stats-more"> — 그 뒤 조작은 요청 없이 브라우저가 계산</span>
           </>
         )}
         {v.state === "error" && "전체 행을 받지 못했습니다"}
@@ -712,6 +714,9 @@ function Stats({ mode, recorder, resource, pivot }: { mode: ExampleMode; recorde
   const done = records[0];
   const scope = pivot && <span className="ex-mode server">주문 목록만 · 교차표는 별도 조회</span>;
   if (cached) return <p className="ex-stats">{scope}캐시에서 표시 · {describeResponse(cached)} — 추가 요청 없음</p>;
+  if (STATIC_SITE && done?.state === "ok") {
+    return <p className="ex-stats">{scope}<span>요청 #{done.seq} · 서버가 없는 사이트라 브라우저가 대신 답했습니다 · {describeResponse(done)}</span></p>;
+  }
   if (done?.state !== "ok") {
     return <p className="ex-stats">{done?.error ?? (done?.state === "aborted" ? "요청이 취소됐습니다" : "요청을 보내는 중…")}</p>;
   }

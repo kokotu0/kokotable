@@ -14,7 +14,8 @@ final class NumberFilter {
         String text = v.asText("").strip();
         if (text.isEmpty()) return null;
         try {
-            if (text.matches("[+-]?[0-9]+")) return Long.valueOf(text);
+            // 64비트를 넘는 정수는 실수로 견준다
+            if (text.matches("[+-]?[0-9]+") && new java.math.BigInteger(text).bitLength() < 64) return Long.valueOf(text);
             if (!text.matches("[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][+-]?[0-9]+)?"))
                 throw new NumberFormatException();
             double n = Double.parseDouble(text);

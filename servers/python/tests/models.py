@@ -6,7 +6,7 @@ created_at, items (1:N), planned/actual process/finish dates.
 """
 
 import enum
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Optional
 
 from pydantic import NaiveDatetime
@@ -76,3 +76,19 @@ class Article(SQLModel, table=True):
     idx: Optional[int] = Field(default=None, primary_key=True)
     title: str
     body: Optional[str] = None
+
+
+class Trip(SQLModel, table=True):
+    __tablename__ = "kts_trip"
+
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    stops: List["TripStop"] = Relationship()
+
+
+class TripStop(SQLModel, table=True):
+    __tablename__ = "kts_trip_stop"
+
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    trip_idx: int = Field(foreign_key="kts_trip.idx")
+    day: Optional[date] = None
+    weight: Optional[int] = None

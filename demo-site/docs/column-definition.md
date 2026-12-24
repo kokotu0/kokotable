@@ -124,7 +124,7 @@ export const columns = defineColumns<Order>([
 |---|---|
 | 저장된 값을 그대로 보여 줄 때 | `options: ["대기", "완료"]` |
 | 저장된 값과 보여 줄 이름이 다를 때 | `options: [{ value: "VIP", label: "최우수" }]` |
-| 서버에서 목록을 받을 때 | `options: load(fetchCustomers)`. 표마다 한 번만 호출합니다. |
+| 서버에서 목록을 받을 때 | `options: load(fetchCustomers)`. 표마다 한 번만 호출합니다. 함수가 쓰는 값이 바뀔 때 다시 받으려면 열을 `useMemo`로 감싸고 그 값을 의존성에 넣으세요. 표보다 위의 컴포넌트에서 열을 만들고 받은 목록을 그 상태에 담을 때도 `useMemo`가 필요합니다. |
 | 앞에서 고른 값에 따라 목록이 줄어들 때 | `options: cascade({ … })`([종속 필터](guides/filters-cascade.md)) |
 | 더 이상 쓰지 않는 값일 때 | `{ value: "OLD", label: "예전 등급", inactive: true }` |
 
@@ -210,6 +210,6 @@ export const width: number | undefined = customOf(columns[0])?.exportWidth;
 
 ## TanStack 옵션 쓰기 — `props`
 
-위 옵션으로 안 되는 설정은 `props`에 TanStack Table의 열 옵션을 그대로 적습니다. 예를 들어 `props: { enableHiding: false }`는 사용자가 그 열을 숨기지 못하게 합니다. `props`는 다른 옵션보다 나중에 적용됩니다.
+위 옵션으로 안 되는 설정은 `props`에 TanStack Table의 열 옵션을 그대로 적습니다. 예를 들어 `props: { enableHiding: false }`는 사용자가 그 열을 숨기지 못하게 합니다. `props`는 다른 옵션보다 나중에 적용됩니다. `sortingFn`과 `filterFn`은 적어도 쓰이지 않습니다. 정렬과 필터는 서버와 같은 규칙으로 표가 직접 하기 때문입니다.
 
 다음: [셀 정의](cell-definition.md)

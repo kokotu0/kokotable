@@ -3,13 +3,14 @@ import { flexRender, type Column, type RowData } from "@tanstack/react-table";
 import type {
   AggregateResult, AggregateValues, AggregationDef, AggregationId,
 } from "../../../../core/src/grouping/aggregate";
-import { aggregations as defaultAggregations, isBuiltinAggregation } from "../../../../core/src/grouping/aggregate";
+import { aggregations as defaultAggregations } from "../../../../core/src/grouping/aggregate";
 import type { OptionLabels } from "../../../../core/src/columns/optionLabels";
 import { localizeOptions } from "../../../../core/src/columns/optionLabels";
 import { aggRenderOf } from "../../../../core/src/columns/presets/composite";
 import { aggregationOf, columnDataType, columnValueKind, selectOptionsOf } from "../../../../core/src/columns/read";
 import type { Registry } from "../../../../core/src/registry";
 import type { GroupTreeNode } from "../../../../core/src/grouping/grouping";
+import { relabelBucket, type BucketLabel } from "../../../../core/src/grouping/transforms";
 import { groupColumnLabel } from "./columns";
 
 /** depth 1단계당 들여쓰기 (MUI spacing 단위 — 8px). 그룹값 셀과 집계 셀에 같이 적용한다 */
@@ -38,15 +39,16 @@ function isBooleanColumn<T extends RowData>(column: Column<T, unknown>): boolean
  *
  * @param node - 대상 그룹 노드.
  * @param column - 대상 열.
- * @param optionLabels - 전체·빈 값·참/거짓 선택지의 표시 문구.
+ * @param optionLabels - 전체·빈 값·참/거짓 선택지와 묶은 구간의 표시 문구.
  */
 export function resolveGroupValue<T extends RowData>(
   node: GroupTreeNode<T>,
   column: Column<T, unknown> | undefined,
-  optionLabels?: Partial<OptionLabels> & { emptyOption?: string },
+  optionLabels?: Partial<OptionLabels> & { emptyOption?: string; bucketLabel?: BucketLabel },
 ): ReactNode {
   const value = node.groupValue;
   if (node.label !== undefined && node.label !== null && node.label !== "") {
+    if (node.transform && optionLabels?.bucketLabel) return relabelBucket(node.label, value, node.transform, optionLabels.bucketLabel);
     // 코어가 써넣은 선택지("참"·"거짓")는 정의를 만들 때의 기본 문구라 Provider 문구로 다시 찾는다
     const builtin = optionLabels && column
       ? localizeOptions(selectOptionsOf(column.columnDef), optionLabels)?.find((o) => o.labelKey && o.value === String(value))
@@ -121,7 +123,7 @@ export type AggregateCellModel =
     kind: "chip";
     /** 지금 보이는 집계 함수. */
     aggFn: AggregationId;
-    /** 그 함수의 값 — 숫자·글자가 아니면 글자로 바꾼 것. */
+    /** 그 함수의 값 — `Date` 는 epoch ms, 그 밖에 숫자·글자가 아니면 글자로 바꾼 것. */
     value: number | string;
     /** 값이 있는 함수 목록 — 칩을 눌러 고르는 후보. */
     options: AggregationId[];
@@ -134,8 +136,8 @@ export type AggregateCellModel =
 /**
  * 집계 셀 내용 모델. 그릴 것이 없으면 `null`.
  *
- * 우선순위: `aggRenderOf(column)` → 카테고리형은 `count`·`count_distinct` + 사용자 집계(`applies` 참)만, boolean 은
- * `applies("boolean")` 인 것만 (내장: `count_true`·`count`·`count_distinct`·`ratio`) → 칩
+ * 우선순위: `aggRenderOf(column)` → 카테고리형과 boolean 은 `applies(열 종류)` 인 것만(집계 메뉴가 내놓는 후보와 같다.
+ * 내장: 카테고리형 `count`·`count_distinct`·`ratio`·`mode`, boolean `count_true`·`count`·`count_distinct`·`ratio`) → 칩
  * (선택된 함수 = `selection[columnId]`, 없으면 첫 값. 함수가 둘 이상이면 칩을 눌러 바꾼다).
  * 대상은 `aggregationOf(column).enabled` / `aggRenderOf(column)` 이 있거나 `node.aggregates[columnId]` 가 있는 컬럼뿐이다.
  *
@@ -163,21 +165,13 @@ export function resolveAggregateCell<T extends RowData>({
 
   if (!perColumn) return null;
 
-  const dataType = columnDataType(column.columnDef);
-  const keep = (fn: AggregationId): boolean => {
-    if (isCategoricalColumn(column)) {
-      // 내장은 개수·고유 개수만 (최빈값 등은 그룹 행에 길게 찍히므로 뺀다); 사용자 집계는 `applies` 를 따른다.
-      // 설정 팝오버가 내놓는 후보와 같아야 한다 — 고를 수 있는데 렌더러가 버리면 셀이 빈다
-      if (fn === "count" || fn === "count_distinct") return true;
-      if (isBuiltinAggregation(fn)) return false;
-      return !!registry.get(fn)?.applies(dataType);
-    }
-    if (isBooleanColumn(column)) return !!registry.get(fn)?.applies(dataType);
-    return true;
-  };
   if (isCategoricalColumn(column) || isBooleanColumn(column)) {
+    // 설정 팝오버가 내놓는 후보와 같아야 한다 — 고를 수 있는데 렌더러가 버리면 셀이 빈다
+    const dataType = columnValueKind(column.columnDef);
     const kept: AggregateValues = {};
-    for (const fn of Object.keys(perColumn)) if (keep(fn) && perColumn[fn] !== undefined) kept[fn] = perColumn[fn];
+    for (const fn of Object.keys(perColumn)) {
+      if (perColumn[fn] !== undefined && registry.get(fn)?.applies(dataType)) kept[fn] = perColumn[fn];
+    }
     perColumn = kept;
   }
 
@@ -192,7 +186,7 @@ export function resolveAggregateCell<T extends RowData>({
   return {
     kind: "chip",
     aggFn: selected,
-    value: typeof value === "number" || typeof value === "string" ? value : String(value),
+    value: typeof value === "number" || typeof value === "string" ? value : value instanceof Date ? value.getTime() : String(value),
     options: available,
     columnLabel: groupColumnLabel(column),
     onChangeAggFn: toggleable ? (fn) => onSelect!(column.id, fn) : undefined,

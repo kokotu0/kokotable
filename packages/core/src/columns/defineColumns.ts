@@ -30,6 +30,7 @@ export interface RelationField {
   type?: "text" | "number" | "boolean" | "select" | "tree" | "isNull";
   /** `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다 */
   options?: readonly RelationInnerOption[] | LoadedOptions<RelationInnerOption>;
+  /** 이 필드에서 고를 수 있는 연산자. 없으면 `type` 에 맞는 전부. */
   operators?: RelationInnerColumn["operators"];
   /** `type: "tree"` 의 단계 필드 (위 → 아래) */
   levels?: RelationInnerColumn["levels"];
@@ -135,11 +136,13 @@ export type KokoColumn<T extends RowData> =
 
 /** 여러 열을 머리글 하나 아래 묶는다(다단 머리글) */
 export interface KokoColumnGroup<T extends RowData> {
+  /** 묶음에는 종류를 적지 않는다 — `type` 이 있으면 열로 읽는다. */
   type?: never;
   /** 묶음 머리글 */
   header: TableColumnDef<T, any>["header"];
   /** 묶음 id. 없으면 글자 머리글을 쓴다 */
   id?: string;
+  /** 묶음 안의 열. 묶음을 또 넣을 수 있다. */
   columns: ReadonlyArray<KokoColumnInput<T>>;
 }
 

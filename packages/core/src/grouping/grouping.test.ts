@@ -4,8 +4,8 @@ import {
   aggregateRows, aggregateValues, aggregationKeysFor, aggregationLabel, aggregationLabels, aggregations,
   defineAggregation, deriveAggregation, isServerAggregation, serverAggregationKeys,
 } from "./aggregate";
-import { allGroupPaths, flattenGroups, groupDepth, groupRows, pathsToDepth } from "./groupRows";
-import { pathKey } from "./grouping";
+import { allGroupPaths, flattenGroups, groupDepth, groupRows, paginateTopGroups, pathsToDepth } from "./groupRows";
+import { isPathWithin, pathKey } from "./grouping";
 import type { TableColumnDefs } from "../types/column";
 
 interface Row {
@@ -131,6 +131,31 @@ describe("groupRows — 트리 구성", () => {
     const tree = groupRows(rows, { grouping: ["dept", "team"] });
     const leaf = tree.find((n) => n.groupValue === "영업")!.children![0]!;
     expect(pathKey(leaf.path)).toBe("dept=영업/team=A");
+  });
+
+  it("빈 값(null · 없음 · 빈 글자)은 한 그룹으로 맨 뒤에 모이고, 글자 \"null\" 과 섞이지 않는다", () => {
+    const blanks = [{ team: "" }, { team: "null" }, { team: null }, {}, { team: "B" }];
+    const shape = (list: typeof blanks) => groupRows(list, { grouping: ["team"] }).map((n) => [n.groupValue, n.count]);
+    expect(shape(blanks)).toEqual([["B", 1], ["null", 1], [null, 3]]);
+    expect(paginateTopGroups(blanks, "team").groupCount).toBe(3);
+    // 빈 글자에 이름을 붙인 선택지는 그 이름을 그대로 쓴다
+    const columns: TableColumnDefs<{ team?: string | null }> = [{ id: "team", header: "팀", meta: { selectOptions: [{ label: "미지정", value: "" }] } }];
+    expect(groupRows(blanks, { grouping: ["team"], columns }).at(-1)!.label).toBe("미지정");
+    // 값이 글자 "null" 인 선택지의 이름은 그 그룹만 쓴다
+    const both: typeof columns = [{ id: "team", header: "팀", meta: { selectOptions: [{ label: "미지정", value: "" }, { label: "코드 N", value: "null" }] } }];
+    expect(groupRows(blanks, { grouping: ["team"], columns: both }).map((node) => node.label)).toEqual([undefined, "코드 N", "미지정"]);
+  });
+
+  it("값에 구분자가 들어도 그룹마다 경로 키가 다르다", () => {
+    const tree = groupRows([
+      { a: "식품/b=음료", b: "x" }, { a: "식품", b: "음료/b=x" }, { a: "식품", b: "음료" }, { a: "식품\\", b: "음료" },
+      { a: null, b: "null" }, { a: "null", b: null }, { a: null, b: null },
+    ], { grouping: ["a", "b"] });
+    const paths = tree.flatMap((node) => [node.path, ...node.children!.map((child) => child.path)]);
+    expect(new Set(paths.map(pathKey)).size).toBe(paths.length);
+    expect(pathKey([{ key: "a", value: "b=c" }])).not.toBe(pathKey([{ key: "a=b", value: "c" }]));
+    // 다른 가지의 그룹을 자기 아래로 보지 않는다
+    for (const node of tree) expect(paths.filter((path) => isPathWithin(path, node.path))).toHaveLength(1 + node.children!.length);
   });
 });
 
@@ -279,6 +304,19 @@ describe("count / count_true — 타입에 맞는 개수", () => {
     expect(aggregationKeysFor("number")).toContain("count");
     expect(aggregationKeysFor("boolean")).toContain("count");
     expect(serverAggregationKeys()).toContain("count");
+  });
+
+  it("최소 · 최대는 숫자와 날짜 컬럼에 뜨고, 빈 글자는 빼고 센다", () => {
+    for (const fn of ["min", "max"]) {
+      expect(aggregationKeysFor("date")).toContain(fn);
+      expect(aggregationKeysFor("datetime")).toContain(fn);
+      expect(aggregationKeysFor("enum")).not.toContain(fn);
+      expect(aggregationKeysFor("text")).not.toContain(fn);
+    }
+    const days = ["2026-11-30", "", "2026-01-02", null];
+    expect(aggregateValues(days, "min")).toBe("2026-01-02");
+    expect(aggregateValues(days, "max")).toBe("2026-11-30");
+    expect(aggregateValues(["", null], "min")).toBeNull();
   });
 
   it("count_true 는 boolean 컬럼에만 뜬다 — 텍스트에 걸면 서버가 캐스팅에 실패한다", () => {

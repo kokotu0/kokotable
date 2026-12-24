@@ -3,9 +3,9 @@ import { KokoTable, useKokoTable } from "kokotable/table";
 import type { ExampleProps, ExampleMeta, ExampleControl, OrderRow } from "../_shared/contract";
 
 export const meta: ExampleMeta = {
-  title: "식 열 켜기 — 수식은 요청에 담기고 서버가 계산한다",
-  try: "'평균 단가' 헤더를 누르면 서버가 계산한 단가순으로 정렬됩니다. '식 열 추가'로 다른 식도 더할 수 있습니다.",
-  modes: ["server"],
+  title: "식 열 켜기 — 식을 적으면 표가 값을 계산한다",
+  try: "'평균 단가' 헤더를 누르면 계산한 단가순으로 정렬됩니다. '식 열 추가'로 다른 식도 더할 수 있습니다.",
+  modes: ["server", "client"],
   resource: "orders",
 };
 

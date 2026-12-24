@@ -27,7 +27,7 @@ class RangeTransformBase(Transform):
         return None
 
     def resolve_dynamic(self, cte: CTE, source: str, session: Session, max_values: int) -> List[Tuple[Any, str]]:
-        col = getattr(cte.c, source)
+        col = cte.c[source]
         range_col = (func.floor(col / self.UNIT) * self.UNIT).label("v")
 
         q = select(range_col).distinct().where(col.isnot(None)).order_by("v").limit(max_values)

@@ -6,8 +6,9 @@ import { isRetiredOperator, isValuelessOperator } from "../filters/operators";
 import type { KindMap } from "./request";
 import type { SearchState, TableSearch } from "../state/search";
 import { useAppDefaults } from "../options/appDefaults";
+import { useSameList } from "../options/instance";
 import { flattenColumnDefs, isFilterHidden } from "../columns/read";
-import { loadedItemsOf, subscribeOptionsLoad } from "../columns/options";
+import { isOptionsCurrent, loadedItemsOf, subscribeOptionsLoad } from "../columns/options";
 import { columnKey, columnMap, resolveOperatorOptions, resolveVariant } from "./deriveOperators";
 import { dependentFilterOf } from "./dependentFilter";
 import { pruneCascadeValues, resolveCascadeOptions } from "./cascade";
@@ -63,7 +64,11 @@ export function useColumnFilters<T extends RowData>({
           ...prev,
           columnFilters: pruneCascadeValues(
             columnFilters,
-            resolveCascadeOptions(columns, columnFilters),
+            // 옛 목록에 없다고 지우지 않는다 — 다시 받는 목록에만 있는 값(링크로 연 조건)일 수 있다
+            resolveCascadeOptions(flattenColumnDefs(columns).filter((column) => {
+              const dependent = dependentFilterOf(column);
+              return !dependent || isOptionsCurrent(dependent.items);
+            }), columnFilters),
           ),
         };
       });
@@ -147,14 +152,14 @@ export function useColumnFilters<T extends RowData>({
    * 종속 필터의 `load(fn)` 항목 — 불러오기는 3층(`useDataTable`)이 시작하고, 여기서는 끝났다는 소식만 듣는다.
    * 듣지 않으면 처음 불러올 때 좁히기가 '아직 없음' 으로 계산된 채 남아, 상위를 고르기 전에도 하위 선택지가 다 보인다.
    */
-  const cascadeLoaders = useMemo(() => {
+  const cascadeLoaders = useSameList(useMemo(() => {
     const found = new Set<Parameters<typeof subscribeOptionsLoad>[0]>();
     for (const column of flattenColumnDefs(columns)) {
       const items = dependentFilterOf(column)?.items;
       if (items && !Array.isArray(items)) found.add(items as Parameters<typeof subscribeOptionsLoad>[0]);
     }
     return [...found];
-  }, [columns]);
+  }, [columns]))!;
   const [cascadeLoadVersion, setCascadeLoadVersion] = useState(0);
   useEffect(() => {
     if (cascadeLoaders.length === 0) return undefined;

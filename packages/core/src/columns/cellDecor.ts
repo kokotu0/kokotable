@@ -18,6 +18,7 @@ import { localizeOptions, type OptionLabels } from "./optionLabels";
 import { linkOf } from "./presets/link";
 import { formatLocaleNumber } from "../defaults";
 import { ALL_FILTER_VALUE } from "../filters/list";
+import { isBlank } from "../utils/getValue";
 
 /** 셀 렌더러가 받는 값 — table·row 인스턴스가 아니라 순수 값이다. `V` 는 셀 값 타입(기본 `unknown`) */
 export interface CellRenderProps<T extends RowData, V = unknown> {
@@ -125,13 +126,16 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export function formatByDataType(value: unknown, dataType: ColumnDataType, locale?: string): string {
   if (value === null || value === undefined) return "";
   switch (dataType) {
-    case "number": {
-      const num = Number(value);
-      return Number.isNaN(num) ? "" : formatLocaleNumber(num, undefined, locale);
-    }
+    case "number":
+      return formatNumberText(value, {}, locale);
     case "date":
     case "datetime": {
-      const date = value instanceof Date ? value : new Date(String(value));
+      // 날짜만 적힌 글자는 적힌 그대로 — Date 로 읽으면 UTC 자정이라 미국에서는 전날이 된다
+      if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return dataType === "datetime" && !Number.isNaN(Date.parse(value)) ? `${value} 00:00` : value;
+      }
+      // 필터(`parseDateValue`) · 편집과 같이 숫자는 epoch ms
+      const date = new Date(typeof value === "number" || value instanceof Date ? value : String(value));
       if (Number.isNaN(date.getTime())) return String(value);
       const ymd = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
       return dataType === "datetime"
@@ -199,7 +203,8 @@ export function hasNumberFormat(format: NumberFormat): boolean {
  * 칸과 내보내기가 같은 글자를 쓴다. 숫자가 아니면 빈 글자.
  */
 export function formatNumberText(value: unknown, format: NumberFormat, locale?: string): string {
-  if (value === null || value === undefined) return "";
+  // `Number("")` 은 0 이다 — 값이 없는 칸을 0 으로 적지 않는다
+  if (isBlank(value)) return "";
   const num = Number(value);
   if (Number.isNaN(num)) return "";
   const { decimals, currency, unit } = format;

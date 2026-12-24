@@ -280,6 +280,7 @@ declare const FILTER_SPEC_CHECKED: unique symbol;
  * 브랜드 심볼은 타입에만 있다(런타임 속성 없음). 인라인 리터럴은 이 멤버에 맞지 않는다.
  */
 export interface CheckedFilterSpec extends FilterSpecCommon<any> {
+  /** `filterSpec()` 이 검사했다는 타입 표시 — 런타임에는 없다. */
   readonly [FILTER_SPEC_CHECKED]: true;
   /** 이 필터의 비교·직렬화 의미를 정의하는 kind. */
   kind: AnyFilterKind;

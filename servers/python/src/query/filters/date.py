@@ -1,3 +1,4 @@
+import time as system_time
 from datetime import date, datetime, time, timedelta
 from typing import Any, Callable, Dict, Optional, Tuple
 
@@ -6,7 +7,7 @@ from koko_table_server.query.filters.common import BaseFilter
 from koko_table_server.request import DATE_OPERATORS, DateOperator
 from sqlalchemy import ColumnElement, Date, DateTime, and_, false, or_
 
-from .coerce import to_datetime
+from .coerce import datetime_param, to_datetime
 
 # 값이 "날짜만"인지 판정 — 시각 표기가 없으면 사용자는 **그 날 전체**를 뜻한다.
 _TIME_MARKS = ("T", " ", ":")
@@ -19,7 +20,6 @@ def _parse(value: str) -> Tuple[datetime, bool]:
     후자는 "그 날 자정". 프론트는 전자를 보낸다(실측) — 이 구분이 없으면
     `<= 2025-01-31 00:00` 이 되어 **마지막 날이 통째로 빠진다**.
     """
-    # 'Z' · 오프셋은 떼고 벽시계 값 그대로 — 열이 시간대 없는 시각이라 붙여 두면 DB 마다 다르게 견준다
     return to_datetime(value), not any(m in value for m in _TIME_MARKS)
 
 
@@ -46,7 +46,7 @@ def _is_date_column(column: ColumnElement) -> bool:
     return isinstance(column_type, Date) and not isinstance(column_type, DateTime)
 
 
-def _bound(column: ColumnElement, dt: datetime) -> date | datetime:
+def _bound(column: ColumnElement, dt: datetime) -> Any:
     """날짜(DATE) 열에 거는 자정 경계는 date 로 묶는다.
 
     SQLAlchemy 는 DATE 열과 datetime 값을 견주면 값을 DATETIME 으로 묶는데, SQLite 는 DATE 를
@@ -56,7 +56,7 @@ def _bound(column: ColumnElement, dt: datetime) -> date | datetime:
     """
     if _is_date_column(column) and dt.time() == time(0):
         return dt.date()
-    return dt
+    return datetime_param(column, dt)
 
 
 class DateFilter(BaseFilter[DateOperator]):
@@ -75,6 +75,10 @@ class DateFilter(BaseFilter[DateOperator]):
     def apply(self, column: ColumnElement, operator, value: Any) -> ColumnElement:
         if not isinstance(operator, str) or operator not in DATE_OPERATORS:
             operator = "equals"
+
+        # 서버 코드(add_column_filter)는 날짜 객체도 준다 — 글자로 바꿔 같은 규칙으로 읽는다: date 는 그 날 전체, datetime 은 그 순간
+        items = [v.isoformat() if isinstance(v, date) else v for v in (value if isinstance(value, list) else [value])]
+        value = items if isinstance(value, list) else items[0]
 
         try:
             if operator == "inPeriod":
@@ -95,9 +99,15 @@ class DateFilter(BaseFilter[DateOperator]):
     def _in_period(self, column: ColumnElement, value: Any) -> ColumnElement:
         """상대 기간 토큰 -> `[start, end)`. 기준 시각은 `set_now()` 로 정하는 시계다."""
         start, end = resolve_period(str(value))
+        # 서버 시계가 UTC 가 아니면 그 시간대의 순간으로 자른다 — UTC 로 저장한 열(datetime_param)이 오늘을 UTC 자정에서 잘랐다
+        # (서머타임을 쓰는 런던은 지금 UTC 와 같아도 다른 경계는 다를 수 있어 시간대 자체를 본다)
+        if _now == datetime.now and (system_time.timezone or system_time.daylight):
+            start, end = start.astimezone(), end.astimezone()
         return and_(column >= _bound(column, start), column < _bound(column, end))
 
     def _single(self, column: ColumnElement, operator: str, value: Any) -> ColumnElement:
+        if isinstance(value, (int, float, list, dict)):
+            raise ValueError(f"날짜가 아닌 값: {value!r}")
         if not isinstance(value, str):
             return column == value
         parsed, date_only = _parse(value)
@@ -172,15 +182,16 @@ def set_now(clock: Optional[Callable[[], datetime]]) -> None:
     """상대 기간 토큰의 기준 시계를 박는다. `None` 이면 기본(`datetime.now()`)으로 되돌린다.
 
     업무 시각대가 프로세스 TZ 와 다를 때 쓴다 — 예를 들어 컨테이너는 UTC 인데 업무가
-    KST 면, naive KST 벽시계를 주는 함수를 넘긴다::
+    KST 면, KST 의 현재를 주는 함수를 넘긴다::
 
-        from datetime import datetime, timedelta, timezone
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
         from koko_table_server.query.filters.date import set_now
 
-        set_now(lambda: datetime.now(timezone(timedelta(hours=9))).replace(tzinfo=None))
+        set_now(lambda: datetime.now(ZoneInfo("Asia/Seoul")))
 
-    프로세스당 한 번, 시작할 때 부른다. 돌려주는 값은 naive 여야 한다 — 비교 대상인
-    DB 컬럼이 naive 다.
+    프로세스당 한 번, 시작할 때 부른다. 시간대가 붙은 값이면 UTC 로 저장한 열(SQLModel 의
+    `datetime`)도 그 시간대의 자정에서 자른다. 시간대가 없으면 그 열은 DB 의 자정에서 자른다.
     """
     global _now
     _now = clock or datetime.now

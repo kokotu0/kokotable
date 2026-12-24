@@ -12,9 +12,16 @@ import { RotateCcwIcon, SearchIcon } from "../icons";
 
 /** 전체 검색어 입력의 검색 상태, 문구와 추가 동작. */
 export interface SearchFieldProps<T extends RowData> extends UseGlobalSearchOptions<T> {
+  /** 검색칸 오른쪽에 놓을 단추. */
   actions?: ReactNode;
+  /**
+   * 가로를 가득 채울지.
+   * @default false
+   */
   fullWidth?: boolean;
+  /** 검색칸의 자리에 더할 속성. */
   slotProps?: Pick<KokoTableSlotProps, "globalSearch">;
+  /** 검색칸에 더할 class. */
   className?: string;
 }
 
@@ -60,7 +67,9 @@ function SearchFieldBody<T extends RowData>({
 export interface SearchBarProps<T extends RowData = RowData> extends UseSearchBarOptions<T> {
   /** 왼쪽 자리 — 전역 검색 칸을 검색 · 초기화 단추와 한 줄에 둔다 */
   start?: ReactNode;
+  /** 검색 줄의 자리에 더할 속성. */
   slotProps?: Pick<KokoTableSlotProps, "searchBar">;
+  /** 검색 줄에 더할 class. */
   className?: string;
 }
 

@@ -3,7 +3,7 @@ import { replaceable } from "./replaceable";
 import { cn } from "../elements/controls";
 // CLI와 npm의 shadcn 화면은 같은 Radix 선택 목록을 사용한다.
 import { createContext, useImperativeHandle, useMemo, useContext, useEffect, useRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
-import { KOKO_TABLE_SLOTS, RendererProvider, useRenderer, type KokoSlot, type RendererState } from "kokotable/renderers/core";
+import { KOKO_TABLE_SLOTS, RendererProvider, useRenderer, useStableProps, type KokoSlot, type RendererState } from "kokotable/renderers/core";
 import { useTableSlots as useSlotOverrides } from "./slots";
 import { useTableDefaults } from "kokotable/renderers/core";
 import { Select } from "radix-ui";
@@ -20,7 +20,8 @@ const KokoClassNamesContext = createContext<KokoClassNames>({});
 /** 자리 class 를 아래 부품에 내린다 — 위 Provider 값 위에 얹는다 */
 export function KokoClassNamesProvider({ value, children }: { value?: KokoClassNames; children?: ReactNode }) {
   const parent = useContext(KokoClassNamesContext);
-  const merged = value ? mergeClassNames(parent, value) : parent;
+  const stable = useStableProps(value);
+  const merged = useMemo(() => (stable ? mergeClassNames(parent, stable) : parent), [parent, stable]);
   return <KokoClassNamesContext.Provider value={merged}>{children}</KokoClassNamesContext.Provider>;
 }
 
@@ -206,69 +207,107 @@ export { TableSlotsProvider, useTableSlots, resolveSlotValue, mergeSlotProps, ty
 import type { ComponentType } from "react";
 import type { Table, Column, Row, RowData } from "@tanstack/react-table";
 import type { AggregationId, AggregationDef } from "kokotable";
-import type { AggregateResult, GroupTreeNode } from "kokotable/engine";
+import type { AggregateResult, ColumnMetaSource, GroupTreeNode } from "kokotable/engine";
 import type { Registry } from "kokotable/renderers/core";
 import type { RendererComponents } from "kokotable/renderers/core";
 
 /** 조회 결과가 없을 때 표와 안내 문구를 받는다. */
 export interface EmptyStateProps<T extends RowData = unknown> {
+  /** 보일 문구. */
   message: ReactNode;
+  /** 지금 표. */
   table: Table<T>;
+  /** 그려진 열 수 — 셀 하나로 줄을 채울 때 `colSpan` 에 쓴다. */
   columnCount: number;
 }
 
 /** 첫 조회에서 그릴 행 수와 현재 열 배치 — 받는 동안 본문 자리에 그린다(`ErrorFallback` 과 짝). */
 export interface LoadingFallbackProps<T extends RowData = unknown> {
+  /** 그릴 빈 줄 수(`skeletonRows`). */
   rows: number;
+  /** 그려질 열. */
   columns: Array<Column<T, unknown>>;
+  /** 그려질 열 수. */
   columnCount: number;
+  /** 셀 크기 — 밀도에서 온다. */
   size: "small" | "medium";
 }
 
 /** 그룹 행 한 줄을 바꿀 때 필요한 값과 키보드, 가상화 속성. */
 export interface GroupRowRenderContext<T extends RowData = unknown> {
+  /** 이 그룹 — 값 · 건수 · 하위 그룹. */
   node: GroupTreeNode<T>;
+  /** 묶은 단계(0부터). */
   depth: number;
+  /** 지금 표. */
   table: Table<T>;
+  /** 그려지는 순서의 열. */
   columns: Array<Column<T, unknown>>;
+  /** 열마다의 집계 결과. */
   aggregates: AggregateResult;
+  /** 펼치거나 접는다. */
   toggle: () => void;
+  /** 펼쳐져 있는가. */
   expanded: boolean;
+  /** 그려진 열 수 — 셀 하나로 줄을 채울 때 `colSpan` 에 쓴다. */
   columnCount: number;
+  /** 묶은 열. 표에 없는 열이면 `undefined`. */
   groupColumn?: Column<T, unknown>;
+  /** 그룹 이름 자리의 기본 그림(값과 건수). */
   groupValue: ReactNode;
+  /** `<tr>` 에 펼칠 속성 — 키보드 · 가상화 · class 가 들어 있다. */
   rowProps: ComponentProps<"tr">;
 }
 
 /** 펼친 행과 상세 패널의 내용. */
 export interface DetailPanelRowContext<T extends RowData = unknown> {
+  /** 펼친 행. */
   row: Row<T>;
+  /** 지금 표. */
   table: Table<T>;
+  /** 그려진 열 수 — 셀 하나로 줄을 채울 때 `colSpan` 에 쓴다. */
   columnCount: number;
+  /** 상세 패널의 내용. */
   content: ReactNode;
 }
 
-/** 집계 결과, 함수 후보와 변경 알림을 지정한다. */
+/** 그룹 줄의 집계값 하나 — `components.AggregateChip` 이 받는다. `useAggregateChip(props)` 가 표시할 글과 메뉴를 돌려준다. */
 export interface AggregateChipProps {
+  /** 지금 보이는 집계 함수. */
   aggFn: AggregationId;
+  /** 그 함수의 값. 단위를 붙이기 전의 숫자나 글자다. */
   value: ReactNode;
+  /** 다른 함수로 바꾼다. 고를 함수가 하나뿐이면 없다. */
   onChangeAggFn?(fn: AggregationId): void;
+  /** 바꿀 수 있는 함수. */
   options?: AggregationId[];
+  /** 함수의 이름과 계산을 찾을 목록. 없으면 Provider 의 것. */
   registry?: Registry<AggregationDef>;
+  /** 집계한 열의 이름 — 접근성 이름 "금액 합계: ₩1,234" 의 앞부분. */
   columnLabel?: string;
+  /** 집계한 열의 정의. 합계 · 최대처럼 열과 단위가 같은 값은 이 열의 표기(통화 · 단위 · 날짜)로 적는다. */
+  column?: ColumnMetaSource;
+  /** 덧붙일 class. */
   className?: string;
 }
 
 /** 기본 HTML과 공유하는 부품 및 표 내부의 행·상태 부품. */
 export interface KokoTableComponents extends RendererComponents {
+  /** 행이 없을 때의 자리. */
   EmptyState: <T extends RowData>(props: EmptyStateProps<T>) => ReactNode;
+  /** 첫 조회를 기다리는 동안의 본문. */
   LoadingFallback: <T extends RowData>(props: LoadingFallbackProps<T>) => ReactNode;
+  /** 그룹 행 한 줄. */
   GroupRow: <T extends RowData>(props: GroupRowRenderContext<T>) => ReactNode;
+  /** 펼친 행 아래의 상세 패널 줄. */
   DetailPanelRow: <T extends RowData>(props: DetailPanelRowContext<T>) => ReactNode;
+  /** 조회가 실패했을 때의 자리. */
   ErrorFallback: ComponentType<{
     error?: Error | null; onRetry?: () => void; onResetFilters?: () => void; compact?: boolean;
   }>;
+  /** 셀 편집기. */
   EditCell: RendererComponents["EditInput"];
+  /** 그룹 행의 집계 칩. */
   AggregateChip: ComponentType<AggregateChipProps>;
 }
 

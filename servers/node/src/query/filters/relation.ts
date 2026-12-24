@@ -2,10 +2,14 @@ import { sql, type RawBuilder, type SqlBool } from "kysely";
 import { escapeLike } from "../../dialect.js";
 import { PathError, pyRepr, pyStr } from "../../errors.js";
 import type { Field, Scope } from "../scope.js";
+import { readBoolean } from "./boolean.js";
 import { and, or, not, category } from "./common.js";
+import { parseDateBound, storedMoments } from "./date.js";
 import { rejectUncastable } from "./number.js";
 
 const RELATION_CONDITION_OPERATORS: Record<string, string> = {
+  equals: "=",
+  notEquals: "<>",
   greaterThan: ">",
   lessThan: "<",
   greaterThanOrEqual: ">=",
@@ -33,6 +37,7 @@ function relationGroups(value: unknown): RelationConditionInput[][] {
       if (!c || typeof c !== "object" || !("operator" in c) || !("value" in c) || !("column" in c)) {
         throw new PathError("관계 필터 조건 형식이 올바르지 않습니다: column · operator · value 가 필요하다");
       }
+      if (typeof c.operator !== "string") throw new PathError("관계 필터 조건의 operator 는 글자여야 합니다");
       if (typeof c.column !== "string" || c.column === "") throw new PathError("관계 필터에서 column은 필수입니다.");
       return c as RelationConditionInput;
     });
@@ -52,12 +57,17 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
     const parts = group.map((condition) => {
       const target = scope.field(`${field.path}.${condition.column}`);
       if (target.kind !== "value") throw new PathError(`관계 필터 조건의 컬럼을 찾을 수 없습니다: ${pyRepr(condition.column)}`);
+      if (condition.value !== null && typeof condition.value === "object") throw new PathError("관계 필터 조건의 값은 목록이나 객체일 수 없습니다");
       const expr = target.sql;
       const dialect = scope.dialect;
       // 값은 자식 칸 타입으로 읽는다 — 숫자 칸에 숫자 글자는 숫자, 읽을 수 없는 글자는 400(DB 캐스팅 500 이 아니다)
       const value = () => {
         const raw = condition.value;
-        if (category(target.type) !== "number" || raw === null || typeof raw === "boolean") return dialect.value(raw);
+        const kind = category(target.type);
+        if (kind === "boolean" && raw !== null) return dialect.value(readBoolean(raw));
+        // 글자 칸의 숫자는 글자다 — 수로 묶으면 SQLite 가 글자와 다르게 봐 0건이었다
+        if (kind === "text" && typeof raw === "number") return dialect.value(String(raw));
+        if (kind !== "number" || raw === null) return dialect.value(raw);
         rejectUncastable(raw);
         if (typeof raw === "string" && raw.trim() === "") return dialect.value(null);
         return dialect.number(Number(raw));
@@ -65,10 +75,6 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
       // 부분 일치는 글자로, 대소문자를 가리지 않는다(열 필터의 contains 와 같다) — 숫자 칸도 글자로 본다
       const like = () => dialect.ilike(sql`lower(${dialect.castText(expr)})`, `%${escapeLike(pyStr(condition.value))}%`) as RawBuilder<SqlBool>;
       switch (condition.operator) {
-        case "equals":
-          return sql<SqlBool>`${expr} = ${value()}`;
-        case "notEquals":
-          return sql<SqlBool>`${expr} <> ${value()}`;
         case "contains":
           return like();
         case "notContains":
@@ -76,8 +82,16 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
         case "isNull":
           return condition.value === true ? sql<SqlBool>`${expr} IS NULL` : sql<SqlBool>`${expr} IS NOT NULL`;
         default: {
-          const symbol = RELATION_CONDITION_OPERATORS[condition.operator];
+          // `constructor` 같은 이름은 객체가 물려받은 함수를 준다
+          const symbol = Object.hasOwn(RELATION_CONDITION_OPERATORS, condition.operator) && RELATION_CONDITION_OPERATORS[condition.operator];
           if (!symbol) throw new PathError(`Unsupported operator: ${condition.operator}`);
+          if (category(target.type) === "date" && condition.value !== null) {
+            // 같은 시각의 저장 꼴이 둘일 수 있다 — 열 필터(`dateCondition`)와 같은 꼴과 견준다
+            const moments = storedMoments(dialect, target.type, parseDateBound(condition.value).wall);
+            if (symbol === "=") return sql<SqlBool>`${expr} IN (${sql.join(moments)})`;
+            if (symbol === "<>") return sql<SqlBool>`${expr} NOT IN (${sql.join(moments)})`;
+            return sql<SqlBool>`${expr} ${sql.raw(symbol)} ${symbol === ">" || symbol === "<=" ? moments.at(-1)! : moments[0]!}`;
+          }
           return sql<SqlBool>`${expr} ${sql.raw(symbol)} ${value()}`;
         }
       }

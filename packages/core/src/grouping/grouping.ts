@@ -1,4 +1,5 @@
 import type { AggregateResult } from "./aggregate";
+import type { GroupingTransform } from "./transforms";
 
 /** 그룹 경로 — `[{ key: "department", value: "영업부" }, ...]` */
 export type GroupPath = Array<{ key: string; value: unknown }>;
@@ -14,6 +15,8 @@ export interface GroupTreeNode<T> {
   groupValue: unknown;
   /** 표시용 라벨 (선택지가 있는 컬럼) */
   label?: string;
+  /** 이 단계의 묶는 단위 — 화면이 구간 이름("2026년 11월")을 고른 언어로 바꿀 때 읽는다 */
+  transform?: GroupingTransform;
   /** 하위 말단 행 총 개수 */
   count: number;
   /** 이 그룹의 열별 집계 결과. */
@@ -59,19 +62,26 @@ export type FlatItem<T> =
   /** 서버 그룹핑에서 하위를 받지 못함 — 렌더러가 오류 문구와 '다시 시도'(`TableBundleGrouping.retry`)를 그린다 */
   | { type: "failed"; path: GroupPath; depth: number; index: number; parentIndex?: number };
 
-/** 경로를 문자열 키로 — 확장 상태의 Set 키 */
+/** 경로 값 하나의 글자 — 값 안의 `/` · `\` 와 글자 "null" 에는 앞에 `\` 를 붙여, 단계 구분이나 빈 값과 겹치지 않게 한다 */
+export function pathValueText(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  const text = String(value).replace(/[\\/]/g, "\\$&");
+  return text === "null" ? "\\null" : text;
+}
+
+/** 경로를 문자열 키로 — 확장 상태의 Set 키. 열 id 안의 `=` 도 가려, 묶는 열을 바꿔도 다른 그룹의 키와 겹치지 않는다 */
 export function pathKey(path: GroupPath): string {
-  return path.map((step) => `${step.key}=${String(step.value)}`).join("/");
+  return path.map((step) => `${step.key.replace(/[\\/=]/g, "\\$&")}=${pathValueText(step.value)}`).join("/");
 }
 
 /**
  * `path` 가 `scope` 노드 자신이거나 그 아래인가 — 노드 범위 단계 펼치기(`expandNodeToDepth`)가 쓴다.
- * 비교는 `pathKey` 와 같은 규칙(`key=String(value)`)이다.
+ * 비교는 `pathKey` 와 같은 규칙이다.
  */
 export function isPathWithin(path: GroupPath, scope: GroupPath): boolean {
   if (path.length < scope.length) return false;
   return scope.every((step, index) =>
-    step.key === path[index]!.key && String(step.value) === String(path[index]!.value));
+    step.key === path[index]!.key && pathValueText(step.value) === pathValueText(path[index]!.value));
 }
 
 /**

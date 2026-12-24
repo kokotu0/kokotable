@@ -1,7 +1,11 @@
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import { sql, type RawBuilder, type SqlBool, type Kysely } from "kysely";
-import { badRequest, pyRepr, pyStr } from "../errors.js";
+import { PathError, badRequest, pyRepr, pyStr } from "../errors.js";
+import { MAX_PIVOT_CELLS, enforcePivotLimits } from "../limits.js";
 import { prepareScope } from "../query/builder.js";
+import { category } from "../query/filters/common.js";
+import { listValues } from "../query/filters/list.js";
+import { readNumber, rejectUncastable } from "../query/filters/number.js";
 import type { Field, Scope, RunOptions } from "../query/scope.js";
 import { assertContract, normalizeRequest, type SourceRequest } from "../request.js";
 import { toNumberValue } from "../serialize.js";
@@ -97,6 +101,7 @@ function validatePivotBody(body: unknown): { request: SourceRequest; spec: Pivot
   validateSpec ??= new Ajv2020({ strict: false }).compile(pivotSpecSchema);
   if (!validateSpec(spec)) throw badRequest("spec: 피벗 스펙이 올바르지 않습니다");
   const typed = spec as PivotSpec;
+  enforcePivotLimits(typed);
   const grouping = typed.row_grouping as { enabled?: boolean; group_columns?: string[] } | null | undefined;
   if (grouping?.enabled) {
     for (const column of grouping.group_columns ?? []) {
@@ -108,6 +113,7 @@ function validatePivotBody(body: unknown): { request: SourceRequest; spec: Pivot
     const names = new Set(typed.axes[1].map(resultName));
     const unknown = Object.keys(typed.sort.column ?? {}).filter((key) => !names.has(key)).sort();
     if (unknown.length) throw badRequest(`spec: sort.column 의 ${pyRepr(unknown)} 이 axes[1] 에 없습니다`);
+    if (Object.values(typed.sort.column ?? {}).some((value) => value !== null && typeof value === "object")) throw badRequest("spec: sort.column 의 값은 목록이나 객체일 수 없다");
   }
   const groupColumn = typed.group_pagination?.enabled ? typed.group_pagination.group_column : null;
   if (groupColumn && !typed.axes[0].some((axis) => axis.source === groupColumn)) throw badRequest(`spec: group_column '${groupColumn}' 이 axes[0] 에 없습니다`);
@@ -150,7 +156,8 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
     const transform = axis.transform ?? "none";
     return { axis, transform, field, name: resultName(axis), alias: `d${i}`, sql: transformSql(scope.dialect, axis, field.type, field.sql) };
   });
-  const uniqueValues = spec.values.filter((value, i) => spec.values.findIndex((other) => other.source === value.source) === i);
+  const seenSources = new Set<string>();
+  const uniqueValues = spec.values.filter(({ source }) => !seenSources.has(source) && seenSources.add(source));
   const valuePlan = uniqueValues.flatMap((value) => {
     const field = sources.get(value.source)!;
     const allowed = availableAggs(field.type);
@@ -162,6 +169,8 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
 
   if (spec.sort) checkAgg(sources.get(spec.sort.value)!, spec.sort.agg ?? "SUM");
 
+  // 쪽을 나누지 않아도 만든다 — 정렬 열의 값이 틀리면 늘 400
+  const metric = sortMetric(scope, spec, dims.slice(spec.axes[0].length), sources);
   // 행 축 쪽 — 첫 행 열(또는 지정 열)의 값을 쪽으로 잘라 그 값들만 집계한다
   let totalRowGroups: number | null = null;
   let pageKeys: unknown[] | null = null;
@@ -169,7 +178,6 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
   const paging = spec.group_pagination;
   if (spec.axes[0].length && paging?.enabled) {
     const groupDim = dims.find((dim) => dim.axis.source === paging.group_column) ?? dims[0]!;
-    const metric = sortMetric(scope, spec, dims, sources);
     let keysQuery = scope.base().select(sql`${groupDim.sql}`.as("k")).groupBy(sql`1`);
     if (metric) keysQuery = keysQuery.orderBy(sql`${metric} ${sql.raw(spec.sort?.direction === "asc" ? "ASC" : "DESC")} NULLS LAST`);
     // 빈 값(NULL) 그룹은 방언과 상관없이 뒤 — 표의 그룹 노드와 같은 규칙
@@ -193,7 +201,16 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
     .select([...dims.map((dim) => sql`${dim.sql}`.as(dim.alias)), ...valuePlan.map((item, i) => item.sql.as(`v${i}`))]);
   if (positions.length) factQuery = factQuery.groupBy(positions);
   for (const position of positions) factQuery = factQuery.orderBy(sql`${position} ASC NULLS LAST`);
-  const rows = (await factQuery.execute()) as Record<string, unknown>[];
+  const maxRows = Math.floor(MAX_PIVOT_CELLS / (dims.length + valuePlan.length));
+  let rowsLeft = maxRows;
+  // 다 받기 전에 끊는다 — 값이 수만 가지인 축에 소계를 겹치면 줄이 원본의 수십 배가 된다
+  const fetchRows = async (query: typeof factQuery): Promise<Record<string, unknown>[]> => {
+    const fetched = (await query.limit(rowsLeft + 1).execute()) as Record<string, unknown>[];
+    if (fetched.length > rowsLeft) throw badRequest(`pivot: 결과가 너무 크다 (최대 ${maxRows}줄). 필터로 줄이거나 행이나 열의 단계를 줄이세요`);
+    rowsLeft -= fetched.length;
+    return fetched;
+  };
+  const rows = await fetchRows(factQuery);
 
   const toFact = (row: Record<string, unknown>, kept: typeof dims): PivotFact => {
     const dimValues: Record<string, unknown> = Object.create(null);
@@ -222,16 +239,12 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
         .select([...kept.map((dim) => sql`${dim.sql}`.as(dim.alias)), ...valuePlan.map((item, i) => item.sql.as(`v${i}`))]);
       if (kept.length) vertex = vertex.groupBy(keptPositions);
       for (const position of keptPositions) vertex = vertex.orderBy(sql`${position} ASC NULLS LAST`);
-      for (const row of (await vertex.execute()) as Record<string, unknown>[]) rolled.push({ ...toFact(row, kept), rolled_up: folded });
+      for (const row of await fetchRows(vertex)) rolled.push({ ...toFact(row, kept), rolled_up: folded });
     }
   }
 
   const dimensions = dims.map((dim) => {
-    const seen: unknown[] = [];
-    for (const fact of facts) {
-      const raw = fact.dim_values[dim.name];
-      if (!seen.some((value) => Object.is(value, raw))) seen.push(raw);
-    }
+    const seen = [...new Set(facts.map((fact) => fact.dim_values[dim.name]))];
     return {
       source: dim.name,
       transform: dim.transform,
@@ -261,17 +274,32 @@ export function vertices(nRows: number, nCols: number): Array<[number, number]> 
   return out;
 }
 
+type SortColumn = { name: string; sql: RawBuilder<unknown>; transform: string; field: { type: ColumnType } };
+
+/** 정렬 열의 값 — 변환을 거친 열의 타입으로 읽는다(`date` 는 날짜, 그 밖의 변환은 숫자). 읽지 못하면 400. */
+function sortColumnCondition(scope: Scope, { name, sql: expr, transform, field }: SortColumn, raw: unknown): RawBuilder<SqlBool> {
+  const type = transform === "none" ? field.type : transform === "date" ? "date" : "number";
+  try {
+    let value = raw;
+    if (category(type) === "number") {
+      rejectUncastable(raw);
+      value = readNumber(raw);
+    }
+    return value === null ? sql<SqlBool>`${expr} IS NULL` : sql<SqlBool>`${expr} IN (${sql.join(listValues(scope.dialect, type, value))})`;
+  } catch (error) {
+    if (error instanceof PathError) throw badRequest(`spec: sort.column 의 값이 '${name}' 에 맞지 않다 — ${error.message}`);
+    throw error;
+  }
+}
+
 /** 행 정렬의 지표 — 고른 말단 열에만 값을 흘려(CASE) 집계한다. 열 조건이 없으면 행 합계. */
-function sortMetric(scope: Scope, spec: PivotSpec, dims: { name: string; sql: RawBuilder<unknown> }[], sources: Map<string, Extract<Field, { kind: "value" }>>): RawBuilder<unknown> | null {
+function sortMetric(scope: Scope, spec: PivotSpec, columns: SortColumn[], sources: Map<string, Extract<Field, { kind: "value" }>>): RawBuilder<unknown> | null {
   const sort = spec.sort;
   if (!sort) return null;
   let source: RawBuilder<unknown> = sources.get(sort.value)!.sql;
-  const conditions = dims
+  const conditions = columns
     .filter((dim) => sort.column && Object.hasOwn(sort.column, dim.name))
-    .map((dim) => {
-      const raw = sort.column![dim.name];
-      return raw === null ? sql<SqlBool>`${dim.sql} IS NULL` : sql<SqlBool>`${dim.sql} = ${scope.dialect.value(raw)}`;
-    });
+    .map((dim) => sortColumnCondition(scope, dim, sort.column![dim.name]));
   if (conditions.length) source = sql`CASE WHEN ${sql.join(conditions, sql` AND `)} THEN ${source} ELSE NULL END`;
   return aggSql(sort.agg ?? "SUM", source);
 }

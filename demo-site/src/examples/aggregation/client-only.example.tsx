@@ -24,10 +24,10 @@ const GRADES = ["VIP", "GOLD", "NORMAL"];
 export default function Example({ source, opts }: ExampleProps<OrderRow>) {
   const columns = useMemo(() => defineColumns<OrderRow>([
     { type: "text", key: "customer.grade", group: true, header: "고객 등급", options: GRADES },
-    { type: "text", key: "order_no", header: "주문번호", size: 210 },
-    { type: "date", key: "ordered_at", group: true, header: "주문일" },
     // median · stddev 는 브라우저만 계산한다 — 서버로 가는 본문에서는 빠진다
-    { type: "number", key: "amount", header: "금액", agg: [opts.shared, "median", "stddev"] },
+    { type: "number", key: "amount", header: "금액", size: 210, agg: [opts.shared, "median", "stddev"], cell: { format: { currency: "KRW" } } },
+    { type: "date", key: "ordered_at", group: true, header: "주문일" },
+    { type: "text", key: "order_no", header: "주문번호", size: 210 },
   ]), [opts.shared]);
   const table = useKokoTable({
     features: { group: true },

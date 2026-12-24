@@ -183,6 +183,8 @@ export function buildNumberSql(parsed: ParsedExpression, resolve: Resolve, diale
       const [part, target] = kinds.splice(kinds.length - args, args);
       if (target !== "date" && target !== "datetime") throw invalid(`${token.value} 는 날짜 · 시각 열에만 쓴다`);
       const name = part === "literal" ? literals.pop()! : "";
+      // 빈 괄호 `()` 가 끼면 앞의 검사는 바깥 함수의 이름으로 본다 — 짝이 정해진 여기서 다시 본다
+      if (!(token.value === "DATE_TRUNC" ? VALID_DATE_PRECISIONS : VALID_EXTRACT_FIELDS).has(name)) throw invalid(`${token.value} 의 첫 인자가 올바르지 않다`);
       if (target === "date" && TIME_PARTS.has(name) && name !== "epoch") throw invalid(`날짜 열에는 '${name}' 가 없다`);
       kinds.push(token.value === "DATE_TRUNC" ? target : "number");
     } else if (token.type === "identifier") {
@@ -191,11 +193,17 @@ export function buildNumberSql(parsed: ParsedExpression, resolve: Resolve, diale
     } else if (token.type === "string_literal") {
       kinds.push("literal");
       literals.push(token.value.toLowerCase());
-    } else kinds.push("number");
+    } else {
+      if (!Number.isFinite(Number(token.value))) throw invalid("숫자가 너무 크다");
+      kinds.push("number");
+    }
   }
   if (kinds.length !== 1) throw new ExpressionError("수식이 올바르지 않습니다: 최종 결과가 하나가 아닙니다.");
   if (kinds[0] === "other" || kinds[0] === "literal") throw invalid("숫자 식의 결과가 숫자가 아니다");
   if (kinds[0] === "date" || kinds[0] === "datetime") throw new ExpressionError("날짜 결과는 아직 지원하지 않습니다 — 가상 컬럼 결과는 숫자·글자·참/거짓만 됩니다.");
+
+  // 숫자 하나뿐인 식 — 맨 숫자는 ORDER BY · GROUP BY 에서 값이 아니라 열 번호로 읽힌다
+  if (postfix.length === 1 && postfix[0]!.type === "number") return dialect.castFloat(sql.raw(postfix[0]!.value));
 
   type Item = RawBuilder<unknown> | { literal: string };
   const stack: Item[] = [];

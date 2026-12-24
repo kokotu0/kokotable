@@ -18,10 +18,11 @@ export interface OptionsMeta {
   optionsAll?: boolean;
 }
 
-type LoadState =
-  | { status: "loading"; promise: Promise<void> }
-  | { status: "done"; items: readonly OptionItem<unknown>[] }
-  | { status: "error" };
+/** `items` 는 마지막으로 받은 목록 — 다시 부르는 동안에도, 그것이 실패해도 남는다 */
+interface LoadState {
+  status: "loading" | "done" | "error";
+  items?: readonly OptionItem<unknown>[];
+}
 
 const states = new WeakMap<LoadedOptions<OptionItem<unknown>>, LoadState>();
 const listeners = new WeakMap<LoadedOptions<OptionItem<unknown>>, Set<() => void>>();
@@ -32,15 +33,17 @@ function notify(loader: LoadedOptions<OptionItem<unknown>>): void {
 
 /**
  * 불러오기를 시작한다 — 표가 마운트될 때 한 번. 같은 불러오기가 아직 도는 중이면 새로 부르지 않는다.
- * 실패하면 선택지 없이(값 그대로) 그리고, 다음 마운트에서 다시 부른다.
+ * 처음부터 실패하면 선택지 없이(값 그대로) 그리고, 다음 마운트에서 다시 부른다. 전에 받은 목록이 있으면 그것을 계속 쓴다.
  */
 export function startOptionsLoad(loader: LoadedOptions<OptionItem<unknown>>): void {
-  if (states.get(loader)?.status === "loading") return;
+  const before = states.get(loader);
+  if (before?.status === "loading") return;
+  const items = before?.items;
   let result: readonly OptionItem<unknown>[] | Promise<readonly OptionItem<unknown>[]>;
   try {
     result = loader.load();
   } catch {
-    states.set(loader, { status: "error" });
+    states.set(loader, { status: "error", items });
     notify(loader);
     return;
   }
@@ -49,12 +52,13 @@ export function startOptionsLoad(loader: LoadedOptions<OptionItem<unknown>>): vo
     notify(loader);
     return;
   }
-  const promise = result.then(
-    (items) => { states.set(loader, { status: "done", items }); notify(loader); },
-    () => { states.set(loader, { status: "error" }); notify(loader); },
+  states.set(loader, { status: "loading", items });
+  result.then(
+    (loaded) => { states.set(loader, { status: "done", items: loaded }); notify(loader); },
+    () => { states.set(loader, { status: "error", items }); notify(loader); },
   );
-  states.set(loader, { status: "loading", promise });
-  notify(loader);
+  // 처음 부르는 것은 부르기 전부터 '불러오는 중' 으로 보인다
+  if (before) notify(loader);
 }
 
 /** 불러오기가 끝나거나 바뀌면 부른다 — 돌려준 함수로 끊는다 */
@@ -65,11 +69,10 @@ export function subscribeOptionsLoad(loader: LoadedOptions<OptionItem<unknown>>,
   return () => { set!.delete(listener); };
 }
 
-/** 불러온 항목 — 아직이거나 실패했으면 `undefined` */
+/** 마지막으로 불러온 항목 — 한 번도 받지 못했으면 `undefined` */
 export function loadedItemsOf<I extends OptionItem<unknown>>(loader: LoadedOptions<I> | undefined): readonly I[] | undefined {
   if (!loader) return undefined;
-  const state = states.get(loader as LoadedOptions<OptionItem<unknown>>);
-  return state?.status === "done" ? (state.items as readonly I[]) : undefined;
+  return states.get(loader as LoadedOptions<OptionItem<unknown>>)?.items as readonly I[] | undefined;
 }
 
 /** 아직 불러오는 중인가(시작 전 포함) — 필터 입력이 '불러오는 중' 을 보인다 */
@@ -77,6 +80,11 @@ export function isOptionsLoading(loader: LoadedOptions<OptionItem<unknown>> | un
   if (!loader) return false;
   const state = states.get(loader);
   return state === undefined || state.status === "loading";
+}
+
+/** 지금 목록이 마지막 요청의 답인가 — 다시 부르는 중이거나 그것이 실패했으면 옛 목록이다 */
+export function isOptionsCurrent(items: ReadonlyArray<OptionItem<unknown>> | LoadedOptions<OptionItem<unknown>>): boolean {
+  return Array.isArray(items) || states.get(items as LoadedOptions<OptionItem<unknown>>)?.status === "done";
 }
 
 function isPromise<V>(value: unknown): value is Promise<V> {

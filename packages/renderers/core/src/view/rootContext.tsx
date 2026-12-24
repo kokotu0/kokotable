@@ -113,7 +113,7 @@ export function screenRootParts<T extends RowData>(bundle: TableBundle<T>): Tabl
     FilterModalButton: { search },
     SortControl: { source: table, columns: definition.columns },
     CardContent: { source: table, more },
-    ExportButtons: { table },
+    ExportButtons: { table, fetchAll: bundle.fetchAllRows },
     ShareMenu: urlSync && { urlSync },
     SearchField: { search },
     SearchBar: { search },

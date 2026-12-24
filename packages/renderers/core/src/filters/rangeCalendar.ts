@@ -225,8 +225,9 @@ export function useRangeCalendar({ from, to, onChange, onDone, closeOnSelect }: 
   const closeAfter = closeOnSelect ?? appCloseOnSelect ?? false;
   const done = useCallback(() => { if (closeAfter) onDone?.(); }, [closeAfter, onDone]);
 
-  const today = useMemo(() => toDateString(new Date()), []);
-  const quickList = useMemo(() => quickRanges(new Date(), ui), [ui]);
+  const today = toDateString(new Date());
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 날이 바뀌면 다시 센다
+  const quickList = useMemo(() => quickRanges(new Date(), ui), [ui, today]);
   const activeQuick = quickList.find((q) => toDateString(q.range[0]) === start && toDateString(q.range[1]) === end)?.id;
 
   // 지름길 줄이 오른쪽으로 더 남았는지 — 흐림을 켜고 끄는 데만 쓴다
@@ -446,9 +447,11 @@ export function useRangeCalendar({ from, to, onChange, onDone, closeOnSelect }: 
       label: q.label,
       active: activeQuick === q.id,
       pick: () => {
-        anchor.current = { from: toDateString(q.range[0]), to: toDateString(q.range[1]) };
+        // 달력을 열어 둔 채 자정을 넘길 수 있다 — 누른 날로 센다
+        const [from, to] = quickRanges(new Date(), ui).find((now) => now.id === q.id)!.range.map(toDateString) as [string, string];
+        anchor.current = { from, to };
         setArmed(false);
-        onChange(toDateString(q.range[0]), toDateString(q.range[1]));
+        onChange(from, to);
         done();
       },
     })),

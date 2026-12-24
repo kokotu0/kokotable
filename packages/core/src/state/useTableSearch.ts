@@ -11,8 +11,9 @@ import { normalizeFilters, requestFilterOperators, toRequestFilters } from "../c
 import { useGlobalFilter } from "../globalFilter/useGlobalFilter";
 import { defaultGlobalFilterFields } from "../globalFilter/applyGlobalFilter";
 import { normalizeSearchText } from "../utils/compare";
-import { usePagination } from "../pagination/usePagination";
+import { MOVE_PAGE, usePagination, type MovePage } from "../pagination/usePagination";
 import { useColumnFilters } from "../columnFilters/useColumnFilters";
+import { useColumnLoads } from "../hooks/useColumnLoads";
 import { expandSorting } from "../sorting/expandSorting";
 import { deriveAggregation } from "../grouping/aggregate";
 import { isGroupingTransform, type GroupingTransform } from "../grouping/transforms";
@@ -32,6 +33,13 @@ function baseState(): SearchState {
   };
 }
 
+/** 표 조립 안쪽의 옵션 — `initial.columnFilters` 가 주소에 적힌 목록이다(빈 목록도). 지운 처음 값을 되살리지 않는다. 공개하지 않는다 */
+export const FILTERS_FROM_URL: unique symbol = Symbol("kokotable.filtersFromUrl");
+
+/** 표 조립 안쪽의 함수 — 처음 상태를 다시 정하고 거기서 시작한다. 서버가 그린 화면을 이어받은 뒤 주소의 조건을 건다. 공개하지 않는다 */
+export const RESTART: unique symbol = Symbol("kokotable.restart");
+export type Restart = (initial: Partial<SearchState> | undefined, filtersFromUrl: boolean) => void;
+
 /**
  * 초기 상태.
  *
@@ -43,6 +51,7 @@ function initialState<T extends RowData>(
   columns: TableColumnDefs<T>,
   initial?: Partial<SearchState>,
   initialOperators?: Record<string, FilterOperator>,
+  filtersFromUrl = false,
 ): SearchState {
   const given = initial?.columnFilters ?? [];
   // 컬럼의 `filter.defaultValue` 가 처음 값이다 — 표의 `initial` 이 같은 열을 주면 그쪽이 이긴다
@@ -51,6 +60,8 @@ function initialState<T extends RowData>(
   for (const column of flattenColumnDefs(columns)) {
     const id = columnKey(column);
     const value = (column.filter as { defaultValue?: unknown } | undefined)?.defaultValue;
+    // 앱이 필터를 끈 열의 조건은 주소에서 읽지 않으므로, 주소에 없어도 지운 것이 아니다
+    if (filtersFromUrl && (column as { enableColumnFilter?: boolean }).enableColumnFilter !== false) continue;
     if (id && value !== undefined && !givenIds.has(id)) defaults.push({ id, value });
   }
   return {
@@ -105,20 +116,22 @@ export function useTableSearch<T extends RowData>(
     alwaysSendAggregation = false,
     globalFilterFields,
     infinite = false,
-  } = options;
+  } = useColumnLoads(options)[0];
   // auto 모드는 앱 기본 debounce(300ms) 를, button 모드의 applyOnChange 컬럼(클릭형)은 즉시(0) 를 기본으로 한다
   const debounceMs = debounceOption ?? (searchMode === "auto" ? getTableDefaults().debounceMs : 0);
 
+  const filtersFromUrl = (options as { [FILTERS_FROM_URL]?: boolean })[FILTERS_FROM_URL];
+  const firstState = (given: Partial<SearchState> | undefined, fromUrl: boolean | undefined): SearchState => {
+    const state = initialState(columns, given, initialOperators, fromUrl);
+    return infinite ? fromFirstPage(state) : state;
+  };
   const initialRef = useRef<SearchState>(null as unknown as SearchState);
-  if (initialRef.current === null) {
-    initialRef.current = initialState(columns, initial, initialOperators);
-    if (infinite) initialRef.current = fromFirstPage(initialRef.current);
-  }
+  if (initialRef.current === null) initialRef.current = firstState(initial, filtersFromUrl);
   const infiniteRef = useRef(infinite);
   infiniteRef.current = infinite;
 
   const [draft, setDraftState] = useState<SearchState>(() =>
-    initialState(columns, initialRef.current),
+    initialState(columns, initialRef.current, undefined, filtersFromUrl),
   );
   const [params, setParamsState] = useState<SearchState>(() => initialRef.current);
 
@@ -211,6 +224,15 @@ export function useTableSearch<T extends RowData>(
     [],
   );
 
+  const movePage = useCallback<MovePage>((from, to) => {
+    const move = (state: SearchState) => (from.includes(state.pagination) ? { ...state, pagination: to } : state);
+    paramsRef.current = move(paramsRef.current);
+    draftRef.current = move(draftRef.current);
+    // 뒤로 미룬 조작(`startTransition`)이 끼어 있으면 그 위에 다시 얹는다
+    setParamsState(move);
+    setDraftState(move);
+  }, []);
+
   // onApply 는 렌더마다 새 함수일 수 있다 — 타이머 콜백이 최신 것을 보게 ref 로 읽는다
   const onApplyRef = useRef(onApply);
   onApplyRef.current = onApply;
@@ -281,8 +303,15 @@ export function useTableSearch<T extends RowData>(
 
   const reset = useCallback(() => {
     cancelPending();
-    setParams(initialState(columns, initialRef.current));
-  }, [cancelPending, setParams, columns]);
+    setParams(initialState(columns, initialRef.current, undefined, filtersFromUrl));
+  }, [cancelPending, setParams, columns, filtersFromUrl]);
+
+  const restart: Restart = (given, fromUrl) => {
+    initialRef.current = firstState(given, fromUrl);
+    setParams(initialState(columns, initialRef.current, undefined, fromUrl));
+  };
+  const restartRef = useRef(restart);
+  restartRef.current = restart;
 
   const { setFilter, setOperator, getFilterFields } = useColumnFilters<T>({
     columns, draft, draftRef, draftOperators, derived, kindsById, setDraft, apply,
@@ -427,7 +456,9 @@ export function useTableSearch<T extends RowData>(
   }, [params, searching, searchFields, requestGrouping, requestOperators, requestFilters, requestSorting, derivedAggregation, alwaysSendAggregation, groupingTransforms]);
 
   return useMemo(
-    (): TableSearch<T> => ({
+    (): TableSearch<T> & { [MOVE_PAGE]: MovePage; [RESTART]: Restart } => ({
+      [MOVE_PAGE]: movePage,
+      [RESTART]: (given, fromUrl) => restartRef.current(given, fromUrl),
       columns,
       searchMode,
       draft,
@@ -464,7 +495,7 @@ export function useTableSearch<T extends RowData>(
       searchMode, columns, draft, params, operators, draftOperators, setFilter, setOperator,
       setGlobalFilter, setSorting, setGrouping, setGroupingTransform, groupingTransforms, setGroupingCascade, groupingCascade, groupLabelOf,
       setPagination, setPageIndex,
-      setPageSize, setDraft, setParams, patchParams, patchImmediate, patchDraft, apply, pendingApply, reset, isDirty,
+      setPageSize, setDraft, setParams, patchParams, patchImmediate, patchDraft, movePage, apply, pendingApply, reset, isDirty,
       request, getFilterFields,
     ],
   );

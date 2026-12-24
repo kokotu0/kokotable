@@ -219,18 +219,27 @@ pub(crate) fn is_date_only(text: &str) -> bool {
 
 fn parse_date_part(text: &str) -> Option<NaiveDate> {
     if text.len() == 10 {
-        NaiveDate::parse_from_str(text, "%Y-%m-%d").ok()
+        NaiveDate::parse_from_str(text, "%Y-%m-%d").ok().filter(|day| day.year() > 0)
     } else if text.len() == 8 && text.chars().all(|c| c.is_ascii_digit()) {
-        NaiveDate::parse_from_str(text, "%Y%m%d").ok()
+        NaiveDate::parse_from_str(text, "%Y%m%d").ok().filter(|day| day.year() > 0)
     } else {
         None
     }
 }
 
 fn parse_time_part(text: &str) -> Option<NaiveTime> {
-    // 시간대 표기(Z · ±HH:MM)는 벽시계 값만 남기고 버린다 — 씨앗 · 열이 모두 시간대 없는 값이다
+    // 시간대 표기(Z · ±HH:MM)는 벽시계 값만 남기고 버린다 — 씨앗 · 열이 모두 시간대 없는 값이다. 없는 시차(+25:00)는 틀린 값이다
     let body = match text.find(['Z', 'z', '+', '-']) {
-        Some(at) => &text[..at],
+        Some(at) => {
+            let digits = text[at + 1..].replace(':', "");
+            let offset = matches!(digits.len(), 2 | 4 | 6)
+                && digits.bytes().all(|b| b.is_ascii_digit())
+                && digits.as_str() < "24";
+            if !offset && !text[at..].eq_ignore_ascii_case("z") {
+                return None;
+            }
+            &text[..at]
+        }
         None => text,
     };
     let (main, fraction) = match body.split_once(['.', ',']) {
@@ -292,6 +301,9 @@ mod tests {
         assert_eq!(parse_datetime("2026-02-01T00:00:01").unwrap().to_string(), "2026-02-01 00:00:01");
         assert_eq!(parse_datetime("2026-02-01 09:30").unwrap().to_string(), "2026-02-01 09:30:00");
         assert_eq!(parse_datetime("2026-02-01T09:30:00Z").unwrap().to_string(), "2026-02-01 09:30:00");
+        assert_eq!(parse_datetime("2026-02-01T09:30:00+09:00").unwrap().to_string(), "2026-02-01 09:30:00");
+        assert!(parse_datetime("2026-02-01T09:30:00+25:00").is_err());
+        assert!(parse_datetime("0000-01-01").is_err());
         assert_eq!(parse_datetime("abc").unwrap_err(), "Invalid isoformat string: 'abc'");
         assert!(is_date_only("2026-01-31"));
         assert!(!is_date_only("2026-01-31T00:00:00"));

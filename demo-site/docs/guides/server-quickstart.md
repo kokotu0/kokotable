@@ -112,7 +112,7 @@ createRoot(document.getElementById("root")!).render(
 ### 1. 설치하기
 
 ```bash
-pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.101.0#subdirectory=servers/python" uvicorn
+pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.102.0#subdirectory=servers/python" uvicorn
 ```
 
 <a id="예제-파일-작성하기"></a>
@@ -273,7 +273,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allo
 
 <a id="요청의-오타-검사하기"></a>
 
-검색할 열, 삭제 표시가 있는 행, 요청 크기 상한은 [Python 백엔드](../server/README.md)에서 정합니다. 요청 필드의 오타를 400으로 잡는 방법은 [개발 중 엄격 검증](../backend-contract.md#개발-중-엄격-검증--모르는-키를-400-으로)에, GraphQL 연결은 [GraphQL 로 붙이기](../graphql.md)에 있습니다.
+검색할 열, 삭제 표시가 있는 행, 요청 크기 상한은 [Python 백엔드](../server/README.md)에서 정합니다. 요청 필드의 오타를 400으로 잡는 방법은 [개발 중 엄격 검증](../backend-contract.md#개발-중-엄격-검증--모르는-키를-400-으로)에, GraphQL 연결은 [GraphQL로 붙이기](../graphql.md)에 있습니다.
 
 <!-- /backend-setup -->
 

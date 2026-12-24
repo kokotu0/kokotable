@@ -53,6 +53,17 @@ describe("summarizeSearch / formatConditionValue", () => {
     expect(summary.pendingCount).toBe(0);
   });
 
+  it("목록의 between 은 양끝을 포함하므로 숫자의 between 과 다른 말로 적는다", () => {
+    const summary = summarizeSearch({
+      columns,
+      params: base({
+        columnFilters: [{ id: "channel", value: ["네이버", "쿠팡"] }, { id: "amount", value: [1, 2] }],
+        columnFilterFns: { channel: "between", amount: "between" },
+      }),
+    });
+    expect(Object.fromEntries(summary.conditions.map((c) => [c.id, c.operatorLabel]))).toEqual({ channel: "범위", amount: "범위(초과·미만)" });
+  });
+
   it("draft 와 다른 항목은 changed/added/removed 로 표시하고 편집값을 함께 준다", () => {
     const params = base({
       columnFilters: [{ id: "customer", value: "도담" }, { id: "amount", value: [1, 2] }],

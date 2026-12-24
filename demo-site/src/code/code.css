@@ -76,8 +76,8 @@ span.code-status[data-state="fail"] { display: block; margin-top: 4px; border-ra
     position: relative; width: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 2ch; text-indent: -2ch;
   }
   .code-block .ex-code .token-line > * { text-indent: 0; }
-  .code-block .ex-code-wrap.numbered .token-line { padding-left: calc(2.6em + 12px + 2ch); }
-  .code-block .ex-code-wrap.numbered .ex-ln { position: absolute; left: 0; }
+  /* 줄 번호가 화면의 1/6 을 차지한다 — 코드에 자리를 내준다 */
+  .code-block .ex-code-wrap.numbered .ex-ln { display: none; }
   .ex-code-wrap > .ex-copy { position: static; display: block; margin: 6px 6px 0 auto; }
 }
 

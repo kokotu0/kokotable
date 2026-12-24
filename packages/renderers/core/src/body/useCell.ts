@@ -12,6 +12,7 @@ import { resolveCellAlign, type CellAlign } from "../cellAlign";
 import { isDisplayColumnId } from "../displayColumnIds";
 import { slotClass } from "../slots";
 import { cellStateKey, getCellError, type CellErrorInfo } from "./cellState";
+import type { EditDraftSlot } from "./useEditInput";
 import type { ActiveEditing, EditingCellRef } from "./useTableEditing";
 
 /** `useCell` 의 입력 — 표 하나의 편집 상태(`useTableEditing`)와 셀 그리기 설정. */
@@ -56,7 +57,7 @@ export interface CellEditorProps<T extends RowData> {
   row: T;
   /** 늘 떠 있는 입력(`activate: "always"` 또는 참거짓 칸) — 값이 그대로면 확정하지 않는다. */
   persistent: boolean;
-  /** 열릴 때 입력에 초점을 맞출지. */
+  /** 열릴 때 입력에 초점을 맞출지. 치던 글이 남은 칸이면 늘 떠 있는 입력도 참이다. */
   autoFocus: boolean;
   /** 편집기 바깥을 누르면 취소할지(칸 편집의 칩·단추 고르기, 바뀌지 않은 채 나간 날짜 칸). 줄 편집은 `false`. */
   cancelOnClickAway: boolean;
@@ -64,6 +65,8 @@ export interface CellEditorProps<T extends RowData> {
   onCommit: (value: unknown) => void;
   /** 편집 취소. */
   onCancel: () => void;
+  /** 치던 글을 두는 자리 — `useEditInput` · `useDateEditInput` 에 넘기면, 가상화로 칸이 사라졌다 다시 그려져도 글이 남는다. */
+  draft?: EditDraftSlot;
 }
 
 /** `useCell` 이 돌려주는 것 — 본문 칸 하나의 값 · 정렬 · 편집 · 오류 상태와 class · 핸들러. */
@@ -169,6 +172,7 @@ export function cellState<T extends RowData>(cell: Cell<T, unknown>, options: Us
     ? () => setEditingCell({ rowId: row.id, columnId: column.id })
     : undefined;
 
+  const draft = isEditing ? editing!.draftSlot?.(row, column.id) : undefined;
   const editor: CellEditorProps<T> | null = isEditing ? {
     spec: {
       ...editSpec!,
@@ -180,7 +184,8 @@ export function cellState<T extends RowData>(cell: Cell<T, unknown>, options: Us
     value: pending ? pendingCells.get(stateKey) : draftCells.has(stateKey) ? draftCells.get(stateKey) : cell.getValue(),
     row: row.original,
     persistent,
-    autoFocus: !persistent,
+    // 치던 칸으로 돌아오면 초점도 잇는다 — 초점이 없으면 벗어나도 확정되지 않는다. 다른 입력에서 치는 중이면 뺏지 않는다
+    autoFocus: !persistent || (!!draft?.read() && !document.activeElement?.closest("input, textarea, select, [contenteditable]")),
     cancelOnClickAway: editing!.mode === "cell" && !persistent,
     onCommit: (value) => {
       // 고르기는 선택지의 글자 값을 내므로, 숫자 열이면 숫자로 되돌려 데이터의 종류를 지킨다
@@ -197,6 +202,7 @@ export function cellState<T extends RowData>(cell: Cell<T, unknown>, options: Us
       else if (editing!.rowId === undefined) setInternalEditingRowId?.(null);
       editing!.onCancel?.(row);
     },
+    ...(draft ? { draft } : {}),
   } : null;
 
   /**

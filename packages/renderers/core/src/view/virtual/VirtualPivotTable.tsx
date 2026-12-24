@@ -8,7 +8,12 @@ import { VirtualTableContent, type VirtualizeOptions } from "./VirtualTableConte
 
 /** 피벗의 가상 행 범위와 높이 설정. */
 export interface VirtualPivotTableProps extends PivotTableProps {
+  /**
+   * 보이는 줄만 그릴지, 또는 그 세부 설정.
+   * @default true
+   */
   virtualize?: boolean | VirtualizeOptions;
+  /** 표 상자의 높이 — 정해져 있어야 보이는 줄을 가릴 수 있다. */
   maxHeight: number | string;
   /** 효과가 없다 — 보이는 줄만 그리므로 나눠 그리지 않는다. */
   rowBatchSize?: number;

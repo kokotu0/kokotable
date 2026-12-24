@@ -38,6 +38,7 @@ export interface AggregateContext {
  * - `applies(dataType)` — 어떤 컬럼 타입에 후보로 뜨는가 (`AggregationChips`·그룹 행 칩)
  * - `compute(values, ctx)` — 클라이언트 모드 계산. NULL 은 SQL 처럼 무시하는 것이 규약
  * - `server` — 백엔드가 계산할 수 있으면 true. 서버 그룹핑 화면은 이것만 고르게 한다
+ * - `inheritFormat` — 결과를 열의 표기(통화 · 단위 · 날짜 …)로 찍는다
  * - `format` — 칩에 찍을 문자열 (미지정 시 숫자 규칙: 정수 천 단위, 소수 2자리)
  */
 export interface AggregationDef {
@@ -53,6 +54,12 @@ export interface AggregationDef {
   compute: (values: unknown[], ctx: AggregateContext) => unknown;
   /** 서버에서도 지원하는 집계인지 여부. */
   server?: boolean;
+  /**
+   * 결과가 열의 값과 같은 단위인가 — 참이면 열의 표기(통화 · 단위 · 소수 자릿수 · 날짜 · 선택지 라벨)로 보여 준다.
+   * 합계 · 최대 · 분위수처럼 금액에서 금액이 나오는 함수에 켠다. 개수 · 비율처럼 단위가 바뀌면 두지 않는다.
+   * `format` 이 있으면 그쪽을 쓴다.
+   */
+  inheritFormat?: boolean;
   /** 집계 결과를 표시 문자열로 바꾼다. `locale` 은 표의 숫자 로캘(없으면 앱 기본). */
   format?: (value: unknown, locale?: string) => string;
 }
@@ -79,6 +86,9 @@ const numbers = (values: unknown[]): number[] => {
 /** NULL 은 SQL 집계와 마찬가지로 전부 무시한다 */
 const present = (values: unknown[]): unknown[] =>
   values.filter((v) => v !== null && v !== undefined);
+
+/** 숫자가 아닌 값(날짜 글자 등)을 작은 것부터 — `numbers` 처럼 빈 글자도 뺀다 */
+const texts = (values: unknown[]): string[] => present(values).map(String).filter((text) => text !== "").sort();
 
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
@@ -111,6 +121,8 @@ function mode(values: unknown[]): unknown {
 }
 
 const isNumeric = (dataType?: ColumnDataType) => dataType === "number";
+/** 크고 작음이 있는 것 — 숫자와 날짜. 날짜의 최소 · 최대는 가장 이른 날과 가장 늦은 날이다 */
+const isOrdered = (dataType?: ColumnDataType) => isNumeric(dataType) || dataType === "date" || dataType === "datetime";
 const isBoolean = (dataType?: ColumnDataType) => dataType === "boolean";
 /** 숫자·boolean 이 아닌 것 — enum/select/text/date 와 타입 미지정 */
 const isCategorical = (dataType?: ColumnDataType) => !isNumeric(dataType) && !isBoolean(dataType);
@@ -122,44 +134,43 @@ const any = () => true;
  */
 export const BUILTIN_AGGREGATIONS: readonly AggregationDef[] = [
   defineAggregation({
-    id: "sum", label: "합계", shortLabel: "합", applies: isNumeric, server: true,
+    id: "sum", label: "합계", shortLabel: "합", applies: isNumeric, server: true, inheritFormat: true,
     compute: (values) => {
       const nums = numbers(values);
       return nums.length === 0 ? null : nums.reduce((a, b) => a + b, 0);
     },
   }),
   defineAggregation({
-    id: "avg", label: "평균", shortLabel: "평균", applies: isNumeric, server: true,
+    id: "avg", label: "평균", shortLabel: "평균", applies: isNumeric, server: true, inheritFormat: true,
     compute: (values) => {
       const nums = numbers(values);
       return nums.length === 0 ? null : nums.reduce((a, b) => a + b, 0) / nums.length;
     },
   }),
   defineAggregation({
-    id: "median", label: "중간값", shortLabel: "중앙", applies: isNumeric,
+    id: "median", label: "중간값", shortLabel: "중앙", applies: isNumeric, inheritFormat: true,
     compute: (values) => median(numbers(values)),
   }),
   defineAggregation({
-    id: "min", label: "최소", shortLabel: "최소", applies: isNumeric, server: true,
+    id: "min", label: "최소", shortLabel: "최소", applies: isOrdered, server: true, inheritFormat: true,
     compute: (values) => {
       const nums = numbers(values);
       // 펼쳐 넘기면(`Math.min(...nums)`) 수십만 행에서 호출 스택이 넘친다(RangeError)
       if (nums.length > 0) return nums.reduce((a, b) => Math.min(a, b));
-      const rest = present(values).map(String).sort();
-      return rest[0] ?? null;
+      return texts(values)[0] ?? null;
     },
   }),
   defineAggregation({
-    id: "max", label: "최대", shortLabel: "최대", applies: isNumeric, server: true,
+    id: "max", label: "최대", shortLabel: "최대", applies: isOrdered, server: true, inheritFormat: true,
     compute: (values) => {
       const nums = numbers(values);
       if (nums.length > 0) return nums.reduce((a, b) => Math.max(a, b));
-      const rest = present(values).map(String).sort();
+      const rest = texts(values);
       return rest[rest.length - 1] ?? null;
     },
   }),
   defineAggregation({
-    id: "stddev", label: "표준편차", shortLabel: "편차", applies: isNumeric,
+    id: "stddev", label: "표준편차", shortLabel: "편차", applies: isNumeric, inheritFormat: true,
     compute: (values) => stddev(numbers(values)),
   }),
   defineAggregation({
@@ -187,7 +198,7 @@ export const BUILTIN_AGGREGATIONS: readonly AggregationDef[] = [
       : value === null || value === undefined ? "" : String(value),
   }),
   defineAggregation({
-    id: "mode", label: "최빈값", shortLabel: "최빈", applies: isCategorical,
+    id: "mode", label: "최빈값", shortLabel: "최빈", applies: isCategorical, inheritFormat: true,
     compute: (values) => mode(present(values)),
   }),
 ];

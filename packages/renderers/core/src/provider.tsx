@@ -2,6 +2,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { aggregations as defaultAggregations } from "../../../core/src/grouping/aggregate";
 import { AggregationRegistryContext } from "../../../core/src/grouping/aggregationRegistry";
+import type { BucketLabel } from "../../../core/src/grouping/transforms";
 import { createRegistry, isRegistry, type Registry } from "../../../core/src/registry";
 import type { AggregationDef } from "../../../core/src/grouping/aggregate";
 import type { ExportFormatterDef } from "../../../core/src/addons/exportData";
@@ -15,6 +16,7 @@ import { DEFAULT_LABELS, mergeLabels, type KokoTableLabelsInput, type ResolvedTa
 import { headlessColumnMenuRegistry, type ColumnMenuItemDef, type ColumnMenuPatch } from "./menus/columnMenu";
 import { headlessRowMenuRegistry, type RowMenuItemDef, type RowMenuPatch } from "./menus/rowMenu";
 import type { HeaderDef } from "./columns/headerTypes";
+import { useStableProps } from "./stableProps";
 
 /** 해석된 메뉴 레지스트리 — 열 머리 메뉴와 행 우클릭 메뉴의 항목을 여기서 꺼낸다. */
 export interface KokoHeadlessMenus {
@@ -140,14 +142,18 @@ export function mergeHeadlessConfig(
 export function KokoHeadlessProvider({ children, fetch: fetchImpl, ...input }: KokoHeadlessProviderProps) {
   const parent = useContext(KokoHeadlessContext);
   const parentApp = useContext(KokoAppContext);
-  const { labels, defaults, cellRenderers, aggregations, exportFormatters, onOpenFilter, menus, headers } = input;
-  const app = useMemo(() => mergeAppContext(parentApp, defaults, fetchImpl), [parentApp, defaults, fetchImpl]);
+  const { labels, defaults, cellRenderers, aggregations, exportFormatters, onOpenFilter, menus, headers } = useStableProps(input);
   const value = useMemo(
     () => mergeHeadlessConfig(parent, {
       labels, defaults, cellRenderers, aggregations, exportFormatters, onOpenFilter, menus, headers,
     }),
     [parent, labels, defaults, cellRenderers, aggregations, exportFormatters, onOpenFilter, menus, headers],
   );
+  const bucketLabel = useBucketLabel(value.labels.ui);
+  const app = useMemo(() => {
+    const next = mergeAppContext(parentApp, defaults, fetchImpl);
+    return labels ? { ...next, bucketLabel } : next;
+  }, [parentApp, defaults, fetchImpl, !labels, bucketLabel]);
   const aggregationRegistry = useProviderAggregations(value.registries.aggregations);
   return (
     <KokoAppContext.Provider value={app}>
@@ -186,6 +192,7 @@ export function mergeAppContext(
   const next: KokoAppContextValue = { defaults: merged };
   const resolvedFetch = fetchImpl ?? parent?.fetch;
   if (resolvedFetch) next.fetch = resolvedFetch;
+  if (parent?.bucketLabel) next.bucketLabel = parent.bucketLabel;
   return next;
 }
 
@@ -208,6 +215,15 @@ export function useKokoHeadlessConfig(): KokoHeadlessConfig {
 /** 지금 문구 묶음 — 연산자 · UI · 집계 이름. Provider 가 없으면 한국어 기본. */
 export function useTableLabels(): ResolvedTableLabels {
   return useContext(KokoHeadlessContext).labels;
+}
+
+/**
+ * 화면 문구로 짓는 구간 이름 — 빈 값은 `emptyOption`, 빈 피벗 축은 `pivotAll`, 나머지는 `bucketLabel` 문구.
+ * 문구 묶음을 렌더마다 새로 만드는 앱에서도 세 문구가 그대로면 같은 함수를 준다(피벗을 다시 세지 않게).
+ */
+export function useBucketLabel({ bucketLabel, emptyOption, pivotAll }: ResolvedTableLabels["ui"]): BucketLabel {
+  return useMemo(() => (value, transform, short) =>
+    transform === "all" ? pivotAll : value == null ? emptyOption : bucketLabel(value, transform, short), [bucketLabel, emptyOption, pivotAll]);
 }
 
 /** 지금 표 기본값 — Provider `defaults` 를 내장 값 위에 덮은 것. */

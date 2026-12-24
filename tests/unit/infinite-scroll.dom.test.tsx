@@ -128,9 +128,12 @@ it("기본 HTML 표도 아래 줄을 끈 채 실패하면 '다시 시도'를 둔
 });
 
 it("1.0.0 에서 만든 라벨 묶음을 바탕으로 써도 빠진 문구는 기본 문구로 채운다", () => {
-  const { loadedRows: _a, loadMoreRows: _b, loadMoreFailed: _c, allRowsLoaded: _d, ...ui } = DEFAULT_UI_LABELS;
+  const {
+    loadedRows: _a, loadMoreRows: _b, loadMoreFailed: _c, allRowsLoaded: _d,
+    exportPage: _e, exportAll: _f, exportFailed: _g, ...ui
+  } = DEFAULT_UI_LABELS;
   const merged = mergeLabels({ ...DEFAULT_LABELS, ui: { ...ui, retry: "또" } });
-  expect(merged.ui).toMatchObject({ retry: "또", loadMoreRows: "더 불러오기", allRowsLoaded: "모두 불러왔습니다" });
+  expect(merged.ui).toMatchObject({ retry: "또", loadMoreRows: "더 불러오기", allRowsLoaded: "모두 불러왔습니다", exportAll: "조건에 맞는 전체" });
   expect(mergeLabels(merged)).toBe(merged);
 });
 

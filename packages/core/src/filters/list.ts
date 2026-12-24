@@ -1,4 +1,5 @@
-import { compareValues } from "../utils/compare";
+import { compareBound } from "../utils/compare";
+import { sameMoment } from "./relation";
 
 /**
  * "비어 있음"을 선택지로 쓰는 센티널 값.
@@ -64,14 +65,14 @@ export function matchList(cellValue: unknown, filterValue: unknown, negate: bool
     if (actual.length === 0) return true;
     // `NULL NOT IN (...)` 은 NULL → 행 제외 (빈 문자열은 값이라 비교된다)
     if (isNull) return false;
-    return !actual.some((v) => String(v) === String(cellValue));
+    return !actual.some((v) => String(v) === String(cellValue) || sameMoment(cellValue, v));
   }
 
   // 포함 모드: NULL/빈 문자열은 EMPTY 를 골랐을 때만 통과
   if (isEmpty) return includeEmpty;
   // EMPTY 만 선택됨 — 비어 있지 않은 값은 탈락
   if (actual.length === 0) return false;
-  return actual.some((v) => String(v) === String(cellValue));
+  return actual.some((v) => String(v) === String(cellValue) || sameMoment(cellValue, v));
 }
 
 /** 서버 `boolean_filter._to_bool` 과 같은 읽기 — true/false · 1/0 · "true"/"false"/"1"/"0"(앞뒤 공백 · 대소문자 무시) */
@@ -114,6 +115,6 @@ export function matchBooleanFilter(cell: unknown, value: unknown): boolean {
 export function matchListBetween(cellValue: unknown, filterValue: unknown): boolean {
   if (!Array.isArray(filterValue) || filterValue.length !== 2) return true;
   const [lo, hi] = filterValue as [unknown, unknown];
-  return compareValues(cellValue, lo) >= 0 && compareValues(cellValue, hi) <= 0;
+  return compareBound(cellValue, lo) >= 0 && compareBound(cellValue, hi) <= 0;
 }
 

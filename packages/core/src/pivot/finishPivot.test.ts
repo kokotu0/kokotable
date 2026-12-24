@@ -1,4 +1,5 @@
 import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import { planChart } from "./chart";
 import { expect, it } from "vitest";
 import { runClientPivot, type PivotShowAs, type PivotSpec } from "./runClientPivot";
@@ -76,9 +77,27 @@ it("열 단위를 물려받고 계산 값에는 지정한 서식을 우선한다
   }
 });
 
+it("날짜 열의 최대는 칸과 같은 날짜로 적는다 — 개수와 순위는 숫자 그대로", () => {
+  const rows = [
+    { r: "a", at: new Date(2026, 10, 2, 8, 5) }, { r: "a", at: new Date(2026, 10, 30, 23, 49) },
+  ];
+  const dated = defineColumns<{ r: string; at: Date }>([
+    { type: "text", key: "r", header: "행" },
+    { type: "date", key: "at", header: "주문시각", withTime: true },
+  ]);
+  const result = runClientPivot(rows, {
+    axes: [[{ source: "r" }], []],
+    values: [{ source: "at", agg: "max" }, { source: "at", agg: "count" }],
+  }, { columns: dated });
+  const [max, count] = result.valueKeys as [string, string];
+  expect(result.formatValue?.(max, result.grandTotal[max])).toBe("2026-11-30 23:49");
+  expect(result.formatValue?.(max, "2026-01-02T08:05:00")).toBe("2026-01-02 08:05");
+  expect(result.formatValue?.(count, 2)).toBeUndefined();
+});
+
 it("열 값 정렬만 서버로 보내고, 상위와 하위 행은 첫 단계에서 고른다", () => {
   const spec: PivotSpec = {
-    ...base, rowSort: { valueKey: "v_SUM", direction: "asc", leafKey: "y" },
+    ...base, rowSort: { valueKey: "v_SUM", direction: "asc", leafKey: "y", column: { c: "y" } },
     topN: { valueKey: "v_SUM", count: 1 },
   };
   expect(toServerSpec(spec)).toEqual({
@@ -89,6 +108,19 @@ it("열 값 정렬만 서버로 보내고, 상위와 하위 행은 첫 단계에
     expect(run({ ...spec, topN: { ...spec.topN!, bottom: true } }).rows.map(r => r.key)).toEqual(["b"]);
     expect(run({ ...spec, topN: undefined }).rows.map(r => r.key)).toEqual(["a", "b"]);
     expect(run({ ...base, rowSort: { direction: "desc" } }).rows.map(r => r.key)).toEqual(["b", "a"]);
+  }
+});
+it("열 키만 적은 정렬은 서버로 보내지 않고 받은 결과에 적용한다 — 날짜가 빈 열의 키 \"null\" 을 보내면 서버가 400 으로 막는다", () => {
+  const rows = [{ g: "a", c: "2026-02-01", v: 9 }, { g: "a", c: null, v: 1 }, { g: "b", c: null, v: 3 }];
+  const flat: PivotSpec = { ...base, axes: [[{ source: "g" }], [{ source: "c" }]] };
+  const spec: PivotSpec = { ...flat, rowSort: { valueKey: "v_SUM", direction: "desc", leafKey: "null" } };
+  expect(toServerSpec(spec)).toEqual(toServerSpec(flat));
+  const response = {
+    dimensions: ["g", "c"].map(source => ({ source, label: source, values: [] })), values_meta: [],
+    facts: rows.map(({ v, ...dim_values }) => ({ dim_values, values: { "v@@SUM": v } })),
+  };
+  for (const result of [runClientPivot(rows, spec), serverPivotResultFromLong(response, spec)]) {
+    expect(result.rows.map(r => r.key)).toEqual(["b", "a"]);
   }
 });
 it("연도 차트의 상위 행은 시간순으로 되돌리거나 빈 기간을 채우지 않는다", () => {

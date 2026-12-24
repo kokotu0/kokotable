@@ -14,9 +14,12 @@ final class DateFilter {
         static Bound parse(JsonNode raw) {
             String text = raw.asText("");
             try {
-                if (text.length() == 10) return new Bound(LocalDate.parse(text).atStartOfDay(), true);
+                boolean day = text.length() == 10;
                 // 시차 표기가 있어도 저장된 현지 시각과 그대로 견준다.
-                return new Bound(LocalDateTime.parse(text.replace(' ', 'T'), DateTimeFormatter.ISO_DATE_TIME), false);
+                LocalDateTime time = day ? LocalDate.parse(text).atStartOfDay()
+                    : LocalDateTime.parse(text.replace(' ', 'T'), DateTimeFormatter.ISO_DATE_TIME);
+                if (time.getYear() < 1) throw new DateTimeException("year 0 is out of range");
+                return new Bound(time, day);
             } catch (DateTimeException ex) {
                 throw new DateTimeException("Invalid isoformat string: " + Common.repr(raw), ex);
             }

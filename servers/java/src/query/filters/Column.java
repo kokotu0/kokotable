@@ -48,7 +48,8 @@ public final class Column {
             String path = filter.path("id").asText();
             String op = stage.path("columnFilterFns").path(path).asText("fuzzy");
             JsonNode v = filter.path("value");
-            if (skip(op, v)) continue;
+            // custom 은 앱이 따로 거르는 자리다 — 서버에 없는 열이어도 된다
+            if (op.equals("custom") || skip(op, v)) continue;
             if (v.isNull() || v.isMissingNode()) v = BooleanNode.TRUE;
             String condition;
             if (Set.of("linearContains", "linearExact", "linearExists").contains(op)) {
@@ -59,7 +60,6 @@ public final class Column {
                 List<String> parts = new ArrayList<>();
                 for (String p : paths) {
                     Field f = s.field(p);
-                    if (op.equals("custom")) continue;
                     if (f.relation() != null) {
                         if (paths.size() > 1) throw new IllegalArgumentException("관계 경로는 여러 컬럼 필터에 쓸 수 없다");
                         parts.add(RelationFilter.condition(s, f.relation(), p, op, v));
@@ -74,9 +74,13 @@ public final class Column {
     }
 
     private static String scalar(Scope s, Field f, String path, String op, JsonNode v) {
+        boolean list = ListFilter.OPERATORS.contains(op) && !op.equals("between");
         for (JsonNode item : Common.items(v)) {
             if (item.isContainerNode()) throw new IllegalArgumentException(path + ": 필터 값 형식이 올바르지 않다");
-            if (NumberFilter.numeric(f) && !("EMPTY".equals(item.textValue()) && ListFilter.OPERATORS.contains(op))) NumberFilter.number(item);
+            // 목록의 공백뿐인 글자는 빈 값도 수도 아니다 — NULL 로 묶이면 NOT IN 이 모든 행을 뺐다
+            if (NumberFilter.numeric(f) && list && item.isTextual() && !item.textValue().isEmpty() && item.textValue().isBlank())
+                throw new IllegalArgumentException("숫자 컬럼에 '" + item.textValue() + "' 를 넣을 수 없다");
+            if (NumberFilter.numeric(f) && !op.equals("isEmpty") && !("EMPTY".equals(item.textValue()) && ListFilter.OPERATORS.contains(op))) NumberFilter.number(item);
         }
         String x = f.sql();
         if (op.equals("isEmpty")) return x + (v.equals(BooleanNode.FALSE) ? " IS NOT NULL" : " IS NULL");
@@ -87,6 +91,9 @@ public final class Column {
             return DateFilter.condition(s, f, op, v);
         if (f.type().equals("boolean") && op.equals("equals"))
             return BooleanFilter.condition(s, x, path, v);
+        // 글자 비교로 떨어지면 저장 꼴(1 · true)과 견줘 값이 있는 행이 모두 남았다 — NULL 은 어느 쪽에도 걸리지 않는다
+        if (f.type().equals("boolean") && op.equals("notEquals"))
+            return "NOT " + BooleanFilter.condition(s, x, path, v);
         if (ListFilter.OPERATORS.contains(op)) return ListFilter.condition(s, f, path, op, v);
         if (!Common.COMPARISON.containsKey(op) && !Set.of("empty", "notEmpty", "startsWith", "endsWith", "contains", "notContains").contains(op))
             op = "fuzzy";

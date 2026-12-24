@@ -251,7 +251,7 @@ export {
   type ExpandState, type FlatItem, type GroupPath, type GroupTreeNode,
 } from "./grouping/grouping";
 export {
-  applyGroupingTransform, DATE_GROUPING_TRANSFORMS, groupingRangeUnit, type GroupingTransform, groupingTransformLabel, groupingTransformName, type GroupingTransforms, groupingTransformsFor, isGroupingTransform, NUMBER_GROUPING_TRANSFORMS,
+  applyGroupingTransform, type BucketLabel, DATE_GROUPING_TRANSFORMS, groupingRangeUnit, type GroupingTransform, groupingTransformLabel, groupingTransformName, type GroupingTransforms, groupingTransformsFor, isGroupingTransform, NUMBER_GROUPING_TRANSFORMS,
 } from "./grouping/transforms";
 export {
   type GroupingResult, useGrouping, type UseGroupingOptions,

@@ -33,6 +33,9 @@ fn term(value: &Value) -> Result<Term, FilterError> {
 
 impl Ctx<'_> {
     pub(super) fn linear(&self, relation: &Relation, op: &str, value: &Value) -> Result<Expr, FilterError> {
+        if !value.get("terms").is_some_and(Value::is_array) {
+            return Err(FilterError::Invalid("선형결합 필터에는 relation 과 terms 가 필요하다".into()));
+        }
         let filter = Linear::deserialize(value).map_err(|err| FilterError::Invalid(err.to_string()))?;
         let terms = filter.terms.iter().map(term).collect::<Result<Vec<_>, _>>()?;
         if terms.is_empty() {

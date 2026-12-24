@@ -56,8 +56,9 @@ const ZONE_SUFFIX = /(?<=\d:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:Z|[+-]\d{2}:?\d{2})$/i
 /**
  * 조건 값은 시간대 표기를 버리고 벽시계 값으로 읽는다 — 서버가 시간대 없는 열과 견주며 표기를 버린다.
  * `Z` 를 UTC 로 읽으면 KST 에서 9시간 옮겨 다른 행을 고른다
+ * @param value - 필터 조건의 날짜 · 시각 값.
  */
-function parseBound(value: unknown): ParsedDate | null {
+export function parseBound(value: unknown): ParsedDate | null {
   if (typeof value !== "string") return parseDateValue(value);
   // 같은 조건 값으로 모든 행을 견주므로 직전 결과를 다시 쓴다
   let parsed = BOUNDS.get(value);
@@ -74,9 +75,7 @@ const BOUNDS = new Map<string, ParsedDate | null>();
  * @param date - 계산에 사용할 날짜.
  */
 export function dayAfter(date: Date): Date {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  d.setDate(d.getDate() + 1);
-  return d;
+  return addDays(date, 1);
 }
 
 function cellDate(cellValue: unknown): Date | null {
@@ -184,11 +183,8 @@ const startOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
 const addMonths = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() + n, 1);
 const startOfQuarter = (d: Date) => new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1);
 const startOfYear = (d: Date) => new Date(d.getFullYear(), 0, 1);
-const addDays = (d: Date, n: number) => {
-  const next = new Date(d);
-  next.setDate(next.getDate() + n);
-  return next;
-};
+/** n 일 뒤의 시작 — 날짜로 새로 만든다. 서머타임이 자정에 시작해 01:00 에 열린 날의 시각을 다른 날로 옮기지 않게 */
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 /** ISO 주 시작(월요일) */
 const startOfWeek = (d: Date) => {
   const day = startOfDay(d);
@@ -227,8 +223,7 @@ export const PERIOD_TOKENS = Object.keys(PERIODS);
  * @param now - 상대 기간을 계산할 기준 시각.
  */
 export function resolvePeriod(token: string, now: Date = new Date()): [Date, Date] | null {
-  const resolver = PERIODS[token];
-  return resolver ? resolver(now) : null;
+  return Object.hasOwn(PERIODS, token) ? PERIODS[token]!(now) : null;
 }
 
 /** 셀 날짜가 기간 토큰의 구간 `[start, end)` 안에 있는지 본다 — 모르는 토큰이면 필터를 무시해 true.
@@ -243,6 +238,17 @@ export function matchInPeriod(cellValue: unknown, filterValue: unknown, now?: Da
   if (cell === null) return false;
   const c = cell.getTime();
   return c >= range[0].getTime() && c < range[1].getTime();
+}
+
+/**
+ * 날짜가 비어 있는가 — 값이 `false` 면 방향이 뒤집힌다(숫자 `isEmpty` 와 같은 규약).
+ * 날짜를 글자로 받는 행에는 빈 날짜가 `""` 로 오기도 해 함께 빈 것으로 본다. DB 의 날짜 열에는 빈 글자가 없어 서버와 답이 갈리지 않는다.
+ * @param cellValue - 조건과 비교할 셀 값.
+ * @param filterValue - 필터 입력으로 받은 조건 값.
+ */
+export function matchDateEmpty(cellValue: unknown, filterValue: unknown): boolean {
+  const empty = cellValue === null || cellValue === undefined || cellValue === "";
+  return filterValue === false ? !empty : empty;
 }
 
 /** 날짜 필터 하나를 셀 값에 적용한다 — `inPeriod` · 범위 연산자 · 단일 비교로 나눠 백엔드 `DateFilter` 와 같은 경계 규칙을 쓴다.

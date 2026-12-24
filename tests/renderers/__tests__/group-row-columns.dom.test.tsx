@@ -8,7 +8,7 @@ import { useDataTable, useGrouping, useTableData, useTableSearch, type AggFnKey,
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
 import { withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
-import { type GroupRowLayout, type GroupedColumnMode } from "kokotable/renderers/core";
+import { aggregatableColumns, type GroupRowLayout, type GroupedColumnMode } from "kokotable/renderers/core";
 
 interface Row {
   idx: number;
@@ -154,10 +154,10 @@ describe("그룹 행 — 컬럼 정렬 배치", () => {
     expect(groupRows().length).toBe(2);
   });
 
-  it("카테고리형(enum/text) 컬럼은 count_distinct 만 보이고, 없으면 빈 셀이다 (boolean 은 count_true 계열만)", () => {
+  it("카테고리형(enum/text) · boolean 컬럼은 그 종류에 걸 수 있는 집계만 보이고, 없으면 빈 셀이다", () => {
     render(
       <Harness
-        aggregation={{ status: ["mode", "count_distinct"], channel: ["mode"], active: ["sum", "count_true"] }}
+        aggregation={{ status: ["sum", "count_distinct"], channel: ["sum"], active: ["sum", "count_true"] }}
         grouping={["region"]}
       />,
     );
@@ -170,7 +170,7 @@ describe("그룹 행 — 컬럼 정렬 배치", () => {
     const activeCell = cellById(busan!, "active");
     expect(activeCell.textContent).toBe("참 개수: 0");
     expect(activeCell.querySelector("[aria-haspopup]")).toBeNull();
-    // channel 은 mode 만 있어 count_distinct 가 없다 → 빈 셀
+    // channel 은 글자 열에 뜻이 없는 sum 만 있다 → 빈 셀
     const channelCell = cellById(busan!, "channel");
     expect(channelCell.getAttribute("data-group-cell")).toBe("aggregate");
     expect(channelCell.textContent).toBe("");
@@ -208,7 +208,8 @@ describe("그룹 행 — 컬럼 정렬 배치", () => {
     const only = cellsOf(inlineRow!);
     expect(only.length).toBe(1);
     expect(only[0]!.getAttribute("colspan")).toBe("6");
-    expect(only[0]!.textContent).toContain("amount 합 500");
+    // 열 이름은 필드 키(amount)가 아니라 머리글이다
+    expect(only[0]!.textContent).toContain("금액 합 500");
   });
 });
 
@@ -220,5 +221,53 @@ describe("집계 셀 — 후보와 렌더러가 어긋나지 않는다", () => {
     // 개수·고유 둘 다 살아 칩을 눌러 바꿀 수 있다
     expect(cell.textContent).toContain("개수");
     expect(cell.querySelector("[aria-haspopup]")).toBeTruthy();
+  });
+
+  it("집계 메뉴가 내놓는 함수는 고르면 모두 그려진다 — 최빈값은 라벨로", () => {
+    const status = aggregatableColumns(baseColumns()).find((column) => column.id === "status")!;
+    for (const fn of status.keys) {
+      const { unmount } = render(<Harness grouping={["channel"]} aggregation={{ status: [fn] }} />);
+      expect(cellById(groupRows()[0]!, "status").textContent, fn).not.toBe("");
+      unmount();
+    }
+    render(<Harness grouping={["channel"]} aggregation={{ status: ["mode"] }} />);
+    expect(cellById(groupRows()[0]!, "status").textContent).toBe("최빈값: 완료");
+  });
+});
+
+describe("집계 셀 — 열의 표기를 따르고 가려지지 않는다", () => {
+  const formatted = (): TableColumnDefs<Row> => buildColumns<Row>([
+    helper.text({ key: "channel", header: "채널" }),
+    helper.number({ key: "amount", header: "금액", cell: { format: { currency: "KRW" } } }),
+    helper.number({ key: "quantity", header: "수량", cell: { format: { unit: "개" } } }),
+  ]);
+  const aggregation: AggregationSpec = { amount: ["sum", "count"], quantity: ["avg"] };
+
+  it("칩의 값은 칸과 같은 통화 · 단위로 적고, 개수에는 붙이지 않는다", () => {
+    render(<Harness columns={formatted()} grouping={["channel"]} aggregation={aggregation} />);
+    const coupang = groupRows()[1]!;
+    expect(cellById(coupang, "amount").textContent).toBe("합계: ₩400");
+    expect(cellById(coupang, "amount").querySelector("[aria-label='금액 합계: ₩400']")).toBeTruthy();
+    expect(cellById(coupang, "quantity").textContent).toBe("평균: 1.5개");
+    act(() => { fireEvent.click(cellById(coupang, "amount").querySelector("[data-agg-fn]")!); });
+    act(() => { fireEvent.click(screen.getByRole("menuitem", { name: "개수" })); });
+    expect(cellById(groupRows()[1]!, "amount").textContent).toBe("개수: 2");
+  });
+
+  it("한 줄 그룹도 같은 표기와 머리글을 쓴다", () => {
+    render(<Harness columns={formatted()} grouping={["channel"]} aggregation={aggregation} layout="inline" />);
+    expect(groupRows()[1]!.textContent).toContain("금액 합 ₩400금액 개수 2수량 평균 1.5개");
+  });
+
+  it("묶은 열이 빠져 첫 열이 그룹 이름을 맡아도 그 열의 집계는 이름 옆에 남는다", () => {
+    render(<Harness columns={formatted()} grouping={["channel"]} aggregation={aggregation} mode="remove" />);
+    const cell = cellById(groupRows()[1]!, "amount");
+    expect(cell.getAttribute("data-group-cell")).toBe("value");
+    expect(cell.textContent).toBe("쿠팡(2)합계: ₩400");
+  });
+
+  it("그룹 열이 자리를 지키면 그 열 자신의 집계는 그리지 않는다", () => {
+    render(<Harness grouping={["status"]} aggregation={{ status: ["count_distinct"] }} />);
+    expect(cellById(groupRows()[0]!, "status").textContent).not.toContain("고유");
   });
 });

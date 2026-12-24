@@ -38,6 +38,9 @@ impl Ctx<'_> {
             .related_column(&path)
             .ok_or_else(|| FilterError::Invalid(format!("허용되지 않은 관계 필터 경로 — '{path}'")))?;
         let value = &condition.value;
+        if value.is_array() || value.is_object() {
+            return Err(FilterError::Invalid("관계 필터 조건의 값은 목록이나 객체일 수 없습니다".into()));
+        }
         let bound = || {
             self.bind(kind, value)
                 .map_err(FilterError::Invalid)?

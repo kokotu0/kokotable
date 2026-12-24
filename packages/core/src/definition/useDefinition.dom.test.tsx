@@ -5,6 +5,7 @@ import { defineTable, resolveDefinitionMode, type TableDefinition } from "./type
 import { useClientTable, useTableFromDefinition } from "./useDefinition";
 import { configureTableDefaults } from "../defaults";
 import { encodeUrlSearchState, decodeUrlSearchState } from "../state/useUrlSync";
+import { toSelectionSource } from "../adapters/sources";
 
 interface Row {
   idx: number;
@@ -343,5 +344,74 @@ describe("클라이언트 정의 status — 원본 배열의 조회 상태", () 
     const before = result.current.data;
     rerender();
     expect(result.current.data).toBe(before);
+  });
+});
+
+// 가상 표는 불러온 행 전부가 한 쪽이다 — 렌더마다 훑으면 10만 행에서 글자 하나에 0.3초가 걸렸다
+describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
+  function counted(selected?: string[]) {
+    const reads = { id: 0, row: 0, can: 0 };
+    const data = Array.from({ length: 40 }, (_, i) => ({ get id() { reads.id += 1; return `r${i}`; }, customer: `c${i}` }) as unknown as Row);
+    const hook = renderHook(() => useClientTable(defineTable<Row>({
+      key: "scan", columns, data, row: { select: { can: () => { reads.can += 1; return true; }, selected } },
+    })));
+    const model = hook.result.current.tanstack.getCoreRowModel();
+    model.flatRows = new Proxy(model.flatRows, { get: (rows, key) => { if (typeof key === "string" && /^\d+$/.test(key)) reads.row += 1; return Reflect.get(rows, key); } });
+    const rerender = () => {
+      Object.assign(reads, { id: 0, row: 0, can: 0 });
+      hook.rerender();
+      const source = toSelectionSource(hook.result.current.tanstack);
+      source.getSelectedRows();
+      source.countElsewhere?.();
+      source.isAllSelected();
+      source.isSomeSelected();
+      return { ...reads };
+    };
+    return rerender;
+  }
+
+  it("고른 행이 없으면 한 행도 보지 않는다", () => {
+    expect(counted()()).toEqual({ id: 0, row: 0, can: 0 });
+  });
+
+  it("고른 행이 있어도 고를 수 있는지는 답을 바꿀 행에만 묻는다", () => {
+    expect(counted(["r0"])().can).toBeLessThan(5);
+  });
+
+  it.each([["마지막 행", "r39"], ["다른 쪽의 행", "r99"]])("고른 행이 %s 하나뿐이어도 다시 훑지 않는다", (_, id) => {
+    const rerender = counted([id]);
+    rerender();
+    expect(rerender().row).toBe(0);
+  });
+
+  it("전체 · 일부 판정은 TanStack 과 같다 — 고를 수 없는 행과 하위 행까지", () => {
+    type Tree = { id: string; subRows?: Tree[] };
+    const data: Tree[] = [{ id: "a", subRows: [{ id: "a1" }, { id: "a2" }] }, { id: "b" }, { id: "no" }];
+    const definition = defineTable<Tree>({
+      key: "judge", columns: [{ id: "id", accessorKey: "id", header: "id" }], data, row: { select: { can: (row) => row.id !== "no" } },
+      tableOptions: { getSubRows: (row) => row.subRows },
+    });
+    const { result } = renderHook(() => useClientTable(definition));
+    const ids = ["a", "a1", "a2", "b", "no"];
+    const seen = new Set<string>();
+    for (let bits = 0; bits < 2 ** ids.length; bits += 1) {
+      const picked = Object.fromEntries(ids.filter((_, i) => bits & (1 << i)).map((id) => [id, true]));
+      act(() => result.current.tanstack.setRowSelection(picked));
+      const table = result.current.tanstack;
+      const source = toSelectionSource(table);
+      const answer = [source.isAllSelected(), source.isSomeSelected()];
+      expect(answer, Object.keys(picked).join()).toEqual([table.getIsAllPageRowsSelected(), table.getIsSomePageRowsSelected()]);
+      seen.add(answer.join());
+    }
+    expect(seen.size).toBe(3);
+  });
+
+  it("선택을 나중에 켜도 행 id 가 순번이라는 경고를 낸다", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const data = [{ customer: "a" }, { customer: "b" }] as Row[];
+    const { rerender } = renderHook(({ select }) => useClientTable(defineTable<Row>({ key: "late-select", columns, data, row: { select } })), { initialProps: { select: false } });
+    expect(warn).not.toHaveBeenCalled();
+    rerender({ select: true });
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

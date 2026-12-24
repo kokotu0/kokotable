@@ -8,17 +8,55 @@ import { exampleMarker } from "./exampleMarker";
 
 export const repoFileOf = (slug: string) => sourceFileOf(sourceSlug(slug));
 
-const files = import.meta.glob(
-  "../docs/**/*.md",
-  { query: "?raw", import: "default", eager: true },
-) as Record<string, string>;
-export const DOCS: Record<string, string> = Object.fromEntries(
-  Object.entries(files).flatMap(([path, raw]) => {
-    const slug = docSlugOf(repoPathOfDocAsset(path))!;
-    const target = availableSlug(slug);
-    return sourceSlug(target) === slug ? [[target, availableMarkdown(slug, raw)]] : [];
-  }),
-);
+const files = import.meta.glob<string>("../docs/**/*.md", { query: "?raw", import: "default" });
+/**
+ * 글 주소 → 그 글을 받는 함수. 글은 열 때 하나씩 받는다 — 모두 합치면 첫 화면이 받는 스크립트의 절반이라,
+ * 휴대폰에서 첫 글이 뜨기까지 오래 걸린다. 주소 목록은 글을 받지 않아도 안다.
+ */
+const loaders = new Map(Object.entries(files).flatMap(([path, load]): Array<[string, () => Promise<string>]> => {
+  const slug = docSlugOf(repoPathOfDocAsset(path))!;
+  const target = availableSlug(slug);
+  return sourceSlug(target) === slug ? [[target, async () => availableMarkdown(slug, await load())]] : [];
+}));
+/** 받은 글에는 `status` · `value` 를 적는다 — React 의 `use` 가 이것을 보고 기다리지 않고 바로 읽는다 */
+type DocText = Promise<string> & { status?: string; value?: string };
+const texts = new Map<string, DocText>();
+const failed = new Set<string>();
+
+/** 그런 글이 있는가 — 글을 받지 않고 답한다 */
+export const hasDoc = (slug: string) => loaders.has(slug);
+
+/** 이미 받은 글인가 — 기다리지 않고 바로 그릴 수 있다 */
+export const isLoaded = (slug: string) => texts.get(slug)?.status === "fulfilled";
+
+/** 글 하나. 없는 글이면 `undefined`. 같은 글은 한 번만 받는다 — 받지 못한 글은 `forgetFailedDocs` 뒤에 다시 받는다 */
+export function loadDoc(slug: string): Promise<string> | undefined {
+  const load = loaders.get(slug);
+  if (!load) return undefined;
+  const known = texts.get(slug);
+  if (known) return known;
+  const text: DocText = load();
+  text.then(
+    (value) => { Object.assign(text, { status: "fulfilled", value }); },
+    () => failed.add(slug),
+  );
+  texts.set(slug, text);
+  return text;
+}
+
+/** 받지 못한 글을 잊는다. 그리는 도중에 잊으면 React 가 다시 그릴 때마다 같은 요청이 되풀이되므로, 사용자가 움직일 때 부른다 */
+export function forgetFailedDocs() {
+  for (const slug of failed) texts.delete(slug);
+  failed.clear();
+}
+
+/** 모든 글 — 문서 찾기를 처음 열 때 받는다 */
+export async function loadDocs(): Promise<Record<string, string>> {
+  forgetFailedDocs();
+  return Object.fromEntries(await Promise.all(
+    Array.from(loaders.keys(), async (slug) => [slug, await loadDoc(slug)!] as const),
+  ));
+}
 
 export interface NavItem {
   slug: string;
@@ -107,6 +145,7 @@ const catalog: [string, [string, string][]][] = [
     ["guides/tailwind", "Tailwind CSS 화면"],
     ["guides/mantine", "Mantine 화면"],
     ["guides/table-screen", "KokoTable props"],
+    ["guides/phone", "휴대폰 화면"],
     ["guides/shapes", "모양 바꾸기"],
     ["theming", "테마"],
     ["examples/styling", "스타일 갤러리"],
@@ -132,7 +171,7 @@ const catalog: [string, [string, string][]][] = [
     ["guides/backend-rust-api", "Rust 백엔드 API"],
     ["guides/backend-java", "Java 백엔드"],
     ["guides/backend-java-api", "Java 백엔드 API"],
-    ["graphql", "GraphQL 로 붙이기"],
+    ["graphql", "GraphQL로 붙이기"],
     ["server/docs/preset-api", "서버에 프리셋 저장하기"],
     ["guides/conformance", "공통 시험 묶음"],
   ]],
@@ -152,11 +191,11 @@ const catalog: [string, [string, string][]][] = [
 ];
 
 const menu = catalog.flatMap(([group, entries]) =>
-  entries.filter(([slug]) => docOf(slug.split("#")[0]!) !== undefined)
+  entries.filter(([slug]) => hasDoc(slug.split("#")[0]!))
     .map(([slug, title]) => ({ slug, title, group })),
 );
 const bySlug = new Map(menu.map(item => [item.slug, item]));
-const uncategorized = Object.keys(DOCS)
+const uncategorized = [...loaders.keys()]
   .filter(slug => !bySlug.has(slug))
   .sort()
   .map(slug => ({ slug, title: slug.split("/").pop()!, group: "그 밖" }));
@@ -185,14 +224,6 @@ const exampleTabs: [string, string?][] = [
 export const EXAMPLE_PAGES = exampleTabs.map(([slug, label]) => ({
   slug, title: label ?? bySlug.get(slug)!.title,
 }));
-
-/**
- * 문서 찾기 — **자기 속성만** 본다. `#/docs/constructor`·`#/docs/__proto__` 가 `Object.prototype` 의 함수·객체를
- * 집어 `marked` 가 throw(빈 화면)하는 대신 "문서를 찾을 수 없습니다" 로 간다.
- */
-export function docOf(slug: string): string | undefined {
-  return Object.hasOwn(DOCS, slug) ? DOCS[slug] : undefined;
-}
 
 export function navOf(slug: string, anchor?: string): NavItem | undefined {
   return (anchor && bySlug.get(slug + "#" + anchor)) || bySlug.get(slug) || uncategorized.find(d => d.slug === slug);

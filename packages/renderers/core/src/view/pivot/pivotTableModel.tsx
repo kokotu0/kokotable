@@ -112,7 +112,8 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
   const latest = useRef(options);
   latest.current = options;
 
-  const labelsKey = JSON.stringify([settings.valueLabels, rowLevelNames, keys, view && [view.levels, view.path]]);
+  // `status` — 앞 결과가 남은 동안에는 칸 조건(`cellFilter`)이 없어져 단추가 글이 된다
+  const labelsKey = JSON.stringify([settings.valueLabels, rowLevelNames, keys, view && [view.levels, view.path, view.status]]);
   const clickable = !!options.onCellClick;
   const hasActions = !!settings.renderHeaderActions;
   const reorderable = !!onReorder;

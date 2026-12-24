@@ -101,7 +101,7 @@ const columns = defineColumns<Order>([
 }
 ```
 
-두 연산자는 요청에서 이름이 짧아집니다. `greaterThanOrEqualTo`는 `greaterThanOrEqual`로, `lessThanOrEqualTo`는 `lessThanOrEqual`로 들어갑니다. 서버를 직접 만든다면 이 이름을 받아야 합니다.
+세 연산자는 요청에서 이름이 바뀝니다. `greaterThanOrEqualTo`는 `greaterThanOrEqual`로, `lessThanOrEqualTo`는 `lessThanOrEqual`로, `isNotNull`은 값이 `false`인 `isNull`로 들어갑니다. 서버를 직접 만든다면 이 이름을 받아야 합니다.
 
 <a id="자재-여러-개-고르기"></a>
 

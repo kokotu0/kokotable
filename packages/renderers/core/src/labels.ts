@@ -1,10 +1,11 @@
 import type { AggFnKey } from "../../../core/src/grouping/aggregate";
 import type { GroupingTransform } from "../../../core/src/grouping/transforms";
 import type { CascadeGrouping } from "../../../core/src/grouping/cascade";
-import type { FilterOperator } from "../../../core/src/filters/operators";
+import type { FilterOperator, FilterVariant } from "../../../core/src/filters/operators";
 import { AGG_LABELS, AGG_SHORT_LABELS } from "../../../core/src/grouping/aggregate";
 import { DEFAULT_OPTION_LABELS } from "../../../core/src/columns/optionLabels";
 import { formatExpressionError } from "../../../core/src/formulaColumns/expression";
+import { bucketLabel, type BucketLabel } from "../../../core/src/grouping/transforms";
 import { formatKoreanAmount, TRANSFORM_LABELS, type ColumnTransform } from "../../../core/src/pivot/transforms";
 import type { PivotChartMark } from "../../../core/src/pivot/chart";
 import type { HavingOperator, PivotValueSpec } from "../../../core/src/pivot/runClientPivot";
@@ -194,6 +195,8 @@ export interface KokoUiLabels {
   groupTransformNames: Partial<Record<GroupingTransform, string>> & Record<Exclude<GroupingTransform, `range:${number}`>, string>;
   /** 직접 정한 구간(`range:<N>`)의 이름 */
   groupRangeName: (unit: number) => string;
+  /** 그룹 줄 · 피벗 축 · 차트 눈금의 구간 이름 — `bucketLabel(202605, "year_month")` → "2026년 5월", `(100000, "range_100k")` → "10만~20만". `short` 면 위에 해 · 달이 보이는 자리("5월"). 나중에 더한 문구라, 빼면 기본 문구를 쓴다 */
+  bucketLabel?: BucketLabel;
   /** 그룹 설정의 묶는 방식 칸 제목 — 단계 필드를 가진 통합 열(`cascade({ levels })`) */
   groupCascade: string;
   /** 묶는 방식 이름 — 단계마다 한 겹(`levels`) · 가장 깊은 단계 하나(`leaf`) */
@@ -361,6 +364,12 @@ export interface KokoUiLabels {
   deselectAll: string;
   /** 선택한 행 수의 표시 문구를 만든다. */
   selectedCount: (count: number) => string;
+  /** 내보내기 메뉴 — 지금 쪽만 내보내는 항목들의 묶음 이름. 이 줄부터 `exportFailed` 까지는 1.2 에 더해, 빼면 기본 문구를 쓴다 */
+  exportPage?: string;
+  /** 내보내기 메뉴 — 조건에 맞는 전체를 내보내는 항목들의 묶음 이름 */
+  exportAll?: string;
+  /** 내보내지 못했을 때 — 오류에 글이 없으면 보인다 */
+  exportFailed?: string;
   /** 「해제」에 쓰는 UI 문구. */
   deselect: string;
   /** 단계 펼침 단추 */
@@ -961,6 +970,7 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
     range_10k: "1만", range_100k: "10만", range_1m: "100만", range_10m: "1천만", range_100m: "1억",
   },
   groupRangeName: (unit) => formatKoreanAmount(unit),
+  bucketLabel,
   groupCascade: "묶는 방식",
   groupCascadeNames: { levels: "단계별", leaf: "하나로" },
   autoSearchHint: "입력하면 바로 조회",
@@ -1042,6 +1052,9 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
   selectionActions: "선택 액션",
   deselectAll: "전체 해제",
   selectedCount: (count) => `${count}개 선택`,
+  exportPage: "지금 페이지",
+  exportAll: "조건에 맞는 전체",
+  exportFailed: "내보내지 못했습니다.",
   deselect: "해제",
   collapseOneLevel: "한 단계 접기",
   expandOneLevel: "한 단계 펼치기",
@@ -1370,8 +1383,11 @@ export function periodLabel(ui: KokoUiLabels, token: string): string {
   return typeof label === "string" ? label : token;
 }
 
-/** 1.1 에 더한 문구 — 앱이 1.0 에서 만든 묶음에는 없을 수 있어 `KokoUiLabels` 에서는 빼도 된다 */
-const ADDED_UI_KEYS = ["loadedRows", "loadMoreRows", "loadMoreFailed", "allRowsLoaded"] as const;
+/** 1.1 · 1.2 에 더한 문구 — 앱이 1.0 에서 만든 묶음에는 없을 수 있어 `KokoUiLabels` 에서는 빼도 된다 */
+const ADDED_UI_KEYS = [
+  "loadedRows", "loadMoreRows", "loadMoreFailed", "allRowsLoaded",
+  "exportPage", "exportAll", "exportFailed", "bucketLabel",
+] as const;
 type ResolvedUiLabels = KokoUiLabels & Required<Pick<KokoUiLabels, (typeof ADDED_UI_KEYS)[number]>>;
 
 /** 기본 문구와 합쳐 빈 곳이 없는 라벨 묶음 — `useTableLabels()` 가 돌려준다 */
@@ -1427,9 +1443,14 @@ export function mergeLabels(base: KokoTableLabels, input?: KokoTableLabelsInput)
   };
 }
 
-/** 연산자 라벨 — `labels` 를 주면 그것을, 없으면 기본 한국어 표를 본다
+/**
+ * 연산자 라벨 — `labels` 를 주면 그것을, 없으면 기본 한국어 표를 본다.
+ * 목록 필터의 `between` 은 숫자 · 날짜와 달리 양끝을 포함하므로(서버와 같은 규칙) `variant` 가 목록이면 '범위' 로 부른다.
+ * @param operator - 이름을 붙일 연산자.
  * @param labels - 표시 문구를 재정의하는 라벨 묶음.
+ * @param variant - 필드의 입력 종류. 모르면 비운다.
  */
-export function operatorLabel(operator: FilterOperator, labels?: Partial<Record<FilterOperator, string>>): string {
-  return (labels ?? OPERATOR_LABELS)[operator] ?? operator;
+export function operatorLabel(operator: FilterOperator, labels?: Partial<Record<FilterOperator, string>>, variant?: FilterVariant): string {
+  const name = operator === "between" && (variant === "select" || variant === "multiSelect") ? "betweenInclusive" : operator;
+  return (labels ?? OPERATOR_LABELS)[name] ?? name;
 }

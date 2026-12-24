@@ -29,13 +29,13 @@ export const codeFixtures = {
   enforce: "pre",
   transform(code, id) {
     if (id.endsWith("/demo-site/src/docsData.ts")) {
-      return `${code}\nDOCS["copy-fixture"] = ${JSON.stringify(fixture)};`;
+      return `${code}\nloaders.set("copy-fixture", async () => ${JSON.stringify(fixture)});`;
     }
   },
 };
 
-const publicPages = 93;
-// 목록에는 글 93편과 맨 위 '개요'(첫 화면)가 있다
+const publicPages = 94;
+// 목록에는 글 94편과 맨 위 '개요'(첫 화면)가 있다
 const navEntries = publicPages + 1;
 
 async function shot(page, name, focus) {
@@ -373,6 +373,8 @@ async function learning(page, base) {
   const check = async (slug, group) => {
     await expect.poll(() => new URL(page.url()).hash).toBe("#/docs/" + slug);
     await expect(position).toContainText(group);
+    // 길 안내는 바로 바뀌고 글은 받은 뒤에 온다. 그 사이에는 앞 글의 제목에 초점이 남아 있다
+    await expect(page.locator("[aria-busy]")).toHaveCount(0);
     await expect(page.locator(".doc-body h1").first()).toBeFocused();
     await fits(page);
   };
@@ -427,6 +429,9 @@ async function learning(page, base) {
       await check(slug, group);
       await pager.getByRole("button", { name: /이전/ }).press("Space");
       await expect.poll(() => new URL(page.url()).hash).toBe("#/docs/" + previous);
+      // 글은 여는 대로 받는다 — 앞 글이 뜬 뒤에 넘겨야 돌아온 글의 제목으로 초점이 간다
+      await expect(page.locator("[aria-busy]")).toHaveCount(0);
+      await expect(page.locator(".doc-body h1").first()).toBeFocused();
       await next();
       await check(slug, group);
     }
@@ -455,7 +460,7 @@ async function learning(page, base) {
     assert.deepEqual(pages.slice(contract, contract + 14), [
       "백엔드 고르기와 계약", "백엔드 모듈이 하는 일", "가장 작은 백엔드", "Python 백엔드", "Python 백엔드 API", "Node 백엔드", "Node 백엔드 API",
       "Rust 백엔드", "Rust 백엔드 API", "Java 백엔드", "Java 백엔드 API",
-      "GraphQL 로 붙이기", "서버에 프리셋 저장하기", "공통 시험 묶음",
+      "GraphQL로 붙이기", "서버에 프리셋 저장하기", "공통 시험 묶음",
     ]);
     const active = list.locator('.docs-page[aria-current="page"]');
     await expect(active).toHaveText("고급 예제");

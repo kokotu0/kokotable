@@ -1,11 +1,12 @@
 // 셀 정의(demo-site/docs/cell-definition.md): 칸이 보이는 법은 `cell` 묶음 하나, 그리는 차례는 하나(라벨 → 포맷 → 빈 값 → 렌더러 → 칩·링크).
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildColumns } from "./ColumnBuilder";
 import { createColumnHelper } from "./helper";
 import { cellDecorOf, cellPlaceholderOf, cellText, numberFormatOf } from "./cellDecor";
 import { editKindOf, editOf, editOptionsOf } from "./editMeta";
 import { linkOf } from "./presets/link";
 import { extractExportData, formatRowForExport } from "../addons/exportData";
+import { matchDate } from "../filters/date";
 
 interface Row {
   id: number;
@@ -93,6 +94,40 @@ describe("기본 포맷 — 라벨 → 포맷", () => {
       chip: true, placeholder: "-", ellipsis: true, tooltip: true, format: { decimals: 0, currency: "KRW" },
     });
     expect(cellText(column, null)).toBe("");
+  });
+});
+
+describe("칸의 글은 필터가 읽는 값과 같다", () => {
+  const original = process.env.TZ;
+  afterEach(() => { process.env.TZ = original; });
+
+  it("날짜 칸에 보이는 날로 거르면 그 행이 나온다 — 서쪽 시간대에서도", () => {
+    process.env.TZ = "America/New_York";
+    expect(new Date(2026, 0, 1).getTimezoneOffset()).toBeGreaterThan(0); // 정말 서쪽 시간대에서 돈다
+    const due = h.date({ key: "due", header: "납기" }).build();
+    // 날짜만 적힌 글자 · 시각 글자 · 시간대가 붙은 글자 · epoch ms · Date
+    for (const value of ["2026-01-01", "2026-01-01T23:59:59", "2026-01-01T12:00:00Z", Date.UTC(2026, 0, 1, 12), new Date(2026, 0, 1)]) {
+      expect(cellText(due, value)).toBe("2026-01-01");
+      expect(matchDate(value, "2026-01-01", "equals")).toBe(true);
+    }
+    expect(cellText(h.date({ key: "due", header: "납기", withTime: true }).build(), "2026-01-01")).toBe("2026-01-01 00:00");
+    // 그 지역이 건너뛴 날과 네 자리를 채운 해도 적힌 그대로다
+    process.env.TZ = "Pacific/Apia";
+    for (const value of ["2011-12-30", "0001-01-01"]) expect(cellText(due, value)).toBe(value);
+    // 달력에 없는 날은 다른 날로 바꾸지 않고 적힌 그대로
+    expect(cellText(due, "0000-00-00")).toBe("0000-00-00");
+  });
+
+  it("숫자 칸의 빈 글자는 0 이 아니라 빈 칸이다 — 통화를 적은 열과 그 내보내기도", () => {
+    const plain = h.number({ key: "amount", header: "금액" });
+    const won = h.number({ key: "amount", header: "금액", cell: { format: { currency: "KRW" } } });
+    for (const value of ["", " "]) {
+      expect(cellText(plain.build(), value)).toBe("");
+      expect(cellText(won.build(), value)).toBe("");
+    }
+    const data = extractExportData({ columns: buildColumns<Row>([won]), rows: [{ amount: "" } as unknown as Row] });
+    expect(formatRowForExport(data.rows[0]!, data)).toEqual([""]);
+    expect([cellText(plain.build(), 0), cellText(plain.build(), "0"), cellText(won.build(), 0)]).toEqual(["0", "0", "₩0"]);
   });
 });
 

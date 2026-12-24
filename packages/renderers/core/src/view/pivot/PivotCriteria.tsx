@@ -18,12 +18,15 @@ type Emit = (next: PivotSpec) => void;
 
 /** 패널은 초안, 결과 머리는 실행한 명세를 넘긴다. 머리에서 추가하면 그 열과 값으로 시작한다. */
 export interface PivotCriteriaProps {
+  /** 고칠 피벗 명세. */
   spec: PivotSpec;
+  /** 바꾼 명세를 받는다. */
   onSpecChange: (next: PivotSpec) => void;
   /** 고를 열을 읽을 결과 */
   result?: PivotResult;
   /** 이 열과 값의 집계 조건만 고친다 */
   header?: { leafKey: string | null; valueKey: string };
+  /** 값 키 → 화면에 보일 이름. */
   valueLabels?: Record<string, string>;
   /** 집계 조건을 표시할지.
    * @default true

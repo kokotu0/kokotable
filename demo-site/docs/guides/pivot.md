@@ -37,6 +37,8 @@ export function OrdersPivot({ rows }: { rows: Order[] }) {
 ```
 
 - 피벗은 표에 적용한 필터와 검색어를 함께 따릅니다. 페이지와 정렬은 영향을 주지 않습니다. 목록이 2페이지에 있어도 피벗은 조건에 맞는 주문 전체를 계산합니다.
+- 데이터가 바뀌면 피벗도 다시 계산합니다. `rows`에 새 배열을 넘기거나, 서버 모드에서 [`table.refetch()`나 `invalidateTables`](server-mode.md#저장-뒤-다시-받기)를 호출하면 됩니다.
+- `rows`나 열을 렌더링할 때마다 새로 만들면 그때마다 다시 계산합니다. 행이 많으면 `useMemo`로 감싸세요.
 - 표를 화면에 그리지 않아도 됩니다. 위 코드처럼 피벗만 보여 줄 수 있습니다.
 - 계산 중 표시와 오류 화면, **다시 시도** 버튼은 `PivotTable`이 보여 줍니다.
 - 서버 모드 표(`getRows`)에서는 서버가 계산합니다. 이때는 `getPivot` 함수가 필요합니다([서버 피벗](pivot-server.md)).
@@ -53,7 +55,13 @@ export function OrdersPivot({ rows }: { rows: Order[] }) {
 | `depth` | 처음에 몇 단계까지 보여 줄지 정합니다. 예: `{ rows: 1 }` |
 | `path` | 처음에 어느 그룹 안을 보여 줄지 정합니다. 예: `{ rows: ["온라인"] }` |
 
-`agg`에는 `sum`(합계), `count`(개수), `avg`(평균), `min`(최솟값), `max`(최댓값), `count_distinct`(중복을 뺀 개수)를 쓸 수 있습니다.
+`agg`에는 여섯 가지를 쓸 수 있습니다. 열의 종류에 따라 고를 수 있는 것이 다릅니다. [직접 만든 집계 함수](aggregation.md#직접-만든-함수로-집계하기--defineaggregation)는 피벗에 쓸 수 없습니다.
+
+| 열 | `agg`에 쓸 수 있는 것 |
+|---|---|
+| 숫자 | `sum`(합계) · `avg`(평균) · `min`(최솟값) · `max`(최댓값) · `count`(개수) · `count_distinct`(중복을 뺀 개수) |
+| 날짜 | `min` · `max` · `count` · `count_distinct` |
+| 그 밖의 열 | `count` · `count_distinct` |
 
 값마다 이름이 하나씩 붙습니다. 정렬이나 조건에서 값을 가리킬 때 이 이름을 씁니다. 기본 이름은 `amount_SUM`처럼 필드와 집계를 이은 것이고, `alias`로 바꿀 수 있습니다.
 

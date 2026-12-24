@@ -13,6 +13,8 @@
 
 .exf-opts .exf-reset { margin-left: auto; }
 .exf-opts .exf-reset:disabled { opacity: 0.6; cursor: default; }
+/* 좁은 화면에서는 되돌릴 것이 없을 때 숨긴다 — 누를 수 없는 단추가 한 줄을 더 차지하지 않게 */
+@media (max-width: 760px) { .exf-opts .exf-reset:disabled { display: none; } }
 
 @container (width < 560px) {
   #demo .exf-opts .exf-opt-wrap { flex: 0 0 auto; }

@@ -31,10 +31,10 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | 진입점 | 이름 수 | 참조 |
 |---|---|---|
 | [`kokotable`](#kokotable) | 110 | [api-kokotable.md](api-kokotable.md) |
-| [`kokotable/engine`](#kokotableengine) | 550 | [api-engine.md](api-engine.md) |
-| [`kokotable/table`](#kokotabletable) | 124 | [api-table.md](api-table.md) |
+| [`kokotable/engine`](#kokotableengine) | 551 | [api-engine.md](api-engine.md) |
+| [`kokotable/table`](#kokotabletable) | 125 | [api-table.md](api-table.md) |
 | [`kokotable/table/virtual`](#kokotabletablevirtual) | 6 | [api-table-virtual.md](api-table-virtual.md) |
-| [`kokotable/renderers/core`](#kokotablerendererscore) | 359 | [api-renderers-core.md](api-renderers-core.md) |
+| [`kokotable/renderers/core`](#kokotablerendererscore) | 364 | [api-renderers-core.md](api-renderers-core.md) |
 
 쪽 크기(기본 30) · 필터 거는 때 · 칸 정렬(`cellAlign`) · 쪽 크기 목록(`pageSizeOptions`)은 `KokoProvider`의 `defaults`로 바꿉니다([덮어쓰기와 확장](customization.md)).
 
@@ -66,7 +66,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`KokoColumn`](api-kokotable.md#kokocolumn) | 타입 | 열 하나. | [열 정의 › 공통 열 내보내기](column-definition.md#공통-열-내보내기) |
 | [`KokoColumnGroup`](api-kokotable.md#kokocolumngroup) | 타입 | 여러 열을 머리글 하나 아래 묶는다(다단 머리글) |  |
 | [`KokoColumnInput`](api-kokotable.md#kokocolumninput) | 타입 | `defineColumns` 배열의 한 칸 — 열, 열 묶음, 또는 직접 쓴 TanStack 열 정의 |  |
-| [`KokoTableInstance`](api-kokotable.md#kokotableinstance) | 타입 | `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [내보내기 › 조건에 맞는 전체를 엑셀로 받기](guides/export.md#조건에-맞는-전체를-엑셀로-받기) |
+| [`KokoTableInstance`](api-kokotable.md#kokotableinstance) | 타입 | `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기) |
 | [`KokoTableOptions`](api-kokotable.md#kokotableoptions) | 타입 | `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지. | [Node 백엔드 API › runTableRequest](guides/backend-node-api.md#runtablerequest) |
 | [`LoadedOptions`](api-kokotable.md#loadedoptions) | 타입 | `load(fn)` 의 결과 — 표가 처음 그려질 때 한 번 부르고 그 표가 살아 있는 동안 결과를 쓴다. |  |
 | [`OptionItem`](api-kokotable.md#optionitem) | 타입 | 선택지 하나 — `value` 는 그 열의 값 타입을 따른다. |  |
@@ -100,7 +100,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`SortKey`](api-kokotable.md#sortkey) | 타입 | 정렬 열 — `"price"` 는 오름차순, `"-price"` 는 내림차순 |  |
 | [`SortSpec`](api-kokotable.md#sortspec) | 타입 | 열의 `sort` 에 적는 객체 |  |
 | [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) | 타입 | 이종 컬럼 배열. |  |
-| [`TableConditions`](api-kokotable.md#tableconditions) | 타입 | 걸린 조건 가운데 행을 거르는 부분 — 쪽 · 정렬 · 묶기를 뺀 것 |  |
+| [`TableConditions`](api-kokotable.md#tableconditions) | 타입 | 걸린 조건 가운데 행을 거르는 부분과 그 조건이 가리키는 식 열 — 쪽 · 정렬 · 묶기를 뺀 것 |  |
 | [`TableEdit`](api-kokotable.md#tableedit) | 타입 | 편집 조정 — 열에 `edit` 가 하나라도 있으면 편집이 켜진다(기본 칸 편집). |  |
 | [`TableFeature`](api-kokotable.md#tablefeature) | 타입 | 표 기능 — 기본으로 묶기만 꺼져 있다 |  |
 | [`TableFilters`](api-kokotable.md#tablefilters) | 타입 | 필터 — 입력칸이 보이는 값 |  |
@@ -131,7 +131,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`cascade`](api-kokotable.md#cascade) | 함수 | 위아래로 이어진 선택지 — `levels`(한 열이 단계 필드마다 | [종속 필터](guides/filters-cascade.md) |
 | [`conditions`](api-kokotable.md#conditions) | 함수 | 표의 요청에서 행을 거르는 조건만 꺼낸다 | [구조 값 필터 › 요청에 들어가는 값](guides/filters-structured.md#요청에-들어가는-값) |
 | [`createLocalStoragePresetStore`](api-kokotable.md#createlocalstoragepresetstore) | 함수 | localStorage 저장소 — 서버 없이 브라우저에만 남긴다. | [프리셋 · URL · 기억 › 프리셋 — usePresets](guides/presets-url.md#프리셋--usepresets) |
-| [`createMemoryPresetStore`](api-kokotable.md#creatememorypresetstore) | 함수 | 메모리 저장소 — 테스트·스토리·"서버가 아직 없는" 화면용. |  |
+| [`createMemoryPresetStore`](api-kokotable.md#creatememorypresetstore) | 함수 | 메모리 저장소 — 테스트·스토리·"서버가 아직 없는" 화면용. | [프리셋 · URL · 기억 › 서버에 저장하기](guides/presets-url.md#서버에-저장하기) |
 | [`customOf`](api-kokotable.md#customof) | 함수 | 소비 앱 확장 슬롯(`meta.custom`) 읽기 — 열의 `custom` 에 적은 것. | [열 정의 › 앱에서만 쓰는 정보 — custom](column-definition.md#앱에서만-쓰는-정보--custom) |
 | [`defineAggregation`](api-kokotable.md#defineaggregation) | 함수 | 정의 헬퍼 — 타입만 고정한다 | [집계와 합계 줄 › 직접 만든 함수로 집계하기 — defineAggregation](guides/aggregation.md#직접-만든-함수로-집계하기--defineaggregation) |
 | [`defineColumns`](api-kokotable.md#definecolumns) | 함수 | 열 배열을 표 열 정의로 만든다. | [종속 필터 › 분류에 따라 상품 좁히기](guides/filters-cascade.md#분류에-따라-상품-좁히기) |
@@ -142,18 +142,18 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`extractTableData`](api-kokotable.md#extracttabledata) | 함수 | TanStack 테이블에서 내보내기용 데이터를 추출한다. | [내보내기 › 파일에 들어가는 값](guides/export.md#파일에-들어가는-값) |
 | [`invalidateTables`](api-kokotable.md#invalidatetables) | 함수 | 마운트된 표를 다시 받게 한다 | [서버 모드 › 저장 뒤 다시 받기](guides/server-mode.md#저장-뒤-다시-받기) |
 | [`load`](api-kokotable.md#load) | 함수 | 목록을 돌려주는 함수를 선택지로 — 앱이 쓰는 데이터 도구(fetch · react-query)를 그대로 부른다 | [선택 · 목록 필터 › 서버에서 선택지 받기 — load](guides/filters-list.md#서버에서-선택지-받기--load) |
-| [`orderPivotColumns`](api-kokotable.md#orderpivotcolumns) | 함수 | 집계·셀·행은 그대로 두고 형제 열만 재배치한다. |  |
+| [`orderPivotColumns`](api-kokotable.md#orderpivotcolumns) | 함수 | 집계·셀·행은 그대로 두고 형제 열만 재배치한다. | [피벗 분석 › 결과 열의 순서 — columnOrder](guides/pivot-analysis.md#결과-열의-순서--columnorder) |
 | [`pivotColumnRef`](api-kokotable.md#pivotcolumnref-1) | 함수 | 화면의 열 키에서 저장할 원본 경로를 얻는다. | [피벗 분석 › 특정 열에만 조건 걸기](guides/pivot-analysis.md#특정-열에만-조건-걸기) |
-| [`pivotColumnRefs`](api-kokotable.md#pivotcolumnrefs) | 함수 | 전체 머리 메뉴에 사용할 열 경로를 한 번에 만든다. |  |
+| [`pivotColumnRefs`](api-kokotable.md#pivotcolumnrefs) | 함수 | 전체 머리 메뉴에 사용할 열 경로를 한 번에 만든다. | [피벗 분석 › 결과 열의 순서 — columnOrder](guides/pivot-analysis.md#결과-열의-순서--columnorder) |
 | [`planChart`](api-kokotable.md#planchart) | 함수 | 피벗 결과 → 차트 추천 모양 + 긴 꼴 자료. | [피벗 색칠 · 차트 › 차트 라이브러리로 직접 그리기 — pivot.chart()](guides/pivot-visuals.md#차트-라이브러리로-직접-그리기--pivotchart) |
-| [`safeLinkHref`](api-kokotable.md#safelinkhref) | 함수 | 링크 셀 href 검사 — 행 값(서버 데이터)으로 만든 주소가 스크립트 실행·외부 이동이 되지 않게 한다. |  |
-| [`sanitizePivotAnalysis`](api-kokotable.md#sanitizepivotanalysis) | 함수 | 주소·프리셋·편집기에서 현재 축이나 값과 맞지 않는 조건을 제거한다. |  |
+| [`safeLinkHref`](api-kokotable.md#safelinkhref) | 함수 | 링크 셀 href 검사 — 행 값(서버 데이터)으로 만든 주소가 스크립트 실행·외부 이동이 되지 않게 한다. | [셀 정의 › 링크](cell-definition.md#링크) |
+| [`sanitizePivotAnalysis`](api-kokotable.md#sanitizepivotanalysis) | 함수 | 주소·프리셋·편집기에서 현재 축이나 값과 맞지 않는 조건을 제거한다. | [피벗 분석 › 결과 열의 순서 — columnOrder](guides/pivot-analysis.md#결과-열의-순서--columnorder) |
 | [`toCsv`](api-kokotable.md#tocsv) | 함수 | `ExtractedTableData` → CSV 문자열 | [내보내기 › CSV 옵션 — toCsv](guides/export.md#csv-옵션--tocsv) |
 | [`useKokoTable`](api-kokotable.md#usekokotable) | 훅 | 표 하나를 만든다 | [클라이언트 · 서버 고르기 › 같은 선언, 두 모드](guides/data-modes.md#같은-선언-두-모드) |
 | [`usePagedPivot`](api-kokotable.md#usepagedpivot) | 훅 | 적용된 명세로만 그룹 페이지를 조회한다. | [피벗 페이지 나누기 › 화면 만들기](guides/pivot-pages.md#화면-만들기) |
 | [`usePivot`](api-kokotable.md#usepivot) | 훅 | 표와 같은 조건의 교차표. | [피벗 › usePivot이 돌려주는 값](guides/pivot.md#usepivot이-돌려주는-값) |
 | [`usePresets`](api-kokotable.md#usepresets) | 훅 | `PresetStore` 를 붙여 프리셋 목록·저장·적용·기본 지정을 한 곳에서 다루는 훅이다. | [프리셋 · URL · 기억 › 프리셋 — usePresets](guides/presets-url.md#프리셋--usepresets) |
-| [`withPivotColumnOrder`](api-kokotable.md#withpivotcolumnorder) | 함수 | 화면에 놓인 잎 열 순서를 명세의 `columnOrder` 로 옮긴다. |  |
+| [`withPivotColumnOrder`](api-kokotable.md#withpivotcolumnorder) | 함수 | 화면에 놓인 잎 열 순서를 명세의 `columnOrder` 로 옮긴다. | [피벗 분석 › 결과 열의 순서 — columnOrder](guides/pivot-analysis.md#결과-열의-순서--columnorder) |
 
 ## kokotable/engine
 
@@ -195,6 +195,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`BooleanFilterValue`](api-engine.md#booleanfiltervalue) | 타입 | 참거짓 필터 값 — `true`/`false`(또는 문자열 `"true"`·`"false"`)나 비어 있음 센티널 `EMPTY_FILTER_VALUE`. |  |
 | [`BooleanOperator`](api-engine.md#booleanoperator) | 타입 | 참거짓 필터 연산자 — `equals` 하나뿐이다. |  |
 | [`BooleanProps`](api-engine.md#booleanprops) | 타입 | `boolean` 열의 props — 공통 칸(`ColumnProps`)을 참거짓 열로 좁힌 것이다. |  |
+| [`BucketLabel`](api-engine.md#bucketlabel) | 타입 | 묶은 값의 이름을 짓는 함수 — 화면 문구 `labels.ui.bucketLabel` 의 모양이다. |  |
 | [`BuiltinAggFnKey`](api-engine.md#builtinaggfnkey) | 타입 | `AggFnKey` 의 다른 이름 — 사용자 집계와 구분할 때 |  |
 | [`BuiltinFilterKindMap`](api-engine.md#builtinfilterkindmap) | 타입 | 내장 kind 맵 — `filters/kinds/index.ts` 가 채운다 |  |
 | [`CASCADE_GROUPINGS`](api-engine.md#cascade_groupings) | 값 | 고를 수 있는 그룹 방식 — 앞이 기본 |  |
@@ -234,7 +235,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`CoreMeta`](api-engine.md#coremeta) | 타입 | 코어 슬라이스 — 이 모듈이 소유하는 키. |  |
 | [`CsvOptions`](api-engine.md#csvoptions) | 타입 | `toCsv` 의 옵션이다 |  |
 | [`DATE_GROUPING_TRANSFORMS`](api-engine.md#date_grouping_transforms) | 값 | 날짜 · 시각 열에 고를 수 있는 단위 — 짧은 구간부터 |  |
-| [`DATE_OPERATORS`](api-engine.md#date_operators) | 값 | 백엔드가 받는 날짜 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다. |  |
+| [`DATE_OPERATORS`](api-engine.md#date_operators) | 값 | 백엔드의 날짜 필터가 받는 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다. |  |
 | [`DEFAULT_DESCRIBE_LABELS`](api-engine.md#default_describe_labels) | 값 | 필터 값 문구의 기본 한국어 라벨 — `(없음)`·`예`/`아니오`·`외 N개` 등, `labels` 를 주지 않으면 이것을 쓴다. |  |
 | [`DEFAULT_GROUP_BATCH_SIZE`](api-engine.md#default_group_batch_size) | 값 | 서버 그룹핑 "더 보기" 한 배치 — 사용자가 고르지 않는 값이다. |  |
 | [`DEFAULT_MAX_PAGE_SIZE`](api-engine.md#default_max_page_size) | 값 | `pageSize` 상한 기본값 — 앱 기본 쪽 크기(`options.pageSize`)가 더 크면 그쪽 |  |
@@ -249,8 +250,8 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`DateBound`](api-engine.md#datebound) | 타입 | 날짜 범위의 한쪽 끝 — `YYYY-MM-DD` 문자열이나 Date, `null` 이면 그쪽이 열린 범위다. |  |
 | [`DateFilterMeta`](api-engine.md#datefiltermeta) | 타입 | 열 meta 의 날짜 필터 슬라이스 — `dateFilterMode`(범위 입력 방식)를 담는다. |  |
 | [`DateFilterMode`](api-engine.md#datefiltermode) | 타입 | 날짜 열 필터의 범위 입력 방식 — `month` · `quarter` · `year` 는 그 기간 하나를 골라 범위로 채우고, `range` 는 시작·끝 날짜를 직접 넣는다. |  |
-| [`DateFilterValue`](api-engine.md#datefiltervalue) | 타입 | `YYYY-MM-DD`(또는 Date) 하나 · 범위 `[lo, hi]` · `inPeriod` 토큰 |  |
-| [`DateOperator`](api-engine.md#dateoperator) | 타입 | 날짜 필터 연산자 — 비교, 범위(`between` · `betweenInclusive` · `dateBetween`), 상대 기간(`inPeriod`). |  |
+| [`DateFilterValue`](api-engine.md#datefiltervalue) | 타입 | `YYYY-MM-DD`(또는 Date) 하나 · 범위 `[lo, hi]` · `inPeriod` 토큰 · `isEmpty` 방향 boolean |  |
+| [`DateOperator`](api-engine.md#dateoperator) | 타입 | 날짜 필터 연산자 — 비교, 범위(`between` · `betweenInclusive` · `dateBetween`), 상대 기간(`inPeriod`), 비어 있음(`isEmpty`). |  |
 | [`DateProps`](api-engine.md#dateprops) | 타입 | `date` 열의 props — 공통 칸에 `withTime`(시각까지) 을 더한 것이다. |  |
 | [`DependentFilterMeta`](api-engine.md#dependentfiltermeta) | 타입 | 상위 열 값에 매인 선택지 — 항목의 `parent` 가 상위 열의 값이다 |  |
 | [`DependentFilterSlice`](api-engine.md#dependentfilterslice) | 타입 | `ColumnMeta` 슬라이스 |  |
@@ -377,7 +378,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`ParsedDate`](api-engine.md#parseddate) | 타입 | `parseDateValue` 의 결과 — 읽은 시각과 시각 표기 없이 날짜만 적혔는지(`dateOnly`)를 담는다. |  |
 | [`ParsedTextLogic`](api-engine.md#parsedtextlogic) | 타입 | `parseTextLogic` 의 결과 — 항을 잇는 방식(`or` ∨ · `and` ∧)과 항 목록. |  |
 | [`PassOperator`](api-engine.md#passoperator) | 타입 | 서버가 필터를 건너뛰는 연산자 — 값 해석을 호출부가 전담한다 |  |
-| [`PassThroughProps`](api-engine.md#passthroughprops) | 타입 | `setProps` — 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `sortingFn` …)을 그대로 넘기는 길 |  |
+| [`PassThroughProps`](api-engine.md#passthroughprops) | 타입 | `setProps` — 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길. |  |
 | [`PeriodFilterValue`](api-engine.md#periodfiltervalue) | 타입 | 상대 기간 토큰 (`thisMonth` …) — 백엔드 `servers/python/src/query/filters/date.py` 와 1:1 |  |
 | [`PivotAxisNode`](api-engine.md#pivotaxisnode) | 타입 | `kokotable`과 같은 선언입니다. 피벗 축 트리의 노드 하나 — 축 값과 라벨, 상위 경로를 이은 `key`, 깊이와 하위 노드를 담는다. |  |
 | [`PivotCsvOptions`](api-engine.md#pivotcsvoptions) | 타입 | CSV에 표시할 값과 행 머리 · 소계 · 총계 · 접힘 설정. |  |
@@ -497,7 +498,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`columnMetaOf`](api-engine.md#columnmetaof) | 함수 | 테이블 인스턴스에서 우리 `ColumnMeta` **전체**를 꺼낸다 |  |
 | [`columnValueKind`](api-engine.md#columnvaluekind) | 함수 | 선택지까지 본 데이터 종류 — `enum`(별칭 `select`)이거나 **선택지가 있는 글자 열**이면 `"enum"`, 그 밖은 선언 그대로. |  |
 | [`columnVisibility`](api-engine.md#columnvisibility-1) | 함수 | 컬럼 표시 — 미지정이면 `"visible"` | [애드온 › 컴포넌트 목록](guides/addons.md#컴포넌트-목록) |
-| [`compareValues`](api-engine.md#comparevalues) | 함수 | 두 값 비교 — 양쪽이 숫자로 읽히면 숫자로, 아니면 소문자 trim 문자열로. |  |
+| [`compareValues`](api-engine.md#comparevalues) | 함수 | 두 값의 앞뒤 — 정렬 · 그룹 · 피벗 축의 순서다. |  |
 | [`computedAccessorOf`](api-engine.md#computedaccessorof) | 함수 | 열의 계산 accessor — 앱이 넣은 `accessorFn` 이면 그것, key 경로를 읽기만 하는 기본 accessor 면 `undefined`. |  |
 | [`contentSource`](api-engine.md#contentsource-1) | 함수 | 콘텐츠 구역 — 데이터에서 직접. |  |
 | [`contentSourceFromTable`](api-engine.md#contentsourcefromtable) | 함수 | 콘텐츠 구역 — 테이블 인스턴스에서. |  |
@@ -555,7 +556,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`formatLocalDate`](api-engine.md#formatlocaldate) | 함수 | 로컬 `YYYY-MM-DD`. |  |
 | [`formatLocaleDate`](api-engine.md#formatlocaledate) | 함수 | `Date` → 로캘 날짜(·시각) 문자열 |  |
 | [`formatLocaleNumber`](api-engine.md#formatlocalenumber) | 함수 | 숫자 → 로캘 문자열. |  |
-| [`formatRowForExport`](api-engine.md#formatrowforexport) | 함수 | 행 하나를 컬럼 순서의 문자열 배열로 — XLSX/PDF 어댑터가 셀 값을 만들 때 쓴다 | [내보내기 › 조건에 맞는 전체를 엑셀로 받기](guides/export.md#조건에-맞는-전체를-엑셀로-받기) |
+| [`formatRowForExport`](api-engine.md#formatrowforexport) | 함수 | 행 하나를 컬럼 순서의 문자열 배열로 — XLSX/PDF 어댑터가 셀 값을 만들 때 쓴다 | [내보내기 › 버튼을 직접 만들어 전체를 엑셀로 받기](guides/export.md#버튼을-직접-만들어-전체를-엑셀로-받기) |
 | [`formatValueForExport`](api-engine.md#formatvalueforexport) | 함수 | 값을 내보내기용 문자열로 — 포맷터가 없을 때의 기본 |  |
 | [`getValue`](api-engine.md#getvalue) | 함수 | dot-path 값 추출 (lodash `get` 대체 — 코어는 의존성 0 을 유지한다). | [코어 폴더 지도 › 열과 행 정의 찾기](source-map.md#열과-행-정의-찾기) |
 | [`groupDepth`](api-engine.md#groupdepth) | 함수 | 트리의 최대 깊이 (그룹 레벨 수) |  |
@@ -633,7 +634,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`paginationSourceFromTable`](api-engine.md#paginationsourcefromtable) | 함수 | TanStack 테이블 인스턴스에서 `PaginationSource` 를 만든다 |  |
 | [`parseDateValue`](api-engine.md#parsedatevalue) | 함수 | 필터·셀 값(문자열 · Date · 숫자)을 날짜로 읽는다 |  |
 | [`parseTextLogic`](api-engine.md#parsetextlogic) | 함수 | 전송 문자열 → 논리식. |  |
-| [`pathKey`](api-engine.md#pathkey) | 함수 | 경로를 문자열 키로 — 확장 상태의 Set 키 |  |
+| [`pathKey`](api-engine.md#pathkey) | 함수 | 경로를 문자열 키로 — 확장 상태의 Set 키. |  |
 | [`pathsToDepth`](api-engine.md#pathstodepth) | 함수 | 특정 깊이까지의 경로 키 — 단계 펼치기 용 |  |
 | [`periodKind`](api-engine.md#periodkind) | 값 | 기간 토큰만 고르는 날짜 컬럼 — `date` kind 의 `inPeriod` 하나를 떼어 낸 것 |  |
 | [`pivotCellStages`](api-engine.md#pivotcellstages) | 함수 | 피벗 칸 하나의 원본 행 조건 — 행 · 열 축의 맨 위 단계부터의 값으로 요청 꼴 `filterStages` 를 만든다. | [피벗 색칠 · 차트 › 셀을 눌렀을 때 할 일을 직접 정하기](guides/pivot-visuals.md#셀을-눌렀을-때-할-일을-직접-정하기) |
@@ -720,6 +721,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 |---|---|---|---|
 | [`AddRowButton`](api-table-components.md#addrowbutton) | 컴포넌트 · 값 | 표 위 '추가' — 편집 창을 빈 값으로 연다. | [애드온 › 컴포넌트 목록](guides/addons.md#컴포넌트-목록) |
 | [`AddRowButtonProps`](api-table-props.md#addrowbuttonprops) | 타입 | '추가' 단추의 props. |  |
+| [`AggregateChipProps`](api-table-props.md#aggregatechipprops) | 타입 | 그룹 줄의 집계값 하나 — `components.AggregateChip` 이 받는다. | [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기) |
 | [`AppliedFiltersButton`](api-table-components.md#appliedfiltersbutton) | 컴포넌트 · 값 | 적용 조건 단추 — 걸린 조건 수 배지, 누르면 조건 창. | [애드온 › 적용된 조건 보기 — AppliedFiltersButton](guides/addons.md#적용된-조건-보기--appliedfiltersbutton) |
 | [`AppliedFiltersButtonProps`](api-table-props.md#appliedfiltersbuttonprops) | 타입 | 현재 조건 요약 단추와 초안 적용 동작. |  |
 | [`CardContent`](api-table-components.md#cardcontent) | 컴포넌트 · 값 | 표 인스턴스 없이 조회 결과를 카드 격자로 표시한다. | [모양 바꾸기 › 카드 그리기 — CardContent](guides/shapes.md#카드-그리기--cardcontent) |
@@ -731,17 +733,17 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`ColumnVisibilityMenuProps`](api-table-props.md#columnvisibilitymenuprops) | 타입 | `ColumnVisibilityMenu` 의 props — 표와 단추 글, "기본값으로 초기화" 처리. |  |
 | [`DateField`](api-table-components.md#datefield) | 컴포넌트 · 값 | 날짜 하나 — 글자 칸 + 달력 단추 | [필터 개요 › 입력칸 직접 만들기 — filter.render](guides/filters.md#입력칸-직접-만들기--filterrender) |
 | [`DateRangeField`](api-table-components.md#daterangefield) | 컴포넌트 · 값 | 시작 ~ 끝 두 칸 + 기간 달력 단추 하나 — 칸마다 | [필터 개요 › 입력칸 직접 만들기 — filter.render](guides/filters.md#입력칸-직접-만들기--filterrender) |
-| [`DeleteConfirmDialog`](api-table-components.md#deleteconfirmdialog) | 컴포넌트 · 값 | 삭제 확인 — 되돌릴 수 없는 일이라 한 번 묻는다. |  |
+| [`DeleteConfirmDialog`](api-table-components.md#deleteconfirmdialog) | 컴포넌트 · 값 | 삭제 확인 — 되돌릴 수 없는 일이라 한 번 묻는다. | [편집 › 편집 창](guides/editing.md#편집-창) |
 | [`DeleteConfirmDialogProps`](api-table-props.md#deleteconfirmdialogprops) | 타입 | 삭제 확인 창의 props. |  |
 | [`DetailPanelRowContext`](api-table-props.md#detailpanelrowcontext) | 타입 | 펼친 행과 상세 패널의 내용. |  |
-| [`EditFormDialog`](api-table-components.md#editformdialog) | 컴포넌트 · 값 | 열 선언으로 만든 편집 창 — 수정과 새 행이 같은 창을 쓴다. |  |
+| [`EditFormDialog`](api-table-components.md#editformdialog) | 컴포넌트 · 값 | 열 선언으로 만든 편집 창 — 수정과 새 행이 같은 창을 쓴다. | [편집 › 편집 창](guides/editing.md#편집-창) |
 | [`EditFormDialogProps`](api-table-props.md#editformdialogprops) | 타입 | 기본 편집 창의 props. |  |
 | [`EmptyStateProps`](api-table-props.md#emptystateprops) | 타입 | 조회 결과가 없을 때 표와 안내 문구를 받는다. |  |
 | [`ExportButtons`](api-table-components.md#exportbuttons) | 컴포넌트 · 값 | 내보내기 메뉴 — CSV 는 늘, 엑셀 · PDF · 인쇄는 어댑터가 있을 때만. | [내보내기 › 내보내기 버튼 — ExportButtons](guides/export.md#내보내기-버튼--exportbuttons) |
 | [`ExportButtonsProps`](api-table-props.md#exportbuttonsprops) | 타입 | `ExportButtons` 의 props — `useExport` 옵션(표 · 엑셀/PDF 어댑터 · 파일 이름)과 단추 글. |  |
 | [`FilterArea`](api-table-components.md#filterarea) | 컴포넌트 · 값 | 필터 구역 — 필드마다 | [필터 구역 배치 › 필터 구역에 내용 더하기 — components.FilterArea](guides/filter-layout.md#필터-구역에-내용-더하기--componentsfilterarea) |
 | [`FilterAreaProps`](api-table-props.md#filterareaprops) | 타입 | 필터 입력은 source 또는 search 중 하나로 연결한다. |  |
-| [`FilterInput`](api-table-components.md#filterinput) | 컴포넌트 · 값 | 필드 하나를 그린다. |  |
+| [`FilterInput`](api-table-components.md#filterinput) | 컴포넌트 · 값 | 필드 하나를 그린다. | [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot) |
 | [`FilterModalButton`](api-table-components.md#filtermodalbutton) | 컴포넌트 · 값 | 검색 조건 편집 창을 여는 단추. | [필터 구역 배치 › 필터 구역에 내용 더하기 — components.FilterArea](guides/filter-layout.md#필터-구역에-내용-더하기--componentsfilterarea) |
 | [`FilterModalButtonProps`](api-table-props.md#filtermodalbuttonprops) | 타입 | 조건 창을 여는 단추의 문구와 검색 상태. |  |
 | [`FilterStatusContent`](api-table-components.md#filterstatuscontent) | 컴포넌트 · 값 | 지금 걸린 조건 — 전역 검색, 열 조건(초안과의 차이), 바로 걸리는 조건 | [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot) |
@@ -769,7 +771,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`KokoRegionPropsMap`](api-table-props.md#kokoregionpropsmap) | 타입 | 화면이 구역마다 |  |
 | [`KokoTable`](api-table-components.md#kokotable) | 컴포넌트 · 값 | 선택한 키트의 부품으로 표를 그린다. | [KokoTable props](guides/table-screen.md) |
 | [`KokoTableComponents`](api-table-props.md#kokotablecomponents) | 타입 | 기본 HTML과 공유하는 부품 및 표 내부의 행·상태 부품. |  |
-| [`KokoTableInstance`](api-table-props.md#kokotableinstance) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [내보내기 › 조건에 맞는 전체를 엑셀로 받기](guides/export.md#조건에-맞는-전체를-엑셀로-받기) |
+| [`KokoTableInstance`](api-table-props.md#kokotableinstance) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기) |
 | [`KokoTableJsonOptions`](api-table-props.md#kokotablejsonoptions) | 타입 | 직렬화 꼴의 표 옵션 — `useKokoTable` 옵션의 JSON 부분. |  |
 | [`KokoTableLabelsInput`](api-table-props.md#kokotablelabelsinput) | 타입 | Provider 에 넘기는 부분 덮어쓰기 |  |
 | [`KokoTableOptions`](api-table-props.md#kokotableoptions) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지. | [Node 백엔드 API › runTableRequest](guides/backend-node-api.md#runtablerequest) |
@@ -853,7 +855,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`VirtualKokoTableProps`](api-table-virtual.md#virtualkokotableprops) | 타입 | `VirtualKokoTable` 의 props — `KokoTable` 과 같고 가상 스크롤 props 를 더한다. |  |
 | [`VirtualPivotTable`](api-table-virtual.md#virtualpivottable) | 컴포넌트 · 값 | 줄이 많은 피벗 — 일반 표와 같은 가상 본문으로 보이는 줄만 그린다. | [페이지 · 가상화 › 피벗 표](guides/pagination-virtualization.md#피벗-표) |
 | [`VirtualPivotTableProps`](api-table-virtual.md#virtualpivottableprops) | 타입 | 피벗의 가상 행 범위와 높이 설정. |  |
-| [`VirtualTableContent`](api-table-virtual.md#virtualtablecontent) | 컴포넌트 · 값 | 보이는 행과 열만 계산하여 긴 목록의 본문을 그린다. |  |
+| [`VirtualTableContent`](api-table-virtual.md#virtualtablecontent) | 컴포넌트 · 값 | 보이는 행과 열만 계산하여 긴 목록의 본문을 그린다. | [페이지 · 가상화 › 가상화 — VirtualKokoTable](guides/pagination-virtualization.md#가상화--virtualkokotable) |
 | [`VirtualTableContentProps`](api-table-virtual.md#virtualtablecontentprops) | 타입 | 가상화한 본문의 높이와 행·열 범위 설정. |  |
 
 ## kokotable/renderers/core
@@ -894,6 +896,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`EditFormField`](api-renderers-core.md#editformfield) | 타입 | 편집 창의 칸 하나 — 라벨 위, 입력 아래로 그린다. |  |
 | [`EditingCellRef`](api-renderers-core.md#editingcellref) | 타입 | 편집기가 열린 칸 — 행 id 와 열 id |  |
 | [`EditingOptions`](api-renderers-core.md#editingoptions) | 타입 | 편집 설정 — 표 옵션 `edit` 와 같은 꼴(`TableEdit`). |  |
+| [`ExportFormat`](api-renderers-core.md#exportformat) | 타입 | 내보낼 형식 — CSV 말고는 어댑터에 변환 함수가 있어야 한다. |  |
 | [`ExpressionValidation`](api-renderers-core.md#expressionvalidation) | 타입 | `validateExpression` 의 결과다 |  |
 | [`FilterInputKind`](api-renderers-core.md#filterinputkind) | 타입 | 날짜와 시각은 같은 입력을 쓰고, custom은 앱이 그린다. |  |
 | [`FilterModalSearch`](api-renderers-core.md#filtermodalsearch) | 타입 | 모달이 요구하는 최소 검색 상태 — 검색·취소·초기화가 각각 부르는 메서드 |  |
@@ -938,6 +941,8 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`MenuPosition`](api-renderers-core.md#menuposition) | 타입 | 화면 위 좌표(px) — 우클릭 자리에 메뉴를 열 때 쓴다. |  |
 | [`OPERATOR_LABELS`](api-renderers-core.md#operator_labels) | 값 | 연산자 한국어 라벨 — 없는 것은 키를 그대로 보여준다. |  |
 | [`PeriodMode`](api-renderers-core.md#periodmode) | 타입 | 월/분기/년 선택 모드 — 컬럼 `meta.dateFilterMode`. |  |
+| [`PinOffset`](api-renderers-core.md#pinoffset) | 타입 | 고정 열 칸의 sticky 자리 — 어느 쪽에 몇 px 떨어져 붙는지와 고정 묶음의 경계 칸인지. |  |
+| [`PinOffsets`](api-renderers-core.md#pinoffsets) | 타입 | 붙여 둘 열과 그 자리 — 열 id → `PinOffset`. |  |
 | [`PivotAxisItem`](api-renderers-core.md#pivotaxisitem) | 타입 | 축의 한 단계 — 화면이 그릴 값과 선택지 |  |
 | [`PivotAxisName`](api-renderers-core.md#pivotaxisname) | 타입 | 피벗 축 — 행(`axes[0]`) · 열(`axes[1]`). |  |
 | [`PivotBodyRow`](api-renderers-core.md#pivotbodyrow) | 타입 | 본문 줄 하나 — 보이는 행 목록에서의 위치와 행 노드, 접기 상태. |  |
@@ -1065,7 +1070,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`filterInputKindOfVariant`](api-renderers-core.md#filterinputkindofvariant) | 함수 | variant 의 기본 입력 종류 — kind 가 없는 컬럼과 editor 없는 kind 의 마지막 폴백. |  |
 | [`filterStatusLabel`](api-renderers-core.md#filterstatuslabel) | 함수 | 미적용 상태의 문구 — "변경" · "추가" · "제거". |  |
 | [`forgetDisplayColumns`](api-renderers-core.md#forgetdisplaycolumns) | 함수 | 저장용 순서 — 표시 전용 열은 구조라 기억하지 않는다 |  |
-| [`formatAggValue`](api-renderers-core.md#formataggvalue) | 함수 | 칩에 찍을 값 문자열. |  |
+| [`formatAggValue`](api-renderers-core.md#formataggvalue) | 함수 | 집계 값의 글자 — 그룹 줄의 칩 · 한 줄 그룹 · 합계 줄이 모두 이것을 쓴다. |  |
 | [`formatConditionValue`](api-renderers-core.md#formatconditionvalue) | 함수 | 필터 값 하나를 사람이 읽는 문자열로. |  |
 | [`formatDateDigits`](api-renderers-core.md#formatdatedigits) | 함수 | 숫자만 남겨 `YYYY-MM-DD` 모양으로 — 입력 중간 상태도 `2026-0` 처럼 보여 준다 |  |
 | [`groupRowState`](api-renderers-core.md#grouprowstate) | 함수 | `useGroupRow` 와 같은 계산을 훅 없이 — 그룹 행을 반복문 안에서 그리는 렌더러용(`ctx.labels` 를 준다). |  |
@@ -1130,7 +1135,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`toDateString`](api-renderers-core.md#todatestring) | 값 | Date 를 로컬 시간 기준 `YYYY-MM-DD` 문자열로 바꾼다 |  |
 | [`toRegistry`](api-renderers-core.md#toregistry) | 함수 | 배열 · 레지스트리 · undefined 를 모두 레지스트리로 (배열은 `base` 위에 add) |  |
 | [`toggleAggregation`](api-renderers-core.md#toggleaggregation) | 함수 | 명세에서 함수 하나를 켜거나 끈다. |  |
-| [`useAggregateChip`](api-renderers-core.md#useaggregatechip) | 훅 | 집계 칩 하나의 상태 — `"합계: 1,234"` 의 글·접근명·색과 함수 바꾸기 메뉴. |  |
+| [`useAggregateChip`](api-renderers-core.md#useaggregatechip) | 훅 | 집계 칩 하나의 상태 — `"합계: 1,234"` 의 글·접근명·색과 함수 바꾸기 메뉴. | [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기) |
 | [`useAggregationChips`](api-renderers-core.md#useaggregationchips) | 훅 | 집계 함수 선택 칩의 상태 — 컬럼별로 어떤 집계를 그룹 헤더에 띄울지 토글한다. |  |
 | [`useAggregations`](api-renderers-core.md#useaggregations) | 훅 | 현재 Provider 의 집계 레지스트리 — core 전역 `aggregations`(내장 세트) 위에 `registries.aggregations`(Provider `aggregations`) 를 얹은 것. | [확장 계약 설계 › Registry 직접 쓰기](extension-design.md#registry-직접-쓰기) |
 | [`useCell`](api-renderers-core.md#usecell) | 훅 | 본문 칸 하나의 상태 — 정렬 · 고정 · 편집(열림 · 늘 입력 · 기다리는 확정) · 오류 · 툴팁과 `koko-cell` class. | [기본 HTML과 직접 조립하기 › 영역마다 쓰는 훅](guides/headless.md#영역마다-쓰는-훅) |
@@ -1155,7 +1160,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`useExpandRowControl`](api-renderers-core.md#useexpandrowcontrol) | 훅 | 행 펼침 칸(`expandColumn`)의 상태 — 상세 패널(`renderDetailPanel`)과 짝. |  |
 | [`useExport`](api-renderers-core.md#useexport) | 훅 | 내보내기 단추들의 상태 — 코어 `useTableExport` 에 Provider 포맷터(`useExportFormatters`)를 물리고, CSV 내려받기와 어댑터(XLSX · PDF · 인쇄) 호출의 진행 상태를 더한다. |  |
 | [`useExportFormatters`](api-renderers-core.md#useexportformatters) | 훅 | 현재 Provider 의 export 포맷터 레지스트리 — core 전역 `exportFormatters`(내장 세트) 위에 `registries.exportFormatters`(Provider `exportFormatters`) 를 얹은 것. | [확장 계약 설계 › Registry 직접 쓰기](extension-design.md#registry-직접-쓰기) |
-| [`useFilterArea`](api-renderers-core.md#usefilterarea) | 훅 | 필터 구역의 배치 — 그릴 필드, 격자 칸 폭, 간격, 요약 배치 여부. | [기본 HTML과 직접 조립하기 › 영역마다 쓰는 훅](guides/headless.md#영역마다-쓰는-훅) |
+| [`useFilterArea`](api-renderers-core.md#usefilterarea) | 훅 | 필터 구역의 배치 — 그릴 필드, 격자 칸 폭, 간격, 요약 배치 여부. | [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot) |
 | [`useFilterInput`](api-renderers-core.md#usefilterinput) | 훅 | 필터 필드 하나의 공통 상태 — 어떤 입력을 그릴지, 지금 값 · 연산자, 바꾸고 지우는 동작. | [기본 HTML과 직접 조립하기 › 영역마다 쓰는 훅](guides/headless.md#영역마다-쓰는-훅) |
 | [`useFilterModal`](api-renderers-core.md#usefiltermodal) | 훅 | 필터 모달의 동작 — 검색은 적용 뒤 닫고, 취소는 초안을 적용된 값으로 되돌리고, 초기화는 바로 적용한다. |  |
 | [`useFilterModalTrigger`](api-renderers-core.md#usefiltermodaltrigger) | 훅 | 필터 모달을 여는 단추의 상태 — 열림과 배지 수. |  |
@@ -1172,6 +1177,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`useLoadedText`](api-renderers-core.md#useloadedtext) | 훅 | 무한 스크롤의 건수 글 — "90 / 전체 1,332건". |  |
 | [`useMonthCalendar`](api-renderers-core.md#usemonthcalendar) | 훅 | 한 달 달력(앞뒤 화살표가 달린 한 장)의 상태 — 머리를 누르면 달 고르기, 한 번 더 누르면 연 고르기로 올라가고, 고르면 그만큼 내려온다. |  |
 | [`useMultiSelectFilter`](api-renderers-core.md#usemultiselectfilter) | 훅 | 다중 선택 필터의 상태. |  |
+| [`useNarrowPins`](api-renderers-core.md#usenarrowpins) | 훅 | 스크롤 상자의 너비를 재어 `narrowPinOffsets` 를 돌려준다. |  |
 | [`useNumberFilter`](api-renderers-core.md#usenumberfilter) | 훅 | 숫자 필터(한 칸 · 범위 · 값 없음)의 상태. |  |
 | [`useNumberListFilter`](api-renderers-core.md#usenumberlistfilter) | 훅 | 여러 번호 필터(`inArray` · `notInArray` …)의 상태 — 붙여 넣은 목록은 쉼표 · 줄바꿈으로 쪼개 칩으로 만든다. |  |
 | [`useOperatorMenu`](api-renderers-core.md#useoperatormenu) | 훅 | 필터 연산자 전환 메뉴의 상태 — 열림 · 줄 목록 · 고르기 · 문구. |  |
@@ -1201,6 +1207,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`useSelectionBar`](api-renderers-core.md#useselectionbar) | 훅 | 선택 행 액션 바의 상태 — 고른 행이 하나라도 있으면 보이고, 왼쪽 체크 상자 · 고른 수 · "해제" 단추의 문구와 동작을 준다. | [기본 HTML과 직접 조립하기 › 영역마다 쓰는 훅](guides/headless.md#영역마다-쓰는-훅) |
 | [`useShareDropdown`](api-renderers-core.md#usesharedropdown) | 훅 | 공유 드롭다운의 상태 — URL 복사(`copyShareUrl`)와 실패 시 URL 을 보여 주는 창, 앱 액션. |  |
 | [`useSortControl`](api-renderers-core.md#usesortcontrol) | 훅 | 단독 정렬 컨트롤 — **표 헤더 없이** 정렬을 조작한다. |  |
+| [`useStableProps`](api-renderers-core.md#usestableprops) | 훅 | 내용이 같은 설정 객체면 앞의 객체를 돌려준다. |  |
 | [`useStepExpand`](api-renderers-core.md#usestepexpand) | 훅 | 단계 펼치기의 상태 — 한 번에 한 계층씩 여닫는다. |  |
 | [`useStickyHeadOffsets`](api-renderers-core.md#usestickyheadoffsets) | 훅 | 다단 헤더의 sticky `top` — 줄마다 |  |
 | [`useTableBody`](api-renderers-core.md#usetablebody) | 훅 | 표 본문 계산 — `TableContent` 가 그리기 전에 하는 모든 일. | [기본 HTML과 직접 조립하기 › 훅으로 그린 주문 표](guides/headless.md#훅으로-그린-주문-표) |

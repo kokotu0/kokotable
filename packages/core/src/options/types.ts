@@ -133,9 +133,12 @@ export interface TableEdit<T> {
   mode?: "cell" | "row" | "modal";
   /** 칸 편집으로 들어가는 몸짓 — 없으면 앱 기본값(`defaults.editActivate`), 그것도 없으면 `"doubleClick"` */
   activate?: EditActivate;
-  /** 값 확정 — 자기 `edit.onCommit` 이 없는 열에서 불린다(열의 것이 이긴다). Promise 면 기다리는 동안 칸을 흐리게, 거부되면 되돌리고 오류를 보인다 */
+  /**
+   * 값 확정 — 자기 `edit.onCommit` 이 없는 열에서 불린다(열의 것이 이긴다). Promise 면 기다리는 동안 칸을 흐리게, 거부되면 되돌리고 오류를 보인다.
+   * 칸 편집에서 이것 없이 `onSave` 만 주면 고친 칸 하나를 담은 `onSave(patch, row)` 를 대신 부른다.
+   */
   onCommit?(value: unknown, row: T, columnId: string): void | Promise<unknown>;
-  /** 편집 취소 */
+  /** 편집 취소 — 칸 · 행 편집을 그만두거나, 기본 편집 창을 저장하지 않고 닫을 때 */
   onCancel?(row: T): void;
   /** row · modal 방식에서 편집에 들어갈 때 */
   onEditRow?(row: T): void;
@@ -147,7 +150,8 @@ export interface TableEdit<T> {
    */
   enabled?(row: T): boolean;
   /**
-   * 행 저장 — row 방식의 '저장' 단추와 편집 창의 '저장'이 부른다. `patch` 에는 **바뀐 칸만** 담긴다(점 경로 열은 그 모양대로 중첩).
+   * 행 저장 — row 방식의 '저장' 단추와 편집 창의 '저장'이 부른다. 칸 편집은 `onCommit` 이 없을 때 고친 칸마다 부른다.
+   * `patch` 에는 **바뀐 칸만** 담긴다(점 경로 열은 그 모양대로 중첩).
    * 이것을 주면 row 방식은 칸마다 확정하지 않고 모았다가 저장 때 한 번에 넘긴다. Promise 면 기다리는 동안 단추를 막고, 거부되면 편집을 닫지 않고 오류를 보인다.
    * 없으면 편집 창은 바뀐 칸마다 `onCommit`(없으면 원본에 직접 쓰기)을 부른다.
    */
@@ -240,10 +244,13 @@ export interface TableFilters {
   readonly values: Readonly<Record<string, unknown>>;
   /** 열 id → 연산자 — 열의 기본 연산자와 다른 것만(`initial.operators` 와 같은 모양) */
   readonly operators: Readonly<Record<string, FilterOperator>>;
-  /** 하나: `set("district", ["강남구"])`, 여럿: `set({ built: 2015, households: 1000 })` */
+  /**
+   * 하나: `set("district", ["강남구"])`, 여럿: `set({ built: 2015, households: 1000 })`.
+   * 입력칸의 값을 바꾼다 — `apply: "button"`(기본)이면 `table.apply()` 를 불러야 조회에 걸린다.
+   */
   set(id: string, value: unknown, operator?: FilterOperator): void;
   set(values: Record<string, unknown>): void;
-  /** 하나 또는 전부 지우기 */
+  /** 하나 또는 전부 지우기 — `set` 처럼 `apply: "button"` 이면 `table.apply()` 가 필요하다 */
   clear(id?: string): void;
 }
 
@@ -251,6 +258,7 @@ export interface TableFilters {
 export interface TableGroup<T> {
   /** 묶은 열 (위 → 아래) */
   readonly by: readonly string[];
+  /** 묶을 열을 바꾼다. 위 단계부터 적고, 빈 배열이면 묶기를 푼다. */
   set(by: ReadonlyArray<GroupByEntry<T>>): void;
   /** 화면 순서로 편 묶음 · 행 */
   readonly items: ReadonlyArray<FlatItem<T>>;
@@ -270,21 +278,28 @@ export interface KokoTableInstance<T extends RowData> {
   readonly total: number;
   /** `"loading"` 첫 로드 · `"refreshing"` 행을 둔 채 재조회 · `"error"` (행이 있으면 그대로 둔다) · `"ready"` */
   readonly status: TableStatus;
+  /** 조회가 실패한 까닭. 성공하면 `undefined`. */
   readonly error: Error | undefined;
   /** 요청이 나가 있는가 — 조건이 그대로인 배경 재조회도 참 */
   readonly fetching: boolean;
   /** 다시 부른다 — 서버 모드는 기억해 둔 결과를 비우고 지금 조건을 다시 받는다 */
   refetch(): void;
+  /** `"client"`(`rows` 를 준 표) 또는 `"server"`(`getRows` 를 준 표). */
   readonly mode: TableMode;
 
+  /** 필터 값을 읽고 바꾼다. */
   readonly filters: TableFilters;
-  /** 위쪽 검색창 */
+  /** 위쪽 검색창 — `set` 은 검색어 칸을 바꾼다. `apply: "button"`(기본)이면 `table.apply()` 를 불러야 조회에 걸린다 */
   readonly search: { readonly text: string; set(text: string): void };
+  /** 정렬 — `by` 는 `["status", "-amount"]` 꼴이고, `set` 은 바로 조회에 걸린다. */
   readonly sort: { readonly by: readonly string[]; set(by: SortKey<T> | ReadonlyArray<SortKey<T>>): void };
+  /** 쪽 — `index` 는 0부터. `set` 에 `size` 만 주면 첫 쪽으로 간다. */
   readonly page: { readonly index: number; readonly size: number; set(page: { index?: number; size?: number }): void };
+  /** 전체 쪽 수. 행이 없어도 1이다. */
   readonly pageCount: number;
   /** 무한 스크롤(`infinite`)의 상태와 `load()` — 켜지 않았거나 묶은 동안에는 없다 */
   readonly more?: TableMore;
+  /** 묶기 — 묶은 열, 펼침 상태, 화면 순서로 편 줄. */
   readonly group: TableGroup<T>;
   /** 선택 — `ids` 가 기준, `rows` 는 불러온(지금 쪽) 행만 */
   readonly selection: { readonly ids: readonly string[]; readonly rows: T[]; set(ids: readonly string[]): void; clear(): void };
@@ -301,10 +316,12 @@ export interface KokoTableInstance<T extends RowData> {
 
   /** 걸려 있는 조건 — 피벗 · 서버 호출이 읽는다 */
   readonly request: TableRequest;
-  /** 조건에 맞는 전체 행 (내보내기 · 피벗) */
+  /** 조건에 맞는 전체 행 (내보내기 · 피벗). 서버가 알려 준 전체 건수보다 적게 오면 오류를 던진다 */
   fetchAll(): Promise<T[]>;
 
+  /** `urlSync` 를 켰을 때 주소와 이어진 상태. 공유 주소를 만든다. */
   readonly urlSync: UrlSync | undefined;
+  /** `history` 를 켰을 때 조건 되돌리기 · 다시 하기. */
   readonly history: SearchHistory | undefined;
   /** TanStack 표 인스턴스 — 엔진을 직접 쓸 때 */
   readonly tanstack: DataTable<T>;

@@ -309,6 +309,7 @@ describe("되살아난 페이지가 총 건수를 넘으면 마지막 페이지�
   it("4페이지에서 열었는데 13건뿐이면 2페이지(index 1)로 내려간다", async () => {
     const { result } = renderHook(() => useServerTable<Row>(defn(3, 13)));
     await waitFor(() => expect(result.current.search.params.pagination.pageIndex).toBe(1));
+    expect(result.current.search.draft.pagination.pageIndex).toBe(1);
   });
 
   it("범위 안이면 건드리지 않는다", async () => {
@@ -321,6 +322,145 @@ describe("되살아난 페이지가 총 건수를 넘으면 마지막 페이지�
     const { result } = renderHook(() => useServerTable<Row>(defn(2, 0)));
     await waitFor(() => expect(result.current.data.isLoading).toBe(false));
     expect(result.current.search.params.pagination.pageIndex).toBe(2);
+  });
+
+  it("받는 중에는 옛 총 건수로 옮기지 않는다 — 13건이던 조건에서 35건인 조건의 4페이지로 가도 그대로다", async () => {
+    const definition = defineTable<Row>({
+      ...defn(0, 13), key: "clamp-loading",
+      server: { queryFn: async (request) => ({ data: [], meta: { total_count: request.globalFilter ? 13 : 35 } }) },
+      initial: { globalFilter: "가", pagination: { pageIndex: 0, pageSize: 10 } },
+    });
+    const { result } = renderHook(() => useServerTable<Row>(definition));
+    await waitFor(() => expect(result.current.data.total).toBe(13));
+    act(() => result.current.search.patchParams({ globalFilter: "", pagination: { pageIndex: 3, pageSize: 10 } }));
+    await waitFor(() => expect(result.current.data.total).toBe(35));
+    expect(result.current.search.params.pagination.pageIndex).toBe(3);
+  });
+
+  it("받지 못했을 때도 옛 총 건수로 옮기지 않는다 — 오류를 보이고, 다시 시도하면 고른 페이지를 받는다", async () => {
+    let broken = true;
+    const definition = defineTable<Row>({
+      ...defn(0, 13), key: "clamp-error",
+      server: { queryFn: async (request) => {
+        if (!request.globalFilter && broken) throw new Error("끊김");
+        return { data: [], meta: { total_count: request.globalFilter ? 13 : 35 } };
+      } },
+      initial: { globalFilter: "가", pagination: { pageIndex: 0, pageSize: 10 } },
+    });
+    const { result } = renderHook(() => useServerTable<Row>(definition));
+    await waitFor(() => expect(result.current.data.total).toBe(13));
+    act(() => result.current.search.patchParams({ globalFilter: "", pagination: { pageIndex: 3, pageSize: 10 } }));
+    await waitFor(() => expect(result.current.data.isError).toBe(true));
+    broken = false;
+    act(() => result.current.data.refetch());
+    await waitFor(() => expect(result.current.data.total).toBe(35));
+    expect(result.current.search.params.pagination.pageIndex).toBe(3);
+  });
+});
+
+describe("처음 펼침(initialExpandDepth)과 조건 변경", () => {
+  it.each([["하위를 받는 중에", true], ["하위를 다 받은 뒤에", false]])("%s 조건이 바뀌면 새 최상위 그룹을 한 번씩 받아 펼친다", async (_name, midLoad) => {
+    const log: string[] = [];
+    const waiting: Array<() => void> = [];
+    let hold = midLoad;
+    const definition = defineTable<Row>({
+      key: "expand-after-filter", columns, row: { id: (row) => String(row.idx) },
+      grouping: { enabled: true, initial: ["status"], initialExpandDepth: 1 },
+      server: { queryFn: async (request) => {
+        const names = request.globalFilter ? ["C", "D"] : ["A", "B"];
+        const path = request.groupExpansion!.path;
+        if (path.length === 0) {
+          return {
+            data: [], meta: { total_count: 2 },
+            groups: { nodes: names.map((value) => ({ group_key: "status", group_value: value, count: 1, aggregates: {} })) },
+          };
+        }
+        log.push(`${request.globalFilter ?? ""}${String(path[0]!.value)}`);
+        if (hold) await new Promise<void>((resolve) => { waiting.push(resolve); });
+        return { data: [{ idx: log.length, status: String(path[0]!.value), amount: 1 }], meta: { total_count: 1 } };
+      } },
+    });
+    const { result } = renderHook(() => useServerTable<Row>(definition));
+    await waitFor(() => expect(log).toEqual(["A", "B"]));
+    if (!midLoad) await waitFor(() => expect(result.current.grouping!.expand.isLoading).toBe(false));
+
+    hold = false;
+    act(() => result.current.search.patchParams({ globalFilter: "가" }));
+    await waitFor(() => expect(result.current.grouping!.rows.map((row) => row.status)).toEqual(["C", "D"]));
+    await act(async () => { for (const finish of waiting) finish(); });
+    expect(result.current.grouping!.rows.map((row) => row.status)).toEqual(["C", "D"]);
+    expect(result.current.grouping!.expand.isLoading).toBe(false);
+    expect(log).toEqual(["A", "B", "가C", "가D"]);
+  });
+});
+
+describe("하위 펼치기와 조건 변경", () => {
+  /** 두 단계 그룹(팀 · 부) — 최상위와 하위의 답을 손으로 푼다 */
+  function setup() {
+    const log: string[] = [];
+    const hold = new Map<string, (error?: Error) => void>();
+    const held = new Set<string>();
+    const definition = defineTable<Row>({
+      key: "scope-after-filter", columns: [...columns, { id: "part", accessorKey: "part", header: "부", enableGrouping: true }] as typeof columns,
+      row: { id: (row) => String(row.idx) },
+      grouping: { enabled: true, initial: ["status", "part"], initialExpandDepth: 1 },
+      server: { queryFn: async (request) => {
+        const path = request.groupExpansion!.path.map((step) => String(step.value));
+        const name = [request.globalFilter ?? "", ...path].join("/");
+        log.push(name);
+        if (held.has(name)) {
+          await new Promise<void>((resolve, reject) => { hold.set(name, (error) => (error ? reject(error) : resolve())); });
+        }
+        if (path.length === 2) return { data: [], meta: { total_count: 0 } };
+        const names = path.length === 1 ? ["P"] : request.globalFilter ? ["Z"] : ["A", "B"];
+        return {
+          data: [], meta: { total_count: names.length },
+          groups: { nodes: names.map((value) => ({ group_key: path.length ? "part" : "status", group_value: value, count: 1, aggregates: {} })) },
+        };
+      } },
+    });
+    const { result } = renderHook(() => useServerTable<Row>(definition));
+    const expand = () => result.current.grouping!.expand;
+    return { log, hold, held, result, expand };
+  }
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+
+  it("한 그룹의 하위를 펼치는 중에 조건이 바뀌어도 새 그룹을 처음 깊이까지 펼친다", async () => {
+    const { log, held, hold, result, expand } = setup();
+    await waitFor(() => expect(log).toEqual(["", "/A", "/B"]));
+    await settle();
+    held.add("/A/P");
+    act(() => expand().expandNodeToDepth?.([{ key: "status", value: "A" }], 2));
+    await waitFor(() => expect(hold.has("/A/P")).toBe(true));
+    act(() => result.current.search.patchParams({ globalFilter: "가" }));
+    await waitFor(() => expect(log).toContain("가/Z"));
+    await settle();
+    expect(expand().depth).toBe(1);
+    expect(expand().isLoading).toBe(false);
+  });
+
+  it("펼치는 중에 조건을 바꿔 새 최상위를 받지 못해도 로딩이 끝난다", async () => {
+    const { log, held, hold, result, expand } = setup();
+    held.add("/A").add("/B").add("가");
+    await waitFor(() => expect(log).toEqual(["", "/A", "/B"]));
+    act(() => result.current.search.patchParams({ globalFilter: "가" }));
+    await waitFor(() => expect(hold.has("가")).toBe(true));
+    await act(async () => { hold.get("가")!(new Error("끊김")); });
+    await waitFor(() => expect(result.current.data.isError).toBe(true));
+    await settle();
+    expect(expand().isLoading).toBe(false);
+  });
+
+  it("바꾼 것 없이 조회해도 접어 둔 그룹은 접힌 채다", async () => {
+    const { log, result, expand } = setup();
+    await waitFor(() => expect(log).toEqual(["", "/A", "/B"]));
+    await settle();
+    act(() => expand().toggle([{ key: "status", value: "A" }]));
+    act(() => result.current.search.apply());
+    await settle();
+    expect(expand().isExpanded([{ key: "status", value: "A" }])).toBe(false);
+    expect(expand().isExpanded([{ key: "status", value: "B" }])).toBe(true);
+    expect(log).toHaveLength(3);
   });
 });
 
@@ -364,6 +504,20 @@ describe("전체 행 내보내기(fetchAllRows) 취소", () => {
     exports[1]!.resolve({ data: ALL, meta: { total_count: ALL.length } });
     expect((await second).map((r) => r.idx)).toEqual([1, 2, 3, 4, 5]);
     expect(exports[1]!.signal.aborted).toBe(false);
+  });
+
+  it("서버가 상한에 걸려 덜 돌려주면 일부를 전체인 양 주지 않고, 두 건수를 적은 오류를 낸다", async () => {
+    const queryFn: TableQueryFn<Row> = async () => ({ data: ALL.slice(0, 2), meta: { total_count: 5000 } });
+    const { result } = renderHook(() => useServerTable<Row>(defn(queryFn)));
+    await waitFor(() => expect(result.current.data.isInitialLoading).toBe(false));
+    await expect(result.current.fetchAllRows()).rejects.toThrow(/5000건 가운데 2건/);
+  });
+
+  it("서버가 전체 건수를 주지 않으면 받은 행을 그대로 돌려준다", async () => {
+    const queryFn: TableQueryFn<Row> = async () => ({ data: ALL.slice(0, 2) }) as TableResponse<Row>;
+    const { result } = renderHook(() => useServerTable<Row>(defn(queryFn)));
+    await waitFor(() => expect(result.current.data.isInitialLoading).toBe(false));
+    expect(await result.current.fetchAllRows()).toHaveLength(2);
   });
 
   it("화면이 사라지면 진행 중인 내보내기를 끊는다", async () => {

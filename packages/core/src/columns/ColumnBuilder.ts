@@ -398,7 +398,7 @@ implements ColumnBuilder<T, V, D> {
   }
 
   /**
-   * 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `sortingFn` …)을 그대로 넘기는 길.
+   * 이름 붙은 메서드가 없는 TanStack 칸(`footer` · `accessorFn` · `enableHiding` · `enablePinning` …)을 그대로 넘기는 길.
    * `meta` 와 메서드가 맡는 칸은 타입이 막는다.
    */
   setProps(props: PassThroughProps<T>): this {

@@ -406,6 +406,78 @@
         ],
         "rowCount": 2
       }
+    },
+    {
+      "case": "isEmpty 의 방향은 JSON false 만 뒤집는다 — 글자 'false' 는 값 없는 행",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "false"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "isEmpty"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          2,
+          10,
+          14
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "숫자 열의 isEmpty 도 글자 'false' 는 값 없는 행",
+      "table": "orders",
+      "modes": [
+        "server",
+        "client"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": "false"
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "isEmpty"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          7
+        ],
+        "rowCount": 1
+      }
     }
   ]
 }

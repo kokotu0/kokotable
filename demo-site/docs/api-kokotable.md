@@ -19,6 +19,7 @@
 - `applies(dataType)` — 어떤 컬럼 타입에 후보로 뜨는가 (`AggregationChips`·그룹 행 칩)
 - `compute(values, ctx)` — 클라이언트 모드 계산. NULL 은 SQL 처럼 무시하는 것이 규약
 - `server` — 백엔드가 계산할 수 있으면 true. 서버 그룹핑 화면은 이것만 고르게 한다
+- `inheritFormat` — 결과를 열의 표기(통화 · 단위 · 날짜 …)로 찍는다
 - `format` — 칩에 찍을 문자열 (미지정 시 숫자 규칙: 정수 천 단위, 소수 2자리)
 
 ```ts
@@ -33,6 +34,7 @@ interface AggregationDef
 | `applies` | `(dataType?: ColumnDataType) => boolean` | 해당 없음 (필수) | 이 데이터 타입에 집계를 제공할 수 있는지 판정한다. |
 | `compute` | `(values: unknown[], ctx: AggregateContext) => unknown` | 해당 없음 (필수) | 값 목록과 집계 문맥으로 결과를 계산한다. |
 | `server?` | `boolean` | 미기재 | 서버에서도 지원하는 집계인지 여부. |
+| `inheritFormat?` | `boolean` | 미기재 | 결과가 열의 값과 같은 단위인가 — 참이면 열의 표기(통화 · 단위 · 소수 자릿수 · 날짜 · 선택지 라벨)로 보여 준다. 합계 · 최대 · 분위수처럼 금액에서 금액이 나오는 함수에 켠다. 개수 · 비율처럼 단위가 바뀌면 두지 않는다. `format` 이 있으면 그쪽을 쓴다. |
 | `format?` | `(value: unknown, locale?: string) => string` | 미기재 | 집계 결과를 표시 문자열로 바꾼다. `locale` 은 표의 숫자 로캘(없으면 앱 기본). |
 
 관련: [`AggregationId`](api-kokotable.md#aggregationid) · [`ColumnDataType`](api-engine.md#columndatatype) · [`AggregateContext`](api-engine.md#aggregatecontext)
@@ -348,10 +350,10 @@ interface KokoColumnGroup<T extends RowData>
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `type?` | `never` | 미기재 | 설명 미기재 |
+| `type?` | `never` | 미기재 | 묶음에는 종류를 적지 않는다 — `type` 이 있으면 열로 읽는다. |
 | `header` | `TableColumnDef<T, any>["header"]` | 해당 없음 (필수) | 묶음 머리글 |
 | `id?` | `string` | 미기재 | 묶음 id. 없으면 글자 머리글을 쓴다 |
-| `columns` | `ReadonlyArray<KokoColumnInput<T>>` | 해당 없음 (필수) | 설명 미기재 |
+| `columns` | `ReadonlyArray<KokoColumnInput<T>>` | 해당 없음 (필수) | 묶음 안의 열. 묶음을 또 넣을 수 있다. |
 
 관련: [`TableColumnDef`](api-engine.md#tablecolumndef) · [`KokoColumnInput`](api-kokotable.md#kokocolumninput)
 
@@ -369,7 +371,7 @@ type KokoColumnInput<T extends RowData> = KokoColumn<T> | KokoColumnGroup<T> | (
 
 ### `KokoTableInstance`
 
-타입 · `packages/core/src/options/types.ts` · 안내: [내보내기 › 조건에 맞는 전체를 엑셀로 받기](guides/export.md#조건에-맞는-전체를-엑셀로-받기)
+타입 · `packages/core/src/options/types.ts` · 안내: [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기)
 
 `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다
 
@@ -382,17 +384,17 @@ interface KokoTableInstance<T extends RowData>
 | `rows` | `T[]` | 해당 없음 (필수) | 지금 쪽의 행 — 무한 스크롤(`infinite`)이면 지금까지 받은 행 전부 |
 | `total` | `number` | 해당 없음 (필수) | 조건에 맞는 전체 건수 — 묶은 표면 맨 위 그룹의 수 |
 | `status` | `TableStatus` | 해당 없음 (필수) | `"loading"` 첫 로드 · `"refreshing"` 행을 둔 채 재조회 · `"error"` (행이 있으면 그대로 둔다) · `"ready"` |
-| `error` | `Error \| undefined` | 해당 없음 (필수) | 설명 미기재 |
+| `error` | `Error \| undefined` | 해당 없음 (필수) | 조회가 실패한 까닭. 성공하면 `undefined`. |
 | `fetching` | `boolean` | 해당 없음 (필수) | 요청이 나가 있는가 — 조건이 그대로인 배경 재조회도 참 |
 | `refetch` | `() => void` | 해당 없음 (필수) | 다시 부른다 — 서버 모드는 기억해 둔 결과를 비우고 지금 조건을 다시 받는다 |
-| `mode` | `TableMode` | 해당 없음 (필수) | 설명 미기재 |
-| `filters` | `TableFilters` | 해당 없음 (필수) | 설명 미기재 |
-| `search` | `{ readonly text: string; set(text: string): void }` | 해당 없음 (필수) | 위쪽 검색창 |
-| `sort` | `{ readonly by: readonly string[]; set(by: SortKey<T> \| ReadonlyArray<SortKey<T>>): void }` | 해당 없음 (필수) | 설명 미기재 |
-| `page` | `{ readonly index: number; readonly size: number; set(page: { index?: number; size?: number }): void }` | 해당 없음 (필수) | 설명 미기재 |
-| `pageCount` | `number` | 해당 없음 (필수) | 설명 미기재 |
+| `mode` | `TableMode` | 해당 없음 (필수) | `"client"`(`rows` 를 준 표) 또는 `"server"`(`getRows` 를 준 표). |
+| `filters` | `TableFilters` | 해당 없음 (필수) | 필터 값을 읽고 바꾼다. |
+| `search` | `{ readonly text: string; set(text: string): void }` | 해당 없음 (필수) | 위쪽 검색창 — `set` 은 검색어 칸을 바꾼다. `apply: "button"`(기본)이면 `table.apply()` 를 불러야 조회에 걸린다 |
+| `sort` | `{ readonly by: readonly string[]; set(by: SortKey<T> \| ReadonlyArray<SortKey<T>>): void }` | 해당 없음 (필수) | 정렬 — `by` 는 `["status", "-amount"]` 꼴이고, `set` 은 바로 조회에 걸린다. |
+| `page` | `{ readonly index: number; readonly size: number; set(page: { index?: number; size?: number }): void }` | 해당 없음 (필수) | 쪽 — `index` 는 0부터. `set` 에 `size` 만 주면 첫 쪽으로 간다. |
+| `pageCount` | `number` | 해당 없음 (필수) | 전체 쪽 수. 행이 없어도 1이다. |
 | `more?` | `TableMore` | 미기재 | 무한 스크롤(`infinite`)의 상태와 `load()` — 켜지 않았거나 묶은 동안에는 없다 |
-| `group` | `TableGroup<T>` | 해당 없음 (필수) | 설명 미기재 |
+| `group` | `TableGroup<T>` | 해당 없음 (필수) | 묶기 — 묶은 열, 펼침 상태, 화면 순서로 편 줄. |
 | `selection` | `{ readonly ids: readonly string[]; readonly rows: T[]; set(ids: readonly string[]): void; clear(): void }` | 해당 없음 (필수) | 선택 — `ids` 가 기준, `rows` 는 불러온(지금 쪽) 행만 |
 | `apply` | `() => void` | 해당 없음 (필수) | `apply: "button"` — 입력을 건다 |
 | `unapplied` | `boolean` | 해당 없음 (필수) | `apply: "button"` — 아직 걸지 않은 입력이 있는가 |
@@ -400,9 +402,9 @@ interface KokoTableInstance<T extends RowData>
 | `state` | `TableState` | 해당 없음 (필수) | 지금 조건 스냅숏 |
 | `restore` | `(state: TableState) => void` | 해당 없음 (필수) | 스냅숏으로 되돌린다 |
 | `request` | `TableRequest` | 해당 없음 (필수) | 걸려 있는 조건 — 피벗 · 서버 호출이 읽는다 |
-| `fetchAll` | `() => Promise<T[]>` | 해당 없음 (필수) | 조건에 맞는 전체 행 (내보내기 · 피벗) |
-| `urlSync` | `UrlSync \| undefined` | 해당 없음 (필수) | 설명 미기재 |
-| `history` | `SearchHistory \| undefined` | 해당 없음 (필수) | 설명 미기재 |
+| `fetchAll` | `() => Promise<T[]>` | 해당 없음 (필수) | 조건에 맞는 전체 행 (내보내기 · 피벗). 서버가 알려 준 전체 건수보다 적게 오면 오류를 던진다 |
+| `urlSync` | `UrlSync \| undefined` | 해당 없음 (필수) | `urlSync` 를 켰을 때 주소와 이어진 상태. 공유 주소를 만든다. |
+| `history` | `SearchHistory \| undefined` | 해당 없음 (필수) | `history` 를 켰을 때 조건 되돌리기 · 다시 하기. |
 | `tanstack` | `DataTable<T>` | 해당 없음 (필수) | TanStack 표 인스턴스 — 엔진을 직접 쓸 때 |
 
 관련: [`TableStatus`](api-kokotable.md#tablestatus) · [`TableMode`](api-engine.md#tablemode) · [`TableFilters`](api-kokotable.md#tablefilters) · [`SortKey`](api-kokotable.md#sortkey) · [`TableMore`](api-kokotable.md#tablemore) · [`TableGroup`](api-kokotable.md#tablegroup) · [`TableState`](api-kokotable.md#tablestate) · [`TableRequest`](api-kokotable.md#tablerequest) · [`UrlSync`](api-engine.md#urlsync) · [`SearchHistory`](api-engine.md#searchhistory) · [`DataTable`](api-engine.md#datatable)
@@ -479,13 +481,13 @@ interface PagedPivotOptions
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `key` | `string` | 해당 없음 (필수) | 설명 미기재 |
-| `spec` | `PivotSpec` | 해당 없음 (필수) | 설명 미기재 |
-| `onSpecChange` | `(next: PivotSpec) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `key` | `string` | 해당 없음 (필수) | 검색 조건 · 자료 · 권한이 바뀌면 달라지는 글 — 달라지면 다시 조회한다. |
+| `spec` | `PivotSpec` | 해당 없음 (필수) | 지금 피벗 명세. |
+| `onSpecChange` | `(next: PivotSpec) => void` | 해당 없음 (필수) | 머리에서 정렬 · 열 순서 · 조건을 바꿨을 때 새 명세를 받는다. |
 | `pageSize?` | `number` | `` `KokoProvider defaults.pageSize`, 없으면 30 `` | 처음 페이지 크기(첫 행 그룹 수). 사용자가 바꾼 크기는 이 값이 바뀔 때까지 유지된다. |
-| `getPage` | `(request: { spec: PivotSpec; page: number; pageSize: number; signal: AbortSignal }) => Promise<PivotPage>` | 해당 없음 (필수) | 설명 미기재 |
-| `getAll?` | `(request: { spec: PivotSpec; signal: AbortSignal }) => Promise<PivotPage>` | 미기재 | 설명 미기재 |
-| `can?` | `(action: PivotAction, spec: PivotSpec) => boolean` | 미기재 | 설명 미기재 |
+| `getPage` | `(request: { spec: PivotSpec; page: number; pageSize: number; signal: AbortSignal }) => Promise<PivotPage>` | 해당 없음 (필수) | 한 쪽을 조회한다. `page` 는 0부터다. |
+| `getAll?` | `(request: { spec: PivotSpec; signal: AbortSignal }) => Promise<PivotPage>` | 미기재 | 쪽을 나누지 않은 전체를 조회한다 — CSV · 엑셀 · 인쇄가 쓴다. 없으면 전체 내보내기를 할 수 없다. |
+| `can?` | `(action: PivotAction, spec: PivotSpec) => boolean` | 미기재 | 조회나 출력을 허락할지. 없으면 모두 허락한다. |
 
 관련: [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotPage`](api-kokotable.md#pivotpage) · [`PivotAction`](api-kokotable.md#pivotaction)
 
@@ -548,8 +550,11 @@ interface PivotAxisNode
 | `label` | `string` | 해당 없음 (필수) | 헤더에 보일 글 — 변환 없는 축은 컬럼의 값 라벨(코드 → 이름), 아니면 변환한 값의 글 |
 | `value` | `unknown` | 해당 없음 (필수) | 이 노드의 축 값(변환을 거친 값) |
 | `source` | `string` | 해당 없음 (필수) | 이 단계 축의 원본 컬럼 필드(`PivotColumnSpec.source`) |
+| `transform?` | `ColumnTransform` | 미기재 | 이 단계 축의 변환 — 화면이 구간 이름("5월")을 고른 언어로 바꿀 때 읽는다 |
 | `depth` | `number` | 해당 없음 (필수) | 축 안 단계 — 맨 위가 0 |
 | `children?` | `PivotAxisNode[]` | 미기재 | 다음 단계 노드들. 마지막 단계(leaf)에서는 없다 |
+
+관련: [`ColumnTransform`](api-engine.md#columntransform)
 
 ### `PivotChartMark`
 
@@ -590,7 +595,7 @@ interface PivotChartPlan
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `mark` | `PivotChartMark` | 해당 없음 (필수) | 설명 미기재 |
+| `mark` | `PivotChartMark` | 해당 없음 (필수) | 그릴 모양. |
 | `explicit?` | `true` | 미기재 | 지정한 모양이면 추천과 달리 음수가 있어도 쌓는 등 그대로 그린다 |
 | `x` | `{ axis: "rows" \| "columns"; time: boolean }` | 해당 없음 (필수) | 가로축이 된 피벗 축 |
 | `color?` | `{ axis: "rows" \| "columns" }` | 미기재 | 색(계열)이 된 축 — 한 갈래뿐이면 없다 |
@@ -645,8 +650,8 @@ interface PivotDepth
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `rows?` | `number` | 미기재 | 설명 미기재 |
-| `columns?` | `number` | 미기재 | 설명 미기재 |
+| `rows?` | `number` | 미기재 | 행 축에서 보일 단계 수. |
+| `columns?` | `number` | 미기재 | 열 축에서 보일 단계 수. |
 
 ### `PivotPage`
 
@@ -660,8 +665,8 @@ interface PivotPage
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `result` | `PivotResult` | 해당 없음 (필수) | 설명 미기재 |
-| `groupCount` | `number` | 해당 없음 (필수) | 설명 미기재 |
+| `result` | `PivotResult` | 해당 없음 (필수) | 이 쪽의 첫 행 그룹만 담은 결과. 소계와 총계는 전체 기준이어야 한다. |
+| `groupCount` | `number` | 해당 없음 (필수) | 첫 행 축의 전체 그룹 수 — 쪽 수를 정한다. |
 
 관련: [`PivotResult`](api-kokotable.md#pivotresult)
 
@@ -677,8 +682,8 @@ interface PivotPath
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `rows?` | `readonly unknown[]` | 미기재 | 설명 미기재 |
-| `columns?` | `readonly unknown[]` | 미기재 | 설명 미기재 |
+| `rows?` | `readonly unknown[]` | 미기재 | 행 축에서 들어간 값 — 위 단계부터. |
+| `columns?` | `readonly unknown[]` | 미기재 | 열 축에서 들어간 값 — 위 단계부터. |
 
 ### `PivotResult`
 
@@ -693,11 +698,11 @@ interface PivotResult
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `columnPath?` | `readonly unknown[]` | 미기재 | 들어간 열 갈래의 원본 값. 아래 단계 머리에서도 전체 열 경로를 만든다. |
-| `showAs?` | `Record<string, PivotShowAs>` | 미기재 | 설명 미기재 |
-| `hasHaving?` | `boolean` | 미기재 | 설명 미기재 |
-| `rowSort?` | `PivotSpec["rowSort"]` | 미기재 | 설명 미기재 |
-| `formats?` | `Record<string, PivotValueFormat>` | 미기재 | 설명 미기재 |
-| `formatValue?` | `(key: string, value: unknown, locale?: string) => string \| undefined` | 미기재 | 설명 미기재 |
+| `showAs?` | `Record<string, PivotShowAs>` | 미기재 | 값 키 → 걸려 있는 값 보기 방식(비율 · 누계 …). |
+| `hasHaving?` | `boolean` | 미기재 | 집계 조건을 걸어 센 결과인가 — 합계가 보이는 행의 합과 다를 수 있다. |
+| `rowSort?` | `PivotSpec["rowSort"]` | 미기재 | 이 결과에 걸린 행 정렬. |
+| `formats?` | `Record<string, PivotValueFormat>` | 미기재 | 값 키 → 표시 형식. |
+| `formatValue?` | `(key: string, value: unknown, locale?: string) => string \| undefined` | 미기재 | 값 하나를 그 값 키의 형식으로 적는다. 형식이 없으면 `undefined`. |
 | `rows` | `PivotRowNode[]` | 해당 없음 (필수) | 행 축의 계층 트리. |
 | `columns` | `PivotAxisNode[]` | 해당 없음 (필수) | 중첩 열 헤더 |
 | `leafKeys` | `string[]` | 해당 없음 (필수) | 열 leaf 키 (화면 왼→오 순서) |
@@ -729,9 +734,10 @@ interface PivotRowNode extends PivotAxisNode
 | `label` | `string` | 해당 없음 (필수) | 헤더에 보일 글 — 변환 없는 축은 컬럼의 값 라벨(코드 → 이름), 아니면 변환한 값의 글 |
 | `value` | `unknown` | 해당 없음 (필수) | 이 노드의 축 값(변환을 거친 값) |
 | `source` | `string` | 해당 없음 (필수) | 이 단계 축의 원본 컬럼 필드(`PivotColumnSpec.source`) |
+| `transform?` | `ColumnTransform \| undefined` | 미기재 | 이 단계 축의 변환 — 화면이 구간 이름("5월")을 고른 언어로 바꿀 때 읽는다 |
 | `depth` | `number` | 해당 없음 (필수) | 축 안 단계 — 맨 위가 0 |
 
-관련: [`PivotAxisNode`](api-kokotable.md#pivotaxisnode)
+관련: [`PivotAxisNode`](api-kokotable.md#pivotaxisnode) · [`ColumnTransform`](api-engine.md#columntransform)
 
 ### `PivotServerFn`
 
@@ -770,10 +776,10 @@ interface PivotSort
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `axis?` | `string` | 미기재 | 설명 미기재 |
+| `axis?` | `string` | 미기재 | 이름순으로 세울 행 축의 키. `valueKey` 와 함께 적지 않는다. |
 | `valueKey?` | `string` | 미기재 | 생략하면 행 축, 지정하면 열 경로나 행 합계를 비교한다. |
-| `column?` | `PivotColumnRef` | 미기재 | 설명 미기재 |
-| `direction` | `"asc" \| "desc"` | 해당 없음 (필수) | 설명 미기재 |
+| `column?` | `PivotColumnRef` | 미기재 | 값을 볼 열. 없으면 행 합계. |
+| `direction` | `"asc" \| "desc"` | 해당 없음 (필수) | 오름차순 또는 내림차순. |
 
 관련: [`PivotColumnRef`](api-kokotable.md#pivotcolumnref)
 
@@ -819,18 +825,18 @@ interface PivotState
 | `paging?` | `{ page: number; /** 한 페이지에 담는 첫 행 그룹 수. */ pageSize: number; pageCount: number; groupCount?: number; setPage(page: number): void; setPageSize(pageSize: number): void; can(action: import("./usePagedPivot").PivotAction): boolean; fetchAll?(signal: AbortSignal): Promise<PivotResult>; }` | 미기재 | 앱이 그룹 단위로 자른 결과만 설정한다. |
 | `spec?` | `PivotSpec` | 미기재 | 지금 결과를 센 명세 — 머리에서 바꾼 정렬 · 열 순서 · 조건까지 담는다. |
 | `setSpec?` | `(next: PivotSpec) => void` | 미기재 | 명세를 바꾼다. 훅에 `onSpecChange` 를 줬으면 그리로 나가고, 없으면 훅이 기억한다. |
-| `setRowSort?` | `(sort: PivotSpec["rowSort"]) => void` | 미기재 | 설명 미기재 |
-| `setShowAs?` | `(valueKey: string, mode: PivotShowAs) => void` | 미기재 | 설명 미기재 |
+| `setRowSort?` | `(sort: PivotSpec["rowSort"]) => void` | 미기재 | 행 정렬을 바꾼다. `undefined` 면 푼다. |
+| `setShowAs?` | `(valueKey: string, mode: PivotShowAs) => void` | 미기재 | 값 하나의 보기 방식을 바꾼다. |
 | `result` | `PivotResult \| undefined` | 해당 없음 (필수) | 교차표 — 아직 없으면 `undefined`. 조건이 바뀌어 다시 세는 동안은 앞의 결과를 둔다 |
 | `status` | `"loading" \| "refreshing" \| "error" \| "ready"` | 해당 없음 (필수) | `"loading"` 첫 계산 · `"refreshing"` 앞 결과를 둔 채 다시 셈 · `"error"` · `"ready"` |
-| `error` | `Error \| undefined` | 해당 없음 (필수) | 설명 미기재 |
+| `error` | `Error \| undefined` | 해당 없음 (필수) | 세지 못한 까닭. 없으면 `undefined`. |
 | `refetch` | `() => void` | 해당 없음 (필수) | 다시 센다 — 오류 뒤 '다시 시도' (표 객체의 `refetch` 와 같은 이름) |
 | `depth` | `{ readonly rows: number; readonly columns: number }` | 해당 없음 (필수) | 축마다 지금 보이는 깊이(1 부터) — 처음은 명세의 `depth`, 없으면 축 전부 |
 | `levels` | `{ readonly rows: readonly string[]; readonly columns: readonly string[] }` | 해당 없음 (필수) | 축마다 단계 이름(열 머리 + 변환, "주문일(연도)") — 깊이 고르기가 읽는다 |
 | `setDepth` | `(depth: PivotDepth) => void` | 해당 없음 (필수) | 깊이를 바꾼다 — 바뀐 깊이로 다시 센다. 준 축만 바뀐다. 경로보다 얕게 고르면 경로를 그만큼 거슬러 오른다 |
 | `path` | `{ readonly rows: readonly PivotStep[]; readonly columns: readonly PivotStep[] }` | 해당 없음 (필수) | 축마다 들어간 갈래 — 위 단계부터 `{ value, label }`. 빵 부스러기("전체 › 서울")가 읽는다 |
 | `setPath` | `(axis: "rows" \| "columns", path: readonly PivotStep[]) => void` | 해당 없음 (필수) | 한 축의 갈래를 통째로 정한다(빈 배열이면 전체). 깊이는 경로보다 한 단계 깊게 맞춘다 |
-| `cellFilter` | `(rowKey: string \| null, leafKey: string \| null) => FilterStage[] \| null` | 해당 없음 (필수) | 칸 하나의 원본 행 조건 — 표의 지금 조건 뒤에 걸 `filterStages`(두 모드 같은 행). 행 키 · 열 leaf 키(합계 칸이면 `null`). 해 없는 월처럼 조건으로 못 적는 칸은 `null`. 칸을 눌러 그 칸의 주문 목록을 보일 때 쓴다. |
+| `cellFilter` | `(rowKey: string \| null, leafKey: string \| null) => FilterStage[] \| null` | 해당 없음 (필수) | 칸 하나의 원본 행 조건 — 표의 지금 조건 뒤에 걸 `filterStages`(두 모드 같은 행). 행 키 · 열 leaf 키(합계 칸이면 `null`). 해 없는 월처럼 조건으로 못 적는 칸과, 표의 조건이 바뀌었는데 아직 앞 조건의 결과가 보이는 동안은 `null`. 칸을 눌러 그 칸의 주문 목록을 보일 때 쓴다. |
 | `chart` | `(valueKey?: string, options?: PivotChartOptions) => PivotChartPlan \| undefined` | 해당 없음 (필수) | 지금 보이는 깊이 · 갈래의 차트 모양과 긴 꼴 자료(`planChart`). 결과가 아직 없으면 `undefined` |
 
 관련: [`PivotAction`](api-kokotable.md#pivotaction) · [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotShowAs`](api-kokotable.md#pivotshowas) · [`PivotDepth`](api-kokotable.md#pivotdepth) · [`PivotStep`](api-kokotable.md#pivotstep) · [`FilterStage`](api-kokotable.md#filterstage) · [`PivotChartOptions`](api-kokotable.md#pivotchartoptions) · [`PivotChartPlan`](api-kokotable.md#pivotchartplan)
@@ -847,8 +853,8 @@ interface PivotStep
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `value` | `unknown` | 해당 없음 (필수) | 설명 미기재 |
-| `label` | `string` | 해당 없음 (필수) | 설명 미기재 |
+| `value` | `unknown` | 해당 없음 (필수) | 들어간 갈래의 축 값(변환한 값). |
+| `label` | `string` | 해당 없음 (필수) | 화면에 보일 이름. |
 
 ### `PivotValueFilter`
 
@@ -862,10 +868,10 @@ interface PivotValueFilter
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `valueKey` | `string` | 해당 없음 (필수) | 설명 미기재 |
-| `column?` | `PivotColumnRef` | 미기재 | 설명 미기재 |
-| `operator` | `HavingOperator \| "top_pct" \| "bottom_pct"` | 해당 없음 (필수) | 설명 미기재 |
-| `value` | `number` | 해당 없음 (필수) | 설명 미기재 |
+| `valueKey` | `string` | 해당 없음 (필수) | 견줄 값의 키(`amount_SUM` 또는 `alias`). |
+| `column?` | `PivotColumnRef` | 미기재 | 견줄 열. 없으면 행 합계. |
+| `operator` | `HavingOperator \| "top_pct" \| "bottom_pct"` | 해당 없음 (필수) | 비교 연산자. `top_pct` · `bottom_pct` 는 위 · 아래에서 몇 퍼센트까지인지 본다. |
+| `value` | `number` | 해당 없음 (필수) | 견줄 숫자. 비율 연산자면 퍼센트(0~100). |
 
 관련: [`PivotColumnRef`](api-kokotable.md#pivotcolumnref) · [`HavingOperator`](api-engine.md#havingoperator)
 
@@ -900,8 +906,8 @@ interface PivotValueSpec
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `showAs?` | `PivotShowAs` | 미기재 | 설명 미기재 |
-| `format?` | `PivotValueFormat` | 미기재 | 설명 미기재 |
+| `showAs?` | `PivotShowAs` | `"value"` | 값 대신 보일 계산 — 합계 대비 비율, 누계, 차이, 순위. |
+| `format?` | `PivotValueFormat` | 미기재 | 단위 · 소수 자리 · 백분율 표시. |
 | `ratio?` | `{ numerator: string; denominator: string; scope: "cell" \| "row" \| "column" \| "grand" }` | 미기재 | 기존 두 값의 키로 계산한다. 결과에는 별도 alias를 준다. |
 | `agg` | `PivotAggFunc` | 해당 없음 (필수) | 피벗 값에 사용할 집계 함수. |
 | `source` | `string` | 해당 없음 (필수) | 집계할 원본 필드 경로. |
@@ -945,7 +951,7 @@ interface RelationField
 | `header` | `string` | 해당 없음 (필수) | 조건 편집기에 보일 이름 |
 | `type?` | `"text" \| "number" \| "boolean" \| "select" \| "tree" \| "isNull"` | 미기재 | `text` · `number` · `boolean` · `select` · `tree` · `isNull`. 없으면 연산자 전부에 기본 `equals` |
 | `options?` | `readonly RelationInnerOption[] \| LoadedOptions<RelationInnerOption>` | 미기재 | `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다 |
-| `operators?` | `RelationInnerColumn["operators"]` | 미기재 | 설명 미기재 |
+| `operators?` | `RelationInnerColumn["operators"]` | 미기재 | 이 필드에서 고를 수 있는 연산자. 없으면 `type` 에 맞는 전부. |
 | `levels?` | `RelationInnerColumn["levels"]` | 미기재 | `type: "tree"` 의 단계 필드 (위 → 아래) |
 
 관련: [`RelationInnerOption`](api-engine.md#relationinneroption) · [`LoadedOptions`](api-kokotable.md#loadedoptions) · [`RelationInnerColumn`](api-engine.md#relationinnercolumn)
@@ -999,10 +1005,10 @@ type TableColumnDefs<T extends RowData, Ext = {}> = Array<TableColumnDef<T, any,
 
 타입 · `packages/core/src/options/conditions.ts`
 
-걸린 조건 가운데 행을 거르는 부분 — 쪽 · 정렬 · 묶기를 뺀 것
+걸린 조건 가운데 행을 거르는 부분과 그 조건이 가리키는 식 열 — 쪽 · 정렬 · 묶기를 뺀 것
 
 ```ts
-type TableConditions = Pick<TableRequest, "columnFilters" | "columnFilterFns" | "globalFilter" | "globalfilterFns" | "filterStages">
+type TableConditions = Pick<TableRequest, "columnFilters" | "columnFilterFns" | "globalFilter" | "globalfilterFns" | "filterStages" | "virtualColumns">
   & { globalFilterFields?: string[] };
 ```
 
@@ -1022,12 +1028,12 @@ interface TableEdit<T>
 |---|---|---|---|
 | `mode?` | `"cell" \| "row" \| "modal"` | 미기재 | `"cell"` 칸 하나(기본) · `"row"` 행 전체를 입력으로 · `"modal"` 행 두 번 누름으로 편집 창 |
 | `activate?` | `EditActivate` | 미기재 | 칸 편집으로 들어가는 몸짓 — 없으면 앱 기본값(`defaults.editActivate`), 그것도 없으면 `"doubleClick"` |
-| `onCommit?` | `(value: unknown, row: T, columnId: string) => void \| Promise<unknown>` | 미기재 | 값 확정 — 자기 `edit.onCommit` 이 없는 열에서 불린다(열의 것이 이긴다). Promise 면 기다리는 동안 칸을 흐리게, 거부되면 되돌리고 오류를 보인다 |
-| `onCancel?` | `(row: T) => void` | 미기재 | 편집 취소 |
+| `onCommit?` | `(value: unknown, row: T, columnId: string) => void \| Promise<unknown>` | 미기재 | 값 확정 — 자기 `edit.onCommit` 이 없는 열에서 불린다(열의 것이 이긴다). Promise 면 기다리는 동안 칸을 흐리게, 거부되면 되돌리고 오류를 보인다. 칸 편집에서 이것 없이 `onSave` 만 주면 고친 칸 하나를 담은 `onSave(patch, row)` 를 대신 부른다. |
+| `onCancel?` | `(row: T) => void` | 미기재 | 편집 취소 — 칸 · 행 편집을 그만두거나, 기본 편집 창을 저장하지 않고 닫을 때 |
 | `onEditRow?` | `(row: T) => void` | 미기재 | row · modal 방식에서 편집에 들어갈 때 |
 | `rowId?` | `string \| null` | 미기재 | row 방식에서 편집 중인 행 id (제어형). 없으면 행 두 번 누름이 정한다 |
 | `enabled?` | `(row: T) => boolean` | 미기재 | 행마다 편집을 허락할지 — `false` 인 행은 칸이 입력으로 바뀌지 않고(늘 입력 · 스위치 칸도 보기로), 행 · 편집 창 편집에도 들어가지 않는다. 없으면 모든 행. 예: `enabled: (row) => row.status !== "완료"` |
-| `onSave?` | `(patch: Partial<T>, row: T) => void \| Promise<unknown>` | 미기재 | 행 저장 — row 방식의 '저장' 단추와 편집 창의 '저장'이 부른다. `patch` 에는 **바뀐 칸만** 담긴다(점 경로 열은 그 모양대로 중첩). 이것을 주면 row 방식은 칸마다 확정하지 않고 모았다가 저장 때 한 번에 넘긴다. Promise 면 기다리는 동안 단추를 막고, 거부되면 편집을 닫지 않고 오류를 보인다. 없으면 편집 창은 바뀐 칸마다 `onCommit`(없으면 원본에 직접 쓰기)을 부른다. |
+| `onSave?` | `(patch: Partial<T>, row: T) => void \| Promise<unknown>` | 미기재 | 행 저장 — row 방식의 '저장' 단추와 편집 창의 '저장'이 부른다. 칸 편집은 `onCommit` 이 없을 때 고친 칸마다 부른다. `patch` 에는 **바뀐 칸만** 담긴다(점 경로 열은 그 모양대로 중첩). 이것을 주면 row 방식은 칸마다 확정하지 않고 모았다가 저장 때 한 번에 넘긴다. Promise 면 기다리는 동안 단추를 막고, 거부되면 편집을 닫지 않고 오류를 보인다. 없으면 편집 창은 바뀐 칸마다 `onCommit`(없으면 원본에 직접 쓰기)을 부른다. |
 | `onCreate?` | `(values: Partial<T>) => void \| Promise<unknown>` | 미기재 | 새 행 — 주면 표 위에 '추가' 단추가 생기고, 같은 편집 창을 빈 값으로 연다. `values` 는 입력한 칸만 담는다. 행을 실제로 넣는 것(자료 배열 · 서버 요청 뒤 다시 조회)은 앱 몫이다. Promise 규칙은 `onSave` 와 같다. |
 | `onDelete?` | `(row: T) => void \| Promise<unknown>` | 미기재 | 행 삭제 — 주면 행 끝에 '삭제' 단추가 생기고, 확인 창을 거쳐 부른다. 지우는 것은 앱 몫이다 |
 | `actions?` | `boolean` | 미기재 | 행 끝 글자 단추('수정' · '삭제', 편집 중 '저장' · '취소') — 기본은 `onSave` · `onCreate` · `onDelete` 가운데 하나라도 있으면 켠다. '수정'은 row · modal 방식에서만, '삭제'는 `onDelete` 가 있을 때만 보인다. 행 작업 열(`rowActions`)이 있으면 그 앞에 놓인다. |
@@ -1060,9 +1066,9 @@ interface TableFilters
 |---|---|---|---|
 | `values` | `Readonly<Record<string, unknown>>` | 해당 없음 (필수) | 열 id → 값 |
 | `operators` | `Readonly<Record<string, FilterOperator>>` | 해당 없음 (필수) | 열 id → 연산자 — 열의 기본 연산자와 다른 것만(`initial.operators` 와 같은 모양) |
-| `set` | `(id: string, value: unknown, operator?: FilterOperator) => void` | 해당 없음 (필수) | 하나: `set("district", ["강남구"])`, 여럿: `set({ built: 2015, households: 1000 })` |
-| `set` | `(values: Record<string, unknown>) => void` | 해당 없음 (필수) | 하나: `set("district", ["강남구"])`, 여럿: `set({ built: 2015, households: 1000 })` |
-| `clear` | `(id?: string) => void` | 해당 없음 (필수) | 하나 또는 전부 지우기 |
+| `set` | `(id: string, value: unknown, operator?: FilterOperator) => void` | 해당 없음 (필수) | 하나: `set("district", ["강남구"])`, 여럿: `set({ built: 2015, households: 1000 })`. 입력칸의 값을 바꾼다 — `apply: "button"`(기본)이면 `table.apply()` 를 불러야 조회에 걸린다. |
+| `set` | `(values: Record<string, unknown>) => void` | 해당 없음 (필수) | 하나: `set("district", ["강남구"])`, 여럿: `set({ built: 2015, households: 1000 })`. 입력칸의 값을 바꾼다 — `apply: "button"`(기본)이면 `table.apply()` 를 불러야 조회에 걸린다. |
+| `clear` | `(id?: string) => void` | 해당 없음 (필수) | 하나 또는 전부 지우기 — `set` 처럼 `apply: "button"` 이면 `table.apply()` 가 필요하다 |
 
 관련: [`FilterOperator`](api-kokotable.md#filteroperator)
 
@@ -1098,7 +1104,7 @@ interface TableGroup<T>
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `by` | `readonly string[]` | 해당 없음 (필수) | 묶은 열 (위 → 아래) |
-| `set` | `(by: ReadonlyArray<GroupByEntry<T>>) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `set` | `(by: ReadonlyArray<GroupByEntry<T>>) => void` | 해당 없음 (필수) | 묶을 열을 바꾼다. 위 단계부터 적고, 빈 배열이면 묶기를 푼다. |
 | `items` | `ReadonlyArray<FlatItem<T>>` | 해당 없음 (필수) | 화면 순서로 편 묶음 · 행 |
 | `expand` | `ExpandState \| undefined` | 해당 없음 (필수) | 펼침 상태 |
 | `loadMore?` | `(path: GroupPath) => void` | 미기재 | 묶음 안의 '더 보기' — 다음 행이나 하위 묶음을 이어 보인다. 두 모드 모두 있다 |
@@ -1591,7 +1597,7 @@ function createLocalStoragePresetStore(namespaceOrOptions?: string | LocalStorag
 
 ### `createMemoryPresetStore`
 
-함수 · `packages/core/src/addons/presetStore.ts`
+함수 · `packages/core/src/addons/presetStore.ts` · 안내: [프리셋 · URL · 기억 › 서버에 저장하기](guides/presets-url.md#서버에-저장하기)
 
 메모리 저장소 — 테스트·스토리·"서버가 아직 없는" 화면용.
 돌려주는 객체는 매번 복사본이라 호출부가 바꿔도 내부 상태가 오염되지 않는다.
@@ -1817,7 +1823,7 @@ function load<I extends OptionItem<unknown>>(fn: () => readonly I[] | Promise<re
 
 ### `orderPivotColumns`
 
-함수 · `packages/core/src/pivot/analysis.ts`
+함수 · `packages/core/src/pivot/analysis.ts` · 안내: [피벗 분석 › 결과 열의 순서 — columnOrder](guides/pivot-analysis.md#결과-열의-순서--columnorder)
 
 집계·셀·행은 그대로 두고 형제 열만 재배치한다. 새 열은 같은 부모의 뒤에 붙인다.
 
@@ -1856,7 +1862,7 @@ function pivotColumnRef(result: PivotResult, spec: PivotSpec, leafKey: string): 
 
 ### `pivotColumnRefs`
 
-함수 · `packages/core/src/pivot/analysis.ts`
+함수 · `packages/core/src/pivot/analysis.ts` · 안내: [피벗 분석 › 결과 열의 순서 — columnOrder](guides/pivot-analysis.md#결과-열의-순서--columnorder)
 
 전체 머리 메뉴에 사용할 열 경로를 한 번에 만든다.
 
@@ -1886,22 +1892,22 @@ function pivotColumnRefs(result: PivotResult, spec: PivotSpec): Map<string, Pivo
 - 시간 축(연도 · 연-월 · 연-분기와 그 연도 띠)은 빈 기간을 채운다 — 합계 · 개수는 0
 
 ```ts
-function planChart(result: PivotResult, spec: PivotSpec, options?: PivotChartOptions & { valueKey?: string }): PivotChartPlan
+function planChart(result: PivotResult, spec: PivotSpec, options?: PivotChartOptions & { valueKey?: string; bucketLabel?: BucketLabel }): PivotChartPlan
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `result` | `PivotResult` | 해당 없음 (필수) | 그 명세로 센 피벗 결과(`usePivot().result`). |
 | `spec` | `PivotSpec` | 해당 없음 (필수) | 깊이 · 경로를 담은 명세(`usePivot` 에 준 것 + 지금 깊이 · 경로면 결과와 맞는다). |
-| `options?` | `PivotChartOptions & { valueKey?: string }` | `{}` | 그릴 값 키(없으면 첫 값) · 모양 · 가로축. |
+| `options?` | `PivotChartOptions & { valueKey?: string; bucketLabel?: BucketLabel }` | `{}` | 그릴 값 키(없으면 첫 값) · 모양 · 가로축 · 채운 기간의 이름(결과에 준 `bucketLabel` 과 같은 것). |
 
 반환: `PivotChartPlan`
 
-관련: [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotChartOptions`](api-kokotable.md#pivotchartoptions) · [`PivotChartPlan`](api-kokotable.md#pivotchartplan)
+관련: [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotChartOptions`](api-kokotable.md#pivotchartoptions) · [`BucketLabel`](api-engine.md#bucketlabel) · [`PivotChartPlan`](api-kokotable.md#pivotchartplan)
 
 ### `safeLinkHref`
 
-함수 · `packages/core/src/columns/presets/link.ts`
+함수 · `packages/core/src/columns/presets/link.ts` · 안내: [셀 정의 › 링크](cell-definition.md#링크)
 
 링크 셀 href 검사 — 행 값(서버 데이터)으로 만든 주소가 스크립트 실행·외부 이동이 되지 않게 한다.
 
@@ -1928,7 +1934,7 @@ function safeLinkHref(href: unknown, options?: SafeLinkHrefOptions): string | un
 
 ### `sanitizePivotAnalysis`
 
-함수 · `packages/core/src/pivot/analysis.ts`
+함수 · `packages/core/src/pivot/analysis.ts` · 안내: [피벗 분석 › 결과 열의 순서 — columnOrder](guides/pivot-analysis.md#결과-열의-순서--columnorder)
 
 주소·프리셋·편집기에서 현재 축이나 값과 맞지 않는 조건을 제거한다.
 
@@ -2055,7 +2061,7 @@ function usePresets<T extends RowData>(options: UsePresetsOptions<T>): Presets
 
 ### `withPivotColumnOrder`
 
-함수 · `packages/core/src/pivot/analysis.ts`
+함수 · `packages/core/src/pivot/analysis.ts` · 안내: [피벗 분석 › 결과 열의 순서 — columnOrder](guides/pivot-analysis.md#결과-열의-순서--columnorder)
 
 화면에 놓인 잎 열 순서를 명세의 `columnOrder` 로 옮긴다. 들어간 갈래 밖의 형제는 이전 자리를 유지한다.
 원래 경로를 모르는 열(축보다 얕게 접은 결과)이 있으면 저장할 수 없어 `undefined` 다.

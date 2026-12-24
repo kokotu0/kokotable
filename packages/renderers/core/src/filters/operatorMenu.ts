@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useState } from "react";
-import type { FilterOperator } from "../../../../core/src/filters/operators";
+import type { FilterOperator, FilterVariant } from "../../../../core/src/filters/operators";
+import { operatorLabel } from "../labels";
 import { useTableLabels } from "../provider";
 
 /** `useOperatorMenu` 가 받는 것 — 필드의 지금 연산자와 후보, 바꾸는 함수. */
@@ -11,6 +12,8 @@ export interface UseOperatorMenuOptions {
   options: readonly FilterOperator[];
   /** 고른 연산자를 받는다. */
   onChange: (operator: FilterOperator) => void;
+  /** 필드의 입력 종류 — 같은 연산자라도 종류에 따라 뜻이 다른 이름(목록의 `between`)을 고르는 데 쓴다. */
+  variant?: FilterVariant;
 }
 
 /** 연산자 메뉴의 한 줄. */
@@ -57,10 +60,10 @@ export interface UseOperatorMenuReturn {
  *
  * @param options - 지금 연산자 · 후보 · 바꾸는 함수.
  */
-export function useOperatorMenu({ operator, options, onChange }: UseOperatorMenuOptions): UseOperatorMenuReturn {
+export function useOperatorMenu({ operator, options, onChange, variant }: UseOperatorMenuOptions): UseOperatorMenuReturn {
   const labels = useTableLabels();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const labelOf = (op: FilterOperator) => labels.operators[op] ?? op;
+  const labelOf = (op: FilterOperator) => operatorLabel(op, labels.operators, variant);
   const label = labelOf(operator);
   const close = useCallback(() => setAnchor(null), []);
   const open = useCallback((el: HTMLElement) => setAnchor(el), []);

@@ -13,17 +13,34 @@ import { BookmarkIcon, CheckIcon, EllipsisVerticalIcon, PencilIcon, PlusIcon, Tr
 
 /** `PresetBar` 의 props — `usePresets` 결과와 저장 · 관리 허용, 범위, 문구. */
 export interface PresetBarProps {
+  /** `usePresets` 의 결과. */
   presets: Presets;
+  /**
+   * 지금 조건을 저장하는 단추를 둘지.
+   * @default true
+   */
   allowSave?: boolean;
+  /**
+   * 칩마다 덮어쓰기 · 이름 바꾸기 · 기본 · 지우기 메뉴를 둘지.
+   * @default true
+   */
   allowManage?: boolean;
+  /**
+   * 저장할 때 고를 수 있는 범위.
+   * @default ["user", "shared"]
+   */
   scopes?: PresetScope[];
+  /** 그 프리셋을 고치거나 지울 수 있는지. 없으면 모두 고칠 수 있다. */
   canModify?: (preset: TablePreset) => boolean;
   /** 저장 단추 모양 @default "icon" */
   saveVariant?: "icon" | "button";
   /** 기본 프리셋 칩의 ★ 표시. 앱이 시작 조건을 따로 정해 ★ 가 뜻이 없을 때 끈다 @default true */
   showDefaultMark?: boolean;
+  /** 막대의 문구를 일부만 바꾼다. */
   messages?: Partial<PresetBarMessages>;
+  /** 막대 끝에 놓을 단추. */
   actions?: ReactNode;
+  /** 막대에 더할 class. */
   className?: string;
 }
 

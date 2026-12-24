@@ -4,14 +4,16 @@ import { sanitizePivotSpec } from "../addons/preset";
 import { orderPivotColumns, sanitizePivotAnalysis } from "../pivot/analysis";
 import { planChart } from "../pivot/chart";
 import { pivotCellStages } from "../pivot/cellFilter";
-import { expandPivotSpec, pivotSpecAtDepth, valueKeyOf, type PivotResult, type PivotSpec } from "../pivot/runClientPivot";
-import { useAppDefaults } from "../options/appDefaults";
+import { expandPivotSpec, pivotSpecAtDepth, relabelPivot, splitPivotPath, valueKeyOf, type PivotResult, type PivotSpec } from "../pivot/runClientPivot";
+import { useAppDefaults, useKokoApp } from "../options/appDefaults";
 import { stableKey } from "./requestCache";
 import { valuesByKey, type PivotState } from "./usePivot";
 
 /** 앱이 전체 자료를 집계한 뒤 자른 첫 행 축 그룹과 전체 그룹 수. */
 export interface PivotPage {
+  /** 이 쪽의 첫 행 그룹만 담은 결과. 소계와 총계는 전체 기준이어야 한다. */
   result: PivotResult;
+  /** 첫 행 축의 전체 그룹 수 — 쪽 수를 정한다. */
   groupCount: number;
 }
 
@@ -20,16 +22,22 @@ export type PivotAction = "query" | "copy" | "csv" | "xlsx" | "print" | "fullscr
 
 /** 앱 전용 서버 연동. key에는 검색 조건, 모델, 자료와 권한 버전을 포함한다. */
 export interface PagedPivotOptions {
+  /** 검색 조건 · 자료 · 권한이 바뀌면 달라지는 글 — 달라지면 다시 조회한다. */
   key: string;
+  /** 지금 피벗 명세. */
   spec: PivotSpec;
+  /** 머리에서 정렬 · 열 순서 · 조건을 바꿨을 때 새 명세를 받는다. */
   onSpecChange(next: PivotSpec): void;
   /**
    * 처음 페이지 크기(첫 행 그룹 수). 사용자가 바꾼 크기는 이 값이 바뀔 때까지 유지된다.
    * @default `KokoProvider defaults.pageSize`, 없으면 30
    */
   pageSize?: number;
+  /** 한 쪽을 조회한다. `page` 는 0부터다. */
   getPage(request: { spec: PivotSpec; page: number; pageSize: number; signal: AbortSignal }): Promise<PivotPage>;
+  /** 쪽을 나누지 않은 전체를 조회한다 — CSV · 엑셀 · 인쇄가 쓴다. 없으면 전체 내보내기를 할 수 없다. */
   getAll?(request: { spec: PivotSpec; signal: AbortSignal }): Promise<PivotPage>;
+  /** 조회나 출력을 허락할지. 없으면 모두 허락한다. */
   can?(action: PivotAction, spec: PivotSpec): boolean;
 }
 
@@ -37,6 +45,7 @@ export interface PagedPivotOptions {
 export function usePagedPivot(options: PagedPivotOptions) {
   const { key, onSpecChange, can } = options;
   const appPageSize = useAppDefaults().pageSize;
+  const { bucketLabel } = useKokoApp();
   const base = options.pageSize ?? appPageSize ?? 30;
   const [sized, resize] = useState({ base, value: base });
   const pageSize = sized.base === base ? sized.value : base;
@@ -89,10 +98,10 @@ export function usePagedPivot(options: PagedPivotOptions) {
   // 열 순서는 다시 조회하지 않고 받은 결과만 재배치한다
   const orderKey = stableKey(columnOrder);
   const received = shown?.data?.result;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const result = useMemo(() => received && orderPivotColumns(received, spec), [received, orderKey]);
-  const axes = expandPivotSpec(spec).axes;
   const view = pivotSpecAtDepth(spec);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const result = useMemo(() => received && relabelPivot(orderPivotColumns(received, spec), bucketLabel, splitPivotPath(view).view.axes), [received, orderKey, bucketLabel]);
+  const axes = expandPivotSpec(spec).axes;
   const path = (values?: readonly unknown[]) => (values ?? []).map(value => ({ value, label: String(value ?? "") }));
   const labels = (index: 0 | 1) => axes[index].map(a => a.alias ?? a.source);
   const error = allowed ? current?.error : new Error("이 설정으로 조회할 수 없습니다.");
@@ -120,7 +129,7 @@ export function usePagedPivot(options: PagedPivotOptions) {
       ...spec, values: spec.values.map(value => valueKeyOf(value) === key ? { ...value, showAs } : value),
     }),
     setPath: (axis, steps) => change({ ...spec, path: { ...spec.path, [axis]: steps.map(step => step.value) } }),
-    chart: (valueKey, settings) => result && planChart(result, view, { ...settings, valueKey }),
+    chart: (valueKey, settings) => result && planChart(result, view, { ...settings, valueKey, bucketLabel }),
     cellFilter: (row, leaf) => {
       if (!result) return null;
       const rows = row === null ? [] : valuesByKey(result.rows).get(row);
@@ -135,7 +144,7 @@ export function usePagedPivot(options: PagedPivotOptions) {
         if (!full.result.colTotals || !full.result.grandTotal || full.result.droppedColumns) throw new Error("열 또는 합계가 누락되었습니다.");
         if (full.groupCount !== count || full.result.rows.length !== count ||
           new Set(full.result.rows.map(row => row.key)).size !== count) throw new Error("전체 그룹 수와 결과가 다릅니다.");
-        return full.result;
+        return relabelPivot(full.result, bucketLabel, splitPivotPath(view).view.axes);
       }),
     },
   };

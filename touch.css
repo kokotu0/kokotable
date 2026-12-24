@@ -1,0 +1,37 @@
+/*
+ * 손가락으로 쓰는 기기(휴대폰 · 태블릿)에서만 거는 규칙 — theme.css 가 불러온다. 마우스로 쓰는 화면은 바뀌지 않는다.
+ * theme.css 를 쓰지 않는 앱(shadcn 레지스트리로 복사한 표)은 이 파일만 따로 불러온다.
+ * 보이는 크기는 그대로 두고 눌리는 자리만 넓힌다. 앱이나 키트가 정한 자리 · 크기에는 진다(층 base).
+ */
+@layer base {
+  @media (pointer: coarse) {
+    /* 두 번 누르기로 편집하는 칸에서 화면이 확대되지 않게 — 두 손가락 확대는 그대로 된다 */
+    :where([class*="koko-"]) { touch-action: manipulation; }
+
+    /* 40px 보다 낮은 단추는 위아래로, 32px 보다 좁은 단추는 좌우로 눌리는 자리를 채운다 */
+    :where([class*="koko-"]) :where(button) { position: relative; }
+    :where([class*="koko-"]) :where(button)::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, (100% - 40px) / 2) min(0px, (100% - 32px) / 2);
+    }
+    /* 정렬 단추는 넘친 글을 자르므로 안쪽 여백으로 넓힌다. 뒤에 오는 여백 초기화보다 세게 */
+    [class*="koko-"] .koko-header-sort { padding-block: 10px; margin-block: -10px; }
+
+    :where(.koko-portal) :where([role^="menuitem"], [role="option"]) { min-height: 40px; }
+  }
+}
+
+@media (pointer: coarse) {
+  /* iOS 는 16px 보다 작은 입력칸에 초점이 가면 화면을 확대하고 되돌리지 않는다 */
+  [class*="koko-"] :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: max(16px, 1em); }
+
+  /* 폭 손잡이는 올려야 보이므로 늘 가는 선을 둔다. 옆 열 머리가 덮는 오른쪽 대신 왼쪽으로만 넓힌다 */
+  th > .koko-resize-handle[role="separator"] {
+    width: 12px;
+    padding-left: 8px;
+    background-clip: content-box;
+    box-shadow: inset -1px 0 0 var(--border, var(--color-border));
+  }
+  th:has(> .koko-resize-handle) .koko-column-menu-button { margin-right: 4px; }
+}

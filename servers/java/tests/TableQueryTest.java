@@ -72,6 +72,18 @@ class TableQueryTest {
         assertEquals(10,pivot.at("/facts/0/values/amount@@SUM").asInt());
     }
 
+    @Test void pivotWithTooManyLinesIsRejectedBeforeReadingThemAll() throws Exception {
+        try (var stmt = db.createStatement()) {
+            stmt.execute("WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i<100000) "
+                + "INSERT INTO orders SELECT i,2,i,'a',NULL,0 FROM n");
+        }
+        var axis = "[" + String.join(",", Collections.nCopies(5, "{\"source\":\"idx\"}")) + "]";
+        var body = json.readTree("{\"spec\":{\"axes\":[" + axis + "," + axis + "],\"subtotals\":true,"
+            + "\"values\":[{\"source\":\"amount\",\"agg\":\"SUM\",\"aggs\":[\"SUM\"]}]}}");
+        var error = assertThrows(IllegalArgumentException.class, () -> TableQuery.pivot(db,orders,body,options));
+        assertTrue(error.getMessage().contains("최대 454545줄"), error.getMessage());
+    }
+
     @Test void pivotYearMonthAndYearQuarterCarryTheYear() throws Exception {
         var body = json.readTree("""
             {"spec":{"axes":[[{"source":"created","transform":"year_month"}],[{"source":"created","transform":"year_quarter"}]],
@@ -125,6 +137,29 @@ class TableQueryTest {
         assertEquals(1, literal.at("/meta/total_count").asInt());
     }
 
+    @Test void groupPathOnChildColumnIsRejected() throws Exception {
+        var items = Table.builder("items").column("idx","integer").column("order_idx","integer").column("sku","text").build();
+        var parent = Table.builder("orders").column("idx","integer").column("name","text")
+            .relation("items",true,items,"idx","order_idx","sku").build();
+        var request = json.readTree("""
+            {"grouping":["name","idx"],"groupExpansion":{"path":[{"key":"items.sku","value":"A"}],"offset":0,"limit":10}}
+            """);
+        var error = assertThrows(IllegalArgumentException.class,
+            () -> TableQuery.run(db, parent, request, new Options(LocalDateTime.now(), 20, false, Map.of())));
+        assertEquals("groupExpansion.path: 1:N 관계의 열로는 묶을 수 없다", error.getMessage());
+    }
+
+    @Test void fuzzyIgnoresWideSpacesInTheCellToo() throws Exception {
+        try (var stmt = db.prepareStatement("UPDATE orders SET name = ? WHERE idx = 1")) {
+            stmt.setString(1, "하늘\u2003주\u00A0문\uFEFF서");
+            stmt.executeUpdate();
+        }
+        var rows = run("""
+            {"columnFilters":[{"id":"name","value":"늘 주문서"}],"columnFilterFns":{"name":"fuzzy"}}
+            """);
+        assertEquals(1, rows.at("/meta/total_count").asInt());
+    }
+
     @Test void independentRequestLimits() throws Exception {
         var limits = new Options(options.now(), 20, false, options.scope(), options.statements(), 30, 1, 2);
         Request.validate(json.readTree("""
@@ -145,6 +180,17 @@ class TableQueryTest {
             """);
         assertThrows(IllegalArgumentException.class, () -> TableQuery.pivot(db, orders, body, limits));
         assertTrue(options.statements().isEmpty());
+    }
+
+    // PostgreSQL 은 이런 글자를 날짜로 바꾸다 500 이었다
+    @Test void unreadableDatesAreRejectedBeforeTheDatabase() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> run(
+            "{\"columnFilters\":[{\"id\":\"created\",\"value\":\"0000-01-01\"}],\"columnFilterFns\":{\"created\":\"equals\"}}"));
+        var body = json.readTree("""
+            {"spec":{"axes":[[{"source":"name"}],[{"source":"created"}]],"values":[{"source":"amount","agg":"SUM"}],
+             "sort":{"value":"amount","column":{"created":"abc"}}}}
+            """);
+        assertThrows(IllegalArgumentException.class, () -> TableQuery.pivot(db, orders, body, options));
     }
 
     @Test void scopeWithoutValueIsRejectedByName() {

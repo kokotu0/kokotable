@@ -143,7 +143,8 @@ import { FilterArea, Pagination, SearchBar, SearchField, TableContent, TableRoot
 
 | 컴포넌트 | 하는 일 |
 |---|---|
-| `FilterArea` | 필터 입력칸 |
+| `FilterArea` | 필터 입력칸 전부 |
+| `FilterInput` | 필터 입력칸 하나. `<FilterInput field={field} />`처럼 쓰고, `field`는 `kokotable/renderers/core`의 `useFilterArea({ table }).fields`에서 찾습니다. |
 | `SearchBar` | **검색**과 **초기화** 버튼 |
 | `SearchField` | 전역 검색창 |
 | `FilterModalButton` | 필터 입력칸을 창으로 여는 버튼 |

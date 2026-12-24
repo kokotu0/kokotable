@@ -32,6 +32,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Callable, Dict, List
 
+from pydantic_core import to_jsonable_python
 from sqlalchemy import BigInteger, ColumnElement, DateTime, Float, Integer, cast, func, literal
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.ext.compiler import compiles
@@ -389,6 +390,9 @@ class ExpressionParser:
                 del stack[-2:]
                 if part_kind != "literal" or target not in ("date", "datetime", "unknown"):
                     raise ValueError(invalid)
+                # 빈 괄호 `()` 가 끼면 앞의 검사는 바깥 함수의 이름으로 본다 — 짝이 정해진 여기서 다시 본다
+                if part.lower() not in (VALID_DATE_PRECISIONS if token.value == "DATE_TRUNC" else VALID_EXTRACT_FIELDS):
+                    raise ValueError(invalid)
                 # 날짜 칸에는 시 · 분 · 초가 없다
                 if target == "date" and part.lower() in ("hour", "minute", "second"):
                     raise ValueError(invalid)
@@ -398,6 +402,8 @@ class ExpressionParser:
             elif token.type == "string_literal":
                 stack.append(("literal", token.value))
             else:
+                if not math.isfinite(float(token.value)):
+                    raise ValueError("수식의 숫자가 너무 크다")
                 stack.append(("number", None))
         if len(stack) != 1:
             raise ValueError("수식이 올바르지 않습니다: 최종 결과가 하나가 아닙니다.")
@@ -483,10 +489,7 @@ class ExpressionParser:
                 # 정수 열은 BIGINT 로 — int4 곱이 32비트를 넘으면 PostgreSQL 이 500 이다
                 stack.append(cast(value, BigInteger) if isinstance(getattr(col, "type", None), Integer) else value)
             elif token.type == "number":
-                if "." in token.value:
-                    stack.append(literal(float(token.value)))
-                else:
-                    stack.append(literal(int(token.value)))
+                stack.append(literal(_number(token.value)))
             elif token.type == "string_literal":
                 # 문자열 값을 Python str로 스택에 push (함수 인자용)
                 stack.append(token.value)
@@ -560,10 +563,7 @@ class ExpressionParser:
                         val = 0.0
                     stack.append(val)
             elif token.type == "number":
-                if "." in token.value:
-                    stack.append(float(token.value))
-                else:
-                    stack.append(int(token.value))
+                stack.append(_number(token.value))
             elif token.type == "string_literal":
                 stack.append(token.value)
             elif token.type == "function":
@@ -666,6 +666,9 @@ class ExpressionParser:
         def _replacer(match):
             field_name = match.group(1)
             val = ExpressionParser._deep_getattr(instance, field_name)
+            if hasattr(val, "__pydantic_serializer__") or isinstance(val, (list, tuple, set, dict)):
+                # 중첩 모델의 repr 에는 응답에서 뺀 필드(exclude=True)까지 나온다 — 응답에 실리는 모양으로 적는다
+                val = to_jsonable_python(val, serialize_unknown=True)
             return str(val) if val is not None else ""
 
         return TEMPLATE_FIELD_PATTERN.sub(_replacer, template_str)
@@ -690,6 +693,11 @@ class ExpressionParser:
                 raise ValueError(f"허용되지 않는 필드: '{field}'")
 
 
+def _number(text: str) -> int | float:
+    """수식의 숫자 — 64비트를 넘는 정수는 실수로 센다(드라이버가 묶지 못해 500 이었다)."""
+    return float(text) if "." in text or int(text) >= 2**63 else int(text)
+
+
 def _value_kind(column: Any) -> str:
     """수식 칸의 종류 — 숫자 · 날짜(DATE) · 시각 · 그 밖(글자 · 참거짓 · enum), 타입을 모르면 unknown."""
     col_type = getattr(column, "type", None)
@@ -697,8 +705,10 @@ def _value_kind(column: Any) -> str:
         return "unknown"
     if getattr(col_type, "enum_class", None) is not None or getattr(col_type, "enums", None):
         return "other"
+    from .filters.coerce import python_type
+
     try:
-        kind = col_type.python_type  # sqlmodel 의 AutoString 같은 TypeDecorator 도 파이썬 타입은 안다
+        kind = python_type(column) or col_type.python_type
     except (NotImplementedError, AttributeError):
         return "unknown"
     if kind is datetime:

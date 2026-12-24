@@ -14,9 +14,13 @@ import { ChevronLeftIcon, ChevronRightIcon, GripVerticalIcon, LayersIcon, PlusIc
 
 /** `GroupingBar` 의 props — 그룹 기준(제어형)과 묶을 수 있는 열, 오른쪽 끝 자리. */
 export interface GroupingBarProps<T extends RowData> {
+  /** 묶은 열 ID — 위 단계부터. */
   grouping: string[];
+  /** 묶는 열이 바뀌면 새 목록을 받는다. */
   onChange: (grouping: string[]) => void;
+  /** 묶을 열을 고를 열 정의. `group` 을 켠 열만 나온다. */
   columns: TableColumnDefs<T>;
+  /** 아무것도 묶지 않았을 때의 안내 글. */
   placeholder?: string;
   /** 첫 묶기 전까지 + 단추에 함께 보일 글. */
   firstAddLabel?: string;
@@ -24,6 +28,7 @@ export interface GroupingBarProps<T extends RowData> {
   enableDrag?: boolean;
   /** 오른쪽 끝 — 그룹 설정 단추 자리 */
   extra?: ReactNode;
+  /** 막대에 더할 class. */
   className?: string;
   /** 열마다 지금 쓰는 묶는 단위 — 칩에 단위를 붙인다 */
   transforms?: Readonly<Record<string, GroupingTransform>>;

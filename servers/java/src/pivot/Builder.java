@@ -2,6 +2,7 @@ package koko.pivot;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import koko.query.Scope;
+import koko.query.filters.Common;
 
 import java.sql.SQLException;
 import java.util.*;
@@ -9,6 +10,9 @@ import java.util.*;
 import static koko.pivot.Types.*;
 
 public final class Builder {
+    // 응답의 칸 수 상한 — 소계까지 더한 줄 수 × (행 · 열 단계 + 값마다의 집계)
+    private static final int MAX_CELLS = 5_000_000;
+
     private record Metric(String key, String sql, String averageType) {}
 
     static Scope.Field source(Scope s, String path) {
@@ -61,7 +65,8 @@ public final class Builder {
         Object total = s.select("COUNT(*) AS n", "").get(0).get("n");
         Object groups = order.page(s, spec.path("group_pagination"));
 
-        List<Fact> facts = group(s, dimensions, metrics, null);
+        int maxRows = MAX_CELLS / (dimensions.size() + metrics.size());
+        List<Fact> facts = group(s, dimensions, metrics, null, 0, maxRows);
         order.sort(facts);
         var meta = dimensions.stream().map(d -> d.metadata(facts)).toList();
         // 소계 · 총계 꼭짓점 — 쪽 조건은 이미 s 에 걸려 있다. HAVING 은 화면이 말단 행에만 건다
@@ -76,15 +81,17 @@ public final class Builder {
                     List<String> folded = new ArrayList<>();
                     for (int i = 0; i < dimensions.size(); i++)
                         if (i >= r && (i < nRows || i >= nRows + c)) folded.add(dimensions.get(i).name());
-                    all.addAll(group(s, kept, metrics, folded));
+                    all.addAll(group(s, kept, metrics, folded, all.size(), maxRows));
                 }
             }
         }
         return new Result(meta, metadata, all, total, groups);
     }
 
-    /** 축 `dims` 로 묶어 값마다 집계한 fact 들 — 축이 없으면 전체 한 줄. 값은 수(없으면 0)로 싣는다. */
-    private static List<Fact> group(Scope s, List<Transforms> dims, List<Metric> metrics, List<String> rolledUp) throws SQLException {
+    /** 축 `dims` 로 묶어 값마다 집계한 fact 들 — 축이 없으면 전체 한 줄. 값은 수(없으면 0)로 싣는다.
+     *  앞서 받은 줄(`used`)까지 더해 `maxRows` 를 넘으면 다 받기 전에 끊는다 — 값이 수만 가지인 축에 소계를 겹치면 원본의 수십 배다. */
+    private static List<Fact> group(Scope s, List<Transforms> dims, List<Metric> metrics, List<String> rolledUp,
+            int used, int maxRows) throws SQLException {
         List<String> projection = new ArrayList<>(), positions = new ArrayList<>(), sorting = new ArrayList<>();
         for (int i = 0; i < dims.size(); i++) {
             projection.add(dims.get(i).sql() + " AS d" + i);
@@ -92,8 +99,11 @@ public final class Builder {
             sorting.add((i + 1) + " ASC NULLS LAST");
         }
         for (int i = 0; i < metrics.size(); i++) projection.add(metrics.get(i).sql + " AS v" + i);
-        var rows = s.select(String.join(", ", projection), dims.isEmpty() ? ""
-            : "GROUP BY " + String.join(", ", positions) + " ORDER BY " + String.join(", ", sorting));
+        var rows = s.select(String.join(", ", projection), (dims.isEmpty() ? ""
+            : "GROUP BY " + String.join(", ", positions) + " ORDER BY " + String.join(", ", sorting))
+            + " LIMIT " + (maxRows - used + 1));
+        if (rows.size() > maxRows - used)
+            throw new IllegalArgumentException("pivot: 결과가 너무 크다 (최대 " + maxRows + "줄). 필터로 줄이거나 행이나 열의 단계를 줄이세요");
         List<Fact> facts = new ArrayList<>();
         for (var row : rows) {
             Map<String, Object> coords = new LinkedHashMap<>();
@@ -166,21 +176,7 @@ final class PivotOrder {
             case "date" -> "date";
             default -> "integer";
         };
-        Object parameter = switch (type) {
-            case "date", "datetime" -> value.asText().replace('T', ' ');
-            case "integer", "number" -> {
-                if (value.isIntegralNumber() && value.canConvertToLong()) yield value.longValue();
-                double numeric = value.asDouble(Double.NaN);
-                require(Double.isFinite(numeric));
-                yield numeric;
-            }
-            case "boolean" -> value.asBoolean();
-            default -> value.asText();
-        };
-        String sql = s.bind(parameter);
-        if (s.pg && type.equals("date")) sql = "CAST(" + sql + " AS DATE)";
-        if (s.pg && type.equals("datetime")) sql = "CAST(" + sql + " AS TIMESTAMP)";
-        return dim.sql() + " = " + sql;
+        return dim.sql() + " = " + Common.bind(s, new Scope.Field(dim.sql(), type, null, null), dim.name(), value);
     }
 
     Object page(Scope s, JsonNode paging) throws SQLException {
@@ -188,10 +184,12 @@ final class PivotOrder {
         require(paging.isObject() && (!paging.has("enabled") || paging.get("enabled").isBoolean())
             && (!paging.hasNonNull("group_column") || paging.get("group_column").isTextual()));
         long page = positive(paging, "page", 1), size = positive(paging, "page_size", 10);
-        require(size <= 100 && page - 1 <= Long.MAX_VALUE / size);
+        require(size <= 100);
         if (!paging.path("enabled").asBoolean()) return null;
         String column = paging.path("group_column").asText("");
         if (column.isEmpty() && rows.isEmpty()) return null;
+        // 표의 쪽 위치와 같은 상한이다
+        require(page - 1 <= (1L << 53) / size);
         paged = true;
         Transforms group = column.isEmpty() ? rows.get(0) : rows.stream()
             .filter(d -> d.source().equals(column)).findFirst().orElseThrow(() ->

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import type { TableColumnDefs } from "../types/column";
 import { useTableSearch } from "../state/useTableSearch";
+import { startOptionsLoad } from "../columns/options";
+import { load } from "../columns/props";
 import { pruneCascadeValues, resolveCascadeOptions } from "./cascade";
 
 interface Row {
@@ -68,6 +70,39 @@ describe("resolveCascadeOptions — 분류 계층", () => {
       { id: "대분류", value: ["_ALL_SELECTED"] },
     ]);
     expect(options.get("중분류")).toEqual([{ label: "전체", value: "_ALL_SELECTED" }]);
+  });
+});
+
+describe("다시 받는 중인 하위 목록", () => {
+  it("옛 목록에 없는 값도 다른 조건을 고칠 때 지우지 않고, 새 목록이 온 뒤에는 그 목록으로 가린다", async () => {
+    const answers = [
+      async () => [{ value: 11, label: "과일", parent: 1 }],
+      async () => [{ value: 11, label: "과일", parent: 1 }, { value: 12, label: "채소", parent: 1 }],
+      () => Promise.reject(new Error("끊김")),
+    ];
+    const items = load(() => answers.shift()!());
+    const columns = [
+      dependentColumns[0]!, { ...dependentColumns[1]!, meta: { dependentFilter: { dependsOn: "대분류", items } } }, { id: "channel", header: "채널" },
+    ] as TableColumnDefs<Row>;
+    const reload = () => act(() => startOptionsLoad(items));
+    const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve)); });
+    reload();
+    await settle();
+    const { result } = renderHook(() => useTableSearch<Row>({
+      columns, initial: { columnFilters: [{ id: "대분류", value: ["1"] }, { id: "중분류", value: ["12", "99"] }] },
+    }));
+    const minor = () => result.current.draft.columnFilters.find((filter) => filter.id === "중분류")?.value;
+    reload();
+    act(() => result.current.setFilter("channel", "7"));
+    expect(minor()).toEqual(["12", "99"]);
+    await settle();
+    act(() => result.current.setFilter("channel", "8"));
+    expect(minor()).toEqual(["12"]);
+    // 다시 받기가 실패해 옛 목록만 있으면 지우지 않는다
+    reload();
+    await settle();
+    act(() => result.current.setFilter("중분류", ["12", "13"]));
+    expect(minor()).toEqual(["12", "13"]);
   });
 });
 

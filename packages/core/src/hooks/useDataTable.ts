@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { columnPin, columnVisibility, flattenColumnDefs, isNeverVisible } from "../columns/read";
-import { startOptionsLoad, subscribeOptionsLoad, type OptionsMeta } from "../columns/options";
+import { isOptionsLoading, startOptionsLoad, subscribeOptionsLoad } from "../columns/options";
 import {
   getCoreRowModel, useReactTable,
   type ColumnDef, type ColumnPinningState, type OnChangeFn, type RowData, type SortingState,
@@ -13,6 +13,8 @@ import { mergeDeclaredTree } from "../columns/declaredTree";
 import { rememberSelectedRows } from "../adapters/sources";
 import { TABLE_LOCALE_META } from "../tableLocale";
 import { useAppDefaults } from "../options/appDefaults";
+import { useSameList } from "../options/instance";
+import { useColumnLoads } from "./useColumnLoads";
 
 /**
  * 비어 있는 grouping 상태의 **고정 참조**.
@@ -56,24 +58,23 @@ function neverVisibleColumns<T extends RowData>(columns: TableColumnDefs<T>): Vi
 }
 
 /**
- * `options: load(fn)` 선택지를 표가 처음 그려질 때 한 번 부른다. 불러오기가 끝나면 늘어나는 수를 돌려준다 —
+ * `options: load(fn)` 선택지를 열이 쓰는 동안 한 번 부른다. 불러오기가 끝나면 늘어나는 수를 돌려준다 —
  * 그 수가 바뀌면 열을 새 배열로 넘겨 칸과 필터 입력이 불러온 선택지로 다시 그려진다.
  */
-function useOptionLoads<T extends RowData>(columns: TableColumnDefs<T>): number {
-  const loaders = useMemo(() => {
-    const found = new Set<NonNullable<OptionsMeta["optionsLoad"]>>();
-    for (const column of flattenColumnDefs(columns)) {
-      const loader = (column.meta as OptionsMeta | undefined)?.optionsLoad;
-      if (loader) found.add(loader);
-    }
-    return [...found];
-  }, [columns]);
+function useOptionLoads(called: ReturnType<typeof useColumnLoads>[1]): number {
+  const loaders = useSameList(called)!;
+  const started = useRef<typeof loaders>([]);
   const [version, setVersion] = useState(0);
   useEffect(() => {
+    // 앞에서부터 쓰던 것은 다시 부르지 않는다. 뺐다가 다시 넣은 것은 다시 부른다
+    const before = started.current;
+    started.current = loaders;
     if (loaders.length === 0) return undefined;
     const bump = () => setVersion((v) => v + 1);
     const unsubscribe = loaders.map((loader) => subscribeOptionsLoad(loader, bump));
-    for (const loader of loaders) startOptionsLoad(loader);
+    for (const loader of loaders) if (!before.includes(loader)) startOptionsLoad(loader);
+    // 숨어 있던 동안(`<Activity>`) 끝난 것은 소식을 듣지 못했다
+    if (loaders.some((loader) => before.includes(loader) && !isOptionsLoading(loader))) bump();
     return () => { for (const off of unsubscribe) off(); };
   }, [loaders]);
   return version;
@@ -91,7 +92,7 @@ function useOptionLoads<T extends RowData>(columns: TableColumnDefs<T>): number 
 export function useDataTable<T extends RowData>(
   options: DataTableOptions<T>,
 ): DataTable<T> {
-  const { columns, search, data, fieldErrors, tableOptions } = options;
+  const [{ columns, search, data, fieldErrors, tableOptions }, called] = useColumnLoads(options);
 
   const sorting = useMemo<SortingState>(
     () => search.params.sorting.map((s) => ({ id: s.id, desc: s.desc })),
@@ -110,7 +111,7 @@ export function useDataTable<T extends RowData>(
    * 그냥 덮으면 렌더러가 넣은 표시 전용 열(번호·선택·확장·행 액션)이 통째로 사라진다.
    */
   const declaredTree = tableOptions?.columns as TableColumnDefs<T> | undefined;
-  const optionsVersion = useOptionLoads(columns);
+  const optionsVersion = useOptionLoads(called);
   const effectiveColumns = useMemo(
     () => {
       const merged = declaredTree ? mergeDeclaredTree(columns, declaredTree) : columns;

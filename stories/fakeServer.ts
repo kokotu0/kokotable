@@ -81,8 +81,10 @@ export function createFakeServer<T extends RowData>(
       const { path, offset, limit } = expansion;
       const { filtered } = runClientQuery(rows, columns, { ...request, pagination: undefined }, { globalFilterFields: searchFields });
 
+      // 노드를 만드는 `groupRows` 와 같이 빈 값(null · 없음 · 빈 글자)은 하나로, 글자 "null" 은 따로 본다
+      const textOf = (value: unknown) => (value === null || value === undefined || value === "" ? null : String(value));
       const matched = filtered.filter((row) =>
-        path.every((step) => String(getValue(row, step.key)) === String(step.value)),
+        path.every((step) => textOf(getValue(row, step.key)) === textOf(step.value)),
       );
 
       const nextKey = grouping[path.length];

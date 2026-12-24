@@ -62,6 +62,18 @@ export function resolveMode<T extends RowData>(options: TableDataOptions<T>): Ta
 const noop = () => {};
 const EMPTY_ROWS: never[] = [];
 
+/** 확정 콜백 없는 편집은 행을 제자리에서 고친다 — 그 행이 이 원본에 있으면 늘어나는 수. 바뀌면 다시 계산한다 */
+export function useRowEdits(data: readonly unknown[] | undefined): number {
+  const [revision, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!data) return;
+    return subscribeRowEdits((row) => {
+      if (data.includes(row)) bump();
+    });
+  }, [data]);
+  return revision;
+}
+
 /**
  * 2층 — 데이터. **테이블 인스턴스를 만들지 않는다.**
  *
@@ -84,14 +96,7 @@ export function useTableData<T extends RowData>(
 
   const { columnFilters, columnFilterFns, filterStages, globalFilter, sorting, pagination, groupingTransforms, virtualColumns } = request;
 
-  // 확정 콜백 없는 편집은 행을 제자리에서 고치므로, 그 행이 이 원본에 있으면 다시 계산한다
-  const [editRevision, bumpEditRevision] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => {
-    if (!data) return;
-    return subscribeRowEdits((row) => {
-      if ((data as readonly object[]).includes(row)) bumpEditRevision();
-    });
-  }, [data]);
+  const editRevision = useRowEdits(data);
 
   // 훅 호출은 조건 없이 — 모드 판정보다 먼저 실행돼야 순서가 흔들리지 않는다
   // 서버가 400 을 낼 필터 값(텍스트 논리식 문법 위반)은 던지지 않고 오류 상태로 싣는다 — 서버 모드의 400 과 같은 화면

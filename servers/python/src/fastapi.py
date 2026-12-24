@@ -46,10 +46,14 @@ def _validate_body(value, handler) -> SourceRequest:
     try:
         return handler(value)
     except ValidationError as exc:
-        loc = exc.errors()[0]["loc"]
+        error = exc.errors()[0]
+        loc = error["loc"]
         path = loc[2:] if loc[:1] == ("filterStages",) else loc
         if path[:1] in (("columnFilterFns",), ("globalfilterFns",)):
             raise HTTPException(status_code=400, detail="지원하지 않는 필터 연산자입니다") from exc
+        # 모르는 단위만 400 이다 — 목록이나 숫자처럼 모양이 틀린 것은 다른 칸과 같이 422 로 둔다
+        if loc[:1] == ("groupingTransforms",) and len(loc) > 1 and isinstance(error["input"], str):
+            raise HTTPException(status_code=400, detail="groupingTransforms: 지원하지 않는 묶는 단위입니다") from exc
         if loc[:1] != ("sorting",):
             raise
         expected = {1: "array", 2: "object"}.get(len(loc))

@@ -9,6 +9,8 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "../theme.css";
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
+/* 소스에 식별자로만 나오는 낱말 — class 로 내보내면 앱의 같은 이름 요소를 숨기거나 바꾼다. `contents` 는 표가 class 로 쓴다 */
+@source not inline("{collapse,visible,table,filter,blur,transition,outline,inline}");
 
 @layer base {
   :where([class*="koko-"], [class*="koko-"] *),

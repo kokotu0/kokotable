@@ -11,11 +11,13 @@ import { XIcon } from "../icons";
 export interface SelectionBarProps<T extends RowData> extends UseSelectionBarOptions<T> {
   /** 선택한 행을 받아 작업 단추를 그린다 */
   renderActions?: (selectedRows: T[]) => ReactNode;
+  /** 작업 단추 뒤에 더 놓을 것. */
   children?: ReactNode;
   /** 작업 단추 자리 @default "start" */
   actionsAlign?: "start" | "end";
   /** 선택이 없을 때도 작업 부품의 상태를 유지한다. */
   keepMounted?: boolean;
+  /** 막대에 더할 class. */
   className?: string;
 }
 

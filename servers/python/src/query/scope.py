@@ -17,7 +17,8 @@ Defaults (when no `allowed_paths` is given):
 - **with a response model** — the response model's fields that map to model attributes,
   recursing into nested pydantic models for relationships (bounded by `max_depth`), plus
   the response model's `computed_field` names. Whatever the client already receives in
-  `data` is what it may filter, sort, group and aggregate on.
+  `data` is what it may filter, sort, group and aggregate on - so `Field(exclude=True)`
+  fields are out.
 - **without a response model** — the root model's own columns (and hybrid properties);
   for a selectable source (subquery/CTE), its columns. No relationship traversal: rows are
   returned as-is, so those columns are already exposed, but related tables are not.
@@ -216,11 +217,18 @@ def _source_attribute(model: Any, name: str, info: Any) -> Optional[str]:
     return None
 
 
+def _excluded_fields(model: Any) -> Set[str]:
+    """`Field(exclude=True)` 필드 — 응답에 실리지 않으니 필터 · 정렬 · 식으로도 값을 캘 수 없어야 한다."""
+    return {name for name, info in (getattr(model, "model_fields", None) or {}).items() if info.exclude}
+
+
 def _derive(model: Any, response_model: Optional[type], prefix: str, hops_left: int, out: Set[str]) -> None:
     if response_model is None:
-        out.update(prefix + name for name in column_names(model))
+        out.update(prefix + name for name in column_names(model) - _excluded_fields(model))
         return
     for name, info in (getattr(response_model, "model_fields", None) or {}).items():
+        if info.exclude:
+            continue
         attr = _source_attribute(model, name, info)
         if attr is None:
             continue
@@ -244,10 +252,10 @@ def response_computed_names(response_model: Optional[type]) -> Set[str]:
 
 
 def response_field_names(response_model: Optional[type]) -> Set[str]:
-    """응답 모델의 선언 필드 + computed_field 이름."""
+    """응답에 실리는 선언 필드 + computed_field 이름."""
     if response_model is None:
         return set()
-    names = set(getattr(response_model, "model_fields", None) or {})
+    names = set(getattr(response_model, "model_fields", None) or {}) - _excluded_fields(response_model)
     return names | response_computed_names(response_model)
 
 
@@ -441,8 +449,8 @@ def _plain_sql_value(value: Any, vc_type: str) -> Any:
         return bool(value)
     if isinstance(value, Decimal):
         return int(value) if value == value.to_integral_value() else float(value)
-    if isinstance(value, float) and math.isnan(value):
-        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None  # 무한대도 JSON 에 실을 수 없다 — 응답을 만들다 500 이었다
     return value
 
 
@@ -496,7 +504,7 @@ class ColumnInspector:
 
         `sql_values` 는 행마다 SQL 로 읽은 값이다(`QueryBuilder.virtual_row_values`) — 번역된 vc 는
         거르고 정렬한 그 식의 값을 그대로 쓴다. 번역되지 않은 vc(응답 모델 전용 필드를 쓰는 식)와
-        `sql_values` 가 없을 때만 파이썬으로 계산한다.
+        SQL 로 읽은 값이 없는 행만 파이썬으로 계산한다.
         Tier 3 는 쿼리가 이미 값을 실어 왔으므로 건너뛴다 — **어느 티어가 남았는지
         판정하는 것이 이 클래스의 일이다.** 예전에는 이 루프가 query_executor 에
         있어서, 밖에서 `get_sql_resolved_columns()` 로 내부 상태를 캐물어 조율했다
@@ -525,13 +533,14 @@ class ColumnInspector:
             declared = getattr(type(row), "model_fields", {})
             for alias, vc_def in pending:
                 try:
-                    if sql_values is not None and alias in self._sql_virtual:
-                        val = _plain_sql_value(sql_values[index].get(alias), vc_def.type)
+                    # 기본 키 일부가 빈 행은 다시 읽지 못해 값이 없다 — 파이썬으로 계산한다
+                    if sql_values is not None and alias in sql_values[index]:
+                        val = _plain_sql_value(sql_values[index][alias], vc_def.type)
                     elif vc_def.type == "string":
                         val = ExpressionParser.evaluate_template(row, vc_def.expr)
                     else:
                         val = ExpressionParser.evaluate(row, vc_def.expr)
-                        if isinstance(val, float) and math.isnan(val):
+                        if isinstance(val, float) and not math.isfinite(val):
                             val = None
                         if val is not None and vc_def.type == "boolean":
                             val = bool(val)
@@ -578,10 +587,7 @@ class ColumnInspector:
         """
         from .expression import ExpressionParser
 
-        extra_names: set[str] = set()
-        if response_model:
-            extra_names |= set(getattr(response_model, "model_fields", {}).keys())
-            extra_names |= set(getattr(response_model, "model_computed_fields", {}).keys())
+        extra_names = response_field_names(response_model)
         relationships = set(getattr(getattr(self._inspector, "relationships", None), "keys", lambda: [])())
         for alias, vc_def in mapping.items():
             # 표의 열 · 관계와 같은 이름이면 그 이름이 가상 열을 가리킨다 — soft delete 열(`deleted`)을

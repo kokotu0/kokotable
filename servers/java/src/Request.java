@@ -59,6 +59,7 @@ final class Request {
 
     static JsonNode pivotSource(JsonNode body, Options options) {
         if (body == null || !body.isObject()) throw new IllegalArgumentException("spec: 피벗 스펙이 올바르지 않습니다");
+        Limits.pivot(body.path("spec"));
         JsonNode request = body.get("request");
         if (request == null || request.isNull()) request = JsonNodeFactory.instance.objectNode();
         return validate(request, options, true);

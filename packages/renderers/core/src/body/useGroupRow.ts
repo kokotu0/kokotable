@@ -4,13 +4,14 @@ import type { Column, RowData, Table } from "@tanstack/react-table";
 import { cascadeLevelsOf } from "../../../../core/src/columns/presets/cascade";
 import type { AggFnKey } from "../../../../core/src/grouping/aggregate";
 import type { FlatItem, GroupTreeNode } from "../../../../core/src/grouping/grouping";
+import { pathValueText } from "../../../../core/src/grouping/grouping";
 import type { GroupCountDisplay, GroupRowLayout } from "../config";
 import { isDisplayColumnId } from "../displayColumnIds";
 import type { KokoTableLabels } from "../labels";
 import type { GroupRowCtx } from "../menus/rowMenu";
 import { useTableLabels } from "../provider";
 import { slotClassName } from "../slots";
-import { formatAggregateValue, showGroupCount } from "./columns";
+import { formatAggregateValue, groupColumnLabel, showGroupCount } from "./columns";
 import { formatAggValue } from "../grouping/aggregateChip";
 import { tableLocaleOf } from "../../../../core/src/tableLocale";
 import { resolveGroupValue } from "./groupValue";
@@ -76,11 +77,13 @@ export interface InlineAggregate {
   key: string;
   /** 집계한 열 id. */
   columnId: string;
+  /** 집계한 열의 표시 이름 — 글자 헤더, 없으면 id. */
+  columnLabel: string;
   /** 집계 함수. */
   fn: string;
   /** 집계 함수의 짧은 이름(`labels.aggregationsShort`). */
   fnLabel: string;
-  /** 값 글자 — 집계 칩과 같은 `formatAggValue`(값이 없으면 "-"). */
+  /** 값 글자 — 집계 칩과 같은 `formatAggValue`(열의 통화 · 단위 · 날짜 표기를 따른다. 값이 없으면 "-"). */
   valueText: string;
 }
 
@@ -194,12 +197,15 @@ export function groupRowState<T extends RowData>(
   const aggregates = node.aggregates ?? {};
   const inlineAggregates: InlineAggregate[] = [];
   for (const [columnId, perFn] of Object.entries(aggregates)) {
+    const column = flatColumns.find((candidate) => candidate.id === columnId);
+    const columnLabel = column ? groupColumnLabel(column) : columnId;
     for (const [fn, aggValue] of Object.entries(perFn)) {
       inlineAggregates.push({
-        key: `${columnId}-${fn}`, columnId, fn,
+        key: `${columnId}-${fn}`, columnId, columnLabel, fn,
         fnLabel: labels.aggregationsShort[fn as AggFnKey] ?? fn,
-        // 칩(`formatAggValue`)과 같은 글 — 비율은 퍼센트, 소수는 지역 형식. 값이 없으면 칸과 같은 "-"
-        valueText: aggValue == null ? formatAggregateValue(aggValue) : formatAggValue(aggValue, fn, undefined, tableLocaleOf(table)),
+        // 칩과 같은 글(`formatAggValue`). 값이 없으면 칸과 같은 "-"
+        valueText: aggValue == null ? formatAggregateValue(aggValue)
+          : formatAggValue(aggValue, fn, undefined, tableLocaleOf(table), column?.columnDef),
       });
     }
   }
@@ -207,7 +213,7 @@ export function groupRowState<T extends RowData>(
   return {
     node,
     depth,
-    key: `group-${node.path.map((p) => String(p.value)).join("/")}`,
+    key: `group-${node.path.map((p) => pathValueText(p.value)).join("/")}`,
     expanded,
     pending: !!node.isPending,
     toggle,

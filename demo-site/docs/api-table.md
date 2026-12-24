@@ -12,6 +12,7 @@
 |---|---|
 | <a id="addrowbutton"></a>`AddRowButton` | [참조](api-table-components.md#addrowbutton) |
 | <a id="addrowbuttonprops"></a>`AddRowButtonProps` | [참조](api-table-props.md#addrowbuttonprops) |
+| <a id="aggregatechipprops"></a>`AggregateChipProps` | [참조](api-table-props.md#aggregatechipprops) |
 | <a id="appliedfiltersbutton"></a>`AppliedFiltersButton` | [참조](api-table-components.md#appliedfiltersbutton) |
 | <a id="appliedfiltersbuttonprops"></a>`AppliedFiltersButtonProps` | [참조](api-table-props.md#appliedfiltersbuttonprops) |
 | <a id="cardcontent"></a>`CardContent` | [참조](api-table-components.md#cardcontent) |

@@ -1,6 +1,7 @@
 # kokotable/table 1.0
 AddRowButton
 AddRowButtonProps
+AggregateChipProps
 AppliedFiltersButton
 AppliedFiltersButtonProps
 CardContent

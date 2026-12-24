@@ -1,7 +1,8 @@
 'use client';
 import type { ReactNode } from "react";
-import type { RowData } from "@tanstack/react-table";
+import type { RowData, Table } from "@tanstack/react-table";
 import { toContentSource } from "../../../../core/src/adapters/sources";
+import { isPositionalRow, rowIdField } from "../../../../core/src/rows/rowId";
 import type { ContentStatus } from "../../../../core/src/types/sources";
 import type { AnyContentSource } from "../../../../core/src/types/table";
 import { useTableLabels } from "../provider";
@@ -59,6 +60,8 @@ export function useErrorState(error: unknown, title?: ReactNode): UseErrorStateR
 export interface UseContentStateReturn<T> {
   /** 그릴 원본 행. */
   rows: T[];
+  /** 행마다 React key — 표의 행 id, 표가 없으면 자료의 `id` 칸. id 가 없거나 겹치는 행만 자리로 잡는다. */
+  rowKeys: string[];
   /** 조회 상태. */
   status: ContentStatus;
   /** 지금 그릴 것 — 오류 · 첫 로딩 · 0건 · 행. */
@@ -86,8 +89,20 @@ export function useContentState<T extends RowData>(
   const ui = useTableLabels().ui;
   const content = toContentSource(source);
   const status = content.getStatus();
+  const rows = content.getRows();
+  // 카드가 제 상태(메모 입력)를 들 수 있다 — 자리로 잡으면 정렬 · 재조회 뒤 다른 기록의 카드로 옮겨 간다
+  const table = typeof (source as Partial<Table<T>>).getRowModel === "function" ? source as Table<T> : undefined;
+  const modelRows = table?.getRowModel().rows;
+  const ids = rows.map((row, index) => {
+    const modelRow = modelRows?.[index];
+    return modelRow ? (isPositionalRow(table!, modelRow) ? undefined : modelRow.id) : rowIdField(row);
+  });
+  const counts = new Map<string | undefined, number>();
+  for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
   return {
-    rows: content.getRows(),
+    rows,
+    // 자리로 잡은 열쇠가 다른 행의 id("1")와 겹치지 않게 앞에 표를 붙인다
+    rowKeys: ids.map((id, index) => (id !== undefined && counts.get(id) === 1 ? id : `\u0000${index}`)),
     status,
     view: status.isError ? "error" : status.isInitialLoading ? "loading" : status.isEmpty ? "empty" : "rows",
     retry: () => content.refetch(),

@@ -1,15 +1,16 @@
 // 선언의 표 옵션 · 표 객체 규칙 — 열 pin · 처음 식 열 · 이전 행 유지 ·
 // 연산자 맵 · cellErrors · select.actions(rows, table) · initial.expand 깊이 · usePivot
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, isValidElement, type ReactNode } from "react";
-import { defineColumns, type KokoTableInstance, type PivotSpec, type TableRequest, type TableResponse } from "@koko-table/core";
+import { conditions, defineColumns, invalidateTables, load, type KokoTableInstance, type PivotSpec, type TableConditions, type TableRequest, type TableResponse } from "@koko-table/core";
 import { KokoAppContext, type FlatItem, type KokoAppContextValue } from "kokotable/engine";
 import { decodePivotView, encodePivotView, runClientPivot, runClientQuery } from "kokotable/engine";
 import { useKokoTable } from "../options/useKokoTable";
 import { usePivot } from "./usePivot";
 import { bundleOf } from "../options/instance";
 import { toDefinition } from "../options/normalize";
+import { notifyRowEdited } from "../client/rowEdits";
 import type { ServerPivotLongResponse } from "./serverPivot";
 
 interface Row { idx: number; kind: string; name: string; amount: number }
@@ -376,6 +377,176 @@ describe("usePivot — 표와 같은 조건의 교차표", () => {
     expect(off.result.current.path.rows).toEqual([]);
     off.unmount();
     window.history.replaceState(null, "", "/");
+  });
+
+  /** 종류 하나 · 이름 하나인 서버 응답 — 합계가 `amount` 다 */
+  const longOf = (amount: number, kind = "가"): ServerPivotLongResponse => ({
+    dimensions: [
+      { source: "kind", label: "종류", values: [{ raw: kind, label: kind }] },
+      { source: "name", label: "이름", values: [{ raw: "a", label: "a" }] },
+    ],
+    values_meta: [],
+    facts: [{ dim_values: { kind, name: "a" }, values: { "amount@@SUM": amount } }],
+  });
+
+  it("클라이언트 모드는 행이 바뀌면 다시 센다 — 새 rows 배열, 제자리에서 고친 칸", async () => {
+    const { result, rerender } = renderHook(
+      ({ rows }) => usePivot(useKokoTable({ rows, columns }), spec), { initialProps: { rows: ALL as Row[] | undefined } },
+    );
+    const total = () => result.current.result?.grandTotal.amount_SUM;
+    await waitFor(() => expect(total()).toBe(100));
+    const rows = [{ ...ALL[0]!, amount: 1000 }, ...ALL.slice(1)];
+    rerender({ rows });
+    await waitFor(() => expect(total()).toBe(1090));
+    // 저장 콜백 없는 편집 — 배열은 그대로고 행만 고쳐진다
+    act(() => {
+      rows[0]!.amount = 5;
+      notifyRowEdited(rows[0]!);
+    });
+    await waitFor(() => expect(total()).toBe(95));
+    expect(result.current.status).toBe("ready");
+    // 앱이 새 행을 받는 동안 — 앞 결과를 두되 다 센 것으로 보이지 않는다
+    rerender({ rows: undefined });
+    expect(result.current.status).toBe("refreshing");
+    expect(total()).toBe(95);
+  });
+
+  it("조건이 틀려 표가 실패하면 피벗도 오류로 알린다 — 앞 조건의 합계를 다 센 것으로 두지 않는다", async () => {
+    const { result } = renderHook(() => {
+      const table = useKokoTable({ rows: ALL, columns });
+      return { table, pivot: usePivot(table, spec) };
+    });
+    await waitFor(() => expect(result.current.pivot.status).toBe("ready"));
+    act(() => { result.current.table.filters.set("kind", "가 ∨ "); result.current.table.apply(); });
+    expect(result.current.table.status).toBe("error");
+    await waitFor(() => expect(result.current.pivot).toMatchObject({ status: "error", error: result.current.table.error, result: { grandTotal: { amount_SUM: 100 } } }));
+    act(() => { result.current.table.filters.set("kind", "가"); result.current.table.apply(); });
+    await waitFor(() => expect(result.current.pivot).toMatchObject({ status: "ready", result: { grandTotal: { amount_SUM: 30 } } }));
+  });
+
+  it("rows 를 렌더마다 새로 만들어도 다시 그리기를 되풀이하지 않는다", async () => {
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return usePivot(useKokoTable({ rows: ALL.map((row) => ({ ...row })), columns }), spec);
+    });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const settled = renders;
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 50); }));
+    expect(renders).toBe(settled);
+    expect(result.current.result?.grandTotal.amount_SUM).toBe(100);
+  });
+
+  it("서버 모드에서 식 열로 거르면 그 식도 getPivot 에 싣고, 식을 고치면 다시 묻는다 — 식 열이 없으면 싣지 않는다", async () => {
+    const getPivot = vi.fn(async (_body: { request: TableConditions }) => longOf(10));
+    const { result } = renderHook(() => {
+      const table = useKokoTable<Row>({ getRows: serverFn, columns, initial: {
+        formulaColumns: [{ name: "두 배", expr: "{amount} * 2", type: "number" }], filters: { vc_1: 50 }, operators: { vc_1: "greaterThan" },
+      } });
+      return { table, pivot: usePivot(table, spec, { getPivot }) };
+    });
+    await waitFor(() => expect(result.current.pivot.status).toBe("ready"));
+    expect(getPivot.mock.calls[0]![0].request).toMatchObject({
+      columnFilters: [{ id: "vc_1", value: 50 }], virtualColumns: { vc_1: { expr: "{amount} * 2", type: "number" } },
+    });
+    const { state, restore } = result.current.table;
+    act(() => restore({ ...state, virtualColumns: { vc_1: { expr: "{amount} * 3", type: "number" } } }));
+    await waitFor(() => expect(getPivot).toHaveBeenCalledTimes(2));
+    expect(getPivot.mock.calls[1]![0].request.virtualColumns).toEqual({ vc_1: { expr: "{amount} * 3", type: "number" } });
+    expect(conditions({ virtualColumns: {} })).not.toHaveProperty("virtualColumns");
+  });
+
+  it("서버 모드는 표를 다시 받으면 피벗도 다시 묻는다 — table.refetch · invalidateTables. 쪽 · 정렬만 바꾸면 묻지 않는다", async () => {
+    let amount = 10;
+    let broken = false;
+    const getPivot = vi.fn(async () => longOf(amount));
+    const { result } = renderHook(() => {
+      const table = useKokoTable<Row>({
+        key: "pivot-orders", columns, initial: { pageSize: 2 },
+        getRows: async (request) => { if (broken) throw new Error("목록 고장"); return answer(request); },
+      });
+      return { table, pivot: usePivot(table, spec, { getPivot }) };
+    });
+    const total = () => result.current.pivot.result?.grandTotal.amount_SUM;
+    await waitFor(() => expect(total()).toBe(10));
+    act(() => { result.current.table.sort.set("-idx"); result.current.table.page.set({ index: 1 }); });
+    await waitFor(() => expect(result.current.table.rows.map((row) => row.idx)).toEqual([2, 1]));
+    expect(getPivot).toHaveBeenCalledTimes(1);
+
+    amount = 999;
+    act(() => result.current.table.refetch());
+    // 답이 올 때까지 앞 결과를 둔 채 세는 중이다
+    expect(result.current.pivot).toMatchObject({ status: "refreshing", result: { grandTotal: { amount_SUM: 10 } } });
+    await waitFor(() => expect(total()).toBe(999));
+    amount = 5;
+    act(() => { expect(invalidateTables("pivot-orders")).toBe(1); });
+    await waitFor(() => expect(total()).toBe(5));
+    expect(getPivot).toHaveBeenCalledTimes(3);
+
+    // 목록만 고장 나도 피벗은 옛 합계로 남지 않는다
+    amount = 7;
+    broken = true;
+    act(() => result.current.table.refetch());
+    await waitFor(() => expect(result.current.table.status).toBe("error"));
+    await waitFor(() => expect(total()).toBe(7));
+  });
+
+  it("같은 표에 명세가 같은 피벗이 둘이어도 저마다 자기 getPivot 의 답을 보인다", async () => {
+    const { result } = renderHook(() => {
+      const table = useKokoTable<Row>({ getRows: serverFn, columns });
+      return [usePivot(table, spec, { getPivot: async () => longOf(1) }), usePivot(table, spec, { getPivot: async () => longOf(2) })];
+    });
+    await waitFor(() => expect(result.current.map((pivot) => pivot.result?.grandTotal.amount_SUM)).toEqual([1, 2]));
+  });
+
+  it.each(["client", "server"])("늦게 온 선택지(load)의 이름으로 축을 다시 적는다 — %s", async (mode) => {
+    let release!: (items: Array<{ value: string; label: string }>) => void;
+    const loaded = new Promise<Array<{ value: string; label: string }>>((resolve) => { release = resolve; });
+    const late = defineColumns<Row>([
+      { type: "text", key: "kind", header: "종류", options: load(() => loaded) },
+      { type: "text", key: "name", header: "이름" },
+      { type: "number", key: "amount", header: "금액" },
+    ]);
+    const getPivot = vi.fn(async () => longOf(10));
+    const rows = ALL.slice(0, 1);
+    const { result } = renderHook(() => usePivot(
+      useKokoTable<Row>(mode === "client" ? { rows, columns: late } : { getRows: serverFn, columns: late }), spec, { getPivot },
+    ));
+    const label = () => result.current.result?.rows[0]?.label;
+    await waitFor(() => expect(label()).toBe("가"));
+    await act(async () => { release([{ value: "가", label: "과일" }]); await loaded; });
+    await waitFor(() => expect(label()).toBe("과일"));
+    expect(getPivot).toHaveBeenCalledTimes(mode === "client" ? 0 : 1);
+  });
+
+  it("이름이 오기 전에 들어간 갈래도, 이름이 오면 빵 부스러기에 그 이름으로 보인다", async () => {
+    let release!: (items: Array<{ value: string; label: string }>) => void;
+    const loaded = new Promise<Array<{ value: string; label: string }>>((resolve) => { release = resolve; });
+    const late = defineColumns<Row>([
+      { type: "text", key: "kind", header: "종류", options: load(() => loaded) },
+      { type: "text", key: "name", header: "이름" },
+      { type: "number", key: "amount", header: "금액" },
+    ]);
+    const deep: PivotSpec = { ...spec, axes: [[{ source: "kind" }, { source: "name" }], []] };
+    const { result } = renderHook(() => usePivot(useKokoTable<Row>({ rows: ALL, columns: late }), deep));
+    act(() => result.current.setPath("rows", [{ value: "가", label: "가" }]));
+    expect(result.current.path.rows).toEqual([{ value: "가", label: "가" }]);
+    await act(async () => { release([{ value: "가", label: "과일" }]); await loaded; });
+    await waitFor(() => expect(result.current.path.rows).toEqual([{ value: "가", label: "과일" }]));
+  });
+
+  it.each(["client", "server"])("labelOf 가 내는 이름이 바뀌면 다시 적고, 렌더마다 새 함수여도 이름이 같으면 다시 세지 않는다 — %s", async (mode) => {
+    const named: PivotSpec = { ...spec, axes: [[{ source: "kind", filter: { text: "과일" } }], spec.axes[1]] };
+    const { result, rerender } = renderHook(({ label }) => usePivot(
+      useKokoTable<Row>(mode === "client" ? { rows: ALL, columns } : { getRows: serverFn, columns }), named,
+      { getPivot: async () => longOf(10), labelOf: (_source, value) => (value === "가" ? label : undefined) },
+    ), { initialProps: { label: "과일" } });
+    await waitFor(() => expect(result.current.result?.rows.map((row) => row.label)).toEqual(["과일"]));
+    const before = result.current.result;
+    rerender({ label: "과일" });
+    expect(result.current.result).toBe(before);
+    rerender({ label: "농산물" });
+    expect(result.current.result?.rows).toEqual([]);
   });
 
   it("서버 모드에서 getPivot 이 없으면 던진다", () => {

@@ -11,7 +11,7 @@ kokotable을 설치할 때 필요한 패키지를 화면 키트별로 정리한 
 어떤 화면을 쓰든 필요합니다. React 19.2 이상에서 동작합니다.
 
 ```bash
-npm i kokotable@1.1.1 @tanstack/react-table@8
+npm i kokotable@1.2.0 @tanstack/react-table@8
 ```
 
 <a id="2-화면-키트-추가하기"></a>
@@ -125,6 +125,7 @@ createRoot(document.getElementById("root")!).render(
 | `kokotable/renderers/core` | 화면을 직접 만들 때 쓰는 훅과 [기본 HTML 표](guides/headless.md) |
 | `kokotable/engine` | 필터 계산, 요청 변환처럼 확장을 만들 때 쓰는 함수 |
 | `kokotable/styles.css` · `kokotable/theme.css` | [CSS](#css-불러오기) |
+| `kokotable/touch.css` | 휴대폰용 규칙만 담은 CSS. shadcn/ui를 [레지스트리로 설치한 앱](guides/shadcn.md#레지스트리에서-복사하기)에서 씁니다. |
 | `kokotable/contract/table-request.schema.json` | 서버 요청의 JSON Schema |
 
 진입점마다 내보내는 이름은 [API 목록](api.md)에 있습니다.
@@ -155,7 +156,7 @@ MUI 앱의 `package.json`은 이렇게 됩니다.
 ```jsonc
 {
   "dependencies": {
-    "kokotable": "1.1.1",
+    "kokotable": "1.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "@tanstack/react-table": "^8.21.0",

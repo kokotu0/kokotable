@@ -27,7 +27,7 @@ from sqlalchemy.dialects import sqlite
 from sqlalchemy.orm import registry
 from sqlmodel import Field, Relationship, Session, SQLModel
 
-from koko_table_server import PivotSpec, SourceRequest, TableQuery
+from koko_table_server import PivotSpec, TableQuery
 from examples.demo_shop.aggregations import p90
 from koko_table_server.sqlite_compat import register_sqlite_functions
 
@@ -292,18 +292,17 @@ def reset_postgres(engine: Engine) -> None:
 # ── HTTP ──────────────────────────────
 
 
-class PivotBody(BaseModel):
-    request: Optional[SourceRequest] = None
-    spec: PivotSpec
-
-
 def create_app(engine: Engine):
     from fastapi import Depends, FastAPI
     from fastapi.responses import JSONResponse
     from fastapi.exceptions import RequestValidationError
     from fastapi.exception_handlers import request_validation_exception_handler
 
-    from koko_table_server.fastapi import table_query_router
+    from koko_table_server.fastapi import SourceBody, table_query_router
+
+    class PivotBody(BaseModel):
+        request: Optional[SourceBody] = None
+        spec: PivotSpec
 
     def get_session() -> Iterator[Session]:
         with Session(engine) as session:
@@ -322,15 +321,7 @@ def create_app(engine: Engine):
     app = FastAPI(title="koko-table conformance (Python)")
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
-        for error in exc.errors():
-            loc = error["loc"]
-            path = loc[2:] if loc[1:2] == ("request",) else loc[1:]
-            if path[:1] == ("filterStages",):
-                path = path[2:]
-            if path[:1] == ("groupingTransforms",):
-                return JSONResponse({"detail": "groupingTransforms: 지원하지 않는 묶는 단위입니다"}, status_code=400)
-            if path[:1] in (("columnFilterFns",), ("globalfilterFns",)):
-                return JSONResponse({"detail": "지원하지 않는 필터 연산자입니다"}, status_code=400)
+        # whole.mjs 가 네 서버의 상태를 글자까지 견주려고 422 를 400 으로 바꾼다 — 라우터의 답이 아니다
         if not request.url.path.endswith("/pivot"):
             if request.method == "POST":
                 for error in exc.errors():

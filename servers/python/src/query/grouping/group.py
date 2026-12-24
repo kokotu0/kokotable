@@ -26,7 +26,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, List, Optional, Tuple, cast
 
-from sqlalchemy import Date, DateTime, asc, desc, func
+from sqlalchemy import asc, desc, false, func
 from sqlalchemy.orm import RelationshipProperty
 from sqlmodel import select
 from sqlmodel.sql._expression_select_cls import SelectOfScalar
@@ -38,6 +38,7 @@ from koko_table_server.errors import HTTPException
 from koko_table_server.request import GroupExpansion, GroupState, Pagination
 from koko_table_server.serialize import GroupNode, GroupsResult
 
+from ..filters.coerce import UTC_DATETIME, coerce_value, datetime_param, is_number_type, number_param, python_type
 from ..filters.column import _coerce_enum_filter_value
 from .aggregate import AggMixin
 from .transforms import path_value_fits, transform_expr, unit_mismatch
@@ -89,6 +90,13 @@ class GroupMixin(AggMixin):
         original_name_map: dict = {}
         extra_columns: list = []
         column_elements: dict = {}
+        taken = physical_col_names | set(self._extra_computed_cols)
+
+        def free_label(name: str, col_name: str) -> str:
+            # 물리 열과 겹치는 라벨은 서브쿼리에서 그 열을 읽는다 — 숨긴 `at__by` 의 값이 그룹 값으로 나갔다
+            while name in taken or original_name_map.get(name, col_name) != col_name:
+                name += "_"
+            return name
 
         for col_name in grouping:
             if not col_name or not col_name.strip():
@@ -100,7 +108,7 @@ class GroupMixin(AggMixin):
             # 이미 해석돼 서브쿼리에 실릴 표현식이므로 경로 해석을 건너뛴다.
             projected = self._extra_computed_cols.get(col_name)
             if projected is not None and col_name in transforms:
-                label = f"{col_name}__by"
+                label = free_label(f"{col_name}__by", col_name)
                 expr = transform_expr(
                     col_name, projected, transforms[col_name]
                 )
@@ -127,10 +135,10 @@ class GroupMixin(AggMixin):
                 self._join_aliases(aliases_needed)
                 self._join_server_path(col_name)
 
-                label = col_name.replace(".", "__") if "." in col_name else col_name
+                label = free_label(col_name.replace(".", "__"), col_name) if "." in col_name else col_name
                 if col_name in transforms:
                     # 변환한 값은 원래 열과 다른 라벨로 싣는다 — 물리 열 라벨과 겹치면 서브쿼리가 원래 값을 쓴다
-                    label = f"{label}__by"
+                    label = free_label(f"{label}__by", col_name)
                     column = transform_expr(
                         col_name, column, transforms[col_name]
                     )
@@ -143,11 +151,8 @@ class GroupMixin(AggMixin):
                     extra_columns.append((column, label))
 
             except ValueError as e:
-                if col_name in transforms:
-                    # 묶는 단위를 준 열을 건너뛰면 평평한 행이 200 으로 나간다 — 해석 못 한 경로로 400
-                    self.invalid_paths.append(col_name)
-                    continue
-                logger.warning(f"그룹 컬럼 '{col_name}'이 모델에 존재하지 않음: {e}. 건너뜀.")
+                # 건너뛰면 묶이지 않은 행이 200 으로 나간다 — 해석 못 한 경로로 400
+                self.invalid_paths.append(col_name if col_name in transforms else f"{col_name}: {e}")
 
         return group_labels, original_name_map, extra_columns, column_elements
 
@@ -167,18 +172,25 @@ class GroupMixin(AggMixin):
         """
         base_query = self.query
         seen: set[str] = _source_column_names(self.model)
-        for expr, label in extra_columns:
+        names = {name.lower() for name in seen}
+        # 뒤쪽은 computed_field / SQL 로 내려간 가상 컬럼
+        for label, expr in [*((label, expr) for expr, label in extra_columns), *self._extra_computed_cols.items()]:
             if label in seen:
                 continue
             seen.add(label)
-            base_query = base_query.add_columns(expr.label(label))
-        # computed_field / SQL 로 내려간 가상 컬럼
-        for label, expr in self._extra_computed_cols.items():
-            if label in seen:
-                continue
-            seen.add(label)
-            base_query = base_query.add_columns(expr.label(label))
-        return base_query.subquery()
+            # SQLite 는 대소문자만 다른 이름을 같은 열로 읽는다 — SQL 의 이름만 바꾸고 `.c` 의 키는 그대로 둔다
+            name = label
+            while name.lower() in names:
+                name += "_"
+            names.add(name.lower())
+            column = expr.label(name)
+            column.key = label
+            base_query = base_query.add_columns(column)
+        subquery = base_query.subquery()
+        for label, column in subquery.c.items():
+            # 피벗은 이것을 한 번 더 감싼다 — 열에도 적어야 바깥 `.c` 가 같은 키를 쓴다
+            column.key = label
+        return subquery
 
     def _extract_group_sort_info(
         self: "QueryBuilder",
@@ -299,7 +311,7 @@ class GroupMixin(AggMixin):
                         column.is_(None)
                         if path_item.value is None
                         else transform_expr(path_item.key, column, transform)
-                        == path_item.value
+                        == number_param(path_item.value)
                     )
                     continue
                 # 응답의 group_value 는 enum 의 **값**으로 직렬화돼 돌아온다 — 필터와 같은
@@ -308,12 +320,24 @@ class GroupMixin(AggMixin):
                 # 응답의 ISO 문자열을 열 타입에 맞춰 묶어야 SQLite 에 저장한 공백 구분 시각과도 일치한다.
                 if isinstance(value, str):
                     try:
-                        if isinstance(column.type, DateTime):
+                        if python_type(column) is datetime:
                             value = datetime.fromisoformat(value)
-                        elif isinstance(column.type, Date):
+                            if value.tzinfo is None or isinstance(column.type, UTC_DATETIME):
+                                value = datetime_param(column, value)
+                        elif python_type(column) is date:
                             value = date.fromisoformat(value)
                     except ValueError as exc:
                         raise HTTPException(status_code=400, detail="그룹 날짜를 해석할 수 없습니다.") from exc
+                # Decimal 의 그룹 값은 글자('5.00')로 나갔다가 그대로 돌아온다
+                if value is not None and (is_number_type(python_type(column)) or python_type(column) in (bool, str)):
+                    try:
+                        value = coerce_value(column, value)
+                    except ValueError:
+                        value = None
+                    if value is None:
+                        # 그 열에 들어갈 수 없는 값의 그룹은 없다
+                        self.query = self.query.where(false())
+                        continue
                 self.query = self.query.where(column == value)
             except ValueError as e:
                 if transform is not None:
@@ -337,7 +361,7 @@ class GroupMixin(AggMixin):
 
             # 집계 (AggMixin) — 타입 안전 검증 포함
             # 묶는 단위로 묶었으면 원래 열도 이 단계의 집계에서 뺀다 — 클라이언트처럼 묶은 열 자신은 집계하지 않는다
-            skipped = {next_label, next_label.removesuffix("__by")}
+            skipped = {next_label, gs.original_name_map[next_label]}
             agg_exprs = self._build_aggregate_expressions(filtered_subquery, skipped)
 
             self.group_expansion_query: SelectOfScalar = (
@@ -410,14 +434,13 @@ class GroupMixin(AggMixin):
             else:
                 total_count = session.exec(self.row_count_query).one()
 
-            group_col_name = meta["group_col_name"]
             original_name = meta["original_name"]
             nodes = []
             for row in group_rows:
                 aggregates: dict = {}
                 row_keys = getattr(row, "_fields", [])
-                for key in row_keys:
-                    if key.startswith("_") or key == group_col_name:
+                for key in row_keys[1:]:  # 첫 칸은 그룹 값이다
+                    if key.startswith("_"):
                         continue
                     if "__" not in key:
                         continue
@@ -435,7 +458,7 @@ class GroupMixin(AggMixin):
                 nodes.append(
                     GroupNode(
                         group_key=original_name,
-                        group_value=getattr(row, group_col_name, None),
+                        group_value=row[0],  # 이름으로 읽으면 `t` 같은 열이 Row 의 속성과 겹친다
                         count=getattr(row, "_count", 0),
                         aggregates=aggregates,
                     )

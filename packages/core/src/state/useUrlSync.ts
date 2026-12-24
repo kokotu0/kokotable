@@ -4,6 +4,8 @@ import type { SearchState, TableSearch } from "./search";
 import type { TableColumnDefs } from "../types/column";
 import type { ColumnFilterEntry } from "../contract";
 import { sanitizeSearchState, type SanitizeSearchStateOptions } from "./sanitizeSearchState";
+import { columnKey } from "../columnFilters/deriveOperators";
+import { flattenColumnDefs } from "../columns/read";
 import { decodeFilterValues, encodeFilterValues, filterKindMap } from "../filters/codec";
 
 /** 검색 조건을 싣는 URL 파라미터의 기본 이름(`tp`)이다 — `readUrlSearchState`·`useUrlSync` 의 `paramKey` 기본값이다. */
@@ -291,6 +293,13 @@ export function useUrlSync<T extends RowData>(
       // 주소가 상태 전체다 — 주소에 없는 선택 키(그룹·식 열·집계·단계 …)는 방금 보던 값을 남기지 않고 지운다.
       // 필수 키만 지금 값으로 메운다(정규화가 버린 경우)
       const { columnFilters, columnFilterFns, globalFilter, pagination, sorting } = searchRef.current.params;
+      // 앱이 필터를 끈 열의 조건은 주소에서 읽지 않는다 — 지금 걸린 것을 잇는다
+      const locked = new Set(flattenColumnDefs(searchRef.current.columns ?? [])
+        .filter((column) => (column as { enableColumnFilter?: boolean }).enableColumnFilter === false).map(columnKey));
+      if (restored.columnFilters && locked.size > 0) {
+        const given = new Set(restored.columnFilters.map((filter) => filter.id));
+        restored.columnFilters = [...restored.columnFilters, ...columnFilters.filter(({ id }) => locked.has(id) && !given.has(id))];
+      }
       searchRef.current.setParams({ columnFilters, columnFilterFns, globalFilter, pagination, sorting, ...restored });
     };
     window.addEventListener("popstate", onPopState);
