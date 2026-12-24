@@ -356,7 +356,7 @@ export interface TableRowDefinition<T extends RowData> {
   /**
    * 행 id. 선택·펼침 상태와 편집 중인 행의 키다.
    * 없으면 `tableOptions.getRowId` → 앱 기본 `<KokoProvider defaults={{ rowId }}>` → 행 자료의 `id` 칸(글자·숫자) → 쪽 안 순번.
-   * 순번이 되면 선택·펼침·행 편집을 켠 표는 한 번 경고하고, 쪽을 넘길 때 선택과 저장하지 않은 행 편집을 버린다.
+   * 순번이 되면 선택·펼침·편집을 켠 표는 한 번 경고하고, 쪽을 넘길 때 선택과 저장하지 않은 편집을 버린다. 편집은 그 줄의 내용이 바뀌어도 버린다.
    */
   id?: (row: T, index: number) => string;
   /** 행 선택 열 + 선택 바. `true` 면 기본값 */

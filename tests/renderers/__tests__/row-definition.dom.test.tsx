@@ -52,7 +52,7 @@ describe("행 id 를 고르는 차례", () => {
     }))).toEqual(["own-1", "own-2", "own-3"]);
   });
 
-  it("순번이 되면 선택·펼침·행 편집을 켠 표만 클라이언트 모드에서도 한 번 경고한다", () => {
+  it("순번이 되면 선택·펼침·편집을 켠 표만 클라이언트 모드에서도 한 번 경고한다", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const rowIdWarnings = () => warn.mock.calls.filter(([msg]) => /행 id 가 쪽 안 순번/.test(String(msg)));
 
@@ -67,6 +67,12 @@ describe("행 id 를 고르는 차례", () => {
     renderHook(() => useClientTable(defineTable<Row>({ key: "w-cell", columns, data: noIdx(rows), edit: {} })));
     renderHook(() => useClientTable(defineTable<Row>({ key: "w-row", columns, data: noIdx(rows), edit: { mode: "row" } })));
     expect(rowIdWarnings()).toHaveLength(2);
+    // 고칠 열이 있는 칸 편집 — 편집 창은 연 행을 쥐고 있어 자리가 바뀌어도 괜찮다
+    const editable = columns.map((column) => ({ ...column, meta: { ...column.meta, edit: { enabled: true } } }));
+    renderHook(() => useClientTable(defineTable<Row>({ key: "w-modal", columns: editable, data: noIdx(rows), edit: { mode: "modal" } })));
+    expect(rowIdWarnings()).toHaveLength(2);
+    renderHook(() => useClientTable(defineTable<Row>({ key: "w-edit", columns: editable, data: noIdx(rows) })));
+    expect(rowIdWarnings()).toHaveLength(3);
     warn.mockRestore();
   });
 
