@@ -454,6 +454,8 @@ function toColumnDefs<T extends RowData>(column: AnyColumn): Array<TableColumnDe
   def.cell = render
     ? (ctx: any) => {
       const value = ctx.getValue();
+      // 줄이 없으면 0 이라 앱의 셀은 늘 숫자를 받는다. null 은 목록을 받지 못한 행이다
+      if (value === null && (reduce === "sum" || reduce === "count")) return textOf(ctx, value);
       const drawn = render({ value, row: ctx.row.original, rowIndex: ctx.row.index, columnId: id, renderedValue: textOf(ctx, value) });
       return kind.dash ? drawn ?? "-" : drawn;
     }

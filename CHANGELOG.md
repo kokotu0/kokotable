@@ -39,7 +39,7 @@
 
 ### 더한 것 · 고친 것
 
-- **`reduce`** — 목록을 지나는 열을 행마다 값 하나로 줄인다: `{ type: "number", key: "details.quantity", reduce: "sum", header: "총 수량" }`. `sum` · `count` · `max` · `min` 이고 칸 · 정렬 · 거르기 · 묶기 · 집계 · 피벗 · 내보내기가 같은 값을 쓴다. 목록을 지나는 `key` 에 `reduce` 가 없으면 타입 오류다. [안내](demo-site/docs/guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)
+- **`reduce`** — 목록을 지나는 열을 행마다 값 하나로 줄인다: `{ type: "number", key: "details.quantity", reduce: "sum", header: "총 수량" }`. `sum` · `count` · `max` · `min` 이고 칸 · 정렬 · 거르기 · 묶기 · 집계 · 피벗 · 내보내기가 같은 값을 쓴다. 목록을 지나는 `key` 에 `reduce` 가 없으면 타입 오류다. 서버의 응답에 그 목록이 없으면 틀린 0 대신 빈 칸이고 개발 콘솔이 알린다. [안내](demo-site/docs/guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)
 - **관계 필터를 목록 안의 목록에도 건다** — `{ type: "relation", key: "details.compositions", … }`. 한 묶음의 조건은 같은 행 하나가 모두 맞아야 한다.
 - 관계 필터의 고르기 필드(`type: "select"`)에 `options: load(fn)` 을 주면 목록을 불러 고른다. 전에는 값 칸이 비어 있었다.
 - shadcn 레지스트리의 표시 열 파일이 앱에 없는 파일을 부르지 않는다. 전에는 다시 받은 앱에서 행 작업 열이 깨졌다.
