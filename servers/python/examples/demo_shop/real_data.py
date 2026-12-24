@@ -9,7 +9,7 @@ from pydantic import create_model
 from sqlalchemy.orm import foreign, registry, relationship
 from sqlmodel import Field, Relationship, SQLModel
 
-from koko_table_server import TableQuery
+from kokotable_server import TableQuery
 
 from .tablequery import LIMITS
 

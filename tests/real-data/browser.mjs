@@ -11,7 +11,7 @@ import { chooseMode } from "../e2e/site-runtimes.e2e.mjs";
 const { chromium, expect } = createRequire(import.meta.url)("playwright/test");
 const expected = JSON.parse(await readFile(process.argv[2]));
 const config = {
-  configFile: "demo-site/vite.config.ts", base: "/koko-table/", logLevel: "error",
+  configFile: "demo-site/vite.config.ts", base: "/kokotable/", logLevel: "error",
   build: { outDir: dirname(process.argv[2]) + "/site" },
 };
 await build(config);

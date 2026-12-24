@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """계약 스키마(`contract/table-request.schema.json`)를 백엔드 pydantic 에서 다시 뽑는다.
 
-구현은 **하나뿐이다** — `servers/python/src/contract.py` 의
+구현은 **하나뿐이다** — `servers/python/src/kokotable_server/contract.py` 의
 `export_table_request_schema()`. 이 스크립트는 그걸 불러 파일로 쓰는 껍데기다. 예전에는
 이 파일이 `extra="forbid"` 서브클래스를 따로 만들어 같은 일을 두 번 구현했고, 한쪽만
 고치면 어긋나는 통로였다(백엔드가 별 저장소에 있던 동안 실제로 어긋났다).
@@ -26,13 +26,13 @@ SCHEMA = REPO / "contract/table-request.schema.json"
 sys.dont_write_bytecode = True
 
 try:
-    from koko_table_server import contract
-    if Path(contract.__file__).resolve() != REPO / "servers/python/src/contract.py":
+    from kokotable_server import contract
+    if Path(contract.__file__).resolve() != REPO / "servers/python/src/kokotable_server/contract.py":
         raise ImportError(f"다른 설치본을 읽었습니다: {contract.__file__}")
-    from koko_table_server.contract import CONTRACT_VERSION, export_table_request_schema_json
+    from kokotable_server.contract import CONTRACT_VERSION, export_table_request_schema_json
 except ImportError as exc:  # pragma: no cover - 환경 문제를 그대로 말해 준다
     sys.exit(
-        f"koko_table_server 를 못 불렀다: {exc}\n"
+        f"kokotable_server 를 못 불렀다: {exc}\n"
         f"  찾은 경로: {REPO / 'servers/python'}\n"
         "  servers/python/ 의 의존이 깔린 파이썬으로 실행해야 한다:\n"
         "    cd servers/python && uv venv --python 3.13 .venv && uv pip install -e '.[dev]' --python .venv/bin/python\n"
@@ -48,7 +48,7 @@ def main() -> int:
     args = parser.parse_args()
 
     provenance = args.provenance or (
-        f"servers/python/src/contract.py 의 pydantic TableRequest 에 extra=forbid 를 씌워 생성 "
+        f"servers/python/src/kokotable_server/contract.py 의 pydantic TableRequest 에 extra=forbid 를 씌워 생성 "
         f"(계약 {CONTRACT_VERSION}). 재생성: npm run contract:schema"
     )
     text = export_table_request_schema_json(provenance) + "\n"
@@ -67,7 +67,7 @@ def main() -> int:
         print(
             f"계약 스키마가 백엔드 pydantic 과 다르다: {SCHEMA.relative_to(REPO)}\n"
             "  `npm run contract:schema` 로 다시 뽑고, 계약이 바뀐 것이면\n"
-            "  양쪽 CONTRACT_VERSION(packages/core/src/contract.ts · servers/python/src/contract.py)\n"
+            "  양쪽 CONTRACT_VERSION(packages/core/src/contract.ts · servers/python/src/kokotable_server/contract.py)\n"
             "  과 package.json 의 koko.contractVersion 을 함께 올린다.",
             file=sys.stderr,
         )

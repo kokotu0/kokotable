@@ -24,7 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.sql.expression import extract
 
-from koko_table_server.errors import HTTPException
+from kokotable_server.errors import HTTPException
 
 from ...pivot.date import year_month_expr, year_quarter_expr
 from ..filters.coerce import python_type

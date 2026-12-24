@@ -204,8 +204,8 @@ async fn pivot(
 /// 표 여럿을 `POST /{table}/query` · `POST /{table}/pivot` 으로 연다.
 ///
 /// ```no_run
-/// # async fn demo(db: koko_table_server::Db, orders: koko_table_server::Table) {
-/// let app = axum::Router::new().nest("/api", koko_table_server::axum::router(db, [orders]));
+/// # async fn demo(db: kokotable_server::Db, orders: kokotable_server::Table) {
+/// let app = axum::Router::new().nest("/api", kokotable_server::axum::router(db, [orders]));
 /// let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await.unwrap();
 /// axum::serve(listener, app).await.unwrap();
 /// # }

@@ -120,11 +120,11 @@ export function OrdersPage() {
 FastAPI와 SQLModel을 쓰는 서버라면 주소를 한 줄로 만들 수 있습니다.
 
 ```bash
-pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.102.0#subdirectory=servers/python"
+pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.103.0#subdirectory=servers/python"
 ```
 
 ```python
-from koko_table_server.fastapi import table_query_router
+from kokotable_server.fastapi import table_query_router
 app.include_router(table_query_router(Order, get_session, response_model=OrderOut, prefix="/orders"))   # POST /orders/query
 ```
 
@@ -160,10 +160,10 @@ packages/renderers/{kit}/  → kokotable/renderers/{kit}  키트마다의 버튼
 packages/registry/shadcn/  → shadcn 레지스트리       npx shadcn add 로 앱에 복사
 contract/                  → JSON Schema             프런트엔드와 백엔드가 공유하는 요청 형식
 tests/                     → 공통 시험               api · contract · conformance · e2e · perf · unit
-tests/conformance/         → 결과 비교               같은 데이터로 서버 445건, 클라이언트 345건 검사
-servers/python/            → koko-table-server       Python 백엔드 (기준 구현, TableRequest → SQLAlchemy → TableResponse)
-servers/node/              → koko-table-server-node  Node 백엔드 (Kysely, SQLite · Postgres)
-servers/rust/              → koko-table-server-rs    Rust 백엔드 (SeaQuery + sqlx, SQLite · Postgres, axum)
+tests/conformance/         → 결과 비교               같은 데이터로 서버 519건, 클라이언트 418건 검사
+servers/python/            → kokotable-server        Python 백엔드 (기준 구현, TableRequest → SQLAlchemy → TableResponse)
+servers/node/              → kokotable-server        Node 백엔드 (Kysely, SQLite · Postgres)
+servers/rust/              → kokotable-server        Rust 백엔드 (SeaQuery + sqlx, SQLite · Postgres, axum)
 servers/java/              → Java 백엔드             같은 계약을 Java 로 (SQLite · Postgres)
 stories/                   → Storybook               기능별 화면
 demo-site/                 → GitHub Pages            랜딩 + 문서 + 라이브 데모

@@ -1,4 +1,4 @@
-from koko_table_server.query.filters.common import BaseFilter
+from kokotable_server.query.filters.common import BaseFilter
 
 from .boolean import BooleanFilter
 from .date import DateFilter

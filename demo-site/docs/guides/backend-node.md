@@ -1,6 +1,6 @@
-# Node 백엔드 (`koko-table-server-node`)
+# Node 백엔드 (`kokotable-server`)
 
-`koko-table-server-node`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Node 패키지입니다. Express 같은 Node 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. SQL은 [Kysely](https://kysely.dev)로 만듭니다.
+`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Node 패키지입니다. Express 같은 Node 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. SQL은 [Kysely](https://kysely.dev)로 만듭니다.
 
 요청이 어떤 SQL이 되는지는 [백엔드 모듈이 하는 일](backend-modules.md)에, 함수와 타입의 전체 목록은 [Node 백엔드 API](backend-node-api.md)에 있습니다.
 
@@ -15,7 +15,7 @@ Node 24 이상이 필요합니다. 아직 npm에 올리지 않아 저장소에�
 ```bash
 git clone https://github.com/kokotu0/kokotable.git
 (cd kokotable/servers/node && npm ci && npm pack)
-npm install ./kokotable/servers/node/koko-table-server-node-0.1.0.tgz kysely@0.29 better-sqlite3
+npm install ./kokotable/servers/node/kokotable-server-0.1.0.tgz kysely@0.29 better-sqlite3
 ```
 
 PostgreSQL을 쓰면 `better-sqlite3` 대신 `pg@8`을 설치합니다. 아래의 서버 예제까지 따라 하려면 `npm install express@5`도 실행하세요. Kysely는 0.28과 0.29를 지원합니다. 이 패키지는 ESM이므로 앱에서도 `import`로 불러오세요.
@@ -31,7 +31,7 @@ PostgreSQL을 쓰면 `better-sqlite3` 대신 `pg@8`을 설치합니다. 아래�
 
 ```ts
 // tables.ts
-import { defineTable } from "koko-table-server-node";
+import { defineTable } from "kokotable-server";
 
 export const customers = defineTable({
   name: "customers",                       // 데이터베이스의 테이블 이름
@@ -119,7 +119,7 @@ SQLite는 연결마다 `registerSqliteFunctions`를 적용합니다. SQLite에 �
 // db.ts
 import Database from "better-sqlite3";
 import { Kysely, SqliteDialect } from "kysely";
-import { registerSqliteFunctions } from "koko-table-server-node";
+import { registerSqliteFunctions } from "kokotable-server";
 
 const database = registerSqliteFunctions(new Database("app.db"));
 export const db = new Kysely<any>({ dialect: new SqliteDialect({ database }) });
@@ -148,7 +148,7 @@ export const db = new Kysely<any>({ dialect: new PostgresDialect({ pool }) });
 ```ts
 // server.ts
 import express, { type ErrorRequestHandler } from "express";
-import { TableQueryError, runPivot, runTableRequest } from "koko-table-server-node";
+import { TableQueryError, runPivot, runTableRequest } from "kokotable-server";
 import { db } from "./db.js";
 import { orders } from "./tables.js";
 
@@ -362,7 +362,7 @@ app.post("/api/orders/query", async (req, res) => {
 합계나 평균으로 부족하면 함수를 만들어 `defineTable`의 `aggregations`에 넘깁니다. 프런트엔드에도 같은 이름으로 등록해야 합니다([집계](aggregation.md#서버-모드에서-쓰기)).
 
 ```ts
-import type { GroupAggregation } from "koko-table-server-node";
+import type { GroupAggregation } from "kokotable-server";
 
 export const p90: GroupAggregation = {
   id: "p90",                                                       // 90번째 백분위수

@@ -1,6 +1,6 @@
 # 공통 시험 묶음 (conformance)
 
-`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`koko-table-server`) · Node · Rust · Java 서버가 519건을, 클라이언트 모드 엔진이 그중 418건을 검사합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
+`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`kokotable-server`) · Node · Rust · Java 서버가 519건을, 클라이언트 모드 엔진이 그중 418건을 검사합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
 
 계약(요청 모양)은 [`contract/table-request.schema.json`](../../contract/table-request.schema.json) 이고, 이 묶음은 그 계약의 **뜻**을 못 박습니다. 두 모드가 어디까지 같은지는 [클라이언트 / 서버 의미 일치](../../demo-site/docs/client-server-parity.md), 백엔드 배포 쪽은 [백엔드 고르기와 계약](../../demo-site/docs/backend-contract.md) 에 있습니다.
 
@@ -97,7 +97,7 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 
 - 시각은 **시간대 없는 벽시계 값(Asia/Seoul)** 입니다. 넣을 때도 꺼낼 때도 시간대를 옮기지 않습니다. `2026-01-31 23:59:59` 는 1월이고 `2025-12-31 23:30:00` 은 12월입니다(UTC 로 옮기면 틀립니다).
 - 글자 순서는 코드 포인트 순(SQLite `BINARY`, Postgres `COLLATE "C"`)입니다 — DB 를 만든 로캘에 매이지 않게. 영문이 한글 앞입니다. 대소문자만 다른 글자의 순서는 클라이언트 모드(소문자로 견줌)와 다를 수 있어(문서에 적힌 차이) 케이스가 다루지 않습니다.
-- SQLite 에는 `regexp_replace(text, pattern, replacement, flags)` 가 없어 백엔드가 연결마다 등록합니다(공백을 지우는 `fuzzy` · 전역 검색이 씁니다. Python 은 `koko_table_server.sqlite_compat`). 다른 방법으로 같은 뜻을 내도 됩니다.
+- SQLite 에는 `regexp_replace(text, pattern, replacement, flags)` 가 없어 백엔드가 연결마다 등록합니다(공백을 지우는 `fuzzy` · 전역 검색이 씁니다. Python 은 `kokotable_server.sqlite_compat`). 다른 방법으로 같은 뜻을 내도 됩니다.
 - 행: 고객 5 · 주문 16(그중 soft delete 2) · 품목 15(그중 soft delete 1) · 예전 케이스 파일의 행(`parity_rows` 6 · `stage_rows` 12) · 사용자 집계용 `percentile_rows` 12 · 상대 기간의 경계(지금 2026-02-15 12:00)마다 1초 전과 그 시각을 둔 `period_rows` 30. NULL · 동점 · 한글 · 대소문자 섞인 영문 · `%` · `_` · 빈 글자 · 공백만 · 달을 넘는 시각 · 자정 경계가 들어 있습니다.
 
 ## 서버 표 선언

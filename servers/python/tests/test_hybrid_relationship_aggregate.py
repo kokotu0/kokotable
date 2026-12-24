@@ -8,11 +8,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlmodel import Field, Relationship, Session, SQLModel
 
-from koko_table_server.pivot.types import PivotSpec
-from koko_table_server.query import QueryBuilder
-from koko_table_server.query.scope import ColumnInspector
-from koko_table_server.request import ColumnFilter, Sorting, TableRequest
-from koko_table_server.table import TableQuery
+from kokotable_server.pivot.types import PivotSpec
+from kokotable_server.query import QueryBuilder
+from kokotable_server.query.scope import ColumnInspector
+from kokotable_server.request import ColumnFilter, Sorting, TableRequest
+from kokotable_server.table import TableQuery
 
 
 class _HPChild(SQLModel, table=True):

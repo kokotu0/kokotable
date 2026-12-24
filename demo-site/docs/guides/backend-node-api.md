@@ -1,12 +1,12 @@
 # Node 백엔드 API
 
-`koko-table-server-node`가 제공하는 함수와 타입의 목록입니다. 옵션의 기본값을 찾거나, 하려는 일에 맞는 함수를 고를 때 씁니다. 설치와 첫 연결은 [Node 백엔드](backend-node.md)에 있습니다.
+`kokotable-server`가 제공하는 함수와 타입의 목록입니다. 옵션의 기본값을 찾거나, 하려는 일에 맞는 함수를 고를 때 씁니다. 설치와 첫 연결은 [Node 백엔드](backend-node.md)에 있습니다.
 
 ```ts
-import { defineTable, runTableRequest, runPivot } from "koko-table-server-node";
+import { defineTable, runTableRequest, runPivot } from "kokotable-server";
 ```
 
-모든 이름은 `koko-table-server-node`에서 불러옵니다.
+모든 이름은 `kokotable-server`에서 불러옵니다.
 
 ## 무엇을 호출할지 고르기
 

@@ -39,7 +39,7 @@ it("목차는 읽는 순서의 열 묶음이고 항목 하나가 글 한 편이�
   for (const { slug, title, group } of DOC_MENU) {
     if (group === "API 참조" && slug !== "api" && slug !== "source-map" && slug !== "extension-design") continue;
     const h1 = docOf(slug)!.match(/^# (.+)$/m)![1].replace(/\s*\(`[^`]+`\)$/, "").replace(/\s*\((computed columns|conformance)\)$/, "");
-    expect(title, slug).toBe(h1.replace(/ — .*$/, "").replace(/ \(`koko-table-server[^)]*\)$/, ""));
+    expect(title, slug).toBe(h1.replace(/ — .*$/, "").replace(/ \(`kokotable-server[^)]*\)$/, ""));
   }
   expect(DOC_NAV[0]).toMatchObject({ slug: "README", group: "처음 읽는 글", title: "개발 이유" });
   expect(navOf("api-engine")?.group).toBe("API 참조");

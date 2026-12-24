@@ -1,8 +1,8 @@
 from typing import Any
 
-from koko_table_server.query.filters.common import BaseFilter
-from koko_table_server.query.filters.list import EMPTY_FILTER_VALUE
-from koko_table_server.request import BOOLEAN_OPERATORS, BooleanOperator
+from kokotable_server.query.filters.common import BaseFilter
+from kokotable_server.query.filters.list import EMPTY_FILTER_VALUE
+from kokotable_server.request import BOOLEAN_OPERATORS, BooleanOperator
 from sqlalchemy import or_
 from sqlalchemy.sql.elements import ColumnElement
 

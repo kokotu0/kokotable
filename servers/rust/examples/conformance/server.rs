@@ -2,7 +2,7 @@
 mod support;
 
 use axum::{http::StatusCode, middleware::map_response, response::Response};
-use koko_table_server::{Db, TableError};
+use kokotable_server::{Db, TableError};
 
 fn argument(name: &str) -> Option<String> {
     let args: Vec<String> = std::env::args().collect();
@@ -14,7 +14,7 @@ pub async fn run() {
     let db = match argument("--url") {
         Some(url) => {
             let db = Db::connect(&url).await.expect("DB 연결");
-            if db.dialect() == koko_table_server::Dialect::Postgres {
+            if db.dialect() == kokotable_server::Dialect::Postgres {
                 support::reset_postgres(&db).await;
             }
             db
@@ -29,7 +29,7 @@ pub async fn run() {
     support::load_seed(&db, true).await;
     // 공통 계약 검사에서 분류한 오류만 400으로 내고 일반 역직렬화 오류는 422를 유지한다.
     let app =
-        koko_table_server::axum::router(db, support::tables()).layer(map_response(async |mut response: Response| {
+        kokotable_server::axum::router(db, support::tables()).layer(map_response(async |mut response: Response| {
             if let Some(error) = response.extensions().get::<TableError>()
                 && (error.detail.starts_with("request: 계약(table-request.schema.json)에 맞지 않는다 — /")
                     || error.detail.starts_with("filterStages:"))
@@ -39,6 +39,6 @@ pub async fn run() {
             response
         }));
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.expect("포트 열기");
-    eprintln!("koko-table-server-rs 본보기: http://127.0.0.1:{port}");
+    eprintln!("kokotable-server 본보기: http://127.0.0.1:{port}");
     axum::serve(listener, app).await.expect("서버");
 }

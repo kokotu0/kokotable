@@ -1,14 +1,14 @@
-# koko-table-server-node
+# kokotable-server
 
 kokotable의 서버 모드(`useKokoTable({ getRows })`)가 보내는 `TableRequest`를 SQL로 바꿔 `TableResponse`를 돌려주는 **Node 백엔드**입니다. 쿼리는 [Kysely](https://kysely.dev)로 만들고 SQLite(better-sqlite3)와 PostgreSQL(pg)에서 실행합니다. 처음 쓴다면 [Node 백엔드 안내서](../../demo-site/docs/guides/backend-node.md)부터 읽으세요.
 
-웹 프레임워크에 의존하지 않습니다. `runTableRequest`는 본문을 받아 결과 객체를 돌려주고, Express는 `examples/`에서만 씁니다. 기준 구현인 Python 서버와 결과가 같은지는 [공통 시험 묶음](#공통-시험-묶음-돌리기) 445건으로 확인합니다.
+웹 프레임워크에 의존하지 않습니다. `runTableRequest`는 본문을 받아 결과 객체를 돌려주고, Express는 `examples/`에서만 씁니다. 기준 구현인 Python 서버와 결과가 같은지는 [공통 시험 묶음](#공통-시험-묶음-돌리기) 519건으로 확인합니다.
 
 | 저장소 폴더 | 내용 |
 |---|---|
-| `servers/python/` | Python 백엔드 `koko-table-server`(SQLAlchemy, 기준 구현) |
-| `servers/node/` | 이 패키지 — Node 백엔드 `koko-table-server-node`(Kysely) |
-| `servers/rust/` | Rust 백엔드 `koko-table-server-rs`(SeaQuery) |
+| `servers/python/` | Python 백엔드 `kokotable-server`(SQLAlchemy, 기준 구현) |
+| `servers/node/` | 이 패키지 — Node 백엔드 `kokotable-server`(Kysely) |
+| `servers/rust/` | Rust 백엔드 `kokotable-server`(SeaQuery) |
 | `servers/java/` | Java 백엔드(JDBC) |
 
 ## 설치
@@ -19,7 +19,7 @@ kokotable의 서버 모드(`useKokoTable({ getRows })`)가 보내는 `TableReque
 # 앱 폴더에서 실행
 git clone https://github.com/kokotu0/kokotable.git
 (cd kokotable/servers/node && npm ci && npm pack)
-npm install ./kokotable/servers/node/koko-table-server-node-0.1.0.tgz kysely@0.29 better-sqlite3   # Postgres면 better-sqlite3 대신 pg@8
+npm install ./kokotable/servers/node/kokotable-server-0.1.0.tgz kysely@0.29 better-sqlite3   # Postgres면 better-sqlite3 대신 pg@8
 ```
 
 Node 24 이상, ESM입니다. `kysely`와 드라이버(`better-sqlite3` · `pg`)는 앱에 설치한 버전을 씁니다(peer).
@@ -29,7 +29,7 @@ Node 24 이상, ESM입니다. `kysely`와 드라이버(`better-sqlite3` · `pg`)
 조회할 수 있는 열은 **서버 코드에** 적습니다(Python의 `TableQuery(model, response_model)`과 같습니다). 화면의 열 정의에 열을 하나 더해도 숨겨야 할 열이 나가지 않습니다.
 
 ```ts
-import { defineTable } from "koko-table-server-node";
+import { defineTable } from "kokotable-server";
 
 export const customers = defineTable({
   name: "customers",
@@ -97,7 +97,7 @@ export const orders = defineTable({
 ```ts
 import Database from "better-sqlite3";
 import { Kysely, SqliteDialect } from "kysely";
-import { registerSqliteFunctions, runTableRequest, runPivot, TableQueryError } from "koko-table-server-node";
+import { registerSqliteFunctions, runTableRequest, runPivot, TableQueryError } from "kokotable-server";
 
 // SQLite에는 regexp_replace가 없어 연결마다 등록합니다(fuzzy 필터와 전역 검색에 필요)
 const database = registerSqliteFunctions(new Database("app.db"));
@@ -148,7 +148,7 @@ app.use((error, _req, res, _next) => {
 app.listen(8791, "127.0.0.1");
 ```
 
-바로 실행할 수 있는 예제는 `examples/express.ts`입니다. 공통 시험용 데이터로 여섯 표를 엽니다: `npx tsx examples/express.ts --port 8791` (Postgres면 `--pg postgresql://…`).
+바로 실행할 수 있는 예제는 `examples/express.ts`입니다. 공통 시험용 데이터로 일곱 표를 엽니다: `npx tsx examples/express.ts --port 8791` (Postgres면 `--pg postgresql://…`).
 
 ## 문서 사이트의 쇼핑몰 데모
 

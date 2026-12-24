@@ -1,12 +1,12 @@
 # Python 백엔드 API
 
-`koko-table-server`가 제공하는 클래스와 함수의 목록입니다. 이름과 기본값을 찾거나, 목록 조회 말고 다른 일을 할 때 무엇을 호출할지 고를 때 씁니다. 설치와 첫 연결은 [Python 백엔드](../server/README.md)에 있습니다.
+`kokotable-server`가 제공하는 클래스와 함수의 목록입니다. 이름과 기본값을 찾거나, 목록 조회 말고 다른 일을 할 때 무엇을 호출할지 고를 때 씁니다. 설치와 첫 연결은 [Python 백엔드](../server/README.md)에 있습니다.
 
 ```python
-from koko_table_server import TableQuery, TableRequest
+from kokotable_server import TableQuery, TableRequest
 ```
 
-따로 적지 않은 이름은 모두 위처럼 `koko_table_server`에서 불러옵니다. 이 글의 `orders`는 `TableQuery(Order, OrderRow)`로 선언한 표이고, `session`은 SQLModel의 `Session`입니다.
+따로 적지 않은 이름은 모두 위처럼 `kokotable_server`에서 불러옵니다. 이 글의 `orders`는 `TableQuery(Order, OrderRow)`로 선언한 표이고, `session`은 SQLModel의 `Session`입니다.
 
 ## 무엇을 호출할지 고르기
 
@@ -124,7 +124,7 @@ for order in session.scalars(statement.execution_options(yield_per=500)):
 표 선언 없이 모델 하나를 조회하거나, 서버 코드에서 조건을 하나씩 추가할 때 씁니다. 조건을 먼저 추가하고 `apply_table_request`로 적용한 다음 실행합니다.
 
 ```python
-from koko_table_server import QueryBuilder
+from kokotable_server import QueryBuilder
 
 result = (
     QueryBuilder(Order, request=request)
@@ -205,7 +205,7 @@ class ItemRow(SQLModel):
 | `types` | 쓸 수 있는 열의 타입. `number` · `datetime` · `boolean` · `text`에서 고릅니다. |
 | `compute` | 그룹에 속한 값의 목록을 받아 결과 하나를 돌려주는 함수. 빈 값(`None`)도 들어오며 순서는 정해져 있지 않습니다. |
 
-## FastAPI — koko_table_server.fastapi
+## FastAPI — kokotable_server.fastapi
 
 `[fastapi]`를 함께 설치했을 때만 쓸 수 있습니다.
 
@@ -251,9 +251,9 @@ table_query_router(
 |---|---|
 | `interpret(request_json)` | JSON 문자열을 `TableRequest`로 바꿉니다. 빈 값이면 `None`, JSON이 아니면 400, 형식이 틀리면 422입니다. |
 | `RequestInterpreter()` | `interpret(문자열)`과 `interpretDict(딕셔너리)`가 있는 클래스. 오류는 위와 같고, 빈 문자열은 `None` 대신 조건 없는 기본 요청이 됩니다. |
-| `contract.validate_strict(payload)` | 모르는 키가 있으면 Pydantic의 `ValidationError`를 냅니다. `koko_table_server.contract`에서 불러옵니다([엄격 검증](../server/README.md#엄격-검증)). |
+| `contract.validate_strict(payload)` | 모르는 키가 있으면 Pydantic의 `ValidationError`를 냅니다. `kokotable_server.contract`에서 불러옵니다([엄격 검증](../server/README.md#엄격-검증)). |
 
-전체 행을 뜻하는 `PAGE_SIZE_ALL`(999999)은 `koko_table_server.request`에 있습니다.
+전체 행을 뜻하는 `PAGE_SIZE_ALL`(999999)은 `kokotable_server.request`에 있습니다.
 
 ## 응답
 
@@ -291,7 +291,7 @@ table_query_router(
 직접 만든 `SELECT`를 피벗하려면 `PivotBuilder`를 씁니다.
 
 ```python
-from koko_table_server import PivotBuilder
+from kokotable_server import PivotBuilder
 
 result = PivotBuilder(session).from_query(select(sales)).pivot(spec).execute_long()
 ```
@@ -326,7 +326,7 @@ result = PivotBuilder(session).from_query(select(sales)).pivot(spec).execute_lon
 |---|---|
 | `TableLimits(...)` | 요청 상한. 항목과 기본값은 [요청 상한](../server/README.md#요청-상한)에 있습니다. |
 | `register_sqlite_functions(engine)` | SQLite에 없는 함수를 등록하고 엔진을 돌려줍니다. 다른 데이터베이스면 아무 일도 하지 않습니다. |
-| `set_now(clock)` | "최근 7일" 같은 기간의 기준 시각을 정합니다. 시각을 돌려주는 함수를 넘기고, `None`을 넘기면 서버의 현재 시각으로 돌아갑니다. `koko_table_server.query.filters.date`에서 불러옵니다. |
+| `set_now(clock)` | "최근 7일" 같은 기간의 기준 시각을 정합니다. 시각을 돌려주는 함수를 넘기고, `None`을 넘기면 서버의 현재 시각으로 돌아갑니다. `kokotable_server.query.filters.date`에서 불러옵니다. |
 | `export_table_request_schema()` · `export_table_request_schema_json()` | 요청 형식의 JSON Schema를 딕셔너리나 문자열로 돌려줍니다. |
 | `CONTRACT_VERSION` · `__version__` | [계약 번호와 릴리스 번호](../backend-contract.md#버전--릴리스-번호와-계약-번호) |
 
@@ -336,7 +336,7 @@ result = PivotBuilder(session).from_query(select(sales)).pivot(spec).execute_lon
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from koko_table_server.query.filters.date import set_now
+from kokotable_server.query.filters.date import set_now
 
 set_now(lambda: datetime.now(ZoneInfo("Asia/Seoul")))
 ```

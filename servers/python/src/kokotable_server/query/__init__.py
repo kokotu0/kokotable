@@ -5,7 +5,7 @@ QueryBuilder - Material React Table 호환 쿼리 빌더
 모듈화된 구조로 설계되어 유지보수와 확장이 용이합니다.
 
 사용 예시:
-    from koko_table_server.query import QueryBuilder
+    from kokotable_server.query import QueryBuilder
 
     from myapp.models import User  # any SQLModel table class
 

@@ -164,7 +164,7 @@ wheels = [
 ]
 
 [[package]]
-name = "koko-table-server"
+name = "kokotable-server"
 version = "0.102.0"
 source = { editable = "." }
 dependencies = [

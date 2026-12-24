@@ -18,9 +18,9 @@ from pydantic import TypeAdapter
 from sqlmodel import Session
 
 from examples.conformance.app import CONFORMANCE, REPO_ROOT, TABLES, Order, OrderRow, database_engine, load_seed, sqlite_engine
-from koko_table_server import ColumnSpec, GroupAggregation, HTTPException, PivotSpec, SourceRequest, TableQuery, TableRequest, response_to_json
-from koko_table_server.fastapi import QueryBody
-from koko_table_server.query.filters.date import set_now
+from kokotable_server import ColumnSpec, GroupAggregation, HTTPException, PivotSpec, SourceRequest, TableQuery, TableRequest, response_to_json
+from kokotable_server.fastapi import QueryBody
+from kokotable_server.query.filters.date import set_now
 
 PG_URL = os.environ.get("KOKO_CONFORMANCE_PG_URL")
 

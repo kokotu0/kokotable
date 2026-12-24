@@ -3,7 +3,7 @@
 #[path = "../examples/conformance/support.rs"]
 mod support;
 
-use koko_table_server::{
+use kokotable_server::{
     ColumnType, Db, PivotBody, Relation, Table, TableRequest, run_pivot, run_table_request, run_table_request_with_sql,
 };
 use serde_json::json;
@@ -167,7 +167,7 @@ async fn unknown_relation_operator_is_a_bad_request() {
 
 #[test]
 fn duplicate_and_builtin_aggregation_names_are_rejected() {
-    use koko_table_server::{ColumnType, Table};
+    use kokotable_server::{ColumnType, Table};
     let table = Table::new("test").aggregation("p90", ColumnType::is_numeric, support::percentile::p90);
     for name in ["p90", "sum", "", "bad__id", "1abc"] {
         assert!(
@@ -181,7 +181,7 @@ fn duplicate_and_builtin_aggregation_names_are_rejected() {
 
 #[tokio::test]
 async fn group_registration_is_local_and_preserves_column_permissions_and_types() {
-    use koko_table_server::ColumnType;
+    use kokotable_server::ColumnType;
     let db = seeded().await;
     let table = support::tables().into_iter().find(|t| t.name == "orders").unwrap();
     let other = table.clone().aggregation("double", ColumnType::is_numeric, |values| json!(values.len() * 2));

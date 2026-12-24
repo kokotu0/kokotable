@@ -27,26 +27,26 @@ from typing import (
     cast,
 )
 
-from koko_table_server.errors import HTTPException
-from koko_table_server.limits import DEFAULT_LIMITS, TableLimits, enforce_pivot_limits
-from koko_table_server.query import QueryBuilder
-from koko_table_server.query.builder import AUTO, as_conditions, resolve_deleted_column
-from koko_table_server.query.grouping.aggregate import GroupAggregation, group_registry
-from koko_table_server.query.scope import (
+from kokotable_server.errors import HTTPException
+from kokotable_server.limits import DEFAULT_LIMITS, TableLimits, enforce_pivot_limits
+from kokotable_server.query import QueryBuilder
+from kokotable_server.query.builder import AUTO, as_conditions, resolve_deleted_column
+from kokotable_server.query.grouping.aggregate import GroupAggregation, group_registry
+from kokotable_server.query.scope import (
     AllowedPaths,
     PathPolicy,
     check_relationship_deleted_columns,
     deleted_filtered_loads,
     response_relations,
 )
-from koko_table_server.request import RequestInterpreter, SourceRequest, TableRequest
-from koko_table_server.serialize import StandardResponse, StandardResponseMeta
+from kokotable_server.request import RequestInterpreter, SourceRequest, TableRequest
+from kokotable_server.serialize import StandardResponse, StandardResponseMeta
 from pydantic import BaseModel
 from sqlalchemy.sql import FromClause
 from sqlmodel import Session, SQLModel, col, select
 
 if TYPE_CHECKING:
-    from koko_table_server.pivot.types import PivotLongResult, PivotSpec
+    from kokotable_server.pivot.types import PivotLongResult, PivotSpec
 
 
 def _spec_sources(spec: "PivotSpec") -> set:
@@ -243,7 +243,7 @@ class TableQuery(Generic[M, R]):
         `meta`는 라벨과 열거형 등 표시 정보를 담는다. 생략하면 원래 값이 나간다.
         `code_name_loader`는 `type == "common_code"` 컬럼의 값을 이름으로 바꾸는 콜백이다.
         """
-        from koko_table_server.pivot import PivotBuilder
+        from kokotable_server.pivot import PivotBuilder
 
         enforce_pivot_limits(spec, self.limits)
         paths = _spec_paths(spec)

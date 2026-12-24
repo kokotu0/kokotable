@@ -6,7 +6,7 @@ that a request exceeds is a **400**, never a 500 from the driver (`too many SQL 
 
     TableQuery(Order, OrderOut, limits=TableLimits(max_page_size=500))
 
-Defaults are generous enough for the koko-table frontend; only `max_page_size` is off by
+Defaults are generous enough for the kokotable frontend; only `max_page_size` is off by
 default, because the frontend's "fetch all rows" (export) sends `pageSize: PAGE_SIZE_ALL`.
 Public endpoints should set it — export then needs its own, trusted endpoint.
 """
@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Optional
 
-from koko_table_server.errors import HTTPException
+from kokotable_server.errors import HTTPException
 
 if TYPE_CHECKING:
     from .pivot.types import PivotSpec

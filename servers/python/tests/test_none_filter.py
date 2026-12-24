@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from koko_table_server.errors import HTTPException
-from koko_table_server.query.builder import QueryBuilder
-from koko_table_server.request import ColumnFilter, FilterFns, Pagination, TableRequest
+from kokotable_server.errors import HTTPException
+from kokotable_server.query.builder import QueryBuilder
+from kokotable_server.request import ColumnFilter, FilterFns, Pagination, TableRequest
 
 from .models import Order
 

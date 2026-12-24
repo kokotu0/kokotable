@@ -13,7 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel
 
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 from .models import Article, Order, OrderItem, OrderStatus, Setting  # noqa: F401 - registers tables
 
