@@ -11,10 +11,16 @@ function seedRows(table: string) {
   let rows = rowsByTable.get(table);
   if (!rows) {
     const all = runClientCase({ table, request: {} } as ConformanceCase);
-    rows = new Map(all.rows!.map((r) => [r.idx, r]));
+    rows = new Map(all.rows!.map((r) => [r.idx, withoutNestedLists(r)]));
     rowsByTable.set(table, rows);
   }
   return rows;
+}
+
+/** 목록 안의 목록은 뺀다 — 응답에 실을지는 서버의 응답 모델이 정한다. 클라이언트의 행에만 있다. */
+function withoutNestedLists(row: Row): Row {
+  const bare = (child: Row) => Object.fromEntries(Object.entries(child).filter(([, value]) => !Array.isArray(value)));
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Array.isArray(value) ? value.map(bare) : value]));
 }
 
 function check(condition: unknown, impl: Impl, reason: string, value: unknown): asserts condition {
@@ -64,11 +70,12 @@ function normalized(draw: TableDraw, impl: Impl, outcome: Outcomes[Impl]) {
     return { rowCount, nodes };
   }
   const ids = new Set();
-  for (const row of rows) {
+  const shown = rows.map(withoutNestedLists);
+  for (const row of shown) {
     check(!ids.has(row.idx) && sameValue(row, seedRows(draw.table).get(row.idx)), impl, "행 값·중복", row);
     ids.add(row.idx);
   }
-  return { rowCount, rows };
+  return { rowCount, rows: shown };
 }
 
 function unordered(page: { rows?: Row[]; rowCount: number }) {
