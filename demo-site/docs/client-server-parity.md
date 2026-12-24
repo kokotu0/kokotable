@@ -37,7 +37,7 @@
 
 | 어디 | 설정 |
 |---|---|
-| Python | `koko_table_server.query.filters.date`의 `set_now(함수)` |
+| Python | `kokotable_server.query.filters.date`의 `set_now(함수)` |
 | Node | `runTableRequest` 옵션의 `now` |
 | Rust | 표 설정의 `period_date` |
 | Java | `Options`의 첫 번째 인자 |

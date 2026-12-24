@@ -1,8 +1,6 @@
 # Python 백엔드
 
-<a id="koko-table-server"></a>
-
-`koko-table-server`는 kokotable 표가 보낸 조회 조건을 SQLAlchemy 쿼리로 바꾸는 Python 패키지입니다. SQLModel이나 SQLAlchemy 모델이 있는 서버에 붙여 씁니다. 필터, 정렬, 페이지, 그룹, 집계, 피벗을 데이터베이스에서 처리합니다.
+`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQLAlchemy 쿼리로 바꾸는 Python 패키지입니다. SQLModel이나 SQLAlchemy 모델이 있는 서버에 붙여 씁니다. 필터, 정렬, 페이지, 그룹, 집계, 피벗을 데이터베이스에서 처리합니다.
 
 먼저 동작하는 서버를 보고 싶다면 [가장 작은 백엔드](examples/minimal/README.md)를 실행하세요. React 표와 연결하는 과정은 [서버에 연결하기](../guides/server-quickstart.md)에 있습니다.
 
@@ -23,19 +21,19 @@ pip install "./servers/python[fastapi]" uvicorn
 저장소를 내려받지 않고 GitHub에서 바로 설치할 수도 있습니다. `requirements.txt`에는 따옴표 안의 한 줄을 그대로 적습니다.
 
 ```bash
-pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.102.0#subdirectory=servers/python"
+pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.103.0#subdirectory=servers/python"
 ```
 
-`@server-v0.102.0`은 설치할 버전입니다. 이 부분을 빼면 그날의 최신 코드가 설치되므로 앱에서는 버전을 적어 두세요.
+`@server-v0.103.0`은 설치할 버전입니다. 이 부분을 빼면 그날의 최신 코드가 설치되므로 앱에서는 버전을 적어 두세요.
 
 uv를 쓴다면 `pyproject.toml`에 경로를 지정합니다.
 
 ```toml
 [project]
-dependencies = ["koko-table-server[fastapi]"]
+dependencies = ["kokotable-server[fastapi]"]
 
 [tool.uv.sources]
-koko-table-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "server-v0.102.0", subdirectory = "servers/python" }
+kokotable-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "server-v0.103.0", subdirectory = "servers/python" }
 ```
 
 `[fastapi]`는 아래에서 쓰는 FastAPI 라우터를 함께 설치합니다. 다른 프레임워크를 쓰면 빼도 됩니다. Pydantic 2.10, SQLModel 0.0.22, SQLAlchemy 2.0.36 이상을 사용합니다.
@@ -46,7 +44,7 @@ koko-table-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "s
 
 ```python
 from examples.app import Order, OrderRow, engine, get_session
-from koko_table_server import TableQuery, TableRequest
+from kokotable_server import TableQuery, TableRequest
 
 orders = TableQuery(Order, OrderRow)
 ```
@@ -75,7 +73,7 @@ FastAPI에서는 `table_query_router`가 조회 주소를 만듭니다. 표와 �
 
 ```python
 from fastapi import FastAPI
-from koko_table_server.fastapi import table_query_router
+from kokotable_server.fastapi import table_query_router
 
 app = FastAPI()
 app.include_router(table_query_router(Order, get_session, table=orders, prefix="/api/orders"))
@@ -93,8 +91,8 @@ app.include_router(table_query_router(Order, get_session, table=orders, prefix="
 
 ```python
 from fastapi import Depends
-from koko_table_server import response_to_json
-from koko_table_server.fastapi import QueryBody
+from kokotable_server import response_to_json
+from kokotable_server.fastapi import QueryBody
 from sqlmodel import Session
 
 @app.post("/api/orders/query")
@@ -106,7 +104,7 @@ def query_orders(request: QueryBody, session: Session = Depends(get_session)):
 
 ### SQLite와 PostgreSQL
 
-PostgreSQL은 앱의 SQLAlchemy 엔진을 그대로 쓰면 됩니다. 드라이버가 없다면 `pip install "psycopg[binary]"`로 설치하고 주소를 `postgresql+psycopg://…`로 적으세요. SQLite는 엔진을 만든 뒤 `register_sqlite_functions(engine)`을 한 번 호출하세요. SQLite에 없는 `regexp_replace`와 `trunc`를 등록하는 함수이며 `koko_table_server.sqlite_compat`에 있습니다.
+PostgreSQL은 앱의 SQLAlchemy 엔진을 그대로 쓰면 됩니다. 드라이버가 없다면 `pip install "psycopg[binary]"`로 설치하고 주소를 `postgresql+psycopg://…`로 적으세요. SQLite는 엔진을 만든 뒤 `register_sqlite_functions(engine)`을 한 번 호출하세요. SQLite에 없는 `regexp_replace`와 `trunc`를 등록하는 함수이며 `kokotable_server.sqlite_compat`에 있습니다.
 
 SQLModel 0.0.45부터 `datetime`으로 적은 열은 UTC로 저장됩니다. 이 열을 날짜로 거르거나 묶을 때 하루가 바뀌는 시각은 SQLite에서는 UTC 자정, PostgreSQL에서는 접속한 세션의 시간대 자정입니다. 한국 날짜로 나누려면 PostgreSQL 세션의 시간대를 `Asia/Seoul`로 정하거나, 열을 시간대가 없는 `NaiveDatetime`(pydantic)으로 적으세요.
 
@@ -288,8 +286,8 @@ POST 본문의 전체 크기와 SQL의 실행 시간은 이 설정으로 막지 
 ```python
 from fastapi import Body, Depends, HTTPException
 from pydantic import ValidationError
-from koko_table_server import TableRequest, response_to_json
-from koko_table_server.contract import validate_strict
+from kokotable_server import TableRequest, response_to_json
+from kokotable_server.contract import validate_strict
 
 DEBUG = True   # 운영 환경에서는 False
 
@@ -311,7 +309,7 @@ def query_orders(body: dict = Body(...), session: Session = Depends(get_session)
 합계나 평균으로 부족하면 Python 함수로 집계를 만들어 `aggregations`에 넘깁니다. 아래는 90번째 백분위수입니다. 프런트엔드에도 같은 이름의 함수를 등록해야 합니다([집계](../guides/aggregation.md#서버-모드에서-쓰기)).
 
 ```python
-from koko_table_server import GroupAggregation
+from kokotable_server import GroupAggregation
 
 def percentile90(values):
     numbers = sorted(value for value in values if value is not None)

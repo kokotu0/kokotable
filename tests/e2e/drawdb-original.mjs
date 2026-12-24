@@ -40,7 +40,7 @@ for (const [name, key] of [["seoul", "sales"], ["music", "music"]]) {
   };
 }
 
-const config = { configFile: "demo-site/vite.config.ts", base: "/koko-table/", logLevel: "error", build: { outDir: join(work, "site") } };
+const config = { configFile: "demo-site/vite.config.ts", base: "/kokotable/", logLevel: "error", build: { outDir: join(work, "site") } };
 await build(config);
 const site = await preview({ ...config, preview: { host: "127.0.0.1", port: 0, open: false } });
 const base = site.resolvedUrls.local[0];

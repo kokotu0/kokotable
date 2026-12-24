@@ -1,6 +1,6 @@
-# Rust 백엔드 (`koko-table-server-rs`)
+# Rust 백엔드 (`kokotable-server`)
 
-`koko-table-server-rs`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Rust 크레이트입니다. axum 같은 Rust 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. [SeaQuery](https://github.com/SeaQL/sea-query)로 SQL을 만들고 [sqlx](https://github.com/launchbadge/sqlx)로 실행합니다.
+`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Rust 크레이트입니다. axum 같은 Rust 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. [SeaQuery](https://github.com/SeaQL/sea-query)로 SQL을 만들고 [sqlx](https://github.com/launchbadge/sqlx)로 실행합니다.
 
 요청이 어떤 SQL이 되는지는 [백엔드 모듈이 하는 일](backend-modules.md)에, 함수와 타입의 전체 목록은 [Rust 백엔드 API](backend-rust-api.md)에 있습니다.
 
@@ -21,13 +21,13 @@ git clone https://github.com/kokotu0/kokotable.git
 ```toml
 # Cargo.toml
 [dependencies]
-koko-table-server-rs = { path = "kokotable/servers/rust", features = ["axum"] }
+kokotable-server = { path = "kokotable/servers/rust", features = ["axum"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 axum = "0.8"
 serde_json = "1"
 ```
 
-크레이트 이름은 `koko-table-server-rs`이고, 코드에서는 `koko_table_server`로 불러옵니다. `axum` 기능은 아래에서 쓰는 라우터를 추가합니다. SQLite는 함께 들어 있습니다.
+크레이트 이름은 `kokotable-server`이고, 코드에서는 `kokotable_server`로 불러옵니다. `axum` 기능은 아래에서 쓰는 라우터를 추가합니다. SQLite는 함께 들어 있습니다.
 
 <a id="3-표-선언"></a>
 <a id="주문과-연결된-고객-및-품목-공개하기"></a>
@@ -40,7 +40,7 @@ serde_json = "1"
 아래는 고객 한 명과 품목 여러 개가 연결된 주문의 예입니다. `src/main.rs`에 넣으세요.
 
 ```rust
-use koko_table_server::{ColumnType, Relation, Table};
+use kokotable_server::{ColumnType, Relation, Table};
 
 pub fn orders() -> Table {
     Table::new("orders")                                     // 데이터베이스의 테이블 이름
@@ -115,7 +115,7 @@ pub fn order_items() -> Table {
 `router`에 표를 넘기면 표마다 `/{표 이름}/query`와 `/{표 이름}/pivot` 주소가 열립니다. 아래 코드는 `/api/orders/query`와 `/api/orders/pivot`을 만듭니다.
 
 ```rust
-use koko_table_server::{Db, axum::router};
+use kokotable_server::{Db, axum::router};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -131,7 +131,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### 이미 있는 연결 풀 쓰기
 
-앱에 PostgreSQL 풀이 있으면 `Db::from(pg_pool)`로 넘깁니다. SQLite 풀은 `koko_table_server::sqlite_pool_options()`로 만드세요. 전역 검색에 필요한 함수를 연결마다 등록합니다. 연결을 직접 열었다면 `register_sqlite_functions(&mut conn).await?`를 호출합니다.
+앱에 PostgreSQL 풀이 있으면 `Db::from(pg_pool)`로 넘깁니다. SQLite 풀은 `kokotable_server::sqlite_pool_options()`로 만드세요. 전역 검색에 필요한 함수를 연결마다 등록합니다. 연결을 직접 열었다면 `register_sqlite_functions(&mut conn).await?`를 호출합니다.
 
 <a id="axum-없이-요청-읽기"></a>
 
@@ -140,9 +140,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 axum이 아니어도 됩니다. 본문을 `TableRequest`로 읽어 `run_table_request`에 넘기세요.
 
 ```rust
-use koko_table_server::{TableError, TableRequest, TableResponse, run_table_request};
+use kokotable_server::{TableError, TableRequest, TableResponse, run_table_request};
 
-async fn list_orders(db: &koko_table_server::Db, body: &[u8]) -> Result<TableResponse, TableError> {
+async fn list_orders(db: &kokotable_server::Db, body: &[u8]) -> Result<TableResponse, TableError> {
     let request: TableRequest = serde_json::from_slice(body)
         .map_err(|error| TableError { status: 422, detail: error.to_string(), cause: None })?;
     run_table_request(db, &orders(), &request).await
@@ -225,13 +225,13 @@ curl -s http://127.0.0.1:8791/orders/query -H 'Content-Type: application/json' -
 
 ```rust
 use axum::{Extension, Json, extract::State};
-use koko_table_server::{TableError, TableRequest, TableResponse, run_table_request};
+use kokotable_server::{TableError, TableRequest, TableResponse, run_table_request};
 
 #[derive(Clone)]
 struct OrdersAccess;   // 미들웨어: request.extensions_mut().insert(OrdersAccess)
 
 async fn query_orders(
-    State(db): State<koko_table_server::Db>,
+    State(db): State<kokotable_server::Db>,
     access: Option<Extension<OrdersAccess>>,
     Json(request): Json<TableRequest>,
 ) -> Result<Json<TableResponse>, TableError> {

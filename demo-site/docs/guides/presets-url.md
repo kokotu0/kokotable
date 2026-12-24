@@ -81,7 +81,7 @@ function Orders() {
 
 서버를 만들기 전에 화면부터 확인하려면 `createMemoryPresetStore({ delayMs: 300 })`을 넘기세요. 새로 고치면 지워지는 저장소이고, `delayMs`로 서버가 느릴 때를 흉내 냅니다. `seed`에는 처음부터 있을 프리셋을 적습니다.
 
-`koko-table-server`에는 프리셋 API가 없으므로 앱에서 만듭니다. 권한도 앱의 서버가 확인해야 합니다. 자세한 내용은 [서버에 프리셋 저장하기](../server/docs/preset-api.md)에 있습니다.
+`kokotable-server`에는 프리셋 API가 없으므로 앱에서 만듭니다. 권한도 앱의 서버가 확인해야 합니다. 자세한 내용은 [서버에 프리셋 저장하기](../server/docs/preset-api.md)에 있습니다.
 
 ## URL 동기화 — `urlSync`
 
