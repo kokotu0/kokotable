@@ -173,13 +173,26 @@ graded = TableQuery(
 
 `Records`는 주문 한 건을 거기에 딸린 줄(품목)까지 함께 읽고, 등록하고, 고치고, 지웁니다. `TableQuery`가 여러 건을 읽는다면 `Records`는 한 건을 다룹니다. 화면의 `onCommit`, `onSave`, `onCreate`, `onDelete`가 부를 주소를 만들 때 씁니다. 화면 쪽 코드는 [편집](editing.md#서버에-저장하기)에 있습니다.
 
-아래 코드는 저장소의 [`edit_app.py`](../../../servers/python/examples/edit_app.py)에서 가져왔습니다. `servers/python`에서 `python -m uvicorn examples.edit_app:app --port 8000`을 실행하면 그대로 돕니다.
+아래 코드는 저장소의 [`edit_app.py`](../../../servers/python/examples/edit_app.py)에서 가져왔습니다. `servers/python`에서 `python -m uvicorn examples.edit_app:app --port 8000`을 실행하면 그대로 돕니다. 아래 네 블록을 차례로 한 파일에 붙여도 같습니다.
 
 ### 모델
 
-주문과 줄에 삭제 표시를 답니다. `version`은 저장할 때마다 1씩 오르는 번호입니다.
+주문과 줄에 삭제 표시를 답니다. **`Field`는 `sqlmodel`이 아니라 `kokotable_server`에서 불러옵니다.** `deleted=True`는 그쪽에만 있습니다. `version`은 저장할 때마다 1씩 오르는 번호입니다.
 
 ```python file=servers/python/examples/edit_app.py
+from typing import Annotated, List, Optional
+
+from fastapi import Depends, FastAPI, Header
+from pydantic import ConfigDict
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import registry
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Relationship, Session, SQLModel
+
+from kokotable_server import Field, Records, partial
+
+
+# ── 테이블 ──────────────────────────────────────────────
 # 앱에서는 SQLModel 을 바로 상속하면 된다. 여기서는 다른 예제의 `Order` 와 이름이 섞이지 않게 등록부를 따로 둔다.
 class Base(SQLModel, registry=registry()):
     pass
@@ -240,6 +253,32 @@ class OrderNew(OrderIn):
 - `partial(OrderIn)`은 모든 칸을 생략할 수 있는 모델을 만듭니다. 한 칸만 고칠 때 씁니다. 줄의 모델도 함께 바뀝니다.
 - `extra="forbid"`는 모르는 칸을 오류로 만듭니다. 이 줄이 없으면 철자가 틀린 칸이나 본문에 잘못 넣은 `version`이 조용히 버려집니다.
 - `partial`은 테이블을 보지 않습니다. JSON 열에 모델의 목록을 담는다면 그 칸은 고치는 모델을 직접 적으세요.
+
+### 응답 모델과 데이터베이스
+
+화면이 고칠 때 돌려보낼 `idx`와 `version`을 응답에 넣습니다.
+
+```python file=servers/python/examples/edit_app.py
+class LineRow(SQLModel):
+    idx: int
+    product: str
+    qty: int
+
+
+class OrderRow(SQLModel):
+    idx: int
+    order_no: str
+    memo: Optional[str]
+    version: int  # 화면이 고칠 때 함께 돌려보낸다
+    lines: List[LineRow]
+
+
+# ── DB 와 세션 ──────────────────────────────────────────
+engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+# SQLite 는 켜야 외래 키를 지킨다. PostgreSQL 은 필요 없다
+event.listen(engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
+Base.metadata.create_all(engine)
+```
 
 ### 주소
 
@@ -313,9 +352,30 @@ def restore_order(idx: int, session: Db, where=Depends(mine)) -> int:
 - 예제의 `x-tenant` 헤더는 로그인을 대신한 것입니다. 실제 앱에서는 로그인한 사용자에게서 회사 번호를 얻으세요.
 - `Records(Order)`를 만들기 전에 관계로 이어진 모델을 모두 import하세요. 위의 `Order`는 `OrderLine`이 있어야 합니다.
 
+### 목록과 함께 쓰기
+
+같은 주문을 표로도 보여 주려면 위 파일의 `app = FastAPI(…)` 바로 아래에 표의 주소를 더합니다. 볼 수 있는 행의 조건도 `mine`을 함께 씁니다.
+
+```python
+from kokotable_server import TableQuery
+from kokotable_server.fastapi import table_query_router
+from sqlmodel import select
+
+orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
+app.include_router(table_query_router(orders, get_session, scope=mine, prefix="/api/orders"))
+```
+
+- **`/api/orders/{idx}`보다 먼저 등록하세요.** 나중에 등록하면 `GET /api/orders/query`가 `query`를 주문 번호로 읽어 422를 돌려줍니다. 표가 쓰는 POST는 순서와 상관없습니다.
+- `OrderRow`에 `lines`가 있으므로 화면에서 [`{ key: "lines.qty", reduce: "sum" }`](computed-columns.md#목록의-값을-하나로-줄이기--reduce) 열로 총 수량을 보여 주고 정렬할 수 있습니다.
+- [서버에 연결하기](server-quickstart.md)의 `app.py`에 붙인다면 `Order`에 `version`, `deleted`, `lines`를, `OrderRow`에 `version`과 `lines`를 더하세요. `customer_idx`와 `ordered_at`처럼 비울 수 없는 열은 입력 모델에 적거나 `create_order`에서 `tenant_idx`처럼 서버가 채웁니다. 빠뜨리면 400 `customer_idx: 값이 필요합니다`가 납니다.
+
+### 업무 규칙 더하기
+
 문서번호 붙이기나 상태를 바꿔도 되는지 확인하는 일은 `Records`를 물려받아 감쌉니다.
 
 ```python
+from fastapi import HTTPException
+
 class Orders(Records[Order]):
     def patch(self, session, key, data, **options):
         if self.get(session, key, where=options.get("where")).memo == "마감":
@@ -324,6 +384,8 @@ class Orders(Records[Order]):
 
 records = Orders(Order, version="version")
 ```
+
+`update`와 `delete`에는 이 규칙이 걸리지 않습니다. 그 주소도 연다면 같은 방법으로 감싸세요.
 
 ### 메서드
 

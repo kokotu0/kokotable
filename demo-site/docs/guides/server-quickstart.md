@@ -304,5 +304,6 @@ const res = await fetch("/api/orders/query", {
 |---|---|
 | 요청이 실패할 때 원인 찾기 | [문제 해결](../troubleshooting.md#조회) |
 | 표에서 고친 값을 저장하기 | [편집](editing.md#서버에-저장하기) |
+| 품목의 수량 합계를 열로 보여 주기 | [계산 열](computed-columns.md#목록의-값을-하나로-줄이기--reduce) |
 | 요청과 응답의 모든 필드, 저장 뒤 새로고침 알아보기 | [서버 모드](server-mode.md) |
 | 내 API의 요청 형식에 맞추기 | [요청을 직접 처리할 때](../backend-contract.md#요청을-직접-처리할-때) |
