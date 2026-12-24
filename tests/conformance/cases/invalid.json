@@ -1141,6 +1141,13 @@
       "modes": ["server"],
       "request": {"paginaton": {"pageIndex": 0, "pageSize": 5}},
       "expect": {"error": {"status": 400, "detail": "request: 계약(table-request.schema.json)에 맞지 않는다 — / must NOT have additional properties ('paginaton')"}}
+    },
+    {
+      "case": "isEmpty 의 값이 객체면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "amount", "value": {"a": 1}}], "columnFilterFns": {"amount": "isEmpty"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "필터 값 형식이 올바르지 않다"}}
     }
   ]
 }

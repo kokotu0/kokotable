@@ -77,7 +77,7 @@ class ListFilter(BaseFilter[ListOperator]):
         if not isinstance(value, list):
             value = [value]
         # 받은 그대로 두 칸이면 범위다 — 빈 칸을 뺀 뒤에 세면 세 칸짜리 목록이 범위가 된다
-        if operator == "between" and len(value) == 2 and EMPTY_FILTER_VALUE not in value:
+        if operator == "between" and len(value) == 2:
             # 비어 있는 끝(null · 빈 글자)은 열린 경계다
             low, high = value
             bounds = []

@@ -117,7 +117,11 @@ impl<'a> Ctx<'a> {
                 Num::Int(i) => SqlValue::BigInt(Some(i)),
                 Num::Float(f) => SqlValue::Double(Some(f)),
             })),
-            ColumnType::Text | ColumnType::Enum => Ok(Some(SqlValue::String(Some(py_str(value))))),
+            // 글자 칸의 참거짓은 'true' · 'false' 다 — 파이썬 글자('True')면 대소문자를 가리는 비교가 다른 서버와 갈린다
+            ColumnType::Text | ColumnType::Enum => Ok(Some(SqlValue::String(Some(match value {
+                Value::Bool(b) => b.to_string(),
+                other => py_str(other),
+            })))),
             ColumnType::Boolean => Ok(Some(self.sql_bool(to_bool(value)?))),
             ColumnType::Date | ColumnType::DateTime => match value {
                 Value::String(text) => {

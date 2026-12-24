@@ -108,6 +108,16 @@ impl Ctx<'_> {
 
     fn scalar_condition(&self, scalar: &Scalar, op: &str, value: &Value) -> Result<Expr, FilterError> {
         let kind = scalar.kind;
+        let non_scalar = match value {
+            Value::Object(_) => true,
+            Value::Array(items) => items.iter().any(|item| item.is_array() || item.is_object()),
+            _ => false,
+        };
+        if non_scalar {
+            return Err(FilterError::Invalid(
+                "필터 값 형식이 올바르지 않다 (스칼라 또는 스칼라 목록이어야 한다)".into(),
+            ));
+        }
         if op == "isEmpty" {
             // 모든 타입에서 NULL 만 빈 칸이다(빈 글자 · 공백은 값). `false` 는 반대
             let column = scalar.expr.clone();
@@ -138,16 +148,6 @@ impl Ctx<'_> {
                     }
                 }
             }
-        }
-        let non_scalar = match value {
-            Value::Object(_) => true,
-            Value::Array(items) => items.iter().any(|item| item.is_array() || item.is_object()),
-            _ => false,
-        };
-        if non_scalar {
-            return Err(FilterError::Invalid(
-                "필터 값 형식이 올바르지 않다 (스칼라 또는 스칼라 목록이어야 한다)".into(),
-            ));
         }
         let condition = if kind.is_numeric() && NUMBER_OPERATORS.contains(&op) {
             self.number_condition(scalar, op, value)?

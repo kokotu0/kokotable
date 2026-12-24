@@ -1741,6 +1741,13 @@
       "expect": {"error": {"status": 400, "detailContains": "관계 필터 조건 형식이 올바르지 않습니다: column · operator · value 가 필요하다"}}
     },
     {
+      "case": "관계 조건에서도 글자 칸의 참거짓은 소문자 글자다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "customer", "value": {"groups": [{"conditions": [{"column": "grade", "operator": "greaterThan", "value": true}]}]}}], "columnFilterFns": {"customer": "hasAny"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
       "case": "수량 비교의 대상과 수량이 32비트를 넘어도 오류가 아니라 0건이다",
       "table": "orders",
       "modes": ["server"],
