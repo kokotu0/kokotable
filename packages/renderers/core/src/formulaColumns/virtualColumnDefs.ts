@@ -5,6 +5,7 @@ import { formatByDataType } from "../../../../core/src/columns/cellDecor";
 import { cellOptionLabelsOf } from "../../../../core/src/columns/cellDecor";
 import { tableLocaleOf } from "../../../../core/src/tableLocale";
 import { DEFAULT_OPTION_LABELS } from "../../../../core/src/columns/optionLabels";
+import { isReducedId } from "../../../../core/src/columns/reduce";
 import { describeColumns } from "../../../../core/src/addons/describeColumns";
 import { markFormulaDisplayColumn } from "../../../../core/src/formulaColumns/evaluate";
 import type { VirtualColumnField, VirtualColumnType } from "./expression";
@@ -73,7 +74,7 @@ export function virtualColumnDefs<T extends RowData>(
 
 /**
  * 수식에 참조할 수 있는 필드 목록 — `describeColumns(columns)` 로 컬럼 id·헤더를 뽑는다.
- * 표시 전용 컬럼(`koko-`)과 값 보관 전용(`visibility: "never"`) 컬럼, 식 열 자신(`vc_`)은 제외한다.
+ * 표시 전용 컬럼(`koko-`)과 값 보관 전용(`visibility: "never"`) 컬럼, 식 열 자신(`vc_`), 목록을 줄인 열(`reduce`)은 제외한다.
  *
  * @param options - 식 열 자체를 제외할 슬롯 접두사. 기본 vc_.
  */
@@ -83,6 +84,6 @@ export function virtualColumnFields<T extends RowData>(
 ): VirtualColumnField[] {
   const prefix = options.slotPrefix ?? "vc_";
   return describeColumns(columns)
-    .filter((c) => c.visibility !== "never" && !c.id.startsWith(prefix))
+    .filter((c) => c.visibility !== "never" && !c.id.startsWith(prefix) && !isReducedId(c.id))
     .map((c) => ({ key: c.id, header: c.header }));
 }

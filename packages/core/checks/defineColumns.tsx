@@ -128,6 +128,43 @@ defineColumns<Sale>([{ type: "relation", key: "details", header: "품목", field
 defineColumns<Sale>([{ type: "relation", key: "details", header: "품목", fields: [{ key: "parts.cod", header: "부품" }] }]);
 
 // ─────────────────────────────────────────────────────────────
+// 목록을 지나는 키 — 값이 여럿이라 줄이는 법(reduce)이 있어야 하고, 끝이 또 목록이면 관계 필터를 건다
+// ─────────────────────────────────────────────────────────────
+defineColumns<Sale>([
+  { type: "number", key: "details.quantity", reduce: "sum", header: "총 수량", group: true, agg: "sum", total: "sum", cell: { format: { unit: "개" } } },
+  { type: "number", key: "details.quantity", reduce: "count", header: "줄 수", cell: ({ value }) => { const n: number = value; return n.toFixed(); } },
+  { type: "number", key: "details.quantity", reduce: "max", header: "최대 수량", cell: ({ value }) => { const n: number | null = value; return n; } },
+  { type: "text", key: "details.product.name", reduce: "min", header: "첫 품목", cell: ({ value }) => value?.toUpperCase() },
+  { type: "number", key: "details.parts.code", reduce: "count", header: "부품 수" },
+  { type: "text", key: "shop.staff.name", reduce: "max", header: "직원" },
+  { type: "relation", key: "details.parts", header: "부품", fields: [{ key: "code", header: "번호" }], cell: ({ value }) => value.length },
+  // @ts-expect-error — 목록을 지나는 키에는 줄이는 법이 있어야 한다
+  { type: "number", key: "details.quantity", header: "수량" },
+  // @ts-expect-error — 목록을 지나지 않는 키는 줄일 것이 없다
+  { type: "number", key: "amount", reduce: "sum", header: "금액" },
+  // @ts-expect-error — 없는 줄이는 법
+  { type: "number", key: "details.quantity", reduce: "avg", header: "평균 수량" },
+  // @ts-expect-error — 목록 안의 오타
+  { type: "number", key: "details.quantty", reduce: "sum", header: "총 수량" },
+  // @ts-expect-error — 합계와 개수는 숫자 열이다
+  { type: "text", key: "details.product.name", reduce: "count", header: "품목 수" },
+  // @ts-expect-error — 더할 수 있는 것은 숫자다(글자로 오는 소수가 있어 글자는 막지 못한다)
+  { type: "number", key: "details.product", reduce: "sum", header: "품목" },
+  // @ts-expect-error — 줄이 없으면 최대도 없다
+  { type: "number", key: "details.quantity", reduce: "max", header: "최대 수량", cell: ({ value }) => value.toFixed() },
+  // @ts-expect-error — 여러 줄에서 나온 값은 고칠 수 없다
+  { type: "number", key: "details.quantity", reduce: "sum", header: "총 수량", edit: true },
+  // @ts-expect-error — id 는 경로와 줄이는 법에서 나온다
+  { type: "number", key: "details.quantity", id: "total", reduce: "sum", header: "총 수량" },
+  // @ts-expect-error — 안쪽 목록의 필드 오타
+  { type: "relation", key: "details.parts", header: "부품", fields: [{ key: "cod", header: "번호" }] },
+  // 행의 타입이 안쪽을 모르면 목록인지도 모른다
+  { type: "number", key: "extra.lines.qty", reduce: "sum", header: "그 밖" },
+]);
+defineColumns<Record<string, unknown>>([{ type: "number", key: "details.quantity", reduce: "sum", header: "총 수량" }, { type: "text", key: "code", header: "번호" }]);
+defineColumns<Record<string, any>>([{ type: "number", key: "details.quantity", reduce: "max", header: "최대 수량" }, { type: "text", key: "code", header: "번호" }]);
+
+// ─────────────────────────────────────────────────────────────
 // 값만 적은 선택지도 { value, label } 처럼 그 열의 값이어야 한다
 // ─────────────────────────────────────────────────────────────
 const STATES = ["대기", "완료"];

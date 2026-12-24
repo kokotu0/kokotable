@@ -13,7 +13,7 @@ import type { TableColumnDefs } from "../types/column";
 import type { SortEntry } from "../contract";
 import { columnKey } from "../columnFilters/deriveOperators";
 import { flattenColumnDefs } from "../columns/read";
-import { getValue, pathAccessor } from "../utils/getValue";
+import { getValue, isPathAccessor, pathAccessor } from "../utils/getValue";
 import { computedAccessorOf } from "../filters/registry";
 
 export { computedAccessorOf };
@@ -42,8 +42,9 @@ export function createQueryReader<T extends RowData>(
   }
   for (const column of flattenColumnDefs(columns)) {
     const key = columnKey(column);
-    const accessor = computedAccessorOf(column);
-    if (key && accessor) readers.set(key, accessor);
+    const accessor = (column as { accessorFn?: (row: unknown, index: number) => unknown }).accessorFn;
+    // 거를 때와 달리 관계 열도 자기 accessor 로 읽는다 — 목록 안의 목록은 경로로 읽히지 않아 내보낸 칸이 빈다
+    if (key && typeof accessor === "function" && !isPathAccessor(accessor)) readers.set(key, (row) => accessor(row, -1));
   }
   if (readers.size === 0) return getValue;
   return (row, path) => {

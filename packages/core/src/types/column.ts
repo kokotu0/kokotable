@@ -225,6 +225,20 @@ export type Path<T, D extends 0 | 1 | 2 | 3 = 3> =
  */
 export type RelationPath<V> = [DeepPath<NonNullable<V>>] extends [never] ? string : DeepPath<NonNullable<V>>;
 
+/**
+ * 행에서 시작해 **목록을 하나라도 지나는** 경로 (`"details.quantity"`) — `Path` 가 멈추는 자리의 안쪽이다. 깊이는 `Path` 처럼 3단까지.
+ * 값의 안쪽을 타입이 모르면(`unknown`) 그 아래는 아무 이름이나 받는다.
+ */
+export type ListPath<T, D extends 0 | 1 | 2 | 3 = 3> =
+  [D] extends [0] ? never
+    : T extends PathLeaf ? never
+      : {
+        [K in Extract<keyof T, string>]:
+          unknown extends T[K] ? `${K}.${string}`
+            : NonNullable<T[K]> extends readonly unknown[] ? `${K}.${DeepPath<NonNullable<T[K]>, Prev[D]>}`
+            : NonNullable<T[K]> extends PathLeaf ? never : `${K}.${ListPath<NonNullable<T[K]>, Prev[D]>}`;
+      }[Extract<keyof T, string>];
+
 type DeepPath<T, D extends 0 | 1 | 2 | 3 = 3> =
   [D] extends [0] ? never
     // 목록의 목록은 풀지 않는다 — 자기 목록을 담는 타입(json)이면 끝나지 않는다
@@ -243,6 +257,14 @@ export type ValueOfKey<T, K extends string> =
     : K extends `${infer Head}.${infer Rest}`
       ? Head extends keyof T ? ValueOfKey<NonNullable<T[Head]>, Rest> : unknown
       : unknown;
+
+/** `ListPath` 의 끝에 있는 값 하나의 타입 — 목록은 그 안의 것으로 푼다 */
+export type ItemOfKey<T, K extends string> =
+  T extends readonly (infer E)[] ? ItemOfKey<NonNullable<E>, K>
+    : K extends keyof T ? T[K]
+      : K extends `${infer Head}.${infer Rest}`
+        ? Head extends keyof T ? ItemOfKey<NonNullable<T[Head]>, Rest> : unknown
+        : unknown;
 
 /**
  * 이종 컬럼 배열.

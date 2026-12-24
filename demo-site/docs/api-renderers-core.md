@@ -6546,7 +6546,7 @@ function virtualColumnDefs<T extends RowData>(spec: Record<string, VirtualColumn
 함수 · `packages/renderers/core/src/formulaColumns/virtualColumnDefs.ts`
 
 수식에 참조할 수 있는 필드 목록 — `describeColumns(columns)` 로 컬럼 id·헤더를 뽑는다.
-표시 전용 컬럼(`koko-`)과 값 보관 전용(`visibility: "never"`) 컬럼, 식 열 자신(`vc_`)은 제외한다.
+표시 전용 컬럼(`koko-`)과 값 보관 전용(`visibility: "never"`) 컬럼, 식 열 자신(`vc_`), 목록을 줄인 열(`reduce`)은 제외한다.
 
 ```ts
 function virtualColumnFields<T extends RowData>(columns: TableColumnDefs<T>, options?: { slotPrefix?: string }): VirtualColumnField[]

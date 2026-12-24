@@ -328,12 +328,14 @@ interface GroupRow
 ```ts
 { type: "number", key: "amount", header: "금액", cell: { format: { currency: "KRW" } } }
 { type: "number", id: "lineTotal", header: "품목 금액", value: (row) => row.unit_price * row.quantity }
+{ type: "number", key: "details.quantity", reduce: "sum", header: "총 수량" }
 { type: "display", id: "actions", header: "", cell: ({ row }) => <RowMenu row={row} /> }
 ```
 
 ```ts
 type KokoColumn<T extends RowData> =
   | { [K in Path<T>]: KeyedColumn<T, K> }[Path<T>]
+  | { [K in ListPath<T>]: ListColumn<T, K> }[ListPath<T>]
   | ComputedColumn<T>
   | FilterOnlyColumn<T>
   | DisplayColumn<T>;

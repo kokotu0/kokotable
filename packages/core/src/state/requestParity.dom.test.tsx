@@ -354,3 +354,29 @@ describe("결함 15 — 전역검색 기본 대상은 텍스트 계열 컬럼", 
     expect(ids(result.current.data.rows)).toEqual([2, 5]);
   });
 });
+
+describe("목록을 줄인 열(reduce)은 id 그대로 요청에 실린다", () => {
+  const reduced = defineColumns<Row>([
+    { type: "text", key: "status", header: "상태", group: true },
+    { type: "number", key: "items.quantity", reduce: "sum", header: "총 수량", agg: "sum" },
+    { type: "number", key: "items.quantity", reduce: "max", header: "최대 수량" },
+  ]);
+
+  it("필터 · 정렬 · 집계의 이름이 `경로:줄이는 법` 이고, 화면의 답도 그 값으로 걸러진다", () => {
+    const { result } = setup(rows, reduced);
+    act(() => {
+      result.current.search.setOperator("items.quantity:sum", "greaterThan");
+      result.current.search.setFilter("items.quantity:sum", 1);
+      result.current.search.setSorting([{ id: "items.quantity:max", desc: true }]);
+      result.current.search.apply();
+    });
+    const { request } = result.current.search;
+    expect(request.columnFilters).toEqual([{ id: "items.quantity:sum", value: 1 }]);
+    expect(request.columnFilterFns).toMatchObject({ "items.quantity:sum": "greaterThan" });
+    expect(request.sorting).toEqual([{ id: "items.quantity:max", desc: true }]);
+    expect(ids(result.current.data.rows)).toEqual([2, 1, 5]);
+
+    act(() => { result.current.search.setGrouping(["status"]); });
+    expect(result.current.search.request.aggregation).toEqual({ "items.quantity:sum": ["sum"] });
+  });
+});

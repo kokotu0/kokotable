@@ -19,6 +19,18 @@ function readKeys(current: unknown, keys: string[]): unknown {
   return current;
 }
 
+/**
+ * 경로가 닿는 값을 모두 모은다 — 목록을 지나면 그 안의 것마다 하나씩이고, 끝이 목록이면 그 안의 것들이다. 빈 값(null · undefined)은 뺀다.
+ *
+ * @param current - 읽기 시작할 값.
+ * @param keys - 점으로 나눈 경로.
+ */
+export function valuesThrough(current: unknown, keys: string[]): unknown[] {
+  if (current == null) return [];
+  if (Array.isArray(current)) return current.flatMap((entry) => valuesThrough(entry, keys));
+  return keys.length === 0 ? [current] : valuesThrough((current as Record<string, unknown>)[keys[0]!], keys.slice(1));
+}
+
 // `defineColumns` 가 key 로 만든 '경로를 읽기만 하는' accessor. 조회 단계는 이것을 행 경로 읽기와 같다고 보고,
 // 이 표시가 없는 accessorFn(앱이 넣은 계산)만 따로 불러 값을 얻는다
 const PATH_ACCESSORS = new WeakSet<object>();

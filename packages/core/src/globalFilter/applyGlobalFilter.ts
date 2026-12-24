@@ -4,6 +4,7 @@ import type { TableRequest } from "../contract";
 import type { ClientQueryOptions } from "../client/runClientQuery";
 import { columnKey, columnMap } from "../columnFilters/deriveOperators";
 import { flattenColumnDefs } from "../columns/read";
+import { isReducedId } from "../columns/reduce";
 import { isVirtualColumn, resolveDataKind } from "../filters/registry";
 import { normalizeSearchText } from "../utils/compare";
 import { computedAccessorOf } from "../client/rowValue";
@@ -14,7 +15,7 @@ import { isFormulaDisplayColumn } from "../formulaColumns/evaluate";
  *
  * 서버 자동 탐색이 varchar/text/enum 만 보는 것과 맞춘 것이다. 숫자·날짜·boolean 을
  * 문자열화해 검색하면 `"12"` 가 idx 나 `2024-12-31` 에 걸려 서버와 결과가 갈렸다.
- * 관계·선형 같은 가상 열도 뺀다 (서버는 relationship 을 탐색하지 않는다). 식 열도 서버 자동 탐색에 없어 뺀다.
+ * 관계·선형 같은 가상 열도 뺀다 (서버는 relationship 을 탐색하지 않는다). 식 열과 목록을 줄인 열(`reduce`)도 서버 자동 탐색에 없어 뺀다.
  */
 export function defaultGlobalFilterFields<T extends RowData>(columns: TableColumnDefs<T>): string[] {
   const fields: string[] = [];
@@ -22,7 +23,7 @@ export function defaultGlobalFilterFields<T extends RowData>(columns: TableColum
     if (isVirtualColumn(column) || isFormulaDisplayColumn(column)) continue;
     if (resolveDataKind(column) !== "text") continue;
     const key = columnKey(column);
-    if (key) fields.push(key);
+    if (key && !isReducedId(key)) fields.push(key);
   }
   return fields;
 }
