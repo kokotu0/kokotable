@@ -107,3 +107,15 @@ def test_each_level_counts_as_a_lookup(db: Session) -> None:
     with pytest.raises(HTTPException) as error:
         found(db, ("lines.parts", "hasAll", both), table=table)
     assert "6개, 최대 5" in error.value.detail
+
+
+def test_a_quantity_needs_a_quantity_column(db: Session) -> None:
+    """줄의 수량 열은 `quantity` 가 아니라 `qty` 다 — 수량 조건을 말없이 빼지 않는다. 있는지만 물으면 필요 없다."""
+    value = {"relation": "lines", "terms": [{"target_idx": 1, "quantity": 99}]}
+    table = TableQuery(Shipment, extra_paths=["lines.*"])
+    with pytest.raises(HTTPException) as error:
+        table.run(db, request(**filters(("lines", "linearContains", value))))
+    assert (error.value.status_code, "lines.quantity" in error.value.detail) == (400, True)
+    assert [row.idx for row in table.run(db, request(**filters(("lines", "linearExists", value)))).data] == [1]
+    named = {**value, "quantity_field": "qty"}
+    assert table.run(db, request(**filters(("lines", "linearContains", named)))).data == []

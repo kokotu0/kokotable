@@ -1739,13 +1739,6 @@
       "modes": ["server"],
       "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "equals"}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "관계 필터 조건 형식이 올바르지 않습니다: column · operator · value 가 필요하다"}}
-    },
-    {
-      "case": "수량을 묻는데 기본 수량 열이 없으면 400",
-      "table": "orders",
-      "modes": ["server"],
-      "request": {"columnFilters": [{"id": "items", "value": {"mode": "contains", "terms": [{"target_idx": 500, "quantity": 2}], "match_all": true, "target_fk": "unit_price", "relation": "items"}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
-      "expect": {"error": {"status": 400}}
     }
   ]
 }

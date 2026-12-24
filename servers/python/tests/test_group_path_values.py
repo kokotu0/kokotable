@@ -1,10 +1,10 @@
 """펼친 그룹의 값이 열의 타입에 맞지 않으면 그런 그룹이 없는 것이다 — PostgreSQL 이 500 을 내지 않는다.
 
-진짜 enum 열은 공통 시험의 표에 없어 여기서 본다.
+진짜 enum 열은 공통 시험의 표에 없다. 날짜 · 시각 · 수식의 값은 Java 서버가 아직 400 을 내어 공통 시험에 두지 않았다.
 """
 
 import enum
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Iterator, Optional
 
 import pytest
@@ -36,6 +36,7 @@ class Sample(Base, table=True):
     grade: Grade = Grade.GOOD
     size: Size = Size.SMALL
     day: date = date(2026, 2, 1)
+    at: datetime = datetime(2026, 2, 1, 9, tzinfo=timezone.utc)
 
 
 @pytest.fixture(params=DATABASES)
@@ -58,13 +59,16 @@ def db(request: pytest.FixtureRequest) -> Iterator[Session]:
         *[("size", value, []) for value in (3, "2")],
         *[("name", value, []) for value in (True, 1.5)],
         *[("day", value, []) for value in ("abc", 5, False)],
+        *[("at", value, []) for value in ("abc", 5, True)],
         *[("label", value, []) for value in (True, 5)],
+        ("twice", 4, [2]),
+        ("twice", "abc", []),
     ],
 )
 def test_opening_a_group(db: Session, key, value, expected) -> None:
     request = TableRequest.model_validate(
         {
-            "virtualColumns": {"label": {"expr": "[{name}]", "type": "string"}},
+            "virtualColumns": {"label": {"expr": "[{name}]", "type": "string"}, "twice": {"expr": "{idx} * 2", "type": "number"}},
             "grouping": [key],
             "groupExpansion": {"path": [{"key": key, "value": value}], "offset": 0, "limit": 10},
         }
