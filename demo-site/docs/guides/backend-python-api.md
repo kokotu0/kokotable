@@ -59,7 +59,7 @@ TableQuery(
 | 인자 | 뜻 |
 |---|---|
 | `request` | `TableRequest`. 생략하면 조건 없이 첫 페이지 10건 |
-| `where` | 서버가 추가하는 조건 하나나 목록. 예: `Order.tenant_idx == 7`. 넘긴 값이 `None`이나 빈 목록이면 `TypeError`입니다. |
+| `where` | 서버가 추가하는 조건 하나나 목록. 예: `Order.tenant_idx == 7`. 넘긴 값이 `None`이나 빈 목록이거나 목록에 `None`이 섞여 있으면 `TypeError`입니다. |
 | `with_deleted` | `True`면 삭제된 행도 모두 조회. `[OrderItem]`처럼 적으면 그 모델의 삭제된 행만 함께 조회 |
 | `unlock` | 이번 호출에서만 열 `Secret` 열. 예: `[Order.cost]` |
 | `paginate` | `False`면 페이지로 자르지 않음 |

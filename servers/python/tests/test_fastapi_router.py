@@ -132,13 +132,18 @@ def test_scope_must_be_given() -> None:
     """빠뜨린 권한은 앱이 뜰 때 드러난다 — 남의 행이 나간 뒤가 아니라."""
     with pytest.raises(TypeError, match="scope=ALL_ROWS"):
         table_query_router(ORDERS, lambda: None, scope=None)
+    with pytest.raises(TypeError, match="조건을 돌려주는 함수"):
+        table_query_router(ORDERS, lambda: None, scope=Order.status == "완료")
     with pytest.raises(TypeError, match="scope"):
         table_query_router(ORDERS, lambda: None)
 
 
-@pytest.mark.parametrize("forgotten", [None, [], [None]])
+@pytest.mark.parametrize(
+    "forgotten",
+    [None, [], [None], [None, Order.status == "완료"], [ALL_ROWS], [ALL_ROWS, Order.status == "완료"], True, False, [True]],
+)
 def test_scope_that_gives_no_condition_is_an_error_not_every_row(session, forgotten) -> None:
-    """`return` 을 빠뜨린 scope 는 None 을 돌려준다. 그때 모든 행이 나가면 안 된다."""
+    """`return` 을 빠뜨린 함수는 None 을 돌려준다. 그때 모든 행이 나가거나, 제한 둘 가운데 하나만 남으면 안 된다."""
     app = FastAPI()
     app.include_router(table_query_router(ORDERS, lambda: session, scope=lambda: forgotten, prefix="/orders"))
     client = TestClient(app)

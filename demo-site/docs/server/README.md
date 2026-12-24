@@ -286,7 +286,7 @@ app.include_router(table_query_router(orders, get_session, scope=tenant_scope, p
 ```
 
 - **[HTTP 연결](#fastapi-in-ten-lines)에서 등록한 주소가 있으면 이 코드로 바꾸세요.** 같은 주소를 두 번 등록하면 먼저 등록한 쪽이 요청을 받아 조건이 빠질 수 있습니다.
-- 조건이 여러 개면 목록으로 돌려줍니다.
+- 조건이 여러 개면 목록으로 돌려줍니다. 목록에 `None`이 하나라도 섞여 있으면 오류입니다. 제한 하나가 빠진 채로 행이 나가지 않습니다.
 - **모든 행은 `ALL_ROWS`로만 열립니다.** 관리자처럼 모두 볼 사람에게는 함수가 `ALL_ROWS`를 돌려주세요. `None`이나 빈 목록은 `TypeError`입니다. `where=`도 같습니다.
 - 메서드를 직접 호출할 때는 `where=`로 넘깁니다. `run`, `pivot`, `select`에 각각 지정해야 합니다.
 

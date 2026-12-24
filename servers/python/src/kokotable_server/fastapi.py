@@ -85,8 +85,10 @@ def table_query_router(
         path, prefix, tags: `APIRouter` 의 것과 같다.
         allow_get: False 면 `POST` 만 연다 (`GET` 은 405).
     """
-    if scope is None:
-        raise TypeError("scope 가 없습니다. 누구에게나 모든 행을 보여 줄 표는 scope=ALL_ROWS 로 적습니다")
+    if not callable(scope):
+        raise TypeError(
+            "scope 는 볼 수 있는 행의 조건을 돌려주는 함수입니다. 누구에게나 모든 행을 보여 줄 표는 scope=ALL_ROWS 로 적습니다"
+        )
     router = APIRouter(prefix=prefix, tags=list(tags or []), route_class=_TableRoute)
     # 칸의 이름은 요청이 부르는 이름이어야 한다 — 화면은 받은 이름으로 거르고 정렬한다
     answer = {"response_model": orders.response, "response_model_by_alias": False}

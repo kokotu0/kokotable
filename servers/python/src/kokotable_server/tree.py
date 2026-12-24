@@ -6,7 +6,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
-from typing import Any, Callable, Iterator, List, Optional
+from typing import Any, Callable, Iterable, Iterator, List, Optional
 
 from sqlalchemy import Boolean, Column, Join, inspect
 from sqlalchemy.orm import ONETOMANY, RelationshipProperty, Session, selectinload
@@ -31,12 +31,16 @@ def as_conditions(where: Any) -> List[Any]:
     """
     if where is ALL_ROWS:
         return []
-    given = [where] if where is None or isinstance(where, ClauseElement) else where
-    conditions = [condition for condition in given if condition is not None]
-    if not conditions:
+
+    def is_condition(item: Any) -> bool:
+        return isinstance(item, ClauseElement) or hasattr(item, "__clause_element__")
+
+    conditions = [where] if is_condition(where) or not isinstance(where, Iterable) else list(where)
+    # 목록에 섞인 None 은 return 을 빠뜨린 함수의 답이다. 빼고 나머지만 걸면 제한 하나가 말없이 사라진다
+    if not conditions or not all(map(is_condition, conditions)):
         raise TypeError(
-            "볼 수 있는 행의 조건이 비어 있습니다. scope 함수가 조건을 return 하는지 확인합니다. "
-            "모든 행을 보여 줄 때는 ALL_ROWS 를 적습니다"
+            "볼 수 있는 행의 조건이 비어 있거나 조건이 아닙니다. scope 함수가 조건을 return 하는지 확인합니다. "
+            "모든 행을 보여 줄 때는 ALL_ROWS 하나만 적습니다"
         )
     return conditions
 
