@@ -90,8 +90,8 @@ def test_strict_route_from_getting_started_rejects_unknown_keys() -> None:
     from sqlmodel import Session
 
     from examples.app import Order, OrderRow, get_session
-    from koko_table_server import TableQuery, TableRequest
-    from koko_table_server.contract import validate_strict
+    from kokotable_server import TableQuery, TableRequest
+    from kokotable_server.contract import validate_strict
 
     DEBUG = True
     app = FastAPI()

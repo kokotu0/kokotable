@@ -1,6 +1,6 @@
-"""가장 작은 koko-table 백엔드 — 이 파일 하나로 서버 모드 표가 붙는다.
+"""가장 작은 kokotable 백엔드 — 이 파일 하나로 서버 모드 표가 붙는다.
 
-    pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.102.0#subdirectory=servers/python" uvicorn
+    pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.103.0#subdirectory=servers/python" uvicorn
     uvicorn app:app --reload --port 8000        # 이 폴더에서
 
     curl -s localhost:8000/api/orders/query -H 'content-type: application/json' \\
@@ -24,8 +24,8 @@ from sqlalchemy.orm import registry
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Field, Relationship, Session, SQLModel
 
-from koko_table_server.fastapi import table_query_router
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server.fastapi import table_query_router
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 
 # ── 테이블 ──────────────────────────────────────────────
@@ -114,7 +114,7 @@ def get_session():
 
 
 # ── 앱 ──────────────────────────────────────────────────
-app = FastAPI(title="koko-table minimal")
+app = FastAPI(title="kokotable minimal")
 
 # 프론트 개발 서버가 다른 포트(예: Vite 5173)에서 직접 부를 때만 필요하다.
 # Vite 프록시로 같은 주소처럼 부르면 CORS 는 없어도 된다(demo-site/docs/getting-started.md 5절).

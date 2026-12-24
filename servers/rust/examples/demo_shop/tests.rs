@@ -1,7 +1,7 @@
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
 use axum::{Router, response::Response};
-use koko_table_server::{Db, TableRequest, run_table_request, run_table_request_with_sql};
+use kokotable_server::{Db, TableRequest, run_table_request, run_table_request_with_sql};
 use serde_json::{Value, json};
 use sqlx::AssertSqlSafe;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
@@ -296,7 +296,11 @@ async fn opens_the_provided_file_without_creating_or_modifying_it() {
     let readonly = super::open(&path).await.unwrap();
     assert!(sqlx::query("DELETE FROM products").execute(&readonly).await.is_err());
     let app = super::router(readonly.clone()).await.unwrap();
-    assert_eq!(ok(send(&app, "/health", None).await).await["ok"], true);
+    let package: Value = serde_json::from_str(include_str!("../../../../package.json")).unwrap();
+    assert_eq!(
+        ok(send(&app, "/health", None).await).await,
+        json!({ "ok": true, "contractVersion": package["koko"]["contractVersion"] })
+    );
     assert_eq!(query(&app, "products", json!({})).await["meta"]["total_count"], 3);
     drop(app);
     readonly.close().await;

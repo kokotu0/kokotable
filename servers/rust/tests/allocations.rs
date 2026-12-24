@@ -3,7 +3,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
-use koko_table_server::{ColumnType, Db, Relation, Table, TableRequest, run_table_request};
+use kokotable_server::{ColumnType, Db, Relation, Table, TableRequest, run_table_request};
 
 const BIG: usize = 1 << 20;
 static BIG_ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);

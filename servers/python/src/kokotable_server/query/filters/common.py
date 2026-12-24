@@ -5,7 +5,7 @@ from sqlalchemy import ColumnElement
 from sqlmodel.sql._expression_select_cls import SelectOfScalar
 
 if TYPE_CHECKING:
-    from koko_table_server.request import RelationOperator
+    from kokotable_server.request import RelationOperator
     from sqlalchemy.orm import RelationshipProperty
 
 OperatorType = TypeVar("OperatorType")

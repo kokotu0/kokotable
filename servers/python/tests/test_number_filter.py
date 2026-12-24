@@ -3,7 +3,7 @@
 import pytest
 from sqlalchemy import Column, Integer, MetaData, Table
 
-from koko_table_server.query.filters.number import NumberFilter
+from kokotable_server.query.filters.number import NumberFilter
 
 
 _table = Table("number_filter_test", MetaData(), Column("value", Integer))

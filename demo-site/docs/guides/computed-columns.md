@@ -60,7 +60,7 @@
 
 ### Python 서버에 등록하기
 
-`koko-table-server`는 응답 모델의 `@computed_field`를 SQL로 바꿔 필터, 정렬, 그룹핑, 집계에 씁니다.
+`kokotable-server`는 응답 모델의 `@computed_field`를 SQL로 바꿔 필터, 정렬, 그룹핑, 집계에 씁니다.
 
 ```python
 class OrderLineRow(SQLModel):

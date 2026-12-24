@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlmodel import Session
 
-from koko_table_server import TableRequest, register_sqlite_functions, response_to_json
+from kokotable_server import TableRequest, register_sqlite_functions, response_to_json
 
 from examples.computed_columns import arithmetic_lines, projected_lines
 from examples.demo_shop.models import Customer, Order, OrderItem, Product, ShopTable

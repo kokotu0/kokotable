@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/kokotu0/kokotable/tests/conformance/schema/case.schema.json",
-  "title": "koko-table conformance case file",
+  "title": "kokotable conformance case file",
   "description": "tests/conformance/cases/*.json 한 파일의 모양. 규칙은 tests/conformance/README.md.",
   "type": "object",
   "required": ["description", "cases"],

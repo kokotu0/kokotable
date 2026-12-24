@@ -5,7 +5,7 @@ from sqlmodel import Session
 
 from examples.conformance.app import Order, OrderRow, PercentileRow, load_seed, sqlite_engine
 from examples.demo_shop.aggregations import p90, percentile90
-from koko_table_server import GroupAggregation, HTTPException, TableQuery, TableRequest
+from kokotable_server import GroupAggregation, HTTPException, TableQuery, TableRequest
 
 
 def test_registration():

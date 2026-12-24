@@ -36,4 +36,4 @@ import pytest
     ],
 )
 def test_import_paths(previous: str, current: str) -> None:
-    assert import_module(f"koko_table_server.{previous}") is import_module(f"koko_table_server.{current}")
+    assert import_module(f"kokotable_server.{previous}") is import_module(f"kokotable_server.{current}")

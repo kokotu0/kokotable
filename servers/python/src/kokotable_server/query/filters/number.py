@@ -1,7 +1,7 @@
 from typing import Any
 
-from koko_table_server.query.filters.common import BaseFilter
-from koko_table_server.request import NUMBER_OPERATORS, FilterFns, NumberOperator
+from kokotable_server.query.filters.common import BaseFilter
+from kokotable_server.request import NUMBER_OPERATORS, FilterFns, NumberOperator
 from sqlalchemy import ColumnElement, and_, or_, true
 
 from .coerce import number_param, to_number

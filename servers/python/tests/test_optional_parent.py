@@ -8,9 +8,9 @@ from sqlalchemy import event
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Field, Relationship, Session, SQLModel, create_engine
 
-from koko_table_server import TableQuery, TableRequest
-from koko_table_server.pivot import PivotSpec
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server import TableQuery, TableRequest
+from kokotable_server.pivot import PivotSpec
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 
 class Buyer(SQLModel, table=True):
