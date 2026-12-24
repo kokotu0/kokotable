@@ -65,8 +65,8 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
         const raw = condition.value;
         const kind = category(target.type);
         if (kind === "boolean") return dialect.value(readBoolean(raw));
-        // 글자 칸의 숫자는 글자다 — 수로 묶으면 SQLite 가 글자와 다르게 봐 0건이었다
-        if (kind === "text" && typeof raw === "number") return dialect.value(String(raw));
+        // 글자 칸의 숫자 · 참거짓은 글자다 — 수로 묶으면 SQLite 가 모든 글자보다 작게 본다
+        if (kind === "text" && typeof raw !== "string") return dialect.value(String(raw));
         if (kind !== "number") return dialect.value(raw);
         rejectUncastable(raw);
         if (typeof raw === "string" && raw.trim() === "") return dialect.value(null);

@@ -143,6 +143,10 @@ describe("관계 필터", () => {
       expect(detail).toContain("items: 비교 값이 비어 있다");
     }
   });
+  it("글자 칸의 참거짓은 글자로 견준다 — SQLite 도 PostgreSQL 처럼 0건", async () => {
+    const value = { groups: [{ conditions: [{ column: "sku", operator: "greaterThan", value: true }] }] };
+    expect(ids(await runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }))).toEqual([]);
+  });
   it("조건의 연산자가 글자가 아니면 400", async () => {
     for (const operator of [{ toString: 1 }, ["equals"]]) {
       const value = { groups: [{ conditions: [{ column: "sku", operator, value: "A" }] }] };
