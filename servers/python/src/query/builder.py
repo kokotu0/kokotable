@@ -27,6 +27,7 @@ from .scope import (
     ColumnInspector,
     PathPolicy,
     PathResolver,
+    _name_of,
     attribute_kind,
     check_relationship_deleted_columns,
     deleted_filtered_loads,
@@ -59,6 +60,15 @@ def _has_column(model, name: str) -> bool:
     """물리 컬럼 보유 여부. `hasattr` 은 property·관계·던더까지 참이라 쓰지 않는다."""
     table = getattr(model, "__table__", None)
     return table is not None and name in table.columns
+
+
+def resolve_deleted_column(model, declared: Union[str, None, _Auto]) -> Optional[str]:
+    """부모 soft delete 컬럼을 정한다. 이름 댄 컬럼이 없으면 선언 자체가 오류다 (조용히 무시하면 삭제분이 샌다)."""
+    if isinstance(declared, _Auto):
+        return DEFAULT_DELETED_COLUMN if _has_column(model, DEFAULT_DELETED_COLUMN) else None
+    if declared and not _has_column(model, declared):
+        raise ValueError(f"{_name_of(model)} 에 soft delete 컬럼 '{declared}' 가 없습니다")
+    return declared
 
 
 def as_conditions(where: Any) -> List[Any]:
@@ -207,14 +217,9 @@ class QueryBuilder(
         enforce_request_limits(self.request, self.limits)
 
         # 부모 soft delete — request 파싱 뒤에 걸어야 columnFilters 에 얹힌다.
-        if isinstance(deleted_column, _Auto):
-            deleted_column = DEFAULT_DELETED_COLUMN if _has_column(model, DEFAULT_DELETED_COLUMN) else None
-        elif deleted_column and not _has_column(model, deleted_column):
-            # 명시한 컬럼이 없으면 선언 자체가 오류다 (조용히 무시하면 삭제분이 샌다).
-            raise ValueError(f"{model.__name__} 에 soft delete 컬럼 '{deleted_column}' 가 없습니다")
-        self.deleted_column = deleted_column
-        if deleted_column and not load_deleted:
-            self.add_column_filter(deleted_column, "equals", False)
+        self.deleted_column = resolve_deleted_column(model, deleted_column)
+        if self.deleted_column and not load_deleted:
+            self.add_column_filter(self.deleted_column, "equals", False)
 
     @classmethod
     def from_selectable(

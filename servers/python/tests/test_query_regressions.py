@@ -277,6 +277,13 @@ def test_global_filter_that_matches_no_enum_value_finds_nothing(session: Session
     assert ORDERS.run(session, request(globalFilter="zzz", **fields)).data == []
 
 
+@pytest.mark.parametrize("name", ["delted", "items"])
+def test_a_wrong_deleted_column_is_an_error_at_the_declaration(name) -> None:
+    """선언은 지나가고 첫 조회가 500 이었다."""
+    with pytest.raises(ValueError, match=f"soft delete 컬럼 '{name}'"):
+        TableQuery(Order, deleted_column=name)
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # 상대 기간 토큰의 기준 시계
 # 프로세스와 업무의 시간대가 다르면 "오늘"의 경계도 달라진다.

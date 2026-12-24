@@ -30,7 +30,7 @@ from typing import (
 from koko_table_server.errors import HTTPException
 from koko_table_server.limits import DEFAULT_LIMITS, TableLimits, enforce_pivot_limits
 from koko_table_server.query import QueryBuilder
-from koko_table_server.query.builder import AUTO, DEFAULT_DELETED_COLUMN, _has_column, as_conditions
+from koko_table_server.query.builder import AUTO, as_conditions, resolve_deleted_column
 from koko_table_server.query.grouping.aggregate import GroupAggregation, group_registry
 from koko_table_server.query.scope import (
     AllowedPaths,
@@ -126,10 +126,8 @@ class TableQuery(Generic[M, R]):
         self.model = model
         self.aggregations = group_registry(aggregations)
         self.response_model = response_model
-        # AUTO 는 여기서 1회 확정한다 — builder()/get_by_idx() 양쪽이 같은 판정을 쓴다.
-        if deleted_column is AUTO:
-            deleted_column = DEFAULT_DELETED_COLUMN if _has_column(model, DEFAULT_DELETED_COLUMN) else None
-        self.deleted_column = deleted_column
+        # 여기서 1회 확정한다 — builder()/get_by_idx() 양쪽이 같은 판정을 쓴다.
+        self.deleted_column = resolve_deleted_column(model, deleted_column)
         self.relationship_deleted_columns = dict(relationship_deleted_columns or {})
         check_relationship_deleted_columns(model, self.relationship_deleted_columns)
         self.global_filter_columns = global_filter_columns
