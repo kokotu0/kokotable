@@ -221,7 +221,7 @@ Python에서만 할 수 있습니다. `builder`는 요청의 조건을 적용한
 
 ```python
 from fastapi import Depends
-from koko_table_server.fastapi import QueryBody
+from kokotable_server.fastapi import QueryBody
 from sqlmodel import Session, func, select
 
 @app.post("/api/orders/total")

@@ -1,5 +1,5 @@
-use koko_table_server::ColumnType::{Boolean, DateTime, Integer, Text};
-use koko_table_server::Table;
+use kokotable_server::ColumnType::{Boolean, DateTime, Integer, Text};
+use kokotable_server::Table;
 
 pub fn customers() -> Table {
     Table::new("customers")

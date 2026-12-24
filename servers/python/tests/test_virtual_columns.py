@@ -21,8 +21,8 @@ from pydantic import BaseModel
 from sqlalchemy.dialects import postgresql
 from sqlmodel import Session
 
-from koko_table_server import HTTPException, TableQuery, TableRequest
-from koko_table_server.query.expression import ExpressionParser
+from kokotable_server import HTTPException, TableQuery, TableRequest
+from kokotable_server.query.expression import ExpressionParser
 
 from .models import Order
 
@@ -89,7 +89,7 @@ def test_malformed_expression_is_400_over_http(engine) -> None:
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from koko_table_server.fastapi import table_query_router
+    from kokotable_server.fastapi import table_query_router
 
     def get_session():
         with Session(engine) as session:
@@ -253,8 +253,8 @@ def test_boolean_count_true_counts_rows(session: Session) -> None:
 
 
 def test_boolean_sql_is_not_equal_zero() -> None:
-    from koko_table_server.query.scope import ColumnInspector
-    from koko_table_server.request import VirtualColumnDef
+    from kokotable_server.query.scope import ColumnInspector
+    from kokotable_server.request import VirtualColumnDef
 
     inspector = ColumnInspector(Order)
     inspector.register_virtual_columns({"vc": VirtualColumnDef(expr="{idx} - 1", type="boolean")})

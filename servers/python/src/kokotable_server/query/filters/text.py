@@ -1,8 +1,8 @@
 import re
 from typing import Any
 
-from koko_table_server.query.filters.common import BaseFilter
-from koko_table_server.request import TEXT_OPERATORS, TextLogicValue, TextOperator
+from kokotable_server.query.filters.common import BaseFilter
+from kokotable_server.request import TEXT_OPERATORS, TextLogicValue, TextOperator
 from sqlalchemy import ColumnElement, String, and_, cast, func, or_
 
 # 값을 소비하지 않는 연산자 — 글리프가 와도 파싱하지 않는다

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar
 from sqlalchemy import ColumnElement
 
 if TYPE_CHECKING:
-    from koko_table_server.request import RelationOperator
+    from kokotable_server.request import RelationOperator
     from sqlalchemy.orm import RelationshipProperty
 
 OperatorType = TypeVar("OperatorType")

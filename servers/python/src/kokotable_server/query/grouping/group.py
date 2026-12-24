@@ -29,11 +29,11 @@ from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import select
 
 if TYPE_CHECKING:
-    from koko_table_server.query.builder import QueryBuilder
+    from kokotable_server.query.builder import QueryBuilder
 
-from koko_table_server.errors import HTTPException
-from koko_table_server.request import GroupExpansion, GroupState, Pagination
-from koko_table_server.serialize import GroupNode, GroupsResult
+from kokotable_server.errors import HTTPException
+from kokotable_server.request import GroupExpansion, GroupState, Pagination
+from kokotable_server.serialize import GroupNode, GroupsResult
 
 from ..filters.coerce import UTC_DATETIME, coerce_value, datetime_param, is_number_type, number_param, python_type
 from ..filters.column import _coerce_enum_filter_value
@@ -383,7 +383,7 @@ class GroupMixin(AggMixin):
             return None
         self._settle()
 
-        from koko_table_server.request import QueryResult
+        from kokotable_server.request import QueryResult
 
         if gs.mode == "groups":
             group_query = self.group_expansion_query

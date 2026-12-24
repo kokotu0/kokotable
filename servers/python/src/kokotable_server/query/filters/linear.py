@@ -11,9 +11,9 @@ SKU 조합 검색 등 선형결합 필터링을 위한 구현
 import logging
 from typing import Any, Callable, Dict, Generic, List, Optional, Type, TypeVar
 
-from koko_table_server.query.filters.common import BaseFilter
-from koko_table_server.query.scope import attribute_kind, resolve_relationship_path
-from koko_table_server.request import (
+from kokotable_server.query.filters.common import BaseFilter
+from kokotable_server.query.scope import attribute_kind, resolve_relationship_path
+from kokotable_server.request import (
     LinearFilterTerm,
     LinearFilterValue,
     LinearOperator,

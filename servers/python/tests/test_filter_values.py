@@ -3,8 +3,8 @@
 import pytest
 from sqlmodel import Session, col, select
 
-from koko_table_server.query.filters.list import ListFilter
-from koko_table_server.query.filters.text import TextFilter
+from kokotable_server.query.filters.list import ListFilter
+from kokotable_server.query.filters.text import TextFilter
 
 from .models import Article, Order
 

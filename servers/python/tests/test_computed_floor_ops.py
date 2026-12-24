@@ -12,7 +12,7 @@ from sqlalchemy import create_engine
 from sqlmodel import Session, SQLModel
 
 from examples.demo_shop.models import Customer, Order, OrderItem, Product, ShopTable
-from koko_table_server import TableQuery, TableRequest, register_sqlite_functions, response_to_json
+from kokotable_server import TableQuery, TableRequest, register_sqlite_functions, response_to_json
 
 
 class FloorRow(SQLModel):

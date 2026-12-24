@@ -1,6 +1,6 @@
 """주문 표에서 사용할 그룹 집계."""
 
-from koko_table_server import GroupAggregation
+from kokotable_server import GroupAggregation
 
 
 def percentile90(values):

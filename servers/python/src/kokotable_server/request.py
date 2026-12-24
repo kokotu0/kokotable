@@ -3,7 +3,7 @@ import logging
 from dataclasses import dataclass
 from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 
-from koko_table_server.errors import HTTPException
+from kokotable_server.errors import HTTPException
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter, ValidationError, field_validator, model_serializer
 
 # Material React Table 필터 연산자들
@@ -147,7 +147,7 @@ class ColumnFilter:
     value: Any
 
 
-#: "전체" 페이지 크기 — 프론트(`@koko-table/core` `PAGE_SIZE_ALL`)와 같은 값. 이 값 이상이면
+#: "전체" 페이지 크기 — 프론트(`kokotable` `PAGE_SIZE_ALL`)와 같은 값. 이 값 이상이면
 #: LIMIT 을 걸지 않는다(프론트 `fetchAllRows` 가 명시해 보낸다). `pagination` 미지정은
 #: 기본값(pageSize 10)이고, `pageSize: 0` 은 LIMIT 0 — 0건이다.
 PAGE_SIZE_ALL = 999999

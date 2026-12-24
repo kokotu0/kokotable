@@ -18,7 +18,7 @@
 
 <a id="구현별-실행기-찾기"></a>
 
-고정 사례는 모두 445건입니다. 서버는 445건을 모두, 브라우저는 그중 345건을 검사합니다. 나머지 100건은 숨긴 열이나 삭제 표시처럼 서버에만 있는 규칙입니다.
+고정 사례는 모두 519건입니다. 서버는 519건을 모두, 브라우저는 그중 418건을 검사합니다. 나머지 101건은 숨긴 열이나 삭제 표시처럼 서버에만 있는 규칙입니다.
 
 | 구현 | 실행하는 곳 | HTTP로도 실행 |
 |---|---|---|
@@ -90,16 +90,16 @@ CI에서는 `conformance`(Python), `server-node`, `server-rust`, `server-java` �
 
 | 영역 | 건수 | 확인하는 것 |
 |---|---|---|
-| `text` | 30 | 텍스트 연산자, `%`와 `_`를 글자로 찾기, 논리식(`∨` `∧` `¬`)과 그 오류 |
+| `text` | 48 | 텍스트 연산자, `%`와 `_`를 글자로 찾기, 논리식(`∨` `∧` `¬`)과 그 오류 |
 | `number` | 23 | 비교와 범위, 한쪽 경계만 있는 범위, 빈 값 |
-| `date` | 20 | 날짜만 적은 값은 그날 전체, 시각은 그 순간. 시간대를 옮기지 않음 |
-| `list` · `boolean` · `empty` | 12 · 11 (8) · 13 | 목록 필터, 참거짓, 빈 값 |
+| `date` | 40 | 날짜만 적은 값은 그날 전체, 시각은 그 순간. 시간대를 옮기지 않음. 상대 기간의 경계 |
+| `list` · `boolean` · `empty` | 19 · 15 (12) · 13 | 목록 필터, 참거짓, 빈 값 |
 | `filter-stages` | 12 | 단계별 필터의 순서, 동점, 그룹 합계 |
 | `filter-regressions` | 54 (49) | 열 타입마다 다른 값의 형식, 정수 범위를 넘는 값, 날짜의 끝 |
-| `global` · `global-fields` | 11 · 7 | 전역 검색, 검색할 열 목록 |
+| `global` · `global-fields` | 14 · 7 | 전역 검색, 검색할 열 목록 |
 | `sorting` · `pagination` | 13 · 7 | 여러 열 정렬, 빈 값과 동점의 순서, 페이지 |
-| `relation` | 13 (3) | 1:N 필터에서 부모를 한 번만 세기, `hasChild` |
-| `relation-regressions` | 17 (12) | 관계 조건의 값 형식, 선형 필터 |
+| `relation` | 35 (25) | 1:N 필터에서 부모를 한 번만 세기, `hasChild`, 관계 조건의 연산자, 수량 비교 |
+| `relation-regressions` | 18 (12) | 관계 조건의 값 형식, 선형 필터 |
 | `soft-delete` · `computed` | 4 (0) · 4 | 삭제 표시가 있는 행, 계산 열 |
 | `virtual` · `virtual-regressions` | 7 · 29 (25) | 식 열의 식, 이름이 겹치는 식 열, 날짜 함수 |
 | `grouping` | 34 (33) | 그룹 목록, 펼친 그룹의 행, 묶는 단위, 빈 값 그룹 |
@@ -157,7 +157,7 @@ CI에서는 `conformance`(Python), `server-node`, `server-rust`, `server-java` �
 - 순서를 비교하려면 정렬 끝에 `idx`를 넣어 동점을 없앱니다.
 - 숫자는 상대 오차 1e-9까지 같다고 봅니다. `1500`과 `1500.0`은 같습니다.
 - 오류 사례는 행이 없는 표에서도 한 번 더 실행합니다. 400은 데이터와 상관없이 요청만 보고 돌려줘야 합니다.
-- 브라우저의 결과가 다르면 먼저 고치세요. `knownClientGap`은 [두 모드의 차이](../client-server-parity.md)에 적힌 경우에만 붙입니다. 지금은 해석할 수 없는 날짜 한 건입니다.
+- 브라우저의 결과가 다르면 먼저 고치세요. `knownClientGap`은 [두 모드의 차이](../client-server-parity.md)에 적힌 경우에만 붙입니다. 지금은 해석할 수 없는 날짜와 모르는 기간 이름, 두 건입니다.
 
 추가한 뒤에는 `npm test`로 파일 형식과 브라우저를, 백엔드마다 아래 명령으로 서버를 확인합니다.
 
@@ -214,7 +214,7 @@ bash tests/conformance/random-conformance.sh --kind table --seed 71001 --path 0
 ## 새 백엔드 만들기
 
 1. **시험 데이터를 넣습니다.** `tests/conformance/seed/`의 `schema.<데이터베이스>.sql`로 테이블을 만들고 `rows.json`의 행을 넣습니다. 날짜의 저장 형식은 [시험 묶음 README](../../../tests/conformance/README.md#씨앗)에 있습니다.
-2. **표를 선언합니다.** `tables.json`에 적힌 여섯 표를 백엔드의 코드로 옮깁니다. `orders`와 `percentile_rows`에는 90번째 백분위수를 구하는 집계 `p90`도 등록합니다([집계](aggregation.md)).
+2. **표를 선언합니다.** `tables.json`에 적힌 일곱 표를 백엔드의 코드로 옮깁니다. `orders`와 `percentile_rows`에는 90번째 백분위수를 구하는 집계 `p90`도 등록합니다([집계](aggregation.md)). 상대 기간의 기준 시각은 2026-02-15 12:00으로 고정합니다.
 3. **두 주소를 엽니다.**
 
    | 요청 | 본문 | 응답 |
@@ -248,11 +248,11 @@ tests/conformance/
   random-conformance.sh      무작위 비교 실행
 ```
 
-시험 데이터는 고객 5명, 주문 16건, 품목 15개와 필터·집계용 표 세 개(`parity_rows` 6행, `stage_rows` 12행, `percentile_rows` 12행)입니다. 주문 2건과 품목 1개에는 삭제 표시가 있습니다. 빈 값, 동점, 자정, 월말처럼 구현마다 결과가 갈리기 쉬운 값을 골라 넣었습니다.
+시험 데이터는 고객 5명, 주문 16건, 품목 15개와 필터·집계용 표 네 개(`parity_rows` 6행, `stage_rows` 12행, `percentile_rows` 12행, `period_rows` 30행)입니다. 주문 2건과 품목 1개에는 삭제 표시가 있습니다. 빈 값, 동점, 자정, 월말처럼 구현마다 결과가 갈리기 쉬운 값을 골라 넣었습니다.
 
 ## 요청 형식을 바꿀 때
 
-1. Python의 `servers/python/src/request.py`에서 `TableRequest`를 고칩니다. 이 모델이 [계약 스키마](../backend-contract.md#계약-스키마)의 원본입니다.
-2. 계약 번호를 세 곳에서 함께 올립니다. `servers/python/src/contract.py`와 `packages/core/src/contract.ts`의 `CONTRACT_VERSION`, `package.json`의 `koko.contractVersion`입니다.
+1. Python의 `servers/python/src/kokotable_server/request.py`에서 `TableRequest`를 고칩니다. 이 모델이 [계약 스키마](../backend-contract.md#계약-스키마)의 원본입니다.
+2. 계약 번호를 세 곳에서 함께 올립니다. `servers/python/src/kokotable_server/contract.py`와 `packages/core/src/contract.ts`의 `CONTRACT_VERSION`, `package.json`의 `koko.contractVersion`입니다.
 3. `npm run contract:schema`로 스키마 파일을 다시 만듭니다.
 4. `npm run contract:verify`로 프런트엔드가 만든 요청이 스키마, Pydantic, SQLite를 차례로 통과하는지 확인합니다.

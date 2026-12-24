@@ -10,8 +10,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Field, Session, SQLModel
 
-from koko_table_server import QueryBuilder, TableQuery, TableRequest
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server import QueryBuilder, TableQuery, TableRequest
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 from examples.conformance.app import seed_rows
 

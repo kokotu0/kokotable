@@ -1,9 +1,9 @@
-"""실서버 데모 — koko-table 프론트를 붙여 서버 모드 왕복을 눈으로 확인한다.
+"""실서버 데모 — kokotable 프론트를 붙여 서버 모드 왕복을 눈으로 확인한다.
 
     .venv/bin/python -m uvicorn examples.demo_app:app --port 8765
 
 sqlite 메모리 DB 에 결정적 시드(주문 300건 + 품목)를 넣고 `POST /orders/query` 를 연다.
-CORS 는 전부 허용(데모 전용). 프론트: koko-table 스토리 "서버 모드 기능/실서버_연결",
+CORS 는 전부 허용(데모 전용). 프론트: kokotable 스토리 "서버 모드 기능/실서버_연결",
 또는 `KOKO_LIVE_URL=http://localhost:8765 npx vitest run packages/query/src/live.test.ts`.
 """
 
@@ -18,9 +18,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel
 
-from koko_table_server import CONTRACT_VERSION
-from koko_table_server.fastapi import table_query_router
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server import CONTRACT_VERSION
+from kokotable_server.fastapi import table_query_router
+from kokotable_server.sqlite_compat import register_sqlite_functions
 from tests.models import Order, OrderItem, OrderStatus
 
 REGIONS = ["서울", "부산", "대구", "광주", None]
@@ -65,7 +65,7 @@ def get_session():
         yield session
 
 
-app = FastAPI(title="koko-table-server demo")
+app = FastAPI(title="kokotable-server demo")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 # 응답 모델 없이 ORM 행을 그대로 내보내므로 기본 경계는 Order 의 컬럼이다. 데모 화면(관계 열
 # "품목")이 쓰는 items.sku / items.quantity 만 더 연다 — 관계 필터 hasChild/hasAny 가 그 경로다.

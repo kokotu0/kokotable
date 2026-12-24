@@ -2,10 +2,10 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, Generic, List, Literal, Optional, TypeVar
 
-from koko_table_server.query.filters.common import BaseFilter
-from koko_table_server.query.filters.text import LIKE_ESCAPE, escape_like
-from koko_table_server.query.scope import attribute_kind, relationship_property
-from koko_table_server.request import RelationOperator
+from kokotable_server.query.filters.common import BaseFilter
+from kokotable_server.query.filters.text import LIKE_ESCAPE, escape_like
+from kokotable_server.query.scope import attribute_kind, relationship_property
+from kokotable_server.request import RelationOperator
 
 from .coerce import coerce_value, python_type
 from .column import _coerce_enum_filter_value, _reject_unknown_enum_value

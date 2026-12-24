@@ -35,7 +35,7 @@ from sqlalchemy.types import Boolean, Date, DateTime, Float, Integer, Numeric, T
 from ..expression import translate_computed_field
 
 if TYPE_CHECKING:
-    from koko_table_server.query.builder import QueryBuilder
+    from kokotable_server.query.builder import QueryBuilder
 
 logger = logging.getLogger(__name__)
 

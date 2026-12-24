@@ -10,8 +10,8 @@ from __future__ import annotations
 import pytest
 from sqlmodel import Session
 
-from koko_table_server import HTTPException, TableQuery, TableRequest
-from koko_table_server.query.filters.linear import DEFAULT_TARGET_FK, LinearFilter
+from kokotable_server import HTTPException, TableQuery, TableRequest
+from kokotable_server.query.filters.linear import DEFAULT_TARGET_FK, LinearFilter
 
 from .models import Order
 

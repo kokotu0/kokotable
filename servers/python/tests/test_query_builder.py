@@ -10,10 +10,10 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel, create_engine, select, union_all
 
-from koko_table_server import Deleted, Field, HTTPException, QueryBuilder, TableQuery, TableRequest
-from koko_table_server.pivot import PivotBuilder, PivotSpec
-from koko_table_server.query.scope import ALLOW_ALL_PATHS
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server import Deleted, Field, HTTPException, QueryBuilder, TableQuery, TableRequest
+from kokotable_server.pivot import PivotBuilder, PivotSpec
+from kokotable_server.query.scope import ALLOW_ALL_PATHS
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 
 class Vendor(SQLModel, table=True):

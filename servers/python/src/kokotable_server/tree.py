@@ -12,7 +12,7 @@ from sqlalchemy.orm import ONETOMANY, RelationshipProperty, selectinload
 from sqlalchemy.sql import ClauseElement, visitors
 from sqlalchemy.sql.selectable import AliasedReturnsRows
 
-from koko_table_server.marks import Deleted, marked
+from kokotable_server.marks import Deleted, marked
 
 
 def as_conditions(where: Any) -> List[Any]:

@@ -103,7 +103,7 @@ createRoot(document.getElementById("root")!).render(
 
 ## 백엔드 — 파이썬
 
-이 요청을 받아 데이터베이스를 조회하는 서버를 만듭니다. `koko-table-server` 패키지가 요청을 SQL로 바꿔 주므로, 테이블과 조회 주소만 정하면 됩니다. Python 3.12 이상이 필요합니다.
+이 요청을 받아 데이터베이스를 조회하는 서버를 만듭니다. `kokotable-server` 패키지가 요청을 SQL로 바꿔 주므로, 테이블과 조회 주소만 정하면 됩니다. Python 3.12 이상이 필요합니다.
 
 다른 언어로 만드는 방법은 [Node](backend-node.md), [Rust](backend-rust.md), [Java](backend-java.md) 안내서에 있습니다.
 
@@ -112,7 +112,7 @@ createRoot(document.getElementById("root")!).render(
 ### 1. 설치하기
 
 ```bash
-pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.102.0#subdirectory=servers/python" uvicorn
+pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.103.0#subdirectory=servers/python" uvicorn
 ```
 
 <a id="예제-파일-작성하기"></a>
@@ -135,8 +135,8 @@ from pydantic import NaiveDatetime
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Field, Relationship, Session, SQLModel, create_engine
 
-from koko_table_server.fastapi import table_query_router
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server.fastapi import table_query_router
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 
 # 1. 저장하는 모양 — 고객과 주문 테이블
