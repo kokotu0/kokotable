@@ -344,9 +344,8 @@ def test_the_sort_column_is_on_the_column_axis_even_if_a_row_has_its_name(sessio
     assert [fact.values["amount@@SUM"] for fact in ORDERS.pivot(session, pivot).facts] == [800]
 
 
-@pytest.mark.parametrize("run", ["execute", "execute_long"])
-def test_the_builder_rejects_a_page_beyond_the_cap_before_any_query(run) -> None:
+def test_the_builder_rejects_a_page_beyond_the_cap_before_any_query() -> None:
     pivot = spec(group_pagination=GroupPaginationSpec(enabled=True, page=2**63 - 1, page_size=10))
     with pytest.raises(HTTPException) as error:
-        getattr(PivotBuilder(None).from_model(Order).pivot(pivot), run)()
+        PivotBuilder(None).from_query(select(Order)).pivot(pivot).execute_long()
     assert error.value.status_code == 400

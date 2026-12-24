@@ -33,8 +33,8 @@ T = TypeVar("T", bound=SQLModel)
 #: 값도 설정도 대상 키를 주지 않을 때 — 클라이언트 `matchLinear` 의 기본값과 같아야 두 모드가 같은 행을 고른다.
 DEFAULT_TARGET_FK = "idx"
 
-#: `live(관계 속성, 대상 엔티티, 조인 경로)` → "살아있는 행만" 조건 또는 None (QueryBuilder._live_criteria)
-LiveCriteria = Callable[[Any, Any, str], Optional[ColumnElement]]
+#: `live(관계 속성, 대상 엔티티)` → "살아있는 행만" 조건 또는 None (QueryBuilder._live_criteria)
+LiveCriteria = Callable[[Any, Any], Optional[ColumnElement]]
 
 
 def _any(relation: Any, condition: Any = None, live: Any = None) -> ColumnElement:
@@ -184,7 +184,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
             if rel_prop is None:
                 raise ValueError(f"관계 속성 {relation_name}을 찾을 수 없습니다. ({current_model.__name__}.{part})")
             attr = getattr(current_model, part)
-            hop_live = live(rel_prop, rel_prop.mapper.class_, ".".join(path_parts[: i + 1])) if live else None
+            hop_live = live(rel_prop, rel_prop.mapper.class_) if live else None
             if i < len(path_parts) - 1:
                 outer_relations.append((attr, bool(rel_prop.uselist), hop_live))
             else:

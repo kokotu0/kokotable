@@ -158,19 +158,17 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         hops: List[RelationshipProperty],
         conditions: List[tuple[List[str], RelationCondition]],
         live: Optional[LiveCriteria],
-        walked: tuple[str, ...] = (),
     ) -> ColumnElement:
         """`hops` 끝에 조건을 모두 만족하는 행이 있는가 — 관계마다 EXISTS 하나."""
         hop, *rest = hops
         # 건너갈 때마다 별칭을 준다 — 같은 테이블을 다시 지나면 안쪽 조건이 바깥 행에 걸린다
         target = aliased(hop.mapper.class_)
-        here = (*walked, hop.key)
         inside = None
         if rest:
-            inside = self._exists(target, rest, conditions, live, here)
+            inside = self._exists(target, rest, conditions, live)
         elif conditions:
-            inside = self._row_condition(hop.mapper.class_, target, conditions, live, here)
-        return _any(getattr(entity, hop.key).of_type(target), inside, live(hop, target, ".".join(here)) if live else None)
+            inside = self._row_condition(hop.mapper.class_, target, conditions, live)
+        return _any(getattr(entity, hop.key).of_type(target), inside, live(hop, target) if live else None)
 
     def _row_condition(
         self,
@@ -178,7 +176,6 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         entity: Any,
         conditions: List[tuple[List[str], RelationCondition]],
         live: Optional[LiveCriteria] = None,
-        walked: tuple[str, ...] = (),
     ) -> ColumnElement:
         """한 행이 `(남은 경로, 조건)` 을 모두 만족하는 조건 — 경로가 더 건너가는 관계는 EXISTS 로 잇는다.
 
@@ -204,13 +201,12 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
             target_model = relationship.mapper.class_
             target = aliased(target_model)
             attr = getattr(entity, relationship.key).of_type(target)
-            here = (*walked, relationship.key)
-            matched = self._row_condition(target_model, target, inner, live, here)
+            matched = self._row_condition(target_model, target, inner, live)
             if not relationship.uselist and all(c.operator == "isNull" and c.value is True for _, c in inner):
                 # 이어진 행이 없으면 값도 없다 — "값 없음" 은 맞지 않는 행이 이어져 있지 않으면 참이다
                 parts.append(~attr.has(~matched))
             else:
-                exists = _any(attr, matched, live(relationship, target, ".".join(here)) if live else None)
+                exists = _any(attr, matched, live(relationship, target) if live else None)
                 # 둘째 1:N 부터는 CASE 로 감싼다 — PostgreSQL 이 조인으로 펴지 않아 조건이 많아도 계획이 금방 선다
                 parts.append(case((exists, true()), else_=false()) if relationship.uselist and lists else exists)
                 lists = lists or relationship.uselist

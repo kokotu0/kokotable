@@ -169,7 +169,7 @@ class TestBetweenShapeMismatch:
 
 
 class TestDateObjects:
-    """서버 코드의 `add_column_filter(path, op, date(...))` — 객체도 같은 값을 적은 글자와 같은 조건이다."""
+    """서버 코드가 만든 요청의 값 — 날짜 객체도 같은 값을 적은 글자와 같은 조건이다."""
 
     @pytest.mark.parametrize("value", [date(2025, 1, 31), datetime(2025, 1, 31), datetime(2025, 1, 31, 18, 30)])
     @pytest.mark.parametrize(

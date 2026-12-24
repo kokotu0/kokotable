@@ -25,16 +25,6 @@ logger = logging.getLogger(__name__)
 class SortingMixin:
     """정렬 관련 메서드"""
 
-    def add_sorting(self: QueryBuilder, column_path: str, descending: bool = False) -> QueryBuilder:
-        """TableRequest에 정렬 추가 (중복 가능) — 서버 코드의 정렬이라 경로 정책을 거치지 않는다."""
-        from ..request import Sorting
-
-        server_sort = Sorting(id=column_path, desc=descending)
-        self.request.sorting.append(server_sort)
-        self._trusted_sorts.append(server_sort)
-        logger.debug(f"정렬 추가: {column_path} ({'내림차순' if descending else '오름차순'})")
-        return self
-
     def apply_sorting(self: "QueryBuilder") -> "QueryBuilder":  # pyright: ignore[reportGeneralTypeIssues]
         """TableRequest의 정렬을 차례 목록에 싣는다 - _group_state 참조"""
         group_state: Optional[GroupState] = self._group_state
@@ -44,8 +34,7 @@ class SortingMixin:
             return self
 
         for sort in self.request.sorting or ():
-            trusted = any(sort is server_sort for server_sort in self._trusted_sorts)
-            order = self._order_of(sort.id, sort.desc, sort.key, trusted=trusted)
+            order = self._order_of(sort.id, sort.desc, sort.key)
             if order is not None:
                 self.order.append(order)
         # 정렬이 없으면 이것이 곧 최신순이다. 있으면 끝에 붙어 동점의 순서를 정한다 — 그룹 말단 행의 쪽,
@@ -54,25 +43,18 @@ class SortingMixin:
         return self
 
     def _default_order(self: QueryBuilder) -> list:
-        """기본 정렬 — `idx` 컬럼이 있을 때만 그 내림차순. 모델이든 selectable(subquery/CTE)이든 같다.
-        앱이 `select(모델)` 로 준 표는 그 `select` 의 차례, 그다음 기본 키의 내림차순이다.
-
-        `idx` 가 없는 소스도 있다. 없으면 정렬을 걸지 않는다: 여기서
-        AttributeError 로 죽는 것(500)보다, 요청이 정렬을 안 준 그대로 두는 편이 정직하다.
+        """기본 정렬 — 앱의 `select` 에 적힌 차례, 그다음 기본 키의 내림차순이다.
+        열만 고른 표는 `idx` 열이 있을 때만 그 내림차순이고, 없으면 정렬을 걸지 않는다.
         """
         if self._root:
             return [*self.base_order, *(desc(getattr(self.model, name)) for name in self._root.key)]
-        columns = getattr(self.model, "c", None)
-        if columns is not None:
-            return [desc(columns["idx"])] if "idx" in columns else []
-        return [desc(self.model.idx)] if attribute_kind(self.model, "idx") == "column" else []
+        return [desc(self.model.c["idx"])] if "idx" in self.model.c else []
 
     def _order_of(
         self: QueryBuilder,
         column_path: str,
         descending: bool = False,
         key: Optional[str] = None,
-        trusted: bool = False,
     ) -> Optional[UnaryExpression]:
         """정렬 하나의 차례. 해석하지 못한 경로는 `invalid_paths` 에 남기고 None 이다.
 
@@ -80,7 +62,7 @@ class SortingMixin:
         허용되지 않으면 무시하지 않고 400 이다 — 조용히 id 로 바꾸면 "그 컬럼이 있는가" 가
         응답 차이로 샌다.
         """
-        if not trusted and key:
+        if key:
             self._authorize(key, "sorting.key")
         try:
             # 여러 컬럼을 함께 보는 필터(`a|b|c`)의 id 로 정렬이 들어오면 **첫 경로**로 읽는다.
@@ -98,8 +80,7 @@ class SortingMixin:
                 logger.debug(f"가상 컬럼 매핑: {column_path} -> {key}")
                 column_path = key
 
-            if not trusted:
-                self._authorize(column_path, "sorting")
+            self._authorize(column_path, "sorting")
 
             # 경로 분석
             path_info = self.column_inspector.analyze_path(column_path)

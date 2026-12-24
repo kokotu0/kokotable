@@ -186,7 +186,6 @@ class TableQuery:
         if isinstance(request, TableRequest):  # 화면은 표의 요청을 통째로 보낸다. 쪽 · 정렬 · 묶기는 피벗이 보지 않는다
             blank, drawing = TableRequest(), TableRequest.model_fields.keys() - SourceRequest.model_fields.keys()
             request = request.model_copy(update={name: getattr(blank, name) for name in drawing})
-        # 점 없는 이름 중 물리 컬럼은 `project()` 가 건너뛴다
         paths = sorted(_spec_sources(spec))
         builder = self._builder(
             request,
@@ -259,14 +258,13 @@ class TableQuery:
             request=request,
             session=session,
             with_deleted=with_deleted,
-            allowed_paths=self._policy(fields, frozenset((item.class_, item.key) for item in unlock)),
+            policy=self._policy(fields, frozenset((item.class_, item.key) for item in unlock)),
             limits=self.limits,
             where=where,
             pivot_paths=pivot_paths,
         )
         builder.group_aggregations = self.aggregations
         builder._policy_response_model = fields or self._shape  # 응답에만 있는 칸을 식이 읽어도 되는지
-        builder._declared_paths = set()  # 라벨 붙은 열도 표의 경계가 정한다
         if self._reads is not None:
             builder._root = self._reads
         builder.register_columns(self._shape or (None if self._reads is None else self._model))

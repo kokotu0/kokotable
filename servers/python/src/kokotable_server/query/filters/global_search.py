@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, List, Optional
 from sqlalchemy import ColumnElement, and_, false, or_
 from sqlalchemy.inspection import inspect
 
-from ...request import FILTER_OPERATOR, FilterFns
 from ..scope import Join, attribute_kind, is_selectable, relationship_property
 from .text import LIKE_ESCAPE, column_text_no_space, escape_like, normalize_search_text
 
@@ -26,18 +25,6 @@ logger = logging.getLogger(__name__)
 
 class GlobalFilterMixin:
     """전역 필터 관련 메서드"""
-
-    def set_global_filter(
-        self: QueryBuilder,
-        global_filter: str,
-        filter_fn: FilterFns = "contains",  # pyright: ignore[reportGeneralTypeIssues]
-    ) -> QueryBuilder:
-        """TableRequest의 전역 필터를 설정 (기존 값 대체)"""
-        FILTER_OPERATOR.validate_python(filter_fn)
-        self.request.globalFilter = global_filter
-        self.request.globalfilterFns = filter_fn
-        logger.debug(f"전역 필터 설정: '{global_filter}' ({filter_fn})")
-        return self
 
     def _search_condition(
         self: QueryBuilder, global_filter: str, columns: Optional[List[str]] = None
@@ -100,8 +87,7 @@ class GlobalFilterMixin:
     ) -> tuple:
         """명시적으로 지정된 컬럼 경로에서 조건 수집
 
-        컬럼 목록은 서버 설정이다 — 경로 정책 안인지는 `apply_table_request` 가 먼저 본다
-        (`_check_global_filter_columns`, 밖이면 설정 오류).
+        컬럼 목록은 서버 설정이다 — 찾을 수 있는 열인지는 `TableQuery(search=)` 가 선언할 때 본다.
         """
         conditions = []
         searched = set()
@@ -163,7 +149,7 @@ class GlobalFilterMixin:
                 attr = getattr(model, part)
                 if i and not hops:
                     attr = self._column(join_path)
-                live = self._live_criteria(prop, target, join_path)
+                live = self._live_criteria(prop, target)
                 hops.append((attr, bool(prop.uselist), live))
             model = target
         if not any(uselist for _, uselist, _ in hops):
@@ -195,11 +181,9 @@ class GlobalFilterMixin:
 
         **경로 정책 안의 컬럼만** 훑는다. 전역검색은 검색어로 행을 거르는 조건이라, 허용 밖
         컬럼(비밀번호 해시·내부 메모)이 섞이면 검색어가 그 값을 캐는 오라클이 된다. FK 대상
-        컬럼은 그 FK 를 쓰는 N:1 관계 경로(`supplier.name`)가 허용될 때만이고, 그런 관계가
-        없으면 `ALLOW_ALL_PATHS` 일 때만이다.
+        컬럼은 그 FK 를 쓰는 N:1 관계 경로(`supplier.name`)가 허용될 때만이다.
 
-        `only` 를 주면(요청의 `globalFilterFields`) 위 경계 안에서 그 경로만 본다 — 이름 없는
-        FK 대상(관계가 없는 FK)은 프론트가 이름 댈 수 없으므로 빠진다.
+        `only` 를 주면(요청의 `globalFilterFields`) 위 경계 안에서 그 경로만 본다.
         """
         conditions = []
         searched = set()
@@ -207,7 +191,7 @@ class GlobalFilterMixin:
         from kokotable_server.query.scope import PathInfo
         from sqlalchemy.orm import aliased
 
-        policy = self._policy()
+        policy = self.policy
 
         for name, column in inspect(self.model).columns.items():
             try:
@@ -253,6 +237,8 @@ class GlobalFilterMixin:
 
                             # 이 FK 를 쓰는 N:1 관계 — 대상 컬럼의 허용 여부를 그 경로로 묻는다
                             relation_name = self._relationship_for_fk(column, target_table)
+                            if relation_name is None:
+                                continue
 
                             alias_name = f"fk_{column.name}"
                             fk_alias = aliased(mapped_class, name=alias_name)
@@ -260,19 +246,15 @@ class GlobalFilterMixin:
                             # 대상 모델의 텍스트 컬럼 수집
                             has_searchable = False
                             for fk_col_info in inspect(mapped_class).columns:
-                                if relation_name is None:
-                                    if not policy.allow_all or only is not None:
-                                        continue
-                                elif not policy.allows(f"{relation_name}.{fk_col_info.name}"):
+                                if not policy.allows(f"{relation_name}.{fk_col_info.name}"):
                                     continue
-                                elif only is not None and f"{relation_name}.{fk_col_info.name}" not in only:
+                                if only is not None and f"{relation_name}.{fk_col_info.name}" not in only:
                                     continue
                                 fk_col_type = str(fk_col_info.type).lower()
                                 if any(t in fk_col_type for t in ["varchar", "text", "string", "char"]):
                                     fk_col = getattr(fk_alias, fk_col_info.name)
                                     conditions.extend(self._add_text_conditions(fk_col, needle))
-                                    if relation_name is not None:
-                                        searched.add(f"{relation_name}.{fk_col_info.name}")
+                                    searched.add(f"{relation_name}.{fk_col_info.name}")
                                     logger.debug(
                                         f"  FK '{column.name}' -> {mapped_class.__name__}.{fk_col_info.name} 검색 추가"
                                     )

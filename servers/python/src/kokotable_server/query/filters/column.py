@@ -204,19 +204,9 @@ class ColumnFilterMixin:
     """컬럼 필터 관련 메서드"""
 
     def apply_column_filter(self: "QueryBuilder") -> "QueryBuilder":
-        self._collect_server_filters()
         for batch in (self.request, *self.request.filterStages):
-            self._collect_filters(batch, [f for f in batch.columnFilters if not self._is_server_filter(f)])
+            self._collect_filters(batch, batch.columnFilters)
         return self
-
-    def _is_server_filter(self: "QueryBuilder", column_filter: ColumnFilter) -> bool:
-        return any(column_filter is server_filter for server_filter in self._server_filters)
-
-    def _collect_server_filters(self: "QueryBuilder") -> None:
-        """`add_column_filter` 로 더한 조건 가운데 아직 싣지 않은 것 — 문장은 끝에 만들므로 언제 더해도 모두에 걸린다."""
-        pending = self._server_filters[self._server_filters_done :]
-        self._server_filters_done = len(self._server_filters)
-        self._collect_filters(self.request, pending)
 
     def _collect_filters(self: "QueryBuilder", batch: TableRequest | FilterStage, filters: list[ColumnFilter]) -> None:
         # 요청 객체의 사전을 직접 수정한 경우에도 연산자를 확인한다.
@@ -252,9 +242,7 @@ class ColumnFilterMixin:
                     value = True
             elif _is_unset_filter_value(value):
                 continue
-            condition = self._filter_condition(
-                column_filter.id, filter_fn, value, trusted=self._is_server_filter(column_filter)
-            )
+            condition = self._filter_condition(column_filter.id, filter_fn, value)
             if condition is not None:
                 self.conditions.append(condition)
 
@@ -281,34 +269,10 @@ class ColumnFilterMixin:
         self._linear_filter = LinearFilter(self.model)
         self._filters_ready = True
 
-    def add_column_filter(
-        self: QueryBuilder,
-        path: str,
-        filter_fn: FilterFns,
-        value: Any,  # pyright: ignore[reportGeneralTypeIssues]
-    ) -> QueryBuilder:
-        """TableRequest에 컬럼 필터 추가 (중복 가능)
-
-        **서버 코드의 조건이다** — 클라이언트 경로 정책(`authorize_path`)을 거치지 않는다.
-        soft delete·테넌트처럼 응답에 없는 컬럼으로 거는 조건이 여기로 온다.
-        """
-        FILTER_OPERATOR.validate_python(filter_fn)
-        if self._group_state is not None and self._group_state.mode == "groups":
-            raise RuntimeError("그룹 쿼리를 만든 뒤에는 조건을 더할 수 없다 — builder(where=...) 로 넘긴다")
-        server_filter = ColumnFilter(id=path, value=value)
-        self.request.columnFilters.append(server_filter)
-        self.request.columnFilterFns[path] = filter_fn
-        self._server_filters.append(server_filter)
-        logger.debug(f"컬럼 필터 추가: {path} {filter_fn} {value}")
-        return self
-
-    def _filter_condition(
-        self: "QueryBuilder", path: str, filter_fn: FilterFns, value: Any, *, trusted: bool = False
-    ) -> ColumnElement | None:
+    def _filter_condition(self: "QueryBuilder", path: str, filter_fn: FilterFns, value: Any) -> ColumnElement | None:
         """필터 하나의 조건 — 걸 것이 없으면 None. 해석하지 못한 경로는 `invalid_paths` 에 남는다(→ 400).
 
-        `trusted` 는 서버가 `add_column_filter` 로 건 조건이다. 그 밖의 경로는 **해석 전에**
-        `authorize_path` 를 지난다 — 선형·관계 필터가 값 안에 실어 오는 경로까지.
+        경로는 **해석 전에** `authorize_path` 를 지난다 — 선형·관계 필터가 값 안에 실어 오는 경로까지.
         """
         self._ensure_filters()
         # custom 은 앱이 화면에서 직접 거르는 칸이다 — 서버는 조건을 걸지 않고 값도 보지 않는다(여러 열 id 포함)
@@ -319,15 +283,13 @@ class ColumnFilterMixin:
         if ANY_OF_SEPARATOR in path:
             paths = [part.strip() for part in path.split(ANY_OF_SEPARATOR) if part.strip()]
             if len(paths) > 1:
-                return self._any_of_condition(paths, filter_fn, value, trusted=trusted)
+                return self._any_of_condition(paths, filter_fn, value)
         is_linear = self._linear_filter.supports_operator(filter_fn)
-        if not trusted:
-            if is_linear:
-                if isinstance(value, dict):
-                    for linear_path in self._linear_filter.referenced_paths(value, filter_fn):
-                        self._authorize(linear_path, "columnFilters")
-            else:
-                self._authorize(path, "columnFilters")
+        if not is_linear:
+            self._authorize(path, "columnFilters")
+        elif isinstance(value, dict):
+            for linear_path in self._linear_filter.referenced_paths(value, filter_fn):
+                self._authorize(linear_path, "columnFilters")
         try:
             # 선형결합 필터는 값 안에 관계를 적는다 — 열 id 는 가상 경로라 해석하지 않는다
             if is_linear:
@@ -335,16 +297,11 @@ class ColumnFilterMixin:
 
             path_info = self.column_inspector.analyze_path(path)
             if path_info.column_type == "relation":
-                return self._relation_condition(path, filter_fn, value, trusted=trusted)
+                return self._relation_condition(path, filter_fn, value)
             if path_info.crosses_to_many:
                 return self._scalar_path_condition(path_info, filter_fn, value)
 
-            # 서버 조건(soft delete 등)은 매핑된 열 그 자체에 건다.
-            # 이름으로 해석하면 같은 이름의 가상 열이 열을 가릴 수 있다.
-            if trusted and path in self.column_inspector.columns:
-                column = self.column_inspector.columns[path]
-            else:
-                column = self._column(path)
+            column = self._column(path)
 
             # 값이 컬럼 타입에 들어갈 수 있는지 — 못 들어가면 400 (DB 까지 보내지 않는다)
             _reject_uncastable_value(column, filter_fn, value)
@@ -362,9 +319,7 @@ class ColumnFilterMixin:
             self.invalid_paths.append(f"{path}: {e}")
             return None
 
-    def _relation_condition(
-        self: "QueryBuilder", path: str, filter_fn: FilterFns, value: Any, *, trusted: bool
-    ) -> ColumnElement:
+    def _relation_condition(self: "QueryBuilder", path: str, filter_fn: FilterFns, value: Any) -> ColumnElement:
         if not self._relation_filter.supports_operator(filter_fn):
             # 관계 자체에 스칼라 연산자(contains 등)를 걸면 관계 속성이 CAST 로 내려가 500 이었다
             raise ValueError(
@@ -372,7 +327,7 @@ class ColumnFilterMixin:
             )
         # 조건의 column 은 관계 대상 기준 경로다 — `items` + `sku` = `items.sku`
         # hasChild · hasNotChild 는 값을 읽지 않으니 검사할 이름도 없다
-        if not trusted and filter_fn not in FILTER_VALUELESS_OPERATORS:
+        if filter_fn not in FILTER_VALUELESS_OPERATORS:
             for condition_column in self._relation_filter.condition_columns(value):
                 self._authorize(f"{path}.{condition_column}", "columnFilters")
         hops, model = [], self.model
@@ -420,7 +375,7 @@ class ColumnFilterMixin:
             exists = self._to_many_exists_condition(
                 info.path,
                 lambda col: [condition(col)],
-                expanded=(*self.request.grouping, *self._declared_paths, *self._expanded_paths),
+                expanded=(*self.request.grouping, *self._expanded_paths),
             )
             if exists is not None:
                 return exists
@@ -436,7 +391,6 @@ class ColumnFilterMixin:
         paths: list[str],
         filter_fn: FilterFns,
         value: Any,  # pyright: ignore[reportGeneralTypeIssues]
-        trusted: bool = False,
     ) -> ColumnElement | None:
         """한 칸이 여러 컬럼을 본다 — 같은 조건을 각 경로에 걸어 OR 로 묶는다.
 
@@ -446,9 +400,8 @@ class ColumnFilterMixin:
         경로 하나라도 해석되지 않으면 `invalid_paths` 에 쌓여 400 이다(단일 경로와 같은 규약) —
         조용히 일부만 걸리면 "걸렀다고 믿고 전량을 보는" 그 사고가 다시 난다.
         """
-        if not trusted:
-            for path in paths:
-                self._authorize(path, "columnFilters")
+        for path in paths:
+            self._authorize(path, "columnFilters")
         conditions = []
         for path in paths:
             try:

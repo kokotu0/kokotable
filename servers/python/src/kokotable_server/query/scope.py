@@ -41,7 +41,6 @@ from typing import (
     Set,
     Tuple,
     Type,
-    Union,
     cast,
 )
 
@@ -52,8 +51,7 @@ from sqlalchemy import ColumnElement, func
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.ext.hybrid import HybridExtensionType
 from sqlalchemy.inspection import inspect as sa_inspect
-from sqlalchemy.orm import MANYTOONE, ONETOMANY, aliased, selectinload
-from sqlalchemy.orm.interfaces import ORMOption
+from sqlalchemy.orm import aliased
 from sqlalchemy.sql import ClauseElement, visitors
 from sqlalchemy.sql.functions import coalesce
 from sqlmodel import SQLModel
@@ -61,9 +59,6 @@ from sqlmodel import SQLModel
 from ..limits import DEFAULT_MAX_PATH_DEPTH
 from ..request import VirtualColumnDef
 from .expression import nan_float
-
-
-AllowedPaths = Union[None, Iterable[str], "PathPolicy"]
 
 
 # ============================================================
@@ -255,7 +250,6 @@ class PathPolicy:
     """
 
     exact: FrozenSet[str] = frozenset()
-    allow_all: bool = False
     max_depth: int = DEFAULT_MAX_PATH_DEPTH
     _prefixes: FrozenSet[str] = field(default=frozenset(), repr=False, compare=False)
 
@@ -273,8 +267,6 @@ class PathPolicy:
     def allows(self, path: str) -> bool:
         if not path or has_private_segment(path) or self.too_deep(path):
             return False
-        if self.allow_all:
-            return True
         return path in self.exact or path in self._prefixes
 
     # ---------------------------------------------------------------- 생성
@@ -308,38 +300,6 @@ class PathPolicy:
         exact = {path for path in exact - set(secret) if not is_secret(model, path)}
         return cls(frozenset(exact | set(unlock)), max_depth=max_depth)
 
-    @classmethod
-    def build(
-        cls,
-        model: Any,
-        response_model: Optional[type] = None,
-        *,
-        allowed_paths: AllowedPaths = None,
-        extra_paths: Optional[Iterable[str]] = None,
-        max_depth: int = DEFAULT_MAX_PATH_DEPTH,
-    ) -> "PathPolicy":
-        """모델·응답 모델·선언으로 정책을 만든다. 선언이 모델에서 해석되지 않으면 ValueError.
-
-        `response_model` 이 테이블 모델 자신이면 그 컬럼들이 된다(관계는 SQLModel 의
-        `model_fields` 에 없다).
-        """
-        if isinstance(allowed_paths, PathPolicy):
-            if not extra_paths:
-                return allowed_paths
-            extra = _expand(model, response_model, extra_paths, allowed_paths.max_depth)
-            return cls(allowed_paths.exact | extra, allowed_paths.allow_all, allowed_paths.max_depth)
-        if max_depth < 0:
-            raise ValueError("max_path_depth 는 0 이상이어야 한다")
-        computed = response_computed_names(response_model)
-        exact: Set[str] = set(computed)
-        if allowed_paths is None:
-            _derive(model, response_model, "", max_depth, exact)
-        else:
-            exact |= _expand(model, response_model, allowed_paths, max_depth)
-        if extra_paths:
-            exact |= _expand(model, response_model, extra_paths, max_depth)
-        return cls(frozenset(exact), allow_all=False, max_depth=max_depth)
-
 
 def is_secret(model: Any, path: str) -> bool:
     *steps, name = path.split(".")
@@ -367,45 +327,10 @@ def secret_columns(statement: ClauseElement, columns: Mapping[str, ColumnElement
     }
 
 
-def _expand(model: Any, response_model: Optional[type], entries: Iterable[str], max_depth: int) -> Set[str]:
-    """선언 목록 → 정확한 경로 집합. `rel.*` 은 그 관계 대상의 컬럼 전부, `*` 는 루트 컬럼 전부."""
-    if isinstance(entries, str):
-        raise TypeError("허용 경로는 문자열 목록이어야 한다 (문자열 하나가 아니라) — 예: ['name', 'items.sku']")
-    computed = response_computed_names(response_model)
-    out: Set[str] = set()
-    for raw in entries:
-        entry = (raw or "").strip()
-        if not entry:
-            continue
-        if entry == "*":
-            out.update(column_names(model))
-            continue
-        if entry.endswith(".*"):
-            rel_path = entry[:-2]
-            if has_private_segment(rel_path) or path_depth(rel_path) + 1 > max_depth:
-                raise ValueError(f"허용 경로 '{entry}' 가 너무 깊거나 비공개 속성을 가리킨다 (최대 {max_depth} 단계)")
-            target = resolve_relationship_path(model, rel_path.split("."))
-            if target is None:
-                raise ValueError(f"허용 경로 '{entry}': '{rel_path}' 는 관계 경로가 아니다")
-            out.add(rel_path)
-            out.update(f"{rel_path}.{name}" for name in column_names(target))
-            continue
-        if entry in computed:
-            out.add(entry)
-            continue
-        if has_private_segment(entry) or path_depth(entry) > max_depth:
-            raise ValueError(f"허용 경로 '{entry}' 가 너무 깊거나 비공개 속성을 가리킨다 (최대 {max_depth} 단계)")
-        if path_kind(model, entry) is None:
-            raise ValueError(f"허용 경로 '{entry}' 가 모델에서 해석되지 않는다")
-        out.add(entry)
-    return out
-
-
 __all__ = [
     "ColumnInspector",
     "PathInfo",
     "PathResolver",
-    "deleted_filtered_loads",
     "ReadNode",
     "is_secret",
     "secret_columns",
@@ -1103,22 +1028,6 @@ class PathResolver:
         return getattr(current_entity, final_attr), aliases_needed
 
 
-def check_relationship_deleted_columns(model: Type[SQLModel], mapping: Mapping[str, Optional[str]]) -> None:
-    """`relationship_deleted_columns` 의 관계나 컬럼 이름이 틀렸으면 ValueError — 그냥 두면 삭제된 자식이 응답에 나간다.
-
-    N:1 도 받지 않는다. 살아 있는 행이 가리키는 부모는 삭제됐어도 보여 준다(`QueryBuilder._live_criteria`).
-    """
-    for path, column in mapping.items():
-        *parents, name = path.split(".")
-        parent = resolve_relationship_path(model, parents)
-        prop = None if parent is None else relationship_property(parent, name)
-        if prop is None or prop.direction is MANYTOONE:
-            raise ValueError(f"relationship_deleted_columns: {_name_of(model)} 에 1:N 관계 '{path}' 가 없습니다")
-        child = prop.mapper.class_
-        if column is not None and attribute_kind(child, column) not in ("column", "hybrid"):
-            raise ValueError(f"relationship_deleted_columns: '{path}' 의 {child.__name__} 에 컬럼 '{column}' 가 없습니다")
-
-
 def _response_relations(model: Type[SQLModel], response: type) -> Optional[Dict[str, Optional[type]]]:
     """응답 모델이 행에서 읽는 관계와 그 안의 모델 — 알 수 없으면 None(전부 미리 읽는다).
 
@@ -1181,43 +1090,3 @@ class ReadNode(Node):
         yield self
         for child in self.children.values() if depth else ():
             yield from child.walk(depth - 1)
-
-
-def deleted_filtered_loads(
-    model: Type[SQLModel],
-    relationship_deleted_columns: Optional[Mapping[str, Optional[str]]] = None,
-    *,
-    include_deleted: bool = False,
-    only: Optional[Set[str]] = None,
-) -> List[ORMOption]:
-    """모델의 1:N 관계에 selectinload 를 걸고, 선언된 관계는 deleted 자식을 제외한다.
-
-    Args:
-        relationship_deleted_columns: {관계 경로: 자식 deleted 컬럼명}. 점 경로(`details.parts`)는
-            그 깊이까지 이어서 읽는다. 선언되지 않은 1:N 관계는 첫 단계만 필터 없이 eager load 된다
-            (N+1 방지). 값이
-            None 이면 "거르지 않음" 선언이다 (eager load 는 원래도 거르지 않고, 필터·정렬
-            경로의 자동 soft delete 도 끈다 — `QueryBuilder._live_criteria`).
-        include_deleted: True 면 필터를 걸지 않는다 (load_deleted / load_deleted_children).
-        only: 미리 읽을 관계 이름. None 이면 전부.
-    """
-    mapping = dict(relationship_deleted_columns or {})
-    loads: List[ORMOption] = []
-    for prop in getattr(sa_inspect(model), "relationships", ()):
-        prefix = f"{prop.key}."
-        nested = {path.removeprefix(prefix): column for path, column in mapping.items() if path.startswith(prefix)}
-        if only is not None and prop.key not in only:
-            continue
-        if prop.direction is not ONETOMANY and prop.key not in mapping and not nested:
-            continue
-        attr = getattr(model, prop.key)
-        child = prop.mapper.class_
-        deleted_column = None if include_deleted else mapping.get(prop.key)
-        if deleted_column:
-            attr = attr.and_(getattr(child, deleted_column) == False)  # noqa: E712  SQL 표현식 — is False 아님
-        load = selectinload(attr)
-        if nested:
-            declared = {path.partition(".")[0] for path in nested}
-            load = load.options(*deleted_filtered_loads(child, nested, include_deleted=include_deleted, only=declared))
-        loads.append(load)
-    return loads
