@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use koko_table_server::{ColumnType, Db, Dialect, Relation, Table};
+use kokotable_server::{ColumnType, Db, Dialect, Relation, Table};
 use sea_query::{Alias, Query, Value as SqlValue};
 use serde_json::Value;
 

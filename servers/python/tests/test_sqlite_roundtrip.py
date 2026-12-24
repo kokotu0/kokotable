@@ -1,11 +1,11 @@
-"""End-to-end: koko-table requests -> TableQuery on SQLite -> TableResponse envelope.
+"""End-to-end: kokotable requests -> TableQuery on SQLite -> TableResponse envelope.
 
-Uses the fixtures koko-table dumps from its hooks (``tests/contract/requests``)
+Uses the fixtures kokotable dumps from its hooks (``tests/contract/requests``)
 against the small ``Order``/``OrderItem`` schema in ``tests/models.py``. Each
 test asserts the envelope shape (``data`` / ``meta.total_count`` / ``groups.nodes``)
 and, where the SQLite seed makes it meaningful, the actual rows.
 
-``regexp_replace``/``trunc`` are shimmed by ``koko_table_server.sqlite_compat``;
+``regexp_replace``/``trunc`` are shimmed by ``kokotable_server.sqlite_compat``;
 the NaN literal of SQL-translated virtual columns compiles to ``NULL`` on SQLite.
 """
 
@@ -18,7 +18,7 @@ import pytest
 from pydantic import BaseModel
 from sqlmodel import Session
 
-from koko_table_server import (
+from kokotable_server import (
     GroupsResult,
     HTTPException,
     QueryBuilder,
@@ -26,7 +26,7 @@ from koko_table_server import (
     TableQuery,
     TableRequest,
 )
-from koko_table_server.request import PAGE_SIZE_ALL
+from kokotable_server.request import PAGE_SIZE_ALL
 
 from .conftest import REQUEST_DIR, load_request_cases, require_frontend_fixtures
 from .models import Article, Order, OrderStatus
@@ -213,7 +213,7 @@ def test_pagination_pages(session: Session) -> None:
 
 
 def test_page_size_zero_returns_no_rows_but_counts(session: Session) -> None:
-    """koko-table: ``pageSize 0`` is LIMIT 0 (0 rows), not "all"."""
+    """kokotable: ``pageSize 0`` is LIMIT 0 (0 rows), not "all"."""
     response = ORDERS.run(session, fixture("13-pageSize-0", columnFilters=[], globalFilter=""))
     assert_envelope(response)
     assert response.data == []
@@ -233,7 +233,7 @@ def test_omitted_pagination_uses_default_page_size(session: Session) -> None:
 
 
 def test_fetch_all_rows_fixture_sends_first_block(session: Session) -> None:
-    """koko-table ``fetchAllRows`` of a grouped table asks for rows in blocks of 50000 - this is the first block."""
+    """kokotable ``fetchAllRows`` of a grouped table asks for rows in blocks of 50000 - this is the first block."""
     req = fixture("17-definition-fetchAllRows")
     assert (req.pagination.pageIndex, req.pagination.pageSize) == (0, 50_000)
     assert QueryBuilder(Order, request=req).apply_table_request().wants_pagination()
@@ -244,7 +244,7 @@ def test_fetch_all_rows_fixture_sends_first_block(session: Session) -> None:
 
 
 def test_page_size_all_means_all_rows(session: Session) -> None:
-    """koko-table ``fetchAllRows`` sends ``pageSize: PAGE_SIZE_ALL`` when it asks for all rows at once - no LIMIT is applied."""
+    """kokotable ``fetchAllRows`` sends ``pageSize: PAGE_SIZE_ALL`` when it asks for all rows at once - no LIMIT is applied."""
     builder = QueryBuilder(
         Order, request=request(pagination={"pageIndex": 0, "pageSize": PAGE_SIZE_ALL})
     ).apply_table_request()
@@ -562,7 +562,7 @@ def test_selectable_source(session: Session) -> None:
 
 
 def test_pivot_exit_on_sqlite(session: Session) -> None:
-    from koko_table_server.pivot.types import AggFunc, ColumnSpec, PivotSpec, ValueSpec
+    from kokotable_server.pivot.types import AggFunc, ColumnSpec, PivotSpec, ValueSpec
 
     spec = PivotSpec(
         axes=([ColumnSpec(source="status")], [ColumnSpec(source="region")]),
@@ -580,7 +580,7 @@ def test_pivot_exit_on_sqlite(session: Session) -> None:
 
 
 def test_pivot_common_code_loader_is_injected(session: Session) -> None:
-    from koko_table_server.pivot.types import AggFunc, ColumnSpec, PivotSpec, ValueSpec
+    from kokotable_server.pivot.types import AggFunc, ColumnSpec, PivotSpec, ValueSpec
 
     spec = PivotSpec(
         axes=([ColumnSpec(source="idx")], [ColumnSpec(source="status")]),

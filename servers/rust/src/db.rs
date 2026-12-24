@@ -155,7 +155,7 @@ fn bind_sqlite<'q>(
             SqlValue::Char(v) => query.bind(v.map(|c| c.to_string())),
             SqlValue::ChronoDate(v) => query.bind(v.map(|d| d.format("%Y-%m-%d").to_string())),
             SqlValue::ChronoDateTime(v) => query.bind(v.map(|d| d.format("%Y-%m-%d %H:%M:%S").to_string())),
-            other => panic!("koko-table: SQLite 에 묶을 수 없는 값 {other:?}"),
+            other => panic!("kokotable: SQLite 에 묶을 수 없는 값 {other:?}"),
         };
     }
     query
@@ -182,7 +182,7 @@ fn bind_postgres<'q>(
             SqlValue::Char(v) => query.bind(v.map(|c| c.to_string())),
             SqlValue::ChronoDate(v) => query.bind(*v),
             SqlValue::ChronoDateTime(v) => query.bind(*v),
-            other => panic!("koko-table: PostgreSQL 에 묶을 수 없는 값 {other:?}"),
+            other => panic!("kokotable: PostgreSQL 에 묶을 수 없는 값 {other:?}"),
         };
     }
     query

@@ -8,9 +8,9 @@ from sqlalchemy.orm import registry
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel, select
 
-from koko_table_server import Deleted, Field, Search, Secret
-from koko_table_server.marks import marked
-from koko_table_server.tree import loads, tree
+from kokotable_server import Deleted, Field, Search, Secret
+from kokotable_server.marks import marked
+from kokotable_server.tree import loads, tree
 
 
 class Marked(SQLModel, registry=registry()):

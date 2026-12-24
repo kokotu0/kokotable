@@ -1,8 +1,8 @@
 import logging
 from typing import Any, Dict, Generic, Iterable, List, Mapping, Optional, Sequence, TypeVar, Union, cast
 
-from koko_table_server.errors import HTTPException
-from koko_table_server.tree import as_conditions
+from kokotable_server.errors import HTTPException
+from kokotable_server.tree import as_conditions
 from pydantic import BaseModel
 from sqlalchemy import func, tuple_
 from sqlalchemy import inspect as sa_inspect
@@ -500,7 +500,7 @@ class QueryBuilder(
             if key not in AGGREGATION_SKIPPED_KEYS:
                 self.authorize_path(key, "aggregation")
         if response_model and getattr(self.request, "aggregation", None):
-            from koko_table_server.query.grouping.aggregate import enrich_computed_fields
+            from kokotable_server.query.grouping.aggregate import enrich_computed_fields
 
             # 대입이 아니라 병합이다 — 위에서 올린 vc 컬럼을 덮으면 그 축이 사라진다.
             computed_cols, self._virtual_agg_map = enrich_computed_fields(response_model, self.model, self.request)

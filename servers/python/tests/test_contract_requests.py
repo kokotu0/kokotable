@@ -1,4 +1,4 @@
-"""Every request koko-table actually sends validates; every negative fixture is rejected.
+"""Every request kokotable actually sends validates; every negative fixture is rejected.
 
 Fixtures come from the frontend repository (``tests/contract/requests``): 19
 requests dumped from the real hooks plus 4 negative cases that must fail on
@@ -10,9 +10,9 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from koko_table_server import TableRequest
-from koko_table_server.contract import StrictTableRequest, validate_strict
-from koko_table_server.query import RequestInterpreter
+from kokotable_server import TableRequest
+from kokotable_server.contract import StrictTableRequest, validate_strict
+from kokotable_server.query import RequestInterpreter
 
 from .conftest import NEGATIVE_DIR, REQUEST_DIR, load_request_cases, require_frontend_fixtures
 

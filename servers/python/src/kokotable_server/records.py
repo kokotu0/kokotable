@@ -19,8 +19,8 @@ from sqlalchemy.orm import ONETOMANY, selectinload, with_parent
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Session, SQLModel, select
 
-from koko_table_server.errors import HTTPException
-from koko_table_server.tree import Node, as_conditions, loads, tree
+from kokotable_server.errors import HTTPException
+from kokotable_server.tree import Node, as_conditions, loads, tree
 
 M = TypeVar("M", bound=SQLModel)
 T = TypeVar("T")

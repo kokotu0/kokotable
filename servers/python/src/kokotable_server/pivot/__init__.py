@@ -2,7 +2,7 @@
 PivotBuilder - Query를 Pivot Query로 변환
 
 Usage:
-    from koko_table_server.pivot import PivotBuilder
+    from kokotable_server.pivot import PivotBuilder
 
     # 1. Model만 사용 (filter 없이)
     result = (

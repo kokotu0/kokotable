@@ -10,7 +10,7 @@ mod support;
 
 use std::collections::BTreeMap;
 
-use koko_table_server::{Db, PivotSpec, SourceRequest, Table, TableError, TableRequest, run_pivot, run_table_request};
+use kokotable_server::{Db, PivotSpec, SourceRequest, Table, TableError, TableRequest, run_pivot, run_table_request};
 use serde_json::{Value, json};
 
 struct Case {
@@ -415,7 +415,7 @@ async fn unsupported_operator_in_constructed_request() {
         request.source.filter_stages[0].column_filter_fns.insert("score".into(), operator.into());
         let err = run_table_request(&db, &table, &request).await.err().unwrap();
         assert_eq!(err.status, 400);
-        assert_eq!(err.detail, koko_table_server::INVALID_OPERATOR);
+        assert_eq!(err.detail, kokotable_server::INVALID_OPERATOR);
     }
 }
 

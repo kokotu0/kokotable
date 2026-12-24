@@ -1,7 +1,7 @@
 from typing import Any, List
 
-from koko_table_server.query.filters.common import BaseFilter
-from koko_table_server.request import LIST_OPERATORS, ListOperator
+from kokotable_server.query.filters.common import BaseFilter
+from kokotable_server.request import LIST_OPERATORS, ListOperator
 from sqlalchemy import ColumnElement, and_, or_, true
 
 from .coerce import coerce_value, python_type

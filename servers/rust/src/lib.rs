@@ -1,4 +1,4 @@
-//! # koko-table-server-rs
+//! # kokotable-server
 //!
 //! kokotable 프론트가 보내는 `TableRequest`(필터 · 전역 검색 · 정렬 · 쪽 · 묶기 · 집계 · 가상 열)와
 //! 피벗 요청을 SeaQuery 로 SQL 로 옮기고 sqlx 로 SQLite · PostgreSQL 에서 돌린다.
@@ -8,7 +8,7 @@
 //! 이 crate 의 `cargo test` 가 그 서버 케이스를 모두 돈다.
 //!
 //! ```no_run
-//! use koko_table_server::{ColumnType, Db, Table, TableRequest, run_table_request};
+//! use kokotable_server::{ColumnType, Db, Table, TableRequest, run_table_request};
 //!
 //! # async fn demo() -> Result<(), Box<dyn std::error::Error>> {
 //! let db = Db::connect("sqlite://app.db").await?;

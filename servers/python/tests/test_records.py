@@ -14,7 +14,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel, create_engine, select
 
 from examples.conformance.app import database_engine
-from koko_table_server import Deleted, Field, HTTPException, Records, partial
+from kokotable_server import Deleted, Field, HTTPException, Records, partial
 
 PG_URL = os.environ.get("KOKO_CONFORMANCE_PG_URL")
 pytestmark = pytest.mark.filterwarnings("error::sqlalchemy.exc.SAWarning")

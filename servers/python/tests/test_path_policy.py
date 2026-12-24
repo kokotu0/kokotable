@@ -25,7 +25,7 @@ from sqlalchemy import create_engine, func
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel, select
 
-from koko_table_server import (
+from kokotable_server import (
     ALLOW_ALL_PATHS,
     Field,
     HTTPException,
@@ -34,9 +34,9 @@ from koko_table_server import (
     TableQuery,
     TableRequest,
 )
-from koko_table_server.pivot.types import AggFunc, ColumnSpec, PivotSpec, ValueSpec
-from koko_table_server.request import PAGE_SIZE_ALL, SourceRequest
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server.pivot.types import AggFunc, ColumnSpec, PivotSpec, ValueSpec
+from kokotable_server.request import PAGE_SIZE_ALL, SourceRequest
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 
 class SecRank(enum.Enum):
@@ -966,7 +966,7 @@ def client(db: Session):
     from fastapi import FastAPI, Header
     from fastapi.testclient import TestClient
 
-    from koko_table_server.fastapi import table_query_router
+    from kokotable_server.fastapi import table_query_router
 
     def get_session():
         yield db
@@ -1023,7 +1023,7 @@ def test_router_rejects_forbidden_paths_and_bad_input(client) -> None:
 
 
 def test_filter_json_size_cap_defaults_to_64kb() -> None:
-    from koko_table_server.limits import check_filter_json_size
+    from kokotable_server.limits import check_filter_json_size
 
     check_filter_json_size("x" * 65_536, TableLimits())
     with pytest.raises(HTTPException) as exc:

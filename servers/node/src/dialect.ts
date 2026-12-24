@@ -130,7 +130,7 @@ export function detectDialect(db: Kysely<any>): DialectName {
   const name = adapter?.constructor?.name ?? "";
   if (/postgres/i.test(name)) return "postgres";
   if (/sqlite/i.test(name)) return "sqlite";
-  throw new Error(`koko-table-server-node: 지원하지 않는 Kysely 방언이다 (${name || "알 수 없음"}) — sqlite · postgres 만 된다. options.dialect 로 정할 수 있다`);
+  throw new Error(`kokotable-server: 지원하지 않는 Kysely 방언이다 (${name || "알 수 없음"}) — sqlite · postgres 만 된다. options.dialect 로 정할 수 있다`);
 }
 
 /** better-sqlite3 의 Database 중 이 패키지가 쓰는 부분 — 드라이버를 의존성으로 끌지 않으려고 모양만 적는다. */

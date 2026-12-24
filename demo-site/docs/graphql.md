@@ -37,7 +37,7 @@ from pydantic import ValidationError
 from strawberry.fastapi import GraphQLRouter
 from strawberry.scalars import JSON
 
-from koko_table_server import HTTPException, TableQuery, TableRequest, response_to_json
+from kokotable_server import HTTPException, TableQuery, TableRequest, response_to_json
 
 orders = TableQuery(Order, OrderRow)   # OrderRow에 있는 필드만 조회할 수 있습니다
 

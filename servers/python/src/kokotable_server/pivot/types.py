@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Any, Dict, Generic, List, Literal, Optional, Tuple, TypedDict, TypeVar
 
-from koko_table_server.request import NonNegativeInteger
+from kokotable_server.request import NonNegativeInteger
 from pydantic import BaseModel, Field, StrictBool, model_serializer, model_validator
 from sqlalchemy.sql.expression import CTE
 from sqlmodel import Session

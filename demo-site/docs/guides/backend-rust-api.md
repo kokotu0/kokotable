@@ -1,12 +1,12 @@
 # Rust 백엔드 API
 
-`koko-table-server-rs` 크레이트가 공개하는 함수와 타입의 목록입니다. 메서드의 인자와 기본값을 찾거나, 하려는 일에 맞는 함수를 고를 때 씁니다. 설치와 첫 연결은 [Rust 백엔드](backend-rust.md)에 있습니다.
+`kokotable-server` 크레이트가 공개하는 함수와 타입의 목록입니다. 메서드의 인자와 기본값을 찾거나, 하려는 일에 맞는 함수를 고를 때 씁니다. 설치와 첫 연결은 [Rust 백엔드](backend-rust.md)에 있습니다.
 
 ```rust
-use koko_table_server::{ColumnType, Db, Table, TableRequest, run_table_request};
+use kokotable_server::{ColumnType, Db, Table, TableRequest, run_table_request};
 ```
 
-따로 적지 않은 이름은 모두 `koko_table_server`에서 불러옵니다.
+따로 적지 않은 이름은 모두 `kokotable_server`에서 불러옵니다.
 
 ## 무엇을 호출할지 고르기
 
@@ -55,7 +55,7 @@ SQL에는 값이 채워져 있습니다. 개발할 때 확인하는 용도로만
 SQLite에 시각이 `2026-01-31 09:00:00.000000`처럼 소수점 여섯 자리까지 저장되어 있을 때 씁니다. Python의 SQLAlchemy가 만든 파일이 이런 형식입니다. 이 옵션이 없으면 시각을 똑같이 비교하는 필터(`equals`)가 행을 찾지 못합니다. axum 라우터에는 이 옵션이 없으므로 주소를 직접 만드세요.
 
 ```rust
-use koko_table_server::TableQueryOptions;
+use kokotable_server::TableQueryOptions;
 
 let options = TableQueryOptions { sqlite_datetime_micros: true };   // 기본값은 false
 let (response, _sql) = options.run_with_sql(&db, &orders(), &request).await?;
@@ -126,7 +126,7 @@ let pivot = options.run_pivot(&db, &orders(), &spec, None).await?;
 
 ## axum 기능
 
-`features = ["axum"]`을 켜면 `koko_table_server::axum`을 쓸 수 있습니다.
+`features = ["axum"]`을 켜면 `kokotable_server::axum`을 쓸 수 있습니다.
 
 | 이름 | 뜻 |
 |---|---|

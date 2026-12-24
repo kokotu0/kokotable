@@ -11,8 +11,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel
 
-from koko_table_server import Field, TableQuery
-from koko_table_server.query import QueryBuilder
+from kokotable_server import Field, TableQuery
+from kokotable_server.query import QueryBuilder
 
 from .models import Article, Order
 
@@ -163,7 +163,7 @@ class TestAutoDetect:
             QueryBuilder(Article, deleted_column="없는컬럼")
 
     def test_property_is_not_mistaken_for_a_column(self):
-        from koko_table_server.query.builder import _has_column
+        from kokotable_server.query.builder import _has_column
 
         assert _has_column(Order, "deleted")
         assert not _has_column(Order, "__class__")

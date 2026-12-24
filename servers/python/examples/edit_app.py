@@ -17,7 +17,7 @@ from sqlalchemy.orm import registry
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel
 
-from koko_table_server import Field, Records, partial
+from kokotable_server import Field, Records, partial
 
 
 # ── 테이블 ──────────────────────────────────────────────
@@ -112,7 +112,7 @@ Db = Annotated[Session, Depends(get_session)]
 Tenant = Annotated[int, Depends(current_tenant)]
 
 # ── 라우트 ──────────────────────────────────────────────
-app = FastAPI(title="koko-table editing")
+app = FastAPI(title="kokotable editing")
 records = Records(Order, version="version")
 
 

@@ -1,27 +1,27 @@
-"""koko-table-server - server-side table query engine for koko-table.
+"""kokotable-server - server-side table query engine for kokotable.
 
-Turns a koko-table ``TableRequest`` (column filters, global search, sorting,
+Turns a kokotable ``TableRequest`` (column filters, global search, sorting,
 pagination, server-side grouping with expansion, aggregation, virtual columns)
 into SQLAlchemy queries over SQLModel models and returns the ``TableResponse``
 envelope the frontend expects.
 
-    from koko_table_server import TableQuery, TableRequest
+    from kokotable_server import TableQuery, TableRequest
 
     orders = TableQuery(Order, OrderResponse)
     response = orders.run(session, TableRequest(...))
 """
 
-from koko_table_server.contract import (
+from kokotable_server.contract import (
     CONTRACT_VERSION,
     StrictTableRequest,
     export_table_request_schema,
     export_table_request_schema_json,
 )
-from koko_table_server.errors import HTTPException
-from koko_table_server.limits import TableLimits
-from koko_table_server.marks import Deleted, Field, Search, Secret
-from koko_table_server.pivot import PivotBuilder
-from koko_table_server.pivot.types import (
+from kokotable_server.errors import HTTPException
+from kokotable_server.limits import TableLimits
+from kokotable_server.marks import Deleted, Field, Search, Secret
+from kokotable_server.pivot import PivotBuilder
+from kokotable_server.pivot.types import (
     AggFunc,
     ColumnSpec,
     ColumnTransform,
@@ -32,11 +32,11 @@ from koko_table_server.pivot.types import (
     RowGroupingSpec,
     ValueSpec,
 )
-from koko_table_server.query import QueryBuilder, RequestInterpreter
-from koko_table_server.query.grouping.aggregate import GroupAggregation
-from koko_table_server.query.scope import ALLOW_ALL_PATHS, PathPolicy
-from koko_table_server.records import Records, partial
-from koko_table_server.request import (
+from kokotable_server.query import QueryBuilder, RequestInterpreter
+from kokotable_server.query.grouping.aggregate import GroupAggregation
+from kokotable_server.query.scope import ALLOW_ALL_PATHS, PathPolicy
+from kokotable_server.records import Records, partial
+from kokotable_server.request import (
     ColumnFilter,
     ColumnFilterFns,
     FilterFns,
@@ -50,7 +50,7 @@ from koko_table_server.request import (
     TableRequest,
     VirtualColumnDef,
 )
-from koko_table_server.serialize import (
+from kokotable_server.serialize import (
     GroupHeader,
     GroupHeaderValue,
     GroupNode,
@@ -61,8 +61,8 @@ from koko_table_server.serialize import (
     TableResponseMeta,
     response_to_json,
 )
-from koko_table_server.sqlite_compat import register_sqlite_functions
-from koko_table_server.table import TableQuery, interpret
+from kokotable_server.sqlite_compat import register_sqlite_functions
+from kokotable_server.table import TableQuery, interpret
 
 #: 패키지 릴리스 버전 — 저장소의 릴리스 열차를 프론트(`package.json`)와 같이 탄다.
 #: 계약 버전(`CONTRACT_VERSION`)과는 **다른 수**다: wire 스키마가 안 바뀐 릴리스에서도

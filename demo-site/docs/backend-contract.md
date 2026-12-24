@@ -18,9 +18,9 @@ koko 백엔드는 표가 보낸 조회 조건을 SQL로 바꾸고 결과를 돌�
 
 | 언어 | 패키지 | 데이터베이스 연결 | HTTP 연결 예제 |
 |---|---|---|---|
-| [Python](server/README.md) | `koko-table-server` | SQLModel · SQLAlchemy | [FastAPI](server/examples/minimal/README.md) · [GraphQL](graphql.md) |
-| [Node](guides/backend-node.md) | `koko-table-server-node` | Kysely | Express |
-| [Rust](guides/backend-rust.md) | `koko-table-server-rs` | SeaQuery · sqlx | axum |
+| [Python](server/README.md) | `kokotable-server` | SQLModel · SQLAlchemy | [FastAPI](server/examples/minimal/README.md) · [GraphQL](graphql.md) |
+| [Node](guides/backend-node.md) | `kokotable-server` | Kysely | Express |
+| [Rust](guides/backend-rust.md) | `kokotable-server` | SeaQuery · sqlx | axum |
 | [Java](guides/backend-java.md) | `koko-table-server-java` | JDBC | JDK HTTP 서버 |
 
 요청이 어떤 SQL이 되는지, 앱이 직접 할 일은 무엇인지는 [백엔드 모듈이 하는 일](guides/backend-modules.md)에 있습니다. 함수와 기본값은 언어별 API([Python](guides/backend-python-api.md) · [Node](guides/backend-node-api.md) · [Rust](guides/backend-rust-api.md) · [Java](guides/backend-java-api.md))에서 찾으세요.
@@ -176,7 +176,7 @@ Go처럼 koko 백엔드가 없는 언어로 필터, 그룹, 피벗까지 모두 
 | [Rust](guides/backend-rust.md) | `0.1.0` | `0.102.0` |
 | [Java](guides/backend-java.md) | `0.1.0` | `0.102.0` |
 
-코드에서는 `kokotable`과 `koko_table_server`(Python)의 `CONTRACT_VERSION`으로 확인합니다. 다른 세 패키지는 계약 번호를 내보내지 않으므로 위 표에서 확인하세요.
+코드에서는 `kokotable`과 `kokotable_server`(Python)의 `CONTRACT_VERSION`으로 확인합니다. 다른 세 패키지는 계약 번호를 내보내지 않으므로 위 표에서 확인하세요.
 
 <a id="양방향-검증--npm-run-contractverify"></a>
 

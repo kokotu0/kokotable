@@ -11,7 +11,7 @@ from sqlalchemy import Boolean, Column, inspect
 from sqlalchemy.orm import ONETOMANY, RelationshipProperty, selectinload
 from sqlalchemy.sql import ClauseElement
 
-from koko_table_server.marks import Deleted, marked
+from kokotable_server.marks import Deleted, marked
 
 
 def as_conditions(where: Any) -> List[Any]:

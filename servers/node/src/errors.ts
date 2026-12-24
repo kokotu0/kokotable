@@ -1,7 +1,7 @@
 /**
  * 요청 오류 — 상태(대개 400)와 사용자에게 그대로 보일 문구(`detail`).
  *
- * 프론트는 서버 400 의 detail 을 화면에 그대로 띄운다. 그래서 문구는 Python 서버(`koko-table-server`)와
+ * 프론트는 서버 400 의 detail 을 화면에 그대로 띄운다. 그래서 문구는 Python 서버(`kokotable-server`)와
  * 앞부분까지 같게 짓는다(tests/conformance/README.md '비교').
  */
 export class TableQueryError extends Error {
