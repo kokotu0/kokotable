@@ -11,7 +11,6 @@ envelope the frontend expects.
     response = orders.run(session, TableRequest(...))
 """
 
-from kokotable_server._compat import alias_modules as _alias_modules
 from kokotable_server.contract import (
     CONTRACT_VERSION,
     StrictTableRequest,
@@ -20,6 +19,7 @@ from kokotable_server.contract import (
 )
 from kokotable_server.errors import HTTPException
 from kokotable_server.limits import TableLimits
+from kokotable_server.marks import Deleted, Field, Search, Secret
 from kokotable_server.pivot import PivotBuilder
 from kokotable_server.pivot.types import (
     AggFunc,
@@ -35,6 +35,7 @@ from kokotable_server.pivot.types import (
 from kokotable_server.query import QueryBuilder, RequestInterpreter
 from kokotable_server.query.grouping.aggregate import GroupAggregation
 from kokotable_server.query.scope import ALLOW_ALL_PATHS, PathPolicy
+from kokotable_server.records import Records, partial
 from kokotable_server.request import (
     ColumnFilter,
     ColumnFilterFns,
@@ -71,6 +72,11 @@ __version__ = "0.102.0"
 __all__ = [
     "ALLOW_ALL_PATHS",
     "CONTRACT_VERSION",
+    # 모델의 열에 다는 표시 — Field(search=True) 나 Annotated[str, Search]
+    "Deleted",
+    "Field",
+    "Search",
+    "Secret",
     "ColumnFilter",
     "ColumnFilterFns",
     "FilterFns",
@@ -98,6 +104,7 @@ __all__ = [
     "ColumnTransform",
     "QueryBuilder",
     "QueryResult",
+    "Records",
     "RequestInterpreter",
     "Sorting",
     "SourceRequest",
@@ -114,8 +121,7 @@ __all__ = [
     "export_table_request_schema",
     "export_table_request_schema_json",
     "interpret",
+    "partial",
     "response_to_json",
     "register_sqlite_functions",
 ]
-
-_alias_modules()

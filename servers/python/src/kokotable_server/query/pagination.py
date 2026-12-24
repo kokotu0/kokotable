@@ -31,25 +31,13 @@ class PaginationMixin:
         """페이지네이션 적용 - _group_state 참조"""
         group_state: Optional[GroupState] = self._group_state
 
-        # groups 모드: 내부 쿼리에 이미 포함 (rows 모드는 통과)
-        if group_state and group_state.mode == "groups":
-            return self
-
-        # rows 모드: expansion의 offset/limit 사용
-        if group_state and group_state.mode == "rows":
-            meta = getattr(self, "group_expansion_meta", None)
-            if meta:
-                self._apply_pagination_raw(meta["offset"], meta["limit"])
-            return self
-
-        # 일반 모드
-        if not self.wants_pagination():
-            logger.debug("페이지네이션 생략: pageSize >= PAGE_SIZE_ALL (전체)")
-            return self
-        self._apply_pagination(
-            self.request.pagination.pageIndex,
-            self.request.pagination.pageSize,
-        )
+        if group_state is None:
+            if self.wants_pagination():
+                pagination = self.request.pagination
+                self.page = (pagination.pageIndex * pagination.pageSize, pagination.pageSize)
+        elif group_state.mode == "rows":
+            self.page = (group_state.expansion.offset, group_state.expansion.limit)
+        # groups 모드의 쪽은 그룹 문장이 스스로 자른다
         return self
 
     def wants_pagination(self: "QueryBuilder") -> bool:  # pyright: ignore[reportGeneralTypeIssues]
@@ -60,17 +48,3 @@ class PaginationMixin:
         999999 와 같은 결과). `pageSize: 0` 은 LIMIT 0 — 0건 — 이며 "전체"가 아니다.
         """
         return self.request.pagination.pageSize < PAGE_SIZE_ALL
-
-    def _apply_pagination(self: QueryBuilder, page_index: int, page_size: int) -> QueryBuilder:
-        """Query에 페이지네이션을 직접 적용 (내부용)"""
-        offset = page_index * page_size
-        self.query = self.query.offset(offset).limit(page_size)
-
-        logger.debug(f"페이지네이션 적용: 페이지 {page_index}, {page_size}개/페이지 (오프셋: {offset})")
-        return self
-
-    def _apply_pagination_raw(self: QueryBuilder, offset: int, limit: int) -> QueryBuilder:
-        """Query에 offset/limit을 직접 적용 (groupExpansion용)"""
-        self.query = self.query.offset(offset).limit(limit)
-        logger.debug(f"페이지네이션 적용 (raw): offset={offset}, limit={limit}")
-        return self
