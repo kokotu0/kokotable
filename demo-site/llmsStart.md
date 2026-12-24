@@ -5,7 +5,7 @@
 ### 설치
 
 ```sh
-npm i kokotable@1.1.0 @tanstack/react-table@8
+npm i kokotable@1.1.1 @tanstack/react-table@8
 # 아래 첫 표와 피벗 예제는 MUI 사용
 npm i @mui/material@7 @emotion/react@11 @emotion/styled@11
 npm i -D typescript@5 @types/react@19 @types/react-dom@19

@@ -55,7 +55,7 @@ describe("문서 코드", () => {
 
   it.each([
     ["ts check", 'const tag = "<script>";\n\n  // &amp;\n'],
-    ["sh", 'npm i kokotable@1.1.0 && echo "$HOME"'],
+    ["sh", 'npm i kokotable@1.1.1 && echo "$HOME"'],
     ["constructor", "<img src=x onerror=alert()>\n" + " ".repeat(5000)],
     ["unknown", ""],
   ])("클립보드에 %s 원문만 보낸다", (lang, code) => {

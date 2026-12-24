@@ -11,6 +11,7 @@ cd "$root"
 export KOKO_SITE_WAIT="${KOKO_SITE_WAIT:-20000}"
 
 log=$(mktemp -d)
+export KOKO_SITE_LOCK="$log/building"
 npm run site:theme > "$log/theme.log" 2>&1 &
 theme=$!
 npm run site:theme -- --runtimes > "$log/runtimes.log" 2>&1 &

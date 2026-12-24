@@ -3,7 +3,7 @@ import { renderers } from "./rendererKits";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { defineColumns, useKokoTable, type KokoTableInstance, type KokoTableOptions } from "kokotable";
-import { HtmlTable, RendererProvider } from "kokotable/renderers/core";
+import { DEFAULT_LABELS, DEFAULT_UI_LABELS, HtmlTable, mergeLabels, RendererProvider } from "kokotable/renderers/core";
 
 type Item = { id: number; name: string; kind: string };
 const columns = defineColumns<Item>([
@@ -83,6 +83,55 @@ it.each(renderers)("$kit 실패하면 저절로 다시 부르지 않고 '다시 
   fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
   await waitFor(() => expect(shown()).toBe(25));
   expect(getRows).toHaveBeenCalledTimes(4);
+});
+
+/** 둘째 쪽부터 막을 수 있는 서버 */
+function breakable() {
+  const state = { fail: false };
+  const getRows = async ({ pagination }: { pagination?: { pageIndex: number; pageSize: number } }) => {
+    if (state.fail) throw new Error("끊김");
+    const { pageIndex, pageSize } = pagination!;
+    return { rows: rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize), total: rows.length };
+  };
+  return { state, getRows };
+}
+
+it.each(renderers)("$kit 아래 줄을 꺼도 실패하면 '다시 시도'가 나오고, 받으면 사라진다", async (kit) => {
+  const { state, getRows } = breakable();
+  mount(kit, { rows: undefined, getRows, features: { page: false } } as never);
+  await waitFor(() => expect(shown()).toBe(10));
+  expect(screen.queryByRole("button", { name: "더 불러오기" })).toBeNull();
+  state.fail = true;
+  await waitFor(() => expect(watching.size).toBe(1));
+  await reach();
+  await screen.findByText("더 불러오지 못했습니다");
+  state.fail = false;
+  fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+  await waitFor(() => expect(shown()).toBe(20));
+  expect(screen.queryByText("더 불러오지 못했습니다")).toBeNull();
+  expect(screen.queryByText("20 / 전체 25건")).toBeNull();
+});
+
+it("기본 HTML 표도 아래 줄을 끈 채 실패하면 '다시 시도'를 둔다", async () => {
+  const { state, getRows } = breakable();
+  function Example() {
+    return <HtmlTable table={useKokoTable<Item>({ columns, getRows, infinite: true, features: { page: false }, initial: { pageSize: 10 } } as KokoTableOptions<Item>)} />;
+  }
+  render(<Example />);
+  await waitFor(() => expect(shown()).toBe(10));
+  state.fail = true;
+  await waitFor(() => expect(watching.size).toBe(1));
+  await reach();
+  state.fail = false;
+  fireEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
+  await waitFor(() => expect(shown()).toBe(20));
+});
+
+it("1.0.0 에서 만든 라벨 묶음을 바탕으로 써도 빠진 문구는 기본 문구로 채운다", () => {
+  const { loadedRows: _a, loadMoreRows: _b, loadMoreFailed: _c, allRowsLoaded: _d, ...ui } = DEFAULT_UI_LABELS;
+  const merged = mergeLabels({ ...DEFAULT_LABELS, ui: { ...ui, retry: "또" } });
+  expect(merged.ui).toMatchObject({ retry: "또", loadMoreRows: "더 불러오기", allRowsLoaded: "모두 불러왔습니다" });
+  expect(mergeLabels(merged)).toBe(merged);
 });
 
 it.each(renderers)("$kit 펼친 상세는 이어 받아도 열려 있고, 조건이 바뀌면 스크롤이 맨 위로 간다", async (kit) => {

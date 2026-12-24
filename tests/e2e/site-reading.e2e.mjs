@@ -3,11 +3,16 @@ import { mkdir, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { demoKits, hasRegistry } from "../../scripts/renderers.mjs";
+import pkg from "../../package.json" with { type: "json" };
 import { copyBoth, runCopied } from "./site-copy.e2e.mjs";
 import { chooseDemo, chooseMode, demoChip, demoDialog, inspectCode } from "./site-runtimes.e2e.mjs";
 
+// 문서의 설치 명령은 지금 판을 적는다 — 판을 올리고 글을 빠뜨리면 여기서 걸린다
+const packageSpec = `kokotable@${pkg.version}`;
 // 기다리는 한도(ms) — 뜻은 site-theme.e2e.mjs 와 같다
 const expect = createRequire(import.meta.url)("playwright/test").expect.configure({ timeout: Number(process.env.KOKO_SITE_WAIT) || 5000 });
+// 누르기와 느린 답은 12초까지 기다리되, 맥이 바쁘면 KOKO_SITE_WAIT 를 따른다
+const PATIENT = Math.max(12000, Number(process.env.KOKO_SITE_WAIT) || 0);
 const role = (root, type, name) => root.getByRole(type, { name, exact: true });
 const button = (root, name) => role(root, "button", name);
 const orders = (root) => root.getByRole("cell", { name: /^ORD-/ });
@@ -138,7 +143,7 @@ async function refused(page, block) {
 async function codeAndSearch(page, base, contrast) {
   await page.goto(base);
   const terminal = page.locator(".hero-install .code-block").first();
-  const command = "npm i kokotable@1.1.0 @tanstack/react-table@8";
+  const command = `npm i ${packageSpec} @tanstack/react-table@8`;
   assert.equal(await copyBlock(page, terminal), command);
   await shot(page, "home", terminal);
   await refused(page, terminal);
@@ -535,13 +540,14 @@ export async function rendererGuides(page, base) {
     const headings = page.locator(".doc-body h2[id]");
     await expect(headings).toHaveCount(topics.length);
     assert.deepEqual(await headings.evaluateAll((items) => items.map((h) => h.textContent.replace(/^#/, "").trim())), topics);
-    const install = page.locator('.doc-body .code-block[data-language="bash"]').filter({ hasText: "npm i kokotable@1.1.0" }).first();
-    assert.match(await copyBlock(page, install), /npm i kokotable@1\.1\.0 @tanstack\/react-table@8/);
+    const install = page.locator('.doc-body .code-block[data-language="bash"]').filter({ hasText: "npm i kokotable@" }).first();
+    const copied = await copyBlock(page, install);
+    assert(copied.includes(`npm i ${packageSpec} @tanstack/react-table@8`), copied);
     if (kit === "shadcn") {
       const cli = page.locator('.doc-body .code-block[data-language="bash"]').filter({ hasText: "npx shadcn@4.24.1 add" }).first();
       const commands = await copyBlock(page, cli);
       assert(commands.includes("https://kokotu0.github.io/kokotable/r/koko-renderer.json"));
-      assert(commands.includes("npm i kokotable@1.1.0 @tanstack/react-table@8"));
+      assert(commands.includes(`npm i ${packageSpec} @tanstack/react-table@8`));
     }
     guides[kit] = {};
     for (const component of ["Orders", "HighlightedOrders", "CustomOrders"]) {
@@ -717,7 +723,7 @@ export async function ownData(page, base) {
       await button(root, "예시 복원").press("Space");
     };
     const sample = orders(root);
-    await expect(sample).toHaveCount(2, { timeout: 12000 });
+    await expect(sample).toHaveCount(2, { timeout: PATIENT });
     const json = JSON.stringify([{ key: "label", header: "거래처", type: "text" }, { key: "price", header: "결제액", type: "number" }]);
     const initial = await rows.inputValue();
     await rows.press("ControlOrMeta+a");
@@ -772,7 +778,7 @@ export async function ownData(page, base) {
     assert(!await page.evaluate((m) => JSON.stringify([localStorage, sessionStorage]).includes(m), marker));
     await button(root.locator(".ld-example-head"), "초기화").press("Enter");
     await expect(rows).toHaveValue(initial);
-    await expect(sample).toHaveCount(2, { timeout: 12000 });
+    await expect(sample).toHaveCount(2, { timeout: PATIENT });
     for (const key of ["demoSearch", "demoBatch"]) assert(!new URL(page.url()).searchParams.has(key));
     await inspectCode(root, async (code) => {
       await expect(code).toContainText('apply: "instant"');
@@ -783,19 +789,19 @@ export async function ownData(page, base) {
     await apply();
     await expect(root.getByRole("alert")).toContainText("행 JSON");
     await restore();
-    await expect(sample).toHaveCount(2, { timeout: 12000 });
+    await expect(sample).toHaveCount(2, { timeout: PATIENT });
     await rows.fill("[]");
     await apply();
     await expect(sample).toHaveCount(0);
     await page.reload();
-    await expect(sample).toHaveCount(2, { timeout: 12000 });
+    await expect(sample).toHaveCount(2, { timeout: PATIENT });
     await rows.fill("[]");
     await apply();
     // 예제가 없는 글로 갔다 돌아온다 — 다른 글의 라이브 예제 요청이 이 검사에 섞이지 않게
     await page.goto(`${base}?${settings}#/docs/api`);
     await page.locator('.docs-source a[href$="/demo-site/docs/api.md"]').waitFor();
     await page.goBack();
-    await expect(sample).toHaveCount(2, { timeout: 12000 });
+    await expect(sample).toHaveCount(2, { timeout: PATIENT });
   }
   assert.deepEqual(leaked, []);
   if (page.viewportSize().width === 1920) {
@@ -1061,11 +1067,11 @@ async function htmlOrders(page, base) {
   await expect(text).toHaveValue("없는상태".repeat(250));
   await text.fill("없는상태");
   await apply();
-  await expect(table.locator("tbody [role=status]")).toBeVisible({ timeout: 12000 });
+  await expect(table.locator("tbody [role=status]")).toBeVisible({ timeout: PATIENT });
   await expect(rows).toHaveCount(0);
   await text.fill("");
   await apply();
-  await expect(rows).toHaveText(initial, { timeout: 12000 });
+  await expect(rows).toHaveText(initial, { timeout: PATIENT });
 
   await text.dispatchEvent("compositionstart");
   await text.fill("진행");
@@ -1073,7 +1079,7 @@ async function htmlOrders(page, base) {
   await text.dispatchEvent("compositionend");
   if (mode === "server") await expect(rows).toHaveText(initial);
   await apply();
-  await expect(role(table, "cell", "진행")).toHaveCount(8, { timeout: 12000 });
+  await expect(role(table, "cell", "진행")).toHaveCount(8, { timeout: PATIENT });
   const filtered = await rows.allTextContents();
   await toggle("styled");
   await expect(table.locator("th").first()).toHaveCSS("background-color", "rgb(23, 75, 71)");
@@ -1101,12 +1107,12 @@ async function htmlOrders(page, base) {
   });
   await select.selectOption("취소");
   await apply();
-  await expect(role(table, "cell", "취소")).toHaveCount(8, { timeout: 12000 });
+  await expect(role(table, "cell", "취소")).toHaveCount(8, { timeout: PATIENT });
   await button(root, "예제 설정 초기화").press("Enter");
   await expect(text).toHaveValue("취소");
   await button(table, "초기화").press("Enter");
   await expect(text).toHaveValue("");
-  await expect(rows).toHaveText(initial, { timeout: 12000 });
+  await expect(rows).toHaveText(initial, { timeout: PATIENT });
   await fits(page);
   await page.reload();
   await rows.nth(7).waitFor({ timeout: 30000 });
@@ -1162,7 +1168,7 @@ export async function checkReading(browser, base, contrast) {
   async function run(test, width) {
     if (!picked(test.name)) return;
     const page = await browser.newPage({ colorScheme: width === 390 ? "dark" : "light", locale: "ko-KR", viewport: dimensions(width) });
-    page.setDefaultTimeout(12000);
+    page.setDefaultTimeout(PATIENT);
     const label = `${test.name} · ${width}px`;
     try {
       await page.route("**/*", (route) => {

@@ -545,8 +545,9 @@ export function useTableScreen<T extends RowData>(options: UseTableScreenOptions
     },
     groupingActive,
     content,
-    pagination: { source: paginationSource(search, data), unit: groupingActive ? "groups" : "rows", // 무한 스크롤 표를 묶으면 쪽 막대가 있어야 뒤 그룹에 닿는다
-      visible: pageOn || (!!features.infinite && !bundle.more), more: bundle.more },
+    pagination: { source: paginationSource(search, data), unit: groupingActive ? "groups" : "rows",
+      // 막대를 꺼도 보이는 때 둘 — 무한 스크롤 표를 묶으면 쪽 막대가 있어야 뒤 그룹에 닿고, 다음 행을 못 받으면 '다시 시도'를 누를 자리가 있어야 한다
+      visible: pageOn || (!!features.infinite && !bundle.more) || (!!bundle.more?.error && bundle.more.loaded > 0), more: bundle.more },
     ...(partialRows ? { partialRows } : {}),
     activeCount: countActiveConditions(search.params, search.operators),
     classNames: { root: slotClass("root"), toolbar: slotClass("toolbar") },

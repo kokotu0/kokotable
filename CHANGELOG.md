@@ -2,12 +2,21 @@
 
 깨지는 변경과 소비 앱이 손대야 하는 것만 적는다.
 
+## 1.1.1 (2026-12-24) — 무한 스크롤 고침
+
+깨지는 변경은 없다. `infinite` 를 켜지 않은 표는 달라지는 것이 없다.
+
+- **섞이던 행** — 이어 받은 표를 다시 받는 동안, 또는 다시 받다가 뒤쪽에서 실패했을 때 새 첫 쪽과 옛 뒤쪽 행이 함께 보이던 것을 고쳤다. 다 받을 때까지, 그리고 실패하면 앞 행을 통째로 둔다.
+- **끝없는 요청** — 서버가 전체 건수를 주지 않고 같은 쪽만 되풀이하면 새 행이 없는 쪽이 세 번 이어질 때 멈춘다.
+- **다시 시도** — `features: { page: false }` 인 표도 다음 행을 받지 못하면 아래 줄과 '다시 시도' 가 나온다.
+- **라벨 타입** — 1.1.0 에서 더한 UI 문구 넷(`loadedRows` · `loadMoreRows` · `loadMoreFailed` · `allRowsLoaded`)을 빼도 된다. 1.0.0 에서 만든 라벨 묶음 전체를 `mergeLabels` 등에 그대로 넘길 수 있고, 빠진 문구는 기본 문구로 채운다.
+
 ## 1.1.0 (2026-12-23) — 무한 스크롤
 
-깨지는 변경은 없다.
+깨지는 변경이 하나 있었고 1.1.1 에서 고쳤다 — 라벨 묶음 전체를 앱이 직접 만들었으면 새 문구 넷이 없다는 타입 오류가 난다.
 
 - **무한 스크롤** — 표 옵션 `infinite: true`. 끝까지 내리면 다음 행을 이어 받는다. 요청은 쪽 나누기와 같아(`pageIndex` 만 는다) 서버를 고치지 않는다. 상태와 `load()` 는 `table.more`. 클라이언트 · 서버 모드가 같은 뜻이고, 묶은 동안에는 쪽으로 나눈다. [안내](demo-site/docs/guides/pagination-virtualization.md#무한-스크롤--infinite)
-- `Pagination` · `TableContent` · `CardContent` 를 `components` 로 바꾼 앱이 무한 스크롤을 켜면 새 prop `more` 를 받는다 — `Default` 에 그대로 넘기면 된다. 켜지 않으면 달라지는 것이 없다.
+- `Pagination` · `TableContent` · `CardContent` 를 `components` 로 바꾼 앱이 무한 스크롤을 켜면 새 prop `more` 를 받는다. `Pagination` · `TableContent` 는 받은 props 를 `Default` 에 그대로 넘기면 된다. `CardContent` 는 `Default` 를 받지 않으므로 카드 목록 끝에 `<ReachEnd more={more} />`(`kokotable/renderers/core`)를 `position: relative` 인 자리 안에 둔다. 켜지 않으면 달라지는 것이 없다.
 - **좁은 화면의 필터 접기 고침** — 폭이 좁아진 뒤에 `collapsible` 이 켜지면 옆 · 위 필터가 스스로 접히지 않던 것을 고쳤다. 접힌 채 두고 싶지 않으면 `defaultCollapsed: false` 를 준다.
 - **행 끝 단추 잘림 고침** — MUI 에서 행 끝 '삭제' 단추의 오른쪽이 잘리던 것을 고쳤다. 이 열이 140px 에서 168px 로 넓어진다.
 

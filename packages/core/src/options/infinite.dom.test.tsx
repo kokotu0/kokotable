@@ -168,6 +168,83 @@ describe("무한 스크롤 — 서버에서 자료가 바뀔 때", () => {
     expect(result.current.rows.every((row) => row.name === "고침")).toBe(true);
   });
 
+  /** 첫 쪽만 새로 온 순간을 붙잡는 서버 — 뒤쪽 요청은 `release()` 나 `break()` 까지 기다린다 */
+  function held() {
+    const state = { version: "옛", hold: false, waiting: [] as Array<{ ok: () => void; no: (e: Error) => void }> };
+    const getRows = (async ({ pagination }: TableRequest) => {
+      const { pageIndex, pageSize } = pagination!;
+      const rows = make(40).slice(pageIndex * pageSize, (pageIndex + 1) * pageSize).map((row) => ({ ...row, name: state.version }));
+      if (state.hold && pageIndex > 0) await new Promise<void>((ok, no) => { state.waiting.push({ ok, no }); });
+      return { rows, total: 40 };
+    }) as GetRows<Item>;
+    return { state, getRows };
+  }
+  async function heldAt20() {
+    const { state, getRows } = held();
+    const { result } = renderHook(() => useKokoTable({ ...base, getRows } as KokoTableOptions<Item>));
+    await ready(result);
+    act(() => result.current.more!.load());
+    await waitFor(() => expect(result.current.rows).toHaveLength(20));
+    await ready(result);
+    state.version = "새";
+    state.hold = true;
+    act(() => { result.current.refetch(); });
+    await waitFor(() => expect(state.waiting).toHaveLength(1));
+    return { state, result, names: () => [...new Set(result.current.rows.map((row) => row.name))] };
+  }
+
+  it("다시 받는 동안 새 첫 쪽과 옛 뒤쪽을 섞지 않고, 다 받으면 한 번에 바꾼다", async () => {
+    const { state, result, names } = await heldAt20();
+    expect(names()).toEqual(["옛"]);
+    expect(result.current.rows).toHaveLength(20);
+    expect(result.current.more!.loading).toBe(true);
+    await act(async () => { state.waiting[0]!.ok(); });
+    await ready(result);
+    expect(names()).toEqual(["새"]);
+    expect(result.current.rows).toHaveLength(20);
+  });
+
+  it("다시 받다가 뒤쪽에서 막혀도 앞 행을 통째로 두고, load() 가 처음부터 다시 잇는다", async () => {
+    const { state, result, names } = await heldAt20();
+    await act(async () => { state.waiting[0]!.no(new Error("끊김")); });
+    await waitFor(() => expect(result.current.more!.error?.message).toBe("끊김"));
+    expect(names()).toEqual(["옛"]);
+    expect(result.current.rows).toHaveLength(20);
+    state.hold = false;
+    act(() => result.current.more!.load());
+    await waitFor(() => expect(names()).toEqual(["새"]));
+    await ready(result);
+    expect(result.current.more!.error).toBeUndefined();
+    expect(ids(result.current.rows)).toEqual(ids(make(20)));
+  });
+
+  it.each([["id 가 있는 행", true], ["id 가 없는 행", false]] as const)("건수를 모르고 같은 쪽만 오면 멈춘다 — %s", async (_, withId) => {
+    let calls = 0;
+    const page = make(10).map(({ id, ...rest }) => (withId ? { id, ...rest } : rest));
+    const getRows = (async () => { calls += 1; return { rows: page.map((row) => ({ ...row })) }; }) as unknown as GetRows<Item>;
+    const { result } = renderHook(() => useKokoTable({ ...base, getRows } as KokoTableOptions<Item>));
+    await ready(result);
+    for (let i = 0; i < 10; i++) {
+      await act(async () => { result.current.more!.load(); });
+      await ready(result);
+    }
+    expect(result.current.more!.hasMore).toBe(false);
+    expect(calls).toBe(4);
+    if (withId) expect(result.current.rows).toHaveLength(10);
+  });
+
+  it("건수를 모를 때 한 쪽이 통째로 겹쳐 와도 뒤의 행까지 이어 받는다", async () => {
+    const fake = server(make(35), { total: false });
+    const result = await opened(fake, 1);
+    fake.state.rows = [...make(10, 101), ...fake.state.rows];
+    for (let i = 0; i < 6; i++) {
+      await act(async () => { result.current.more!.load(); });
+      await ready(result);
+    }
+    expect(ids(result.current.rows)).toEqual(ids(make(35)));
+    expect(result.current.more!.hasMore).toBe(false);
+  });
+
   it("다음 행을 못 받으면 받은 행을 두고, load() 로 다시 시도한다", async () => {
     const fake = server(make(40));
     const result = await opened(fake, 2);
