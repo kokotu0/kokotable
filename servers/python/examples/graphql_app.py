@@ -24,12 +24,9 @@ from sqlmodel import Session
 from strawberry.fastapi import GraphQLRouter
 from strawberry.scalars import JSON
 
-from examples.demo_app import engine  # 시드된 SQLite 메모리 DB (주문 300건) — REST 데모와 같은 데이터
+from examples.demo_app import engine, orders  # 시드된 SQLite 메모리 DB (주문 300건)와 그 표 — REST 데모와 같다
 from kokotable_server import HTTPException, TableQuery, TableRequest, response_to_json
 from tests.models import Order
-
-# REST 데모와 같은 선언 — 응답 모델이 없으니 경계는 Order 의 컬럼이고, 관계 열 "품목" 이 쓰는 두 경로만 더 연다
-orders = TableQuery(Order, extra_paths=["items.sku", "items.quantity"])
 
 
 def run_table(table: TableQuery, info: strawberry.Info, request: Any) -> Any:

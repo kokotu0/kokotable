@@ -5,22 +5,20 @@ pagination, server-side grouping with expansion, aggregation, virtual columns)
 into SQLAlchemy queries over SQLModel models and returns the ``TableResponse``
 envelope the frontend expects.
 
-    from kokotable_server import TableQuery, TableRequest
+    from kokotable_server import TableQuery
 
-    orders = TableQuery(Order, OrderResponse)
-    response = orders.run(session, TableRequest(...))
+    orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
+    response = orders.run(session, request, where=Order.tenant_idx == user.tenant_idx)
 """
 
 from kokotable_server.contract import (
     CONTRACT_VERSION,
-    StrictTableRequest,
     export_table_request_schema,
     export_table_request_schema_json,
 )
 from kokotable_server.errors import HTTPException
 from kokotable_server.limits import TableLimits
 from kokotable_server.marks import Deleted, Field, Search, Secret
-from kokotable_server.pivot import PivotBuilder
 from kokotable_server.pivot.types import (
     AggFunc,
     ColumnSpec,
@@ -32,9 +30,7 @@ from kokotable_server.pivot.types import (
     RowGroupingSpec,
     ValueSpec,
 )
-from kokotable_server.query import QueryBuilder, RequestInterpreter
 from kokotable_server.query.grouping.aggregate import GroupAggregation
-from kokotable_server.query.scope import ALLOW_ALL_PATHS, PathPolicy
 from kokotable_server.records import Records, partial
 from kokotable_server.request import (
     ColumnFilter,
@@ -44,25 +40,21 @@ from kokotable_server.request import (
     GroupExpansion,
     GroupPathItem,
     Pagination,
-    QueryResult,
     Sorting,
     SourceRequest,
     TableRequest,
     VirtualColumnDef,
+    narrow,
 )
 from kokotable_server.serialize import (
-    GroupHeader,
-    GroupHeaderValue,
     GroupNode,
     GroupsResult,
-    StandardResponse,
-    StandardResponseMeta,
     TableResponse,
     TableResponseMeta,
     response_to_json,
 )
 from kokotable_server.sqlite_compat import register_sqlite_functions
-from kokotable_server.table import TableQuery, interpret
+from kokotable_server.table import ALL_ROWS, TableQuery
 
 #: 패키지 릴리스 버전 — 저장소의 릴리스 열차를 프론트(`package.json`)와 같이 탄다.
 #: 계약 버전(`CONTRACT_VERSION`)과는 **다른 수**다: wire 스키마가 안 바뀐 릴리스에서도
@@ -70,7 +62,7 @@ from kokotable_server.table import TableQuery, interpret
 __version__ = "0.102.0"
 
 __all__ = [
-    "ALLOW_ALL_PATHS",
+    "ALL_ROWS",
     "CONTRACT_VERSION",
     # 모델의 열에 다는 표시 — Field(search=True) 나 Annotated[str, Search]
     "Deleted",
@@ -82,16 +74,12 @@ __all__ = [
     "FilterFns",
     "GroupAggregation",
     "GroupExpansion",
-    "GroupHeader",
-    "GroupHeaderValue",
     "GroupNode",
     "FilterStage",
     "GroupPathItem",
     "GroupsResult",
     "HTTPException",
     "Pagination",
-    "PathPolicy",
-    "PivotBuilder",
     "PivotLongResult",
     # 피벗 스펙을 만드는 데 필요한 조각 — PivotSpec 만 열려 있으면 쓸 수 없다
     "PivotSpec",
@@ -102,15 +90,9 @@ __all__ = [
     "ValueSpec",
     "AggFunc",
     "ColumnTransform",
-    "QueryBuilder",
-    "QueryResult",
     "Records",
-    "RequestInterpreter",
     "Sorting",
     "SourceRequest",
-    "StandardResponse",
-    "StandardResponseMeta",
-    "StrictTableRequest",
     "TableLimits",
     "TableQuery",
     "TableRequest",
@@ -120,7 +102,7 @@ __all__ = [
     "__version__",
     "export_table_request_schema",
     "export_table_request_schema_json",
-    "interpret",
+    "narrow",
     "partial",
     "response_to_json",
     "register_sqlite_functions",

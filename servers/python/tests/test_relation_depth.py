@@ -5,12 +5,13 @@ from typing import List
 import pytest
 from sqlmodel import Session, select
 
-from kokotable_server import HTTPException, QueryBuilder, TableLimits, TableQuery
+from kokotable_server import HTTPException, TableLimits, TableQuery
 
+from .fields import fields
 from .lists import Line, Part, Shipment, filters, request, shipments_db  # noqa: F401  shipments_db 는 fixture `db` 다
 
-PATHS = ["lines.*", "lines.parts.code", "lines.parts.qty", "buyer.name"]
-SHIPMENTS = TableQuery(Shipment, extra_paths=PATHS)
+FIELDS = fields(Shipment, "*", "lines.*", "lines.parts.code", "lines.parts.qty", "buyer.name")
+SHIPMENTS = TableQuery(select(Shipment), request=FIELDS)
 
 
 def groups(*wanted) -> dict:
@@ -62,14 +63,12 @@ def test_no_part_in_any_line(db: Session) -> None:
 def test_a_deleted_line_hides_its_parts(db: Session) -> None:
     board = ("lines.parts", "hasAny", groups([("code", "equals", "판")]))
     assert found(db, board) == []
-    assert found(db, board, load_deleted=True) == [3]
+    assert found(db, board, with_deleted=True) == [3]
 
 
 @pytest.mark.parametrize("with_deleted, expected", [(False, []), ([Line], [3]), ([Part], []), (True, [3])])
 def test_marks_open_one_list_at_a_time(db: Session, with_deleted, expected) -> None:
-    body = request(**filters(("lines.parts", "hasAny", groups([("code", "equals", "판")]))))
-    builder = QueryBuilder(select(Shipment), request=body, with_deleted=with_deleted, allowed_paths=["*", *PATHS])
-    assert [row.idx for row in builder.apply_table_request().execute(db).rows] == expected
+    assert found(db, ("lines.parts", "hasAny", groups([("code", "equals", "판")])), with_deleted=with_deleted) == expected
 
 
 def test_the_filter_chooses_orders_in_a_grouped_table_too(db: Session) -> None:
@@ -82,7 +81,7 @@ def test_the_filter_chooses_orders_in_a_grouped_table_too(db: Session) -> None:
 
 def test_the_list_may_stand_behind_the_same_table(db: Session) -> None:
     """줄 → 주문 → 줄 → 부품. 안쪽의 줄은 바깥의 줄과 다른 행이다."""
-    table = TableQuery(Line, extra_paths=["shipment.lines.parts.code"])
+    table = TableQuery(select(Line), request=fields(Line, "shipment.lines.parts.code"))
     ids = {row.product for row in table.run(db, request(**filters(("shipment.lines.parts", "hasAny", groups([("code", "equals", "상판")]))))).data}
     assert ids == {"의자", "책상"}
 
@@ -90,18 +89,18 @@ def test_the_list_may_stand_behind_the_same_table(db: Session) -> None:
 @pytest.mark.parametrize("operator", ["hasAny", "hasAll"])
 def test_every_column_needs_its_full_path(db: Session, operator: str) -> None:
     """부품의 `qty` 를 열지 않은 표는, 줄의 `qty` 가 열려 있어도 400 이다."""
-    closed = TableQuery(Shipment, extra_paths=["lines.*", "lines.parts.code"])
+    closed = TableQuery(select(Shipment), request=fields(Shipment, "lines.*", "lines.parts.code"))
     assert found(db, ("lines.parts", operator, groups([LEG])), table=closed) == [1, 2]
     with pytest.raises(HTTPException) as error:
         found(db, ("lines.parts", operator, groups([LEG, MANY])), table=closed)
     assert (error.value.status_code, "lines.parts.qty" in error.value.detail) == (400, True)
     with pytest.raises(HTTPException) as error:
-        found(db, ("lines.parts", operator, groups([LEG])), table=TableQuery(Shipment, extra_paths=["lines.*"]))
+        found(db, ("lines.parts", operator, groups([LEG])), table=TableQuery(select(Shipment), request=fields(Shipment, "lines.*")))
     assert (error.value.status_code, "lines.parts" in error.value.detail) == (400, True)
 
 
 def test_each_level_counts_as_a_lookup(db: Session) -> None:
-    table = TableQuery(Shipment, extra_paths=PATHS, limits=TableLimits(max_relation_lookups=5))
+    table = TableQuery(select(Shipment), request=FIELDS, limits=TableLimits(max_relation_lookups=5))
     both = groups([LEG], [MANY])
     assert found(db, ("lines.parts", "hasAny", both), ("buyer.name", "equals", "가람"), table=table) == [1, 2]
     with pytest.raises(HTTPException) as error:
@@ -112,7 +111,7 @@ def test_each_level_counts_as_a_lookup(db: Session) -> None:
 def test_a_quantity_needs_a_quantity_column(db: Session) -> None:
     """줄의 수량 열은 `quantity` 가 아니라 `qty` 다 — 수량 조건을 말없이 빼지 않는다. 있는지만 물으면 필요 없다."""
     value = {"relation": "lines", "terms": [{"target_idx": 1, "quantity": 99}]}
-    table = TableQuery(Shipment, extra_paths=["lines.*"])
+    table = TableQuery(select(Shipment), request=fields(Shipment, "lines.*"))
     with pytest.raises(HTTPException) as error:
         table.run(db, request(**filters(("lines", "linearContains", value))))
     assert (error.value.status_code, "lines.quantity" in error.value.detail) == (400, True)

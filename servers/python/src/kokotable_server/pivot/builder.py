@@ -1,13 +1,7 @@
 """
 PivotBuilder - Query를 Long format Pivot Query로 변환하는 Builder
 
-Usage:
-    # 1. Model만 사용
-    result = PivotBuilder(session).from_model(Sales).pivot(spec).execute_long()
-
-    # 2. 기존 Query 사용
-    query = QueryBuilder(Sales).add_column_filter("region", "equals", "서울").build()
-    result = PivotBuilder(session).from_query(query).pivot(spec).execute_long()
+    PivotBuilder(session).from_query(query).pivot(spec).execute_long()
 """
 
 import logging
@@ -48,23 +42,6 @@ logger = logging.getLogger(__name__)
 CodeNameLoader = Callable[[Session, List[Any]], Dict[Any, str]]
 
 
-class PivotExecuteResult:
-    """Wide-format pivot 실행 결과 (execute() 반환 타입)"""
-
-    def __init__(self, long_result: PivotLongResult) -> None:
-        self._long = long_result
-        # data: list of dicts — facts를 dict으로 변환
-        self.data: List[Dict[str, Any]] = [{**f.dim_values, **f.values} for f in long_result.facts]
-        # columns: DimensionMeta 목록 (column 메타데이터)
-        self.columns: List[DimensionMeta] = long_result.dimensions
-        # pivot_values: 집계 키 목록
-        self.pivot_values: List[str] = [v.source for v in long_result.values_meta]
-        # total_filtered_rows: 원본 row 수
-        self.total_filtered_rows: Optional[int] = long_result.total_source_rows
-        # executed_sql: 현재는 빈 문자열 (long format execute 후 SQL 미노출)
-        self.executed_sql: str = ""
-
-
 class PivotBuilder:
     """Query → Pivot Query Builder"""
 
@@ -97,19 +74,10 @@ class PivotBuilder:
     # Builder API
     # ========================================
 
-    def from_model(self, model: Type[SQLModel]) -> "PivotBuilder":
-        self._model = model
-        self._cte = select(model).cte("source")
-        return self
-
     def from_query(self, query: Select, model: Optional[Type[SQLModel]] = None) -> "PivotBuilder":
         self._cte = query.cte("source")
         if model is not None:
             self._model = model
-        return self
-
-    def from_cte(self, cte: CTE) -> "PivotBuilder":
-        self._cte = cte
         return self
 
     def with_meta(self, meta: Dict[str, ColumnMetaInfo]) -> "PivotBuilder":
@@ -120,18 +88,6 @@ class PivotBuilder:
     def pivot(self, spec: PivotSpec) -> "PivotBuilder":
         self._spec = spec
         return self
-
-    def include_totals(self) -> "PivotBuilder":
-        """소계/합계 행 포함 플래그 (현재 미구현 — fluent chaining 용)"""
-        return self
-
-    def debug(self) -> "PivotBuilder":
-        """디버그 모드 활성화 플래그 (현재 미구현 — fluent chaining 용)"""
-        return self
-
-    def execute(self) -> PivotExecuteResult:
-        """Wide-format pivot 실행 (execute_long 결과를 PivotExecuteResult로 래핑)"""
-        return PivotExecuteResult(self.execute_long())
 
     def execute_long(self) -> PivotLongResult:
         """
@@ -510,7 +466,7 @@ class PivotBuilder:
 
     def _validate(self) -> None:
         if self._cte is None:
-            raise ValueError("소스 설정 필요: from_model(), from_query(), from_cte()")
+            raise ValueError("소스 설정 필요: from_query()")
         if self._spec is None:
             raise ValueError("Pivot 스펙 설정 필요: pivot(spec)")
         page = self._spec.group_pagination

@@ -11,10 +11,23 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel, create_engine, select, union_all
 
-from kokotable_server import Deleted, Field, HTTPException, QueryBuilder, TableQuery, TableRequest
+from kokotable_server import Deleted, Field, HTTPException, TableQuery, TableRequest, response_to_json
 from kokotable_server.pivot import PivotBuilder, PivotSpec
-from kokotable_server.query.scope import ALLOW_ALL_PATHS
+from kokotable_server.query import QueryBuilder
+from kokotable_server.query.scope import PathPolicy
 from kokotable_server.sqlite_compat import register_sqlite_functions
+
+from .fields import fields
+
+
+class EveryPath(PathPolicy):
+    """경로 검사는 test_path_policy.py 의 몫이다 — 여기서는 모두 연다."""
+
+    def allows(self, path: str) -> bool:
+        return True
+
+
+EVERY_PATH = EveryPath()
 
 
 class Vendor(SQLModel, table=True):
@@ -61,14 +74,13 @@ class BillLine(SQLModel, table=True):
 
 
 class Place(SQLModel, table=True):
-    """자기 자신을 가리킨다. 거래처는 외래 키만 있고 관계가 없다."""
+    """자기 자신을 가리킨다."""
 
     __tablename__ = "kts_qb_place"
 
     idx: Optional[int] = Field(default=None, primary_key=True)
     name: str
     parent_idx: Optional[int] = Field(default=None, foreign_key="kts_qb_place.idx")
-    vendor_idx: Optional[int] = Field(default=None, foreign_key="kts_qb_vendor.idx")
     deleted: bool = Field(default=False, deleted=True)
 
     parent: Optional["Place"] = Relationship(
@@ -137,8 +149,13 @@ def statements(db: Session) -> Iterator[List[str]]:
     event.remove(db.get_bind(), "before_cursor_execute", record)
 
 
-def request(**fields) -> TableRequest:
-    return TableRequest.model_validate({"pagination": {"pageIndex": 0, "pageSize": 1000}, **fields})
+def request(**payload) -> TableRequest:
+    return TableRequest.model_validate({"pagination": {"pageIndex": 0, "pageSize": 1000}, **payload})
+
+
+def sent(response) -> List[dict]:
+    """클라이언트가 받는 행."""
+    return response_to_json(response)["data"]
 
 
 def filtered(**filters) -> dict:
@@ -154,7 +171,7 @@ class BillRow(SQLModel):
     amount: int
 
 
-FLAT = TableQuery(Bill, BillRow, extra_paths=["at", "vendor.name", "vendor.grade"])
+FLAT = TableQuery(select(Bill), request=fields(Bill, "*", "vendor.name", "vendor.grade"), response=BillRow)
 DOUBLE = {"twice": {"expr": "{amount} * 2", "type": "number"}}
 
 
@@ -174,22 +191,23 @@ def test_a_formula_column_adds_no_statement(db: Session, statements: List[str]) 
 
     statements.clear()
     page.virtualColumns = request(virtualColumns=DOUBLE).virtualColumns
-    assert all(row.twice == row.amount * 2 for row in FLAT.run(db, page).data)
+    page_of_rows = FLAT.run(db, page)
     assert len(statements) == 2
+    assert all(row["twice"] == row["amount"] * 2 for row in sent(page_of_rows))
 
 
 def test_formula_value_is_the_filtered_value_and_reads_a_linked_row(db: Session) -> None:
     formulas = {"day": {"expr": "EXTRACT('day', {at})", "type": "number"}, "who": {"expr": "[{vendor.name}]", "type": "string"}}
-    rows = FLAT.run(db, request(virtualColumns=formulas, **filtered(day=("equals", 1), who=("contains", "가람")))).data
-    assert [(row.number, row.day, row.who) for row in rows] == [(1, 1, "[가람]")]
+    rows = sent(FLAT.run(db, request(virtualColumns=formulas, **filtered(day=("equals", 1), who=("contains", "가람")))))
+    assert [(row["number"], row["day"], row["who"]) for row in rows] == [(1, 1, "[가람]")]
 
 
 def test_formula_values_of_an_opened_group(db: Session, statements: List[str]) -> None:
     opened = {"path": [{"key": "amount", "value": 10}], "offset": 0, "limit": 5}
     statements.clear()
-    rows = FLAT.run(db, request(virtualColumns=DOUBLE, grouping=["amount"], groupExpansion=opened)).data
-    assert [(row.number, row.twice) for row in rows] == [(2, 20)]
+    page = FLAT.run(db, request(virtualColumns=DOUBLE, grouping=["amount"], groupExpansion=opened))
     assert len(statements) == 2
+    assert [(row["number"], row["twice"]) for row in sent(page)] == [(2, 20)]
 
 
 def test_count_joins_only_what_the_conditions_read(db: Session, statements: List[str]) -> None:
@@ -209,23 +227,21 @@ def test_count_joins_only_what_the_conditions_read(db: Session, statements: List
 
 
 def test_count_keeps_the_join_that_leads_to_the_one_it_reads(db: Session) -> None:
-    table = TableQuery(BillLine, extra_paths=["bill.vendor.grade"])
+    table = TableQuery(select(BillLine), request=fields(BillLine, "bill.vendor.grade"))
     page = table.run(db, request(**filtered(bill__vendor__grade=("equals", "VIP"))))
     assert (page.meta.total_count, [line.idx for line in page.data]) == (1, [1])
 
 
 def test_search_keeps_rows_without_the_linked_row(db: Session) -> None:
-    db.add_all([Place(idx=1, name="창고"), Place(idx=2, name="매장", vendor_idx=1)])
-    db.commit()
-    table = TableQuery(Place, allowed_paths=ALLOW_ALL_PATHS)
-    for word, expected in (("창고", 1), ("가람", 2)):
-        page = table.run(db, request(globalFilter=word))
-        assert (page.meta.total_count, [place.idx for place in page.data]) == (1, [expected])
+    """2번 청구서에는 거래처가 없다 — 거래처 이름까지 찾는 표에서도 제 지역으로 나온다."""
+    for word, expected in (("서울", [2, 1]), ("가람", [1])):
+        found = FLAT.run(db, request(globalFilter=word))
+        assert (found.meta.total_count, [bill.number for bill in found.data]) == (len(expected), expected)
 
 
 def test_groups_without_the_other_steps_skip_deleted_rows(db: Session) -> None:
-    """앱이 `apply_table_request` 를 거치지 않고 묶기만 해도 지운 문서는 세지 않는다."""
-    nodes = QueryBuilder(Bill, request=request(grouping=["region"])).apply_grouping().execute(db).groups.nodes
+    """묶기만 해도 지운 문서는 세지 않는다."""
+    nodes = QueryBuilder(select(Bill), request=request(grouping=["region"]), policy=EVERY_PATH).apply_grouping().execute(db).groups.nodes
     assert {node.group_value: node.count for node in nodes} == {"부산": 1, "서울": 2}
 
 
@@ -242,43 +258,36 @@ def test_count_keeps_a_link_that_finds_two_rows(db: Session) -> None:
     """하나만 연결된 관계도 기본 키로 잇지 않으면 행이 겹친다 — 빼고 세면 마지막 쪽을 볼 수 없다."""
     db.add_all([Price(name="책상", won=100), Price(name="책상", won=120)])
     db.commit()
-    table = TableQuery(BillLine, extra_paths=["price.won"])
+    table = TableQuery(select(BillLine), request=fields(BillLine, "price.won"))
     page = table.run(db, request(sorting=[{"id": "price.won", "desc": False}]))
-    assert page.meta.total_count == len(page.data) == 6
+    assert page.meta.total_count == len(page.data) == 5
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 앱이 빌더를 직접 만지는 자리
+# 다 모은 빌더를 직접 만지는 자리
 # ──────────────────────────────────────────────────────────────────────────────
 
 
-def test_an_app_may_replace_the_statement(db: Session) -> None:
+def test_the_statement_may_be_replaced(db: Session) -> None:
     by_vendor = [{"id": "vendor.name", "desc": False}, {"id": "amount", "desc": True}]
-    sorted_page = request(sorting=by_vendor, pagination={"pageIndex": 0, "pageSize": 1})
-    before = QueryBuilder(Bill, request=sorted_page, session=db, allowed_paths=ALLOW_ALL_PATHS)
-    before.query = before.query.where(Bill.region == "서울")
-    before.apply_table_request()
-    after = QueryBuilder(Bill, request=sorted_page, session=db, allowed_paths=ALLOW_ALL_PATHS).apply_table_request()
-    after.query = after.query.where(Bill.region == "서울")
-    written = str(after.query)
-    after.query = after.query
-    assert str(after.query) == written  # 받은 문장에 든 조인 · 조건 · 차례 · 쪽을 다시 얹지 않는다
-    for builder in (before, after):
-        result = builder.execute(db)
-        assert (result.total_count, [row.number for row in result.rows]) == (2, [1])
+    builder = FLAT._builder(request(sorting=by_vendor, pagination={"pageIndex": 0, "pageSize": 1}))
+    builder.query = builder.query.where(Bill.region == "서울")
+    written = str(builder.query)
+    builder.query = builder.query
+    assert str(builder.query) == written  # 받은 문장에 든 조인 · 조건 · 차례 · 쪽을 다시 얹지 않는다
+    result = builder.execute(db)
+    assert (result.total_count, [row.number for row in result.rows]) == (2, [1])
 
 
-def test_an_app_may_replace_the_count(db: Session) -> None:
-    builder = FLAT.builder(db)
-    builder.get_row_count_query = lambda: select(func.count()).select_from(builder.query.order_by(None).subquery())
-    assert builder.execute(db).total_count == 3
+def test_the_count_may_be_replaced(db: Session) -> None:
+    builder = FLAT._builder(None)
     builder.row_count_query = select(func.count()).select_from(Bill)
     assert builder.execute(db).total_count == 4
 
 
 def test_formula_values_of_rows_read_by_the_app(db: Session) -> None:
     page = {"sorting": [{"id": "number", "desc": True}], "pagination": {"pageIndex": 0, "pageSize": 1}}
-    builder = FLAT.builder(db, request(virtualColumns=DOUBLE, **page))
+    builder = FLAT._builder(request(virtualColumns=DOUBLE, **page))
     rows = db.exec(builder.build()).all()
     assert [row.number for row in rows] == [3]
     assert builder.virtual_row_values(db, rows) == [{"twice": 40}]
@@ -286,9 +295,9 @@ def test_formula_values_of_rows_read_by_the_app(db: Session) -> None:
 
 def test_a_formula_on_a_subquery_table_keeps_whole_rows(db: Session) -> None:
     """번역기가 열 `name` 대신 서브쿼리 자신의 이름을 읽어 상수가 된다 — 그 값을 행에 실으면 행이 첫 열만 남았다."""
-    table = TableQuery.from_selectable(select(Vendor.idx, Vendor.name).subquery())
+    table = TableQuery(select(Vendor.idx, Vendor.name))
     formula = {"odd": {"expr": "{name} - 5", "type": "number"}}
-    rows = table.run(db, request(virtualColumns=formula, sorting=[{"id": "idx", "desc": False}])).data
+    rows = table.run(db, request(virtualColumns=formula, sorting=[{"id": "idx", "desc": False}]), with_deleted=True).data
     assert [(row.idx, row.name) for row in rows] == [(1, "가람"), (2, "나래")]
 
 
@@ -298,10 +307,10 @@ def test_a_formula_on_a_subquery_table_keeps_whole_rows(db: Session) -> None:
 
 
 def built(statement, *, where=None, with_deleted=False, **fields) -> QueryBuilder:
-    builder = QueryBuilder(
-        statement, request=request(**fields), where=where, with_deleted=with_deleted, allowed_paths=ALLOW_ALL_PATHS
-    )
-    return builder.apply_table_request()
+    builder = QueryBuilder(statement, request=request(**fields), where=where, with_deleted=with_deleted, policy=EVERY_PATH)
+    builder.register_columns().apply_global_filter().apply_column_filter()
+    builder.apply_grouping().apply_sorting().apply_pagination()._reject_invalid_paths()
+    return builder
 
 
 def numbers(db: Session, builder: QueryBuilder) -> List[int]:
@@ -423,8 +432,8 @@ def test_a_labelled_column_is_a_column_of_the_table(db: Session) -> None:
     assert "lines_count" in built(counted).source([]).c
     with_formula = built(counted, virtualColumns={"twice": {"expr": "{amount} * 2", "type": "number"}}).execute(db)
     assert with_formula.values[0] == {"lines_count": 0, "twice": 20}
-    closed = QueryBuilder(counted, request=request(**filtered(lines_count=("equals", 2)))).apply_table_request()
-    assert numbers(db, closed) == [3]  # 앱이 고른 열이라 경로를 따로 열지 않아도 된다
+    closed = TableQuery(counted).run(db, request(**filtered(lines_count=("equals", 2))))
+    assert [row.number for row in closed.data] == [3]  # 앱이 고른 열이라 경로를 따로 열지 않아도 된다
     with pytest.raises(HTTPException, match="lines_count"):
         built(counted, virtualColumns={"lines_count": {"expr": "{amount}", "type": "number"}})
 
@@ -485,4 +494,4 @@ def test_a_select_of_one_column_gives_rows(db: Session) -> None:
 )
 def test_a_select_that_cannot_be_paged_or_named_is_an_error(statement, message: str) -> None:
     with pytest.raises(ValueError, match=message):
-        QueryBuilder(statement)
+        TableQuery(statement)

@@ -1,53 +1,46 @@
-"""TableQuery — 모델 하나를 "표로 읽는 방법"의 1급 선언.
+"""TableQuery — `select` 하나를 표로 읽는 선언.
 
-생성자에 표의 설정을 한 번 전달하고, 조회마다 세션과 요청을 넘긴다.
+    orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 
-    _table = TableQuery(Shipment, ShipmentResponse)          # 선언 1회
+    @app.post("/orders/query")
+    def list_orders(request: orders.request, session: Session = Depends(get_session)) -> TableResponse[OrderRow]:
+        return orders.run(session, request, where=Order.tenant_idx == 7)
 
-    _table.run(session, request)      # StandardResponse — 라우터 응답
-    _table.rows(session, request)     # DTO 목록만 (봉투 없음)
-    _table.builder(session, request)  # QueryBuilder — 직접 주무를 때
-
-세 경로 모두 부모와 자식의 삭제 필터와 가상 컬럼 설정을 공유한다.
+`select` 에 필터 · 정렬 · 쪽 · 묶기를 얹기만 한다. 무엇을 이름 댈 수 있는지는 `request=`, 무엇이 나가는지는 `response=` 가 정하고,
+라우트 하나에서만 다르게 할 때는 `narrow(Fields)` 와 `TableResponse[ShortRow]` 를 쓴다.
+모델의 표시도 여기서 본다: `Deleted` 가 참인 행과 줄은 없는 것으로 치고, `Search` 는 전체 검색이 보는 열이고,
+`Secret` 은 요청이 이름을 댈 수 없는 열이다.
 """
 
 from __future__ import annotations
 
-from typing import (
-    TYPE_CHECKING,
-    Any,
-    Callable,
-    Dict,
-    Generic,
-    List,
-    Optional,
-    Sequence,
-    Type,
-    TypeVar,
-    cast,
-)
+from contextlib import suppress
+from typing import TYPE_CHECKING, Any, Callable, Dict, FrozenSet, Iterable, List, Optional, Sequence, Tuple, Union
 
 from kokotable_server.errors import HTTPException
 from kokotable_server.limits import DEFAULT_LIMITS, TableLimits, enforce_pivot_limits
-from kokotable_server.query import QueryBuilder
-from kokotable_server.query.builder import AUTO, resolve_deleted_column
+from kokotable_server.marks import Search, Secret, marked
+from kokotable_server.query.builder import QueryBuilder, read_select
 from kokotable_server.query.grouping.aggregate import GroupAggregation, group_registry
-from kokotable_server.query.scope import (
-    AllowedPaths,
-    PathPolicy,
-    check_relationship_deleted_columns,
-    deleted_filtered_loads,
-    response_relations,
-)
-from kokotable_server.request import RequestInterpreter, SourceRequest, TableRequest
-from kokotable_server.serialize import StandardResponse, StandardResponseMeta
-from kokotable_server.tree import as_conditions
+from kokotable_server.query.scope import PathPolicy, ReadNode, is_secret, is_selectable, path_kind, secret_columns
+from kokotable_server.request import QueryBody, QueryResult, SourceRequest, TableRequest, narrow
+from kokotable_server.serialize import LabelledRow, TableResponse, TableResponseMeta
+from kokotable_server.tree import as_conditions, fresh_lists, hide_deleted, tree
 from pydantic import BaseModel
-from sqlalchemy.sql import FromClause
-from sqlmodel import Session, SQLModel, col, select
+from sqlalchemy import Select, SelectBase
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.exc import CompileError, InvalidRequestError
+from sqlalchemy.orm import RelationshipProperty, raiseload
+from sqlmodel import Session, select
 
 if TYPE_CHECKING:
     from kokotable_server.pivot.types import PivotLongResult, PivotSpec
+
+Deletable = Union[bool, Iterable[type]]
+
+
+def ALL_ROWS() -> None:
+    """`scope=ALL_ROWS` — 이 표는 누구에게나 모든 행을 보여 준다고 적는 자리."""
 
 
 def _spec_sources(spec: "PivotSpec") -> set:
@@ -63,162 +56,112 @@ def _spec_client_paths(spec: "PivotSpec") -> List[str]:
     return sorted(paths)
 
 
-def _spec_paths(spec: "PivotSpec") -> List[str]:
-    """투영 대상 후보 — 관계 경로(`.` 포함) + 점 없는 이름 전부.
-
-    점 없는 이름 중 물리 컬럼은 `project()` 가 조용히 건너뛰고, Tier1
-    hybrid_property(관계 집계 등)만 실제로 얹힌다 — 판정은 project() 소유.
-    """
-    return sorted(_spec_sources(spec))
-
-
-M = TypeVar("M", bound=SQLModel)
-R = TypeVar("R", bound=BaseModel)
-
-
-def interpret(request_json: Optional[str]) -> Optional[TableRequest]:
-    """쿼리 문자열 → TableRequest. 전송 계층(routes)이 쓰는 해석기."""
-    return RequestInterpreter().interpret(request_json) if request_json else None
-
-
-class TableQuery(Generic[M, R]):
-    """(model, response_model) 한 쌍을 표로 읽는 설정 묶음. 상태가 없어 재사용 가능하다."""
+class TableQuery:
+    """`select` 하나를 표로 읽는 설정. 상태가 없어 여러 요청이 함께 쓴다."""
 
     def __init__(
         self,
-        model: Type[M],
-        response_model: Optional[Type[R]] = None,
+        statement: SelectBase,
         *,
-        deleted_column: Any = AUTO,
-        relationship_deleted_columns: Optional[Dict[str, Optional[str]]] = None,
-        global_filter_columns: Optional[List[str]] = None,
-        row_transform: Optional[Callable[[Any], R]] = None,
-        allowed_paths: AllowedPaths = None,
-        extra_paths: Optional[List[str]] = None,
+        request: Optional[type[BaseModel]] = None,
+        response: Optional[type[BaseModel]] = None,
+        search: Optional[Sequence[str]] = None,
+        without: Iterable[Any] = (),
         limits: Optional[TableLimits] = None,
         aggregations: Sequence[GroupAggregation] = (),
     ) -> None:
         """
         Args:
-            deleted_column: 부모 soft delete 컬럼명. **미지정이면 모델을 보고 정한다**
-                (`deleted` 컬럼이 있으면 살아있는 행만). soft delete 가 아니라고
-                선언하려면 `None` 을 명시한다. 판정은 QueryBuilder 소유다.
-            relationship_deleted_columns: {관계 경로: 자식 deleted 컬럼명}. 손자는 점 경로
-                (`details.parts`)로 적는다. eager load 의
-                WHERE 로 내려간다 — 부모 soft delete 여부와 직교다. 필터·정렬·그룹 경로가
-                1:N 관계를 지날 때도 같은 컬럼으로 삭제분을 뺀다(선언이 없으면 `deleted` 자동
-                판정). 값을 None 으로 주면 그 관계는 거르지 않는다.
-            global_filter_columns: 전역 검색 대상 경로. None 이면 자동 탐색(경계 안의 컬럼만).
-            row_transform: row → 응답 객체. None 이면 ``response_model.model_validate``,
-                response_model 도 없으면 **행 그대로** (집계 selectable 처럼 DTO 가 없는 소스).
-            allowed_paths: 클라이언트가 필터·정렬·그룹·집계·가상 컬럼에 이름 댈 수 있는 경로.
-                **None(기본)이면 response_model 이 곧 경계다** — 그 필드(중첩 모델이면 관계
-                경로까지)와 computed_field. response_model 이 없으면 루트 모델(또는 selectable)의
-                컬럼만. 목록을 주면 그것으로 바꾼다(`"items.*"` = 관계 대상의 컬럼 전부,
-                `"*"` = 루트 컬럼 전부). `ALLOW_ALL_PATHS` 는 제한을 끈다(구 동작).
-            extra_paths: 기본 경계에 더할 경로 — 응답에 없는 정렬용 컬럼 등.
-            aggregations: 이 표에서만 계산할 그룹 집계. 내장 또는 다른 등록 이름과 겹치면 ValueError.
-            limits: 요청 크기 상한 (`TableLimits`) — 넘으면 400. 기본값은 프론트가 보내는
-                요청을 모두 받는다(`max_page_size` 는 꺼져 있다).
+            statement: `select(Order)` 처럼 모델 하나를 통째로 고르면 조건이 그 문장에 붙는다. 라벨을 붙여 더 고른 열도 표의
+                열이다. 열만 고른 `select` (집계 등)와 union 은 그 결과가 곧 표다.
+            request: 거르고 정렬하고 묶어도 되는 열을 적은 모델. 안에 든 모델은 연결된 표의 열이다. 없으면 표 자신의 열은 모두,
+                연결된 표의 열은 `response` 에 있는 것만 열린다. `Secret` 열은 어느 쪽에 적어도 닫혀 있다.
+            response: 한 행의 모양. 없으면 고른 열이 모두 나간다. 모델을 통째로 골랐으면 `Secret` 열은 빠진다.
+            search: 전체 검색이 보는 열. 없으면 모델의 `Search` 표시, 표시도 없으면 이름 댈 수 있는 글자 열이다.
+            without: 미리 읽지 않을 큰 목록 — `[Order.logs]`. 응답에 있는 목록은 뺄 수 없다.
+            limits: 요청 크기 상한. 넘으면 400.
+            aggregations: 이 표에서만 계산할 그룹 집계.
 
-        선언이 모델에서 해석되지 않거나 `global_filter_columns` 가 경계 밖이면 **여기서**
-        ValueError 다 — 요청 시점의 500 이 아니라 기동 시점에 드러난다.
+        응답에 있는 관계는 몇 층이든 층마다 SQL 하나로 미리 읽는다. `response` 가 없으면 목록과 하나만 연결된 행을 모두 읽는다.
+        읽지 않은 관계를 행에서 꺼내면 InvalidRequestError 다. 라우트 하나에서만 더 보여 줄 관계는
+        `select(Order).options(selectinload(Order.buyer))` 처럼 select 에 적는다.
+
+        선언이 틀렸으면(없는 열, 표시 없는 `deleted` 열, 서로 부딪히는 `options` 등) 첫 요청이 아니라 여기서 ValueError 다.
         """
-        self.model = model
-        self.aggregations = group_registry(aggregations)
-        self.response_model = response_model
-        # 여기서 1회 확정한다 — builder()/get_by_idx() 양쪽이 같은 판정을 쓴다.
-        self.deleted_column = resolve_deleted_column(model, deleted_column)
-        self.relationship_deleted_columns = dict(relationship_deleted_columns or {})
-        check_relationship_deleted_columns(model, self.relationship_deleted_columns)
-        self.global_filter_columns = global_filter_columns
-        self.row_transform = row_transform
+        if not isinstance(statement, SelectBase):
+            raise TypeError(f"TableQuery 는 select 를 받습니다 — TableQuery(select({getattr(statement, '__name__', '모델')}))")
+        self.statement = statement
         self.limits = limits or DEFAULT_LIMITS
-        # 경로 정책은 선언당 1회 — 매 요청 응답 모델을 다시 훑지 않는다.
-        self.path_policy = PathPolicy.build(
-            model,
-            response_model,
-            allowed_paths=allowed_paths,
-            extra_paths=extra_paths,
-            max_depth=self.limits.max_path_depth,
-        )
-        denied = [path for path in (global_filter_columns or []) if not self.path_policy.allows(path)]
-        if denied:
-            raise ValueError(
-                f"global_filter_columns 가 허용 경로 밖이다: {denied} — "
-                "extra_paths(또는 allowed_paths)에 더하거나 목록에서 뺀다"
-            )
+        self.aggregations = group_registry(aggregations)
+        self._fields, self._shape = request, response
+        base, model, labels = read_select(statement)
+        self._reads: Optional[ReadNode] = None  # 모델을 통째로 고른 표의 관계 나무. 열만 고른 표는 None
+        if is_selectable(model):
+            entities = [item.get("entity") for item in getattr(statement, "column_descriptions", ())]
+            if any(item["expr"] is item.get("entity") for item in getattr(statement, "column_descriptions", ())):
+                raise ValueError("select 에는 모델 하나만 통째로 고릅니다. 다른 모델의 열은 label() 을 붙여 하나씩 고릅니다")
+            self._entity = next((entity for entity in entities if entity is not None), None)
+        else:
+            left_out = frozenset(self._relation(item) for item in without)
+            self._reads = ReadNode(model, response=response, without=left_out)
+            # 미리 읽지 않은 관계를 행마다 SQL 하나로 읽는 대신, 관계 이름을 적은 오류를 낸다
+            self.statement = statement.options(raiseload("*", sql_only=True))
+        self._model, self._labels = model, labels
+        self._secrets = secret_columns(statement, dict(model.c) if self._reads is None else labels)
+        self._policies: Dict[Tuple[Optional[type], FrozenSet], PathPolicy] = {}
+        self._policy(request, frozenset())
+        self._search = self._search_paths(search)
+
+        #: 라우트의 요청 타입 — `request: orders.request`. 이름 댈 수 있는 열이 다른 표와 섞이지 않고, 모르는 칸은 400 이다
+        self.request: Any = narrow(request) if request else QueryBody
+        whole = None if self._reads is None or labels else model
+        #: 라우트의 응답 타입
+        self.response: type[TableResponse] = TableResponse[response or whole] if response or whole else TableResponse
+
+        with suppress(CompileError):  # 한 DB 에서만 되는 식은 여기서 글로 옮길 수 없다
+            try:
+                str(self.select())
+            except InvalidRequestError as error:
+                raise ValueError(
+                    "select 의 options() 가 표의 미리 읽기와 부딪힙니다. 목록은 저절로 미리 읽으므로 그 줄을 지우거나, "
+                    f"큰 목록이면 without= 으로 뺍니다 — {error}"
+                ) from error
 
     # ============ 출구 ============
-    @classmethod
-    def from_selectable(
-        cls,
-        selectable: FromClause,
-        response_model: Optional[Type[R]] = None,
-        *,
-        global_filter_columns: Optional[List[str]] = None,
-        row_transform: Optional[Callable[[Any], R]] = None,
-        allowed_paths: AllowedPaths = None,
-        extra_paths: Optional[List[str]] = None,
-        limits: Optional[TableLimits] = None,
-    ) -> "TableQuery":
-        """집계 subquery/CTE 를 소스로 하는 표.
 
-        `run()`/`rows()` 는 모델 소스와 동일하다 — 봉투·total·페이지·필터·정렬을 그대로
-        얻는다. 별도 경로가 아니라, `model` 이 클래스를 전제로 선언돼 있어 **그 캐스팅을
-        여기 한 곳에 가둔다**. soft delete 는 집계에 없으므로 끈다.
-
-        경로 경계는 **그 selectable 의 컬럼 전부**다(response_model 을 주면 그 필드) —
-        모델의 일부만 잘라 내어 넘기는 것이 곧 "클라이언트가 볼 수 있는 범위" 선언이다.
-        """
-        return cls(
-            cast(Any, selectable),
-            response_model,
-            deleted_column=None,
-            global_filter_columns=global_filter_columns,
-            row_transform=row_transform,
-            allowed_paths=allowed_paths,
-            extra_paths=extra_paths,
-            limits=limits,
-        )
-
-    def builder(
+    def run(
         self,
         session: Session,
-        request: Optional[TableRequest | SourceRequest] = None,
+        request: Optional[TableRequest] = None,
         *,
-        load_deleted: bool = False,
-        paginate: bool = True,
         where: Any = None,
-        pivot_paths: Sequence[str] = (),
-    ) -> QueryBuilder:
-        """조립까지 끝난 QueryBuilder — 실행은 호출자가 한다.
+        with_deleted: Deletable = False,
+        unlock: Iterable[Any] = (),
+    ) -> TableResponse:
+        """요청 하나의 답. 라우터가 그대로 돌려주면 된다.
 
-        `execute()` / `execute_query()` / `count()` / `build()` 무엇을 부르든 soft delete
-        와 자식 필터는 이미 걸려 있다. CTE 재료·PivotBuilder 입력처럼 SQL 조각만 필요할
-        때 쓴다.
-
-        `where` 는 서버 스코프 조건(테넌트·권한)이다 — 목록·count·그룹 노드·집계·피벗
-        소스 **전부**에 걸린다. 조건 하나 또는 목록.
+        `where` 는 서버의 조건(테넌트 · 권한)이다. 행 · 건수 · 그룹 · 집계에 모두 걸린다.
+        `with_deleted` 는 True(전부)나 지운 행도 볼 모델의 목록, `unlock` 은 이번에만 열 `Secret` 열이다.
+        둘 다 서버 코드만 정하고 요청 본문으로는 풀지 못한다.
         """
-        builder = QueryBuilder(
-            model=self.model,
-            request=request,
-            session=session,
-            deleted_column=self.deleted_column,
-            relationship_deleted_columns=self.relationship_deleted_columns,
-            load_deleted=load_deleted,
-            allowed_paths=self.path_policy,
-            limits=self.limits,
-            where=where,
-            pivot_paths=pivot_paths,
+        builder = self._builder(request, session=session, where=where, with_deleted=with_deleted, unlock=unlock)
+        with fresh_lists(session):
+            result = builder.execute(session)
+        rows = list(result.rows or [])
+        if self._labels and result.values:
+            rows = [
+                LabelledRow(row, {name: values[name] for name in self._labels}) for row, values in zip(rows, result.values)
+            ]
+        response: TableResponse = TableResponse(
+            success=True,
+            message="Success",
+            data=rows,
+            meta=TableResponseMeta(total_count=result.total_count, globalFilterFields=builder.global_filter_searched),
+            groups=result.groups,
         )
-        builder.group_aggregations = self.aggregations
-        return builder.apply_table_request(
-            apply_pagination=paginate,
-            response_model=self.response_model,  # type: ignore[arg-type]
-            global_filter_columns=self.global_filter_columns,
-        )
+        response._shape = self._shape
+        response._formulas = self._formulas(builder, rows, result)
+        return response
 
     def pivot(
         self,
@@ -226,20 +169,13 @@ class TableQuery(Generic[M, R]):
         spec: "PivotSpec",
         request: Optional[SourceRequest] = None,
         *,
-        meta: Optional[dict] = None,
-        load_deleted: bool = False,
-        code_name_loader: Optional[Callable[[Session, List[Any]], Dict[Any, str]]] = None,
         where: Any = None,
+        with_deleted: Deletable = False,
+        unlock: Iterable[Any] = (),
+        meta: Optional[dict] = None,
+        code_name_loader: Optional[Callable[[Session, List[Any]], Dict[Any, str]]] = None,
     ) -> "PivotLongResult":
-        """이 모델을 피벗한다 — **어디에도 등록하지 않고.**
-
-            _table.pivot(session, spec, request)
-
-        스펙의 축·값이 참조하는 관계 경로(`item.code`)는 자동으로 투영된다. 요청이
-        무엇을 참조하는지가 곧 무엇을 실어야 하는지라, 따로 선언할 것이 없다.
-
-        페이지네이션은 걸지 않는다 — 피벗은 전체 모집단을 집계한다. soft delete 와
-        자식 필터는 run()/rows() 와 같은 설정을 공유한다.
+        """이 표를 피벗한다. 조건과 경계는 `run` 과 같고, 쪽을 나누지 않고 조건에 맞는 행 전체를 집계한다.
 
         `meta`는 라벨과 열거형 등 표시 정보를 담는다. 생략하면 원래 값이 나간다.
         `code_name_loader`는 `type == "common_code"` 컬럼의 값을 이름으로 바꾸는 콜백이다.
@@ -247,13 +183,17 @@ class TableQuery(Generic[M, R]):
         from kokotable_server.pivot import PivotBuilder
 
         enforce_pivot_limits(spec, self.limits)
-        paths = _spec_paths(spec)
-        builder = self.builder(
-            session,
+        if isinstance(request, TableRequest):  # 화면은 표의 요청을 통째로 보낸다. 쪽 · 정렬 · 묶기는 피벗이 보지 않는다
+            blank, drawing = TableRequest(), TableRequest.model_fields.keys() - SourceRequest.model_fields.keys()
+            request = request.model_copy(update={name: getattr(blank, name) for name in drawing})
+        paths = sorted(_spec_sources(spec))
+        builder = self._builder(
             request,
-            load_deleted=load_deleted,
-            paginate=False,
+            session=session,
             where=where,
+            with_deleted=with_deleted,
+            unlock=unlock,
+            paginate=False,
             pivot_paths=[column.source for axis in spec.axes for column in axis],
         )
         # 스펙도 클라이언트가 보낼 수 있다 — 축·값·HAVING·정렬 기준은 표와 같은 경로 정책을 지난다
@@ -272,107 +212,158 @@ class TableQuery(Generic[M, R]):
 
         return (
             PivotBuilder(session, meta=meta, code_name_loader=code_name_loader, max_cells=self.limits.max_pivot_cells)
-            .from_query(select(source), model=self.model)  # type: ignore[arg-type]
+            .from_query(select(source), model=builder.model)
             .pivot(spec)
             .execute_long()
         )
 
-    def rows(
+    def select(
         self,
-        session: Session,
         request: Optional[TableRequest] = None,
         *,
-        load_deleted: bool = False,
         where: Any = None,
-    ) -> List[R]:
-        """DTO 목록만 — 봉투도 총건수도 없다. 그룹 헤더 모드면 빈 목록이다.
+        with_deleted: Deletable = False,
+        unlock: Iterable[Any] = (),
+        paginate: bool = True,
+    ) -> Select:
+        """조건이 다 걸린 `select`. 실행하지 않는다 — 내보내기나 앱이 따로 내는 합계의 재료다.
 
-        내부 로직·배치처럼 응답 봉투가 의미 없는 곳에서 쓴다. 변환과 가상 컬럼은
-        run() 과 동일하게 적용되므로 "봉투를 포기하면 기능도 잃는" 거래가 없다.
+        `paginate=False` 면 쪽을 자르지 않는다: `orders.select(request, paginate=False).subquery()`.
         """
-        return self._collect(self.builder(session, request, load_deleted=load_deleted, where=where), session)[0]
-
-    def run(
-        self,
-        session: Session,
-        request: Optional[TableRequest] = None,
-        *,
-        load_deleted: bool = False,
-        where: Any = None,
-    ) -> StandardResponse[Sequence[R]]:
-        """표준 목록 응답 — 라우터가 그대로 반환하면 되는 모양.
-
-        `where` 는 서버 스코프(테넌트·권한) 조건이다 — total_count 와 그룹 노드·집계에도
-        같이 걸린다: `orders.run(session, request, where=Order.tenant_idx == user.tenant_idx)`.
-        """
-        builder = self.builder(session, request, load_deleted=load_deleted, where=where)
-        data, result = self._collect(builder, session)
-        return StandardResponse(
-            success=True,
-            message="Success",
-            data=data,
-            meta=StandardResponseMeta(total_count=result.total_count, globalFilterFields=builder.global_filter_searched),
-            groups=result.groups,
-        )
-
-    def get_by_idx(
-        self,
-        session: Session,
-        idx: int,
-        *,
-        load_deleted: bool = False,
-        load_deleted_children: bool = False,
-        where: Any = None,
-    ) -> R:
-        """단건 조회 — run()/rows() 와 soft delete 설정(부모+자식)을 공유한다.
-
-        정렬/페이지네이션/투영은 목록 전용이라 QueryBuilder 파이프라인을 타지 않는다
-        — 필터·eager load 설정만 재사용한다. `deleted_filtered_loads` 는 이 파일과
-        QueryBuilder 만 아는 내부 유틸이다(도메인 코드가 직접 import 하지 않는다).
-        """
-        pk = getattr(self.model, "idx")
-        statement = (
-            select(self.model)
-            .where(col(pk) == idx)
-            .options(
-                *deleted_filtered_loads(
-                    self.model,
-                    self.relationship_deleted_columns,
-                    include_deleted=load_deleted_children,
-                )
-            )
-            .execution_options(populate_existing=True)
-        )
-        conditions = as_conditions(where)
-        if conditions:
-            # 단건도 목록과 같은 스코프 — 없으면 남의 테넌트 행을 idx 로 집어 온다
-            statement = statement.where(*conditions)
-        row = session.exec(statement).first()
-        if row is None:
-            raise HTTPException(status_code=404, detail="Item not found")
-        if self.deleted_column and not load_deleted and getattr(row, self.deleted_column):
-            raise HTTPException(status_code=404, detail="Item is deleted")
-        transform = self.row_transform or (self.response_model.model_validate if self.response_model else (lambda r: r))
-        return transform(row)
+        return self._builder(
+            request, where=where, with_deleted=with_deleted, unlock=unlock, paginate=paginate
+        ).build()
 
     # ============ 내부 ============
 
-    def _collect(self, builder: QueryBuilder, session: Session):
-        """실행 → DTO 변환 → 가상 컬럼. 세 출구가 공유하는 유일한 본체.
-
-        일반/그룹 분기는 builder.execute() 안에서 끝난다 (QueryResult 단일 모양).
-        """
-        # 응답 모델이 없으면 **행을 그대로** 돌려준다 — DTO 가 없는 소스에서
-        # 굳이 모델을 지어내지 않는다 (row_transform 이 여전히 우선).
-        transform = self.row_transform or (
-            self.response_model.model_validate if self.response_model else (lambda row: row)
+    def _builder(
+        self,
+        request: Optional[SourceRequest],
+        *,
+        session: Optional[Session] = None,
+        where: Any = None,
+        with_deleted: Deletable = False,
+        unlock: Iterable[Any] = (),
+        paginate: bool = True,
+        pivot_paths: Sequence[str] = (),
+    ) -> QueryBuilder:
+        with_deleted = with_deleted if isinstance(with_deleted, bool) else frozenset(with_deleted)
+        # 라우트가 narrow() 로 받은 요청은 그 경계를, 그 밖에는 표의 경계를 쓴다. 넓은 TableRequest 로 받아도 열리지 않는다
+        fields = getattr(type(request), "fields", None) or self._fields
+        statement = self.statement
+        if self._reads is None:
+            statement, where = self._narrowed(where, with_deleted), None
+        builder = QueryBuilder(
+            statement,
+            request=request,
+            session=session,
+            with_deleted=with_deleted,
+            policy=self._policy(fields, frozenset((item.class_, item.key) for item in unlock)),
+            limits=self.limits,
+            where=where,
+            pivot_paths=pivot_paths,
         )
-        if self.row_transform is None:
-            builder.response_relations = response_relations(self.model, self.response_model)
-        result = builder.execute(session)
-        rows = result.rows or []
-        data: List[R] = [transform(row) for row in rows]
-        # 가상 컬럼은 응답 객체 위에서 채운다 — SQL 로 내린 것은 그 식의 값을, 못 내린 것은 파이썬으로.
-        # 어느 티어가 남았는지는 빌더(column_inspector)가 안다. 여기서 되물어 조율하지 않는다.
-        builder.fill_virtual_columns(data, result.values)
-        return data, result
+        builder.group_aggregations = self.aggregations
+        builder._policy_response_model = fields or self._shape  # 응답에만 있는 칸을 식이 읽어도 되는지
+        if self._reads is not None:
+            builder._root = self._reads
+        builder.register_columns(self._shape or (None if self._reads is None else self._model))
+        for path in pivot_paths:
+            builder.resolve_column(path)  # 필터가 먼저 INNER 로 잇지 않게 — 피벗은 줄이 없는 주문도 남긴다
+        builder.apply_global_filter(self._search)
+        builder.apply_column_filter()
+        builder.apply_grouping()
+        builder.apply_sorting()
+        if paginate:
+            builder.apply_pagination()
+        builder._reject_invalid_paths()
+        return builder
+
+    def _narrowed(self, where: Any, with_deleted: Union[bool, FrozenSet[type]]) -> SelectBase:
+        """열만 고른 `select` 에 서버의 조건과 삭제 표시를 건다 — 묶기 전의 행에 걸려야 합계가 맞다."""
+        conditions = as_conditions(where)
+        if not isinstance(self.statement, Select):
+            if conditions:
+                raise ValueError("union 으로 만든 표에는 where 를 걸 수 없습니다. select(union.subquery()) 로 감싸 줍니다")
+            return self.statement
+        statement = self.statement.where(*conditions)
+        if self._entity is None:
+            return statement
+        root = tree(sa_inspect(self._entity).mapper.class_)
+
+        def shown(model: type) -> bool:
+            return with_deleted if isinstance(with_deleted, bool) else model in with_deleted
+
+        live = [] if shown(root.model) else root.live(self._entity)
+        return hide_deleted(statement, root, shown).where(*live)
+
+    def _policy(self, fields: Optional[type], unlock: FrozenSet[Tuple[type, str]]) -> PathPolicy:
+        """경로 정책. 요청 모델과 푼 열의 조합마다 한 번만 만든다."""
+        if (fields, unlock) not in self._policies:
+            opened = {name for name, source in self._secrets.items() if source in unlock}
+            found = {self._secrets[name] for name in opened}
+            for node in ReadNode(self._model).walk(self.limits.max_path_depth) if unlock and self._reads else ():
+                for model, name in unlock:
+                    if model is node.model and name in marked(model, Secret):
+                        opened.add(f"{node.path}.{name}".lstrip("."))
+                        found.add((model, name))
+            if unlock - found:
+                wrong = ", ".join(sorted(f"{model.__name__}.{name}" for model, name in unlock - found))
+                raise ValueError(f"unlock: 이 표의 Secret 열이 아닙니다 — {wrong}")
+            self._policies[fields, unlock] = PathPolicy.declare(
+                self._model,
+                fields,
+                self._shape,
+                labels=self._labels,
+                secret=self._secrets,
+                unlock=opened,
+                max_depth=self.limits.max_path_depth,
+            )
+        return self._policies[fields, unlock]
+
+    def _relation(self, item: Any) -> Tuple[type, str]:
+        if not isinstance(getattr(item, "property", None), RelationshipProperty):
+            raise ValueError(f"without: 관계를 적습니다 — without=[Order.logs]. 받은 것: {item}")
+        return item.class_, item.key
+
+    def _search_paths(self, search: Optional[Sequence[str]]) -> Optional[List[str]]:
+        """전체 검색이 보는 열. None 이면 이름 댈 수 있는 글자 열을 빌더가 찾는다."""
+        if search is None:
+            nodes = self._reads.walk(self.limits.max_path_depth) if self._reads else ()
+            return [
+                f"{node.path}.{name}".lstrip(".")
+                for node in nodes
+                for name in marked(node.model, Search)
+                if name not in marked(node.model, Secret)
+            ] or None
+        if isinstance(search, str):
+            raise TypeError("search 는 열 이름의 목록입니다 — ['name', 'customer.name']")
+        # 요청이 이름 댈 수 없는 열도 검색은 할 수 있다. Secret 만 아니면 된다
+        every = PathPolicy.declare(self._model, None, self._shape, labels=self._labels, secret=self._secrets)
+        for path in search:
+            column = path_kind(self._model, path) in ("column", "hybrid") and not is_secret(self._model, path)
+            if not (every.allows(path) or column):
+                raise ValueError(f"search: 찾을 수 있는 열이 아닙니다 — '{path}'")
+        return list(search)
+
+    def _formulas(self, builder: QueryBuilder, rows: List[Any], result: QueryResult) -> List[Dict[str, Any]]:
+        """행마다 요청의 식 열 값. SQL 로 읽은 값이 있으면 그 값이고, 응답에만 있는 칸을 읽는 식은 응답 모델 위에서 계산한다."""
+        names = list(builder.request.virtualColumns)
+        if not names or not rows:
+            return []
+        if result.values and all(name in result.values[0] for name in names):
+            holders: List[Any] = [LabelledRow(None, {}) for _ in rows]
+        elif self._shape is not None:
+            holders = [self._shape.model_validate(row, from_attributes=True) for row in rows]
+        else:
+            holders = [LabelledRow(row, {}) for row in rows]
+        builder.fill_virtual_columns(holders, result.values)
+        return [
+            {
+                name: extra[name] if name in extra else getattr(holder, name)
+                for name in names
+                if name in extra or name in getattr(type(holder), "model_fields", {})
+            }
+            for holder in holders
+            for extra in [holder.__pydantic_extra__ or {}]
+        ]

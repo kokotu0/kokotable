@@ -268,7 +268,7 @@ class GroupMixin(AggMixin):
         )
         logger.debug(f"그룹핑 적용: labels={group_labels}, path_depth={len(expansion.path)}")
 
-        # apply_table_request 를 거치지 않고 바로 부른 경우에도 집계 키는 클라이언트 경로다 —
+        # register_columns 를 거치지 않고 바로 부른 경우에도 집계 키는 클라이언트 경로다 —
         # 그룹의 서브쿼리에는 응답에 없는 물리 컬럼까지 실려 있다.
         for key in self.request.aggregation or {}:
             if key not in AGGREGATION_SKIPPED_KEYS and key not in self._aggregation_keys_checked:
@@ -277,7 +277,7 @@ class GroupMixin(AggMixin):
         if self._group_state.mode == "groups":
             lines = [key for key in self.request.aggregation or {} if "." in key and key not in self.extras]
             self._expand_values(lines)
-            self.project(lines)
+            self._project(lines)
         return self
 
     def _collect_group_path(
@@ -385,7 +385,7 @@ class GroupMixin(AggMixin):
         gs = self._group_state
         if gs is None:
             return None
-        self._settle()
+        self._reject_invalid_paths()
 
         from kokotable_server.request import QueryResult
 

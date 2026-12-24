@@ -20,13 +20,6 @@ logger = logging.getLogger(__name__)
 class PaginationMixin:
     """페이지네이션 관련 메서드"""
 
-    def set_pagination(self: QueryBuilder, page_index: int, page_size: int) -> QueryBuilder:
-        """TableRequest의 페이지네이션을 설정 (기존 값 대체)"""
-        self.request.pagination.pageIndex = page_index
-        self.request.pagination.pageSize = page_size
-        logger.debug(f"페이지네이션 설정: 페이지 {page_index}, {page_size}개/페이지")
-        return self
-
     def apply_pagination(self: "QueryBuilder") -> "QueryBuilder":  # pyright: ignore[reportGeneralTypeIssues]
         """페이지네이션 적용 - _group_state 참조"""
         group_state: Optional[GroupState] = self._group_state

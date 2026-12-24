@@ -1,31 +1,21 @@
-"""Minimal FastAPI glue (optional extra ``kokotable-server[fastapi]``).
+"""FastAPI 도우미 (`kokotable-server[fastapi]`). 엔진은 FastAPI 없이도 돈다.
 
-The engine itself does not need FastAPI. This module offers one helper for the
-common case - "expose model X as a kokotable endpoint" - and otherwise stays
-out of the way: an application that already has its own router only needs::
+주소 하나를 통째로 만들 때::
 
-    @router.post("/query")
-    def query(request: TableRequest, session: Session = Depends(get_session)):
-        return _table.run(session, request)
+    def my_tenant(user: User = Depends(current_user)):
+        return Order.tenant_idx == user.tenant_idx
 
-``table_query_router`` builds exactly that router. The request arrives either
-as a JSON body (``POST``) or as the ``filter_json`` query string (``GET``).
+    app.include_router(table_query_router(orders, get_session, scope=my_tenant, prefix="/api/orders"))
 
-Server-side scoping (tenant, permissions) is a dependency that returns WHERE
-conditions; it is applied to every query the request runs (rows, count, group
-nodes, aggregates)::
-
-    def tenant_scope(user: User = Depends(current_user)):
-        return [Order.tenant_idx == user.tenant_idx]
-
-    app.include_router(table_query_router(Order, get_session, response_model=OrderOut, scope=tenant_scope))
+경로 함수를 직접 쓸 때는 `orders.request` 로 받고 `TableResponse[OrderRow]` 로 돌려준다 (`kokotable_server.table`).
 """
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Callable, Optional, Sequence, Type
+import json
+from typing import Any, Callable, Optional, Sequence
 
-from pydantic import ValidationError, WrapValidator
+from pydantic import TypeAdapter, ValidationError
 
 try:
     from fastapi import APIRouter, Depends, HTTPException, Query
@@ -36,36 +26,28 @@ except ImportError as exc:  # pragma: no cover - import-time guard
     ) from exc
 
 from kokotable_server.limits import check_filter_json_size
-from kokotable_server.request import SourceRequest, TableRequest
-from kokotable_server.serialize import StandardResponse, rows_to_dicts
-from kokotable_server.table import TableQuery, interpret
+from kokotable_server.request import QueryBody, TableRequest
+from kokotable_server.table import TableQuery
 from sqlmodel import Session
 
 
-def _validate_body(value, handler) -> SourceRequest:
+#: 피벗의 `request`. 화면은 표의 요청을 통째로 보내므로 받기는 다 받고, 피벗이 쪽 · 정렬 · 묶기를 보지 않는다
+SourceBody = QueryBody
+
+
+def _parse(filter_json: Optional[str]) -> TableRequest:
+    """GET 의 `filter_json` 도 POST 본문과 같은 답을 받는다. 본문이 아니라서 422 를 여기서 만든다."""
     try:
-        return handler(value)
+        body = json.loads(filter_json or "{}")
+    except (ValueError, RecursionError) as exc:
+        raise HTTPException(status_code=400, detail="filter_json 이 올바른 JSON 이 아니다") from exc
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="요청은 JSON 객체여야 한다")
+    try:
+        return TypeAdapter(QueryBody).validate_python(body)
     except ValidationError as exc:
-        error = exc.errors()[0]
-        loc = error["loc"]
-        path = loc[2:] if loc[:1] == ("filterStages",) else loc
-        if path[:1] in (("columnFilterFns",), ("globalfilterFns",)):
-            raise HTTPException(status_code=400, detail="지원하지 않는 필터 연산자입니다") from exc
-        # 모르는 단위만 400 이다 — 목록이나 숫자처럼 모양이 틀린 것은 다른 칸과 같이 422 로 둔다
-        if loc[:1] == ("groupingTransforms",) and len(loc) > 1 and isinstance(error["input"], str):
-            raise HTTPException(status_code=400, detail="groupingTransforms: 지원하지 않는 묶는 단위입니다") from exc
-        if loc[:1] != ("sorting",):
-            raise
-        expected = {1: "array", 2: "object"}.get(len(loc))
-        if not expected:
-            expected = {"id": "string", "desc": "boolean", "key": "string or null"}[loc[-1]]
-        path = "/".join(map(str, loc))
-        detail = f"request: 계약(table-request.schema.json)에 맞지 않는다 — /{path} must be {expected}"
-        raise HTTPException(status_code=400, detail=detail) from exc
-
-
-QueryBody = Annotated[TableRequest, WrapValidator(_validate_body)]
-SourceBody = Annotated[SourceRequest, WrapValidator(_validate_body)]
+        detail = exc.errors(include_url=False, include_context=False, include_input=False)
+        raise HTTPException(status_code=422, detail=detail) from exc
 
 
 class _TableRoute(APIRoute):
@@ -83,70 +65,51 @@ class _TableRoute(APIRoute):
         return route
 
 
-def _no_scope() -> None:
-    """스코프 의존성이 없을 때 — 조건 없음."""
-    return None
-
-
 def table_query_router(
-    model: Type[Any],
+    orders: TableQuery,
     session_dep: Callable[..., Session],
     *,
-    response_model: Optional[Type[Any]] = None,
+    scope: Callable[..., Any],
     path: str = "/query",
     prefix: str = "",
     tags: Optional[Sequence[str]] = None,
-    table: Optional[TableQuery] = None,
-    scope: Optional[Callable[..., Any]] = None,
     allow_get: bool = True,
-    **table_kwargs: Any,
 ) -> APIRouter:
-    """Build an ``APIRouter`` exposing ``TableQuery(model).run`` at ``path``.
+    """`orders` 를 `POST path`(JSON 본문)와 `GET path?filter_json=` 로 여는 라우터.
 
     Args:
-        model: SQLModel table class to read.
-        session_dep: dependency returning a ``sqlmodel.Session`` (``Depends`` is applied here).
-        response_model: DTO for each row. ``None`` returns ORM rows as-is. It is also the
-            default boundary of what a client may filter/sort/group on (see ``allowed_paths``).
-        path: route path inside the router (default ``/query``).
-        prefix, tags: passed to ``APIRouter``.
-        table: an already-configured :class:`TableQuery` (overrides ``model``/``response_model``/``table_kwargs``).
-        scope: a FastAPI dependency (``Depends`` is applied here) returning the WHERE condition(s)
-            for the current request - e.g. the current user's tenant. ``None`` or an empty list
-            means no extra condition. Applied to rows, count, group nodes and aggregates alike.
-        allow_get: also serve ``GET ?filter_json=``. ``False`` leaves only ``POST`` (``GET`` is 405).
-        **table_kwargs: forwarded to :class:`TableQuery` (``deleted_column``, ``global_filter_columns``,
-            ``allowed_paths``, ``extra_paths``, ``limits``, ...).
+        orders: 여는 표.
+        session_dep: 세션을 주는 의존성.
+        scope: 이 사람이 볼 수 있는 행의 조건을 돌려주는 의존성. 행 · 건수 · 그룹 · 집계에 모두 걸린다. 빠뜨리면 남의 행이 나가므로
+            꼭 적는다. 누구에게나 다 보여 줄 표는 `scope=ALL_ROWS` 다.
+        path, prefix, tags: `APIRouter` 의 것과 같다.
+        allow_get: False 면 `POST` 만 연다 (`GET` 은 405).
     """
-    query = table or TableQuery(model, response_model, **table_kwargs)
+    if scope is None:
+        raise TypeError("scope 가 없습니다. 누구에게나 모든 행을 보여 줄 표는 scope=ALL_ROWS 로 적습니다")
     router = APIRouter(prefix=prefix, tags=list(tags or []), route_class=_TableRoute)
-    scope_dep = scope or _no_scope
+    # 칸의 이름은 요청이 부르는 이름이어야 한다 — 화면은 받은 이름으로 거르고 정렬한다
+    answer = {"response_model": orders.response, "response_model_by_alias": False}
 
-    def _serialized(response: StandardResponse) -> StandardResponse:
-        # 가상 컬럼은 pydantic extra 에 실려 있어 모델 직렬화에서 빠진다 — dict 로 내려보낸다
-        response.data = rows_to_dicts(response.data or [])
-        return response
-
-    @router.post(path, response_model=StandardResponse[list])
+    @router.post(path, **answer)
     def query_post(
         request: QueryBody,
         session: Session = Depends(session_dep),
-        where: Any = Depends(scope_dep),
-    ) -> StandardResponse:
-        return _serialized(query.run(session, request, where=where))
+        where: Any = Depends(scope),
+    ) -> Any:
+        return orders.run(session, request, where=where)
 
     if not allow_get:
         return router
 
-    @router.get(path, response_model=StandardResponse[list])
+    @router.get(path, **answer)
     def query_get(
         session: Session = Depends(session_dep),
-        where: Any = Depends(scope_dep),
+        where: Any = Depends(scope),
         filter_json: Optional[str] = Query(default=None, description="TableRequest as a JSON string"),
-    ) -> StandardResponse:
-        # 크기를 먼저 자른다 — 파싱·검증 전에. 형식 오류는 400(JSON)/422(스키마)이지 500 이 아니다.
-        check_filter_json_size(filter_json, query.limits)
-        return _serialized(query.run(session, interpret(filter_json), where=where))
+    ) -> Any:
+        check_filter_json_size(filter_json, orders.limits)  # 읽기 전에 크기부터 자른다
+        return orders.run(session, _parse(filter_json), where=where)
 
     return router
 

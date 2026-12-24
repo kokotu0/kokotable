@@ -9,7 +9,7 @@ from typing import Iterator, Optional
 
 import pytest
 from sqlalchemy.orm import registry
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session, SQLModel, select
 
 from kokotable_server import Field, TableQuery, TableRequest
 
@@ -73,5 +73,5 @@ def test_opening_a_group(db: Session, key, value, expected) -> None:
             "groupExpansion": {"path": [{"key": key, "value": value}], "offset": 0, "limit": 10},
         }
     )
-    page = TableQuery(Sample).run(db, request)
+    page = TableQuery(select(Sample)).run(db, request)
     assert ([row.idx for row in page.data], page.meta.total_count) == (expected, len(expected))

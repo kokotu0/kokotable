@@ -50,6 +50,8 @@ class Line(Base, table=True):
     product: str
     qty: int = 7
     deleted: Annotated[bool, Deleted] = False
+    maker_idx: Optional[int] = Field(default=None, foreign_key="customer.idx")
+    maker: Optional[Customer] = Relationship()
     order: Order = Relationship(back_populates="lines")
     parts: List["Part"] = Relationship(back_populates="line")
 
@@ -565,6 +567,25 @@ def test_number_of_statements(db: Database) -> None:
     db.sql.clear()
     db.patch(1, {"lines": [{"idx": idx, "parts": []} for idx in lines]})
     assert len(db.sql) == 4  # 고칠 때도 층마다 하나 · 판을 올리는 수정 하나
+
+    def add_makers(session: Session) -> None:
+        for line in orders.get(session, 1).lines:
+            line.maker = Customer(name=f"만든 곳 {line.idx}")
+
+    db.do(add_makers)
+    db.sql.clear()
+    assert len(db.do(lambda s: {line.maker.name for line in orders.get(s, 1).lines})) == 52
+    assert len(db.sql) == 4  # 줄마다 하나씩 연결된 것도 한 번에 읽는다
+
+
+def test_reading_again_keeps_what_is_not_saved_yet(db: Database) -> None:
+    def work(session: Session) -> Any:
+        row = orders.get(session, 1)
+        with session.no_autoflush:
+            row.buyer = "을"
+            return orders.get(session, 1).buyer
+
+    assert db.do(work) == "을"
 
 
 # ── 개발자의 실수는 400 이 아니라 ValueError ──

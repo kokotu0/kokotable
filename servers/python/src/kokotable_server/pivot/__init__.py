@@ -1,29 +1,4 @@
-"""
-PivotBuilder - Query를 Pivot Query로 변환
-
-Usage:
-    from kokotable_server.pivot import PivotBuilder
-
-    # 1. Model만 사용 (filter 없이)
-    result = (
-        PivotBuilder(session)
-        .from_model(Sales)
-        .pivot(spec)
-        .execute()
-    )
-
-    # 2. QueryBuilder로 만든 query 사용
-    query = QueryBuilder(Sales).add_column_filter("region", "equals", "서울").build()
-    result = (
-        PivotBuilder(session)
-        .from_query(query)
-        .pivot(spec)
-        .execute()
-    )
-
-    # 3. 화면이 읽는 long 결과
-    result = PivotBuilder(session).from_model(Sales).pivot(spec).execute_long()
-"""
+"""PivotBuilder - Query를 Long format Pivot Query로 변환. 앱은 `TableQuery.pivot` 을 쓴다."""
 
 from .builder import PivotBuilder
 from .types import (
@@ -40,8 +15,6 @@ from .types import (
     GroupPaginationSpec,
     HavingCondition,
     HavingOperator,
-    ModelColumnInfo,
-    ModelInfo,
     PivotLongResult,
     PivotSortSpec,
     PivotSpec,
@@ -70,8 +43,6 @@ __all__ = [
     "ValueMeta",
     "Fact",
     "ColumnMetaInfo",
-    "ModelColumnInfo",
-    "ModelInfo",
     # Constants
     "COLUMN_TYPE_TRANSFORMS",
     "COLUMN_TYPE_AGG_FUNCS",

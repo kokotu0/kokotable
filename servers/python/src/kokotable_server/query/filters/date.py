@@ -76,7 +76,7 @@ class DateFilter(BaseFilter[DateOperator]):
         if not isinstance(operator, str) or operator not in DATE_OPERATORS:
             operator = "equals"
 
-        # 서버 코드(add_column_filter)는 날짜 객체도 준다 — 글자로 바꿔 같은 규칙으로 읽는다: date 는 그 날 전체, datetime 은 그 순간
+        # 서버 코드가 만든 요청은 날짜 객체도 준다 — 글자로 바꿔 같은 규칙으로 읽는다: date 는 그 날 전체, datetime 은 그 순간
         items = [v.isoformat() if isinstance(v, date) else v for v in (value if isinstance(value, list) else [value])]
         value = items if isinstance(value, list) else items[0]
 

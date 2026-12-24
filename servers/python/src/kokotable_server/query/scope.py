@@ -3,36 +3,18 @@
 Every path the client sends (`columnFilters[].id`, `sorting[].id/key`, `grouping`,
 `groupExpansion.path[].key`, `aggregation` keys, identifiers inside `virtualColumns`
 expressions, relation/linear filter sub-paths, pivot spec sources) reaches the
-database through the same resolver. Before this module existed, that resolver accepted
-*any* mapped attribute of the model and of every model reachable through relationships —
-so a response model without `password_hash` did not stop a client from grouping by
-`author.password_hash` and reading the hashes back from `group_value`.
+database through the same resolver. `PathPolicy` is the single answer to "is this path
+allowed". `QueryBuilder.authorize_path()` asks it for every client path, before the path is
+resolved or joined; global search auto-discovery asks it for every candidate column.
 
-`PathPolicy` is the single answer to "is this path allowed". `QueryBuilder.authorize_path()`
-asks it for every client path, before the path is resolved or joined; global search
-auto-discovery asks it for every candidate column.
+What `PathPolicy.declare` opens:
 
-Defaults (when no `allowed_paths` is given):
-
-- **with a response model** — the response model's fields that map to model attributes,
-  recursing into nested pydantic models for relationships (bounded by `max_depth`), plus
-  the response model's `computed_field` names. Whatever the client already receives in
-  `data` is what it may filter, sort, group and aggregate on - so `Field(exclude=True)`
-  fields are out.
-- **without a response model** — the root model's own columns (and hybrid properties);
-  for a selectable source (subquery/CTE), its columns. No relationship traversal: rows are
-  returned as-is, so those columns are already exposed, but related tables are not.
-
-The boundary is the part of the model you hand the engine — a response model, a narrower
-projection, a selectable — not the whole model.
-
-Opt-outs:
-
-- `extra_paths=[...]` adds paths to the default (e.g. a hidden sort column).
-- `allowed_paths=[...]` replaces the default with an explicit list. `"rel.*"` means every
-  column of the model behind `rel`; `"*"` every column of the root model.
-- `allowed_paths=ALLOW_ALL_PATHS` restores the old unrestricted behaviour (every mapped
-  attribute, every relationship). `max_depth` still applies.
+- **with `request=`** - exactly the fields of that model. A nested model is the linked table:
+  `customer: CustomerFields` opens `customer` and its fields.
+- **without it** - every column of the table itself, and of the linked tables only what
+  `response=` shows. Linked tables stay closed otherwise: filtering again and again is enough
+  to read a value that never goes out.
+- a column marked `Secret` is closed in both cases; only `unlock=` in server code opens it.
 
 Paths with a segment starting with `_` are never allowed (`__class__`, `_sa_instance_state`).
 """
@@ -44,11 +26,13 @@ import math
 import typing
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import cached_property
 from typing import (
     Any,
     Dict,
     FrozenSet,
     Iterable,
+    Iterator,
     List,
     Literal,
     Mapping,
@@ -57,42 +41,24 @@ from typing import (
     Set,
     Tuple,
     Type,
-    Union,
     cast,
 )
 
+from kokotable_server.marks import Secret, marked
+from kokotable_server.tree import Node
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, func
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.ext.hybrid import HybridExtensionType
 from sqlalchemy.inspection import inspect as sa_inspect
-from sqlalchemy.orm import MANYTOONE, ONETOMANY, aliased, selectinload
-from sqlalchemy.orm.interfaces import ORMOption
+from sqlalchemy.orm import aliased
+from sqlalchemy.sql import ClauseElement, visitors
 from sqlalchemy.sql.functions import coalesce
 from sqlmodel import SQLModel
 
 from ..limits import DEFAULT_MAX_PATH_DEPTH
 from ..request import VirtualColumnDef
 from .expression import nan_float
-
-
-class _AllowAllPaths:
-    """`allowed_paths` 에 주면 경로 제한을 끈다 (구 동작). 깊이 상한은 그대로다."""
-
-    _instance: Optional["_AllowAllPaths"] = None
-
-    def __new__(cls) -> "_AllowAllPaths":
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-        return cls._instance
-
-    def __repr__(self) -> str:  # pragma: no cover - 표시용
-        return "ALLOW_ALL_PATHS"
-
-
-ALLOW_ALL_PATHS = _AllowAllPaths()
-
-AllowedPaths = Union[None, _AllowAllPaths, Iterable[str], "PathPolicy"]
 
 
 # ============================================================
@@ -222,7 +188,15 @@ def _excluded_fields(model: Any) -> Set[str]:
     return {name for name, info in (getattr(model, "model_fields", None) or {}).items() if info.exclude}
 
 
-def _derive(model: Any, response_model: Optional[type], prefix: str, hops_left: int, out: Set[str]) -> None:
+def _derive(
+    model: Any,
+    response_model: Optional[type],
+    prefix: str,
+    hops_left: int,
+    out: Set[str],
+    known: Optional[Set[str]] = None,
+) -> None:
+    """`known` 을 주면 모델에도 거기에도 없는 이름은 ValueError 다. 파이썬 속성처럼 열이 아닌 것은 넘어간다."""
     if response_model is None:
         out.update(prefix + name for name in column_names(model) - _excluded_fields(model))
         return
@@ -231,6 +205,8 @@ def _derive(model: Any, response_model: Optional[type], prefix: str, hops_left: 
             continue
         attr = _source_attribute(model, name, info)
         if attr is None:
+            if known is not None and prefix + name not in known and not hasattr(model, name):
+                raise ValueError(f"request={response_model.__name__}: '{prefix}{name}' 는 {_name_of(model)} 에 없는 열입니다")
             continue
         kind = attribute_kind(model, attr)
         path = prefix + attr
@@ -241,7 +217,7 @@ def _derive(model: Any, response_model: Optional[type], prefix: str, hops_left: 
             nested = _nested_model(getattr(info, "annotation", None))
             prop = relationship_property(model, attr)
             if nested is not None and prop is not None and hops_left > 0:
-                _derive(prop.mapper.class_, nested, path + ".", hops_left - 1, out)
+                _derive(prop.mapper.class_, nested, path + ".", hops_left - 1, out, known)
 
 
 def response_computed_names(response_model: Optional[type]) -> Set[str]:
@@ -274,7 +250,6 @@ class PathPolicy:
     """
 
     exact: FrozenSet[str] = frozenset()
-    allow_all: bool = False
     max_depth: int = DEFAULT_MAX_PATH_DEPTH
     _prefixes: FrozenSet[str] = field(default=frozenset(), repr=False, compare=False)
 
@@ -292,88 +267,73 @@ class PathPolicy:
     def allows(self, path: str) -> bool:
         if not path or has_private_segment(path) or self.too_deep(path):
             return False
-        if self.allow_all:
-            return True
         return path in self.exact or path in self._prefixes
 
     # ---------------------------------------------------------------- 생성
 
     @classmethod
-    def build(
+    def declare(
         cls,
         model: Any,
-        response_model: Optional[type] = None,
+        request: Optional[type] = None,
+        response: Optional[type] = None,
         *,
-        allowed_paths: AllowedPaths = None,
-        extra_paths: Optional[Iterable[str]] = None,
+        labels: Iterable[str] = (),
+        secret: Iterable[str] = (),
+        unlock: Iterable[str] = (),
         max_depth: int = DEFAULT_MAX_PATH_DEPTH,
     ) -> "PathPolicy":
-        """모델·응답 모델·선언으로 정책을 만든다. 선언이 모델에서 해석되지 않으면 ValueError.
+        """표의 선언(`request=` · `response=`)으로 정책을 만든다. `request` 에 없는 열을 적었으면 ValueError.
 
-        `response_model` 이 테이블 모델 자신이면 그 컬럼들이 된다(관계는 SQLModel 의
-        `model_fields` 에 없다).
+        `labels` 는 앱이 `select` 에 더 고른 열, `secret` 은 그 가운데 `Secret` 열을 그대로 옮긴 것이다.
         """
-        if isinstance(allowed_paths, PathPolicy):
-            if not extra_paths:
-                return allowed_paths
-            extra = _expand(model, response_model, extra_paths, allowed_paths.max_depth)
-            return cls(allowed_paths.exact | extra, allowed_paths.allow_all, allowed_paths.max_depth)
         if max_depth < 0:
             raise ValueError("max_path_depth 는 0 이상이어야 한다")
-        computed = response_computed_names(response_model)
-        if allowed_paths is ALLOW_ALL_PATHS:
-            return cls(frozenset(computed), allow_all=True, max_depth=max_depth)
-        exact: Set[str] = set(computed)
-        if allowed_paths is None:
-            _derive(model, response_model, "", max_depth, exact)
+        made = {*labels, *response_computed_names(response), *response_computed_names(model)}
+        if request is None:
+            exact = column_names(model) - _excluded_fields(model) | made
+            if response is not None:
+                _derive(model, response, "", max_depth, exact)
         else:
-            exact |= _expand(model, response_model, allowed_paths, max_depth)
-        if extra_paths:
-            exact |= _expand(model, response_model, extra_paths, max_depth)
-        return cls(frozenset(exact), allow_all=False, max_depth=max_depth)
+            exact = made & response_field_names(request)
+            _derive(model, request, "", max_depth, exact, known=made | response_field_names(response))
+        exact = {path for path in exact - set(secret) if not is_secret(model, path)}
+        return cls(frozenset(exact | set(unlock)), max_depth=max_depth)
 
 
-def _expand(model: Any, response_model: Optional[type], entries: Iterable[str], max_depth: int) -> Set[str]:
-    """선언 목록 → 정확한 경로 집합. `rel.*` 은 그 관계 대상의 컬럼 전부, `*` 는 루트 컬럼 전부."""
-    if isinstance(entries, str):
-        raise TypeError("허용 경로는 문자열 목록이어야 한다 (문자열 하나가 아니라) — 예: ['name', 'items.sku']")
-    computed = response_computed_names(response_model)
-    out: Set[str] = set()
-    for raw in entries:
-        entry = (raw or "").strip()
-        if not entry:
-            continue
-        if entry == "*":
-            out.update(column_names(model))
-            continue
-        if entry.endswith(".*"):
-            rel_path = entry[:-2]
-            if has_private_segment(rel_path) or path_depth(rel_path) + 1 > max_depth:
-                raise ValueError(f"허용 경로 '{entry}' 가 너무 깊거나 비공개 속성을 가리킨다 (최대 {max_depth} 단계)")
-            target = resolve_relationship_path(model, rel_path.split("."))
-            if target is None:
-                raise ValueError(f"허용 경로 '{entry}': '{rel_path}' 는 관계 경로가 아니다")
-            out.add(rel_path)
-            out.update(f"{rel_path}.{name}" for name in column_names(target))
-            continue
-        if entry in computed:
-            out.add(entry)
-            continue
-        if has_private_segment(entry) or path_depth(entry) > max_depth:
-            raise ValueError(f"허용 경로 '{entry}' 가 너무 깊거나 비공개 속성을 가리킨다 (최대 {max_depth} 단계)")
-        if path_kind(model, entry) is None:
-            raise ValueError(f"허용 경로 '{entry}' 가 모델에서 해석되지 않는다")
-        out.add(entry)
-    return out
+def is_secret(model: Any, path: str) -> bool:
+    *steps, name = path.split(".")
+    target = resolve_relationship_path(model, steps)
+    return target is not None and not is_selectable(target) and name in marked(target, Secret)
+
+
+def secret_columns(statement: ClauseElement, columns: Mapping[str, ColumnElement]) -> Dict[str, Tuple[type, str]]:
+    """`columns` 가운데 `Secret` 열을 그대로 옮긴 것 — {이름: (모델, 필드)}. 라벨로 이름을 바꿔도 찾는다."""
+    models = {
+        element._annotations["parententity"].class_: element._annotations["parententity"]
+        for element in visitors.iterate(statement)
+        if "parententity" in element._annotations and hasattr(element._annotations["parententity"], "class_")
+    }
+    sources = {
+        mapper.mapper.column_attrs[name].columns[0]: (model, name)
+        for model, mapper in models.items()
+        for name in marked(model, Secret)
+    }
+    return {
+        name: sources[source]
+        for name, column in columns.items()
+        for source in column.base_columns
+        if source in sources
+    }
 
 
 __all__ = [
     "ColumnInspector",
     "PathInfo",
     "PathResolver",
-    "deleted_filtered_loads",
-    "response_relations",
-    "ALLOW_ALL_PATHS",
+    "ReadNode",
+    "is_secret",
+    "secret_columns",
     "DEFAULT_MAX_PATH_DEPTH",
     "ColumnType",
     "PathPolicy",
@@ -810,18 +770,6 @@ class ColumnInspector:
 
         return path_info
 
-    def get_column_type_from_element(self, column_element: ColumnElement) -> ColumnType:
-        """SQLAlchemy ColumnElement에서 타입 추출"""
-        if hasattr(column_element, "type"):
-            return self._get_sqlalchemy_column_type(column_element)
-        elif hasattr(column_element, "name"):
-            # 컬럼 이름으로 다시 조회
-            path_info = self.analyze_path(column_element.name)
-            return cast(ColumnType, path_info.column_type)
-        else:
-            result: ColumnType = "text"  # 기본값
-            return result
-
     def _get_sqlalchemy_column_type(self, column) -> ColumnType:
         """SQLAlchemy 컬럼의 타입을 분석"""
         column_type_str = str(column.type).lower()
@@ -980,57 +928,6 @@ class ColumnInspector:
             f"관계 {relation_name}의 대상 모델을 찾을 수 없습니다: sa_relationship이 None이거나 접근할 수 없습니다."
         )
 
-    def get_available_paths(self, max_depth: int = 2) -> List[str]:
-        """사용 가능한 모든 경로를 반환 (디버깅/문서화용)"""
-        paths = []
-
-        # 직접 컬럼들
-        paths.extend(self.columns.keys())
-
-        # 관계들 (1단계)
-        for rel_name in self.relations.keys():
-            paths.append(rel_name)
-
-            # 중첩 관계들 (지정된 깊이만큼)
-            if max_depth > 1:
-                try:
-                    cardinality = self._get_relation_cardinality(rel_name)
-                    if cardinality in ["1:1", "N:1"]:  # 단일 객체 관계만
-                        related_model = self._get_related_model(rel_name)
-                        related_inspector = ColumnInspector(related_model)
-
-                        # 관련 모델의 컬럼들
-                        for col_name in related_inspector.columns.keys():
-                            paths.append(f"{rel_name}.{col_name}")
-
-                        # 더 깊은 관계들 (재귀적으로 처리 가능)
-                        if max_depth > 2:
-                            for nested_rel in related_inspector.relations.keys():
-                                nested_cardinality = related_inspector._get_relation_cardinality(nested_rel)
-                                if nested_cardinality in ["1:1", "N:1"]:
-                                    paths.append(f"{rel_name}.{nested_rel}")
-
-                except Exception:
-                    continue
-
-        return sorted(paths)
-
-
-# 사용 예시
-"""
-inspector = ColumnInspector(User)
-
-# 경로 분석
-path_info = inspector.analyze_path("user.profile.bio")
-print(f"타입: {path_info.column_type}")
-print(f"중첩 여부: {path_info.is_nested}")
-print(f"관계 체인: {path_info.relationships}")
-
-# 사용 가능한 모든 경로 확인
-available_paths = inspector.get_available_paths()
-print(f"사용 가능한 경로들: {available_paths}")
-"""
-
 
 def _name_of(model) -> str:
     return getattr(model, "__name__", None) or getattr(model, "name", None) or "source"
@@ -1131,81 +1028,65 @@ class PathResolver:
         return getattr(current_entity, final_attr), aliases_needed
 
 
-def check_relationship_deleted_columns(model: Type[SQLModel], mapping: Mapping[str, Optional[str]]) -> None:
-    """`relationship_deleted_columns` 의 관계나 컬럼 이름이 틀렸으면 ValueError — 그냥 두면 삭제된 자식이 응답에 나간다.
-
-    N:1 도 받지 않는다. 살아 있는 행이 가리키는 부모는 삭제됐어도 보여 준다(`QueryBuilder._live_criteria`).
-    """
-    for path, column in mapping.items():
-        *parents, name = path.split(".")
-        parent = resolve_relationship_path(model, parents)
-        prop = None if parent is None else relationship_property(parent, name)
-        if prop is None or prop.direction is MANYTOONE:
-            raise ValueError(f"relationship_deleted_columns: {_name_of(model)} 에 1:N 관계 '{path}' 가 없습니다")
-        child = prop.mapper.class_
-        if column is not None and attribute_kind(child, column) not in ("column", "hybrid"):
-            raise ValueError(f"relationship_deleted_columns: '{path}' 의 {child.__name__} 에 컬럼 '{column}' 가 없습니다")
-
-
-def response_relations(model: Type[SQLModel], response_model: Optional[type]) -> Optional[Set[str]]:
-    """응답 모델이 행에서 읽는 관계 이름 — 알 수 없으면 None(전부 미리 읽는다).
+def _response_relations(model: Type[SQLModel], response: type) -> Optional[Dict[str, Optional[type]]]:
+    """응답 모델이 행에서 읽는 관계와 그 안의 모델 — 알 수 없으면 None(전부 미리 읽는다).
 
     모델의 파이썬 속성 · hybrid 를 읽는 필드나 행 전체를 받는 검증기가 있으면 그 안에서 어떤 관계를 쓸지 모른다.
     빼 버리면 행마다 따로 읽어(N+1) 오히려 느려진다.
     """
-    if response_model is None or is_selectable(model):
-        return None
-    validators = response_model.__pydantic_decorators__.model_validators.values()
+    validators = response.__pydantic_decorators__.model_validators.values()
     if any(validator.info.mode != "after" for validator in validators):
         return None
-    relations: Set[str] = set()
-    for name, info in response_model.model_fields.items():
+    relations: Dict[str, Optional[type]] = {}
+    for name, info in response.model_fields.items():
         source = name if info.validation_alias is None else info.validation_alias
         if not isinstance(source, str):
             return None
         kind = attribute_kind(model, source)
         if kind == "relationship":
-            relations.add(source)
+            relations[source] = _nested_model(info.annotation)
         elif kind != "column" and hasattr(model, source):
             return None
     return relations
 
 
-def deleted_filtered_loads(
-    model: Type[SQLModel],
-    relationship_deleted_columns: Optional[Mapping[str, Optional[str]]] = None,
-    *,
-    include_deleted: bool = False,
-    only: Optional[Set[str]] = None,
-) -> List[ORMOption]:
-    """모델의 1:N 관계에 selectinload 를 걸고, 선언된 관계는 deleted 자식을 제외한다.
+@dataclass(frozen=True)
+class ReadNode(Node):
+    """표가 읽는 만큼만 남긴 관계 나무 — 응답 모델이 보여 주는 관계에서 `without` 을 뺀 것."""
 
-    Args:
-        relationship_deleted_columns: {관계 경로: 자식 deleted 컬럼명}. 점 경로(`details.parts`)는
-            그 깊이까지 이어서 읽는다. 선언되지 않은 1:N 관계는 첫 단계만 필터 없이 eager load 된다
-            (N+1 방지). 값이
-            None 이면 "거르지 않음" 선언이다 (eager load 는 원래도 거르지 않고, 필터·정렬
-            경로의 자동 soft delete 도 끈다 — `QueryBuilder._live_criteria`).
-        include_deleted: True 면 필터를 걸지 않는다 (load_deleted / load_deleted_children).
-        only: 미리 읽을 관계 이름 (`response_relations`). None 이면 전부.
-    """
-    mapping = dict(relationship_deleted_columns or {})
-    loads: List[ORMOption] = []
-    for prop in getattr(sa_inspect(model), "relationships", ()):
-        prefix = f"{prop.key}."
-        nested = {path.removeprefix(prefix): column for path, column in mapping.items() if path.startswith(prefix)}
-        if only is not None and prop.key not in only:
-            continue
-        if prop.direction is not ONETOMANY and prop.key not in mapping and not nested:
-            continue
-        attr = getattr(model, prop.key)
-        child = prop.mapper.class_
-        deleted_column = None if include_deleted else mapping.get(prop.key)
-        if deleted_column:
-            attr = attr.and_(getattr(child, deleted_column) == False)  # noqa: E712  SQL 표현식 — is False 아님
-        load = selectinload(attr)
-        if nested:
-            declared = {path.partition(".")[0] for path in nested}
-            load = load.options(*deleted_filtered_loads(child, nested, include_deleted=include_deleted, only=declared))
-        loads.append(load)
-    return loads
+    response: Optional[type] = None
+    without: FrozenSet[Tuple[type, str]] = frozenset()
+    passed: Tuple[type, ...] = ()  # 지나온 응답 모델
+
+    @cached_property
+    def children(self) -> Dict[str, Node]:
+        shown = None if self.response is None else _response_relations(self.model, self.response)
+        left_out = {name for model, name in self.without if model is self.model}
+        if shown is not None and left_out & shown.keys():
+            raise ValueError(f"without: 응답 모델 {self.response.__name__} 이 보여 주는 관계입니다 — {sorted(left_out & shown.keys())}")
+        found = {}
+        for link in sa_inspect(self.model).relationships:
+            name, target = link.key, link.mapper.class_
+            nested = shown.get(name) if shown else None
+            back = target in self.above  # 되돌아가는 관계는 응답이 보여 줄 때만 읽는다
+            if back and nested and nested in (*self.passed, self.response):
+                raise ValueError(
+                    f"{self.response.__name__}.{name}: {nested.__name__} 이 자기 안에 다시 들어 있습니다. "
+                    "되돌아가는 관계는 한 층만 읽으므로 안쪽에는 그 칸이 없는 모델을 적습니다"
+                )
+            if (back and nested is None) or name in left_out or (shown is not None and name not in shown):
+                continue
+            path = f"{self.path}.{name}".lstrip(".")
+            passed = (*self.passed, self.response) if self.response else self.passed
+            found[name] = ReadNode(target, link, (*self.above, self.model), path, nested, self.without, passed)
+        return found
+
+    @property
+    def loaded(self) -> List[Node]:
+        return super().loaded if self.response is None else list(self.children.values())
+
+    def walk(self, depth: int) -> Iterator[Node]:
+        """이 마디부터 관계를 `depth` 번 지난 곳까지."""
+        yield self
+        for child in self.children.values() if depth else ():
+            yield from child.walk(depth - 1)

@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import pytest
 from sqlalchemy.dialects import postgresql
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from kokotable_server import QueryBuilder, TableQuery, TableRequest
+from kokotable_server import TableQuery, TableRequest
 
 from .models import Order
 
-ORDERS = TableQuery(Order)
+ORDERS = TableQuery(select(Order))
 
 
 def group_values(session: Session, desc: bool) -> list:
@@ -41,6 +41,5 @@ def test_no_sort_puts_null_last(session: Session) -> None:
 @pytest.mark.parametrize("desc", [False, True])
 def test_postgres_sql_says_nulls_last(desc: bool) -> None:
     request = TableRequest.model_validate({"grouping": ["region"], "sorting": [{"id": "region", "desc": desc}]})
-    builder = QueryBuilder(Order, request=request).apply_table_request()
-    sql = str(builder.group_expansion_query.compile(dialect=postgresql.dialect()))
+    sql = str(ORDERS._builder(request).group_expansion_query.compile(dialect=postgresql.dialect()))
     assert "NULLS LAST" in sql.partition("ORDER BY")[2]

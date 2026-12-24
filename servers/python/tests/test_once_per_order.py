@@ -6,15 +6,16 @@
 from typing import Any, List
 
 import pytest
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from kokotable_server import GroupAggregation, HTTPException, PivotSpec, TableQuery
+from kokotable_server import GroupAggregation, HTTPException, PivotSpec, TableQuery, response_to_json
 
+from .fields import fields
 from .lists import Note, Shipment, filters, request, shipments_db, shipments_statements  # noqa: F401  fixture `db` · `statements`
 
 PATHS = ["lines.*", "lines.parts.code", "lines.parts.qty", "lines.shipment.amount", "notes.*", "buyer.name", "buyer.balance"]
 LISTED = GroupAggregation(id="listed", types={"number"}, compute=lambda values: sorted(values, key=str))
-SHIPMENTS = TableQuery(Shipment, extra_paths=PATHS, aggregations=[LISTED])
+SHIPMENTS = TableQuery(select(Shipment), request=fields(Shipment, "*", *PATHS), aggregations=[LISTED])
 
 
 def nodes(session: Session, grouping: List[str], aggregation: dict, path: tuple = (), **more) -> dict:
@@ -142,16 +143,16 @@ def test_one_aggregation_does_not_change_another(db: Session) -> None:
 @pytest.mark.parametrize("key", ["buyer.balance", "buyer", "lines", "lines.parts"])
 def test_what_cannot_be_added_is_400(db: Session, key: str) -> None:
     """하나만 연결된 행의 값과 관계 자체는 집계하지 않는다 — 전에는 말없이 빠졌다."""
-    table = TableQuery(Shipment, extra_paths=[*PATHS, "buyer", "lines", "lines.parts"])
     for grouping in (["status"], []):
         with pytest.raises(HTTPException) as error:
-            table.run(db, request(grouping=grouping, aggregation={key: ["sum"]}))
+            SHIPMENTS.run(db, request(grouping=grouping, aggregation={key: ["sum"]}))
         assert (error.value.status_code, error.value.detail) == (400, f"집계할 수 없는 열 — '{key}'")
 
 
 def test_a_closed_line_column_cannot_be_added(db: Session) -> None:
+    table = TableQuery(select(Shipment), request=fields(Shipment, "*", "lines.product"))
     with pytest.raises(HTTPException) as error:
-        TableQuery(Shipment, extra_paths=["lines.product"]).run(db, request(grouping=["status"], aggregation={"lines.qty": ["sum"]}))
+        table.run(db, request(grouping=["status"], aggregation={"lines.qty": ["sum"]}))
     assert (error.value.status_code, "허용되지 않은" in error.value.detail) == (400, True)
 
 
@@ -170,8 +171,8 @@ def test_an_opened_group_shows_each_order_once(db: Session, statements: List[str
 
     named = {"virtualColumns": {"who": {"expr": "{buyer.name}/{amount}", "type": "string"}}}
     path = {"path": [{"key": "lines.product", "value": "의자"}], "offset": 0, "limit": 10}
-    rows = SHIPMENTS.run(db, request(grouping=["lines.product"], groupExpansion=path, **named)).data
-    assert [row.who for row in rows] == ["가람/2", "가람/1"]
+    page = SHIPMENTS.run(db, request(grouping=["lines.product"], groupExpansion=path, **named))
+    assert [row["who"] for row in response_to_json(page)["data"]] == ["가람/2", "가람/1"]
 
 
 def test_no_list_no_change_and_no_more_statements(db: Session, statements: List[str]) -> None:
@@ -224,7 +225,7 @@ def test_a_relation_is_not_a_column_of_a_pivot(db: Session, rows: List[str], val
     """목록 안의 관계 이름을 축에 쓰면 이은 조건의 참 · 거짓으로 묶고, 두 표를 조건 없이 곱했다."""
     spec = PivotSpec.model_validate({"axes": [[{"source": path} for path in rows], []], "values": [{"source": path, "agg": "COUNT"} for path in values]})
     with pytest.raises(HTTPException) as error:
-        TableQuery(Shipment, extra_paths=["lines.parts", "lines.shipment"]).pivot(db, spec)
+        SHIPMENTS.pivot(db, spec)
     assert (error.value.status_code, "피벗 스펙이 없는 컬럼" in error.value.detail) == (400, True)
 
 

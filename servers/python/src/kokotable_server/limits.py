@@ -181,7 +181,7 @@ def _check_value(value: Any, limits: TableLimits, where: str, depth: int = 0) ->
 def enforce_request_limits(request: "TableRequest", limits: TableLimits) -> None:
     """클라이언트 요청 하나를 상한에 대어 본다 — 넘으면 HTTPException(400).
 
-    서버 코드가 나중에 얹는 조건(soft delete, add_column_filter)은 대상이 아니다 — 이 함수는
+    서버 코드가 나중에 얹는 조건(soft delete, where)은 대상이 아니다 — 이 함수는
     요청이 들어온 직후, 그것들이 붙기 전에 불린다.
     """
     pagination = request.pagination

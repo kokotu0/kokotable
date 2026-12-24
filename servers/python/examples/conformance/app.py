@@ -25,9 +25,9 @@ from pydantic import BaseModel, computed_field
 from sqlalchemy import Boolean, Column, Date, DateTime, Engine, create_engine, text
 from sqlalchemy.dialects import sqlite
 from sqlalchemy.orm import registry
-from sqlmodel import Relationship, Session, SQLModel
+from sqlmodel import Relationship, Session, SQLModel, select
 
-from kokotable_server import Field, PivotSpec, TableQuery
+from kokotable_server import ALL_ROWS, Field, PivotSpec, TableQuery
 from examples.demo_shop.aggregations import p90
 from kokotable_server.sqlite_compat import register_sqlite_functions
 
@@ -208,20 +208,32 @@ class PeriodRowOut(SQLModel):
 # ── 서버 표 선언 (tables.json 과 같은 뜻) ──────────────────────────────
 
 TABLES: Dict[str, TableQuery] = {
-    "customers": TableQuery(Customer, CustomerRow, global_filter_columns=["name", "grade", "region"]),
-    "orders": TableQuery(
-        Order,
-        OrderRow,
-        aggregations=[p90],
-        # 클라이언트 실행기와 같은 칸을 찾게 적는다 — 자동 탐색에 맡기면 N:1 대상의 글자 칸까지 훑어 답이 갈린다
-        global_filter_columns=["order_no", "name", "status", "region", "memo", "customer.name"],
-        relationship_deleted_columns={"items": "deleted"},
+    "customers": TableQuery(
+        select(Customer), request=CustomerRow, response=CustomerRow, search=["name", "grade", "region"]
     ),
-    "order_items": TableQuery(OrderItem, OrderItemRow, global_filter_columns=["sku"]),
-    "parity_rows": TableQuery(ParityRow, ParityRowOut, global_filter_columns=["name"]),
-    "percentile_rows": TableQuery(PercentileRow, ParityRowOut, global_filter_columns=["name"], aggregations=[p90]),
-    "stage_rows": TableQuery(StageRow, StageRowOut, global_filter_columns=["name", "region"]),
-    "period_rows": TableQuery(PeriodRow, PeriodRowOut, global_filter_columns=["name"]),
+    "orders": TableQuery(
+        select(Order),
+        request=OrderRow,
+        response=OrderRow,
+        # 클라이언트 실행기와 같은 칸을 찾게 적는다 — 자동 탐색에 맡기면 N:1 대상의 글자 칸까지 훑어 답이 갈린다
+        search=["order_no", "name", "status", "region", "memo", "customer.name"],
+        aggregations=[p90],
+    ),
+    "order_items": TableQuery(
+        select(OrderItem), request=OrderItemRow, response=OrderItemRow, search=["sku"]
+    ),
+    "parity_rows": TableQuery(
+        select(ParityRow), request=ParityRowOut, response=ParityRowOut, search=["name"]
+    ),
+    "percentile_rows": TableQuery(
+        select(PercentileRow), request=ParityRowOut, response=ParityRowOut, search=["name"], aggregations=[p90]
+    ),
+    "stage_rows": TableQuery(
+        select(StageRow), request=StageRowOut, response=StageRowOut, search=["name", "region"]
+    ),
+    "period_rows": TableQuery(
+        select(PeriodRow), request=PeriodRowOut, response=PeriodRowOut, search=["name"]
+    ),
 }
 
 
@@ -364,7 +376,7 @@ def create_app(engine: Engine):
 
     tables = json.loads((CONFORMANCE / "seed/tables.json").read_text(encoding="utf-8"))["tables"]
     for name, table in TABLES.items():
-        app.include_router(table_query_router(table.model, get_session, table=table, prefix=f"/{name}", allow_get=False))
+        app.include_router(table_query_router(table, get_session, scope=ALL_ROWS, prefix=f"/{name}", allow_get=False))
         app.post(f"/{name}/pivot")(pivot_route(name, table))
     return app
 

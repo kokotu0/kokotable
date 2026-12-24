@@ -1,10 +1,20 @@
-import json
-import logging
 from dataclasses import dataclass
-from typing import Annotated, Any, Dict, List, Literal, Optional, Union
+from functools import lru_cache
+from typing import Annotated, Any, ClassVar, Dict, List, Literal, Optional, Union
 
 from kokotable_server.errors import HTTPException
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter, ValidationError, field_validator, model_serializer
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    WrapValidator,
+    create_model,
+    field_validator,
+    model_serializer,
+)
 
 # Material React Table 필터 연산자들
 TextOperator = Literal[
@@ -179,12 +189,16 @@ class Sorting:
 class VirtualColumnDef(BaseModel):
     """가상 컬럼 정의: 수식 + 타입 정보"""
 
+    model_config = ConfigDict(extra="forbid")
+
     expr: str
     type: Literal["number", "string", "boolean"] = "number"
 
 
 class GroupPathItem(BaseModel):
     """그룹 경로의 단일 항목: 특정 그룹 값을 식별"""
+
+    model_config = ConfigDict(extra="forbid")
 
     key: str  # 그룹 컬럼명 (프론트엔드 키, dot-notation 가능)
     value: Any  # 그룹 값
@@ -198,6 +212,8 @@ class GroupExpansion(BaseModel):
     - path가 grouping 깊이와 같으면 → 말단 데이터(rows[]) 반환
     - offset/limit으로 페이지네이션
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     path: List[GroupPathItem] = Field(default=[])
     # 음수 거부는 스키마, 상한은 런타임(`TableLimits.max_group_expansion_limit`)
@@ -227,8 +243,10 @@ class SourceRequest(BaseModel):
 
     `virtualColumns` 가 여기 있는 이유는 vc 가 **소스의 컬럼**이기 때문이다 — 표에서는
     칸으로, 피벗에서는 축·값으로 쓰인다. `[{item.code}]{item.name}` 같은 라벨이
-    그 예다.
+    그 예다. 여기 없는 칸을 보내면 오류다 — 말없이 버리면 걸렀다고 믿고 다른 행을 본다.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     columnFilterFns: ColumnFilterFns = Field(default={})  # 컬럼명을 키로 사용
     columnFilters: List[ColumnFilter] = Field(default=[])
@@ -281,6 +299,53 @@ class TableRequest(SourceRequest):
     # 묶는 단위: {"ordered_at": "year_month", "amount": "range_100k"} — 키는 grouping 에 있는 열
     groupingTransforms: Optional[Dict[str, GroupingTransform]] = Field(default=None)
 
+    #: 이 요청이 이름 댈 수 있는 열을 적은 모델(`narrow`). None 이면 표의 것을 쓴다
+    fields: ClassVar[Optional[type]] = None
+
+
+def _validate_body(value: Any, handler: Any) -> TableRequest:
+    try:
+        return handler(value)
+    except ValidationError as exc:
+        unknown = ("extra_forbidden", "unexpected_keyword_argument")
+        errors = exc.errors()
+        error = next((error for error in errors if error["type"] in unknown), errors[0])
+        loc = error["loc"]
+        contract = "request: 계약(table-request.schema.json)에 맞지 않는다 — "
+        if error["type"] in unknown:
+            where = "/" + "/".join(map(str, loc[:-1]))
+            detail = f"{contract}{where} must NOT have additional properties ('{loc[-1]}')"
+            raise HTTPException(status_code=400, detail=detail) from exc
+        path = loc[2:] if loc[:1] == ("filterStages",) else loc
+        if path[:1] in (("columnFilterFns",), ("globalfilterFns",)):
+            raise HTTPException(status_code=400, detail="지원하지 않는 필터 연산자입니다") from exc
+        # 모르는 단위만 400 이다 — 목록이나 숫자처럼 모양이 틀린 것은 다른 칸과 같이 422 로 둔다
+        if loc[:1] == ("groupingTransforms",) and len(loc) > 1 and isinstance(error["input"], str):
+            raise HTTPException(status_code=400, detail="groupingTransforms: 지원하지 않는 묶는 단위입니다") from exc
+        if loc[:1] != ("sorting",):
+            raise
+        expected = {1: "array", 2: "object"}.get(len(loc))
+        if not expected:
+            expected = {"id": "string", "desc": "boolean", "key": "string or null"}[loc[-1]]
+        path = "/".join(map(str, loc))
+        raise HTTPException(status_code=400, detail=f"{contract}/{path} must be {expected}") from exc
+
+
+#: 라우트의 본문 타입. 모양이 틀린 요청에 라우터와 같은 상태(400 · 422)와 글로 답한다
+QueryBody = Annotated[TableRequest, WrapValidator(_validate_body)]
+
+
+@lru_cache(maxsize=None)
+def narrow(fields: type[BaseModel]) -> Any:
+    """`fields` 에 적은 열만 이름 댈 수 있는 요청 모델 — 라우트 하나에서만 표의 `request=` 를 줄이거나 늘릴 때.
+
+    안에 든 모델은 연결된 표의 열이다(`customer: CustomerFields` → `customer.name`). 적지 않은 열을 보내면
+    `TableQuery` 가 400 으로 답한다.
+    """
+    request = create_model(f"{fields.__name__}Request", __base__=TableRequest)
+    request.fields = fields
+    return Annotated[request, WrapValidator(_validate_body)]
+
 
 # ============================================================
 # Linear Filter Types (1:N 관계 + 수량 기반 필터링)
@@ -326,34 +391,6 @@ class LinearFilterValue(BaseModel):
     match_all: bool = Field(default=True, description="true: AND, false: OR")
     target_fk: Optional[str] = Field(default=None, description="대상 FK 컬럼명 (e.g., 'sku_idx', 'item_idx')")
     quantity_field: Optional[str] = Field(default=None, description="수량 필드명 (기본값: 'quantity')")
-
-
-class LinearFilterConfig(BaseModel):
-    """
-    Linear Filter 관계 설정 (백엔드 매핑용)
-
-    각 모델별로 linear filter가 어떤 관계를 참조하는지 설정
-    """
-
-    middle_table: str = Field(description="중간 테이블명")
-    parent_fk: str = Field(description="부모 FK 컬럼명")
-    target_fk: str = Field(description="대상 FK 컬럼명")
-    quantity_field: str = Field(default="quantity", description="수량 필드명")
-
-
-# 모델별 Linear Filter 설정 (필요 시 확장)
-# 실제 사용 시 각 API 모듈에서 정의
-LINEAR_FILTER_CONFIGS: Dict[str, Dict[str, LinearFilterConfig]] = {
-    # 예시:
-    # "ProductOption": {
-    #     "option_skus": LinearFilterConfig(
-    #         middle_table="productoptionsku",
-    #         parent_fk="product_option_idx",
-    #         target_fk="sku_idx",
-    #         quantity_field="quantity",
-    #     )
-    # },
-}
 
 
 # ============================================================
@@ -507,7 +544,7 @@ class GroupState:
 class QueryResult:
     """QueryBuilder.execute() 의 결과 — **일반 조회와 그룹 조회가 같은 모양이다.**
 
-    호출자는 이걸 StandardResponse 로 감싸기만 하면 된다. 모드를 되묻지 않는다:
+    호출자는 이걸 TableResponse 로 감싸기만 하면 된다. 모드를 되묻지 않는다:
     일반 조회와 그룹 말단(rows) 조회는 `rows` 가 차고 `groups` 가 None,
     그룹 헤더(groups) 조회는 그 반대다. 그래서 `data = rows or []`,
     `groups = groups` 두 줄로 끝난다.
@@ -521,109 +558,3 @@ class QueryResult:
     rows: Optional[List] = None  # 말단/일반: DTO 변환 전 raw 행
     groups: Optional[Any] = None  # GroupsResult (그룹 헤더 모드에서만)
     values: Optional[List[Dict[str, Any]]] = None  # 행 문장이 함께 읽은 식 열의 값 — rows 와 같은 차례
-
-
-logger = logging.getLogger(__name__)
-
-
-class RequestInterpreter:
-    """MRT 요청 데이터 인터프리터
-
-    쿼리 문자열(`filter_json`)로 들어오는 요청은 FastAPI 의 바디 검증을 거치지 않는다.
-    그래서 형식 오류는 **여기서** 요청 오류로 바꾼다 — JSON 이 아니면 400, 스키마에 맞지
-    않으면 422(POST 바디와 같은 모양). 예전에는 전부 500 이었다.
-    """
-
-    def interpret(self, request_json: str) -> TableRequest:
-        request_json = request_json or "{}"
-        try:
-            data = json.loads(request_json)
-        except (ValueError, TypeError, RecursionError) as e:
-            raise HTTPException(status_code=400, detail="filter_json 이 올바른 JSON 이 아니다") from e
-        return self._normalize_mrt_data(data)
-
-    def interpretDict(self, data: dict) -> TableRequest:
-        return self._normalize_mrt_data(data)
-
-    def _normalize_mrt_data(self, data: dict) -> TableRequest:
-        """MRT 데이터를 TableRequest 형태로 정규화"""
-        if not isinstance(data, dict):
-            raise HTTPException(status_code=400, detail="요청은 JSON 객체여야 한다")
-        normalized = data.copy()
-
-        # globalFilter 처리 (누락시 빈 문자열)
-        if "globalFilter" not in normalized:
-            normalized["globalFilter"] = ""
-
-        # globalfilterFns vs globalFilterFn 필드명 통일
-        if "globalFilterFn" in normalized:
-            normalized["globalfilterFns"] = "fuzzy"
-        elif "globalfilterFns" not in normalized:
-            normalized["globalfilterFns"] = "contains"
-
-        # null 값 필터 처리 — 모양이 틀린 항목은 건드리지 않고 아래 스키마 검증(422)에 맡긴다
-        column_filter_fns = normalized.get("columnFilterFns", {})
-        if not isinstance(column_filter_fns, dict):
-            column_filter_fns = {}
-        if isinstance(normalized.get("columnFilters"), list):
-            valid_filters = []
-            for filter_item in normalized["columnFilters"]:
-                if not isinstance(filter_item, dict) or not isinstance(filter_item.get("id"), str):
-                    valid_filters.append(filter_item)
-                    continue
-                filter_fn = column_filter_fns.get(filter_item.get("id"), "fuzzy")
-                if self._is_valid_filter_value(filter_item.get("value"), filter_fn):
-                    valid_filters.append(filter_item)
-                else:
-                    logger.debug(f"필터 제외됨: {filter_item['id']} - 값이 null이거나 비어있음")
-            normalized["columnFilters"] = valid_filters
-
-        # 기본값 설정
-        # equals2를 equals로 변경
-        if isinstance(normalized.get("columnFilterFns"), dict):
-            normalized["columnFilterFns"] = {
-                key: ("equals" if value == "equals2" else value) for key, value in normalized["columnFilterFns"].items()
-            }
-        if logger.isEnabledFor(logging.DEBUG):
-            from pprint import pformat
-
-            logger.debug(pformat(normalized))
-        normalized.setdefault("columnFilterFns", {})
-        normalized.setdefault("sorting", [])
-        normalized.setdefault("pagination", {})
-        normalized.setdefault("grouping", [])
-
-        try:
-            return TableRequest(**normalized)
-        except ValidationError as e:
-            # POST 바디의 FastAPI 검증 오류와 같은 모양(422 + 오류 목록)
-            raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False)) from e
-
-    def _is_valid_filter_value(self, value, filter_fn: str = "fuzzy") -> bool:
-        """필터 값이 유효한지 확인
-
-        Args:
-            value: 필터 값
-            filter_fn: 필터 연산자 (equals일 때는 빈 문자열도 유효)
-        """
-        if value is None:
-            return False
-
-        # equals 연산자는 빈 문자열/공백도 유효한 검색 값으로 허용
-        # (빈 값을 가진 레코드를 검색하고 싶은 경우)
-        allow_empty = filter_fn in ("equals", "notEquals", "empty", "notEmpty")
-        logger.debug(f"value: {value}, filter_fn: {filter_fn}, allow_empty: {allow_empty}")
-        if isinstance(value, list):
-            # 배열의 모든 값이 null이거나 빈 문자열이면 무효
-            if allow_empty:
-                valid_items = [item for item in value if item is not None]
-            else:
-                valid_items = [item for item in value if item is not None and str(item).strip() != ""]
-            return len(valid_items) > 0
-
-        if isinstance(value, str):
-            if allow_empty:
-                return True  # 빈 문자열도 허용
-            return value.strip() != ""
-
-        return True

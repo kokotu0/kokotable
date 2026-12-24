@@ -34,7 +34,7 @@ class Order(SQLModel, table=True):
     )
     amount: float = 0
     region: Optional[str] = None
-    # sqlmodel >= 0.0.43에서 시간대 없는 시각을 쓰려면 필드에 명시해야 한다.
+    # sqlmodel >= 0.0.45에서 시간대 없는 시각을 쓰려면 필드에 명시해야 한다.
     created_at: NaiveDatetime = Field(default_factory=datetime.now)
     planned_process_date: Optional[NaiveDatetime] = None
     planned_finish_date: Optional[NaiveDatetime] = None

@@ -6,7 +6,7 @@
     curl -s localhost:8000/api/orders/query -H 'content-type: application/json' \\
       -d '{"pagination": {"pageIndex": 0, "pageSize": 3}, "sorting": [{"id": "amount", "desc": true}]}'
 
-모델 둘(고객 1 ──< 주문)과 응답 모양(OrderRow) 하나, 라우터 한 줄이다. 프론트는 시작하기의
+모델 둘(고객 1 ──< 주문), 응답 모양(OrderRow) 하나, 표 선언 하나, 라우터 한 줄이다. 프론트는 시작하기의
 `Order` 타입·열과 같은 모양을 받는다(demo-site/docs/getting-started.md).
 """
 
@@ -22,8 +22,9 @@ from pydantic import NaiveDatetime
 from sqlalchemy import create_engine
 from sqlalchemy.orm import registry
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Field, Relationship, Session, SQLModel
+from sqlmodel import Field, Relationship, Session, SQLModel, select
 
+from kokotable_server import ALL_ROWS, TableQuery
 from kokotable_server.fastapi import table_query_router
 from kokotable_server.sqlite_compat import register_sqlite_functions
 
@@ -54,12 +55,11 @@ class Order(Base, table=True):
     ordered_at: NaiveDatetime
 
     # N:1 — 응답의 customer 필드가 이 관계에서 나온다
-    customer: Customer = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
+    customer: Customer = Relationship()
 
 
 # ── 응답 모양 ───────────────────────────────────────────
-# 프론트의 `Order` 타입과 같은 모양. 여기 있는 필드만 클라이언트가 필터·정렬·그룹에 쓸 수 있다
-# (customer.name · customer.grade 는 되고, 응답에 없는 customer_idx 는 400).
+# 프론트의 `Order` 타입과 같은 모양.
 class CustomerRef(SQLModel):
     idx: int
     name: str
@@ -73,6 +73,12 @@ class OrderRow(SQLModel):
     amount: Optional[int]
     ordered_at: datetime
     customer: CustomerRef
+
+
+# ── 표 선언 ─────────────────────────────────────────────
+# request 에 있는 열만 클라이언트가 필터·정렬·그룹에 쓸 수 있다. 여기서는 보내는 모양과 같게 둔다
+# (customer.name · customer.grade 는 되고, 거기 없는 customer_idx 는 400).
+orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
 
 
 # ── DB 와 세션 ──────────────────────────────────────────
@@ -126,4 +132,5 @@ app.add_middleware(
 )
 
 # POST /api/orders/query — 본문 TableRequest, 응답 TableResponse({ data, meta: { total_count }, groups })
-app.include_router(table_query_router(Order, get_session, response_model=OrderRow, prefix="/api/orders"))
+# scope 는 이 사람이 볼 수 있는 행의 조건을 돌려주는 의존성이다. 이 예제는 모두에게 다 보여 준다
+app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefix="/api/orders"))

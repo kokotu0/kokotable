@@ -28,10 +28,8 @@ from typing import Optional
 from fastapi import Depends
 from pydantic import BaseModel
 from sqlmodel import Session
-from kokotable_server import PivotLongResult, PivotSpec, TableQuery
+from kokotable_server import PivotLongResult, PivotSpec
 from kokotable_server.fastapi import SourceBody
-
-orders = TableQuery(Order, OrderRow)
 
 class PivotBody(BaseModel):
     request: Optional[SourceBody] = None   # 표에 적용한 필터와 검색어. 없으면 전체
