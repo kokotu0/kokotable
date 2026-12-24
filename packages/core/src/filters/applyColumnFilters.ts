@@ -165,7 +165,7 @@ export function applyColumnFilters<T extends RowData>(
 
     const paths = anyOfPaths(filter.id);
     if (paths) {
-      // 한 칸이 여러 경로를 본다 — 서버 `_apply_any_of` 와 같이 경로마다 걸어 하나라도 맞으면 남긴다
+      // 한 칸이 여러 경로를 본다 — 서버 `_any_of_condition` 와 같이 경로마다 걸어 하나라도 맞으면 남긴다
       const declared = byId.get(filter.id);
       for (const path of paths) {
         rejectSizeOperator(path, operator, byId.get(path) ?? declared);

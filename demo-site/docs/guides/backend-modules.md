@@ -212,6 +212,8 @@ order by 1 ASC NULLS LAST, 2 ASC NULLS LAST
 | 집계 함수 추가 | `aggregations` | `aggregations` | `aggregation` | `aggregation` |
 | 필터 연산자 추가 | 없음 | 없음 | 없음 | 없음 |
 
+**`TableQuery`는 언어마다 하는 일이 다릅니다.** Python에서는 표를 적은 선언입니다. `TableQuery(select(Order), …)`로 한 번 만들고 요청마다 `orders.run(…)`을 부릅니다. Java에서는 실행하는 쪽입니다. 표는 `Table`로 적고 `TableQuery.run(…)`에 넘깁니다. Node와 Rust에는 이 이름이 없고 함수에 표를 넘깁니다. 이름을 맞추면 한쪽 앱의 코드가 모두 바뀌고 얻는 것은 적어서 그대로 두었습니다.
+
 이름마다 뜻과 기본값은 [Python API](backend-python-api.md) · [Node API](backend-node-api.md) · [Rust API](backend-rust-api.md) · [Java API](backend-java-api.md)에 있습니다.
 
 ### 필터만 가져다 내 쿼리에 쓰기

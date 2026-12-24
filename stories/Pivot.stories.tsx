@@ -359,7 +359,7 @@ export const NULL_라벨: Story = {
 };
 
 /**
- * 백엔드 `PivotBuilder` 응답 모양의 고정 예시. 서버는 **평평한 행**(축 값 + `채널|1월` 피벗 키)과
+ * 서버의 피벗 응답 모양의 고정 예시. 서버는 **평평한 행**(축 값 + `채널|1월` 피벗 키)과
  * 열 메타 트리를 준다.
  */
 const SERVER_RESPONSE: ServerPivotResponse = {

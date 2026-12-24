@@ -326,7 +326,7 @@ function RequestShapeScreen() {
   return (
     <Box sx={{ p: 3 }}>
       <Note>
-        <code>search.request</code> 라이브 뷰 — 서버 <code>QueryBuilder</code> 로 가는 본문. 버튼으로 네 규칙을 확인한다:
+        <code>search.request</code> 라이브 뷰 — 서버로 가는 본문. 버튼으로 네 규칙을 확인한다:
         (1) 단일 select 의 스칼라 값이 <code>inArray</code> 에서 <b>배열로 감싸진다</b>,
         (2) 값 없는 연산자(<code>empty</code>) 는 항목이 <b>value: true</b> 로 남는다,
         (3) 묶기 막대로 그룹핑을 켜면 <code>aggregation</code> 이 <code>meta.enableAgg</code> 에서 파생돼 실린다,

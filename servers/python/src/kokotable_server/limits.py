@@ -52,8 +52,7 @@ class TableLimits:
         max_text_length: 문자열 길이 상한 — 필터 값 안의 문자열, `globalFilter`,
             가상 컬럼 수식.
         max_path_depth: 컬럼 경로의 관계 hop 상한 (`a.b.c.col` 이 3).
-        max_filter_json_bytes: `GET ?filter_json=` / `QueryBuilder(request_json=...)` 의
-            바이트 상한.
+        max_filter_json_bytes: `GET ?filter_json=` 의 바이트 상한.
         max_column_filters: `columnFilters` 와 필터 단계 하나의 항목 수 상한.
         max_sorting · max_grouping: `sorting` · `grouping` 항목 수 상한.
         max_relation_groups · max_relation_conditions: 관계 조건 값의 그룹 수, 그룹 하나의 조건 수 상한.

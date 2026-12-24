@@ -104,8 +104,6 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
             linear_filter_configs: 관계별 설정
                 {
                     "option_skus": {
-                        "middle_table": "productoptionsku",
-                        "parent_fk": "product_option_idx",
                         "target_fk": "sku_idx",
                         "quantity_field": "quantity",
                     }

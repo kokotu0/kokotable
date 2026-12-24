@@ -64,7 +64,7 @@ interface MailRow {
   receiver: string | null;
 }
 
-describe("runClientQuery — 필터 id `a|b` 는 경로마다 걸어 하나라도 맞으면 남긴다 (서버 _apply_any_of)", () => {
+describe("runClientQuery — 필터 id `a|b` 는 경로마다 걸어 하나라도 맞으면 남긴다 (서버 _any_of_condition)", () => {
   const columns: TableColumnDefs<MailRow> = [
     { id: "sender", header: "보낸 곳", meta: { dataType: "text" } },
     { id: "receiver", header: "받는 곳", meta: { dataType: "text" } },

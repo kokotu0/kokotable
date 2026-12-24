@@ -14,7 +14,7 @@
 | `kokotable/engine` 의 `ColumnProps` · `TextProps` · `NumberProps` · `BooleanProps` · `DateProps` · `RelationProps` · `LinearProps` · `CompositeProps` · `DisplayProps` · `FilterProps` · `KindFilterProps` · `AggProp` | `KokoColumn<T>` |
 | `ColumnDataKind` · `ColumnKey` | `ColumnType` · `Path<T>` |
 | `VisibilitySpec` · `FilterVisibility` | 열의 `hidden` · `filter: false` |
-| `RelationInnerColumn` | `RelationField`(`kokotable`). 하위 열의 `label` 은 `header`, 종류 `"string"` 은 `"text"` |
+| `RelationInnerColumn` | `RelationField`(`kokotable`). 하위 열의 `label` 은 `header`, 종류 `"string"` 은 `"text"`, `loadOptions: fn` 은 `options: load(fn)` |
 | `applyColumnProps` · `setAggRender` · `setLinearConfig` · `setLinearEditor` · `setRelationColumns` | `defineColumns` 의 칸 `aggRender` · `config` · `editor` · `fields` |
 | `inferFilterVariant` | `inferVariant` |
 | 직접 쓴 열 정의의 `filter: { applyOnChange: true }` · `false` | `filter: { apply: "instant" }` · `"button"`. 검색칸(`SearchField`)의 `applyOnChange` 는 다른 칸이라 그대로다 |
@@ -101,7 +101,10 @@ orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 | `table_query_router(response_model=, table=, …)` | 표의 `response=` · 첫 인수 `orders` · 나머지는 `TableQuery` 에 |
 | `StandardResponse` · `StandardResponseMeta` | `TableResponse` · `TableResponseMeta` |
 | `StrictTableRequest` · `validate_strict` · `interpret` · `RequestInterpreter` | `TableRequest` 의 `model_validate` · `model_validate_json` |
-| `GroupHeader` · `GroupHeaderValue` · `QueryResult` · `LinearFilterConfig` | 없음(늘 비어 있거나 쓰지 않던 것) |
+| 안쪽 모듈의 `AllowedPaths`(타입 별명) · `AUTO` · `DEFAULT_DELETED_COLUMN` | 없음. `request=` 와 모델의 표시가 그 일을 한다 |
+| `PivotExecuteResult` | `orders.pivot(…)` 이 돌려주는 `PivotLongResult` |
+| `PivotBuilder.include_totals` · `PivotBuilder.debug` | 없음(불러도 하는 일이 없었다). 합계는 스펙의 `subtotals` |
+| `GroupHeader` · `GroupHeaderValue` · `QueryResult` · `LinearFilterConfig` · `LINEAR_FILTER_CONFIGS` · `ModelColumnInfo` · `ModelInfo` | 없음(늘 비어 있거나 쓰지 않던 것) |
 
 - **`request=` 를 빼면 넓어진다.** 응답 모델은 이제 무엇으로 거를지 정하지 않는다. `request=` 가 없으면 자기 열은 모두, 연결된 표의 열은 `response=` 에 있는 것만 요청이 이름 댈 수 있다. 전처럼 두려면 `request=` 에도 응답 모델을 적고, 보이면 안 되는 열에는 `Secret` 을 단다.
 - **`table_query_router` 는 `scope` 를 꼭 받는다.** 빼면 앱이 뜰 때 오류다. 모두에게 보일 표는 `scope=ALL_ROWS` 라고 적는다.
@@ -110,6 +113,7 @@ orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 - **표시 없는 `deleted` 열이 있으면 선언할 때 오류다.** 표시가 있으면 몇 층 아래의 지운 줄도 빠진다.
 - `run` 의 `data` 는 읽은 행 그대로다. 식 열의 값은 행의 속성이 아니라 나가는 JSON 에 있다.
 - 관계는 층마다 SQL 하나로 미리 읽는다. `lazy="selectin"` 은 필요 없다. 응답 모델에 없는 관계를 행에서 꺼내면 이름을 적은 오류가 난다. 더 읽을 것은 `select(Order).options(selectinload(…))` 에, 읽지 않을 큰 목록은 `without=[…]` 에 적는다.
+- pydantic 은 2.10.1 이상이어야 한다(전에는 2.10).
 - SQLModel 을 0.0.45 이상으로 함께 올리면 `datetime` 으로 적은 열이 UTC 로 저장된다. 시간대 없이 두려면 `NaiveDatetime` 으로 적는다. 이 서버는 0.0.22 부터 받으므로 서둘러 올리지 않아도 된다.
 
 ### 이제 400 인 요청
@@ -118,7 +122,7 @@ orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 
 - **네 서버 모두** — 글자 · 고르기 · 참거짓 열의 크기 비교(`lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo`, 전에는 ‘포함’ 으로 읽었다. 글자의 앞뒤는 `between` 으로 견준다), `hasAny` · `hasAll` 의 값이 `{ groups: [{ conditions: […] }] }` 모양이 아닐 때, 관계 조건의 비교 값이 `null` 일 때(빈 값은 `isNull` 로 찾는다), 수량 필터에 `relation` 이나 수량 열이 없거나 `match_all` 이 참거짓이 아니거나 `mode` 가 `exact` · `contains` · `exists` 가 아닐 때(`null` 과 빈 글자의 `target_fk` · `quantity_field` 도), `grouping` 없는 `groupExpansion.path` 와 빈 이름의 `grouping`, 하나만 이어진 관계의 열(`customer.balance`)과 관계 이름의 집계.
 - **Python · Rust** — 계약에 없는 요청 칸(`paginaton` 같은 오타). Node · Java 는 전부터 400 이다. Rust 에서 본문을 직접 읽는 앱은 `axum::validate_keys(&body)` 를 부른다.
-- **Python** — `"1_500"` 과 전각 숫자, `20260115` · 주 번호 날짜 · 공백이 붙은 날짜, 글자로 보낸 `target_idx`. 표의 라우터의 GET `filter_json` 도 422 대신 400 이다. **Rust** — `20260115`, 관계 조건의 연산자 `isNotNull`(`isNull` 에 `false`).
+- **Python** — `"1_500"` 과 전각 숫자, `20260115` · 주 번호 날짜 · 공백이 붙은 날짜, 글자로 보낸 `target_idx`. 표의 라우터의 GET `filter_json` 은 JSON 이 아니거나, 객체가 아니거나, 모르는 칸이나 모르는 연산자가 있으면 422 대신 400 이다. 값의 형식이 틀린 것(`{"pagination": 3}`, 음수 쪽)은 POST 처럼 422 그대로다. **Rust** — `20260115`, 관계 조건의 연산자 `isNotNull`(`isNull` 에 `false`).
 - **Node · Rust · Java** — 목록을 지나는 열의 집계(`items.qty`, 전에는 그 집계만 빠졌다). 줄인 열(`items.qty:sum`)과 목록 안의 목록에 거는 관계 필터도 400 이다. 이 셋은 아직 Python 만 된다.
 
 ### 결과가 달라지는 것

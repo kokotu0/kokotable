@@ -56,7 +56,7 @@ class PivotBuilder:
         Args:
             session: SQLModel 세션
             meta: 컬럼 메타 dict ({col_name: {"label", "type", "options"}}).
-                  None 이면 enum/common_code/display_name 변환 없이 raw 문자열로 처리.
+                  None 이면 enum/common_code 변환 없이 raw 문자열로 처리.
                   호출자가 도메인별 메타를 만들어 주입한다 (PivotBuilder 는 도메인 무지).
             code_name_loader: ``type == "common_code"`` 컬럼의 값(idx)을 표시 이름으로 바꾸는
                   콜백 ``(session, [idx, ...]) -> {idx: name}``. 없으면 원래 값을 쓴다.

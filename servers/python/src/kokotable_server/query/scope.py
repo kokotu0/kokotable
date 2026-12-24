@@ -974,7 +974,7 @@ def primary_key(entity: Any) -> List[ColumnElement]:
 class PathResolver:
     """중첩 경로 해석 클래스
 
-    **매핑된 속성만 해석한다** (컬럼·hybrid_property·관계 — `path_policy.attribute_kind`).
+    **매핑된 속성만 해석한다** (컬럼·hybrid_property·관계 — `attribute_kind`).
     예전에는 `hasattr`/`getattr` 로 판정해서 `__class__`·`metadata`·메서드 같은 이름이
     SQL 표현식 자리까지 내려갔다. 경로 **허용 여부**는 여기가 아니라
     `QueryBuilder.authorize_path()` 가 먼저 판정한다 — 이 클래스는 "해석 가능한가" 만 본다.
