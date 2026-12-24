@@ -1,6 +1,6 @@
 {
   "$schema": "../schema/case.schema.json",
-  "description": "날짜 · 시각 필터 — 날짜만 준 값은 그 날 전체(반열림 [그 날 00:00, 다음 날 00:00)), 시각을 준 값은 그 순간. 시각은 시간대 없는 벽시계 값(Asia/Seoul)이라 옮기지 않는다. DATE 열 포함.",
+  "description": "날짜 · 시각 필터 — 날짜만 준 값은 그 날 전체(반열림 [그 날 00:00, 다음 날 00:00)), 시각을 준 값은 그 순간. 시각은 시간대 없는 벽시계 값(Asia/Seoul)이라 옮기지 않는다. DATE 열 포함. 상대 기간(inPeriod)의 지금 시각은 2026-02-15 12:00.",
   "cases": [
     {
       "case": "equals 날짜만 — 그 날 전체(23:59:59 포함)",
@@ -670,6 +670,784 @@
           "status": 400,
           "detailPrefix": "날짜 필터 값을 해석할 수 없습니다"
         }
+      }
+    },
+    {
+      "case": "상대 기간 today — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "today"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "상대 기간 yesterday — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "yesterday"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          6
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "상대 기간 thisWeek — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "thisWeek"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          6,
+          13
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "상대 기간 lastWeek — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "lastWeek"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "case": "상대 기간 thisMonth — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "thisMonth"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          3,
+          6,
+          8,
+          11,
+          13
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "상대 기간 lastMonth — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "lastMonth"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          4,
+          9,
+          14
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "상대 기간 thisQuarter — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "thisQuarter"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 13
+      }
+    },
+    {
+      "case": "상대 기간 lastQuarter — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "lastQuarter"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          5
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "상대 기간 thisYear — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "thisYear"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 13
+      }
+    },
+    {
+      "case": "상대 기간 lastYear — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "lastYear"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          5
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "상대 기간 last7days — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "last7days"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          6,
+          13
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "상대 기간 last30days — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "last30days"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          2,
+          3,
+          4,
+          6,
+          11,
+          13
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "상대 기간 last90days — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "last90days"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          9,
+          11,
+          13,
+          14
+        ],
+        "rowCount": 10
+      }
+    },
+    {
+      "case": "상대 기간 last12months — 2026-02-15(일) 기준",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "last12months"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          11,
+          13,
+          14
+        ],
+        "rowCount": 11
+      }
+    },
+    {
+      "case": "모르는 기간 이름은 400",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "knownClientGap": "demo-site/docs/client-server-parity.md — 모르는 기간 이름(inPeriod): 클라이언트는 조건을 무시하고, 서버는 400",
+      "request": {
+        "columnFilters": [
+          {
+            "id": "created_at",
+            "value": "someday"
+          }
+        ],
+        "columnFilterFns": {
+          "created_at": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "날짜 필터 값을 해석할 수 없습니다: 알 수 없는 기간 토큰: 'someday'"
+        }
+      }
+    },
+    {
+      "case": "날짜 칸(due_date)의 thisMonth",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "due_date",
+            "value": "thisMonth"
+          }
+        ],
+        "columnFilterFns": {
+          "due_date": "inPeriod"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4,
+          6,
+          11,
+          13
+        ],
+        "rowCount": 4
+      }
+    },
+    {
+      "case": "날짜 칸에 날짜만 equals",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "due_date",
+            "value": "2026-02-01"
+          }
+        ],
+        "columnFilterFns": {
+          "due_date": "equals"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          4
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "날짜 칸에 날짜만 notEquals",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "due_date",
+            "value": "2026-02-01"
+          }
+        ],
+        "columnFilterFns": {
+          "due_date": "notEquals"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          5,
+          6,
+          7,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "rowCount": 10
+      }
+    },
+    {
+      "case": "날짜 칸에 날짜만 greaterThan",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "due_date",
+            "value": "2026-02-01"
+          }
+        ],
+        "columnFilterFns": {
+          "due_date": "greaterThan"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          6,
+          7,
+          10,
+          11,
+          12,
+          13
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "날짜 칸에 날짜만 lessThanOrEqualTo",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "due_date",
+            "value": "2026-02-01"
+          }
+        ],
+        "columnFilterFns": {
+          "due_date": "lessThanOrEqualTo"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          4,
+          5,
+          9
+        ],
+        "rowCount": 5
       }
     }
   ]

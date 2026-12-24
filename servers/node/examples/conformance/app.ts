@@ -15,7 +15,7 @@ import { listen, onError } from "../http.js";
 
 export { listen };
 
-const clock = { now: () => new Date("2026-02-15T12:00:00") };
+export const clock = { now: () => new Date("2026-02-15T12:00:00") };
 
 export function createApp(db: Kysely<any>, tables: Record<string, KokoTableOptions> = TABLES) {
   const app = express();

@@ -445,6 +445,267 @@
         ],
         "rowCount": 4
       }
+    },
+    {
+      "case": "inArrayFilter 는 inArray 와 같다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": [
+              "완료",
+              "대기"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArrayFilter"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          7,
+          8,
+          10,
+          12,
+          13
+        ],
+        "rowCount": 9
+      }
+    },
+    {
+      "case": "notInArray 에 EMPTY",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "region",
+            "value": [
+              "서울",
+              "EMPTY"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "region": "notInArray"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          2,
+          6,
+          7,
+          9,
+          12,
+          13
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "_ALL_SELECTED 는 거르지 않는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": "_ALL_SELECTED"
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArray"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "빈 글자만 든 목록은 거르지 않는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "status",
+            "value": [
+              "",
+              null
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "status": "inArray"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 14
+      }
+    },
+    {
+      "case": "auto — 글자면 contains",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "auto"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          9,
+          10
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "auto — 숫자 칸",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "amount",
+            "value": 1500
+          }
+        ],
+        "columnFilterFns": {
+          "amount": "auto"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          6,
+          13
+        ],
+        "rowCount": 3
+      }
     }
   ]
 }

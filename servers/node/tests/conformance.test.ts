@@ -10,6 +10,7 @@ import {
   type ActualResult,
   type ConformanceCase,
 } from "../../../tests/conformance/compare.mjs";
+import { clock } from "../examples/conformance/app.js";
 import { openPostgres, openSqlite, type SeededDb } from "../examples/conformance/seed.js";
 import { TABLES } from "../examples/conformance/tables.js";
 import { TableQueryError, runPivot, runTableRequest } from "../src/index.js";
@@ -24,8 +25,8 @@ export async function runCase(db: SeededDb["db"], c: ConformanceCase): Promise<A
   if (!table) throw new Error(`표 선언이 없다: ${c.table}`);
   try {
     // 응답은 JSON 으로 나간다 — 한 번 직렬화한 모양으로 견준다(HTTP 실행기와 같은 바이트)
-    if (c.pivot) return fromPivotResponse(JSON.parse(JSON.stringify(await runPivot(db, table, { request: c.request, spec: c.pivot }))));
-    return fromTableResponse(JSON.parse(JSON.stringify(await runTableRequest(db, table, c.request))));
+    if (c.pivot) return fromPivotResponse(JSON.parse(JSON.stringify(await runPivot(db, table, { request: c.request, spec: c.pivot }, clock))));
+    return fromTableResponse(JSON.parse(JSON.stringify(await runTableRequest(db, table, c.request, clock))));
   } catch (error) {
     if (error instanceof TableQueryError) return { error: { status: error.status, detail: error.detail } };
     throw error;

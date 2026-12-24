@@ -1,6 +1,6 @@
 # 공통 시험 묶음 (conformance)
 
-`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`koko-table-server`) · Node · Rust · Java 서버가 445건을, 클라이언트 모드 엔진이 그중 345건을 검사합니다. 클라이언트는 `knownClientGap` 1건(해석할 수 없는 날짜)에 한해 서버 기대값과 **다른지** 봅니다.
+`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`koko-table-server`) · Node · Rust · Java 서버가 513건을, 클라이언트 모드 엔진이 그중 413건을 검사합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
 
 계약(요청 모양)은 [`contract/table-request.schema.json`](../../contract/table-request.schema.json) 이고, 이 묶음은 그 계약의 **뜻**을 못 박습니다. 두 모드가 어디까지 같은지는 [클라이언트 / 서버 의미 일치](../../demo-site/docs/client-server-parity.md), 백엔드 배포 쪽은 [백엔드 고르기와 계약](../../demo-site/docs/backend-contract.md) 에 있습니다.
 
@@ -204,7 +204,7 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 ## 새 백엔드를 시험하는 법
 
 1. 씨앗 DB 를 만든다: `seed/schema.<방언>.sql` 을 돌리고 `seed/rows.json` 을 위 저장 꼴로 넣는다.
-2. 위 '서버 표 선언' 여섯 표를 열고 `orders`와 `percentile_rows`에 위 p90을 등록한다. 'HTTP 약속' 의 두 경로로 127.0.0.1 에 띄운다.
+2. 위 '서버 표 선언' 여섯 표를 열고 `orders`와 `percentile_rows`에 위 p90을 등록한다. 상대 기간(`inPeriod`)의 지금 시각을 2026-02-15 12:00 으로 고정하고 'HTTP 약속' 의 두 경로로 127.0.0.1 에 띄운다.
 3. `npm run conformance -- http://127.0.0.1:<포트>` — 다르면 케이스마다 무엇이 어떻게 다른지와 보낸 요청을 적고 1 로 끝난다. `--area text` · `--case 서울` 로 좁힐 수 있다.
 4. Postgres: `sh tests/conformance/conformance-pg.sh -- <백엔드를 띄우고 3 을 돌리는 명령>` — `KOKO_CONFORMANCE_PG_URL=postgresql://postgres@127.0.0.1:<포트>/koko_conformance`(빈 DB)을 받아 씨앗을 넣는다. Python 의 본보기는 `sh tests/conformance/conformance-pg.sh -- sh servers/python/scripts/conformance-http.sh`.
 
@@ -212,4 +212,4 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 
 - 요청은 계약 스키마를 따르고, 기대값은 Python 서버를 기준으로 적습니다. 두 모드가 함께 쓰는 케이스에서 클라이언트 답이 다르면 고치거나 보고하고, 문서([의미 일치](../../demo-site/docs/client-server-parity.md) '여전히 다를 수 있는 지점')에 적힌 차이일 때만 `knownClientGap` 을 붙입니다.
 - 순서를 견주려면 정렬을 끝까지 정합니다(마지막에 `idx`). 동점 · 정렬 없음의 기본 차례(기본 키 내림차순)를 보는 케이스만 일부러 빼고 `ordered` 를 씁니다.
-- 고정 사례에 없는 것: `inPeriod`(지금 시각에 매여 씨앗으로 못 박지 못함), 관계 `hasAll`, 피벗 HAVING · 행 축 쪽. `tests/contract/requests/negative/` 는 계약 스키마(`extra="forbid"`) 단계의 거절이라 이 묶음이 아니라 `npm run contract:check` · `servers/python/tests/test_contract_requests.py` 가 봅니다(실행 중인 서버에서 모르는 키를 Python · Rust 는 무시하고 Node · Java 는 400 으로 거절합니다).
+- 고정 사례에 없는 것: 피벗 HAVING · 행 축 쪽. `tests/contract/requests/negative/` 는 계약 스키마(`extra="forbid"`) 단계의 거절이라 이 묶음이 아니라 `npm run contract:check` · `servers/python/tests/test_contract_requests.py` 가 봅니다(실행 중인 서버에서 모르는 키를 Python · Rust 는 무시하고 Node · Java 는 400 으로 거절합니다).
