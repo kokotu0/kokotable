@@ -20,7 +20,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Session, SQLModel, select
 
 from kokotable_server.errors import HTTPException
-from kokotable_server.tree import Node, as_conditions, fresh_lists, loads, tree
+from kokotable_server.tree import ALL_ROWS, Node, as_conditions, fresh_lists, loads, tree
 
 M = TypeVar("M", bound=SQLModel)
 T = TypeVar("T")
@@ -36,7 +36,7 @@ class Records(Generic[M]):
             if column is None or not isinstance(column.type, Integer):
                 raise ValueError(f"{model.__name__}.{version}: version 은 정수 열이어야 합니다")
 
-    def get(self, session: Session, key: Any, *, where: Any = None, with_deleted: bool | Sequence[type] = False) -> M:
+    def get(self, session: Session, key: Any, *, where: Any = ALL_ROWS, with_deleted: bool | Sequence[type] = False) -> M:
         """하위 목록까지 읽는다. `with_deleted`: True(전부) 또는 지운 행도 볼 모델의 목록."""
 
         def shown(model: type) -> bool:
@@ -58,7 +58,7 @@ class Records(Generic[M]):
         return self._key(row)
 
     def update(
-        self, session: Session, key: Any, data: BaseModel, *, where: Any = None, version: Optional[int] = None
+        self, session: Session, key: Any, data: BaseModel, *, where: Any = ALL_ROWS, version: Optional[int] = None
     ) -> Any:
         """통째로 바꾸기(PUT). 보낸 목록에 없는 줄은 지운다."""
         if self.version and version is None:
@@ -66,7 +66,7 @@ class Records(Generic[M]):
         return self._save(session, key, data, where, version, whole=True)
 
     def patch(
-        self, session: Session, key: Any, data: BaseModel, *, where: Any = None, version: Optional[int] = None
+        self, session: Session, key: Any, data: BaseModel, *, where: Any = ALL_ROWS, version: Optional[int] = None
     ) -> Any:
         """보낸 것만 고치기(PATCH). 안 보낸 칸과 줄은 그대로 둔다."""
         # 입력 모델에 없는 이름은 pydantic 이 버린다. 그대로 두면 아무것도 고치지 않고 200 이 나간다
@@ -74,13 +74,13 @@ class Records(Generic[M]):
             _bad("고칠 칸이 없습니다")
         return self._save(session, key, data, where, version, whole=False)
 
-    def delete(self, session: Session, key: Any, *, where: Any = None, version: Optional[int] = None) -> None:
+    def delete(self, session: Session, key: Any, *, where: Any = ALL_ROWS, version: Optional[int] = None) -> None:
         """표시가 있으면 이 행에만 표시하고 줄은 그대로 둔다. 표시가 없으면 정말로 지운다."""
         row = self._open(session, key, where, version)
         _remove(session, self.root, row)
         _ask(session.flush)
 
-    def restore(self, session: Session, key: Any, *, where: Any = None, version: Optional[int] = None) -> Any:
+    def restore(self, session: Session, key: Any, *, where: Any = ALL_ROWS, version: Optional[int] = None) -> Any:
         if not self.root.deleted:
             raise ValueError(f"{self.model.__name__}: Deleted 표시가 없어 되돌릴 수 없습니다")
         row = self._open(session, key, where, version, gone=True)

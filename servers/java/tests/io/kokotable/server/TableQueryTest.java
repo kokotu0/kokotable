@@ -238,6 +238,8 @@ class TableQueryTest {
     @Test void scopeWithoutValueIsRejectedByName() {
         var scope = new HashMap<String,Object>();
         scope.put("tenant", null);
+        var none = assertThrows(NullPointerException.class, () -> new Options(LocalDateTime.now(), null, false, null));
+        assertTrue(none.getMessage().contains("모든 행"), none.getMessage());
         var error = assertThrows(IllegalArgumentException.class, () -> new Options(LocalDateTime.now(), null, false, scope));
         assertTrue(error.getMessage().contains("tenant"));
     }

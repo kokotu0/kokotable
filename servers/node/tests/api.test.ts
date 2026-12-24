@@ -74,6 +74,13 @@ describe("runTableRequest 선택", () => {
     expect(ids(body)).toEqual([1, 4, 10]);
     expect(body.meta.total_count).toBe(3);
   });
+  it("where 가 조건을 주지 못하면 모든 행이 아니라 오류다", async () => {
+    // 조건을 만드는 함수가 return 을 빠뜨린 자리 — 옵션이 undefined 거나 콜백이 undefined 를 준다
+    for (const where of [undefined, null, () => undefined] as never[]) {
+      await expect(runTableRequest(seeded.db, orders, {}, { where })).rejects.toThrow(/where 가 조건을 돌려주지 않았습니다/);
+      await expect(runPivot(seeded.db, orders, { spec: { axes: [[{ source: "status" }], []], values: [{ agg: "COUNT", source: "idx" }] } }, { where })).rejects.toThrow(/where 가 조건을/);
+    }
+  });
   it("여덟 단계의 필터에도 where 조건을 유지한다", async () => {
     const stage = { columnFilters: [{ id: "idx", value: 5 }], columnFilterFns: { idx: "greaterThan" } };
     const body = await runTableRequest(

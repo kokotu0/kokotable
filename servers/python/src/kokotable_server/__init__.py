@@ -54,7 +54,8 @@ from kokotable_server.serialize import (
     response_to_json,
 )
 from kokotable_server.sqlite_compat import register_sqlite_functions
-from kokotable_server.table import ALL_ROWS, TableQuery
+from kokotable_server.table import TableQuery
+from kokotable_server.tree import ALL_ROWS
 
 #: 패키지 릴리스 버전 — 저장소의 릴리스 열차를 프론트(`package.json`)와 같이 탄다.
 #: 계약 버전(`CONTRACT_VERSION`)과는 **다른 수**다: wire 스키마가 안 바뀐 릴리스에서도

@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from kokotable_server.errors import HTTPException
-from kokotable_server.tree import Node, as_conditions, hide_deleted, loads, tree
+from kokotable_server.tree import ALL_ROWS, Node, as_conditions, hide_deleted, loads, tree
 from sqlalchemy import BigInteger, ColumnElement, Integer, Label, Select, SelectBase, UnaryExpression, and_, cast, func, tuple_
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import aliased
@@ -91,7 +91,7 @@ class QueryBuilder(
         session: Optional[Session] = None,
         with_deleted: Union[bool, Iterable[type]] = False,
         limits: Optional[TableLimits] = None,
-        where: Any = None,
+        where: Any = ALL_ROWS,
         pivot_paths: Sequence[str] = (),
     ):
         """

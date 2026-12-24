@@ -25,7 +25,7 @@ from kokotable_server.query.grouping.aggregate import GroupAggregation, group_re
 from kokotable_server.query.scope import PathPolicy, ReadNode, is_secret, is_selectable, path_kind, secret_columns
 from kokotable_server.request import QueryBody, QueryResult, SourceRequest, TableRequest, narrow
 from kokotable_server.serialize import LabelledRow, TableResponse, TableResponseMeta
-from kokotable_server.tree import as_conditions, fresh_lists, hide_deleted, tree
+from kokotable_server.tree import ALL_ROWS, as_conditions, fresh_lists, hide_deleted, tree
 from pydantic import BaseModel
 from sqlalchemy import Select, SelectBase
 from sqlalchemy import inspect as sa_inspect
@@ -37,10 +37,6 @@ if TYPE_CHECKING:
     from kokotable_server.pivot.types import PivotLongResult, PivotSpec
 
 Deletable = Union[bool, Iterable[type]]
-
-
-def ALL_ROWS() -> None:
-    """`scope=ALL_ROWS` — 이 표는 누구에게나 모든 행을 보여 준다고 적는 자리."""
 
 
 def _spec_sources(spec: "PivotSpec") -> set:
@@ -134,13 +130,13 @@ class TableQuery:
         session: Session,
         request: Optional[TableRequest] = None,
         *,
-        where: Any = None,
+        where: Any = ALL_ROWS,
         with_deleted: Deletable = False,
         unlock: Iterable[Any] = (),
     ) -> TableResponse:
         """요청 하나의 답. 라우터가 그대로 돌려주면 된다.
 
-        `where` 는 서버의 조건(테넌트 · 권한)이다. 행 · 건수 · 그룹 · 집계에 모두 걸린다.
+        `where` 는 서버의 조건(테넌트 · 권한)이다. 행 · 건수 · 그룹 · 집계에 모두 걸린다. None 이나 빈 목록은 TypeError 다.
         `with_deleted` 는 True(전부)나 지운 행도 볼 모델의 목록, `unlock` 은 이번에만 열 `Secret` 열이다.
         둘 다 서버 코드만 정하고 요청 본문으로는 풀지 못한다.
         """
@@ -169,7 +165,7 @@ class TableQuery:
         spec: "PivotSpec",
         request: Optional[SourceRequest] = None,
         *,
-        where: Any = None,
+        where: Any = ALL_ROWS,
         with_deleted: Deletable = False,
         unlock: Iterable[Any] = (),
         meta: Optional[dict] = None,
@@ -221,7 +217,7 @@ class TableQuery:
         self,
         request: Optional[TableRequest] = None,
         *,
-        where: Any = None,
+        where: Any = ALL_ROWS,
         with_deleted: Deletable = False,
         unlock: Iterable[Any] = (),
         paginate: bool = True,
@@ -241,7 +237,7 @@ class TableQuery:
         request: Optional[SourceRequest],
         *,
         session: Optional[Session] = None,
-        where: Any = None,
+        where: Any = ALL_ROWS,
         with_deleted: Deletable = False,
         unlock: Iterable[Any] = (),
         paginate: bool = True,
@@ -252,7 +248,7 @@ class TableQuery:
         fields = getattr(type(request), "fields", None) or self._fields
         statement = self.statement
         if self._reads is None:
-            statement, where = self._narrowed(where, with_deleted), None
+            statement, where = self._narrowed(where, with_deleted), ALL_ROWS
         builder = QueryBuilder(
             statement,
             request=request,

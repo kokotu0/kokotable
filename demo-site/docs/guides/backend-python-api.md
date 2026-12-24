@@ -52,14 +52,14 @@ TableQuery(
 
 | 메서드 | 돌려주는 값 |
 |---|---|
-| `run(session, request=None, *, where=None, with_deleted=False, unlock=())` | 행, 건수, 그룹을 담은 `TableResponse` |
-| `pivot(session, spec, request=None, *, where=None, with_deleted=False, unlock=(), meta=None, code_name_loader=None)` | `PivotLongResult` |
-| `select(request=None, *, where=None, with_deleted=False, unlock=(), paginate=True)` | 실행하지 않은 `SELECT` |
+| `run(session, request=None, *, where=ALL_ROWS, with_deleted=False, unlock=())` | 행, 건수, 그룹을 담은 `TableResponse` |
+| `pivot(session, spec, request=None, *, where=ALL_ROWS, with_deleted=False, unlock=(), meta=None, code_name_loader=None)` | `PivotLongResult` |
+| `select(request=None, *, where=ALL_ROWS, with_deleted=False, unlock=(), paginate=True)` | 실행하지 않은 `SELECT` |
 
 | 인자 | 뜻 |
 |---|---|
 | `request` | `TableRequest`. 생략하면 조건 없이 첫 페이지 10건 |
-| `where` | 서버가 추가하는 조건 하나나 목록. 예: `Order.tenant_idx == 7` |
+| `where` | 서버가 추가하는 조건 하나나 목록. 예: `Order.tenant_idx == 7`. 넘긴 값이 `None`이나 빈 목록이면 `TypeError`입니다. |
 | `with_deleted` | `True`면 삭제된 행도 모두 조회. `[OrderItem]`처럼 적으면 그 모델의 삭제된 행만 함께 조회 |
 | `unlock` | 이번 호출에서만 열 `Secret` 열. 예: `[Order.cost]` |
 | `paginate` | `False`면 페이지로 자르지 않음 |
@@ -392,12 +392,12 @@ records = Orders(Order, version="version")
 | 메서드 | 하는 일 |
 |---|---|
 | `Records(model, version=None)` | 만들기. `version`에는 정수 열의 이름을 적습니다. 생략하면 동시에 고친 것을 확인하지 않습니다. |
-| `get(session, key, where=None, with_deleted=False)` | 한 건을 줄까지 읽기 |
+| `get(session, key, where=ALL_ROWS, with_deleted=False)` | 한 건을 줄까지 읽기 |
 | `create(session, data)` | 등록 |
-| `patch(session, key, data, where=None, version=None)` | 보낸 칸만 고치기 |
-| `update(session, key, data, where=None, version=None)` | 통째로 바꾸기. `Records`에 `version`을 적었으면 여기서도 꼭 넘깁니다. |
-| `delete(session, key, where=None, version=None)` | 삭제 |
-| `restore(session, key, where=None, version=None)` | 삭제한 것을 되돌리기. 삭제 표시가 있는 모델에서만 됩니다. |
+| `patch(session, key, data, where=ALL_ROWS, version=None)` | 보낸 칸만 고치기 |
+| `update(session, key, data, where=ALL_ROWS, version=None)` | 통째로 바꾸기. `Records`에 `version`을 적었으면 여기서도 꼭 넘깁니다. |
+| `delete(session, key, where=ALL_ROWS, version=None)` | 삭제 |
+| `restore(session, key, where=ALL_ROWS, version=None)` | 삭제한 것을 되돌리기. 삭제 표시가 있는 모델에서만 됩니다. |
 
 기본 키가 여러 열이면 `key`에 튜플을 넘깁니다.
 
@@ -449,7 +449,7 @@ table_query_router(
 |---|---|
 | `orders` | 여는 표(`TableQuery`) |
 | `session_dep` | 데이터베이스 세션을 제공하는 함수. `Depends` 없이 넘깁니다. |
-| `scope` | 볼 수 있는 행의 조건을 돌려주는 함수. `Depends` 없이 넘깁니다. **꼭 적어야 합니다.** 누구에게나 모두 보여 줄 표는 `ALL_ROWS`입니다. |
+| `scope` | 볼 수 있는 행의 조건을 돌려주는 함수. `Depends` 없이 넘깁니다. **꼭 적어야 합니다.** 누구에게나 모두 보여 줄 표는 `ALL_ROWS`입니다. 함수가 `None`을 돌려주면 모든 행이 아니라 오류입니다. |
 | `path` · `prefix` · `tags` | 주소와 API 문서의 태그 |
 | `allow_get` | `False`면 POST만 엽니다. |
 

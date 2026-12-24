@@ -203,7 +203,7 @@ var options = new Options(LocalDateTime.now(), 500, false, Map.of("customer_idx"
 var result = TableQuery.run(db, Tables.orders, body, options);
 ```
 
-- `scope`는 열의 값이 같은지만 비교합니다. 숨긴 열도 쓸 수 있습니다. 여러 개를 넣으면 모두 만족하는 행만 남습니다.
+- `scope`는 열의 값이 같은지만 비교합니다. 숨긴 열도 쓸 수 있습니다. 여러 개를 넣으면 모두 만족하는 행만 남습니다. 빈 `Map.of()`는 모든 행을 뜻하고, `scope`나 그 안의 값이 `null`이면 오류입니다.
 - 피벗에도 같은 `Options`를 넘기세요. 빠뜨리면 다른 사용자의 데이터가 집계에 들어갑니다.
 - 조건은 주문에만 적용됩니다. 연결된 고객이나 품목은 다시 검사하지 않습니다.
 

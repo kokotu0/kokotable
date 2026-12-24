@@ -12,7 +12,7 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from typing import Any, Optional
 from urllib.parse import unquote
 
 import strawberry
@@ -25,7 +25,7 @@ from strawberry.fastapi import GraphQLRouter
 from strawberry.scalars import JSON
 
 from examples.demo_app import engine, orders  # 시드된 SQLite 메모리 DB (주문 300건)와 그 표 — REST 데모와 같다
-from kokotable_server import HTTPException, TableQuery, TableRequest, response_to_json
+from kokotable_server import ALL_ROWS, HTTPException, TableQuery, TableRequest, response_to_json
 from tests.models import Order
 
 
@@ -48,7 +48,7 @@ def run_table(table: TableQuery, info: strawberry.Info, request: Any) -> Any:
             },
         ) from error
     try:
-        response = table.run(info.context["session"], parsed, where=info.context.get("where"))
+        response = table.run(info.context["session"], parsed, where=info.context["where"])
     except HTTPException as error:
         raise GraphQLError(
             str(error.detail), extensions={"code": "BAD_USER_INPUT", "status": error.status_code}
@@ -68,16 +68,16 @@ def get_session():
         yield session
 
 
-def region_scope(x_region: Optional[str] = Header(default=None)) -> List[Any]:
+def region_scope(x_region: Optional[str] = Header(default=None)) -> Any:
     """서버 스코프 예 — 헤더의 지역만 보게 한다(헤더는 ASCII 라 `encodeURIComponent("서울")` 로 보낸다).
     실제 앱은 클라이언트가 고르는 헤더가 아니라 **인증된 사용자**에서 테넌트·권한 조건을 만든다.
 
     목록·총건수·그룹 노드·집계에 모두 걸린다(`TableQuery.run(..., where=...)`).
     """
-    return [Order.region == unquote(x_region)] if x_region else []
+    return [Order.region == unquote(x_region)] if x_region else ALL_ROWS
 
 
-async def get_context(session: Session = Depends(get_session), where: List[Any] = Depends(region_scope)) -> dict:
+async def get_context(session: Session = Depends(get_session), where: Any = Depends(region_scope)) -> dict:
     return {"session": session, "where": where}
 
 

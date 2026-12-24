@@ -18,17 +18,27 @@ from sqlalchemy.sql.selectable import AliasedReturnsRows
 from kokotable_server.marks import Deleted, marked
 
 
+def ALL_ROWS() -> Any:
+    """누구에게나 모든 행을 보여 준다고 적는 자리 — `scope=ALL_ROWS`, 또는 scope 함수가 관리자에게 돌려주는 값."""
+    return ALL_ROWS
+
+
 def as_conditions(where: Any) -> List[Any]:
-    """`where=` 인자 정규화 — 조건 하나든 목록이든 None 이든 리스트로.
+    """`where=` 인자 정규화 — 조건 하나든 목록이든 리스트로. 모든 행은 `ALL_ROWS` 로만 열린다.
 
     SQLAlchemy 표현식은 반복 가능하지 않고 진릿값도 없어서, `if where:` 나 `list(where)` 에
     그대로 넣으면 TypeError 가 된다.
     """
-    if where is None:
+    if where is ALL_ROWS:
         return []
-    if isinstance(where, ClauseElement):
-        return [where]
-    return [condition for condition in where if condition is not None]
+    given = [where] if where is None or isinstance(where, ClauseElement) else where
+    conditions = [condition for condition in given if condition is not None]
+    if not conditions:
+        raise TypeError(
+            "볼 수 있는 행의 조건이 비어 있습니다. scope 함수가 조건을 return 하는지 확인합니다. "
+            "모든 행을 보여 줄 때는 ALL_ROWS 를 적습니다"
+        )
+    return conditions
 
 
 @dataclass(frozen=True)

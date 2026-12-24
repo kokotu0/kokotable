@@ -81,7 +81,7 @@ def table_query_router(
         orders: 여는 표.
         session_dep: 세션을 주는 의존성.
         scope: 이 사람이 볼 수 있는 행의 조건을 돌려주는 의존성. 행 · 건수 · 그룹 · 집계에 모두 걸린다. 빠뜨리면 남의 행이 나가므로
-            꼭 적는다. 누구에게나 다 보여 줄 표는 `scope=ALL_ROWS` 다.
+            꼭 적는다. 누구에게나 다 보여 줄 표는 `scope=ALL_ROWS` 다. 조건 없이 끝난 함수(None)는 모든 행이 아니라 오류다.
         path, prefix, tags: `APIRouter` 의 것과 같다.
         allow_get: False 면 `POST` 만 연다 (`GET` 은 405).
     """

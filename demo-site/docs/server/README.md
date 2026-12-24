@@ -143,7 +143,7 @@ app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefi
 
 이제 `POST /api/orders/query`가 열립니다. 같은 주소에서 GET 요청의 `filter_json` 값으로도 조회할 수 있습니다. POST만 열려면 `allow_get=False`를 지정하세요.
 
-**`scope`는 꼭 적어야 합니다.** 빠뜨리면 서버가 시작할 때 오류가 납니다. `ALL_ROWS`는 누구에게나 모든 행을 보여 준다는 뜻입니다. 사용자마다 볼 수 있는 행이 다르면 [조건을 만드는 함수](#사용자별-행-범위)를 넘깁니다.
+**`scope`는 꼭 적어야 합니다.** 빠뜨리면 서버가 시작할 때 오류가 납니다. `ALL_ROWS`는 누구에게나 모든 행을 보여 준다는 뜻입니다. 사용자마다 볼 수 있는 행이 다르면 [조건을 만드는 함수](#사용자별-행-범위)를 넘깁니다. 그 함수가 `return`을 빠뜨려 `None`을 돌려주면 모든 행이 나가지 않고 요청이 오류(500)로 끝납니다.
 
 라우터는 목록과 그룹만 처리합니다. 피벗 주소는 직접 추가합니다([서버 피벗](../guides/pivot-server.md)).
 
@@ -287,6 +287,7 @@ app.include_router(table_query_router(orders, get_session, scope=tenant_scope, p
 
 - **[HTTP 연결](#fastapi-in-ten-lines)에서 등록한 주소가 있으면 이 코드로 바꾸세요.** 같은 주소를 두 번 등록하면 먼저 등록한 쪽이 요청을 받아 조건이 빠질 수 있습니다.
 - 조건이 여러 개면 목록으로 돌려줍니다.
+- **모든 행은 `ALL_ROWS`로만 열립니다.** 관리자처럼 모두 볼 사람에게는 함수가 `ALL_ROWS`를 돌려주세요. `None`이나 빈 목록은 `TypeError`입니다. `where=`도 같습니다.
 - 메서드를 직접 호출할 때는 `where=`로 넘깁니다. `run`, `pivot`, `select`에 각각 지정해야 합니다.
 
   ```python

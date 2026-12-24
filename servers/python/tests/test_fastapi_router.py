@@ -13,7 +13,7 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlmodel import Session, select  # noqa: E402
 
-from kokotable_server import ALL_ROWS, TableQuery, narrow  # noqa: E402
+from kokotable_server import ALL_ROWS, PivotSpec, Records, TableQuery, narrow  # noqa: E402
 from kokotable_server.fastapi import table_query_router  # noqa: E402
 
 from .models import Order  # noqa: E402
@@ -134,6 +134,33 @@ def test_scope_must_be_given() -> None:
         table_query_router(ORDERS, lambda: None, scope=None)
     with pytest.raises(TypeError, match="scope"):
         table_query_router(ORDERS, lambda: None)
+
+
+@pytest.mark.parametrize("forgotten", [None, [], [None]])
+def test_scope_that_gives_no_condition_is_an_error_not_every_row(session, forgotten) -> None:
+    """`return` 을 빠뜨린 scope 는 None 을 돌려준다. 그때 모든 행이 나가면 안 된다."""
+    app = FastAPI()
+    app.include_router(table_query_router(ORDERS, lambda: session, scope=lambda: forgotten, prefix="/orders"))
+    client = TestClient(app)
+    with pytest.raises(TypeError, match="ALL_ROWS"):
+        client.post("/orders/query", json={})
+    with pytest.raises(TypeError, match="ALL_ROWS"):
+        client.get("/orders/query")
+    records = Records(Order)
+    spec = PivotSpec(axes=[[{"source": "status"}], []], values=[{"agg": "COUNT", "source": "idx"}])
+    for call in (
+        lambda: ORDERS.run(session, where=forgotten),
+        lambda: ORDERS.select(where=forgotten),
+        lambda: ORDERS.pivot(session, spec, where=forgotten),
+        lambda: records.get(session, 1, where=forgotten),
+        lambda: records.delete(session, 1, where=forgotten),
+    ):
+        with pytest.raises(TypeError, match="ALL_ROWS"):
+            call()
+
+
+def test_scope_may_answer_all_rows_for_some_people(session) -> None:
+    assert ORDERS.run(session, where=ALL_ROWS).meta.total_count == ORDERS.run(session).meta.total_count > 0
 
 
 @pytest.mark.parametrize(

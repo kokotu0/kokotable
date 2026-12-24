@@ -11,7 +11,7 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel, create_engine, select, union_all
 
-from kokotable_server import Deleted, Field, HTTPException, TableQuery, TableRequest, response_to_json
+from kokotable_server import ALL_ROWS, Deleted, Field, HTTPException, TableQuery, TableRequest, response_to_json
 from kokotable_server.pivot import PivotBuilder, PivotSpec
 from kokotable_server.query import QueryBuilder
 from kokotable_server.query.scope import PathPolicy
@@ -306,7 +306,7 @@ def test_a_formula_on_a_subquery_table_keeps_whole_rows(db: Session) -> None:
 # ──────────────────────────────────────────────────────────────────────────────
 
 
-def built(statement, *, where=None, with_deleted=False, **fields) -> QueryBuilder:
+def built(statement, *, where=ALL_ROWS, with_deleted=False, **fields) -> QueryBuilder:
     builder = QueryBuilder(statement, request=request(**fields), where=where, with_deleted=with_deleted, policy=EVERY_PATH)
     builder.register_columns().apply_global_filter().apply_column_filter()
     builder.apply_grouping().apply_sorting().apply_pagination()._reject_invalid_paths()
@@ -375,7 +375,7 @@ def test_with_deleted_opens_every_model_or_the_named_ones(db: Session) -> None:
 )
 def test_the_app_condition_skips_deleted_lines_everywhere(db: Session, condition, with_deleted, expected) -> None:
     """앱이 쓴 조건도 행 · 건수 · 그룹 · 피벗에서 같은 줄을 본다 — `where=` 로 주든 `select` 안에 적든."""
-    for statement, where in ((select(Bill), condition), (select(Bill).where(condition), None)):
+    for statement, where in ((select(Bill), condition), (select(Bill).where(condition), ALL_ROWS)):
         options = {"where": where, "with_deleted": with_deleted}
         assert numbers(db, built(statement, **options)) == expected
         grouped = built(statement, **options, grouping=["region"], pagination={"pageIndex": 0, "pageSize": 10})
