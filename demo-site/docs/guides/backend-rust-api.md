@@ -39,6 +39,8 @@ use kokotable_server::{ColumnType, Db, Table, TableRequest, run_table_request};
 | `run_table_request_with_sql(db: &Db, table: &Table, request: &TableRequest)` | `(TableResponse, Vec<String>)`. 실행한 SQL이 함께 나옵니다. |
 | `run_pivot(db: &Db, table: &Table, spec: &PivotSpec, source: Option<&SourceRequest>)` | `PivotLongResult`. `source`가 `None`이면 전체 행을 집계합니다. |
 
+`TableRequest`로 읽을 때는 모르는 필드가 버려집니다. 직접 만든 주소에서는 읽기 전에 [`axum::validate_keys(&body)`](backend-rust.md#다른-웹-프레임워크)를 호출하세요. axum 라우터는 저절로 확인합니다.
+
 ### 실행한 SQL 보기
 
 ```rust
@@ -93,7 +95,7 @@ let pivot = options.run_pivot(&db, &orders(), &spec, None).await?;
 | `relation(relation)` | 연결된 테이블 |
 | `filter_relation(relation)` | 필터에만 쓰는 `one_to_many` 관계 |
 | `soft_delete(column)` | 삭제 표시 열. 먼저 선언한 열이어야 합니다. |
-| `global_search(columns)` | 전역 검색에서 찾을 열. **생략하면 검색어를 적용하지 않습니다.** |
+| `global_search(columns)` | 전역 검색에서 찾을 열. 생략하면 공개한 텍스트 열을 모두 찾습니다. 먼저 선언한 열과 관계만 적을 수 있습니다. |
 | `aggregation(id, applies, compute)` | [직접 만든 집계](backend-rust.md#직접-만든-집계) |
 | `limits(limits)` | [요청 상한](backend-rust.md#요청-상한) |
 | `find_column(name)` · `exposed_column(name)` | 선언한 열 찾기. `exposed_column`은 숨긴 열을 빼고 찾습니다. |

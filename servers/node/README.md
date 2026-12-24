@@ -26,7 +26,7 @@ Node 24 이상, ESM입니다. `kysely`와 드라이버(`better-sqlite3` · `pg`)
 
 ## 표 선언
 
-조회할 수 있는 열은 **서버 코드에** 적습니다(Python의 `TableQuery(model, response_model)`과 같습니다). 화면의 열 정의에 열을 하나 더해도 숨겨야 할 열이 나가지 않습니다.
+조회할 수 있는 열은 **서버 코드에** 적습니다(Python의 `TableQuery`에 적는 `request` 모델과 같습니다). 화면의 열 정의에 열을 하나 더해도 숨겨야 할 열이 나가지 않습니다.
 
 ```ts
 import { defineTable } from "kokotable-server";
@@ -228,7 +228,8 @@ sh tests/conformance/conformance-pg.sh -- sh servers/node/scripts/conformance-ht
 
 | 경우 | Node | Python |
 |---|---|---|
-| 계약에 없는 최상위 키 | 400 | 무시 |
-| 1:N 관계의 열로 그룹이나 피벗을 요청 | 400 | 자식 행마다 한 줄로 계산(부모 행이 겹침) |
+| 1:N 관계의 열로 그룹이나 피벗을 요청 | 400 | 자식의 값으로 묶고 부모는 그룹마다 한 번만 셈 |
+| 목록을 줄인 열(`items.qty:sum`), 목록 안의 목록(`items.parts`)에 거는 필터 | 400 | 지원 |
+| 사용자별 조건(`where`)을 빠뜨렸을 때 | 모든 행을 조회 | 라우터에서는 오류 |
 | 조회할 수 있는 관계 | `customer.name`과 `items.product.name`까지 | 세 단계까지 |
 | 선형 필터(`linear*`)의 대상 | 1:N 관계의 자식 열 | 자식에 연결된 열까지 |
