@@ -16,6 +16,7 @@ from sqlalchemy import ColumnElement, and_, cast, false, null, or_, true
 from sqlalchemy.inspection import inspect
 
 from ..scope import Join, attribute_kind, is_selectable, relationship_property
+from .column import reject_size_operator
 from .text import LIKE_ESCAPE, column_text_no_space, escape_like, normalize_search_text
 
 if TYPE_CHECKING:
@@ -40,6 +41,7 @@ class GlobalFilterMixin:
         needle = normalize_search_text(global_filter or "")
         if not needle:
             return None
+        reject_size_operator("globalfilterFns", "text", self.request.globalfilterFns)
 
         # 프론트가 보낸 대상 열 — 서버가 허용한 열(선언 목록 또는 자동 탐색 경계)과 겹치는 것만 본다.
         # 허용 밖 이름은 조용히 버린다: 오류로 알리면 숨은 열이 있는지 떠보는 통로가 된다.

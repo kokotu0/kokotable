@@ -122,10 +122,9 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         supported_ops = ["hasAny", "hasAll", "hasChild", "hasNotChild"]
         return operator in supported_ops
 
-    def condition_columns(self, value: Any) -> List[str]:
-        """hasAny · hasAll 의 조건들이 이름 댄 컬럼(관계 대상 기준) — 경로 허용 검사 대상. 형식이 틀리면 ValueError."""
-        groups = RelationFilterValue.from_dict(value).groups
-        return [condition.column for group in groups for condition in group.conditions]
+    def conditions(self, value: Any) -> List[RelationCondition]:
+        """hasAny · hasAll 의 조건 전부 — 이름 댄 컬럼(관계 대상 기준)이 경로 허용 검사 대상이다. 형식이 틀리면 ValueError."""
+        return [condition for group in RelationFilterValue.from_dict(value).groups for condition in group.conditions]
 
     def apply(  # type: ignore
         self,

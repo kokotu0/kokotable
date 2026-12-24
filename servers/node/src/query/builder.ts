@@ -23,7 +23,7 @@ export function prepareScope(db: Kysely<any>, table: KokoTableOptions, request: 
     // 빼고 답하면 합계가 없는 까닭을 알 수 없다 — 관계를 지나는 집계는 아직 하지 않는다
     if (key.includes(".") || Object.hasOwn(table.relations, key)) throw badRequest(`집계할 수 없는 열 — '${key}'`);
   }
-  applyGlobalFilter(scope, request.globalFilter, request.globalFilterFields);
+  applyGlobalFilter(scope, request.globalFilter, request.globalfilterFns, request.globalFilterFields);
   applyColumnFilters(scope, request.columnFilters, request.columnFilterFns);
   for (const stage of request.filterStages ?? []) {
     applyColumnFilters(scope, stage.columnFilters, stage.columnFilterFns ?? {});

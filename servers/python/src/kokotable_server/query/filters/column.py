@@ -18,7 +18,6 @@ from sqlalchemy import ColumnElement, and_, not_, or_
 from ...request import (
     FILTER_OPERATOR,
     LIST_OPERATORS,
-    SIZE_OPERATORS,
     BooleanOperator,
     ColumnFilter,
     DateOperator,
@@ -49,6 +48,16 @@ def _text_logic_rejection(path: str, error: TextLogicError) -> HTTPException:
     문구는 프론트 클라이언트 모드의 `FilterValueError` 와 같다 (`{경로}: 텍스트 논리식이 올바르지 않습니다 — {사유}`).
     """
     return HTTPException(status_code=400, detail=f"{path}: 텍스트 논리식이 올바르지 않습니다 — {error}")
+
+
+#: 크기 비교의 이름은 열 필터(`…OrEqualTo`)와 관계 조건(`…OrEqual`)이 다르다
+_SIZE_OPERATORS = ("lessThan", "greaterThan")
+
+
+def reject_size_operator(path: str, column_type: str, operator: str) -> None:
+    """크기 비교는 숫자와 날짜 열에서만 뜻이 있다. 다른 열이면 경로는 맞으므로 그 말 없이 까닭만 적은 400 이다."""
+    if operator.startswith(_SIZE_OPERATORS) and column_type not in ("number", "date"):
+        raise HTTPException(status_code=400, detail=f"{path}: 크기 비교({operator})는 숫자 · 날짜 열에만 쓸 수 있다")
 
 
 logger = logging.getLogger(__name__)
@@ -298,6 +307,7 @@ class ColumnFilterMixin:
             path_info = self.column_inspector.analyze_path(path)
             if path_info.column_type == "relation":
                 return self._relation_condition(path, filter_fn, value)
+            reject_size_operator(path, path_info.column_type, filter_fn)
             if path_info.crosses_to_many:
                 return self._scalar_path_condition(path_info, filter_fn, value)
 
@@ -328,8 +338,11 @@ class ColumnFilterMixin:
         # 조건의 column 은 관계 대상 기준 경로다 — `items` + `sku` = `items.sku`
         # hasChild · hasNotChild 는 값을 읽지 않으니 검사할 이름도 없다
         if filter_fn not in FILTER_VALUELESS_OPERATORS:
-            for condition_column in self._relation_filter.condition_columns(value):
-                self._authorize(f"{path}.{condition_column}", "columnFilters")
+            for condition in self._relation_filter.conditions(value):
+                inner = f"{path}.{condition.column}"
+                self._authorize(inner, "columnFilters")
+                if condition.value is not None and str(condition.operator).startswith(_SIZE_OPERATORS):
+                    reject_size_operator(inner, self.column_inspector.analyze_path(inner).column_type, condition.operator)
         hops, model = [], self.model
         for name in path.split("."):
             hops.append(relationship_property(model, name))
@@ -351,8 +364,6 @@ class ColumnFilterMixin:
             return self._number_filter.apply(column, cast(NumberOperator, filter_fn), value)
         if column_type == "date" and self._date_filter.supports_operator(filter_fn):
             return self._date_filter.apply(column, cast(DateOperator, filter_fn), value)
-        if filter_fn in SIZE_OPERATORS:
-            raise ValueError(f"크기 비교({filter_fn})는 숫자 · 날짜 열에만 쓸 수 있다")
         if column_type == "boolean" and self._boolean_filter.supports_operator(filter_fn):
             return self._boolean_filter.apply(column, cast(BooleanOperator, filter_fn), value)
         if column_type == "boolean" and filter_fn == "notEquals":
@@ -411,6 +422,7 @@ class ColumnFilterMixin:
                 path_info = self.column_inspector.analyze_path(path)
                 if path_info.column_type == "relation":
                     raise ValueError("관계 경로는 여러 컬럼 필터(`a|b`)에 쓸 수 없다")
+                reject_size_operator(path, path_info.column_type, filter_fn)
                 conditions.append(self._scalar_path_condition(path_info, filter_fn, value))
             except TextLogicError as e:
                 raise _text_logic_rejection(path, e) from e

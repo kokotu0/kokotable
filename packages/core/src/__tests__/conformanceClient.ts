@@ -65,8 +65,13 @@ function column(key: string, type: ColumnDecl["type"], value?: (row: Row) => unk
 function listColumns(path: string, relation: RelationDecl): Array<KokoColumnInput<Row>> {
   const target = TABLES[relation.table]!;
   const numbers = relation.columns.filter((key) => ["integer", "number"].includes(target.columns[key]!.type));
+  const fields = relation.columns.map((key) => {
+    const { type } = target.columns[key]!;
+    // 날짜는 안쪽 필드의 종류에 없어 적지 않는다
+    return { key, header: key, ...(type.startsWith("date") ? {} : { type: numbers.includes(key) ? "number" : type === "boolean" ? type : "text" }) };
+  });
   return [
-    { type: "relation", key: path, header: path } as never,
+    { type: "relation", key: path, header: path, fields } as never,
     ...numbers.flatMap((key) => (["sum", "max", "min", "count"] as const).map((reduce) =>
       ({ type: "number", key: `${path}.${key}`, reduce, header: `${path}.${key}` }) as never)),
     ...Object.entries(target.relations ?? {}).flatMap(([name, child]) => listColumns(`${path}.${name}`, child)),

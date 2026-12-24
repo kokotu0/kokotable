@@ -75,7 +75,7 @@ impl Ctx<'_> {
         };
         let result = match target {
             Target::Relation(relation) => self.relation_condition(relation, op, value),
-            Target::Scalar(scalar) => self.scalar_condition(&scalar, op, value),
+            Target::Scalar(scalar) => self.scalar_condition(path, &scalar, op, value),
         };
         self.settle(path, result)
     }
@@ -87,7 +87,7 @@ impl Ctx<'_> {
         let mut conditions = Vec::new();
         for path in paths {
             let result = match self.resolve(path) {
-                Some(Target::Scalar(scalar)) => self.scalar_condition(&scalar, op, value),
+                Some(Target::Scalar(scalar)) => self.scalar_condition(path, &scalar, op, value),
                 Some(Target::Relation(_)) => {
                     Err(FilterError::Invalid("관계 경로는 여러 컬럼 필터(`a|b`)에 쓸 수 없다".into()))
                 }
@@ -114,8 +114,9 @@ impl Ctx<'_> {
         }
     }
 
-    fn scalar_condition(&self, scalar: &Scalar, op: &str, value: &Value) -> Result<Expr, FilterError> {
+    fn scalar_condition(&self, path: &str, scalar: &Scalar, op: &str, value: &Value) -> Result<Expr, FilterError> {
         let kind = scalar.kind;
+        reject_size_operator(path, kind, op).map_err(FilterError::Fatal)?;
         let non_scalar = match value {
             Value::Object(_) => true,
             Value::Array(items) => items.iter().any(|item| item.is_array() || item.is_object()),
@@ -161,8 +162,6 @@ impl Ctx<'_> {
             self.number_condition(scalar, op, value)?
         } else if kind.is_temporal() && DATE_OPERATORS.contains(&op) {
             self.date_condition(scalar, op, value)?
-        } else if SIZE_OPERATORS.contains(&op) {
-            return Err(FilterError::Invalid(format!("크기 비교({op})는 숫자 · 날짜 열에만 쓸 수 있다")));
         } else if kind == ColumnType::Boolean && op == "equals" {
             self.boolean_condition(scalar, value)?
         } else if kind == ColumnType::Boolean && op == "notEquals" {

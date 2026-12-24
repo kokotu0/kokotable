@@ -1,6 +1,6 @@
 # 공통 시험 묶음 (conformance)
 
-`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`kokotable-server`) · Node · Rust · Java 서버가 664건을, 클라이언트 모드 엔진이 그중 475건을 검사합니다. 목록 기능(`needs: "lists"`)이 없는 Node · Rust · Java 는 그 29건에 400 으로 답하면 통과합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
+`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`kokotable-server`) · Node · Rust · Java 서버가 665건을, 클라이언트 모드 엔진이 그중 476건을 검사합니다. 목록 기능(`needs: "lists"`)이 없는 Node · Rust · Java 는 그 29건에 400 으로 답하면 통과합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
 
 계약(요청 모양)은 [`contract/table-request.schema.json`](../../contract/table-request.schema.json) 이고, 이 묶음은 그 계약의 **뜻**을 못 박습니다. 두 모드가 어디까지 같은지는 [클라이언트 / 서버 의미 일치](../../demo-site/docs/client-server-parity.md), 백엔드 배포 쪽은 [백엔드 고르기와 계약](../../demo-site/docs/backend-contract.md) 에 있습니다.
 

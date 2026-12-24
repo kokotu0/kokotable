@@ -23,8 +23,15 @@ pub(super) enum FilterError {
 
 pub(crate) const TEXT_OPERATORS: [&str; 9] =
     ["equals", "notEquals", "contains", "notContains", "startsWith", "endsWith", "fuzzy", "empty", "notEmpty"];
-/// 크기 비교 — 숫자와 날짜 열에서만 뜻이 있다.
-pub(super) const SIZE_OPERATORS: [&str; 4] = ["lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo"];
+/// 크기 비교는 숫자와 날짜 열에서만 뜻이 있다. 이름은 열 필터(`…OrEqualTo`)와 관계 조건(`…OrEqual`)이 다르다.
+/// 경로는 맞으므로 그 말 없이 까닭만 적은 400 이다.
+pub(super) fn reject_size_operator(path: &str, kind: ColumnType, op: &str) -> Result<(), TableError> {
+    let size = op.starts_with("lessThan") || op.starts_with("greaterThan");
+    if size && !kind.is_numeric() && !kind.is_temporal() {
+        return Err(TableError::bad_request(format!("{path}: 크기 비교({op})는 숫자 · 날짜 열에만 쓸 수 있다")));
+    }
+    Ok(())
+}
 pub(crate) const NUMBER_OPERATORS: [&str; 10] = [
     "equals",
     "notEquals",

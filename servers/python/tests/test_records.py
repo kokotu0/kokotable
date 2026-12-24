@@ -433,7 +433,7 @@ def test_values_the_driver_cannot_send(db: Database) -> None:
 
 # ── 범위 ──
 def test_where_hides_the_document_from_every_call(db: Database) -> None:
-    other = {"where": [Order.tenant == 2, None]}
+    other = {"where": [Order.tenant == 2]}
     patch, put = OrderPatch(buyer="갑"), OrderIn(order_no="A")
     assert db.refused(lambda s: orders.get(s, 1, **other)) == NOT_HERE
     assert db.refused(lambda s: orders.patch(s, 1, patch, **other)) == NOT_HERE
@@ -600,10 +600,10 @@ def test_declaration_errors() -> None:
         deleted: bool = Field(default=False, deleted=True)
         gone: bool = Field(default=False, deleted=True)
 
-    class Empty(Loose, table=True):
-        deleted: Optional[bool] = Field(default=None, deleted=True)
+    class Counted(Loose, table=True):
+        deleted: int = Field(default=0, deleted=True)
 
-    for model in (Unmarked, Twice, Empty):
+    for model in (Unmarked, Twice, Counted):
         with pytest.raises(ValueError, match=model.__name__):
             Records(model)
     for name in ("nope", "order_no", "lines"):

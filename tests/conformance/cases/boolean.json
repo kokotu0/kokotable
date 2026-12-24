@@ -569,7 +569,7 @@
       "table": "orders",
       "modes": ["client", "server"],
       "request": {"columnFilters": [{"id": "paid", "value": false}], "columnFilterFns": {"paid": "greaterThan"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
-      "expect": {"error": {"status": 400, "detailContains": "크기 비교(greaterThan)는 숫자 · 날짜 열에만 쓸 수 있다"}}
+      "expect": {"error": {"status": 400, "detail": "paid: 크기 비교(greaterThan)는 숫자 · 날짜 열에만 쓸 수 있다"}}
     },
     {
       "case": "in — 참거짓 칸",

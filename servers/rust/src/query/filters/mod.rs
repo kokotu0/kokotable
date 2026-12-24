@@ -11,4 +11,4 @@ pub mod text;
 
 use super::*;
 
-use common::{ALL_SELECTED, EMPTY_VALUE, FilterError, SIZE_OPERATORS, VALUELESS_OPERATORS};
+use common::{ALL_SELECTED, EMPTY_VALUE, FilterError, VALUELESS_OPERATORS, reject_size_operator};

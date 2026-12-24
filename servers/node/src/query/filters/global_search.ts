@@ -1,7 +1,7 @@
 import type { RawBuilder, SqlBool } from "kysely";
 import { PathError } from "../../errors.js";
 import type { Scope } from "../scope.js";
-import { FALSE, normalizeSearchText, or } from "./common.js";
+import { FALSE, normalizeSearchText, or, rejectSizeOperator } from "./common.js";
 import { fuzzyCondition } from "./text.js";
 
 /**
@@ -10,10 +10,11 @@ import { fuzzyCondition } from "./text.js";
  * `fields`(요청의 `globalFilterFields`)를 주면 표의 `globalSearch` 와 겹치는 칸만 본다 — 허용 밖 이름은
  * 오류 없이 버린다(숨은 열을 검색어로 떠보는 길을 막는다). 실제로 본 칸을 `scope.globalFilterFields` 에 남긴다.
  */
-export function applyGlobalFilter(scope: Scope, globalFilter: string, fields?: readonly string[]): void {
+export function applyGlobalFilter(scope: Scope, globalFilter: string, operator: string, fields?: readonly string[]): void {
   if (!globalFilter) return;
   const needle = normalizeSearchText(globalFilter);
   if (!needle) return;
+  rejectSizeOperator("globalfilterFns", "text", operator);
   const allowed = scope.table.globalSearch;
   const paths = fields ? [...new Set(fields)].filter((path) => allowed.includes(path)) : allowed;
   const conditions: RawBuilder<SqlBool>[] = [];

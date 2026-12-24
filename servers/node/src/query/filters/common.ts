@@ -1,4 +1,5 @@
 import { sql, type RawBuilder, type SqlBool } from "kysely";
+import { badRequest } from "../../errors.js";
 import type { ColumnType } from "../../table.js";
 
 /** 한 칸이 여러 열을 보는 필터의 경로 구분자 — `name|memo`. */
@@ -29,8 +30,12 @@ export const TEXT_OPERATORS = [
   "equals", "notEquals",
   "contains", "notContains", "startsWith", "endsWith", "fuzzy", "empty", "notEmpty",
 ];
-/** 크기 비교 — 숫자와 날짜 열에서만 뜻이 있다. */
-export const SIZE_OPERATORS = ["lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo"];
+/** 크기 비교는 숫자와 날짜 열에서만 뜻이 있다. 이름은 열 필터(`…OrEqualTo`)와 관계 조건(`…OrEqual`)이 다르다. 경로는 맞으므로 그 말 없이 까닭만 적은 400 이다. */
+export function rejectSizeOperator(path: string, type: ColumnType, operator: string): void {
+  if (!/^(?:less|greater)Than/.test(operator) || ["number", "date"].includes(category(type))) return;
+  throw badRequest(`${path}: 크기 비교(${operator})는 숫자 · 날짜 열에만 쓸 수 있다`);
+}
+
 export const NUMBER_OPERATORS = [
   "equals", "notEquals", "lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo",
   "between", "betweenInclusive", "outsideRange", "isEmpty",

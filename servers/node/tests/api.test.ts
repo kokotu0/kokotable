@@ -150,9 +150,10 @@ describe("관계 필터", () => {
       expect(detail).toContain("items: 비교 값이 비어 있다");
     }
   });
-  it("글자 칸의 참거짓은 글자로 견준다 — SQLite 도 PostgreSQL 처럼 0건", async () => {
+  it("글자 칸의 크기 비교는 400 — 경로는 맞으므로 '해석할 수 없는 컬럼 경로' 라고 하지 않는다", async () => {
     const value = { groups: [{ conditions: [{ column: "sku", operator: "greaterThan", value: true }] }] };
-    expect(ids(await runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }))).toEqual([]);
+    const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }));
+    expect(detail).toBe("items.sku: 크기 비교(greaterThan)는 숫자 · 날짜 열에만 쓸 수 있다");
   });
   it("조건의 연산자가 글자가 아니면 400", async () => {
     for (const operator of [{ toString: 1 }, ["equals"]]) {

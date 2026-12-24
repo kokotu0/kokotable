@@ -61,9 +61,9 @@ export const NUMBER_OPERATORS = [
   "outsideRange", "isEmpty",
 ] as const satisfies readonly NumberOperator[];
 
-/** 크기 비교인가 — 숫자와 날짜 열에서만 뜻이 있다. 다른 열에 걸면 서버는 400 이다. */
+/** 크기 비교인가 — 숫자와 날짜 열에서만 뜻이 있다. 다른 열에 걸면 서버는 400 이다. 관계 조건의 계약 이름(`…OrEqual`)도 센다. */
 export function isSizeOperator(op: string): boolean {
-  return op === "lessThan" || op === "lessThanOrEqualTo" || op === "greaterThan" || op === "greaterThanOrEqualTo";
+  return /^(?:less|greater)Than(?:OrEqual(?:To)?)?$/.test(op);
 }
 
 /** 저장된 검색 조건에서 없어진 연산자의 값을 다른 조건으로 해석하지 않는다. */

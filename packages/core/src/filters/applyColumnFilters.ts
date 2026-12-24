@@ -12,7 +12,10 @@ import {
 } from "./registry";
 import { isUnsetFilterValue } from "../utils/getValue";
 import { ALL_FILTER_VALUE, EMPTY_FILTER_VALUE } from "./list";
+import type { RelationFilterValue } from "./relation";
 import { TextLogicError, hasLogicGlyph } from "./text";
+import { relationColumnsOf } from "../columns/relation";
+import { normalizeSearchText } from "../utils/compare";
 
 /**
  * 필터 값을 해석할 수 없다 — 서버가 400 으로 거절하는 요청을 클라이언트 모드도 같은 자리에서 거절한다.
@@ -116,7 +119,21 @@ function rejectSizeOperator<T extends RowData>(path: string, operator: FilterOpe
   const type = declaredDataType(column);
   if (!isSizeOperator(operator) || type === undefined || ["number", "date", "datetime"].includes(type)) return;
   if (resolveFilterKind(column)?.operatorNames.includes(operator)) return;
-  throw new FilterValueError(path, `${path}: 크기 비교(${operator})는 숫자 · 날짜 열에만 쓸 수 있다`);
+  throw sizeOperatorError(path, operator);
+}
+
+const sizeOperatorError = (path: string, operator: string) =>
+  new FilterValueError(path, `${path}: 크기 비교(${operator})는 숫자 · 날짜 열에만 쓸 수 있다`);
+
+/** 관계 조건의 크기 비교 — 안쪽 필드에 적은 `type` 이 글자 · 참거짓이면 서버처럼 거절한다. 적지 않은 필드는 서버의 열 타입을 몰라 막지 않는다 */
+function rejectRelationSize<T extends RowData>(path: string, value: unknown, column: TableColumnDef<T> | undefined): void {
+  const groups = (value as Partial<RelationFilterValue> | null)?.groups;
+  if (!Array.isArray(groups)) return;
+  for (const { column: key, operator, value: bound } of groups.flatMap((group) => group?.conditions ?? [])) {
+    if (bound == null || !isSizeOperator(operator)) continue;
+    const type = relationColumnsOf(column)?.find((field) => field.key === key)?.type;
+    if (type === "text" || type === "boolean") throw sizeOperatorError(`${path}.${key}`, operator);
+  }
 }
 
 /**
@@ -133,6 +150,10 @@ export function applyColumnFilters<T extends RowData>(
 ): T[] {
   if (request.globalfilterFns !== undefined && !isBuiltinOperator(request.globalfilterFns)) {
     throw new FilterValueError("globalfilterFns", "지원하지 않는 필터 연산자입니다.");
+  }
+  // 전역 검색은 글자를 찾는다 — 크기 비교를 적은 검색을 부분 일치로 읽지 않는다
+  if (isSizeOperator(request.globalfilterFns ?? "") && normalizeSearchText(String(request.globalFilter ?? ""))) {
+    throw sizeOperatorError("globalfilterFns", request.globalfilterFns!);
   }
   const filters = request.columnFilters ?? [];
   const operators = request.columnFilterFns;
@@ -178,6 +199,7 @@ export function applyColumnFilters<T extends RowData>(
     }
     const column = byId.get(filter.id);
     rejectSizeOperator(filter.id, operator, column);
+    rejectRelationSize(filter.id, filter.value, column);
     probeFilterValue(filter.id, filter.value, operator, column, ctx);
     result = result.filter((row) => matchOrReject(row, filter.id, filter.value, operator, column, ctx));
   }

@@ -11,13 +11,13 @@ import {
   LIST_OPERATORS,
   NUMBER_OPERATORS,
   RELATION_OPERATORS,
-  SIZE_OPERATORS,
   TEXT_OPERATORS,
   isUnsetFilterValue,
   VALUELESS_OPERATORS,
   ANY_OF_SEPARATOR,
   includes,
   category,
+  rejectSizeOperator,
   not,
   or,
 } from "./common.js";
@@ -43,7 +43,6 @@ function scalarCondition(scope: Scope, expr: RawBuilder<unknown>, type: ColumnTy
   if (operator === "isEmpty") return value === false ? sql<SqlBool>`${expr} IS NOT NULL` : sql<SqlBool>`${expr} IS NULL`;
   if (kind === "number" && includes(NUMBER_OPERATORS, operator)) return numberCondition(dialect, expr, operator, value);
   if (kind === "date" && includes(DATE_OPERATORS, operator)) return dateCondition(scope, expr, type, operator, value);
-  if (includes(SIZE_OPERATORS, operator)) throw new PathError(`크기 비교(${operator})는 숫자 · 날짜 열에만 쓸 수 있다`);
   if (kind === "boolean" && includes(BOOLEAN_OPERATORS, operator)) return booleanCondition(dialect, expr, value);
   // 글자 비교로 떨어지면 저장 꼴(1 · true)과 견줘 값이 있는 행이 모두 남았다 — NULL 은 어느 쪽에도 걸리지 않는다
   if (kind === "boolean" && operator === "notEquals") return not(booleanCondition(dialect, expr, value));
@@ -66,6 +65,7 @@ function anyOfCondition(scope: Scope, paths: string[], operator: string, value: 
       const field = scope.field(path);
       if (field.kind === "relation") throw new PathError("관계 경로는 여러 컬럼 필터(`a|b`)에 쓸 수 없다");
       rejectNonScalar(value);
+      rejectSizeOperator(path, field.type, operator);
       if (category(field.type) === "number") rejectUncastable(value, operator);
       conditions.push(scope.wrap(field, scalarCondition(scope, field.sql, field.type, operator, value)));
     } catch (error) {
@@ -97,6 +97,7 @@ function filterCondition(scope: Scope, path: string, operator: string, value: un
       throw new PathError(`관계 경로에는 관계 연산자(hasAny/hasAll/hasChild/hasNotChild)만 쓸 수 있다 (${operator})`);
     }
     rejectNonScalar(value);
+    rejectSizeOperator(path, field.type, operator);
     return scope.wrap(field, scalarCondition(scope, field.sql, field.type, operator, value));
   } catch (error) {
     if (error instanceof TextLogicError) throw textLogicRejection(path, error);

@@ -3,7 +3,7 @@ import { escapeLike } from "../../dialect.js";
 import { PathError, pyRepr, pyStr } from "../../errors.js";
 import type { Field, Scope } from "../scope.js";
 import { readBoolean } from "./boolean.js";
-import { and, or, not, category } from "./common.js";
+import { and, or, not, category, rejectSizeOperator } from "./common.js";
 import { parseDateBound, storedMoments } from "./date.js";
 import { rejectUncastable } from "./number.js";
 
@@ -58,6 +58,7 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
       if (target.kind !== "value") throw new PathError(`관계 필터 조건의 컬럼을 찾을 수 없습니다: ${pyRepr(condition.column)}`);
       if (condition.value !== null && typeof condition.value === "object") throw new PathError("관계 필터 조건의 값은 목록이나 객체일 수 없습니다");
       if (condition.value === null && condition.operator !== "isNull") throw new PathError("비교 값이 비어 있다");
+      rejectSizeOperator(`${field.path}.${condition.column}`, target.type, condition.operator);
       const expr = target.sql;
       const dialect = scope.dialect;
       // 값은 자식 칸 타입으로 읽는다 — 숫자 칸에 숫자 글자는 숫자, 읽을 수 없는 글자는 400(DB 캐스팅 500 이 아니다)

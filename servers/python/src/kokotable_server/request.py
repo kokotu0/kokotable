@@ -97,9 +97,6 @@ TEXT_OPERATORS = [
     "notEmpty",
 ]
 
-#: 크기 비교 — 숫자와 날짜 열에서만 뜻이 있다
-SIZE_OPERATORS = ["lessThan", "lessThanOrEqualTo", "greaterThan", "greaterThanOrEqualTo"]
-
 NUMBER_OPERATORS = [
     "equals",
     "notEquals",

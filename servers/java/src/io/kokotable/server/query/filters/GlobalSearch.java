@@ -11,6 +11,7 @@ final class GlobalSearch {
     static void apply(Scope s, JsonNode request) {
         String needle = Text.normalize(request.path("globalFilter").asText(""));
         if (!needle.isEmpty()) {
+            Common.rejectSizeOperator("globalfilterFns", "text", request.path("globalfilterFns").asText(""));
             JsonNode requested = request.path("globalFilterFields");
             List<String> paths = s.table.globalSearch();
             if (requested.isArray()) {

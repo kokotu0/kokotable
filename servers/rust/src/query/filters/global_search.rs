@@ -4,11 +4,14 @@ impl Ctx<'_> {
     ///
     /// `fields`(요청의 `globalFilterFields`)를 주면 선언 칸과 겹치는 것만 본다 — 허용 밖 이름은 오류 없이
     /// 버린다(숨은 열을 검색어로 떠보는 길을 막는다). 실제로 본 칸을 `self.global_filter_fields` 에 남긴다.
-    pub fn global_condition(&mut self, text: &str, fields: Option<&[String]>) -> Result<Option<Expr>, TableError> {
-        let needle = normalize_search_text(text);
+    pub fn global_condition(&mut self, source: &SourceRequest) -> Result<Option<Expr>, TableError> {
+        let needle = normalize_search_text(&source.global_filter);
+        let fields = source.global_filter_fields.as_deref();
         if needle.is_empty() {
             return Ok(None);
         }
+        let op = source.global_filter_fns.as_deref().unwrap_or("contains");
+        reject_size_operator("globalfilterFns", ColumnType::Text, op)?;
         let pattern = format!("%{}%", escape_like(&needle));
         let allowed = self.table.search_columns();
         let paths: Vec<String> = match fields {

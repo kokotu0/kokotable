@@ -33,6 +33,7 @@ impl Ctx<'_> {
         if value.is_null() && condition.operator != "isNull" {
             return Err(FilterError::Invalid("비교 값이 비어 있다".into()));
         }
+        reject_size_operator(&path, kind, &condition.operator).map_err(FilterError::Fatal)?;
         // 숫자 칸의 빈 글자는 NULL 이다 — 어느 비교에도 걸리지 않는다
         let bound =
             || Ok(self.bind(kind, value).map_err(FilterError::Invalid)?.map_or_else(|| Expr::cust("NULL"), Expr::val));

@@ -38,9 +38,7 @@ pub(crate) fn source_conditions(
         }
     }
     let mut base = ctx.server_conditions();
-    if !source.global_filter.is_empty()
-        && let Some(condition) = ctx.global_condition(&source.global_filter, source.global_filter_fields.as_deref())?
-    {
+    if let Some(condition) = ctx.global_condition(source)? {
         base.push(condition);
     }
     ctx.apply_column_filters(source, &mut base)?;

@@ -357,6 +357,13 @@
         ],
         "rowCount": 2
       }
+    },
+    {
+      "case": "전역 검색에 크기 비교를 적으면 400",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"globalFilter": "김", "globalfilterFns": "greaterThan", "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detail": "globalfilterFns: 크기 비교(greaterThan)는 숫자 · 날짜 열에만 쓸 수 있다"}}
     }
   ]
 }

@@ -720,12 +720,15 @@ def test_has_child_does_not_read_its_value(session: Session, operator, value, ex
     assert sorted(idxs(response)) == expected
 
 
-@pytest.mark.parametrize("value, expected", [(True, []), (False, [1, 2, 4])])
-def test_a_boolean_child_value_has_an_order(session: Session, value, expected) -> None:
-    condition = {"column": "deleted", "operator": "greaterThanOrEqual", "value": value}
+@pytest.mark.parametrize("column", ["deleted", "sku"])
+def test_a_child_that_is_no_number_or_date_has_no_size(session: Session, column) -> None:
+    """앞에 붙던 '해석할 수 없는 컬럼 경로' 가 없다. 경로는 맞다."""
+    condition = {"column": column, "operator": "greaterThanOrEqual", "value": True}
     filters = {
         "columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [condition]}]}}],
         "columnFilterFns": {"items": "hasAny"},
-        "sorting": [{"id": "idx", "desc": False}],
     }
-    assert idxs(WITH_ITEMS.run(session, request(**filters))) == expected
+    with pytest.raises(HTTPException) as error:
+        WITH_ITEMS.run(session, request(**filters))
+    assert error.value.status_code == 400
+    assert error.value.detail == f"items.{column}: 크기 비교(greaterThanOrEqual)는 숫자 · 날짜 열에만 쓸 수 있다"

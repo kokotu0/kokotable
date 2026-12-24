@@ -19,6 +19,12 @@ public final class Common {
         "equals", " = ", "notEquals", " <> ", "lessThan", " < ", "lessThanOrEqualTo", " <= ",
         "greaterThan", " > ", "greaterThanOrEqualTo", " >= ");
 
+    /** 크기 비교는 숫자와 날짜 열에서만 뜻이 있다. 이름은 열 필터(…OrEqualTo)와 관계 조건(…OrEqual)이 다르다. */
+    static void rejectSizeOperator(String path, String type, String op) {
+        if (op.matches("(less|greater)Than.*") && !Set.of("integer", "number", "date", "datetime").contains(type))
+            throw new IllegalArgumentException(path + ": 크기 비교(" + op + ")는 숫자 · 날짜 열에만 쓸 수 있다");
+    }
+
     static String join(List<String> parts, boolean and) {
         return parts.isEmpty() ? "1=1" : "(" + String.join(and ? " AND " : " OR ", parts) + ")";
     }
