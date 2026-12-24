@@ -384,7 +384,7 @@ describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
     expect(rerender().row).toBe(0);
   });
 
-  it("전체 · 일부 판정은 TanStack 과 같다 — 고를 수 없는 행과 하위 행까지", () => {
+  it("전체 · 일부 판정은 TanStack 과 같다 — 고를 수 없는 행 · 하위 행 · 다른 쪽에서 고른 행까지", () => {
     type Tree = { id: string; subRows?: Tree[] };
     const data: Tree[] = [{ id: "a", subRows: [{ id: "a1" }, { id: "a2" }] }, { id: "b" }, { id: "no" }];
     const definition = defineTable<Tree>({
@@ -392,7 +392,8 @@ describe("다시 그릴 때 모든 행을 훑지 않는다", () => {
       tableOptions: { getSubRows: (row) => row.subRows },
     });
     const { result } = renderHook(() => useClientTable(definition));
-    const ids = ["a", "a1", "a2", "b", "no"];
+    // "away" 는 이 쪽에 없는 행이다
+    const ids = ["a", "a1", "a2", "b", "no", "away"];
     const seen = new Set<string>();
     for (let bits = 0; bits < 2 ** ids.length; bits += 1) {
       const picked = Object.fromEntries(ids.filter((_, i) => bits & (1 << i)).map((id) => [id, true]));
