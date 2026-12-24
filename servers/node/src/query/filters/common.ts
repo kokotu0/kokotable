@@ -4,6 +4,7 @@ import type { ColumnType } from "../../table.js";
 /** 한 칸이 여러 열을 보는 필터의 경로 구분자 — `name|memo`. */
 export const ANY_OF_SEPARATOR = "|";
 export const TRUE = sql<SqlBool>`(1 = 1)`;
+export const FALSE = sql<SqlBool>`(1 = 0)`;
 
 export const includes = (list: readonly string[], op: string) => list.includes(op);
 type Category = "number" | "date" | "boolean" | "text";

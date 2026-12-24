@@ -41,6 +41,10 @@ public final class Table {
                     throw new IllegalArgumentException("열 수 없는 관계 열 " + key);
             }
         }
+        // 연 경로 밖의 칸을 전역 검색이 훑으면 검색어가 숨긴 열의 값을 캐는 통로가 된다
+        for (String path : globalSearch)
+            if (!allows(path) || relations.containsKey(path))
+                throw new IllegalArgumentException("globalSearch 가 연 경로 밖이다 " + path);
     }
 
     public String name() { return name; }
@@ -50,6 +54,16 @@ public final class Table {
     public Map<String,Relation> relations() { return relations; }
     public Map<String,Aggregation> aggregations() { return aggregations; }
     public List<String> globalSearch() { return globalSearch; }
+    /** 요청이 이름 댈 수 있는 경로인가 — 드러낸 열 · 관계, 관계에 적은 열. */
+    public boolean allows(String path) {
+        String[] p = path.split("\\.", -1);
+        Relation r = relations.get(p[0]);
+        if (p.length == 1) return r != null || exposed(path);
+        if (r == null || !r.columns().contains(p[1])) return false;
+        if (p.length == 2) return r.table().exposed(p[1]);
+        Relation nested = r.table().relations().get(p[1]);
+        return p.length == 3 && nested != null && nested.columns().contains(p[2]) && nested.table().exposed(p[2]);
+    }
     public boolean exposed(String key) { return columns.containsKey(key) && !columns.get(key).hidden; }
 
     public void requirePhysical(String key) {

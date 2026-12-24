@@ -137,6 +137,35 @@ class TableQueryTest {
         assertEquals(1, literal.at("/meta/total_count").asInt());
     }
 
+    @Test void searchWithoutSearchableColumnsFindsNothing() throws Exception {
+        var numbers = Table.builder("orders").column("idx","integer").column("amount","integer");
+        var emptyList = Table.builder("orders").column("idx","integer").column("name","text").globalSearch();
+        for (var table : List.of(numbers.build(), emptyList.build())) {
+            JsonNode rows = json.valueToTree(TableQuery.run(db, table, json.readTree("{\"globalFilter\":\"zzz\"}"), new Options()));
+            assertEquals(0, rows.at("/meta/total_count").asInt());
+        }
+    }
+
+    @Test void searchPathsAreCheckedWhenTheTableIsDeclared() {
+        for (String path : List.of("nope", "tenant", "customer.name")) {
+            var table = Table.builder("orders").column("idx","integer").hidden("tenant","integer").globalSearch(path);
+            assertTrue(assertThrows(IllegalArgumentException.class, table::build).getMessage().contains(path));
+        }
+    }
+
+    @Test void nullInRelationConditionIsRejected() throws Exception {
+        var lines = Table.builder("lines").column("idx","integer").column("order_idx","integer").column("sku","text").build();
+        var table = Table.builder("orders").column("idx","integer").relation("items",true,lines,"idx","order_idx","sku").build();
+        for (String operator : List.of("equals", "notEquals", "greaterThan", "contains", "notContains")) {
+            var request = json.readTree("""
+                {"columnFilters":[{"id":"items","value":{"groups":[{"conditions":[{"column":"sku","operator":"%s","value":null}]}]}}],
+                 "columnFilterFns":{"items":"hasAny"}}
+                """.formatted(operator));
+            var error = assertThrows(IllegalArgumentException.class, () -> TableQuery.run(db, table, request, new Options()));
+            assertTrue(error.getMessage().contains("비교 값이 비어 있다"), error.getMessage());
+        }
+    }
+
     @Test void groupPathOnChildColumnIsRejected() throws Exception {
         var items = Table.builder("items").column("idx","integer").column("order_idx","integer").column("sku","text").build();
         var parent = Table.builder("orders").column("idx","integer").column("name","text")

@@ -23,13 +23,12 @@ interface RelationConditionInput {
 }
 
 function relationGroups(value: unknown): RelationConditionInput[][] {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return [];
-  const groups = (value as { groups?: unknown }).groups;
-  if (groups === undefined) return [];
-  if (!Array.isArray(groups)) throw new PathError("관계 필터 groups 는 목록이어야 합니다");
+  // 틀린 모양을 조건 없음으로 읽으면 자식이 있는 모든 행이 나간다
+  const groups = (value as { groups?: unknown } | null)?.groups;
+  if (!Array.isArray(groups)) throw new PathError("관계 필터 값은 groups 목록이 있는 객체여야 합니다");
   return groups.map((group) => {
-    const conditions = (group as { conditions?: unknown })?.conditions ?? [];
-    if (group === null || typeof group !== "object" || !Array.isArray(conditions)) {
+    const conditions = (group as { conditions?: unknown } | null)?.conditions;
+    if (!Array.isArray(conditions)) {
       throw new PathError("관계 필터 그룹 형식이 올바르지 않습니다 (conditions 목록 필요)");
     }
     return conditions.map((condition) => {
@@ -58,16 +57,17 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
       const target = scope.field(`${field.path}.${condition.column}`);
       if (target.kind !== "value") throw new PathError(`관계 필터 조건의 컬럼을 찾을 수 없습니다: ${pyRepr(condition.column)}`);
       if (condition.value !== null && typeof condition.value === "object") throw new PathError("관계 필터 조건의 값은 목록이나 객체일 수 없습니다");
+      if (condition.value === null && condition.operator !== "isNull") throw new PathError("비교 값이 비어 있다");
       const expr = target.sql;
       const dialect = scope.dialect;
       // 값은 자식 칸 타입으로 읽는다 — 숫자 칸에 숫자 글자는 숫자, 읽을 수 없는 글자는 400(DB 캐스팅 500 이 아니다)
       const value = () => {
         const raw = condition.value;
         const kind = category(target.type);
-        if (kind === "boolean" && raw !== null) return dialect.value(readBoolean(raw));
+        if (kind === "boolean") return dialect.value(readBoolean(raw));
         // 글자 칸의 숫자는 글자다 — 수로 묶으면 SQLite 가 글자와 다르게 봐 0건이었다
         if (kind === "text" && typeof raw === "number") return dialect.value(String(raw));
-        if (kind !== "number" || raw === null) return dialect.value(raw);
+        if (kind !== "number") return dialect.value(raw);
         rejectUncastable(raw);
         if (typeof raw === "string" && raw.trim() === "") return dialect.value(null);
         return dialect.number(Number(raw));
@@ -85,7 +85,7 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
           // `constructor` 같은 이름은 객체가 물려받은 함수를 준다
           const symbol = Object.hasOwn(RELATION_CONDITION_OPERATORS, condition.operator) && RELATION_CONDITION_OPERATORS[condition.operator];
           if (!symbol) throw new PathError(`Unsupported operator: ${condition.operator}`);
-          if (category(target.type) === "date" && condition.value !== null) {
+          if (category(target.type) === "date") {
             // 같은 시각의 저장 꼴이 둘일 수 있다 — 열 필터(`dateCondition`)와 같은 꼴과 견준다
             const moments = storedMoments(dialect, target.type, parseDateBound(condition.value).wall);
             if (symbol === "=") return sql<SqlBool>`${expr} IN (${sql.join(moments)})`;

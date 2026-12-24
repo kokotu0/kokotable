@@ -24,7 +24,7 @@ final class Linear {
     }
 
     static String condition(Scope s, String op, JsonNode v) {
-        if (!v.path("terms").isArray() || !v.path("relation").isTextual())
+        if (!v.path("terms").isArray() || Objects.requireNonNullElse(v.path("relation").textValue(), "").isEmpty())
             throw new IllegalArgumentException("선형결합 필터에는 relation 과 terms 가 필요하다");
         if (v.path("terms").isEmpty()) return "1=1";
         Relation r = s.field(v.path("relation").asText()).relation();
@@ -32,12 +32,14 @@ final class Linear {
         String id = child(s, r, v.path("target_fk").asText("idx"));
         boolean exists = op.equals("linearExists") || v.path("mode").asText().equals("exists");
         boolean exact = !exists && (op.equals("linearExact") || v.path("mode").asText().equals("exact"));
+        // 요청이 적은 수량 칸은 늘 확인하고, 안 적은 수량 칸은 수량을 보는 항이 있을 때만 찾는다
+        if (v.hasNonNull("quantity_field")) child(s, r, v.path("quantity_field").asText());
         List<String> ids = new ArrayList<>();
         List<String> parts = new ArrayList<>();
         for (JsonNode term : v.path("terms")) {
             String target = s.bind(integer(term.path("target_idx")));
             ids.add(target);
-            String symbol = switch (term.path("quantity_op").asText("gte")) {
+            String symbol = switch (term.has("quantity_op") ? term.get("quantity_op").asText("") : "gte") {
                 case "eq" -> "=";
                 case "gte" -> ">=";
                 case "lte" -> "<=";
@@ -48,7 +50,6 @@ final class Linear {
             String part = id + " = " + target;
             if (term.hasNonNull("quantity")) {
                 long count = integer(term.get("quantity"));
-                // 수량 칸은 수량을 보는 항이 있을 때만 찾는다
                 if (!exists) part += " AND " + child(s, r, v.path("quantity_field").asText("quantity")) + (exact ? "=" : symbol) + s.bind(count);
             }
             parts.add(s.exists(r, part));

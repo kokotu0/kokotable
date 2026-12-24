@@ -57,15 +57,7 @@ public final class Scope {
 
     public void authorize(String path, String origin) {
         if (path == null || path.isEmpty()) throw new IllegalArgumentException(origin + ": 컬럼 경로가 비어 있다");
-        String[] p = path.split("\\.", -1);
-        Relation r = table.relations().get(p[0]);
-        if (p.length == 1 && (r != null || table.exposed(path) || virtuals.containsKey(path))) return;
-        if (p.length >= 2 && r != null && r.columns().contains(p[1])) {
-            if (p.length == 2 && r.table().exposed(p[1])) return;
-            Relation nested = r.table().relations().get(p[1]);
-            if (p.length == 3 && nested != null && nested.columns().contains(p[2]) && nested.table().exposed(p[2])) return;
-        }
-        throw Errors.denied(origin,path);
+        if (!virtuals.containsKey(path) && !table.allows(path)) throw Errors.denied(origin,path);
     }
 
     public Field column(Table source, String alias, String name) {

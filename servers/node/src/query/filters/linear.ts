@@ -17,7 +17,7 @@ const QUANTITY_COMPARISON = { eq: "=", gte: ">=", lte: "<=", gt: ">", lt: "<" };
 
 export function linearCondition(scope: Scope, operator: string, value: unknown): RawBuilder<SqlBool> | null {
   const input = value as Partial<LinearFilterValue>;
-  if (!Array.isArray(input?.terms) || typeof input.relation !== "string") throw badRequest("선형결합 필터에는 relation 과 terms 가 필요하다");
+  if (!Array.isArray(input?.terms) || typeof input.relation !== "string" || !input.relation) throw badRequest("선형결합 필터에는 relation 과 terms 가 필요하다");
   if (!input.terms.length) return null;
   scope.authorize(input.relation, "columnFilters");
   const field = scope.field(input.relation);
@@ -32,17 +32,18 @@ export function linearCondition(scope: Scope, operator: string, value: unknown):
   };
   const id = childColumn(input.target_fk ?? "idx");
   const exists = operator === "linearExists" || input.mode === "exists";
-  // 수량 칸은 수량을 보는 항이 있을 때만 묻는다 — 없으면 수량 칸이 없는 관계에도 건다
-  const quantity = !exists && input.terms.some((term) => term?.quantity != null) ? childColumn(input.quantity_field ?? "quantity") : null;
+  // 요청이 적은 수량 칸은 늘 확인하고, 안 적은 수량 칸은 수량을 보는 항이 있을 때만 묻는다 — 없으면 수량 칸이 없는 관계에도 건다
+  const readsQuantity = !exists && input.terms.some((term) => term?.quantity != null);
+  const quantity = input.quantity_field != null || readsQuantity ? childColumn(input.quantity_field ?? "quantity") : null;
   const exact = !exists && (operator === "linearExact" || input.mode === "exact");
   const matches = input.terms.map((term) => {
     if (!Number.isSafeInteger(term?.target_idx) || (term.quantity != null && !Number.isSafeInteger(term.quantity))) {
       throw badRequest("선형결합 필터의 대상과 수량은 정수여야 한다");
     }
-    const op = term.quantity_op ?? "gte";
+    const op = term.quantity_op === undefined ? "gte" : term.quantity_op;
     if (!Object.hasOwn(QUANTITY_COMPARISON, op)) throw badRequest("선형결합 필터의 수량 연산자가 올바르지 않다");
     const parts = [sql<SqlBool>`${id} = ${term.target_idx}`];
-    if (quantity && term.quantity != null) {
+    if (!exists && quantity && term.quantity != null) {
       parts.push(sql<SqlBool>`${quantity} ${sql.raw(exact ? "=" : QUANTITY_COMPARISON[op])} ${term.quantity}`);
     }
     return scope.exists(field.relation, and(parts));

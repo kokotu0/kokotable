@@ -31,9 +31,17 @@ impl Ctx<'_> {
             let truthy = Value::Bool(true);
             let value = if valueless && filter.value.is_null() { &truthy } else { &filter.value };
             // 선형결합 필터는 관계를 값의 `relation` 에서 읽는다 — 필터 id 는 화면의 칸 이름일 뿐이다
-            let path = match value.get("relation").and_then(Value::as_str) {
-                Some(relation) if op.starts_with("linear") => relation,
-                _ => filter.id.as_str(),
+            let path = if op.starts_with("linear") {
+                let relation = value.get("relation").and_then(Value::as_str).filter(|name| !name.is_empty());
+                let (Some(relation), Some(terms)) = (relation, value.get("terms").and_then(Value::as_array)) else {
+                    return Err(TableError::bad_request("선형결합 필터에는 relation 과 terms 가 필요하다"));
+                };
+                if terms.is_empty() {
+                    continue;
+                }
+                relation
+            } else {
+                filter.id.as_str()
             };
             if path.contains(ANY_OF) {
                 let parts: Vec<&str> = path.split(ANY_OF).map(str::trim).filter(|p| !p.is_empty()).collect();

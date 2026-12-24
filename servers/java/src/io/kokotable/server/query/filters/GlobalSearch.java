@@ -19,16 +19,13 @@ final class GlobalSearch {
                 paths = new ArrayList<>(names);
             }
             List<String> parts = new ArrayList<>();
-            List<String> searched = new ArrayList<>();
             for (String path : paths) {
                 Field f = s.field(path);
-                if (f.relation() == null) {
-                    parts.add(s.wrap(f, Text.term(s, f.sql(), "fuzzy", needle)));
-                    searched.add(path);
-                }
+                parts.add(s.wrap(f, Text.term(s, f.sql(), "fuzzy", needle)));
             }
-            if (requested.isArray()) s.globalFilterFields = searched;
-            s.where(Common.join(parts, false));
+            if (requested.isArray()) s.globalFilterFields = paths;
+            // 볼 칸이 하나도 없으면 맞는 행도 없다 — 조건 없이 두면 찾지 못한 검색어에 모든 행이 나간다
+            s.where(parts.isEmpty() ? "1=0" : Common.join(parts, false));
         }
     }
 }

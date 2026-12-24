@@ -45,6 +45,19 @@ describe("defineTable", () => {
   });
 });
 
+describe("전역 검색", () => {
+  const numbers = { idx: { type: "integer" as const }, amount: { type: "integer" as const } };
+  it("찾을 글자 열이 없는 표는 검색어가 있으면 0건", async () => {
+    const table = defineTable({ name: "orders", columns: numbers });
+    expect(ids(await runTableRequest(seeded.db, table, { globalFilter: "zzz" }))).toEqual([]);
+    expect(ids(await runTableRequest(seeded.db, table, { pagination: page }))).toHaveLength(16);
+  });
+  it("검색 칸을 빈 목록으로 적어도 0건", async () => {
+    const table = defineTable({ name: "orders", columns: { ...numbers, name: { type: "text" } }, globalSearch: [] });
+    expect(ids(await runTableRequest(seeded.db, table, { globalFilter: "김" }))).toEqual([]);
+  });
+});
+
 describe("runTableRequest 선택", () => {
   it("where 는 목록과 총 건수에 함께 걸린다", async () => {
     const body = await runTableRequest(seeded.db, orders, { sorting: [{ id: "idx" }], pagination: page }, { where: (col) => sql`${col("customer_idx")} = ${1}` });
@@ -112,6 +125,13 @@ describe("관계 필터", () => {
     const value = { groups: [{ conditions: [{ column: "deleted", operator: "equals", value: true }] }] };
     const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }));
     expect(detail).toBe("columnFilters: 허용되지 않은 컬럼 경로 — 'items.deleted'");
+  });
+  it("조건의 값이 null 이면 400 — 빈 칸은 isNull 로 찾는다", async () => {
+    for (const operator of ["equals", "notEquals", "greaterThan", "contains", "notContains"]) {
+      const value = { groups: [{ conditions: [{ column: "sku", operator, value: null }] }] };
+      const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }));
+      expect(detail).toContain("items: 비교 값이 비어 있다");
+    }
   });
   it("조건의 연산자가 글자가 아니면 400", async () => {
     for (const operator of [{ toString: 1 }, ["equals"]]) {

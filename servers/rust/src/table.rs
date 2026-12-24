@@ -184,7 +184,8 @@ pub struct Table {
     filter_relations: Vec<String>,
     pub computed: Vec<Computed>,
     pub soft_delete: Option<String>,
-    pub global_search: Vec<String>,
+    /// None 이면 드러낸 글자 열을 모두 찾는다
+    pub global_search: Option<Vec<String>>,
     pub limits: TableLimits,
     /// 상대 기간 필터의 기준일. None 이면 서버의 오늘을 쓴다.
     pub period_date: Option<chrono::NaiveDate>,
@@ -201,7 +202,7 @@ impl Table {
             filter_relations: Vec::new(),
             computed: Vec::new(),
             soft_delete: None,
-            global_search: Vec::new(),
+            global_search: None,
             limits: TableLimits::default(),
             period_date: None,
             aggregations: indexmap::IndexMap::new(),
@@ -291,13 +292,30 @@ impl Table {
     }
 
     /// 전역 검색 칸 — 적은 칸만 찾는다(공백을 지운 대소문자 무시 부분 일치). `customer.name` 처럼 관계 경로도 된다.
+    /// 적은 열과 관계는 먼저 선언한다. 부르지 않으면 드러낸 글자 열을 모두 찾는다.
     pub fn global_search<I, S>(mut self, columns: I) -> Self
     where
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
-        self.global_search = columns.into_iter().map(Into::into).collect();
+        let columns: Vec<String> = columns.into_iter().map(Into::into).collect();
+        for path in &columns {
+            let declared = self.exposed_column(path).is_some()
+                || self.find_computed(path).is_some()
+                || path.rsplit_once('.').is_some_and(|(relation, column)| {
+                    self.find_relation(relation).is_some_and(|relation| relation.column_type(column).is_some())
+                });
+            assert!(declared, "{}: 전역 검색 칸 '{}' 가 드러낸 열이 아니다", self.name, path);
+        }
+        self.global_search = Some(columns);
         self
+    }
+
+    pub(crate) fn search_columns(&self) -> Vec<String> {
+        self.global_search.clone().unwrap_or_else(|| {
+            let textual = self.columns.iter().filter(|column| column.exposed && column.kind.is_textual());
+            textual.map(|column| column.name.clone()).collect()
+        })
     }
 
     /// 이 표의 그룹 집계 함수를 등록한다. 빈 이름과 내장·기등록 이름은 선언 오류다.

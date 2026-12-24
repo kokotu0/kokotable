@@ -42,7 +42,6 @@ export function applyGlobalFilter<T extends RowData>(
   if (!needle) return rows;
 
   const fields = options.globalFilterFields ?? defaultGlobalFilterFields(columns);
-  if (fields.length === 0) return rows;
 
   const matches = (value: unknown) => value != null && normalizeSearchText(String(value)).includes(needle);
   const byId = columnMap(columns);
@@ -54,6 +53,7 @@ export function applyGlobalFilter<T extends RowData>(
     return (row: T) => matchesPath(row, keys, matches);
   });
 
+  // 볼 열이 하나도 없으면 맞는 행도 없다 — 서버도 0건이다
   return rows.filter((row) => tests.some((test) => test(row)));
 }
 

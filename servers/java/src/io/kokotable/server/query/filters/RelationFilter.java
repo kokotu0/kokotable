@@ -14,11 +14,12 @@ final class RelationFilter {
         if (op.equals("hasNotChild")) return "NOT (" + any + ")";
         if (!op.equals("hasAny") && !op.equals("hasAll"))
             throw new IllegalArgumentException(path + ": 관계 경로에는 관계 연산자만 쓸 수 있다");
-        if (v.has("groups") && !v.path("groups").isArray())
-            throw new IllegalArgumentException("관계 필터 groups 는 목록이어야 합니다");
+        // 틀린 모양을 조건 없음으로 읽으면 자식이 있는 모든 행이 나간다
+        if (!v.path("groups").isArray())
+            throw new IllegalArgumentException(path + ": 관계 필터 값은 groups 목록이 있는 객체여야 합니다");
         List<String> groups = new ArrayList<>();
         for (JsonNode group : v.path("groups")) {
-            if (!group.isObject() || (group.has("conditions") && !group.path("conditions").isArray()))
+            if (!group.path("conditions").isArray())
                 throw new IllegalArgumentException("관계 필터 그룹 형식이 올바르지 않습니다 (conditions 목록 필요)");
             List<String> parts = new ArrayList<>();
             for (JsonNode c : group.path("conditions")) {
@@ -40,6 +41,7 @@ final class RelationFilter {
         if (f.relation() != null) throw new IllegalArgumentException("관계 필터 조건의 컬럼을 찾을 수 없습니다: " + path);
         if (v.isContainerNode()) throw new IllegalArgumentException(path + ": 관계 필터 조건의 값은 목록이나 객체일 수 없습니다");
         if (op.equals("isNull")) return f.sql() + (v.equals(BooleanNode.TRUE) ? " IS NULL" : " IS NOT NULL");
+        if (v.isNull()) throw new IllegalArgumentException(path + ": 비교 값이 비어 있다");
         // 텍스트 필터처럼 대소문자를 가리지 않는다
         if (op.equals("contains") || op.equals("notContains")) return Text.term(s, f.sql(), op, v.asText());
         // 관계 조건의 연산자는 Python · Node · Rust 와 같은 목록만 받는다
