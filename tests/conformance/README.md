@@ -64,7 +64,7 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 
 | 파일 | 무엇 |
 |---|---|
-| `seed/schema.sqlite.sql` · `seed/schema.postgres.sql` | 씨앗 테이블 일곱(같은 테이블 · 같은 열, 방언만 다름) |
+| `seed/schema.sqlite.sql` · `seed/schema.postgres.sql` | 씨앗 테이블 열(같은 테이블 · 같은 열, 방언만 다름) |
 | `seed/rows.json` | 씨앗 행 — 테이블 이름 → 행 배열 |
 | `seed/tables.json` | 서버 표 선언 — 백엔드마다 이것을 자기 코드로 옮긴다. 클라이언트 실행기도 이 파일로 열 정의를 만든다 |
 | `cases/*.json` | 케이스 — 영역마다 한 파일(파일 이름이 영역) |
@@ -84,7 +84,7 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 
 ## 씨앗
 
-테이블 일곱입니다. 열 종류는 `seed/tables.json` 의 `type` 이고, 저장 꼴은 방언마다 아래와 같습니다. **SQLite 는 날짜 · 시각을 글자로 견주므로 모든 백엔드가 같은 꼴로 넣고, 같은 꼴로 값을 묶어(bind) 견줘야 합니다.**
+테이블 열입니다. 열 종류는 `seed/tables.json` 의 `type` 이고, 저장 꼴은 방언마다 아래와 같습니다. **SQLite 는 날짜 · 시각을 글자로 견주므로 모든 백엔드가 같은 꼴로 넣고, 같은 꼴로 값을 묶어(bind) 견줘야 합니다.**
 
 | `type` | SQLite | PostgreSQL | rows.json |
 |---|---|---|---|
@@ -98,11 +98,11 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 - 시각은 **시간대 없는 벽시계 값(Asia/Seoul)** 입니다. 넣을 때도 꺼낼 때도 시간대를 옮기지 않습니다. `2026-01-31 23:59:59` 는 1월이고 `2025-12-31 23:30:00` 은 12월입니다(UTC 로 옮기면 틀립니다).
 - 글자 순서는 코드 포인트 순(SQLite `BINARY`, Postgres `COLLATE "C"`)입니다 — DB 를 만든 로캘에 매이지 않게. 영문이 한글 앞입니다. 대소문자만 다른 글자의 순서는 클라이언트 모드(소문자로 견줌)와 다를 수 있어(문서에 적힌 차이) 케이스가 다루지 않습니다.
 - SQLite 에는 `regexp_replace(text, pattern, replacement, flags)` 가 없어 백엔드가 연결마다 등록합니다(공백을 지우는 `fuzzy` · 전역 검색이 씁니다. Python 은 `kokotable_server.sqlite_compat`). 다른 방법으로 같은 뜻을 내도 됩니다.
-- 행: 고객 5 · 주문 16(그중 soft delete 2) · 품목 15(그중 soft delete 1) · 예전 케이스 파일의 행(`parity_rows` 6 · `stage_rows` 12) · 사용자 집계용 `percentile_rows` 12 · 상대 기간의 경계(지금 2026-02-15 12:00)마다 1초 전과 그 시각을 둔 `period_rows` 30. NULL · 동점 · 한글 · 대소문자 섞인 영문 · `%` · `_` · 빈 글자 · 공백만 · 달을 넘는 시각 · 자정 경계가 들어 있습니다.
+- 행: 고객 5 · 주문 16(그중 soft delete 2) · 품목 15(그중 soft delete 1) · 예전 케이스 파일의 행(`parity_rows` 6 · `stage_rows` 12) · 사용자 집계용 `percentile_rows` 12 · 상대 기간의 경계(지금 2026-02-15 12:00)마다 1초 전과 그 시각을 둔 `period_rows` 30 · 목록 안의 목록을 보는 출고 4 · 줄 6(그중 soft delete 1) · 부품 8(그중 soft delete 2). NULL · 동점 · 한글 · 대소문자 섞인 영문 · `%` · `_` · 빈 글자 · 공백만 · 달을 넘는 시각 · 자정 경계가 들어 있습니다.
 
 ## 서버 표 선언
 
-백엔드는 프론트 열 정의를 믿지 않고 **서버 코드에** 어느 테이블의 어느 열을 열지 적습니다(Python 은 `TableQuery(model, response_model, …)`, 예: `servers/python/examples/conformance/app.py` 의 `TABLES`). 이 묶음이 기대하는 선언은 `seed/tables.json` 과 같습니다.
+백엔드는 프론트 열 정의를 믿지 않고 **서버 코드에** 어느 테이블의 어느 열을 열지 적습니다(Python 은 `TableQuery(select(Order), request=OrderRow, response=OrderRow, …)`, 예: `servers/python/examples/conformance/app.py` 의 `TABLES`). 이 묶음이 기대하는 선언은 `seed/tables.json` 과 같습니다.
 
 | 표 | 연 열 | 관계 | soft delete | 계산 필드 | 전역 검색 칸 |
 |---|---|---|---|---|---|
@@ -113,10 +113,14 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 | `parity_rows` | `idx` · `name` text? · `amount` integer? | — | 없음 | — | `name` |
 | `stage_rows` | `idx` · `name` text · `region` text? · `score` integer? · `amount` number? | — | 없음 | — | `name` `region` |
 | `period_rows` | `idx` · `name` text · `created_at` datetime | — | 없음 | — | `name` |
+| `shipments` | `idx` · `no` text · `status` enum(`대기` `완료`) · `amount` integer | `lines` 1:N → `shipment_lines` (`idx` = `shipment_idx`, 열 `idx` `product` `qty`, 자식 soft delete `deleted`) | 없음 | — | `no` `status` |
+| `shipment_lines` | `idx` · `shipment_idx` integer · `product` text · `qty` integer | `parts` 1:N → `shipment_parts` (`idx` = `line_idx`, 열 `idx` `part` `qty`, 자식 soft delete `deleted`) | `deleted` | — | `product` |
+| `shipment_parts` | `idx` · `line_idx` integer · `part` text · `qty` integer | — | `deleted` | — | `part` |
 
 (`?` 는 NULL 을 허용.) 숨긴 열 — `orders.customer_idx` · `orders.secret` · `deleted` — 은 DB 에는 있지만 응답에 싣지 않고, 요청이 그 열을 필터 · 정렬 · 묶기 · 집계 · 가상 열 식 · 피벗 축에 쓰면 400 입니다. 관계에 적지 않은 자식 열(`items.deleted`)도 400 입니다.
 
-- **1:N 경로**: `items.sku` 같은 열로 일반 필터를 걸면 일치하는 자식이 여럿이어도 부모는 한 번만 남습니다. 부모마다 값이 여럿일 수 있어 정렬 · 가상 열 식에 쓰면 네 백엔드 모두 400 입니다. 묶기는 Python 이 자식마다 한 줄로 펼치고 Node · Rust · Java 는 400 입니다.
+- **1:N 경로**: `items.sku` 같은 열로 일반 필터를 걸면 일치하는 자식이 여럿이어도 부모는 한 번만 남습니다. 부모마다 값이 여럿일 수 있어 정렬 · 가상 열 식에 쓰면 네 백엔드 모두 400 입니다. 묶기는 Python 만 받고 Node · Rust · Java 는 400 입니다.
+- **목록 기능**(`needs: "lists"`): 목록의 값을 행마다 하나로 줄인 열(`lines.qty:sum` · `max` · `min` · `count`), 목록의 열로 묶기, 목록 안의 목록(`lines.parts`)에 거는 조건입니다. 줄로 묶어도 출고의 건수와 금액은 출고마다 한 번만 셉니다. 지금은 Python 과 클라이언트 모드가 답합니다. 없는 서버는 조용히 다른 답을 내지 않고 400 이어야 합니다.
 - **soft delete**: `deleted` 가 참인 행은 목록 · 총 건수 · 그룹 · 집계 · 피벗에서 기본으로 빠집니다. 1:N 경로(`items.*` 필터, `hasChild`)와 응답의 자식 목록도 지운 자식을 세지 않습니다. 부모가 지워진 품목 자체는 `order_items` 에 남습니다.
 - **계산 필드**: DB 에 없는 열을 서버가 식으로 계산해 응답 행에 싣고, 필터 · 정렬 · 묶기 · 집계에 같은 값으로 씁니다.
 - **전역 검색 칸**: 적은 칸만 찾습니다. 자동으로 다른 칸을 더하면 클라이언트 모드와 답이 갈립니다.
@@ -168,6 +172,7 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 | `pivot` | 있으면 피벗 케이스 — `request` 는 소스 필터(SourceRequest), 이 값이 `spec` |
 | `expect` | 아래 '비교' |
 | `knownClientGap` | 문서에 적힌 두 모드 차이. 기대값은 서버 답이고, 클라이언트 실행기는 답이 **다른지**를 본다(같아지면 빨간불 — 표시를 걷을 때) |
+| `needs` | `"lists"` 면 목록 기능이 있어야 답하는 케이스. 그 기능이 없는 서버의 실행기는 `expect` 대신 상태 400 을 기대한다(HTTP 실행기는 `--without lists`, Node · Rust 는 실행기 안에 적혀 있다). 서버가 기능을 갖추면 그 표시만 걷는다 |
 | `note` | 사람이 읽는 덧말 |
 
 ## 비교

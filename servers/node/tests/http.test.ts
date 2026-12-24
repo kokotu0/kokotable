@@ -12,7 +12,7 @@ const PG_URL = process.env.KOKO_CONFORMANCE_PG_URL;
 
 function runHttpRunner(base: string): Promise<{ code: number | null; output: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(REPO_ROOT, "tests/conformance/conformance.mjs"), base], { cwd: REPO_ROOT });
+    const child = spawn(process.execPath, [path.join(REPO_ROOT, "tests/conformance/conformance.mjs"), base, "--without", "lists"], { cwd: REPO_ROOT });
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));

@@ -7,6 +7,7 @@ import {
   fromPivotResponse,
   fromTableResponse,
   loadCases,
+  withoutFeatures,
   type ActualResult,
   type ConformanceCase,
 } from "../../../tests/conformance/compare.mjs";
@@ -16,7 +17,8 @@ import { TABLES } from "../examples/conformance/tables.js";
 import { TableQueryError, runPivot, runTableRequest } from "../src/index.js";
 
 const PG_URL = process.env.KOKO_CONFORMANCE_PG_URL;
-const SERVER_CASES = loadCases().filter((c) => c.modes.includes("server"));
+// 이 서버는 목록 안의 목록과 줄인 열을 아직 답하지 못한다 — 그 케이스는 400 이어야 한다
+const SERVER_CASES = withoutFeatures(loadCases(), ["lists"]).filter((c) => c.modes.includes("server"));
 const ERROR_CASES = SERVER_CASES.filter((c) => c.expect.error && !c.pivot);
 const name = (c: ConformanceCase) => `${c.area} / ${c.case}`;
 

@@ -32,6 +32,11 @@ export function loadCases() {
   return out;
 }
 
+/** `without` 의 기능이 필요한 케이스를 그 기능이 없는 서버의 기대(400)로 바꾼다 — 답하지 못하면 거절해야 한다. */
+export function withoutFeatures(cases, without) {
+  return cases.map((c) => (without.includes(c.needs) ? { ...c, expect: { error: { status: 400 } } } : c));
+}
+
 export function loadTables() {
   return readJson(path.join(CONFORMANCE_DIR, "seed/tables.json")).tables;
 }

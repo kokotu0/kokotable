@@ -42,8 +42,20 @@ final class Tables {
         var period = Table.builder("period_rows")
                 .column("idx", "integer").column("name", "text").column("created_at", "datetime")
                 .globalSearch("name").build();
+        var parts = Table.builder("shipment_parts")
+                .column("idx", "integer").column("line_idx", "integer").column("part", "text").column("qty", "integer")
+                .hidden("deleted", "boolean").softDelete("deleted").globalSearch("part").build();
+        var lines = Table.builder("shipment_lines")
+                .column("idx", "integer").column("shipment_idx", "integer").column("product", "text").column("qty", "integer")
+                .hidden("deleted", "boolean").softDelete("deleted")
+                .relation("parts", true, parts, "idx", "line_idx", "idx", "part", "qty")
+                .globalSearch("product").build();
+        var shipments = Table.builder("shipments")
+                .column("idx", "integer").column("no", "text").column("status", "enum").column("amount", "integer")
+                .relation("lines", true, lines, "idx", "shipment_idx", "idx", "product", "qty")
+                .globalSearch("no", "status").build();
         return Map.of("customers", customers, "order_items", items, "orders", orders,
                 "parity_rows", parity, "percentile_rows", percentile, "stage_rows", stage,
-                "period_rows", period);
+                "period_rows", period, "shipments", shipments, "shipment_lines", lines, "shipment_parts", parts);
     }
 }

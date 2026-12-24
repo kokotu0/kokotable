@@ -56,8 +56,8 @@ check() {
     node "$@" &
     checks="$checks $!"
 }
-check ../../tests/conformance/conformance.mjs "$sqliteUrl"
-check ../../tests/conformance/conformance.mjs "$pgUrl"
+check ../../tests/conformance/conformance.mjs "$sqliteUrl" --without lists
+check ../../tests/conformance/conformance.mjs "$pgUrl" --without lists
 check tests/parity.mjs "$sqliteUrl" "$pgUrl"
 if [ -n "${1:-}" ]; then
     demoUrl=$(url demo)

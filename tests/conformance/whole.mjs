@@ -131,6 +131,8 @@ function compare(a, b, path, crossDB) {
 // 고정 공통 시험을 모두 거친 뒤 피벗 응답 원문만 따로 대조할 수 있다.
 const pivotOnly = process.env.KOKO_COMPARE_PIVOT === "1";
 const pivotNames = new Set(loadCases().filter(c => c.pivot).map(c => c.case));
+// 목록 기능이 있는 서버는 Python 뿐이다 — 나머지는 400 이라 서로 견줄 답이 없다
+const lists = new Set(loadCases().filter(c => c.needs).map(c => c.case));
 const checks = pivotOnly ? probes.filter(([path]) => path.endsWith("/pivot")) : probes;
 for (const db of ["sqlite", "postgres"]) {
   const pivotRows = read(`pivot-${db}`);
@@ -153,7 +155,7 @@ for (const db of ["sqlite", "postgres"]) {
     const rows = responses[key];
     assert.equal(rows.length, baseline.length);
     rows.forEach((row, i) => {
-      if (engine !== "python") compare(baseline[i], row, key + " " + row.name, false);
+      if (engine !== "python" && !lists.has(row.name)) compare(baseline[i], row, key + " " + row.name, false);
       if (db === "postgres") compare(responses["sqlite-" + engine][i], row, key + " " + row.name, true);
     });
   }

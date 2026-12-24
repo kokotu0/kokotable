@@ -18,7 +18,7 @@ import type { GroupTreeNode } from "../grouping/grouping";
 import type { TableColumnDefs } from "../types/column";
 import type { TableRequest } from "../contract";
 import {
-  loadRows, loadTables, type ActualResult, type ColumnDecl, type ConformanceCase, type TableDecl,
+  loadRows, loadTables, type ActualResult, type ColumnDecl, type ConformanceCase, type RelationDecl, type TableDecl,
 } from "../../../../tests/conformance/compare.mjs";
 
 type Row = Record<string, unknown> & RowData;
@@ -61,12 +61,24 @@ function column(key: string, type: ColumnDecl["type"], value?: (row: Row) => unk
   }
 }
 
+/** 목록 하나의 열 — 관계 열과, 숫자 열마다 줄인 열 넷. 목록 안의 목록도 같게 둔다. */
+function listColumns(path: string, relation: RelationDecl): Array<KokoColumnInput<Row>> {
+  const target = TABLES[relation.table]!;
+  const numbers = relation.columns.filter((key) => ["integer", "number"].includes(target.columns[key]!.type));
+  return [
+    { type: "relation", key: path, header: path } as never,
+    ...numbers.flatMap((key) => (["sum", "max", "min", "count"] as const).map((reduce) =>
+      ({ type: "number", key: `${path}.${key}`, reduce, header: `${path}.${key}` }) as never)),
+    ...Object.entries(target.relations ?? {}).flatMap(([name, child]) => listColumns(`${path}.${name}`, child)),
+  ];
+}
+
 function columnsOf(decl: TableDecl): TableColumnDefs<Row> {
   const defs: Array<KokoColumnInput<Row>> = [];
   for (const [key, col] of Object.entries(decl.columns)) if (col.exposed !== false) defs.push(column(key, col.type));
   for (const [name, relation] of Object.entries(decl.relations ?? {})) {
     if (relation.kind === "oneToMany") {
-      defs.push({ type: "relation", key: name, header: name } as never);
+      defs.push(...listColumns(name, relation));
       continue;
     }
     const target = TABLES[relation.table]!;
@@ -82,26 +94,25 @@ function pick(row: Record<string, unknown>, keys: string[]): Row {
   return Object.fromEntries(keys.map((key) => [key, row[key]])) as Row;
 }
 
-/** 클라이언트가 받는 행 — 살아 있는 행 · 드러낸 열 · 관계를 붙인 모양(서버 응답 행과 같은 모양). */
+/** 관계를 붙인다 — 목록 안의 목록까지, 살아 있는 줄만(서버 응답 행과 같은 모양). */
+function attach(decl: TableDecl, source: Record<string, unknown>, row: Row): Row {
+  for (const [name, relation] of Object.entries(decl.relations ?? {})) {
+    const target = TABLES[relation.table]!;
+    const linked = SEED[relation.table]!
+      .filter((other) => other[relation.remoteKey] === source[relation.localKey])
+      .map((other) => [other, pick(other, relation.columns)] as const);
+    row[name] = relation.kind === "manyToOne"
+      ? linked[0]?.[1] ?? null
+      : linked.filter(([other]) => !(relation.softDelete && other[relation.softDelete])).map(([other, child]) => attach(target, other, child));
+  }
+  return row;
+}
+
+/** 클라이언트가 받는 행 — 살아 있는 행 · 드러낸 열 · 관계를 붙인 모양. */
 function liveRows(name: string): Row[] {
   const decl = TABLES[name]!;
-  const alive = (table: string, soft: string | undefined) =>
-    SEED[table]!.filter((row) => !(soft && row[soft]));
   const exposed = Object.entries(decl.columns).filter(([, col]) => col.exposed !== false).map(([key]) => key);
-  return alive(name, decl.softDelete).map((source) => {
-    const row = pick(source, exposed);
-    for (const [relName, relation] of Object.entries(decl.relations ?? {})) {
-      if (relation.kind === "manyToOne") {
-        const target = SEED[relation.table]!.find((other) => other[relation.remoteKey] === source[relation.localKey]);
-        row[relName] = target ? pick(target, relation.columns) : null;
-      } else {
-        row[relName] = alive(relation.table, relation.softDelete)
-          .filter((child) => child[relation.remoteKey] === source[relation.localKey])
-          .map((child) => pick(child, relation.columns));
-      }
-    }
-    return row;
-  });
+  return SEED[name]!.filter((row) => !(decl.softDelete && row[decl.softDelete])).map((source) => attach(decl, source, pick(source, exposed)));
 }
 
 const TABLE_CACHE = new Map<string, { decl: TableDecl; columns: TableColumnDefs<Row>; rows: Row[] }>();

@@ -103,6 +103,49 @@ export const periodRows = defineTable({
   globalSearch: ["name"],
 });
 
+const shipmentParts = defineTable({
+  name: "shipment_parts",
+  columns: {
+    idx: { type: "integer" },
+    line_idx: { type: "integer" },
+    part: { type: "text" },
+    qty: { type: "integer" },
+    deleted: { type: "boolean", hidden: true },
+  },
+  softDelete: "deleted",
+  globalSearch: ["part"],
+});
+
+const shipmentLines = defineTable({
+  name: "shipment_lines",
+  columns: {
+    idx: { type: "integer" },
+    shipment_idx: { type: "integer" },
+    product: { type: "text" },
+    qty: { type: "integer" },
+    deleted: { type: "boolean", hidden: true },
+  },
+  relations: {
+    parts: { kind: "oneToMany", table: shipmentParts, localKey: "idx", remoteKey: "line_idx", columns: ["idx", "part", "qty"], softDelete: "deleted" },
+  },
+  softDelete: "deleted",
+  globalSearch: ["product"],
+});
+
+const shipments = defineTable({
+  name: "shipments",
+  columns: {
+    idx: { type: "integer" },
+    no: { type: "text" },
+    status: { type: "enum", values: ["대기", "완료"] },
+    amount: { type: "integer" },
+  },
+  relations: {
+    lines: { kind: "oneToMany", table: shipmentLines, localKey: "idx", remoteKey: "shipment_idx", columns: ["idx", "product", "qty"], softDelete: "deleted" },
+  },
+  globalSearch: ["no", "status"],
+});
+
 export const TABLES: Record<string, KokoTableOptions> = {
   customers,
   orders,
@@ -111,4 +154,7 @@ export const TABLES: Record<string, KokoTableOptions> = {
   percentile_rows: percentileRows,
   stage_rows: stageRows,
   period_rows: periodRows,
+  shipments,
+  shipment_lines: shipmentLines,
+  shipment_parts: shipmentParts,
 };

@@ -1,4 +1,4 @@
-"""공통 시험 묶음(tests/conformance/)의 Python 기준 백엔드 — 씨앗 DB 위에 표 일곱을 TableQuery 로 연다.
+"""공통 시험 묶음(tests/conformance/)의 Python 기준 백엔드 — 씨앗 DB 위에 표 열을 TableQuery 로 연다.
 
     python -m examples.conformance.app --port 8790                 # servers/python/ 에서, SQLite 임시 파일
     python -m examples.conformance.app --port 8790 --url postgresql+psycopg://...
@@ -132,6 +132,39 @@ class PeriodRow(ConformanceTable, table=True):
     created_at: datetime = _datetime(nullable=False)
 
 
+class Shipment(ConformanceTable, table=True):
+    __tablename__ = "shipments"
+
+    idx: int = Field(primary_key=True)
+    no: str
+    status: str
+    amount: int
+
+    lines: List["ShipmentLine"] = Relationship()
+
+
+class ShipmentLine(ConformanceTable, table=True):
+    __tablename__ = "shipment_lines"
+
+    idx: int = Field(primary_key=True)
+    shipment_idx: int = Field(foreign_key="shipments.idx")
+    product: str
+    qty: int
+    deleted: bool = Field(default=False, deleted=True)
+
+    parts: List["ShipmentPart"] = Relationship()
+
+
+class ShipmentPart(ConformanceTable, table=True):
+    __tablename__ = "shipment_parts"
+
+    idx: int = Field(primary_key=True)
+    line_idx: int = Field(foreign_key="shipment_lines.idx")
+    part: str
+    qty: int
+    deleted: bool = Field(default=False, deleted=True)
+
+
 # ── 응답 모양 = 클라이언트가 이름 댈 수 있는 경계 (tables.json 의 exposed · relations.columns) ──
 
 
@@ -205,6 +238,35 @@ class PeriodRowOut(SQLModel):
     created_at: datetime
 
 
+class ShipmentPartRef(SQLModel):
+    idx: int
+    part: str
+    qty: int
+
+
+class ShipmentLineRef(SQLModel):
+    idx: int
+    product: str
+    qty: int
+    parts: List[ShipmentPartRef]
+
+
+class ShipmentRow(SQLModel):
+    idx: int
+    no: str
+    status: str
+    amount: int
+    lines: List[ShipmentLineRef]
+
+
+class ShipmentLineRow(ShipmentLineRef):
+    shipment_idx: int
+
+
+class ShipmentPartRow(ShipmentPartRef):
+    line_idx: int
+
+
 # ── 서버 표 선언 (tables.json 과 같은 뜻) ──────────────────────────────
 
 TABLES: Dict[str, TableQuery] = {
@@ -233,6 +295,15 @@ TABLES: Dict[str, TableQuery] = {
     ),
     "period_rows": TableQuery(
         select(PeriodRow), request=PeriodRowOut, response=PeriodRowOut, search=["name"]
+    ),
+    "shipments": TableQuery(
+        select(Shipment), request=ShipmentRow, response=ShipmentRow, search=["no", "status"]
+    ),
+    "shipment_lines": TableQuery(
+        select(ShipmentLine), request=ShipmentLineRow, response=ShipmentLineRow, search=["product"]
+    ),
+    "shipment_parts": TableQuery(
+        select(ShipmentPart), request=ShipmentPartRow, response=ShipmentPartRow, search=["part"]
     ),
 }
 
