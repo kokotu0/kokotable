@@ -371,7 +371,7 @@ class _SqlProxy:
 
     def __init__(self, table_model: type[SQLModel]):
         self._model = table_model
-        self._table_columns = {col.name for col in sa_inspect(table_model).columns}
+        self._table_columns = set(sa_inspect(table_model).columns.keys())
         self._accessed_non_columns: set[str] = set()
 
     def __getattr__(self, name: str) -> Any:
@@ -426,7 +426,7 @@ class ColumnInspector:
 
     def __init__(self, model: type[SQLModel]):
         self.model = model
-        self.columns = {col.name: col for col in sa_inspect(model).columns}
+        self.columns = dict(sa_inspect(model).columns.items())  # {필드 이름: 열} — DB 의 이름은 다를 수 있다
         # 관계는 SQLModel 클래스에만 있다. selectable(subquery/CTE)을 소스로 주면
         # 관계가 없는 것이 **정상**이고, 그때 점 경로는 invalid_paths → 400 으로 떨어진다
         # (이미 정해진 계약). 여기서 AttributeError 로 죽으면 그 계약에 닿지도 못한다.

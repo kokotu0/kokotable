@@ -597,7 +597,7 @@ class QueryBuilder(
             chunk = wanted[start : start + 500]
             found = keys[0].in_([i[0] for i in chunk]) if len(keys) == 1 else tuple_(*keys).in_(chunk)
             rows_query = base.where(found).subquery()
-            columns = [rows_query.c[name] for name in (*(key.name for key in keys), *labels.values())]
+            columns = [rows_query.c[name] for name in (*attributes, *labels.values())]
             for row in session.execute(select(*columns)):
                 values[tuple(row[: len(keys)])] = dict(zip(labels, row[len(keys) :]))
         return [values.get(i, {}) for i in ids]

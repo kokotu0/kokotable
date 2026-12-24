@@ -23,7 +23,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, List, Optional, Tuple, cast
 
-from sqlalchemy import Select, asc, desc, false, func
+from sqlalchemy import Select, asc, desc, false, func, inspect
 from sqlalchemy.orm import RelationshipProperty
 from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import select
@@ -37,22 +37,11 @@ from kokotable_server.serialize import GroupNode, GroupsResult
 
 from ..filters.coerce import UTC_DATETIME, coerce_value, datetime_param, number_param, python_type, to_datetime
 from ..filters.column import _coerce_enum_filter_value
+from ..scope import is_selectable
 from .aggregate import AGGREGATION_SKIPPED_KEYS, AggMixin, Once
 from .transforms import path_value_fits, transform_expr, unit_mismatch
 
 logger = logging.getLogger(__name__)
-
-
-def _source_column_names(model) -> set:
-    """소스가 `select()` 로 싣는 컬럼 이름 — 모델은 테이블 컬럼, selectable 은 `.c`.
-
-    selectable(subquery/CTE) 소스에는 `__table__` 이 없다. 여기서 AttributeError 가 나면
-    selectable 소스의 그룹·집계가 통째로 500 이었다.
-    """
-    columns = getattr(model, "c", None)
-    if columns is not None:
-        return set(columns.keys())
-    return {c.name for c in model.__table__.columns}
 
 
 def is_relationship(column) -> bool:
@@ -96,7 +85,7 @@ class GroupMixin(AggMixin):
         Returns:
             (group_labels, original_name_map, extra_columns)
         """
-        physical_col_names = _source_column_names(self.model)
+        physical_col_names = set(inspect(self.model).columns.keys())
         transforms = self.request.groupingTransforms or {}
         for key in transforms:
             if key not in grouping:
@@ -181,7 +170,12 @@ class GroupMixin(AggMixin):
         먼저 온 쪽(물리 컬럼 → 그룹 축 → 파생)을 남긴다.
         """
         columns = []
-        seen: set[str] = _source_column_names(self.model)
+        fields = inspect(self.model).columns
+        if any(name != column.name for name, column in fields.items()):
+            # 서브쿼리는 DB 의 이름으로 열을 싣는다 — 요청이 아는 필드 이름으로 고쳐 싣는다
+            sources = fields if is_selectable(self.model) else {name: getattr(self.model, name) for name in fields.keys()}
+            query = query.with_only_columns(*(sources[name].label(name) for name in fields.keys()))
+        seen: set[str] = set(fields.keys())
         names = {name.lower() for name in seen}
         # 뒤쪽은 computed_field / SQL 로 내려간 가상 컬럼
         for label, expr in [*((label, expr) for expr, label in extra_columns), *self.extras.items()]:

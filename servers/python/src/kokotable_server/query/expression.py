@@ -187,7 +187,7 @@ class ExpressionParser:
     def _get_column_names(model_cls: "type[SQLModel]") -> set[str]:
         """모델의 컬럼명 집합 반환 (non-table 클래스도 안전하게 처리)"""
         try:
-            return {col.name for col in inspect(model_cls).columns}
+            return set(inspect(model_cls).columns.keys())
         except NoInspectionAvailable:
             # non-table SQLModel (Template 등) -> model_fields 폴백
             return set(getattr(model_cls, "model_fields", {}).keys())
@@ -962,7 +962,7 @@ def translate_computed_field(fget, model, wrap_column: Callable[[Any], Any] | No
         return None
 
     wrap = wrap_column or (lambda c: c)
-    model_cols = {c.name: wrap(c) for c in model.__table__.columns}
+    model_cols = {name: wrap(column) for name, column in inspect(model).columns.items()}
 
     returns = [node for node in ast.walk(tree) if isinstance(node, ast.Return) and node.value is not None]
     # return 이 여럿이면(조건 분기) 첫 return 만 옮기면 다른 갈래의 행이 틀린 값이 된다
