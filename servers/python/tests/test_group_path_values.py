@@ -1,6 +1,6 @@
 """펼친 그룹의 값이 열의 타입에 맞지 않으면 그런 그룹이 없는 것이다 — PostgreSQL 이 500 을 내지 않는다.
 
-진짜 enum 열은 공통 시험의 표에 없다. 날짜 · 시각 · 수식의 값은 Java 서버가 아직 400 을 내어 공통 시험에 두지 않았다.
+진짜 enum 열은 공통 시험의 표에 없어 여기서 본다. 날짜 · 시각 · 수식을 읽을 수 없는 값으로 펼치는 경우는 공통 시험(grouping)에 있다.
 """
 
 import enum
@@ -58,11 +58,10 @@ def db(request: pytest.FixtureRequest) -> Iterator[Session]:
         *[("grade", value, []) for value in ("없음", "", "EMPTY", 5, True)],
         *[("size", value, []) for value in (3, "2")],
         *[("name", value, []) for value in (True, 1.5)],
-        *[("day", value, []) for value in ("abc", 5, False)],
-        *[("at", value, []) for value in ("abc", 5, True)],
+        ("day", False, []),
+        ("at", 5, []),
         *[("label", value, []) for value in (True, 5)],
         ("twice", 4, [2]),
-        ("twice", "abc", []),
     ],
 )
 def test_opening_a_group(db: Session, key, value, expected) -> None:
