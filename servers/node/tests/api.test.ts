@@ -242,6 +242,21 @@ describe("상대 기간", () => {
     );
     expect(ids(body)).toEqual([3, 6, 8, 11, 13]);
   });
+  it("0시가 없는 서머타임 날도 하루는 0시에 시작한다", async () => {
+    const { db, close } = await openSqlite();
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Sao_Paulo";
+    try {
+      await sql`UPDATE orders SET created_at = '2017-10-15 00:30:00' WHERE idx = 1`.execute(db);
+      const now = () => new Date(2017, 9, 15, 12);
+      const body = await runTableRequest(db, orders, { columnFilters: [{ id: "created_at", value: "today" }], columnFilterFns: { created_at: "inPeriod" } }, { now });
+      expect(ids(body)).toEqual([1]);
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+      await close();
+    }
+  });
   it("모르는 토큰은 400", async () => {
     const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "created_at", value: "someday" }], columnFilterFns: { created_at: "inPeriod" } }));
     expect(detail).toMatch(/^날짜 필터 값을 해석할 수 없습니다: 알 수 없는 기간 토큰/);

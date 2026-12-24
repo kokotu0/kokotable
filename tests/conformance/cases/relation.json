@@ -1683,6 +1683,13 @@
       "modes": ["server"],
       "request": {"columnFilters": [{"id": "items", "value": {"mode": "contains", "terms": [{"target_idx": 500, "quantity": 2, "quantity_op": null}], "match_all": true, "target_fk": "unit_price", "quantity_field": "qty", "relation": "items"}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "선형결합 필터의"}}
+    },
+    {
+      "case": "수량 필터의 relation 이 빈 글자면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"mode": "contains", "terms": [], "match_all": true, "target_fk": "unit_price", "quantity_field": "qty", "relation": ""}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "선형결합 필터에는 relation 과 terms 가 필요하다"}}
     }
   ]
 }
