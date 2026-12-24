@@ -224,7 +224,7 @@ function Relation({ field }: Props) {
               <div key={j}>
                 <select aria-label={texts.childColumn} value={condition.column}
                   onChange={(e) => filter.changeColumn(i, j, e.currentTarget.value)}>
-                  {filter.innerColumns.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+                  {filter.innerColumns.map(({ key, header }) => <option key={key} value={key}>{header}</option>)}
                 </select>
                 <select aria-label={texts.operator} value={condition.operator}
                   onChange={(e) => filter.changeOperator(i, j, condition, operators[e.currentTarget.selectedIndex]!)}>

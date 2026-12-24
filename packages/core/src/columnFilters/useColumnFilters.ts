@@ -53,8 +53,8 @@ export function useColumnFilters<T extends RowData>({
   const setFilter = useCallback(
     <V,>(id: string, value: V | undefined) => {
       const spec = columnsById.get(id)?.filter;
-      // auto 모드면 모든 컬럼이 즉시 조회, button 모드면 컬럼이 applyOnChange 를 명시한 것만
-      const immediate = spec?.applyOnChange ?? (searchMode === "auto");
+      // auto 모드면 모든 컬럼이 즉시 조회, button 모드면 컬럼이 `apply: "instant"` 를 명시한 것만
+      const immediate = (spec?.apply ?? (searchMode === "auto" ? "instant" : "button")) === "instant";
       setDraft((prev) => {
         const columnFilters = setEntry(prev.columnFilters, id, value);
         // 상위가 바뀌면 하위 값이 더 이상 고를 수 없는 것이 될 수 있다.
@@ -136,11 +136,11 @@ export function useColumnFilters<T extends RowData>({
         };
       });
       if (!changed) return;
-      // auto 모드(또는 applyOnChange 컬럼)에서는 값 변경처럼 연산자 변경도 조회한다 — 검색 버튼이 없으니
+      // auto 모드(또는 `apply: "instant"` 컬럼)에서는 값 변경처럼 연산자 변경도 조회한다 — 검색 버튼이 없으니
       // 안 그러면 바꾼 연산자가 영영 반영되지 않는다. 바뀌기 전에도 후에도 조건이 없던 컬럼은 결과가 그대로다
       // ("비어 있음" 에서 빠져나와 조건이 사라지는 것도 결과가 바뀐다 — 그래서 전후를 다 본다)
       const spec = columnsById.get(id)?.filter;
-      const immediate = spec?.applyOnChange ?? (searchMode === "auto");
+      const immediate = (spec?.apply ?? (searchMode === "auto" ? "instant" : "button")) === "instant";
       if (immediate && (hadEntry || draftRef.current.columnFilters.some((entry) => entry.id === id))) {
         scheduleApply(spec?.debounceMs ?? debounceMs);
       }
@@ -202,10 +202,10 @@ export function useColumnFilters<T extends RowData>({
         operator: draftOperators[id] ?? "fuzzy",
         onOperatorChange: (operator) => setOperator(id, operator),
         operatorOptions: resolveOperatorOptions(column),
-        // auto 모드에서 즉시 반영을 끈 칸(`applyOnChange: false`)도 Enter 로 표 전체를 검색한다 —
+        // auto 모드에서 즉시 반영을 끈 칸(`apply: "button"`)도 Enter 로 표 전체를 검색한다 —
         // 그 칸의 값을 내보낼 다른 길이 없다(자동 검색 바의 검색 단추는 앱이 켤 때만 있다)
         applyOnEnter: apply,
-        apply: spec?.applyOnChange === true || searchMode === "auto" ? apply : undefined,
+        apply: spec?.apply === "instant" || searchMode === "auto" ? apply : undefined,
         // kind 별 값 타입으로 좁혀진 render 를 필드 계약(unknown) 으로 넘긴다
         render: spec?.render as FilterRender | undefined,
         detail: spec?.detail,

@@ -10,23 +10,19 @@ import type { LinearFilterValue } from "../filters/linear";
 import type { FilterOperator, FilterVariant } from "../filters/operators";
 import type { AggregationId } from "../grouping/aggregate";
 import type { FooterTotalFn } from "../grouping/footerTotal";
-import type { ApplyMode } from "../options/types";
 import { relationTreeKind, relationTreeLevels } from "../filters/kinds/relation";
 import { DEFAULT_OPTION_LABELS } from "./optionLabels";
-import { isLoadedOptions } from "./props";
 import type {
   AlignProp, CellProp, ColumnType, EditProp, GroupProp, HeaderProp, OptionItem, Options, SizingProps, SortSpec,
 } from "./props";
 import type { RelationField } from "./defineColumns";
 import type { CompositeComponent } from "./composite";
 import type { LinearEditorMeta } from "./linear";
-import type { RelationInnerColumn, RelationInnerOption } from "./relation";
 
 /** 필터 칸을 객체로 적은 것 — 줄임(`"text"` · `false`)을 푼 뒤의 모양 */
 export type FilterInput = Omit<FilterSpec<any>, "kind" | "operators"> & {
   kind?: AnyFilterKind;
   operators?: readonly FilterOperator[] | "all";
-  apply?: ApplyMode;
   allOption?: boolean;
   dateMode?: DateFilterMode;
 };
@@ -93,16 +89,6 @@ const BOOLEAN_OPTIONS: ReadonlyArray<OptionItem & Pick<SelectOption, "labelKey">
   { label: DEFAULT_OPTION_LABELS.booleanFalse, value: "false", labelKey: "booleanFalse" },
 ];
 
-/** 관계 안쪽 필드를 정의에 남는 모양으로 — 불러오는 선택지는 편집기가 열릴 때 한 번 부르는 `loadOptions` 가 된다 */
-function toInnerColumn({ header, type, options, ...field }: RelationField): RelationInnerColumn {
-  return {
-    ...field, label: header, ...(type ? { type: type === "text" ? "string" : type } : {}),
-    ...(isLoadedOptions(options)
-      ? { loadOptions: async () => [...await options.load()] as RelationInnerOption[] }
-      : options ? { options: [...options as readonly RelationInnerOption[]] } : {}),
-  };
-}
-
 export const KINDS: Record<ColumnType, (column: AnyColumn) => ColumnKind> = {
   text: () => ({ dataType: "text" }),
   // 선택지가 있는 숫자 열(공통코드 idx 등)은 라벨을 그리므로 글자처럼 왼쪽
@@ -110,11 +96,10 @@ export const KINDS: Record<ColumnType, (column: AnyColumn) => ColumnKind> = {
   date: ({ withTime }) => ({ dataType: withTime ? "datetime" : "date" }),
   boolean: () => ({ dataType: "boolean", options: BOOLEAN_OPTIONS }),
   relation: ({ fields }) => {
-    const relationColumns = fields?.map(toInnerColumn);
     // 나무 필드가 있으면 그 경로 조건을 단계별 조건 묶음으로 펴는 판정을 열마다 만든다
-    const trees = relationTreeLevels(relationColumns);
+    const trees = relationTreeLevels(fields);
     return {
-      dataType: "text", sort: false, dash: true, meta: { relationColumns },
+      dataType: "text", sort: false, dash: true, meta: { relationColumns: fields },
       filter: {
         variant: "relation", operators: ["hasAny", "hasAll", "hasChild", "hasNotChild"],
         ...(trees.size > 0 ? { kind: relationTreeKind(trees) } : {}),

@@ -18,7 +18,7 @@ interface Row {
 const columns: TableColumnDefs<Row> = [
   { id: "customer", header: "거래처", meta: { dataType: "text" }, filter: { defaultValue: "ACME" } },
   { id: "channel", header: "채널", meta: { dataType: "text" } },
-  { id: "memo", header: "메모", meta: { dataType: "text" }, filter: { applyOnChange: false } },
+  { id: "memo", header: "메모", meta: { dataType: "text" }, filter: { apply: "button" } },
 ];
 
 describe("filter.defaultValue — 처음 검색 상태에 들어간다", () => {
@@ -45,7 +45,7 @@ describe("filter.defaultValue — 처음 검색 상태에 들어간다", () => {
   });
 });
 
-describe("자동 검색 표의 applyOnChange: false 칸", () => {
+describe('자동 검색 표의 apply: "button" 칸', () => {
   it("그 칸도 apply 를 받아 Enter 로 표 전체를 검색한다 — 값을 넣는 것만으로는 나가지 않는다", () => {
     const { result } = renderHook(() => useTableSearch<Row>({ columns, searchMode: "auto" }));
     const memo = () => result.current.getFilterFields().find((f) => f.id === "memo")!;
@@ -60,7 +60,7 @@ describe("자동 검색 표의 applyOnChange: false 칸", () => {
     expect(result.current.isDirty).toBe(false);
   });
 
-  it("버튼 모드는 그대로 — applyOnChange 를 주지 않은 칸은 apply 가 없다", () => {
+  it("버튼 모드는 그대로 — filter.apply 를 주지 않은 칸은 즉시 거는 apply 가 없다", () => {
     const { result } = renderHook(() => useTableSearch<Row>({ columns, searchMode: "button" }));
     expect(result.current.getFilterFields().find((f) => f.id === "channel")?.apply).toBeUndefined();
   });

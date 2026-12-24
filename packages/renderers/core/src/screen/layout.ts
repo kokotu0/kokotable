@@ -21,7 +21,7 @@ export interface UseSearchBarOptions<T extends RowData = RowData> {
   disabled?: boolean;
   /** 입력하면 바로 조회하는 방식인가(`searchMode === "auto"`) — 검색 단추 대신 '자동 조회' 안내를 둔다. */
   autoApply?: boolean;
-  /** auto 방식이어도 검색 단추를 둔다 — 즉시 반영을 끈 칸(`filter.applyOnChange: false`)이 있을 때. */
+  /** auto 방식이어도 검색 단추를 둔다 — 즉시 반영을 끈 칸(`filter.apply: "button"`)이 있을 때. */
   searchButton?: boolean;
 }
 

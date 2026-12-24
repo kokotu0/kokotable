@@ -179,10 +179,10 @@ describe("defineColumns — 열 종류마다 만드는 정의", () => {
         meta: {
           dataType: "text",
           relationColumns: [
-            { key: "product.name", label: "상품명", type: "string" },
-            { key: "quantity", operators: [ "greaterThan" ], label: "수량", type: "number" },
-            { key: "kind", label: "종류", type: "select", options: [ { value: 1, label: "가" } ] },
-            { key: "memo", label: "메모" }
+            { key: "product.name", header: "상품명", type: "text" },
+            { key: "quantity", operators: [ "greaterThan" ], header: "수량", type: "number" },
+            { key: "kind", header: "종류", type: "select", options: [ { value: 1, label: "가" } ] },
+            { key: "memo", header: "메모" }
           ]
         },
         filter: { kind: "relation", variant: "relation", operators: [ "hasAny", "hasAll", "hasChild", "hasNotChild" ] },
@@ -193,7 +193,7 @@ describe("defineColumns — 열 종류마다 만드는 정의", () => {
       {
         id: "items",
         header: "품목",
-        meta: { dataType: "text", relationColumns: [ { key: "area", levels: [ "sido", "city" ], label: "지역", type: "tree", loadOptions: "fn" } ] },
+        meta: { dataType: "text", relationColumns: [ { key: "area", levels: [ "sido", "city" ], header: "지역", type: "tree", options: { kind: "load", load: "fn" } } ] },
         filter: { kind: "own:relation", variant: "relation", operators: [ "hasChild" ] },
         accessorFn: "fn",
         cell: "fn",
@@ -202,7 +202,7 @@ describe("defineColumns — 열 종류마다 만드는 정의", () => {
       {
         id: "estate",
         header: "단지",
-        meta: { dataType: "text", relationColumns: [ { key: "name", label: "단지명", type: "string" } ], visibility: "never" },
+        meta: { dataType: "text", relationColumns: [ { key: "name", header: "단지명", type: "text" } ], visibility: "never" },
         filter: { kind: "relation", variant: "relation", operators: [ "hasAny", "hasAll", "hasChild", "hasNotChild" ], hidden: false },
         accessorFn: "fn",
         cell: "fn",
@@ -950,7 +950,7 @@ describe("defineColumns — 겹치는 칸의 규칙", () => {
           debounceMs: 300,
           layout: "compact",
           allowEmpty: true,
-          applyOnChange: true
+          apply: "instant"
         },
         accessorFn: "fn",
         cell: "fn"
@@ -959,7 +959,7 @@ describe("defineColumns — 겹치는 칸의 규칙", () => {
         id: "order_no",
         header: "주문번호",
         meta: { dataType: "text" },
-        filter: { kind: "text", variant: "text", operators: [ "fuzzy", "equals", "empty" ], applyOnChange: false },
+        filter: { kind: "text", variant: "text", operators: [ "fuzzy", "equals", "empty" ], apply: "button" },
         accessorFn: "fn",
         cell: "fn"
       }

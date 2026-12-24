@@ -8,6 +8,7 @@
 import type { ReactNode } from "react";
 import type { FilterOperator, FilterVariant } from "./operators";
 import type { FilterRender, FilterLayout } from "../columnFilters/filter";
+import type { ApplyMode } from "../options/types";
 import type { SelectOption } from "../types/column";
 
 /** `operators[op].client` 가 받는 행 문맥 */
@@ -56,7 +57,7 @@ export interface FilterDescribeContext {
   /** 선택지 라벨 — 선택형 필터가 값 대신 라벨을 보일 때 (`meta.selectOptions`) */
   options?: readonly SelectOption[];
   /** 관계 컬럼의 하위 컬럼 라벨 (`meta.relationColumns`) */
-  relationColumns?: ReadonlyArray<{ key: string; label: string }>;
+  relationColumns?: ReadonlyArray<{ key: string; header: string }>;
   /** 배열 값이 이보다 길면 앞부분만 (기본 5) */
   maxListItems?: number;
 }
@@ -219,9 +220,9 @@ export interface FilterSpecCommon<V = unknown> {
   layout?: FilterLayout;
   /** 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) */
   allowEmpty?: boolean;
-  /** 값 변경 즉시 조회 */
-  applyOnChange?: boolean;
-  /** `applyOnChange` 의 지연(ms) */
+  /** 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 */
+  apply?: ApplyMode;
+  /** 즉시 조회의 지연(ms) */
   debounceMs?: number;
   /**
    * 입력 UI 힌트. kind 가 있으면 **editor 선택에만** 쓰인다 (enum kind 의 select/multiSelect 구분 등).

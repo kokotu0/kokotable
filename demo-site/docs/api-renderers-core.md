@@ -1500,11 +1500,11 @@ interface RelationValueInput
 | `value` | `string` | 해당 없음 (필수) | 칸에 보일 값(글자). 불리언은 `"true"` / `"false"`. |
 | `options` | `Array<{ value: string; label: string; parent?: string }>` | 해당 없음 (필수) | 선택지 — `boolean` 은 예/아니오, `select` 는 하위 컬럼 선택지, `tree` 는 `parent` 로 이어진 나무 선택지. |
 | `paths?` | `string[]` | 미기재 | `tree` 칸의 고른 경로 목록. |
-| `load?` | `() => Promise<Array<{ value: string \| number; label: string; parent?: string \| number }>>` | 미기재 | `tree` 칸의 선택지를 불러오는 함수(하위 컬럼 `loadOptions`) — 있으면 `options` 대신. |
+| `load?` | `LoadedOptions<RelationInnerOption>["load"]` | 미기재 | `tree` 칸의 선택지를 불러오는 함수(하위 컬럼의 `load(fn)`) — 있으면 `options` 대신. |
 | `parse` | `(raw: string) => RelationCondition["value"]` | 해당 없음 (필수) | 칸 글자 → 조건 값. |
 | `placeholder` | `string` | 해당 없음 (필수) | 글자 칸의 자리표시. |
 
-관련: [`RelationCondition`](api-engine.md#relationcondition)
+관련: [`LoadedOptions`](api-kokotable.md#loadedoptions) · [`RelationInnerOption`](api-engine.md#relationinneroption) · [`RelationCondition`](api-engine.md#relationcondition)
 
 ### `RenderHeaderContext`
 
@@ -2583,7 +2583,7 @@ interface UseSearchBarOptions<T extends RowData = RowData>
 | `isDirty?` | `boolean` | 미기재 | 아직 검색하지 않은 변경이 있나 — 있으면 검색 단추를 강조한다. |
 | `disabled?` | `boolean` | 미기재 | 단추를 끈다. |
 | `autoApply?` | `boolean` | 미기재 | 입력하면 바로 조회하는 방식인가(`searchMode === "auto"`) — 검색 단추 대신 '자동 조회' 안내를 둔다. |
-| `searchButton?` | `boolean` | 미기재 | auto 방식이어도 검색 단추를 둔다 — 즉시 반영을 끈 칸(`filter.applyOnChange: false`)이 있을 때. |
+| `searchButton?` | `boolean` | 미기재 | auto 방식이어도 검색 단추를 둔다 — 즉시 반영을 끈 칸(`filter.apply: "button"`)이 있을 때. |
 
 관련: [`TableSearch`](api-engine.md#tablesearch)
 

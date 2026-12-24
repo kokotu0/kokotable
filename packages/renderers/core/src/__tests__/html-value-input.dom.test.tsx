@@ -86,7 +86,7 @@ it("날짜 범위에는 날짜 문자열만 담는다", () => {
 });
 
 it("관계 조건의 숫자 변환과 빈 그룹 제거, Esc 후 초점 복귀", () => {
-  const field = show("relation", "hasAny", { relationColumns: [{ key: "qty", type: "number", label: "수량" }] });
+  const field = show("relation", "hasAny", { relationColumns: [{ key: "qty", type: "number", header: "수량" }] });
   const button = screen.getByRole("button", { name: "항목 조건 편집" });
   fireEvent.click(button);
   const panel = screen.getByRole("group", { name: "항목 조건 편집" });

@@ -87,7 +87,7 @@ describe("summarizeSearch / formatConditionValue", () => {
 
   it("관계·선형 값은 요약 문구, 긴 배열은 '외 N개', 날짜는 YYYY-MM-DD", () => {
     const relation = { groups: [{ conditions: [{ column: "name", operator: "equals", value: "볼트" }] }, { conditions: [{ column: "name", operator: "equals", value: "너트" }] }] };
-    expect(formatConditionValue(relation, { column: { variant: "relation", relationColumns: [{ key: "name", label: "품목명" }] } })).toBe("품목명: 볼트, 너트");
+    expect(formatConditionValue(relation, { column: { variant: "relation", relationColumns: [{ key: "name", header: "품목명" }] } })).toBe("품목명: 볼트, 너트");
     const mixed = { groups: [{ conditions: [{ column: "name", operator: "contains", value: "볼" }, { column: "quantity", operator: "greaterThan", value: 2 }] }] };
     expect(formatConditionValue(mixed, { column: { variant: "relation" } })).toBe("1개 그룹 · 조건 2개");
     const linear = { relation: "items", mode: "contains", match_all: true, terms: [{ target_idx: 1, target_name: "볼트", quantity: 2, quantity_op: "gte" }, { target_idx: 2 }] };

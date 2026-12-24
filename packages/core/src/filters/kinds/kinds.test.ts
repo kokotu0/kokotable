@@ -171,7 +171,7 @@ describe("serialize / isEmpty / describe / codec", () => {
     expect(describeFilter(enumKind, "inArray", ["a", "b", "c", "d", "e", "f", "g"])).toBe("a, b, c, d, e 외 2개");
     expect(describeFilter(booleanKind, "equals", "true")).toBe("예");
     expect(describeFilter(relationKind, "hasChild", true)).toBe("-");
-    expect(describeFilter(relationKind, "hasAny", { groups: [{ conditions: [{ column: "name", operator: "equals", value: "볼트" }] }] }, { relationColumns: [{ key: "name", label: "품목명" }] })).toBe("품목명: 볼트");
+    expect(describeFilter(relationKind, "hasAny", { groups: [{ conditions: [{ column: "name", operator: "equals", value: "볼트" }] }] }, { relationColumns: [{ key: "name", header: "품목명" }] })).toBe("품목명: 볼트");
     expect(describeFilter(linearKind, "linearContains", { relation: "items", mode: "contains", terms: [{ target_idx: 1, target_name: "볼트", quantity: 2 }], match_all: true })).toBe("볼트 ≥2 (모두 충족)");
     // kind 가 없거나 연산자가 kind 에 없으면 일반 규칙
     expect(describeFilter(undefined, "between", ["2025-01-01", "2025-02-01"])).toBe("2025-01-01 ~ 2025-02-01");

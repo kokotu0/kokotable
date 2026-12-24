@@ -16,7 +16,7 @@
  * | `FilterSpec` | `kind` | 필터 kind (`defineFilterKind` 객체 또는 등록된 id) — 있으면 연산자·판정·직렬화·문구·codec 의 근거 |
  * | `FilterSpec` | `variant` / `operators` / `defaultOperator` | 필터 UI 종류 · 허용 연산자 · 기본 연산자 (kind 가 있으면 kind 의 연산자로 좁혀진다) |
  * | `FilterSpec` | `render` / `hidden` / `detail` | 커스텀 입력 · 필터 제외 · "상세 조건" 그룹 |
- * | `FilterSpec` | `applyOnChange` / `debounceMs` | 값 변경 즉시 조회 · 그 지연(ms, 컬럼 단위가 `TableSearchOptions.debounceMs` 보다 우선) |
+ * | `FilterSpec` | `apply` / `debounceMs` | 이 칸을 거는 때(즉시 · 버튼) · 즉시 조회의 지연(ms, 컬럼 단위가 `TableSearchOptions.debounceMs` 보다 우선) |
  * | `FilterSpec` | `defaultValue` | 초기값 |
  *
  * `ColumnMeta` 는 **슬라이스의 합**이다. 키마다 읽는 접근자가 **한 모듈**에 있고, 이 파일은 그 모듈들을

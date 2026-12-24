@@ -117,7 +117,7 @@ export function useTableSearch<T extends RowData>(
     globalFilterFields,
     infinite = false,
   } = useColumnLoads(options)[0];
-  // auto 모드는 앱 기본 debounce(300ms) 를, button 모드의 applyOnChange 컬럼(클릭형)은 즉시(0) 를 기본으로 한다
+  // auto 모드는 앱 기본 debounce(300ms) 를, button 모드의 `apply: "instant"` 컬럼(클릭형)은 즉시(0) 를 기본으로 한다
   const debounceMs = debounceOption ?? (searchMode === "auto" ? getTableDefaults().debounceMs : 0);
 
   const filtersFromUrl = (options as { [FILTERS_FROM_URL]?: boolean })[FILTERS_FROM_URL];
@@ -255,7 +255,7 @@ export function useTableSearch<T extends RowData>(
   }, []);
 
   // ── debounce ──
-  // applyOnChange 컬럼·전역검색이 글자마다 조회를 내지 않도록 마지막 입력 뒤 `ms` 를 기다린다.
+  // 즉시 조회하는 컬럼·전역검색이 글자마다 조회를 내지 않도록 마지막 입력 뒤 `ms` 를 기다린다.
   // 타이머는 하나뿐이다 — 어느 컬럼이 걸었든 apply 는 draft 전체를 싣기 때문에 합쳐도 결과가 같다.
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pendingApply, setPendingApply] = useState(false);

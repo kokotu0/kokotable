@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { defineColumns } from "./defineColumns";
 import { cascade, load } from "./props";
 import { footerTotal } from "../grouping/footerTotal";
@@ -66,27 +66,20 @@ describe("defineColumns — 객체 하나가 열 정의 하나", () => {
       { ...read, id: "unit_price", header: "단가", meta: { dataType: "number", enableAgg: true, aggregations: ["sum", "avg"], align: "right" },
         filter: { kind: "number", variant: "number", operators: OPERATORS_BY_VARIANT.number } },
       { ...read, id: "customer", header: "고객", enableSorting: false,
-        meta: { dataType: "text", visibility: "never", relationColumns: [{ key: "name", label: "이름", type: "string" }] },
+        meta: { dataType: "text", visibility: "never", relationColumns: [{ key: "name", header: "이름", type: "text" }] },
         filter: { kind: "relation", variant: "relation", operators: ["hasAny", "hasAll", "hasChild", "hasNotChild"], hidden: false } },
     ]);
   });
 
-  it("관계 fields 의 options: load(fn) 은 편집기가 열릴 때 부르는 안쪽 loadOptions 로 간다", async () => {
-    const [col] = defineColumns<Line>([
-      { type: "relation", key: "customer", header: "고객",
-        fields: [{ key: "path", header: "분류", type: "tree", levels: ["name"], options: load(() => [{ value: "a", label: "A" }]) }] },
-    ]);
-    const [inner] = relationColumnsOf(col!)!;
-    expect(inner!.options).toBeUndefined();
-    expect(await inner!.loadOptions!()).toEqual([{ value: "a", label: "A" }]);
-  });
-
-  it("관계 fields 의 고정 options 는 그대로, type: \"text\" 는 안쪽 \"string\" 이다", () => {
-    const [col] = defineColumns<Line>([
-      { type: "relation", key: "customer", header: "고객",
-        fields: [{ key: "name", header: "이름", type: "text", options: [{ value: 1, label: "가" }] }] },
-    ]);
-    expect(relationColumnsOf(col!)).toEqual([{ key: "name", label: "이름", type: "string", options: [{ value: 1, label: "가" }] }]);
+  it("관계 fields 는 앱이 적은 그대로 남는다 — options: load(fn) 도 부르지 않고 둔다", () => {
+    const fetchPaths = vi.fn(() => [{ value: "a", label: "A" }]);
+    const fields = [
+      { key: "path", header: "분류", type: "tree", levels: ["name"], options: load(fetchPaths) },
+      { key: "name", header: "이름", type: "text", options: [{ value: 1, label: "가" }] },
+    ] as const;
+    const [col] = defineColumns<Line>([{ type: "relation", key: "customer", header: "고객", fields }]);
+    expect(relationColumnsOf(col!)).toBe(fields);
+    expect(fetchPaths).not.toHaveBeenCalled();
   });
 
   it("pin 은 열의 처음 고정 쪽으로 남는다", () => {
@@ -105,7 +98,7 @@ describe("defineColumns — 객체 하나가 열 정의 하나", () => {
     expect(col!.id).toBe("estate");
     expect(isNeverVisible(col!)).toBe(true);
     expect(isFilterHidden(col!)).toBe(false);
-    expect(relationColumnsOf(col!)).toEqual([{ key: "name", label: "단지명", type: "string" }]);
+    expect(relationColumnsOf(col!)).toEqual([{ key: "name", header: "단지명", type: "text" }]);
   });
 
   it("footerTotal 은 캐스트 없이 열의 footer 에 들어간다", () => {
@@ -123,16 +116,15 @@ describe("defineColumns — 객체 하나가 열 정의 하나", () => {
     expect(col!.meta).toHaveProperty("optionsLoad");
   });
 
-  it("filter.apply 는 안쪽 applyOnChange 로 — instant 는 켬, button 은 끔", () => {
+  it("filter.apply 는 적은 그대로 남고, 적지 않으면 없다", () => {
     const [instant, button, plain] = defineColumns<Line>([
       { type: "text", key: "name", header: "이름", filter: { apply: "instant", debounceMs: 0 } },
       { type: "text", key: "customer.name", header: "고객", filter: { apply: "button" } },
       { type: "number", key: "quantity", header: "수량", filter: { layout: "inline" } },
     ]);
-    expect(instant!.filter).toMatchObject({ applyOnChange: true, debounceMs: 0 });
-    expect(instant!.filter).not.toHaveProperty("apply");
-    expect(button!.filter).toMatchObject({ applyOnChange: false });
-    expect(plain!.filter).not.toHaveProperty("applyOnChange");
+    expect(instant!.filter).toMatchObject({ apply: "instant", debounceMs: 0 });
+    expect(button!.filter).toMatchObject({ apply: "button" });
+    expect(plain!.filter).not.toHaveProperty("apply");
   });
 
   it("cascade 의 items 는 값 배열도 받는다 — options 처럼 { value, label } 로 편다", () => {

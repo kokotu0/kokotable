@@ -61,7 +61,7 @@ const columns: TableColumnDefs<SalesRow> = [
       variant: "custom",
       operators: ["inArray", "notInArray"],
       defaultOperator: "inArray",
-      applyOnChange: true,
+      apply: "instant",
       // table 도 column 인스턴스도 받지 않는다 — 어디서든 같은 코드로 그려진다
       render: (field: FilterField<string[]>) => (
         <StatusPicker value={field.value} onChange={field.onChange} />
@@ -189,7 +189,7 @@ const _withRule = defineColumns<SalesRow>([
 // 조건 9 — 검색 debounce 옵션 · 프리셋 저장소 계약
 // ─────────────────────────────────────────────────────────────
 const debouncedColumns: TableColumnDefs<SalesRow> = [
-  { id: "customer_name", header: "거래처", filter: { applyOnChange: true, debounceMs: 300 } },
+  { id: "customer_name", header: "거래처", filter: { apply: "instant", debounceMs: 300 } },
 ];
 
 declare const presetStore: PresetStore;

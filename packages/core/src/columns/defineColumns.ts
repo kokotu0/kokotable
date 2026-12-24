@@ -9,7 +9,6 @@ import type { FilterSpec } from "../columnFilters/filter";
 import type { AnyFilterKind } from "../filters/filterKind";
 import type { LinearFilterValue } from "../filters/linear";
 import type { AggregationId } from "../grouping/aggregate";
-import type { ApplyMode } from "../options/types";
 import { inferVariant } from "../columnFilters/deriveOperators";
 import { filterKindVariant } from "../filters/kind";
 import { builtinKindForVariant, cascadeKind } from "../filters/kinds";
@@ -79,13 +78,11 @@ interface OperatorsOf {
 /** 값을 읽는 열 종류 */
 type ValueType = Exclude<ColumnType, "display">;
 
-type FilterObject<D extends ValueType> = Omit<FilterSpec<any>, "kind" | "hidden" | "detail" | "operators" | "defaultOperator" | "applyOnChange"> & {
+type FilterObject<D extends ValueType> = Omit<FilterSpec<any>, "kind" | "hidden" | "detail" | "operators" | "defaultOperator"> & {
   /** 선택지 앞의 '전체' 항목 — 기본 켜짐 */
   allOption?: boolean;
   /** 날짜 필터의 입력 방식 — 날짜 열만 */
   dateMode?: [D] extends ["date"] ? DateFilterMode : undefined;
-  /** 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 */
-  apply?: ApplyMode;
 } & ({
   kind?: undefined;
   operators?: readonly (OperatorsOf[D] | PassOperator)[] | "all";
@@ -295,8 +292,8 @@ function toFilter(column: AnyColumn, kind: ColumnKind, options: Options | undefi
 
   if (typeof given === "string") filter = mergeFilter(filter, { variant: given });
   else if (typeof given === "object") {
-    const { apply, allOption: _all, dateMode: _mode, operators, ...spec } = given;
-    const patch: Partial<ColumnFilter> = { ...spec, ...(apply !== undefined ? { applyOnChange: apply === "instant" } : {}) };
+    const { allOption: _all, dateMode: _mode, operators, ...spec } = given;
+    const patch: Partial<ColumnFilter> = { ...spec };
     if (operators === "all") {
       const asked = spec.variant ?? (column.options !== undefined ? "select" : kind.dataType === "datetime" ? "datetime" : type as FilterVariant);
       patch.operators = OPERATORS_BY_VARIANT[asked];

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { FilterOperator, FilterVariant } from "../filters/operators";
+import type { ApplyMode } from "../options/types";
 import type { ColumnMeta } from "../types/column";
 import type {
   AnyFilterKind, CheckedFilterSpec, FilterKindRef, RegisteredFilterSpec, UnregisteredFilterSpec,
@@ -112,10 +113,10 @@ export interface FilterSpec<V = unknown> {
    * URL·프리셋으로 복원된 EMPTY 값은 계속 동작한다.
    */
   allowEmpty?: boolean;
-  /** 값 변경 즉시 조회 — 검색 버튼을 기다리지 않는다 */
-  applyOnChange?: boolean;
+  /** 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 */
+  apply?: ApplyMode;
   /**
-   * `applyOnChange` 의 지연(ms). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다.
+   * 즉시 조회의 지연(ms). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다.
    * 컬럼 단위 값이 `TableSearchOptions.debounceMs` 보다 우선한다. 미지정·0 이면 즉시.
    */
   debounceMs?: number;

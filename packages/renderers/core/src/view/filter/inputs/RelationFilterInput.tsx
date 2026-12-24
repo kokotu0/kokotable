@@ -62,7 +62,7 @@ function useLoadedTreeOptions(load: RelationValueInput["load"]) {
     let alive = true;
     let pending = loadedTreeOptions.get(load);
     if (!pending) {
-      pending = load().then((list) => list.map((option) => ({
+      pending = (async () => load())().then((list) => list.map((option) => ({
         value: String(option.value), label: option.label,
         ...(option.parent != null ? { parent: String(option.parent) } : {}),
       })));
@@ -161,7 +161,7 @@ export const RelationFilterInput = replaceable("RelationFilterInput", function R
                       <SingleSelect
                         label={rel.texts.childColumn} value={String(condition.column)} className="min-w-0"
                         onValueChange={value => rel.changeColumn(groupIndex, conditionIndex, value)}
-                        items={innerColumns.map(item => ({ value: String(item.key), label: item.label }))}
+                        items={innerColumns.map(item => ({ value: String(item.key), label: item.header }))}
                       />
                       <SingleSelect
                         label={rel.texts.operator} value={String(condition.operator)} className="min-w-0"

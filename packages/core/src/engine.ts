@@ -165,7 +165,7 @@ export {
   type LinkSpec, type SafeLinkHrefOptions,
 } from "./columns/link";
 export {
-  type RelationConditionOperator, type RelationInnerColumn, type RelationInnerOption,
+  type RelationConditionOperator, type RelationInnerOption,
 } from "./columns/relation";
 export {
   type AlignProp, type CascadeItem, type CascadeItems, type CascadeOptions, type EditProp, type HeaderProp, type OptionList, type Options, type OptionValue, type PassThroughProps, type SizingProps,

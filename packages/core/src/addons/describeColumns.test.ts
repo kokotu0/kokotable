@@ -27,7 +27,7 @@ describe("describeColumns — 열 요약", () => {
     expect(byId.status.variant).toBe("select");
     expect(byId.status.selectOptions?.map((o) => o.value)).toEqual(["_ALL_SELECTED", "완료"]);
     expect(byId.items).toMatchObject({ variant: "relation", defaultOperator: "hasAny" });
-    expect(byId.items.relationColumns).toEqual([{ key: "name", label: "품명", type: "string" }]);
+    expect(byId.items.relationColumns).toEqual([{ key: "name", header: "품명", type: "text" }]);
   });
 
   it("never 컬럼은 포함되되 visibility 로 표시된다", () => {

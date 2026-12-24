@@ -108,7 +108,7 @@ export function describeRelation(value: RelationFilterValue, options: DescribeOp
   const ctx = ctxOf(options);
   const groups = value?.groups ?? [];
   if (groups.length === 0) return ctx.labels.empty;
-  const label = (key: string) => ctx.relationColumns?.find((c) => c.key === key)?.label ?? key;
+  const label = (key: string) => ctx.relationColumns?.find((c) => c.key === key)?.header ?? key;
   const allSingleEquals = groups.every(
     (g) => (g.conditions?.length ?? 0) === 1 && g.conditions[0]?.operator === "equals",
   );

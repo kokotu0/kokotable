@@ -170,7 +170,7 @@ export function extractColumnMeta<T extends RowData>(
     if (relationColumns?.length) {
       const inner: AiInnerColumnMeta[] = relationColumns.map((c) => ({
         key: c.key,
-        header: c.label,
+        header: c.header,
         type: innerType(c.type),
       }));
       result.push({ key, header, type: "relation", inner });

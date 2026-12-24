@@ -1,6 +1,6 @@
 # API 참조 — `kokotable/engine`
 
-`kokotable/engine`에서 가져오는 이름 529개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
+`kokotable/engine`에서 가져오는 이름 528개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
 
 렌더러를 만들거나 표를 손으로 조립할 때 쓰는 이름입니다. 조립 훅(`useTableSearch` · `useTableData` · `useGrouping` · `useUrlSync`), 상태 codec, 필터 엔진, 연산자 표, 클라이언트 파이프라인, 소스 어댑터, meta 접근자(`…Of`)가 여기 있습니다. 배열로 [피벗 교차표](guides/pivot.md)를 만들 때는 여기서 `runClientPivot`을 가져옵니다. 안내: [확장 계약 설계](extension-design.md).
 
@@ -718,11 +718,11 @@ interface CheckedFilterSpec extends FilterSpecCommon<any>
 | `detail?` | `boolean \| undefined` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout \| undefined` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean \| undefined` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
-| `applyOnChange?` | `boolean \| undefined` | 미기재 | 값 변경 즉시 조회 |
-| `debounceMs?` | `number \| undefined` | 미기재 | `applyOnChange` 의 지연(ms) |
+| `apply?` | `ApplyMode \| undefined` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
+| `debounceMs?` | `number \| undefined` | 미기재 | 즉시 조회의 지연(ms) |
 | `variant?` | `FilterVariant \| undefined` | 미기재 | 입력 UI 힌트. kind 가 있으면 **editor 선택에만** 쓰인다 (enum kind 의 select/multiSelect 구분 등). 없으면 지금의 variant 경로(연산자 후보·판정의 근거). |
 
-관련: [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`FilterVariant`](api-kokotable.md#filtervariant)
+관련: [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`ApplyMode`](api-kokotable.md#applymode) · [`FilterVariant`](api-kokotable.md#filtervariant)
 
 ### `ClientQueryOptions`
 
@@ -806,13 +806,13 @@ interface ColumnDescription
 | `operators` | `readonly FilterOperator[]` | 해당 없음 (필수) | 이 컬럼이 허용하는 연산자 |
 | `defaultOperator` | `FilterOperator` | 해당 없음 (필수) | 컬럼 정의에서 파생된 기본 연산자 |
 | `selectOptions?` | `SelectOption[]` | 미기재 | 필터 선택지의 값·표시 이름 목록. |
-| `relationColumns?` | `Array<{ key: string; label: string; type?: string }>` | 미기재 | 관계 필터의 하위 필드 정의. |
+| `relationColumns?` | `readonly RelationField[]` | 미기재 | 관계 필터의 하위 필드 정의. |
 | `sortExpandsTo?` | `string[]` | 미기재 | 이 열을 정렬할 때 펼칠 실제 정렬 키 목록. |
 | `cascadeFilterLevels?` | `Array<{ key: string; operator: string; operatorOptions: string[] }>` | 미기재 | 계층 필터의 단계별 필드와 연산자. |
 | `filterHidden` | `boolean` | 해당 없음 (필수) | 필터 UI 에서 빠지는 컬럼인가 (`filter.hidden` 또는 `visibility: "never"`) |
 | `visibility` | `ColumnVisibility` | 해당 없음 (필수) | 컬럼 표시 — `"never"` 는 값 보관 전용(표시·토글·AI 컨텍스트 모두 제외 대상) |
 
-관련: [`FilterVariant`](api-kokotable.md#filtervariant) · [`ColumnDataType`](api-engine.md#columndatatype) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`SelectOption`](api-engine.md#selectoption) · [`ColumnVisibility`](api-engine.md#columnvisibility)
+관련: [`FilterVariant`](api-kokotable.md#filtervariant) · [`ColumnDataType`](api-engine.md#columndatatype) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`SelectOption`](api-engine.md#selectoption) · [`RelationField`](api-kokotable.md#relationfield) · [`ColumnVisibility`](api-engine.md#columnvisibility)
 
 ### `ColumnFilterEntry`
 
@@ -870,7 +870,7 @@ interface ColumnMeta<Ext = {}> extends CoreMeta, HeaderMeta, CellDecorMeta, Edit
 | `sortExpandsTo?` | `string[] \| undefined` | 미기재 | 이 컬럼으로 정렬할 때 서버에 대신 보낼 실제 필드 (상위 → 하위) |
 | `dateFilterMode?` | `DateFilterMode \| undefined` | 미기재 | 날짜 입력에서 고를 수 있는 기간 단위. |
 | `link?` | `LinkSpec \| undefined` | 미기재 | 링크 컬럼 — `to` 는 "/" 로 시작하는 절대 경로를 반환해야 한다 |
-| `relationColumns?` | `RelationInnerColumn[] \| undefined` | 미기재 | 1:N 관계 컬럼의 하위 필드 |
+| `relationColumns?` | `readonly RelationField[] \| undefined` | 미기재 | 1:N 관계 컬럼의 하위 필드 |
 | `linearConfig?` | `Partial<LinearFilterValue> \| undefined` | 미기재 | 선형결합 필터 기본 설정 — 값에 실려 wire 로 나간다 |
 | `linearEditor?` | `LinearEditorMeta \| undefined` | 미기재 | 편집기 재료 — 화면에서만 쓴다 |
 | `aggRender?` | `AggRenderFn \| undefined` | 미기재 | 합성 집계 행 렌더러 — `({ value, columnId, allAggregates }, column)` 로 불린다 |
@@ -1314,7 +1314,7 @@ interface DescribeFilterValueOptions extends DescribeOptions
 | `header?` | `string \| undefined` | 미기재 | 조건 요약에 표시할 열 이름. |
 | `labels?` | `FilterDescribeLabels \| undefined` | 미기재 | 조건 요약에서 사용할 문구. |
 | `options?` | `readonly SelectOption[] \| undefined` | 미기재 | 선택지 라벨 — 선택형 필터가 값 대신 라벨을 보일 때 (`meta.selectOptions`) |
-| `relationColumns?` | `readonly { key: string; label: string; }[] \| undefined` | 미기재 | 관계 컬럼의 하위 컬럼 라벨 (`meta.relationColumns`) |
+| `relationColumns?` | `readonly { key: string; header: string; }[] \| undefined` | 미기재 | 관계 컬럼의 하위 컬럼 라벨 (`meta.relationColumns`) |
 | `maxListItems?` | `number \| undefined` | 미기재 | 배열 값이 이보다 길면 앞부분만 (기본 5) |
 
 관련: [`DescribeOptions`](api-engine.md#describeoptions) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`FilterDescribeLabels`](api-engine.md#filterdescribelabels) · [`SelectOption`](api-engine.md#selectoption)
@@ -1692,7 +1692,7 @@ interface FilterDescribeContext
 | `header` | `string` | 해당 없음 (필수) | 조건 요약에 표시할 열 이름. |
 | `labels` | `FilterDescribeLabels` | 해당 없음 (필수) | 조건 요약에서 사용할 문구. |
 | `options?` | `readonly SelectOption[]` | 미기재 | 선택지 라벨 — 선택형 필터가 값 대신 라벨을 보일 때 (`meta.selectOptions`) |
-| `relationColumns?` | `ReadonlyArray<{ key: string; label: string }>` | 미기재 | 관계 컬럼의 하위 컬럼 라벨 (`meta.relationColumns`) |
+| `relationColumns?` | `ReadonlyArray<{ key: string; header: string }>` | 미기재 | 관계 컬럼의 하위 컬럼 라벨 (`meta.relationColumns`) |
 | `maxListItems?` | `number` | 미기재 | 배열 값이 이보다 길면 앞부분만 (기본 5) |
 
 관련: [`FilterDescribeLabels`](api-engine.md#filterdescribelabels) · [`SelectOption`](api-engine.md#selectoption)
@@ -2026,11 +2026,11 @@ interface FilterSpec<V = unknown>
 | `detail?` | `boolean` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean` | 미기재 | 선택·다중선택 입력에 **"(비어 있음)" 선택지**를 둘지 (기본 false — `true` 일 때만 나온다). NOT NULL 컬럼에는 뜻이 없는 선택지라 켜지 않는다. 컬럼이 nullable 인지는 코어가 알 수 없으므로 자동 판정하지 않는다. 센티널(`EMPTY_FILTER_VALUE`) 의 의미는 그대로다 — 이 값이 정하는 것은 **선택지 노출**뿐이라, URL·프리셋으로 복원된 EMPTY 값은 계속 동작한다. |
-| `applyOnChange?` | `boolean` | 미기재 | 값 변경 즉시 조회 — 검색 버튼을 기다리지 않는다 |
-| `debounceMs?` | `number` | 미기재 | `applyOnChange` 의 지연(ms). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다. 컬럼 단위 값이 `TableSearchOptions.debounceMs` 보다 우선한다. 미지정·0 이면 즉시. |
+| `apply?` | `ApplyMode` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
+| `debounceMs?` | `number` | 미기재 | 즉시 조회의 지연(ms). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다. 컬럼 단위 값이 `TableSearchOptions.debounceMs` 보다 우선한다. 미지정·0 이면 즉시. |
 | `defaultValue?` | `V` | 미기재 | 초기값 |
 
-관련: [`FilterKindRef`](api-engine.md#filterkindref) · [`FilterVariant`](api-kokotable.md#filtervariant) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout)
+관련: [`FilterKindRef`](api-engine.md#filterkindref) · [`FilterVariant`](api-kokotable.md#filtervariant) · [`FilterOperator`](api-kokotable.md#filteroperator) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`ApplyMode`](api-kokotable.md#applymode)
 
 ### `FilterSpecCommon`
 
@@ -2049,11 +2049,11 @@ interface FilterSpecCommon<V = unknown>
 | `detail?` | `boolean` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
-| `applyOnChange?` | `boolean` | 미기재 | 값 변경 즉시 조회 |
-| `debounceMs?` | `number` | 미기재 | `applyOnChange` 의 지연(ms) |
+| `apply?` | `ApplyMode` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
+| `debounceMs?` | `number` | 미기재 | 즉시 조회의 지연(ms) |
 | `variant?` | `FilterVariant` | 미기재 | 입력 UI 힌트. kind 가 있으면 **editor 선택에만** 쓰인다 (enum kind 의 select/multiSelect 구분 등). 없으면 지금의 variant 경로(연산자 후보·판정의 근거). |
 
-관련: [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`FilterVariant`](api-kokotable.md#filtervariant)
+관련: [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`ApplyMode`](api-kokotable.md#applymode) · [`FilterVariant`](api-kokotable.md#filtervariant)
 
 ### `FilterSpecInput`
 
@@ -2100,11 +2100,11 @@ interface FilterSpecOf<K extends AnyFilterKind> extends FilterSpecCommon<FilterK
 | `detail?` | `boolean \| undefined` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout \| undefined` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean \| undefined` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
-| `applyOnChange?` | `boolean \| undefined` | 미기재 | 값 변경 즉시 조회 |
-| `debounceMs?` | `number \| undefined` | 미기재 | `applyOnChange` 의 지연(ms) |
+| `apply?` | `ApplyMode \| undefined` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
+| `debounceMs?` | `number \| undefined` | 미기재 | 즉시 조회의 지연(ms) |
 | `variant?` | `FilterVariant \| undefined` | 미기재 | 입력 UI 힌트. kind 가 있으면 **editor 선택에만** 쓰인다 (enum kind 의 select/multiSelect 구분 등). 없으면 지금의 variant 경로(연산자 후보·판정의 근거). |
 
-관련: [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`FilterKindValue`](api-engine.md#filterkindvalue) · [`FilterKindOperator`](api-engine.md#filterkindoperator) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`FilterVariant`](api-kokotable.md#filtervariant)
+관련: [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`FilterKindValue`](api-engine.md#filterkindvalue) · [`FilterKindOperator`](api-engine.md#filterkindoperator) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`ApplyMode`](api-kokotable.md#applymode) · [`FilterVariant`](api-kokotable.md#filtervariant)
 
 ### `FilterSpecOfId`
 
@@ -3540,28 +3540,6 @@ interface RelationFilterValue
 
 관련: [`RelationConditionGroup`](api-engine.md#relationconditiongroup)
 
-### `RelationInnerColumn`
-
-타입 · `packages/core/src/columns/relation.ts`
-
-관계 열의 하위 컬럼 하나 — 조건 편집기에서 고를 필드와, 그 연산자 · 값 입력을 정하는 `type` · `operators` · `options`.
-
-```ts
-interface RelationInnerColumn
-```
-
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `key` | `string` | 해당 없음 (필수) | 관계 행 안에서 비교할 필드 경로. |
-| `label` | `string` | 해당 없음 (필수) | 관계 필드의 표시 이름. |
-| `type?` | `string` | 미기재 | 하위 컬럼 타입 — 조건 편집기의 연산자 목록·기본값·값 입력 모양을 정한다. `string` · `number` · `boolean` · `select` · `tree`(단계 경로, `levels`) · `isNull`. 모르는 값이면 전체 연산자에 기본 `equals`. |
-| `operators?` | `readonly RelationConditionOperator[]` | 미기재 | 이 컬럼에만 허용할 연산자 (첫 번째가 기본) — 주면 `type` 표보다 우선한다 |
-| `options?` | `RelationInnerOption[]` | 미기재 | `type: "select"` 값 입력의 선택지 · `type: "tree"` 의 나무 선택지(`parent` 로 잇는다) |
-| `levels?` | `readonly string[]` | 미기재 | `type: "tree"` 의 단계 필드(자식 행 안의 경로, 위 → 아래) — 조건 값은 고른 경로 목록이고, 요청에는 경로마다 단계별 `equals` 조건 묶음으로 펴서 실린다(`expandRelationTrees`). `key` 는 조건 편집기의 이름일 뿐이다. |
-| `loadOptions?` | `() => Promise<RelationInnerOption[]>` | 미기재 | `type: "tree"` 선택지를 편집기가 열릴 때 불러온다 — 주면 `options` 대신 쓴다(한 번 불러 기억한다) |
-
-관련: [`RelationConditionOperator`](api-engine.md#relationconditionoperator) · [`RelationInnerOption`](api-engine.md#relationinneroption)
-
 ### `RelationInnerOption`
 
 타입 · `packages/core/src/columns/relation.ts`
@@ -3602,9 +3580,9 @@ interface RelationMeta
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `relationColumns?` | `RelationInnerColumn[]` | 미기재 | 1:N 관계 컬럼의 하위 필드 |
+| `relationColumns?` | `readonly RelationField[]` | 미기재 | 1:N 관계 컬럼의 하위 필드 |
 
-관련: [`RelationInnerColumn`](api-engine.md#relationinnercolumn)
+관련: [`RelationField`](api-kokotable.md#relationfield)
 
 ### `RelationOperator`
 
@@ -4184,7 +4162,7 @@ interface TableSearch<T extends RowData> extends FilterSource
 | `patchImmediate` | `(partial: SearchStatePatch \| ((state: SearchState) => SearchStatePatch)) => void` | 해당 없음 (필수) | 준 칸만 **바로 적용**하고 나머지 draft(아직 검색하지 않은 필터 입력·전역 검색 글자)는 둔다 — 정렬·페이지처럼 버튼 없는 조작(식 열 카드·집계)이 쓴다. `patchParams` 는 draft 까지 params 로 맞춘다. 준 칸은 params 와 draft 에 같이 들어간다(그래서 그 칸 때문에 `isDirty` 가 튀지 않는다). `columnFilterFns` 는 얕게 병합하고 값이 `undefined` 인 키는 지운다. 함수를 주면 params 와 draft 에 **따로** 불러 각자의 값을 받는다 — 한 컬럼의 필터만 지우는 것처럼, 미적용 입력을 그대로 두고 한 칸만 고칠 때 쓴다. |
 | `patchDraft` | `(partial: Partial<SearchState>) => void` | 해당 없음 (필수) | 부분 상태를 현재 draft 와 병합한다 (`setDraft` 의 부분 버전). 적용은 `apply()` 가 한다 |
 | `apply` | `() => void` | 해당 없음 (필수) | draft → params. 대기 중인 debounce 타이머가 있으면 취소하고 **즉시** 적용한다. |
-| `pendingApply` | `boolean` | 해당 없음 (필수) | debounce 대기 중 (`applyOnChange` + `debounceMs`) — 입력 끝에 스피너를 그리는 용도. `apply()` · `reset()` · 언마운트가 대기를 취소한다. |
+| `pendingApply` | `boolean` | 해당 없음 (필수) | debounce 대기 중 (즉시 조회 + `debounceMs`) — 입력 끝에 스피너를 그리는 용도. `apply()` · `reset()` · 언마운트가 대기를 취소한다. |
 | `reset` | `() => void` | 해당 없음 (필수) | initialParams 로 복원. 연산자 오버라이드도 함께 비운다 |
 | `isDirty` | `boolean` | 해당 없음 (필수) | draft ≠ params (미적용 변경 존재) |
 | `request` | `TableRequest` | 해당 없음 (필수) | `params` + `operators` → 서버 요청 본문 |
@@ -4208,8 +4186,8 @@ interface TableSearchOptions<T extends RowData>
 | `initial?` | `Partial<SearchState>` | 미기재 | 처음 적용할 검색 상태의 부분 값. |
 | `initialOperators?` | `Record<string, FilterOperator>` | 미기재 | 컬럼 기본 연산자를 덮어쓸 초기값 |
 | `onApply?` | `(params: SearchState) => void` | 미기재 | `apply()` 직후 호출 — URL 히스토리 push 등 |
-| `searchMode?` | `SearchMode` | 미기재 | 검색 방식. `"button"`(기본, 앱은 `<KokoProvider defaults={{ apply }}>` 로 바꾼다) 은 필터·전역검색이 draft 에만 쌓이고 `apply()`(검색 버튼·Enter) 를 눌러야 조회한다. `"auto"` 는 값이 바뀔 때마다 `debounceMs` 뒤 자동으로 조회한다. 컬럼 단위 `filter.applyOnChange` 는 button 모드에서 특정 컬럼만 자동으로 두는 예외이며 보통 필요 없다. |
-| `debounceMs?` | `number` | 미기재 | 즉시 조회(auto 모드 · `applyOnChange` 컬럼 · `globalFilterApplyOnChange`) 의 기본 지연(ms). 미지정이면 auto 모드는 내장 300(앱은 `<KokoProvider defaults={{ debounceMs }}>`), button 모드의 `applyOnChange` 컬럼은 0(즉시). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다. 컬럼의 `filter.debounceMs` 가 우선한다. 기본 0 = 즉시. 대기 중에는 `TableSearch.pendingApply` 가 true 다. |
+| `searchMode?` | `SearchMode` | 미기재 | 검색 방식. `"button"`(기본, 앱은 `<KokoProvider defaults={{ apply }}>` 로 바꾼다) 은 필터·전역검색이 draft 에만 쌓이고 `apply()`(검색 버튼·Enter) 를 눌러야 조회한다. `"auto"` 는 값이 바뀔 때마다 `debounceMs` 뒤 자동으로 조회한다. 컬럼 단위 `filter.apply` 는 button 모드에서 특정 컬럼만 자동으로 두는 예외이며 보통 필요 없다. |
+| `debounceMs?` | `number` | 미기재 | 즉시 조회(auto 모드 · `filter.apply: "instant"` 컬럼 · `globalFilterApplyOnChange`) 의 기본 지연(ms). 미지정이면 auto 모드는 내장 300(앱은 `<KokoProvider defaults={{ debounceMs }}>`), button 모드의 `apply: "instant"` 컬럼은 0(즉시). 마지막 입력 뒤 이 시간이 지나야 `apply()` 가 나간다. 컬럼의 `filter.debounceMs` 가 우선한다. 기본 0 = 즉시. 대기 중에는 `TableSearch.pendingApply` 가 true 다. |
 | `globalFilterApplyOnChange?` | `boolean` | 미기재 | `setGlobalFilter` 도 값 변경 즉시(`debounceMs` 뒤) 조회한다. 기본은 `searchMode === "auto"` — 전역검색은 Enter/검색 버튼으로 적용하는 것이 기본이다. |
 | `alwaysSendAggregation?` | `boolean` | 미기재 | 그룹핑이 없을 때도 `request.aggregation` 을 싣는다 (기본 false). 코어 기본은 "그룹핑할 때만" 이다 — 서버 `aggregation` 은 그룹 노드의 `aggregates` 를 만드는 값이라 그룹이 없으면 쓸 곳이 없다. 그룹핑 없이도 집계 명세를 요구하는 서버에 연결할 때 사용한다. |
 | `infinite?` | `boolean` | 미기재 | 무한 스크롤 표인가 — 묶지 않은 동안 쪽 번호를 0 으로 둔다. |
@@ -4323,11 +4301,11 @@ interface UnregisteredFilterSpec extends FilterSpecCommon<any>
 | `detail?` | `boolean \| undefined` | 미기재 | **사용 비권장.** 입력해도 무시됨. 배치는 `layout` 을 쓴다. |
 | `layout?` | `FilterLayout \| undefined` | 미기재 | 배치 — `"compact"`(요약 한 줄 + 팝오버 편집) / `"inline"`. 미지정이면 렌더러 기본 |
 | `allowEmpty?` | `boolean \| undefined` | 미기재 | 선택·다중선택 입력에 "(비어 있음)" 선택지를 둘지 (기본 false — nullable 컬럼에서 켠다) |
-| `applyOnChange?` | `boolean \| undefined` | 미기재 | 값 변경 즉시 조회 |
-| `debounceMs?` | `number \| undefined` | 미기재 | `applyOnChange` 의 지연(ms) |
+| `apply?` | `ApplyMode \| undefined` | 미기재 | 이 칸만 거는 때를 표의 `apply` 와 다르게 — `"instant"` 는 입력 즉시, `"button"` 은 '검색' 버튼으로 |
+| `debounceMs?` | `number \| undefined` | 미기재 | 즉시 조회의 지연(ms) |
 | `variant?` | `FilterVariant \| undefined` | 미기재 | 입력 UI 힌트. kind 가 있으면 **editor 선택에만** 쓰인다 (enum kind 의 select/multiSelect 구분 등). 없으면 지금의 variant 경로(연산자 후보·판정의 근거). |
 
-관련: [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`FilterVariant`](api-kokotable.md#filtervariant)
+관련: [`FilterSpecCommon`](api-engine.md#filterspeccommon) · [`AnyFilterKind`](api-engine.md#anyfilterkind) · [`FilterRender`](api-engine.md#filterrender) · [`FilterLayout`](api-engine.md#filterlayout) · [`ApplyMode`](api-kokotable.md#applymode) · [`FilterVariant`](api-kokotable.md#filtervariant)
 
 ### `UrlSync`
 
@@ -7554,16 +7532,16 @@ function newPresetId(): string
 하위 컬럼 하나로 새 조건 한 줄 — 연산자는 그 타입의 첫 번째, 값은 그 타입의 기본값
 
 ```ts
-function newRelationCondition(column?: RelationInnerColumn): RelationCondition
+function newRelationCondition(column?: RelationField): RelationCondition
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `column?` | `RelationInnerColumn` | 미기재 | 속성은 [`RelationInnerColumn`](api-engine.md#relationinnercolumn) |
+| `column?` | `RelationField` | 미기재 | 속성은 [`RelationField`](api-kokotable.md#relationfield) |
 
 반환: `RelationCondition`
 
-관련: [`RelationInnerColumn`](api-engine.md#relationinnercolumn) · [`RelationCondition`](api-engine.md#relationcondition)
+관련: [`RelationField`](api-kokotable.md#relationfield) · [`RelationCondition`](api-engine.md#relationcondition)
 
 ### `normalizeSearchText`
 
@@ -8086,36 +8064,36 @@ function reconcileColumnOrder(currentIds: string[], storedOrder: string[]): stri
 관계 하위 컬럼 읽기 — 없으면 `undefined`
 
 ```ts
-function relationColumnsOf(column: ColumnMetaSource): RelationInnerColumn[] | undefined
+function relationColumnsOf(column: ColumnMetaSource): readonly RelationField[] | undefined
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `column` | `ColumnMetaSource` | 해당 없음 (필수) | 속성은 [`ColumnMetaSource`](api-engine.md#columnmetasource) |
 
-반환: `RelationInnerColumn[] \| undefined`
+반환: `readonly RelationField[] \| undefined`
 
-관련: [`ColumnMetaSource`](api-engine.md#columnmetasource) · [`RelationInnerColumn`](api-engine.md#relationinnercolumn)
+관련: [`ColumnMetaSource`](api-engine.md#columnmetasource) · [`RelationField`](api-kokotable.md#relationfield)
 
 ### `relationConditionDefaultValue`
 
 함수 · `packages/core/src/columns/relation.ts`
 
 하위 컬럼·연산자에 맞는 기본값 —
-string `""` · number `0` · boolean `true` · select 첫 선택지 · isNull 계열 `true`.
+text `""` · number `0` · boolean `true` · select 첫 선택지 · isNull 계열 `true`.
 
 ```ts
-function relationConditionDefaultValue(column?: RelationInnerColumn, operator?: RelationConditionOperator): RelationCondition["value"]
+function relationConditionDefaultValue(column?: RelationField, operator?: RelationConditionOperator): RelationCondition["value"]
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `column?` | `RelationInnerColumn` | 미기재 | 속성은 [`RelationInnerColumn`](api-engine.md#relationinnercolumn) |
+| `column?` | `RelationField` | 미기재 | 속성은 [`RelationField`](api-kokotable.md#relationfield) |
 | `operator?` | `RelationConditionOperator` | 미기재 | 속성은 [`RelationConditionOperator`](api-engine.md#relationconditionoperator) |
 
 반환: `RelationCondition["value"]`
 
-관련: [`RelationInnerColumn`](api-engine.md#relationinnercolumn) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator) · [`RelationCondition`](api-engine.md#relationcondition)
+관련: [`RelationField`](api-kokotable.md#relationfield) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator) · [`RelationCondition`](api-engine.md#relationcondition)
 
 ### `relationConditionOperators`
 
@@ -8124,16 +8102,16 @@ function relationConditionDefaultValue(column?: RelationInnerColumn, operator?: 
 이 하위 컬럼에 보일 연산자 — 컬럼 `operators` > `type` 표 > 전체
 
 ```ts
-function relationConditionOperators(column?: RelationInnerColumn): readonly RelationConditionOperator[]
+function relationConditionOperators(column?: RelationField): readonly RelationConditionOperator[]
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `column?` | `RelationInnerColumn` | 미기재 | 속성은 [`RelationInnerColumn`](api-engine.md#relationinnercolumn) |
+| `column?` | `RelationField` | 미기재 | 속성은 [`RelationField`](api-kokotable.md#relationfield) |
 
 반환: `readonly RelationConditionOperator[]`
 
-관련: [`RelationInnerColumn`](api-engine.md#relationinnercolumn) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator)
+관련: [`RelationField`](api-kokotable.md#relationfield) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator)
 
 ### `relationKind`
 

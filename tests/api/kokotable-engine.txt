@@ -231,7 +231,6 @@ RelationCondition
 RelationConditionGroup
 RelationConditionOperator
 RelationFilterValue
-RelationInnerColumn
 RelationInnerOption
 RelationKindValue
 RelationMeta

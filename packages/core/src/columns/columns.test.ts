@@ -312,7 +312,7 @@ describe("열의 칸마다 짝이 되는 읽기 함수", () => {
 
   it("relation → relationColumnsOf · linear → linearConfigOf", () => {
     const relation = defineColumns<Row>([{ type: "relation", key: "name", header: "품목", fields: [{ key: "q", header: "수량", type: "number" }] }])[0]!;
-    expect(relationColumnsOf(relation)).toEqual([{ key: "q", label: "수량", type: "number" }]);
+    expect(relationColumnsOf(relation)).toEqual([{ key: "q", header: "수량", type: "number" }]);
     const linear = defineColumns<Row>([{ type: "linear", key: "name", header: "구성", config: { relation: "parts" } }])[0]!;
     expect(linearConfigOf(linear)).toEqual({ relation: "parts" });
   });
@@ -388,7 +388,7 @@ describe("열의 칸마다 짝이 되는 읽기 함수", () => {
 
   it("접근자는 FilterField 처럼 meta 만 가진 것도 받는다", () => {
     const column = defineColumns<Row>([{ type: "relation", key: "name", header: "품목", fields: [{ key: "q", header: "수량" }] }])[0]!;
-    expect(relationColumnsOf({ meta: column.meta })).toEqual([{ key: "q", label: "수량" }]);
+    expect(relationColumnsOf({ meta: column.meta })).toEqual([{ key: "q", header: "수량" }]);
     expect(relationColumnsOf(undefined)).toBeUndefined();
   });
 });
