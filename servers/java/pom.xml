@@ -31,6 +31,7 @@
     <resources>
       <resource><directory>../../contract</directory><includes><include>table-request.schema.json</include></includes></resource>
       <resource><directory>examples</directory><includes><include>demo_shop/*.java</include></includes></resource>
+      <resource><directory>../..</directory><includes><include>package.json</include></includes></resource>
       <resource><directory>../../scripts/real-data</directory><includes><include>tables.json</include></includes></resource>
     </resources>
     <plugins>

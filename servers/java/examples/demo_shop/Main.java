@@ -52,11 +52,15 @@ public final class Main {
         var db = DriverManager.getConnection("jdbc:sqlite:" + file.toUri().toASCIIString() + "?mode=ro");
         try {
             var schema = Schema.describe(db);
+            String contract;
+            try (var in = Main.class.getResourceAsStream("/package.json")) {
+                contract = JSON.readTree(in).at("/koko/contractVersion").asText();
+            }
             Http.listen(db, Integer.parseInt(options.getOrDefault("--port", "8768")), (exchange, body) -> {
                 var uri = exchange.getRequestURI();
                 String method = exchange.getRequestMethod();
                 if (method.equals("GET")) {
-                    if (uri.getPath().equals("/health")) return Map.of("ok", true, "contractVersion", "0.98.0");
+                    if (uri.getPath().equals("/health")) return Map.of("ok", true, "contractVersion", contract);
                     if (uri.getPath().equals("/schema")) return schema;
                     if (uri.getPath().startsWith("/lookups/")) {
                         Object result = Lookups.get(db, uri);
