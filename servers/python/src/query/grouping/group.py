@@ -302,7 +302,7 @@ class GroupMixin(AggMixin):
                 if column is None:
                     column, aliases_needed = self.path_resolver.resolve_nested_path(path_item.key)
                     if _is_relationship(column):
-                        raise ValueError("관계 자체는 그룹 경로가 될 수 없다")
+                        raise ValueError("관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다")
                     self._join_aliases(aliases_needed)
                     self._join_server_path(path_item.key)
                 if transform is not None:
@@ -340,10 +340,8 @@ class GroupMixin(AggMixin):
                         continue
                 self.query = self.query.where(column == value)
             except ValueError as e:
-                if transform is not None:
-                    self.invalid_paths.append(path_item.key)
-                    continue
-                logger.warning(f"path 컬럼 '{path_item.key}'이 모델에 없음: {e}. 건너뜀.")
+                # 건너뛰면 펼치지 않은 그룹의 행까지 200 으로 나간다 — 그룹 축과 같은 400
+                self.invalid_paths.append(path_item.key if transform is not None else f"{path_item.key}: {e}")
 
         if current_depth < len(gs.labels):
             # -- 그룹 노드: 다음 레벨 컬럼의 고유값 + 집계 --

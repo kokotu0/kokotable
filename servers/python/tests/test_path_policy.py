@@ -398,7 +398,7 @@ def test_global_filter_fields_narrow_auto_discovery_within_the_boundary(db: Sess
     # 숨은 열(password_hash · secret_note)을 이름 대도 검색어로 떠볼 수 없다
     hidden = POSTS.run(db, req(globalFilter="alicehash", globalFilterFields=["author.password_hash", "secret_note"]))
     assert hidden.meta.globalFilterFields == []
-    assert hidden.meta.total_count == POSTS.run(db, req()).meta.total_count  # 본 칸이 없으면 조건도 없다(클라이언트와 같다)
+    assert (hidden.data, hidden.meta.total_count) == ([], 0)  # 본 칸이 없으면 맞는 행도 없다
 
     # 목록이 없으면 옛 응답 그대로 — meta 에 키가 없다
     assert "globalFilterFields" not in POSTS.run(db, req(globalFilter="orphan")).meta.model_dump()
@@ -417,6 +417,15 @@ def test_unknown_and_forbidden_paths_get_the_same_answer(db: Session) -> None:
         rejected(POSTS, db, req(virtualColumns={"x": {"expr": "{nope}", "type": "string"}})),
     ):
         assert "password_hash" not in detail and "tenant_idx" not in detail and "internal_note" not in detail
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [req(grouping=["author"]), req(grouping=["title"], groupExpansion={"path": [{"key": "author", "value": 1}]})],
+)
+def test_a_relation_is_not_a_group_column(db: Session, operation: TableRequest) -> None:
+    """펼침 경로의 관계 이름은 말없이 버려져, 펼치지 않은 그룹의 모든 행이 나왔다."""
+    assert "author: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다" in rejected(POSTS, db, operation)
 
 
 def test_pivot_spec_sources_are_checked_too(db: Session) -> None:

@@ -30,9 +30,15 @@ from typing import (
 from koko_table_server.errors import HTTPException
 from koko_table_server.limits import DEFAULT_LIMITS, TableLimits, enforce_pivot_limits
 from koko_table_server.query import QueryBuilder
-from koko_table_server.query.builder import AUTO, DEFAULT_DELETED_COLUMN, _has_column, as_conditions
+from koko_table_server.query.builder import AUTO, as_conditions, resolve_deleted_column
 from koko_table_server.query.grouping.aggregate import GroupAggregation, group_registry
-from koko_table_server.query.scope import AllowedPaths, PathPolicy, deleted_filtered_loads, response_relations
+from koko_table_server.query.scope import (
+    AllowedPaths,
+    PathPolicy,
+    check_relationship_deleted_columns,
+    deleted_filtered_loads,
+    response_relations,
+)
 from koko_table_server.request import RequestInterpreter, SourceRequest, TableRequest
 from koko_table_server.serialize import StandardResponse, StandardResponseMeta
 from pydantic import BaseModel
@@ -96,7 +102,8 @@ class TableQuery(Generic[M, R]):
             deleted_column: 부모 soft delete 컬럼명. **미지정이면 모델을 보고 정한다**
                 (`deleted` 컬럼이 있으면 살아있는 행만). soft delete 가 아니라고
                 선언하려면 `None` 을 명시한다. 판정은 QueryBuilder 소유다.
-            relationship_deleted_columns: {관계명: 자식 deleted 컬럼명}. eager load 의
+            relationship_deleted_columns: {관계 경로: 자식 deleted 컬럼명}. 손자는 점 경로
+                (`details.parts`)로 적는다. eager load 의
                 WHERE 로 내려간다 — 부모 soft delete 여부와 직교다. 필터·정렬·그룹 경로가
                 1:N 관계를 지날 때도 같은 컬럼으로 삭제분을 뺀다(선언이 없으면 `deleted` 자동
                 판정). 값을 None 으로 주면 그 관계는 거르지 않는다.
@@ -119,11 +126,10 @@ class TableQuery(Generic[M, R]):
         self.model = model
         self.aggregations = group_registry(aggregations)
         self.response_model = response_model
-        # AUTO 는 여기서 1회 확정한다 — builder()/get_by_idx() 양쪽이 같은 판정을 쓴다.
-        if deleted_column is AUTO:
-            deleted_column = DEFAULT_DELETED_COLUMN if _has_column(model, DEFAULT_DELETED_COLUMN) else None
-        self.deleted_column = deleted_column
+        # 여기서 1회 확정한다 — builder()/get_by_idx() 양쪽이 같은 판정을 쓴다.
+        self.deleted_column = resolve_deleted_column(model, deleted_column)
         self.relationship_deleted_columns = dict(relationship_deleted_columns or {})
+        check_relationship_deleted_columns(model, self.relationship_deleted_columns)
         self.global_filter_columns = global_filter_columns
         self.row_transform = row_transform
         self.limits = limits or DEFAULT_LIMITS

@@ -331,10 +331,6 @@ class ColumnFilterMixin:
             # Linear Filter 특별 처리 (가상 경로 지원)
             if filter_fn in ["linearExact", "linearContains", "linearExists"]:
                 logger.debug(f"[QueryBuilder] Linear 필터 감지 (filterFn): {path} {filter_fn}")
-                if isinstance(value, dict) and "relation" not in value and isinstance(value.get("terms"), list):
-                    # relation 만 빠진 값은 조건 없이 지나간다(demo-site/docs/client-server-parity.md)
-                    logger.debug(f"  Linear 필터에 relation 이 없음: {value}")
-                    return self
                 from ...request import LinearOperator
 
                 filter_fn_typed = cast(LinearOperator, filter_fn)
@@ -519,7 +515,8 @@ class ColumnFilterMixin:
                     raise ValueError("목록 뒤의 관계에는 관계 필터를 걸 수 없다")
                 filter_fn = cast(RelationOperator, filter_fn)
                 # 조건의 column 은 관계 대상 기준 경로다 — `items` + `sku` = `items.sku`
-                if not trusted and isinstance(value, dict):
+                # hasChild · hasNotChild 는 값을 읽지 않으니 검사할 이름도 없다
+                if not trusted and filter_fn not in FILTER_VALUELESS_OPERATORS:
                     for condition_column in self._relation_filter.condition_columns(value):
                         self._authorize(f"{path}.{condition_column}", "columnFilters")
                 # EXISTS 도 1:N 의 삭제된 자식을 세지 않는다 — 응답의 자식 목록과 같은 기준

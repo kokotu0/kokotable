@@ -66,7 +66,7 @@ from sqlalchemy import ColumnElement, func
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.ext.hybrid import HybridExtensionType
 from sqlalchemy.inspection import inspect as sa_inspect
-from sqlalchemy.orm import ONETOMANY, aliased, selectinload
+from sqlalchemy.orm import MANYTOONE, ONETOMANY, aliased, selectinload
 from sqlalchemy.orm.interfaces import ORMOption
 from sqlalchemy.sql.functions import coalesce
 from sqlmodel import SQLModel
@@ -1109,39 +1109,20 @@ class PathResolver:
         return getattr(current_entity, final_attr), aliases_needed
 
 
-# 해석되지 않는 선언을 프로세스당 1회만 경고한다 — 매 쿼리 로깅은 소음이라 켜두지 못한다.
-_warned: set[tuple[str, str]] = set()
+def check_relationship_deleted_columns(model: Type[SQLModel], mapping: Mapping[str, Optional[str]]) -> None:
+    """`relationship_deleted_columns` 의 관계나 컬럼 이름이 틀렸으면 ValueError — 그냥 두면 삭제된 자식이 응답에 나간다.
 
-
-def _warn_unsupported(model: Type[SQLModel], mapping: Mapping[str, str]) -> None:
-    """읽기 경로가 해석하지 못하는 관계 선언을 알린다.
-
-    쓰기 경로(RelationshipUpdater)는 손자를 점 경로("details.actions")로 받지만
-    읽기 경로는 아직 최상위 관계만 건다. 조용히 무시하면 "삭제는 되는데 조회에는
-    계속 나오는" 상태가 되므로, 최소한 한 번은 소리를 낸다.
+    N:1 도 받지 않는다. 살아 있는 행이 가리키는 부모는 삭제됐어도 보여 준다(`QueryBuilder._live_criteria`).
     """
-    # selectable(subquery/CTE) 소스에는 관계가 없다 — eager load 를 걸 대상도 없다.
-    relationships = getattr(sa_inspect(model), "relationships", ())
-    one_to_many = {prop.key: prop.mapper.class_ for prop in relationships if prop.direction is ONETOMANY}
     for path, column in mapping.items():
-        if column is None:
-            continue  # 명시적 "거르지 않음" — 경로 조인의 자동 soft delete 를 끄는 선언이다
-        child = one_to_many.get(path)
-        if child is not None and hasattr(child, column):
-            continue
-        key = (f"{model.__module__}.{model.__name__}", path)
-        if key in _warned:
-            continue
-        _warned.add(key)
-        if "." in path:
-            logger.warning(
-                f"{model.__name__}.{path}: 손자 점 경로는 읽기 경로가 아직 걸지 않는다 "
-                f"(쓰기 경로만 해석) — 삭제된 손자가 조회 응답에 남는다"
-            )
-        elif child is None:
-            logger.warning(f"{model.__name__}.{path}: 1:N 관계가 아니거나 존재하지 않는다 — 필터 미적용")
-        else:
-            logger.warning(f"{child.__name__}.{column}: 컬럼이 없다 — {model.__name__}.{path} 필터 미적용")
+        *parents, name = path.split(".")
+        parent = resolve_relationship_path(model, parents)
+        prop = None if parent is None else relationship_property(parent, name)
+        if prop is None or prop.direction is MANYTOONE:
+            raise ValueError(f"relationship_deleted_columns: {_name_of(model)} 에 1:N 관계 '{path}' 가 없습니다")
+        child = prop.mapper.class_
+        if column is not None and attribute_kind(child, column) not in ("column", "hybrid"):
+            raise ValueError(f"relationship_deleted_columns: '{path}' 의 {child.__name__} 에 컬럼 '{column}' 가 없습니다")
 
 
 def response_relations(model: Type[SQLModel], response_model: Optional[type]) -> Optional[Set[str]]:
@@ -1178,26 +1159,31 @@ def deleted_filtered_loads(
     """모델의 1:N 관계에 selectinload 를 걸고, 선언된 관계는 deleted 자식을 제외한다.
 
     Args:
-        relationship_deleted_columns: {관계명: 자식 deleted 컬럼명}. 선언되지 않은 관계는
-            필터 없이 eager load 만 된다 (N+1 방지는 선언과 무관하게 항상 적용). 값이
+        relationship_deleted_columns: {관계 경로: 자식 deleted 컬럼명}. 점 경로(`details.parts`)는
+            그 깊이까지 이어서 읽는다. 선언되지 않은 1:N 관계는 첫 단계만 필터 없이 eager load 된다
+            (N+1 방지). 값이
             None 이면 "거르지 않음" 선언이다 (eager load 는 원래도 거르지 않고, 필터·정렬
             경로의 자동 soft delete 도 끈다 — `QueryBuilder._live_criteria`).
         include_deleted: True 면 필터를 걸지 않는다 (load_deleted / load_deleted_children).
         only: 미리 읽을 관계 이름 (`response_relations`). None 이면 전부.
     """
     mapping = dict(relationship_deleted_columns or {})
-    if mapping:
-        _warn_unsupported(model, mapping)
-
     loads: List[ORMOption] = []
     for prop in getattr(sa_inspect(model), "relationships", ()):
-        if prop.direction is not ONETOMANY or (only is not None and prop.key not in only):
+        prefix = f"{prop.key}."
+        nested = {path.removeprefix(prefix): column for path, column in mapping.items() if path.startswith(prefix)}
+        if only is not None and prop.key not in only:
+            continue
+        if prop.direction is not ONETOMANY and prop.key not in mapping and not nested:
             continue
         attr = getattr(model, prop.key)
+        child = prop.mapper.class_
         deleted_column = None if include_deleted else mapping.get(prop.key)
         if deleted_column:
-            child_column = getattr(prop.mapper.class_, deleted_column, None)
-            if child_column is not None:
-                attr = attr.and_(child_column == False)  # noqa: E712  SQL 표현식 — is False 아님
-        loads.append(selectinload(attr))
+            attr = attr.and_(getattr(child, deleted_column) == False)  # noqa: E712  SQL 표현식 — is False 아님
+        load = selectinload(attr)
+        if nested:
+            declared = {path.partition(".")[0] for path in nested}
+            load = load.options(*deleted_filtered_loads(child, nested, include_deleted=include_deleted, only=declared))
+        loads.append(load)
     return loads

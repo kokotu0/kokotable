@@ -63,10 +63,10 @@ class RelationConditionGroup:
     @classmethod
     def from_dict(cls, data: Dict) -> "RelationConditionGroup":
         """Dict에서 그룹 생성 — 형식이 틀리면 ValueError(→ 400). TypeError 로 새면 500 이었다."""
-        if not isinstance(data, dict) or not isinstance(data.get("conditions", []), list):
+        if not isinstance(data, dict) or not isinstance(data.get("conditions"), list):
             raise ValueError("관계 필터 그룹 형식이 올바르지 않습니다 (conditions 목록 필요)")
         try:
-            conditions = [RelationCondition(**cond) for cond in data.get("conditions", [])]
+            conditions = [RelationCondition(**cond) for cond in data["conditions"]]
         except TypeError as e:
             raise ValueError(f"관계 필터 조건 형식이 올바르지 않습니다: {e}") from e
         return cls(conditions=conditions)
@@ -79,11 +79,11 @@ class RelationFilterValue:
     groups: List[RelationConditionGroup] = field(default_factory=list)
 
     @classmethod
-    def from_dict(cls, data: Dict) -> "RelationFilterValue":
-        """Dict에서 필터 값 생성"""
-        if not isinstance(data.get("groups", []), list):
-            raise ValueError("관계 필터 groups 는 목록이어야 합니다")
-        groups = [RelationConditionGroup.from_dict(group) for group in data.get("groups", [])]
+    def from_dict(cls, data: Any) -> "RelationFilterValue":
+        """요청의 값에서 생성 — 모양이 틀리면 ValueError(→ 400). 조건 없음으로 읽으면 자식이 있는 모든 행이 나간다."""
+        if not isinstance(data, dict) or not isinstance(data.get("groups"), list):
+            raise ValueError("관계 필터 값은 groups 목록이 있는 객체여야 합니다")
+        groups = [RelationConditionGroup.from_dict(group) for group in data["groups"]]
         return cls(groups=groups)
 
 
@@ -129,10 +129,9 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         return operator in supported_ops
 
     def condition_columns(self, value: Any) -> List[str]:
-        """조건들이 이름 댄 컬럼(관계 대상 기준) — 경로 허용 검사 대상. 형식이 틀리면 ValueError."""
-        if not isinstance(value, dict):
-            return []
-        return [condition.column for group in self._normalize_value(value).groups for condition in group.conditions]
+        """hasAny · hasAll 의 조건들이 이름 댄 컬럼(관계 대상 기준) — 경로 허용 검사 대상. 형식이 틀리면 ValueError."""
+        groups = RelationFilterValue.from_dict(value).groups
+        return [condition.column for group in groups for condition in group.conditions]
 
     def apply(  # type: ignore
         self,
@@ -173,18 +172,6 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
             return current_query.where(condition)
         else:
             raise ValueError(f"지원하지 않는 연산자: {operator}")
-
-    def _normalize_value(self, value: Dict) -> RelationFilterValue:
-        """입력 값을 RelationFilterValue로 정규화"""
-        if not isinstance(value, dict):
-            # hasChild/hasNotChild 는 값이 true 다 — 조건 없음
-            return RelationFilterValue(groups=[])
-        if "groups" in value:
-            # 새로운 groups 구조
-            return RelationFilterValue.from_dict(value)
-        else:
-            # 빈 필터
-            return RelationFilterValue(groups=[])
 
     def _build_group_condition(
         self,
@@ -300,7 +287,7 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
 
         SQL: EXISTS(cond1 AND cond2) OR EXISTS(cond3)
         """
-        filter_value = self._normalize_value(value)
+        filter_value = RelationFilterValue.from_dict(value)
 
         if not filter_value.groups:
             # 빈 필터는 항상 True
@@ -344,7 +331,7 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
 
         SQL: EXISTS(cond1 AND cond2) AND EXISTS(cond3)
         """
-        filter_value = self._normalize_value(value)
+        filter_value = RelationFilterValue.from_dict(value)
 
         if not filter_value.groups:
             # 빈 필터는 자식 존재 여부만 확인
