@@ -22,9 +22,10 @@ impl Ctx<'_> {
 
     fn child_condition(&self, relation: &Relation, condition: Condition) -> Result<Expr, FilterError> {
         let path = format!("{}.{}", relation.name, condition.column);
-        let (expr, kind) = self
-            .related_column(&path)
-            .ok_or_else(|| FilterError::Invalid(format!("허용되지 않은 관계 필터 경로 — '{path}'")))?;
+        self.authorize(&path, "columnFilters").map_err(FilterError::Fatal)?;
+        let (expr, kind) = self.related_column(&path).ok_or_else(|| {
+            FilterError::Invalid(format!("관계 필터 조건의 컬럼을 찾을 수 없습니다: '{}'", condition.column))
+        })?;
         let value = &condition.value;
         if value.is_array() || value.is_object() {
             return Err(FilterError::Invalid("관계 필터 조건의 값은 목록이나 객체일 수 없습니다".into()));

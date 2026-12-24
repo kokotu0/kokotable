@@ -66,7 +66,6 @@ pub struct Sorting {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct GroupPathItem {
     pub key: String,
-    #[serde(default)]
     pub value: Value,
 }
 

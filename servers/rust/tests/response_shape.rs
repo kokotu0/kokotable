@@ -456,6 +456,9 @@ async fn null_in_a_relation_condition_is_rejected() {
         assert_eq!(error.status, 400);
         assert!(error.detail.contains("items: 비교 값이 비어 있다"), "{}", error.detail);
     }
+    let hidden = request(json!({ "column": "deleted", "operator": "equals", "value": 1 }));
+    let error = run_table_request(&db, orders, &hidden).await.unwrap_err();
+    assert_eq!(error.detail, "columnFilters: 허용되지 않은 컬럼 경로 — 'items.deleted'");
     // 숫자 칸의 빈 글자는 다른 서버처럼 0건이다
     let blank = request(json!({ "column": "qty", "operator": "notEquals", "value": "" }));
     assert_eq!(run_table_request(&db, orders, &blank).await.unwrap().meta.total_count, 0);
@@ -474,4 +477,13 @@ async fn aggregation_through_a_relation_is_rejected() {
             assert_eq!((error.status, error.detail), (400, format!("집계할 수 없는 열 — '{column}'")));
         }
     }
+}
+
+#[test]
+fn a_group_path_item_needs_a_value() {
+    let read = |item: serde_json::Value| {
+        serde_json::from_value::<TableRequest>(json!({ "grouping": ["status"], "groupExpansion": { "path": [item] } }))
+    };
+    assert!(read(json!({ "key": "status" })).is_err());
+    assert!(read(json!({ "key": "status", "value": null })).is_ok());
 }

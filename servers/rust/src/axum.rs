@@ -126,12 +126,14 @@ pub fn validate_sorting(body: &Value) -> Result<(), TableError> {
 /// 피벗 본문에서는 `request` 를 넘긴다.
 pub fn validate_keys(body: &Value) -> Result<(), TableError> {
     fn known(path: &str, value: &Value, keys: &[&str]) -> Result<(), TableError> {
-        let unknown = value.as_object().and_then(|object| object.keys().find(|key| !keys.contains(&key.as_str())));
-        unknown.map_or(Ok(()), |key| {
-            Err(TableError::bad_request(format!(
-                "request: 계약(table-request.schema.json)에 맞지 않는다 — {path} must NOT have additional properties ('{key}')"
-            )))
-        })
+        let rule = if value.is_array() {
+            "must be object".to_string() // serde 는 이름 없는 목록도 차례대로 칸에 넣는다
+        } else {
+            let mut names = value.as_object().into_iter().flat_map(|object| object.keys());
+            let Some(key) = names.find(|key| !keys.contains(&key.as_str())) else { return Ok(()) };
+            format!("must NOT have additional properties ('{key}')")
+        };
+        Err(TableError::bad_request(format!("request: 계약(table-request.schema.json)에 맞지 않는다 — {path} {rule}")))
     }
     fn each(path: &str, value: &Value, keys: &[&str]) -> Result<(), TableError> {
         let mut items = value.as_array().into_iter().flatten().enumerate();
@@ -189,7 +191,8 @@ async fn pivot(
     payload: JsonBody,
 ) -> Result<Response, TableError> {
     let table = find(&state, &name)?;
-    let body = payload.0.map_err(|_| TableError::bad_request(crate::pivot::INVALID_SPEC))?;
+    let body = payload.0.ok().filter(Value::is_object);
+    let body = body.ok_or_else(|| TableError::bad_request(crate::pivot::INVALID_SPEC))?;
     validate_keys(&body["request"])?;
     let payload: PivotBody = serde_json::from_value(body).map_err(|err| {
         TableError::bad_request(if err.to_string() == crate::request::INVALID_OPERATOR {
@@ -268,6 +271,9 @@ mod tests {
                 "{}",
                 error.detail
             );
+            *wrong.pointer_mut(path).unwrap() = json!(["idx", 1]);
+            let error = validate_keys(&wrong).unwrap_err();
+            assert!(error.detail.ends_with(&format!("— {shown} must be object")), "{}", error.detail);
         }
     }
 
@@ -279,13 +285,15 @@ mod tests {
         for (path, body) in [
             ("/orders/query", json!({ "reducedColumns": {} })),
             ("/orders/pivot", json!({ "request": { "reducedColumns": {} }, "spec": spec })),
+            ("/orders/pivot", json!([{ "reducedColumns": {} }, spec])),
         ] {
             let request =
                 Request::post(path).header(CONTENT_TYPE, "application/json").body(Body::from(body.to_string()));
             let response = app.clone().oneshot(request.unwrap()).await.unwrap();
             assert_eq!(response.status(), 400, "{path}");
             let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-            assert!(String::from_utf8_lossy(&bytes).contains("reducedColumns"), "{path}");
+            let named = String::from_utf8_lossy(&bytes).contains("reducedColumns");
+            assert_eq!(named, body.is_object(), "{path}");
         }
     }
 }
