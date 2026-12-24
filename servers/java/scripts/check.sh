@@ -46,9 +46,9 @@ url() {
     cat "$work/$1.log" >&2
     exit 1
 }
-start sqlite koko.examples.conformance.Main
-start pg koko.examples.conformance.Main --pg "jdbc:postgresql://127.0.0.1:$port/postgres?user=postgres"
-if [ -n "${1:-}" ]; then start demo koko.examples.demo_shop.Main --db "$1"; fi
+start sqlite examples.conformance.Main
+start pg examples.conformance.Main --pg "jdbc:postgresql://127.0.0.1:$port/postgres?user=postgres"
+if [ -n "${1:-}" ]; then start demo examples.demo_shop.Main --db "$1"; fi
 sqliteUrl=$(url sqlite)
 pgUrl=$(url pg)
 

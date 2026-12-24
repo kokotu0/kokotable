@@ -1,9 +1,9 @@
-package koko.examples.demo_shop;
+package examples.demo_shop;
 
 import java.util.Map;
-import koko.Table;
-import koko.examples.P90;
-import static koko.examples.demo_shop.Models.model;
+import io.kokotable.server.Table;
+import examples.P90;
+import static examples.demo_shop.Models.model;
 
 final class TableQueryDefinitions {
     static Map<String, Table> define() {

@@ -1,4 +1,4 @@
-package koko.examples.demo_shop;
+package examples.demo_shop;
 
 import java.net.URI;
 import java.net.URLDecoder;
@@ -8,7 +8,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import koko.examples.Http;
+import examples.Http;
 
 final class Lookups {
     static Object get(Connection db, URI uri) throws SQLException {

@@ -1,4 +1,4 @@
-package koko.examples.demo_shop;
+package examples.demo_shop;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -9,11 +9,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
-import koko.Options;
-import koko.Table;
-import koko.TableQuery;
-import koko.examples.Http;
-import static koko.examples.Http.JSON;
+import io.kokotable.server.Options;
+import io.kokotable.server.Table;
+import io.kokotable.server.TableQuery;
+import examples.Http;
+import static examples.Http.JSON;
 
 public final class Main {
     private static final int ALL = 999_999;

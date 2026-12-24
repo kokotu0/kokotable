@@ -1,4 +1,4 @@
-package koko.examples;
+package examples;
 
 import java.util.Comparator;
 import java.util.List;

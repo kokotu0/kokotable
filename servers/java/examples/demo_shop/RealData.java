@@ -1,11 +1,11 @@
-package koko.examples.demo_shop;
+package examples.demo_shop;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
-import koko.Table;
-import static koko.examples.Http.JSON;
+import io.kokotable.server.Table;
+import static examples.Http.JSON;
 
 final class RealData {
     static Map<String, Table> define() throws IOException {

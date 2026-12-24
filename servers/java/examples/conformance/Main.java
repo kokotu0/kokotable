@@ -1,11 +1,11 @@
-package koko.examples.conformance;
+package examples.conformance;
 
 import java.sql.DriverManager;
 import java.time.LocalDateTime;
 import java.util.Map;
-import koko.Options;
-import koko.TableQuery;
-import koko.examples.Http;
+import io.kokotable.server.Options;
+import io.kokotable.server.TableQuery;
+import examples.Http;
 
 public final class Main {
     public static void main(String[] args) throws Exception {

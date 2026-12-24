@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const source = fileURLToPath(new URL("../src/", import.meta.url));
+const source = fileURLToPath(new URL("../src/io/kokotable/server/", import.meta.url));
 const roles = {
   "": "request table limits serialize errors",
   query: "builder expression scope sorting pagination",

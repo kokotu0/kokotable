@@ -107,7 +107,7 @@ start_db() {
   start "$db-rust" . "${CARGO_TARGET_DIR:-servers/rust/target}/debug/examples/server" "${rust[@]}"
   export RUST_URL=$base
   if $whole; then
-    start "$db-java" "$java_dir" java -XX:ActiveProcessorCount=2 -cp "$root/servers/java/target/classes:$root/servers/java/target/dependency/*" koko.examples.conformance.Main "${java[@]}"
+    start "$db-java" "$java_dir" java -XX:ActiveProcessorCount=2 -cp "$root/servers/java/target/classes:$root/servers/java/target/dependency/*" examples.conformance.Main "${java[@]}"
     JAVA_URL=$base
   fi
 }
