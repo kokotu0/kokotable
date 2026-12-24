@@ -717,7 +717,10 @@ def test_an_empty_relation_value(session: Session, operator, value, expected) ->
 
 
 @pytest.mark.parametrize("operator, expected", [("hasChild", [1, 2, 4]), ("hasNotChild", [3, 5])])
-@pytest.mark.parametrize("value", [True, None, {}])
+@pytest.mark.parametrize(
+    "value",
+    [True, None, {}, {"groups": None}, {"groups": [{}]}, {"groups": [{"conditions": [{"column": "nope"}]}]}],
+)
 def test_has_child_does_not_read_its_value(session: Session, operator, value, expected) -> None:
     filters = {"columnFilters": [{"id": "items", "value": value}], "columnFilterFns": {"items": operator}}
     response = TableQuery(Order, extra_paths=["items.sku"]).run(session, request(**filters))

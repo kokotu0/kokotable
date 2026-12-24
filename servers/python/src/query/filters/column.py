@@ -515,7 +515,8 @@ class ColumnFilterMixin:
                     raise ValueError("목록 뒤의 관계에는 관계 필터를 걸 수 없다")
                 filter_fn = cast(RelationOperator, filter_fn)
                 # 조건의 column 은 관계 대상 기준 경로다 — `items` + `sku` = `items.sku`
-                if not trusted and isinstance(value, dict):
+                # hasChild · hasNotChild 는 값을 읽지 않으니 검사할 이름도 없다
+                if not trusted and filter_fn not in FILTER_VALUELESS_OPERATORS:
                     for condition_column in self._relation_filter.condition_columns(value):
                         self._authorize(f"{path}.{condition_column}", "columnFilters")
                 # EXISTS 도 1:N 의 삭제된 자식을 세지 않는다 — 응답의 자식 목록과 같은 기준

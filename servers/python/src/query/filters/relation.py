@@ -129,9 +129,7 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         return operator in supported_ops
 
     def condition_columns(self, value: Any) -> List[str]:
-        """조건들이 이름 댄 컬럼(관계 대상 기준) — 경로 허용 검사 대상. 형식이 틀리면 ValueError."""
-        if not isinstance(value, dict) or "groups" not in value:
-            return []  # 값을 읽지 않는 hasChild · hasNotChild — hasAny · hasAll 이면 apply() 가 400 을 낸다
+        """hasAny · hasAll 의 조건들이 이름 댄 컬럼(관계 대상 기준) — 경로 허용 검사 대상. 형식이 틀리면 ValueError."""
         groups = RelationFilterValue.from_dict(value).groups
         return [condition.column for group in groups for condition in group.conditions]
 
