@@ -476,7 +476,7 @@ const PAGE_SIZE_ALL: 999999
 
 ### `PagedPivotOptions`
 
-타입 · `packages/core/src/server/usePagedPivot.ts`
+타입 · `packages/core/src/pivot/usePagedPivot.ts`
 
 앱 전용 서버 연동. key에는 검색 조건, 모델, 자료와 권한 버전을 포함한다.
 
@@ -518,7 +518,7 @@ type Path<T, D extends 0 | 1 | 2 | 3 = 3> =
 
 ### `PivotAction`
 
-타입 · `packages/core/src/server/usePagedPivot.ts`
+타입 · `packages/core/src/pivot/usePagedPivot.ts`
 
 조회와 출력에 각각 적용할 앱 권한.
 
@@ -660,7 +660,7 @@ interface PivotDepth
 
 ### `PivotPage`
 
-타입 · `packages/core/src/server/usePagedPivot.ts`
+타입 · `packages/core/src/pivot/usePagedPivot.ts`
 
 앱이 전체 자료를 집계한 뒤 자른 첫 행 축 그룹과 전체 그룹 수.
 
@@ -746,7 +746,7 @@ interface PivotRowNode extends PivotAxisNode
 
 ### `PivotServerFn`
 
-타입 · `packages/core/src/server/usePivot.ts` · 안내: [서버 피벗 › 2. React에서 연결하기](guides/pivot-server.md#2-react에서-연결하기)
+타입 · `packages/core/src/pivot/usePivot.ts` · 안내: [서버 피벗 › 2. React에서 연결하기](guides/pivot-server.md#2-react에서-연결하기)
 
 서버 피벗을 묻는 함수 — 표와 같은 조건과 피벗 명세를 받아 긴 꼴 응답을 돌려준다
 
@@ -817,7 +817,7 @@ interface PivotSpec
 
 ### `PivotState`
 
-타입 · `packages/core/src/server/usePivot.ts`
+타입 · `packages/core/src/pivot/usePivot.ts`
 
 `usePivot` 의 결과
 
@@ -848,7 +848,7 @@ interface PivotState
 
 ### `PivotStep`
 
-타입 · `packages/core/src/server/usePivot.ts`
+타입 · `packages/core/src/pivot/usePivot.ts`
 
 들어간 갈래의 한 단계 — 축 값과 보일 이름
 
@@ -1531,7 +1531,7 @@ interface TableUrlSyncOptions
 
 ### `UsePivotOptions`
 
-타입 · `packages/core/src/server/usePivot.ts`
+타입 · `packages/core/src/pivot/usePivot.ts`
 
 `usePivot` 의 옵션
 
@@ -2015,7 +2015,7 @@ function useKokoTable<T extends RowData>(options: KokoTableOptions<T>): KokoTabl
 
 ### `usePagedPivot`
 
-훅 · `packages/core/src/server/usePagedPivot.ts` · 안내: [피벗 페이지 나누기 › 화면 만들기](guides/pivot-pages.md#화면-만들기)
+훅 · `packages/core/src/pivot/usePagedPivot.ts` · 안내: [피벗 페이지 나누기 › 화면 만들기](guides/pivot-pages.md#화면-만들기)
 
 적용된 명세로만 그룹 페이지를 조회한다. 앱은 결과와 소계 · 총계를 직접 제공한다.
 
@@ -2033,7 +2033,7 @@ function usePagedPivot(options: PagedPivotOptions): { pivot: PivotState; activeS
 
 ### `usePivot`
 
-훅 · `packages/core/src/server/usePivot.ts` · 안내: [피벗 › usePivot이 돌려주는 값](guides/pivot.md#usepivot이-돌려주는-값)
+훅 · `packages/core/src/pivot/usePivot.ts` · 안내: [피벗 › usePivot이 돌려주는 값](guides/pivot.md#usepivot이-돌려주는-값)
 
 표와 같은 조건의 교차표.
 

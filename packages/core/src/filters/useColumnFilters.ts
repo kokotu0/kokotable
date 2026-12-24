@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { ColumnFilterEntry, FilterField, FilterRender } from "./filter";
-import type { FilterOperator } from "../filters/operators";
-import { isRetiredOperator, isValuelessOperator } from "../filters/operators";
+import type { FilterOperator } from "./operators";
+import { isRetiredOperator, isValuelessOperator } from "./operators";
 import type { KindMap } from "./request";
 import type { SearchState, TableSearch } from "../state/search";
 import { useAppDefaults } from "../options/appDefaults";
@@ -12,8 +12,8 @@ import { isOptionsCurrent, loadedItemsOf, subscribeOptionsLoad } from "../column
 import { columnKey, columnMap, resolveOperatorOptions, resolveVariant } from "./deriveOperators";
 import { dependentFilterOf } from "./dependentFilter";
 import { pruneCascadeValues, resolveCascadeOptions } from "./cascade";
-import { reshapeForOperator } from "../filters/reshape";
-import { BUILTIN_FILTER_KINDS } from "../filters/kinds";
+import { reshapeForOperator } from "./reshape";
+import { BUILTIN_FILTER_KINDS } from "./kinds";
 
 // 값 모양을 연산자 이름으로 옮기는 것은 내장 kind 에만 — 사용자 kind 는 자기 값 모양을 스스로 정한다.
 // id 로 본다: `withEditor`·`registerBuiltinEditors` 는 내장 kind 의 사본을 만든다(id 는 같다)

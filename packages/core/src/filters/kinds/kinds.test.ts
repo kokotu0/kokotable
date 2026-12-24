@@ -19,7 +19,7 @@ import { matchColumnFilter, resolveDataKind } from "../registry";
 import { createFilterKindStore, defineFilterKind, filterKinds, filterSpec, isFilterKind, resolveFilterKind } from "../kind";
 import { describeFilter, DEFAULT_DESCRIBE_LABELS } from "../describe";
 import { decodeFilterValues, encodeFilterValues } from "../codec";
-import { deriveOperators, resolveOperatorOptions, resolveVariant } from "../../columnFilters/deriveOperators";
+import { deriveOperators, resolveOperatorOptions, resolveVariant } from "../deriveOperators";
 import { defineColumns } from "../../columns/defineColumns";
 import { cascade } from "../../columns/props";
 import {

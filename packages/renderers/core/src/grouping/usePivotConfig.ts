@@ -5,7 +5,7 @@ import { useRef } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../../../../core/src/types/column";
 import { columnValueKind, flattenColumnDefs } from "../../../../core/src/columns/read";
-import { columnKey } from "../../../../core/src/columnFilters/deriveOperators";
+import { columnKey } from "../../../../core/src/filters/deriveOperators";
 import {
   AGG_FUNCS_BY_TYPE, contractAggOf, valueKeyOf,
   type HavingOperator, type PivotAggFunc, type PivotColumnSpec, type PivotHaving, type PivotSpec, type PivotValueSpec,

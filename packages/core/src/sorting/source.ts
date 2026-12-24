@@ -3,7 +3,7 @@ import type { ColumnSortState, SortEntry, SortSource, ToggleSortOptions } from "
 import type { AnySortSource, DataTable } from "../types/table";
 import type { TableSearch } from "../state/search";
 import { flattenColumnDefs } from "../columns/read";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 
 /**
  * 정렬 계약 — 검색 상태에서.

@@ -4,7 +4,7 @@ import type { AggregationDef, AggregationId, AggregationSpec } from "../../../..
 import type { Registry } from "../../../../core/src/registry";
 import type { TableColumnDefs } from "../../../../core/src/types/column";
 import { aggregations as defaultAggregations, aggregationKeysFor } from "../../../../core/src/grouping/aggregate";
-import { columnKey } from "../../../../core/src/columnFilters/deriveOperators";
+import { columnKey } from "../../../../core/src/filters/deriveOperators";
 
 /** 집계를 걸 수 있는 컬럼 하나 — id·표시 이름·허용 함수 목록. */
 export interface AggregatableColumn {

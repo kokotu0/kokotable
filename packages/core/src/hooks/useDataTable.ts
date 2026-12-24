@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-table";
 import type { DataTable, DataTableOptions } from "../types/table";
 import type { TableColumnDefs } from "../types/column";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { mergeDeclaredTree } from "../columns/declaredTree";
 import { rememberSelectedRows } from "../adapters/sources";
 import { getLazyRowModel } from "../rows/rowModel";

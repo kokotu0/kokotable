@@ -9,7 +9,7 @@ import type { RowData } from "@tanstack/react-table";
 import type { FilterOperator } from "../filters/operators";
 import type { SearchState } from "../state/search";
 import { sanitizeSearchState } from "../state/sanitizeSearchState";
-import { deriveOperators } from "../columnFilters/deriveOperators";
+import { deriveOperators } from "../filters/deriveOperators";
 import type { TableBundle } from "../definition/types";
 import { selectedHere, selectedIdsOf } from "../adapters/sources";
 import { fromSortEntries, splitGroupBy, toSortEntries } from "./normalize";

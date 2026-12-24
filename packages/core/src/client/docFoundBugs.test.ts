@@ -18,7 +18,7 @@ import { matchColumnFilter } from "../filters/registry";
 import { EMPTY_FILTER_VALUE, matchBooleanFilter } from "../filters/list";
 import { defineFilterKind } from "../filters/kind";
 import { defineColumns } from "../columns/defineColumns";
-import { deriveOperators } from "../columnFilters/deriveOperators";
+import { deriveOperators } from "../filters/deriveOperators";
 
 const req = (r: Partial<TableRequest>): TableRequest => r;
 

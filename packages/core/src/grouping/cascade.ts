@@ -9,7 +9,7 @@
  */
 import type { RowData } from "@tanstack/react-table";
 import type { SelectOption, TableColumnDefs } from "../types/column";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { flattenColumnDefs, selectOptionsOf } from "../columns/read";
 import { cascadeLevelsOf } from "../columns/cascade";
 import type { LabelResolver } from "../columns/labels";

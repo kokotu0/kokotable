@@ -1,6 +1,6 @@
 import type { RowData } from "@tanstack/react-table";
 import type { FilterOperator } from "../filters/operators";
-import type { FilterSource } from "../columnFilters/filter";
+import type { FilterSource } from "../filters/filter";
 import type { TableColumnDefs } from "../types/column";
 import type {
   ColumnFilterEntry, Pagination, SortEntry, TableRequest, VirtualColumnSpec,

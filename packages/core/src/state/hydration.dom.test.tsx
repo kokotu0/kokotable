@@ -9,7 +9,7 @@ import type { KokoTableInstance } from "../options/types";
 import { useKokoTable } from "../options/useKokoTable";
 import type { PivotSpec } from "../pivot/runClientPivot";
 import { decodePivotView } from "../pivot/viewUrl";
-import { usePivot, type PivotState } from "../server/usePivot";
+import { usePivot, type PivotState } from "../pivot/usePivot";
 import { encodeUrlSearchState, readUrlSearchState } from "./useUrlSync";
 
 /** 서버가 그린 화면(Next.js 등)에서 공유 링크를 열 때 — 서버는 주소를 모르므로 처음 상태로 그려 보낸다 */

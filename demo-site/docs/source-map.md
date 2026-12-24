@@ -21,7 +21,7 @@ kokotable의 소스를 읽거나 고칠 때 어느 폴더를 열어야 하는지
 사용자가 필터를 고른 뒤 결과가 나올 때까지 코드가 거치는 폴더입니다.
 
 1. `packages/renderers/core/src/filters`의 입력기가 값을 받습니다.
-2. `packages/core/src/columnFilters`가 값을 모으고, 적용하면 요청의 `columnFilters`로 만듭니다.
+2. `packages/core/src/filters`가 값을 모으고, 적용하면 요청의 `columnFilters`로 만듭니다.
 3. 서버 모드에서는 `packages/core/src/server`가 요청을 보냅니다. 클라이언트 모드에서는 `packages/core/src/client`가 행을 직접 거릅니다.
 
 <!-- example: getting-started/basic -->
@@ -48,14 +48,12 @@ kokotable의 소스를 읽거나 고칠 때 어느 폴더를 열어야 하는지
 | 폴더 | 하는 일 | 안내서 | API |
 |---|---|---|---|
 | `client` | 브라우저에서 행을 거르고 정렬하고 페이지로 나눕니다. | [클라이언트 모드](guides/client-mode.md) | [kokotable/engine](api-engine.md) |
-| `server` | 요청을 보내고 결과를 보관합니다. 그룹을 펼칠 때 하위 행을 받고, 서버 피벗도 요청합니다. | [서버 모드](guides/server-mode.md) · [서버 피벗](guides/pivot-server.md) | [kokotable](api-kokotable.md) |
-| `columnFilters` | 열 필터의 상태를 관리하고 요청을 만듭니다. 단계별 필터와 종속 필터도 여기에 있습니다. | [필터 개요](guides/filters.md) · [종속 필터](guides/filters-cascade.md) | [kokotable](api-kokotable.md) |
-| `filters` | 필터 종류마다 조건을 판정하고 값을 문구로 바꿉니다. | [텍스트](guides/filters-text.md) · [숫자](guides/filters-number.md) · [날짜](guides/filters-date.md) · [선택 · 목록](guides/filters-list.md) · [참거짓](guides/filters-boolean.md) · [구조 값](guides/filters-structured.md) | [kokotable/engine](api-engine.md) |
-| `globalFilter` | 여러 열에서 검색어를 찾습니다. | [전역 검색](guides/search.md) | [kokotable](api-kokotable.md) |
+| `server` | 요청을 보내고 결과를 보관합니다. 그룹을 펼칠 때 하위 행을 받습니다. | [서버 모드](guides/server-mode.md) | [kokotable](api-kokotable.md) |
+| `filters` | 열 필터의 상태를 관리하고 요청을 만듭니다. 필터 종류마다 조건을 판정하고 값을 문구로 바꿉니다. 단계별 필터, 종속 필터, 여러 열에서 찾는 전역 검색도 여기에 있습니다. | [필터 개요](guides/filters.md) · [종속 필터](guides/filters-cascade.md) · [전역 검색](guides/search.md) · [텍스트](guides/filters-text.md) · [숫자](guides/filters-number.md) · [날짜](guides/filters-date.md) · [선택 · 목록](guides/filters-list.md) · [참거짓](guides/filters-boolean.md) · [구조 값](guides/filters-structured.md) | [kokotable](api-kokotable.md) · [kokotable/engine](api-engine.md) |
 | `sorting` | 여러 기준으로 정렬합니다. | [정렬](guides/sorting.md) | [kokotable/engine](api-engine.md) |
 | `pagination` | 페이지로 나누고 보던 페이지를 복원합니다. | [페이지 · 가상화](guides/pagination-virtualization.md) | [kokotable](api-kokotable.md) |
 | `grouping` | 행을 그룹으로 묶고 집계와 합계를 계산합니다. | [그룹핑](guides/grouping.md) · [집계와 합계 줄](guides/aggregation.md) | [kokotable/engine](api-engine.md) |
-| `pivot` | 브라우저에서 피벗을 계산합니다. | [피벗](guides/pivot.md) | [kokotable/engine](api-engine.md) |
+| `pivot` | 브라우저에서 피벗을 계산하고, 서버 피벗을 요청합니다. | [피벗](guides/pivot.md) · [서버 피벗](guides/pivot-server.md) | [kokotable](api-kokotable.md) · [kokotable/engine](api-engine.md) |
 | `adapters` | 표에서 필터, 페이지, 선택한 행만 꺼내 화면 컴포넌트에 넘깁니다. | | [`filterSourceFromTable`](api-engine.md#filtersourcefromtable) |
 
 <a id="설정과-부가-기능-찾기"></a>

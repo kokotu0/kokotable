@@ -8,7 +8,7 @@ import type { GroupedColumnMode } from "../config";
 import { useTableLabels } from "../provider";
 import { aggregatableColumns } from "./aggregation";
 import { flattenColumnDefs, groupTransformOf, groupTransformOptionsOf, isGroupableColumn } from "../../../../core/src/columns/read";
-import { columnKey } from "../../../../core/src/columnFilters/deriveOperators";
+import { columnKey } from "../../../../core/src/filters/deriveOperators";
 import type { GroupingTransform } from "../../../../core/src/grouping/transforms";
 import { CASCADE_GROUPINGS, cascadeGroupLevels, cascadeLeafAmbiguous, type CascadeGrouping } from "../../../../core/src/grouping/cascade";
 

@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import type { FilterOperator, FilterVariant } from "../filters/operators";
+import type { FilterOperator, FilterVariant } from "./operators";
 import type { ApplyMode } from "../options/types";
 import type { ColumnMeta } from "../types/column";
 import type {
   AnyFilterKind, CheckedFilterSpec, FilterKindRef, RegisteredFilterSpec, UnregisteredFilterSpec,
-} from "../filters/filterKind";
+} from "./filterKind";
 
-export * from "../filters/filterKind";
+export * from "./filterKind";
 
 /**
  * 필터 입력 하나가 그려지는 데 필요한 전부.

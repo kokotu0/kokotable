@@ -1,7 +1,7 @@
 import type { RowData } from "@tanstack/react-table";
 import type { SelectOption, TableColumnDefs } from "../types/column";
 import type { ColumnFilterEntry } from "../contract";
-import { ALL_FILTER_VALUE } from "../filters/list";
+import { ALL_FILTER_VALUE } from "./list";
 import { columnKey } from "./deriveOperators";
 import { flattenColumnDefs, selectOptionsOf } from "../columns/read";
 import { dependentFilterOf } from "./dependentFilter";

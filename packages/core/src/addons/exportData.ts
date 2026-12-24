@@ -19,7 +19,7 @@ import type { ColumnDataType, ColumnMeta, TableColumnDefs } from "../types/colum
 import type { DataTable } from "../types/table";
 import type { KokoTableInstance } from "../options/types";
 import { TABLE_BUNDLE } from "../options/instance";
-import { columnKey, columnMetaOf } from "../columnFilters/deriveOperators";
+import { columnKey, columnMetaOf } from "../filters/deriveOperators";
 import { getValue } from "../utils/getValue";
 import { createRowValueReader } from "../client/rowValue";
 import { formatLocaleDate } from "../defaults";

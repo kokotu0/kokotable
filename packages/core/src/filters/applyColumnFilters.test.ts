@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { runClientQuery } from "../client/runClientQuery";
 import { columns, ids, req, rows } from "../__tests__/queryRows";
 import { defineColumns } from "../columns/defineColumns";
-import type { FilterOperator } from "../filters/operators";
-import { EMPTY_FILTER_VALUE, ALL_FILTER_VALUE } from "../filters/list";
+import type { FilterOperator } from "./operators";
+import { EMPTY_FILTER_VALUE, ALL_FILTER_VALUE } from "./list";
 
 describe("컬럼 필터", () => {
   it("텍스트 fuzzy 는 공백을 무시한다", () => {

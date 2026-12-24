@@ -11,7 +11,7 @@
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../types/column";
 import type { SortEntry } from "../contract";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { flattenColumnDefs } from "../columns/read";
 import { getValue, isPathAccessor, pathAccessor } from "../utils/getValue";
 import { computedAccessorOf } from "../filters/registry";

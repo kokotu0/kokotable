@@ -1,7 +1,7 @@
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../types/column";
 import type { SortEntry } from "./types";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { sortExpandsToOf } from "./sortMeta";
 import { flattenColumnDefs } from "../columns/read";
 

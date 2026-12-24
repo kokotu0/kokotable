@@ -1,5 +1,5 @@
 import { calendarComparison, orderPivotColumns, pivotCriteria, sanitizePivotAnalysis } from "./analysis";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { cellText, formatNumberText, hasNumberFormat, numberFormatOf } from "../columns/cellDecor";
 import { columnDataType, flattenColumnDefs, type ColumnMetaSource } from "../columns/read";
 import { formatLocaleNumber } from "../defaults";

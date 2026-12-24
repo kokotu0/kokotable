@@ -16,7 +16,7 @@ import type { AggregationSpec } from "../grouping/aggregate";
 import type { UrlSync } from "../state/useUrlSync";
 import type { SearchHistory } from "../state/useSearchHistory";
 import type { TableEdit, TableEmbed } from "../options/types";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { flattenColumnDefs } from "../columns/read";
 
 /**

@@ -7,7 +7,7 @@ import {
   type LinearTargetOption,
 } from "../../../../core/src/columns/linear";
 import type { LinearFilterTerm, LinearFilterValue, LinearQuantityOp } from "../../../../core/src/filters/linear";
-import type { FilterField } from "../../../../core/src/columnFilters/filter";
+import type { FilterField } from "../../../../core/src/filters/filter";
 import { useTableDefaults, useTableLabels } from "../provider";
 import { slotClass } from "../slots";
 import { filterFieldName } from "./filterInput";

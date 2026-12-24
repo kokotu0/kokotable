@@ -174,7 +174,7 @@ demo-site/                 → GitHub Pages            랜딩 + 문서 + 라이�
 demo-site/vendor/          → @hq/library-docs        문서 사이트 전용 설치 파일
 ```
 
-[표 엔진 소스](packages/core/src/)는 기능별로 폴더가 나뉘어 있습니다. 필터는 `columnFilters/`, 전역 검색은 `globalFilter/`, 정렬은 `sorting/`, 그룹핑은 `grouping/`, 피벗은 `pivot/`에 있습니다. 요청과 응답의 타입은 `contract.ts`에 있습니다.
+[표 엔진 소스](packages/core/src/)는 기능별로 폴더가 나뉘어 있습니다. 필터와 전역 검색은 `filters/`, 정렬은 `sorting/`, 그룹핑은 `grouping/`, 피벗은 `pivot/`에 있습니다. 요청과 응답의 타입은 `contract.ts`에 있습니다.
 
 프런트엔드와 백엔드는 따로 배포하지만 한 저장소에 둡니다. 요청 형식이 바뀌면 `npm run contract:verify`가, 결과가 달라지면 공통 시험이 실패해서 바로 알 수 있습니다.
 

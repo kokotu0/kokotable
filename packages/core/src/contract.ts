@@ -1,4 +1,4 @@
-import type { ColumnFilterEntry } from "./columnFilters/filter";
+import type { ColumnFilterEntry } from "./filters/filter";
 import type { FilterOperator } from "./filters/operators";
 import type { GroupExpansionRequest, GroupsResult } from "./grouping/contract";
 import type { GroupingTransforms } from "./grouping/transforms";

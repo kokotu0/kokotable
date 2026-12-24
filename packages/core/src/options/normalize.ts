@@ -12,7 +12,7 @@ import type { SortEntry } from "../sorting/types";
 import type { TableDefinition, TableFeatures, TableRowSelect, TableServerOptions } from "../definition/types";
 import type { TableColumnDefs } from "../types/column";
 import { isVirtualColumn, resolveDataKind } from "../filters/registry";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { flattenColumnDefs, isNeverVisible } from "../columns/read";
 import type { KokoTableAppDefaults } from "./appDefaults";
 import type { FieldErrors } from "../types/data";

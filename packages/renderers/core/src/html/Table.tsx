@@ -6,7 +6,7 @@ import type { KokoTableInstance } from "../../../../core/src/options/types";
 import type { TableMore } from "../../../../core/src/pagination/infinite";
 import type { PaginationSource } from "../../../../core/src/types/sources";
 import { bundleOf } from "../../../../core/src/options/instance";
-import type { FilterField } from "../../../../core/src/columnFilters/filter";
+import type { FilterField } from "../../../../core/src/filters/filter";
 import { useTableScreen, usePagination, type TableScreenContentWiring } from "../screen";
 import { useLoadedText } from "../screen/pagination";
 import { columnHeaderText, useColumnMenu, useHeaderCell, columnPinOffset, headerGroupPinOffset } from "../columns";

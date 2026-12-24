@@ -5,7 +5,7 @@ import {
   BOOLEAN_OPERATORS, DATE_OPERATORS, LINEAR_OPERATORS, LIST_OPERATORS,
   NUMBER_OPERATORS, RELATION_OPERATORS, TEXT_OPERATORS, isRetiredOperator,
 } from "./operators";
-import { resolveVariant } from "../columnFilters/deriveOperators";
+import { resolveVariant } from "./deriveOperators";
 import { getValue, isPathAccessor } from "../utils/getValue";
 import { matchText } from "./text";
 import { matchIsEmpty, matchNumber } from "./number";

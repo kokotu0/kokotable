@@ -7,11 +7,11 @@ import type { RowData } from "@tanstack/react-table";
 import type {
   AggRenderFn, ColumnMeta, DateFilterMode, ItemOfKey, ListPath, Path, RelationPath, TableColumnDef, ValueOfKey,
 } from "../types/column";
-import type { FilterSpec } from "../columnFilters/filter";
+import type { FilterSpec } from "../filters/filter";
 import type { AnyFilterKind } from "../filters/filterKind";
 import type { LinearFilterValue } from "../filters/linear";
 import type { AggregationId } from "../grouping/aggregate";
-import { inferVariant } from "../columnFilters/deriveOperators";
+import { inferVariant } from "../filters/deriveOperators";
 import { filterKindVariant } from "../filters/kind";
 import { builtinKindForVariant, cascadeKind } from "../filters/kinds";
 import { cascadeTreeKind } from "../filters/kinds/cascade";

@@ -35,7 +35,7 @@
  * | `LinearMeta` | `columns/linear.ts` | `linearConfig` | `type: "linear"` 의 `config` · `editor` → `linearConfigOf` |
  * | `AggRenderMeta` | `columns/composite.ts` | `aggRender` | `type: "composite"` 의 `aggRender` → `aggRenderOf` |
  * | `CascadeMeta` | `columns/cascade.ts` | `cascadeFilterLevels` | `options: cascade({ levels })` → `cascadeLevelsOf` |
- * | `DependentFilterSlice` | `columnFilters/dependentFilter.ts` | `dependentFilter` | `options: cascade({ dependsOn })` → `dependentFilterOf` |
+ * | `DependentFilterSlice` | `filters/dependentFilter.ts` | `dependentFilter` | `options: cascade({ dependsOn })` → `dependentFilterOf` |
  * | `OptionsMeta` | `columns/options.ts` | `optionsLoad` · `optionsAll` | `options: load(fn)` → `selectOptionsOf` · `optionsLoadingOf` |
  * | — | `columns/read.ts` | `custom?: Ext` | `custom` → `customOf` |
  *
@@ -46,7 +46,7 @@
  */
 import type { ReactNode } from "react";
 import type { ColumnDef, RowData } from "@tanstack/react-table";
-import type { FilterSpecInput } from "../columnFilters/filter";
+import type { FilterSpecInput } from "../filters/filter";
 // 슬라이스 — 전부 `import type` 이라 런타임 순환이 없다
 import type { CoreMeta } from "../columns/read";
 import type { HeaderMeta } from "../columns/headerMeta";
@@ -59,7 +59,7 @@ import type { RelationMeta } from "../columns/relation";
 import type { LinearMeta } from "../columns/linear";
 import type { AggRenderMeta } from "../columns/composite";
 import type { CascadeMeta } from "../columns/cascade";
-import type { DependentFilterSlice } from "../columnFilters/dependentFilter";
+import type { DependentFilterSlice } from "../filters/dependentFilter";
 import type { OptionsMeta } from "../columns/options";
 
 /**

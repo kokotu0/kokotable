@@ -1,18 +1,18 @@
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDef, TableColumnDefs } from "../types/column";
-import type { FilterOperator } from "../filters/operators";
-import { isRetiredOperator, isValuelessOperator } from "../filters/operators";
+import type { FilterOperator } from "./operators";
+import { isRetiredOperator, isValuelessOperator } from "./operators";
 import type { TableRequest } from "../contract";
-import { resolveFilterKind } from "../filters/kind";
+import { resolveFilterKind } from "./kind";
 import { isBuiltinOperator } from "./filterStages";
 import { isRecord } from "../state/restore";
 import { columnMap } from "./deriveOperators";
 import {
   matchColumnFilter, type MatchContext,
-} from "../filters/registry";
+} from "./registry";
 import { isUnsetFilterValue } from "../utils/getValue";
-import { ALL_FILTER_VALUE, EMPTY_FILTER_VALUE } from "../filters/list";
-import { TextLogicError, hasLogicGlyph } from "../filters/text";
+import { ALL_FILTER_VALUE, EMPTY_FILTER_VALUE } from "./list";
+import { TextLogicError, hasLogicGlyph } from "./text";
 
 /**
  * 필터 값을 해석할 수 없다 — 서버가 400 으로 거절하는 요청을 클라이언트 모드도 같은 자리에서 거절한다.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defineColumns } from "./defineColumns";
 import { cascade } from "./props";
-import { deriveOperators, resolveOperatorOptions, resolveVariant } from "../columnFilters/deriveOperators";
+import { deriveOperators, resolveOperatorOptions, resolveVariant } from "../filters/deriveOperators";
 import {
   aggregationOf, columnDataType, customOf, defaultAggregationsFor, flattenColumnDefs,
   hasSelectOptions, isColumnGroupDef, selectOptionsOf,
@@ -17,7 +17,7 @@ import { relationColumnsOf } from "./relation";
 import { linearConfigOf } from "./linear";
 import { aggRenderOf } from "./composite";
 import { cascadeLevelsOf } from "./cascade";
-import { dependentFilterOf } from "../columnFilters/dependentFilter";
+import { dependentFilterOf } from "../filters/dependentFilter";
 import { numberFormatOf } from "./cellDecor";
 import { offeredOperators } from "../filters/operators";
 import { numberKind } from "../filters/kinds";

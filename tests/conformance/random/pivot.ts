@@ -3,7 +3,7 @@ import {
   AGG_FUNCS_BY_TYPE, axisKeyOf, contractAggOf, valueKeyOf, type PivotResult, type PivotSpec, type PivotRowNode,
 } from "../../../packages/core/src/pivot/runClientPivot";
 import { TRANSFORMS_BY_TYPE } from "../../../packages/core/src/pivot/transforms";
-import { serverPivotResultFromLong, type ServerPivotLongResponse } from "../../../packages/core/src/server/serverPivot";
+import { serverPivotResultFromLong, type ServerPivotLongResponse } from "../../../packages/core/src/pivot/serverPivot";
 import { sameValue } from "../compare.mjs";
 import type { ColumnInfo, Domain } from "./domain";
 import { filterPartArb } from "./filterArb";

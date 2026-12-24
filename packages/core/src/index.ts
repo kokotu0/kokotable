@@ -57,7 +57,7 @@ export { describeColumns } from "./addons/describeColumns";
 export { safeLinkHref } from "./columns/link";
 
 // ── 피벗 ──
-export { usePivot, type PivotServerFn, type PivotState, type PivotStep, type UsePivotOptions } from "./server/usePivot";
+export { usePivot, type PivotServerFn, type PivotState, type PivotStep, type UsePivotOptions } from "./pivot/usePivot";
 export { planChart, type PivotChartMark, type PivotChartOptions, type PivotChartPlan } from "./pivot/chart";
 export type {
   PivotAggFunc, PivotAxisNode, PivotColumnSpec, PivotDepth, PivotPath, PivotResult, PivotRowNode, PivotSpec, PivotValueSpec,
@@ -65,4 +65,4 @@ export type {
 export type { PivotShowAs, PivotValueFormat } from "./pivot/runClientPivot";
 export type { PivotValueFilter, PivotSort, PivotColumnRef } from "./pivot/runClientPivot";
 export { orderPivotColumns, pivotColumnRef, pivotColumnRefs, sanitizePivotAnalysis, withPivotColumnOrder } from "./pivot/analysis";
-export { usePagedPivot, type PivotPage, type PivotAction, type PagedPivotOptions } from "./server/usePagedPivot";
+export { usePagedPivot, type PivotPage, type PivotAction, type PagedPivotOptions } from "./pivot/usePagedPivot";

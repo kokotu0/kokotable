@@ -7,11 +7,11 @@ import { conditions, defineColumns, invalidateTables, load, type KokoTableInstan
 import { KokoAppContext, type FlatItem, type KokoAppContextValue } from "kokotable/engine";
 import { decodePivotView, encodePivotView, runClientPivot, runClientQuery } from "kokotable/engine";
 import { useKokoTable } from "../options/useKokoTable";
-import { usePivot } from "./usePivot";
+import { usePivot } from "../pivot/usePivot";
 import { bundleOf } from "../options/instance";
 import { toDefinition } from "../options/normalize";
 import { notifyRowEdited } from "../client/rowEdits";
-import type { ServerPivotLongResponse } from "./serverPivot";
+import type { ServerPivotLongResponse } from "../pivot/serverPivot";
 
 interface Row { idx: number; kind: string; name: string; amount: number }
 

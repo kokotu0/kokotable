@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../types/column";
 import type { TableData, TableDataOptions, TableMode, RefetchReason } from "../types/data";
-import { FilterValueError } from "../columnFilters/applyColumnFilters";
+import { FilterValueError } from "../filters/applyColumnFilters";
 import { paginateRows } from "../pagination/paginateRows";
 import { filterAndSortRows, type ClientQueryOptions } from "../client/runClientQuery";
 import { subscribeRowEdits } from "../client/rowEdits";

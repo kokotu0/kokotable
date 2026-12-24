@@ -8,7 +8,7 @@ import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../types/column";
 import type { ColumnFilterEntry } from "../contract";
 import type { AnyFilterKind } from "./filterKind";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "./deriveOperators";
 import { flattenColumnDefs } from "../columns/read";
 import { resolveFilterKind, type FilterKindStore } from "./kind";
 

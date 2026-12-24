@@ -7,7 +7,7 @@
  */
 import type { RowData } from "@tanstack/react-table";
 import { defineColumns, type KokoColumnInput } from "../columns/defineColumns";
-import { FilterValueError } from "../columnFilters/applyColumnFilters";
+import { FilterValueError } from "../filters/applyColumnFilters";
 import { paginateRows } from "../pagination/paginateRows";
 import { filterAndSortRows } from "../client/runClientQuery";
 import { normalizeSearchText } from "../utils/compare";

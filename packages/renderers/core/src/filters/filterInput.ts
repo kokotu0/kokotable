@@ -1,6 +1,6 @@
 'use client';
 import type { ReactNode } from "react";
-import type { FilterField, FilterRender } from "../../../../core/src/columnFilters/filter";
+import type { FilterField, FilterRender } from "../../../../core/src/filters/filter";
 import type { BUILTIN_FILTER_KINDS } from "../../../../core/src/filters/kinds";
 import type { FilterOperator, FilterVariant } from "../../../../core/src/filters/operators";
 import { isValuelessOperator } from "../../../../core/src/filters/operators";

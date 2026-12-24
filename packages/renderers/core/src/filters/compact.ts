@@ -4,7 +4,7 @@ import { localizeOptions, type OptionLabels } from "../../../../core/src/columns
 import { relationColumnsOf } from "../../../../core/src/columns/relation";
 import { selectOptionsOf } from "../../../../core/src/columns/read";
 import { describeFilter } from "../../../../core/src/filters/describe";
-import type { FilterField } from "../../../../core/src/columnFilters/filter";
+import type { FilterField } from "../../../../core/src/filters/filter";
 import type { FilterDescribeLabels } from "../../../../core/src/filters/filterKind";
 import { isUnsetFilterValue } from "../../../../core/src/utils/getValue";
 import { describeLabelsFromUi } from "../searchSummary";
