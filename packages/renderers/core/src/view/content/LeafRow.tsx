@@ -20,7 +20,7 @@ export interface LeafRowConfig<T extends RowData> {
   columnCount: number;
   openRowMenu: (event: MouseEvent<HTMLElement>, target: { row: Row<T>; table: Table<T> }) => void;
   measureElement?: (element: Element | null) => void;
-  renderCells: (row: Row<T>, indent: number, rowEditing: boolean, editingCell: EditingCellRef | null) => ReactNode;
+  renderCells: (row: Row<T>, indent: number, rowEditing: boolean, editingCell: EditingCellRef | null, rules: string) => ReactNode;
   getDetailPanelProps?: TableContentProps<T>["getDetailPanelProps"];
   detailPanelBackground: string;
 }
@@ -34,6 +34,8 @@ interface LeafRowProps<T extends RowData> {
   editingCell: EditingCellRef | null;
   selected: boolean;
   expanded: boolean;
+  /** 이 행에 대한 규칙(`select.can` · 작업의 `show`)의 답 — 바뀌면 표시 전용 칸을 다시 그린다 */
+  rules: string;
   config: LeafRowConfig<T>;
 }
 
@@ -41,7 +43,7 @@ function chain<E>(app: ((event: E) => void) | undefined, ours: (event: E) => voi
   return app ? (event: E) => { app(event); ours(event); } : ours;
 }
 
-function LeafRowInner<T extends RowData>({ row, indent, displayIndex, virtualIndex, rowEditing, editingCell, selected, expanded, config }: LeafRowProps<T>): ReactNode {
+function LeafRowInner<T extends RowData>({ row, indent, displayIndex, virtualIndex, rowEditing, editingCell, selected, expanded, rules, config }: LeafRowProps<T>): ReactNode {
   const {
     table, editing, selectOnRowClick, getRowProps, renderDetailPanel, openRowMenu, measureElement,
     renderCells,
@@ -75,7 +77,7 @@ function LeafRowInner<T extends RowData>({ row, indent, displayIndex, virtualInd
         onContextMenu={chain(onContextMenu, state.rowProps.onContextMenu)}
         className={rowClass(state.className, "group/row", state.clickable && "cursor-pointer", rowEditing && "bg-accent/50", appClass)}
       >
-        {renderCells(row, indent, rowEditing, editingCell)}
+        {renderCells(row, indent, rowEditing, editingCell, rules)}
       </RowElement>
       {state.detailPanel.open && (
         <DetailPanel row={row} config={config} panel={state.detailPanel} rowState={rowState} />

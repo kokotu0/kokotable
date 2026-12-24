@@ -12,6 +12,7 @@ import {
   canExpandRow, rowNumberText, useExpandAllControl, useExpandRowControl, useRowActions, useSelectAllControl,
   useSelectRowControl, type DisplayColumnOptions,
 } from "kokotable/renderers/core";
+import { shownActions } from "../../body/selection";
 import { NativeCheckbox, pointAnchorStyle } from "../kit";
 import { RowEditActions } from "../content/EditFormDialog";
 import { ChevronDownIcon, ChevronRightIcon, ChevronsUpDownIcon, EllipsisVerticalIcon } from "../icons";
@@ -227,6 +228,8 @@ export function rowActionsColumn<T extends RowData>(
   const id = displayColumnId(rawId);
   return displayBase<T>(id, size, {
     header: () => header,
+    // 행 메모가 견준다(`TableContent` 의 rulesOf) — `show` 의 답이 바뀐 행만 다시 그리게
+    meta: { shownActions: actions && ((row: Row<T>) => shownActions(row, actions).map((action) => action.id).join()) } as object,
     cell: ({ row, table }) => (
       // 작업 단추의 누름이 행 클릭(선택 · 상세)과 두 번 누름(편집)으로 번지지 않게 — 포털 메뉴의 사건도 이 span 을 거친다
       <span

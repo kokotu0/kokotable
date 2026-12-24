@@ -25,6 +25,7 @@ import type { AggFnKey, FieldErrors, FlatItem, GroupTreeNode } from "kokotable/e
 import {
   explicitWidth,
   groupRowState,
+  isDisplayColumnId,
   resolveTableProps,
   useRenderer,
   useAggregations,
@@ -311,7 +312,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
   ]);
 
   // 열린 칸은 그 행과 칸에만 넘겨 다른 행의 메모를 유지한다.
-  const renderRowCells = useCallback((row: Row<T>, rowIndent: number, rowEditing: boolean, active: EditingCellRef | null): ReactNode =>
+  const renderRowCells = useCallback((row: Row<T>, rowIndent: number, rowEditing: boolean, active: EditingCellRef | null, rules: string): ReactNode =>
     getRowCells(row, rowIndent).map((slot) => (slot.kind === "pad"
       ? <PadCell key={`pad-${slot.side}`} width={slot.width} />
       : (
@@ -319,6 +320,7 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
           key={slot.cell.id} cell={slot.cell} row={row} indent={slot.indent} rowEditing={rowEditing}
           editingCell={active?.columnId === slot.cell.column.id ? active : null}
           selected={row.getIsSelected()} expanded={row.getIsExpanded()} config={cellConfig}
+          rules={isDisplayColumnId(slot.cell.column.id) ? rules : undefined}
         />
       ))),
   [getRowCells, cellConfig]);
@@ -333,11 +335,16 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
     openRowMenu, virtual?.measureElement, renderRowCells, getDetailPanelProps, detailPanelBackground, allFlatColumns,
   ]);
 
+  // 규칙은 렌더마다 새 함수일 수 있어 답으로 견준다 — 행이 그대로여도 답이 바뀐 행의 체크 · 작업 칸은 다시 그린다
+  const ruleColumns = leafColumns.filter((column) => isDisplayColumnId(column.id));
+  const rulesOf = (row: Row<T>) => ruleColumns.length === 0 ? "" : [row.getCanSelect(), ...ruleColumns.map((column) =>
+    (column.columnDef.meta as { shownActions?: (row: Row<T>) => string } | undefined)?.shownActions?.(row))].join();
+
   const renderLeafRow = (row: Row<T>, key: string, indent: number, displayIndex: number, virtualIndex?: number) => (
     <LeafRow
       key={key} displayIndex={displayIndex} row={row} indent={indent} virtualIndex={virtualIndex} rowEditing={editing.isRowEditing(row.id)}
       editingCell={editing.editingCell?.rowId === row.id ? editing.editingCell : null}
-      selected={row.getIsSelected()} expanded={row.getIsExpanded()} config={rowConfig}
+      selected={row.getIsSelected()} expanded={row.getIsExpanded()} rules={rulesOf(row)} config={rowConfig}
     />
   );
 

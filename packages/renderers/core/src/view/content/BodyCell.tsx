@@ -81,6 +81,8 @@ interface BodyCellProps<T extends RowData> {
   /** 메모 비교에만 쓴다 — 선택 · 펼침이 바뀌면 체크 · 화살표 칸도 다시 그린다 */
   selected: boolean;
   expanded: boolean;
+  /** 메모 비교에만 쓴다 — 표시 전용 열이 묻는 규칙(`select.can` · 작업의 `show`)의 답 */
+  rules?: string;
   config: BodyCellConfig<T>;
 }
 

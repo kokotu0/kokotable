@@ -232,6 +232,7 @@ describe("모양을 JSX 안에 바로 적은 완성 화면", () => {
     ["slotProps", () => ({ table: { slotProps: { cell: { className: "x", style: { color: "red" } } } } })],
     ["components", () => ({ table: { components: { EmptyState: Empty } } })],
     ["labels", () => ({ table: { labels: { ui: { selectAll: "x" } } } })],
+    ["density", () => ({ table: { density: { cellPx: 1, cellPy: 0.5 } } })],
     ["앱 defaults · classNames · slotProps", () => ({ app: { defaults: { density: "compact" }, classNames: { cell: "x" }, slotProps: { cell: { title: "x" } } } })],
   ])("%s — 처음에 한 번만 그리고, 내용이 같으면 다시 그리지 않는다", (_name, look) => {
     const screen = open(look);
@@ -248,6 +249,30 @@ describe("모양을 JSX 안에 바로 적은 완성 화면", () => {
     expect([cell().className.includes("k0"), cell().title, cell().style.opacity]).toEqual([true, "t0", "1"]);
     step(1);
     expect([cell().className.includes("k1"), cell().className.includes("k0"), cell().title, cell().style.opacity]).toEqual([true, false, "t1", "0.5"]);
+  });
+
+  it("고를 수 있는지 · 작업을 보일지의 규칙이 바뀌면 그 행의 체크 · 작업만 따라오고, 누른 작업은 지금 그 행의 것이다", () => {
+    const ran: number[] = [];
+    let set!: (n: number) => void;
+    function App() {
+      const [n, setN] = useState(0);
+      set = setN;
+      const table = useKokoTable<Row>({
+        rows, columns, select: { can: (row) => row.id === n },
+        rowActions: { items: [{ id: "run", label: "실행", show: (row) => row.id === n, onClick: (row) => { ran.push(row.id); } }] },
+      });
+      return <KokoTable table={table} density={{ cellPx: 1, cellPy: 1 }} />;
+    }
+    render(<App />);
+    const enabled = () => screen.getAllByRole("checkbox").slice(1).flatMap((box, index) => ((box as HTMLInputElement).disabled ? [] : [index]));
+    expect(enabled()).toEqual([0]);
+    drawn = 0;
+    act(() => set(1));
+    expect([enabled(), drawn]).toEqual([[1], 0]);
+    const buttons = screen.getAllByRole("button", { name: "실행" });
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(buttons[0]!);
+    expect(ran).toEqual([1]);
   });
 
   it("렌더마다 새로 만든 렌더러를 겹친 두 Provider 에 함께 줘도 바깥 defaults 가 남는다", () => {

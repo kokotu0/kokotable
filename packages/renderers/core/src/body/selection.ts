@@ -288,6 +288,12 @@ export interface UseRowActionsReturn<T extends RowData> {
   closeMenu: () => void;
 }
 
+/** 이 행에 보이는 작업(`show` 가 참인 것) */
+export function shownActions<T extends RowData>(row: Row<T>, actions: ReadonlyArray<TableRowAction<T>>): Array<TableRowAction<T>> {
+  const ctx = rowContextOf(row);
+  return actions.filter((action) => action.show?.(row.original, ctx) ?? true);
+}
+
 /**
  * 작업 열(`rowActionsColumn`) 한 칸 — 이 행에 보이는 작업과, 둘을 넘으면 '⋮' 메뉴로 접는 판단 · 메뉴 상태.
  * @param row - 대상 행.
@@ -299,7 +305,7 @@ export function useRowActions<T extends RowData>(
   const labels = useTableLabels();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const ctx: TableRowContext = rowContextOf(row);
-  const visible = actions.filter((action) => action.show?.(row.original, ctx) ?? true);
+  const visible = shownActions(row, actions);
   return {
     visible,
     collapsed: visible.length > ROW_ACTION_BUTTON_LIMIT,

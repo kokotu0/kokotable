@@ -11,6 +11,7 @@ import type { FooterPage } from "../../../../core/src/grouping/footerTotal";
 import type { CellAlign } from "../cellAlign";
 import { resolveTableProps, type GroupCountDisplay, type GroupedColumnMode, type GroupRowLayout } from "../config";
 import { resolveDensity, type Density, type DensitySpec } from "../density";
+import { useStableProps } from "../stableProps";
 import { isDisplayColumnId, ROW_EXPAND_COLUMN_ID } from "../displayColumnIds";
 import { groupLevelNames } from "./useGroupRow";
 import type { KokoTableLabels } from "../labels";
@@ -464,7 +465,8 @@ export function useTableBody<T extends RowData>(input: UseTableBodyOptions<T>): 
     for (const column of columnLayout.right) columnSlots.push({ kind: "column", column });
   }
   // 매 렌더 새 객체면 셀 묶음이 깨져 셀 메모가 무력해진다
-  const spec = useMemo(() => resolveDensity(density, dense), [density, dense]);
+  const stableDensity = useStableProps(density);
+  const spec = useMemo(() => resolveDensity(stableDensity, dense), [stableDensity, dense]);
   const resizingEnabled = !!table.options.enableColumnResizing;
   /**
    * 폭의 출처를 한 곳으로 모은다 — `<colgroup>` 이 폭을 들면 셀·헤더는 폭을 자기 스타일로 들지 않는다.
