@@ -324,7 +324,7 @@ class ColumnFilterMixin:
         if not trusted:
             if is_linear:
                 if isinstance(value, dict):
-                    for linear_path in self._linear_filter.referenced_paths(value):
+                    for linear_path in self._linear_filter.referenced_paths(value, filter_fn):
                         self._authorize(linear_path, "columnFilters")
             else:
                 self._authorize(path, "columnFilters")

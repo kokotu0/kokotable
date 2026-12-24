@@ -1690,6 +1690,62 @@
       "modes": ["server"],
       "request": {"columnFilters": [{"id": "items", "value": {"mode": "contains", "terms": [], "match_all": true, "target_fk": "unit_price", "quantity_field": "qty", "relation": ""}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "선형결합 필터에는 relation 과 terms 가 필요하다"}}
+    },
+    {
+      "case": "관계 조건의 equals 에 빈 값(null)을 주면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "equals", "value": null}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "비교 값이 비어 있다"}}
+    },
+    {
+      "case": "관계 조건의 notEquals 에 빈 값(null)을 주면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "notEquals", "value": null}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "비교 값이 비어 있다"}}
+    },
+    {
+      "case": "관계 조건의 contains 에 빈 값(null)을 주면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "contains", "value": null}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "비교 값이 비어 있다"}}
+    },
+    {
+      "case": "관계 조건의 greaterThan 에 빈 값(null)을 주면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "greaterThan", "value": null}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "비교 값이 비어 있다"}}
+    },
+    {
+      "case": "숫자 칸에 빈 글자와 다른 줄은 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "qty", "operator": "notEquals", "value": ""}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "글자 칸에 참거짓을 주면 글자로 견준다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "greaterThan", "value": true}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "관계 조건에 value 가 없으면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [{"column": "sku", "operator": "equals"}]}]}}], "columnFilterFns": {"items": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "관계 필터 조건 형식이 올바르지 않습니다: column · operator · value 가 필요하다"}}
+    },
+    {
+      "case": "수량을 묻는데 기본 수량 열이 없으면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "items", "value": {"mode": "contains", "terms": [{"target_idx": 500, "quantity": 2}], "match_all": true, "target_fk": "unit_price", "relation": "items"}}], "columnFilterFns": {"items": "linearContains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400}}
     }
   ]
 }

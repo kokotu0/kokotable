@@ -1,5 +1,6 @@
 import logging
 from dataclasses import dataclass, field
+from operator import eq, ge, gt, le, lt, ne
 from typing import Any, Dict, Generic, List, Literal, Optional, TypeVar
 
 from kokotable_server.query.filters.common import BaseFilter
@@ -15,6 +16,10 @@ from sqlalchemy.orm import aliased
 from sqlmodel import SQLModel
 
 logger = logging.getLogger(__name__)
+
+_COMPARISONS = {
+    "equals": eq, "notEquals": ne, "greaterThan": gt, "lessThan": lt, "greaterThanOrEqual": ge, "lessThanOrEqual": le,
+}
 
 
 def _any(relation: Any, condition: Any = None, live: Any = None) -> ColumnElement:
@@ -67,7 +72,7 @@ class RelationConditionGroup:
         try:
             conditions = [RelationCondition(**cond) for cond in data["conditions"]]
         except TypeError as e:
-            raise ValueError(f"관계 필터 조건 형식이 올바르지 않습니다: {e}") from e
+            raise ValueError("관계 필터 조건 형식이 올바르지 않습니다: column · operator · value 가 필요하다") from e
         return cls(conditions=conditions)
 
 
@@ -231,6 +236,8 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         operator = condition.operator
         if isinstance(condition.value, (list, dict)) and python_type(inner_column) not in (list, dict):
             raise ValueError("관계 필터 조건의 값은 목록이나 객체일 수 없습니다")
+        if operator != "isNull" and condition.value is None:
+            raise ValueError("비교 값이 비어 있다")  # 빈 칸은 isNull 로 찾는다
         if operator in ("contains", "notContains"):
             # 부분 일치는 글자로 본다(숫자 칸 포함) — 대소문자를 가리지 않는다
             needle = escape_like(str(condition.value).lower())
@@ -238,27 +245,15 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
             return matched if operator == "contains" else ~matched
         if operator == "isNull":
             return inner_column.is_(None) if condition.value is True else inner_column.isnot(None)
+        compare = _COMPARISONS.get(operator)
+        if compare is None:
+            raise ValueError(f"Unsupported operator: {operator}")
         # 비교는 자식 칸의 타입으로 — 글자로 온 숫자 · 날짜 · enum 의 값, 못 읽으면 400
         value = _coerce_enum_filter_value(inner_column, condition.value)
         _reject_unknown_enum_value(inner_column, "equals", value)
         value = coerce_value(inner_column, value)
-        if value is None and operator in ("equals", "greaterThan", "lessThan", "greaterThanOrEqual", "lessThanOrEqual"):
-            # 빈 값과 같거나, 크거나 작은 값은 없다(빈 칸은 isNull 로 찾는다) — `column > None` 은 ArgumentError(500)였다
-            return false()
-        if operator == "equals":
-            return inner_column == value
-        elif operator == "notEquals":
-            return inner_column != value
-        elif operator == "greaterThan":
-            return inner_column > value
-        elif operator == "lessThan":
-            return inner_column < value
-        elif operator == "greaterThanOrEqual":
-            return inner_column >= value
-        elif operator == "lessThanOrEqual":
-            return inner_column <= value
-        else:
-            raise ValueError(f"Unsupported operator: {condition.operator}")
+        # 숫자 칸에 준 빈 글자는 값이 아니다 — 같은 칸도, 다르거나 크거나 작은 칸도 없다
+        return false() if value is None else compare(inner_column, value)
 
     def _apply_has_any(
         self,
