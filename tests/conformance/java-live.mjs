@@ -71,11 +71,11 @@ try {
   await expect(demoChip(page)).toContainText("Java");
   await page.goto(base + "?backend=java#/docs/guides/backend-rust");
   const menu = page.getByRole("navigation", { name: "문서 목록" });
-  await menu.getByRole("button", { name: "Java", exact: true }).click();
+  await menu.getByRole("button", { name: "Java 백엔드", exact: true }).click();
   await page.waitForURL(/guides\/backend-java/);
   const titles = await menu.locator(".docs-page").allTextContents();
-  const i = titles.indexOf("Java");
-  assert.deepEqual(titles.slice(i - 1, i + 2), ["Rust", "Java", "공통 시험 묶음"]);
+  const i = titles.indexOf("Java 백엔드");
+  assert.deepEqual(titles.slice(i - 1, i + 2), ["Rust 백엔드 API", "Java 백엔드", "Java 백엔드 API"]);
   await menu.getByRole("button", { name: "공통 시험 묶음", exact: true }).click();
   await page.waitForURL(/guides\/conformance/);
   await page.goBack();

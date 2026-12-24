@@ -10,6 +10,8 @@ export NODE_PATH="$work/node_modules"
 copy=$work/copy
 mkdir -p "$copy/servers/java" "$copy/servers/rust"
 cp -r scripts package.json contract "$copy/"
+mkdir -p "$copy/demo-site/public"
+cp -r demo-site/public/real-data "$copy/demo-site/public/"
 mkdir "$copy/servers/node"
 cp -r servers/node/{src,examples,node_modules,package.json,tsconfig.json} "$copy/servers/node/"
 cp -r servers/java/target "$copy/servers/java/"
