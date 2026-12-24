@@ -166,6 +166,19 @@ class TableQueryTest {
         }
     }
 
+    @Test void aggregationThroughRelationIsRejected() throws Exception {
+        var other = Table.builder("lines").column("idx","integer").column("order_idx","integer").build();
+        var table = Table.builder("orders").column("idx","integer").column("name","text")
+            .relation("items",true,other,"idx","order_idx","idx").relation("owner",false,other,"idx","idx","idx").build();
+        for (String column : List.of("items.idx", "items", "owner.idx", "owner")) {
+            for (String grouping : List.of("[\"name\"]", "[]")) {
+                var request = json.readTree("{\"grouping\":" + grouping + ",\"aggregation\":{\"" + column + "\":[\"count\"]}}");
+                var error = assertThrows(IllegalArgumentException.class, () -> TableQuery.run(db, table, request, new Options()));
+                assertEquals("집계할 수 없는 열 — '" + column + "'", error.getMessage());
+            }
+        }
+    }
+
     @Test void groupPathOnChildColumnIsRejected() throws Exception {
         var items = Table.builder("items").column("idx","integer").column("order_idx","integer").column("sku","text").build();
         var parent = Table.builder("orders").column("idx","integer").column("name","text")

@@ -17,6 +17,8 @@ public final class Group {
     // 글자 전체가 맞아야 한다 — 스키마 검사기의 '$' 는 끝 줄바꿈도 통과시킨다
     private static final java.util.regex.Pattern RANGE = java.util.regex.Pattern.compile("range:([1-9][0-9]{0,12})");
 
+    private static final String RELATION_KEY = ": 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다";
+
     // transform 은 없으면 null
     private record Label(String path, Scope.Field field, String transform) {}
     private record Step(String key, Scope.Field field, JsonNode value, String transform) {}
@@ -38,9 +40,8 @@ public final class Group {
             var field = s.field(path);
             String transform = transforms.path(path).isTextual() ? transforms.get(path).asText() : null;
             if (field.relation() != null) {
-                // 관계 열은 값이 하나가 아니라 묶는 단위를 씌울 수 없다
                 if (transform != null) throw new IllegalArgumentException("groupingTransforms: 열 타입에 맞지 않는 단위 — '" + path + "'");
-                continue;
+                throw new IllegalArgumentException(path + RELATION_KEY);
             }
             if (field.child() != null)
                 throw new IllegalArgumentException("grouping 경로 오류 - " + path + ": 1:N 관계의 열로는 묶을 수 없다 — 부모 행이 자식 수만큼 겹친다");
@@ -59,7 +60,8 @@ public final class Group {
             JsonNode value = step.path("value");
             if (value.isContainerNode()) throw new IllegalArgumentException("groupExpansion.path: 그룹 값은 스칼라여야 한다");
             if (field.child() != null) throw new IllegalArgumentException("groupExpansion.path: 1:N 관계의 열로는 묶을 수 없다");
-            if (field.relation() != null) continue;
+            // 건너뛰면 펼치지 않은 그룹의 행까지 나간다
+            if (field.relation() != null) throw new IllegalArgumentException(key + RELATION_KEY);
             String transform = transforms.path(key).isTextual() ? transforms.get(key).asText() : null;
             if (transform != null && !value.isNull() && !value.isMissingNode() && !fits(transform, value))
                 throw new IllegalArgumentException("groupExpansion: 묶는 단위에 맞지 않는 경로 값 — '" + key + "'");

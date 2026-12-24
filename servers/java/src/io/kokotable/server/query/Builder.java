@@ -15,7 +15,11 @@ public final class Builder {
         Scope s = new Scope(db,table,options);
         s.virtualColumns(request.path("virtualColumns"));
         if (!pivot) request.path("aggregation").fieldNames().forEachRemaining(key -> {
-            if (!Group.SKIPPED.contains(key)) s.authorize(key,"aggregation");
+            if (Group.SKIPPED.contains(key)) return;
+            s.authorize(key,"aggregation");
+            // 빼고 답하면 합계가 없는 까닭을 알 수 없다 — 관계를 지나는 집계는 아직 하지 않는다
+            if (key.contains(".") || table.relations().containsKey(key))
+                throw new IllegalArgumentException("집계할 수 없는 열 — '" + key + "'");
         });
         Column.apply(s, request);
         return s;

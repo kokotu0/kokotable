@@ -1,9 +1,8 @@
 import { sql, type RawBuilder } from "kysely";
-import { PathError } from "../../errors.js";
 import type { TableRequest } from "../../request.js";
 import { fromDb, toNumberValue } from "../../serialize.js";
 import type { ColumnType, GroupAggregation } from "../../table.js";
-import type { Field, Scope } from "../scope.js";
+import type { Scope } from "../scope.js";
 
 /** 집계가 늘 건너뛰는 키 — 식별자 · soft delete 표시는 집계 대상이 아니다. */
 export const AGGREGATION_SKIPPED = new Set(["idx", "deleted"]);
@@ -50,14 +49,8 @@ interface AggregatePlan {
 export function aggregatePlan(scope: Scope, aggregation: TableRequest["aggregation"], skip: ReadonlySet<string>): AggregatePlan[] {
   const plan: AggregatePlan[] = [];
   for (const [column, fns] of Object.entries(aggregation ?? {})) {
-    if (skip.has(column) || AGGREGATION_SKIPPED.has(column) || column.includes(".")) continue;
-    let field: Field;
-    try {
-      field = scope.field(column);
-    } catch (error) {
-      if (error instanceof PathError) continue;
-      throw error;
-    }
+    if (skip.has(column) || AGGREGATION_SKIPPED.has(column)) continue;
+    const field = scope.field(column);
     if (field.kind !== "value") continue;
     const valid = VALID_AGGREGATES[aggregateKind(field.type)];
     for (const fn of new Set(fns)) {

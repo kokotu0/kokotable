@@ -460,3 +460,18 @@ async fn null_in_a_relation_condition_is_rejected() {
     let blank = request(json!({ "column": "qty", "operator": "notEquals", "value": "" }));
     assert_eq!(run_table_request(&db, orders, &blank).await.unwrap().meta.total_count, 0);
 }
+
+#[tokio::test]
+async fn aggregation_through_a_relation_is_rejected() {
+    let db = seeded().await;
+    let tables = support::tables();
+    let orders = tables.iter().find(|t| t.name == "orders").unwrap();
+    for column in ["items.qty", "items", "customer.name", "customer"] {
+        for grouping in [json!(["status"]), json!([])] {
+            let request: TableRequest =
+                serde_json::from_value(json!({ "grouping": grouping, "aggregation": { column: ["count"] } })).unwrap();
+            let error = run_table_request(&db, orders, &request).await.unwrap_err();
+            assert_eq!((error.status, error.detail), (400, format!("집계할 수 없는 열 — '{column}'")));
+        }
+    }
+}

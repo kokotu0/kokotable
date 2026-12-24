@@ -45,6 +45,16 @@ describe("defineTable", () => {
   });
 });
 
+describe("집계", () => {
+  it("관계를 지나는 열 · 관계 이름은 400 — 묶지 않은 요청도 같다", async () => {
+    for (const column of ["items.qty", "items", "customer.name", "customer"]) {
+      for (const grouping of [["status"], []]) {
+        expect(await detailOf(runTableRequest(seeded.db, orders, { grouping, aggregation: { [column]: ["count"] } }))).toBe(`집계할 수 없는 열 — '${column}'`);
+      }
+    }
+  });
+});
+
 describe("전역 검색", () => {
   const numbers = { idx: { type: "integer" as const }, amount: { type: "integer" as const } };
   it("찾을 글자 열이 없는 표는 검색어가 있으면 0건", async () => {

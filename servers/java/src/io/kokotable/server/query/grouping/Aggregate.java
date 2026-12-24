@@ -16,9 +16,8 @@ record Aggregate(String column, String function, String type, String sql, Table.
         List<Aggregate> result = new ArrayList<>();
         aggregation.fields().forEachRemaining(entry -> {
             String column = entry.getKey();
-            if (Group.SKIPPED.contains(column) || column.equals(group) || column.contains(".")) return;
+            if (Group.SKIPPED.contains(column) || column.equals(group)) return;
             Scope.Field field = scope.field(column);
-            if (field.relation() != null) return;
             Set<String> seen = new HashSet<>();
             for (JsonNode name : entry.getValue()) {
                 String fn = name.asText();

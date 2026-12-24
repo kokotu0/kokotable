@@ -89,8 +89,7 @@ assert.equal(squared.data[0].squared, 9999800001);
 for (const key of ["amount", "created_at"]) {
   await both("/orders/query", { grouping: [key], groupExpansion: { path: [{ key, value: "bad" }] } }, 400);
 }
-const skipped = await both("/orders/query", {
+await both("/orders/query", {
   grouping: ["items"], groupExpansion: { path: [], limit: 1 }, pagination: { pageSize: 3 },
-});
-assert.equal(skipped.data.length, 3);
+}, 400);
 console.log("SQLite · PostgreSQL 전체 응답 일치 — 변환 12종, HAVING, 정렬·쪽, 오류, 가상 열과 그룹 회귀");
