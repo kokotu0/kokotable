@@ -4,7 +4,9 @@
  * 종류마다의 기본은 `columns/kinds.ts` 의 표 하나에 있고, 여기서는 그 위에 앱이 적은 칸을 얹어 표 열 정의를 한 번에 만든다.
  */
 import type { RowData } from "@tanstack/react-table";
-import type { AggRenderFn, ColumnMeta, DateFilterMode, Path, RelationPath, TableColumnDef, ValueOfKey } from "../types/column";
+import type {
+  AggRenderFn, ColumnMeta, DateFilterMode, ItemOfKey, ListPath, Path, RelationPath, TableColumnDef, ValueOfKey,
+} from "../types/column";
 import type { FilterSpec } from "../columnFilters/filter";
 import type { AnyFilterKind } from "../filters/filterKind";
 import type { LinearFilterValue } from "../filters/linear";
@@ -19,11 +21,12 @@ import {
 } from "../filters/operators";
 import { footerTotal, type FooterTotalFn } from "../grouping/footerTotal";
 import { tableLocaleOf } from "../tableLocale";
-import { pathAccessor } from "../utils/getValue";
+import { getValue, pathAccessor, valuesThrough } from "../utils/getValue";
 import { cellOptionLabelsOf, cellText, type CellSpec } from "./cellDecor";
 import { KINDS, type AnyColumn, type ColumnKind } from "./kinds";
 import { toSelectOptions, withAllOption } from "./options";
 import { isCascadeOptions, isLoadedOptions } from "./props";
+import { reducedAccessor } from "./reduce";
 import type {
   AlignProp, CellProp, ColumnType, EditProp, GroupProp, HeaderProp, LoadedOptions, OptionItem, OptionList, OptionValue, Options,
   PassThroughProps, SizingProps, SortSpec,
@@ -191,8 +194,34 @@ type KeyedColumn<T extends RowData, K extends string> = {
     key: K;
     id?: never;
     value?: never;
+    reduce?: never;
   } & ValueColumns<T, ValueOfKey<T, K>>[D];
 }[ValueType];
+
+/** 목록을 지나는 키의 값을 하나로 줄인 열 — `V` 는 그 경로 끝의 값 하나 */
+type ReducedColumn<T extends RowData, V> = {
+  /**
+   * 목록의 값 여럿을 하나로 줄이는 법 — `sum` 합계 · `count` 빈 값이 아닌 것의 수(둘 다 줄이 없으면 0) · `max` · `min`(줄이 없으면 `null`).
+   * 칸 · 정렬 · 거르기 · 묶기 · 집계가 모두 이 값을 쓴다. 열 id 는 `"details.quantity:sum"` 이고 서버에도 이 이름으로 보낸다.
+   */
+  reduce: "sum" | "count" | "max" | "min";
+  /** 여러 줄에서 나온 값이라 고칠 칸이 없다 */
+  edit?: never;
+} & (
+  | ({ type: "number"; reduce: "sum" | "count" } & ValueColumn<T, number, "number">)
+  | { [D in "text" | "number" | "date" | "boolean"]: { type: D; reduce: "max" | "min" } & ValueColumns<T, V | null>[D] }[
+    "text" | "number" | "date" | "boolean"]
+);
+
+/** 목록을 지나는 키(`"details.quantity"`)의 열 — 끝이 값이면 하나로 줄이고, 끝이 또 목록이면 관계 필터를 건다(칸의 값은 모든 줄의 것을 모은 목록) */
+type ListColumn<T extends RowData, K extends string, V = ItemOfKey<T, K>> = {
+  /** 목록을 지나는 점 경로(3단까지) */
+  key: K;
+  id?: never;
+  value?: never;
+} & (unknown extends V ? ReducedColumn<T, V>
+  : [NonNullable<V>] extends [readonly unknown[]] ? { type: "relation"; reduce?: never } & RelationColumn<T, NonNullable<V>>
+    : ReducedColumn<T, V>);
 
 /** 행에 없는 값을 계산해 읽는 열 — `id` 가 열 id, `value` 가 값. 필터 · 정렬 · 묶기 · 내보내기가 이 값을 쓴다 */
 type ComputedColumn<T extends RowData> = {
@@ -225,11 +254,13 @@ interface DisplayColumn<T extends RowData> extends AnyKindColumn<T> {
  * ```ts
  * { type: "number", key: "amount", header: "금액", cell: { format: { currency: "KRW" } } }
  * { type: "number", id: "lineTotal", header: "품목 금액", value: (row) => row.unit_price * row.quantity }
+ * { type: "number", key: "details.quantity", reduce: "sum", header: "총 수량" }
  * { type: "display", id: "actions", header: "", cell: ({ row }) => <RowMenu row={row} /> }
  * ```
  */
 export type KokoColumn<T extends RowData> =
   | { [K in Path<T>]: KeyedColumn<T, K> }[Path<T>]
+  | { [K in ListPath<T>]: ListColumn<T, K> }[ListPath<T>]
   | ComputedColumn<T>
   | FilterOnlyColumn<T>
   | DisplayColumn<T>;
@@ -332,10 +363,11 @@ function aggregationsOf({ agg, total, key, id }: AnyColumn): AggregationId[] {
 
 /** 열 하나를 표 열 정의로 만든다 — 열 종류의 기본 위에 앱이 적은 칸을 얹고, 딸린 열이 있으면 그 앞에 둔다 */
 function toColumnDefs<T extends RowData>(column: AnyColumn): Array<TableColumnDef<T, any>> {
-  const { header, sort, align, group, edit, total } = column;
+  const { header, sort, align, group, edit, total, reduce } = column;
   const kind = KINDS[column.type](column);
   // 계산 열(`value`)과 필터로만 쓰는 열(`key` 없이 `id`)은 id 가 열 id 다
-  const id = String(column.value !== undefined || column.key === undefined ? column.id : column.key);
+  const key = String(column.value !== undefined || column.key === undefined ? column.id : column.key);
+  const id = reduce ? `${key}:${reduce}` : key;
   const label = typeof header === "string" ? { label: header } : header;
   const options = Array.isArray(column.options)
     ? column.options.map((o: unknown) => (o !== null && typeof o === "object" ? o as OptionItem : { value: o, label: String(o) }))
@@ -373,7 +405,9 @@ function toColumnDefs<T extends RowData>(column: AnyColumn): Array<TableColumnDe
 
   const def: Record<string, unknown> = { id, header: label.label, meta, filter: toFilter(column, kind, options) };
   // 값은 바꾸지 않고 읽는다 — 필터 · 정렬 · 집계가 원값으로 계산하므로 셀만 다른 값을 보면 어긋난다
-  if (kind.accessor !== false) def.accessorFn = pathAccessor(id);
+  if (kind.accessor !== false) def.accessorFn = reduce ? reducedAccessor(key, reduce, column.type === "number") : pathAccessor(id);
+  // 목록 안의 목록은 경로로 읽히지 않는다 — 관계 필터가 보는 것과 같은 행들을 칸에 준다
+  if (column.type === "relation" && id.includes(".")) def.accessorFn = (row: T) => getValue(row, id) ?? valuesThrough(row, id.split("."));
 
   // 선택지는 표가 그려진 뒤에 올 수도 있다 — 표가 지금 쓰는 정의에서 라벨과 표기를 읽는다
   const textOf = (ctx: any, value: unknown) =>
@@ -394,7 +428,7 @@ function toColumnDefs<T extends RowData>(column: AnyColumn): Array<TableColumnDe
   if ((group ?? kind.group) !== undefined) def.enableGrouping = (group ?? kind.group) !== false;
 
   Object.assign(def, column.props);
-  if (total && !column.props?.footer) def.footer = footerTotal(String(column.id ?? column.key), total);
+  if (total && !column.props?.footer) def.footer = footerTotal(id, total);
   if (column.value !== undefined) def.accessorFn = column.value;
   if (column.pin) def.meta = { ...def.meta as ColumnMeta, pin: column.pin };
   return [...(kind.before ?? []).flatMap((c) => toColumnDefs<T>(c)), def as unknown as TableColumnDef<T, any>];

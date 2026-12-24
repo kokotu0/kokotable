@@ -5449,7 +5449,7 @@ globalFilter 기본 대상 — 선언된 컬럼 중 **텍스트 계열**(`resolv
 
 서버 자동 탐색이 varchar/text/enum 만 보는 것과 맞춘 것이다. 숫자·날짜·boolean 을
 문자열화해 검색하면 `"12"` 가 idx 나 `2024-12-31` 에 걸려 서버와 결과가 갈렸다.
-관계·선형 같은 가상 열도 뺀다 (서버는 relationship 을 탐색하지 않는다). 식 열도 서버 자동 탐색에 없어 뺀다.
+관계·선형 같은 가상 열도 뺀다 (서버는 relationship 을 탐색하지 않는다). 식 열과 목록을 줄인 열(`reduce`)도 서버 자동 탐색에 없어 뺀다.
 
 ```ts
 function defaultGlobalFilterFields<T extends RowData>(columns: TableColumnDefs<T>): string[]
@@ -7409,6 +7409,7 @@ function matchRange(cellValue: unknown, filterValue: unknown, operator: "between
 
 관계 필터 — 그룹 내 조건은 AND, 그룹 간은 연산자에 따라 OR(`hasAny`) / AND(`hasAll`).
 `hasChild` / `hasNotChild` 는 자식 존재 여부만 본다.
+자식은 `columnId` 경로 끝의 행들이다 — 목록 안의 목록(`"details.parts"`)이면 모든 줄의 것을 모으고, 하나만 이어진 관계면 그 행 하나다.
 
 ```ts
 function matchRelation(row: unknown, columnId: string, filterValue: unknown, operator: RelationOperatorName): boolean

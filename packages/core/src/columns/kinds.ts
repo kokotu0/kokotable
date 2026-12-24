@@ -18,6 +18,7 @@ import type {
 import type { RelationField } from "./defineColumns";
 import type { CompositeComponent } from "./composite";
 import type { LinearEditorMeta } from "./linear";
+import type { Reducer } from "./reduce";
 
 /** 필터 칸을 객체로 적은 것 — 줄임(`"text"` · `false`)을 푼 뒤의 모양 */
 export type FilterInput = Omit<FilterSpec<any>, "kind" | "operators"> & {
@@ -33,6 +34,7 @@ export interface AnyColumn extends SizingProps {
   key?: string;
   id?: string;
   value?: (row: RowData) => unknown;
+  reduce?: Reducer;
   header: HeaderProp;
   hidden?: boolean | "always";
   pin?: "left" | "right";

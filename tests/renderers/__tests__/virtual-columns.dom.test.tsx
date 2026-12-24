@@ -315,3 +315,11 @@ describe("components.FilterArea — 화면의 검색 상태를 넘겨받는다",
     expect(screen.getByText("내 필터")).toBeTruthy();
   });
 });
+
+it("목록을 줄인 열(reduce)은 수식에 쓸 필드로 내놓지 않는다 — 식은 행의 필드만 읽는다", () => {
+  const columns = defineColumns<{ amount: number; lines: Array<{ qty: number }> }>([
+    { type: "number", key: "amount", header: "금액" },
+    { type: "number", key: "lines.qty", reduce: "sum", header: "총 수량" },
+  ]);
+  expect(virtualColumnFields(columns)).toEqual([{ key: "amount", header: "금액" }]);
+});

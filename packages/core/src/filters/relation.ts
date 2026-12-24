@@ -1,5 +1,5 @@
 import { compareBound } from "../utils/compare";
-import { getValue } from "../utils/getValue";
+import { valuesThrough } from "../utils/getValue";
 import { parseBound } from "./date";
 
 /** 1:N 관계 필터 연산자 */
@@ -145,11 +145,6 @@ export function toContractRelationValue<V>(value: V): V {
   };
 }
 
-function relationItems(row: unknown, columnId: string): unknown[] | null {
-  const data = getValue(row, columnId);
-  return Array.isArray(data) ? data : null;
-}
-
 /** 그룹 하나를 만족하는 자식이 하나라도 있는가 (그룹 내 조건은 AND) */
 function groupMatches(items: unknown[], group: RelationConditionGroup): boolean {
   if (!group.conditions || group.conditions.length === 0) return true; // 빈 그룹은 항상 참
@@ -160,6 +155,7 @@ function groupMatches(items: unknown[], group: RelationConditionGroup): boolean 
 /**
  * 관계 필터 — 그룹 내 조건은 AND, 그룹 간은 연산자에 따라 OR(`hasAny`) / AND(`hasAll`).
  * `hasChild` / `hasNotChild` 는 자식 존재 여부만 본다.
+ * 자식은 `columnId` 경로 끝의 행들이다 — 목록 안의 목록(`"details.parts"`)이면 모든 줄의 것을 모으고, 하나만 이어진 관계면 그 행 하나다.
  *
  * @param row - 대상 행.
  * @param columnId - 대상 열의 ID.
@@ -171,12 +167,12 @@ export function matchRelation(
   filterValue: unknown,
   operator: RelationOperatorName,
 ): boolean {
-  const items = relationItems(row, columnId);
+  const items = valuesThrough(row, columnId.split("."));
 
-  if (operator === "hasChild") return items !== null && items.length > 0;
-  if (operator === "hasNotChild") return items === null || items.length === 0;
+  if (operator === "hasChild") return items.length > 0;
+  if (operator === "hasNotChild") return items.length === 0;
 
-  if (!items || items.length === 0) return false;
+  if (items.length === 0) return false;
 
   const value = filterValue as RelationFilterValue | undefined;
   if (!value?.groups || value.groups.length === 0) return true; // 자식 존재만 확인
