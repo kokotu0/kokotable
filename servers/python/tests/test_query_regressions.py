@@ -665,6 +665,65 @@ def test_a_relation_condition_reads_the_child_cell(column, operator, value, expe
         assert idxs(table.run(db, request(**filters))) == expected
 
 
+SHAPE, GROUP, CONDITION = "groups 목록이 있는 객체여야 합니다", "conditions 목록 필요", "관계 필터 조건 형식"
+
+
+@pytest.mark.parametrize("operator", ["hasAny", "hasAll"])
+@pytest.mark.parametrize(
+    "value, detail",
+    [
+        ([{"conditions": []}], SHAPE),
+        ("nope", SHAPE),
+        (5, SHAPE),
+        (True, SHAPE),
+        ({}, SHAPE),
+        ({"conditions": []}, SHAPE),
+        ({"group": []}, SHAPE),
+        ({"groups": None}, SHAPE),
+        ({"groups": 1}, SHAPE),
+        ({"groups": [{}]}, GROUP),
+        ({"groups": [1]}, GROUP),
+        ({"groups": [{"conditions": {}}]}, GROUP),
+        ({"groups": [{"conditions": [1]}]}, CONDITION),
+        ({"groups": [{"conditions": [{"operator": "equals", "value": "A"}]}]}, CONDITION),
+        ({"groups": [{"conditions": [{"column": "sku", "value": "A"}]}]}, CONDITION),
+        ({"groups": [{"conditions": [{"column": "sku", "operator": "equals"}]}]}, CONDITION),
+    ],
+)
+def test_a_relation_value_of_the_wrong_shape_is_400(session: Session, operator, value, detail) -> None:
+    """조건이 없는 값으로 읽혀 자식이 있는 모든 행이 나왔다."""
+    filters = {"columnFilters": [{"id": "items", "value": value}], "columnFilterFns": {"items": operator}}
+    with pytest.raises(HTTPException) as error:
+        TableQuery(Order, extra_paths=["items.sku"]).run(session, request(**filters))
+    assert error.value.status_code == 400
+    assert detail in error.value.detail
+
+
+@pytest.mark.parametrize("operator", ["hasAny", "hasAll"])
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ({"groups": []}, [1, 2, 4]),  # 화면의 빈 값 - 자식이 있는 행
+        ({"groups": [{"conditions": []}]}, [1, 2, 4]),
+        (None, [1, 2, 3, 4, 5]),  # 값이 비면 필터가 없다
+        ("", [1, 2, 3, 4, 5]),
+        ([], [1, 2, 3, 4, 5]),
+    ],
+)
+def test_an_empty_relation_value(session: Session, operator, value, expected) -> None:
+    filters = {"columnFilters": [{"id": "items", "value": value}], "columnFilterFns": {"items": operator}}
+    response = TableQuery(Order, extra_paths=["items.sku"]).run(session, request(**filters))
+    assert sorted(idxs(response)) == expected
+
+
+@pytest.mark.parametrize("operator, expected", [("hasChild", [1, 2, 4]), ("hasNotChild", [3, 5])])
+@pytest.mark.parametrize("value", [True, None, {}])
+def test_has_child_does_not_read_its_value(session: Session, operator, value, expected) -> None:
+    filters = {"columnFilters": [{"id": "items", "value": value}], "columnFilterFns": {"items": operator}}
+    response = TableQuery(Order, extra_paths=["items.sku"]).run(session, request(**filters))
+    assert sorted(idxs(response)) == expected
+
+
 @pytest.mark.parametrize("value, expected", [(True, []), (False, [1, 2, 4])])
 def test_a_boolean_child_value_has_an_order(session: Session, value, expected) -> None:
     condition = {"column": "deleted", "operator": "greaterThanOrEqual", "value": value}
