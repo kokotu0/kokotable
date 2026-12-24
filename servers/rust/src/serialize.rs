@@ -65,7 +65,7 @@ pub(crate) async fn fetch_rows(
     let table = ctx.table;
     let many_to_one: Vec<&str> =
         table.root_relations().filter(|r| r.kind == RelationKind::ManyToOne).map(|r| r.name.as_str()).collect();
-    let mut select = with_conditions(ctx.select_from(&many_to_one), conditions);
+    let mut select = ctx.select_from(&many_to_one);
     let mut hints: Vec<Hint> = Vec::new();
     let mut slots: Vec<(usize, Slot)> = Vec::new();
     for column in table.columns.iter().filter(|c| c.exposed) {
@@ -100,15 +100,38 @@ pub(crate) async fn fetch_rows(
         };
         extras.push((alias.clone(), vc.expr.clone(), hint));
     }
+    let mut named: Vec<(Expr, Expr)> = Vec::new();
     for (name, expr, hint) in extras {
+        named.push((expr.clone(), Expr::col(Alias::new(format!("c{}", hints.len())))));
         let index = add(&mut select, &mut hints, expr, hint);
         slots.push((index, Slot::Plain(name)));
     }
-    for (expr, desc) in order {
-        select.order_by_expr_with_nulls(expr.clone(), if *desc { Order::Desc } else { Order::Asc }, NullOrdering::Last);
-    }
-    if let Some(limit) = limit {
-        select.limit(limit).offset(offset);
+    let sort = |select: &mut SelectStatement, order: &[(Expr, bool)]| {
+        for (expr, desc) in order {
+            let order = if *desc { Order::Desc } else { Order::Asc };
+            select.order_by_expr_with_nulls(expr.clone(), order, NullOrdering::Last);
+        }
+    };
+    if let Some(limit) = limit
+        && !many_to_one.is_empty()
+        && ctx.joins.is_empty()
+    {
+        // 조건 · 정렬 · 식 열이 N:1 을 보지 않으면 쪽의 기본 키부터 고르고 그 행에만 붙인다. 정렬하는 동안 키만 들고 있어 뒤쪽 쪽도 싸다.
+        let mut page = with_conditions(ctx.select_from(&[]), conditions);
+        page.expr(ctx.root(&table.primary_key)).limit(limit).offset(offset);
+        sort(&mut page, order);
+        select.and_where(ctx.root(&table.primary_key).in_subquery(page));
+        // 식 열은 고른 이름으로 정렬한다 — 식을 한 번 더 쓰면 묶는 값이 SQLite 의 끝(32,766개)을 넘을 수 있다
+        let by_name = |(expr, desc): &(Expr, bool)| {
+            (named.iter().find(|(e, _)| e == expr).map_or(expr, |(_, name)| name).clone(), *desc)
+        };
+        sort(&mut select, &order.iter().map(by_name).collect::<Vec<_>>());
+    } else {
+        select = with_conditions(select, conditions);
+        sort(&mut select, order);
+        if let Some(limit) = limit {
+            select.limit(limit).offset(offset);
+        }
     }
     let rows = db.fetch(&select, &hints).await?;
 

@@ -38,7 +38,8 @@ pub(crate) struct Ctx<'a> {
     pub dialect: Dialect,
     pub sqlite_datetime_micros: bool,
     pub vcs: IndexMap<String, VirtualColumn>,
-    joins: Vec<String>,
+    /// 요청의 조건 · 정렬 · 식 열이 지나는 N:1 관계
+    pub joins: Vec<String>,
     pub invalid: Vec<String>,
     /// 요청이 `globalFilterFields` 를 보냈을 때 전역 검색이 실제로 본 칸 — 응답 `meta.globalFilterFields`
     pub global_filter_fields: Option<Vec<String>>,

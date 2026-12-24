@@ -3,7 +3,9 @@
 #[path = "../examples/conformance/support.rs"]
 mod support;
 
-use koko_table_server::{ColumnType, Db, PivotBody, Relation, Table, TableRequest, run_pivot, run_table_request};
+use koko_table_server::{
+    ColumnType, Db, PivotBody, Relation, Table, TableRequest, run_pivot, run_table_request, run_table_request_with_sql,
+};
 use serde_json::json;
 
 async fn seeded() -> Db {
@@ -348,4 +350,66 @@ async fn parents_with_the_same_key_all_carry_the_children() {
     let request = serde_json::from_value(request).unwrap();
     let response = run_table_request(&db, &table.relation(beds()), &request).await.unwrap();
     assert_eq!(response.data[0]["beds"], json!([{ "idx": 3 }]));
+}
+
+/// 조건과 정렬이 N:1 을 보지 않으면 쪽을 자른 뒤에 붙인다. 볼 때는 먼저 붙인다. 동점의 차례는 둘 다 기본 키 내림차순이다.
+#[tokio::test]
+async fn the_page_is_cut_before_unused_relations_are_joined() {
+    let db = seeded().await;
+    let orders = support::tables().into_iter().find(|t| t.name == "orders").unwrap();
+    for (sort, cut_first) in [("status", true), ("vc", true), ("customer.name", false), ("vc_customer", false)] {
+        let mut request = json!({
+            "sorting": [{ "id": sort }],
+            "virtualColumns": { "vc": { "expr": "{amount} / 4", "type": "number" } },
+            "pagination": { "pageIndex": 0, "pageSize": 999_999 }
+        });
+        if sort == "vc_customer" {
+            request["virtualColumns"] = json!({ "vc_customer": { "expr": "{customer.name}", "type": "string" } });
+        }
+        let whole = run_table_request(&db, &orders, &serde_json::from_value(request.clone()).unwrap()).await.unwrap();
+        let mut rows = Vec::new();
+        for index in 0..5 {
+            request["pagination"] = json!({ "pageIndex": index, "pageSize": 3 });
+            let parsed = serde_json::from_value(request.clone()).unwrap();
+            let (page, sql) = run_table_request_with_sql(&db, &orders, &parsed).await.unwrap();
+            rows.extend(page.data);
+            let list = &sql[1];
+            assert_eq!(list.contains(r#""orders"."idx" IN (SELECT"#), cut_first, "{list}");
+        }
+        assert_eq!(rows, whole.data, "{sort}");
+    }
+}
+
+/// 쪽을 먼저 자르는 쿼리도 `true` 라는 열을 읽고, 식 정렬이 묶는 값을 늘려 SQLite 의 끝(32,766개)을 넘지 않는다.
+#[tokio::test]
+async fn a_page_cut_first_reads_any_column_and_binds_no_more_values() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    for sql in [
+        "CREATE TABLE owners (idx INTEGER PRIMARY KEY, name TEXT)",
+        "CREATE TABLE votes (idx INTEGER PRIMARY KEY, \"true\" INTEGER, owner_idx INTEGER)",
+        "INSERT INTO owners VALUES (1, 'a')",
+        "INSERT INTO votes VALUES (1, 5, 1), (2, 6, 1), (3, 7, NULL)",
+    ] {
+        db.execute(sql).await.unwrap();
+    }
+    let votes = Table::new("votes")
+        .column("idx", ColumnType::Integer)
+        .column("true", ColumnType::Integer)
+        .column("owner_idx", ColumnType::Integer)
+        .relation(Relation::many_to_one("owner", "owners", "owner_idx", "idx").column("name", ColumnType::Text));
+    let many: Vec<u32> = (1..=10_000).collect();
+    let terms: Vec<String> = (1..=10).map(|i| format!("v{i}")).collect();
+    let columns = ["idx", "true", "owner_idx"];
+    let request = json!({
+        "columnFilters": columns.map(|id| json!({ "id": id, "value": many })),
+        "columnFilterFns": { "idx": "inArray", "true": "inArray", "owner_idx": "inArray" },
+        "virtualColumns": terms.iter().enumerate().map(|(i, v)| {
+            (v.clone(), json!({ "expr": format!("{{true}}{}", format!("+{i}").repeat(99)), "type": "number" }))
+        }).collect::<serde_json::Map<_, _>>(),
+        "sorting": terms.iter().map(|v| json!({ "id": v })).collect::<Vec<_>>(),
+        "pagination": { "pageIndex": 0, "pageSize": 50 }
+    });
+    let response = run_table_request(&db, &votes, &serde_json::from_value(request).unwrap()).await.unwrap();
+    let rows: Vec<_> = response.data.iter().map(|row| (&row["true"], &row["owner"]["name"])).collect();
+    assert_eq!(rows, [(&json!(5), &json!("a")), (&json!(6), &json!("a"))]);
 }
