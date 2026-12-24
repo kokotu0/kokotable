@@ -1043,7 +1043,7 @@ class Join:
     alias: Any
     on: Tuple  # `Select.join` 의 인자
     isouter: bool
-    to_one: bool = False  # N:1 의 LEFT 조인 — 걸어도 행 수가 그대로라, 건수는 조건이 읽을 때만 건다
+    to_one: bool = False  # 대상의 기본 키로 잇는 LEFT 조인 — 걸어도 행 수가 그대로라, 건수는 조건이 읽을 때만 건다
 
 
 class PathResolver:

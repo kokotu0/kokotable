@@ -54,6 +54,19 @@ class BillLine(SQLModel, table=True):
 
     bill: Optional[Bill] = Relationship(back_populates="lines")
     parts: List["BillPart"] = Relationship()
+    price: Optional["Price"] = Relationship(
+        sa_relationship_kwargs={"primaryjoin": "foreign(BillLine.name) == Price.name", "viewonly": True, "uselist": False}
+    )
+
+
+class Price(SQLModel, table=True):
+    """이름이 유일하지 않다 — 줄은 이름으로 단가를 찾는다."""
+
+    __tablename__ = "kts_qb_price"
+
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    won: int
 
 
 class BillPart(SQLModel, table=True):
@@ -71,7 +84,7 @@ def db() -> Iterator[Session]:
     engine = register_sqlite_functions(
         create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     )
-    tables = [model.__table__ for model in (Vendor, Bill, BillLine, BillPart)]
+    tables = [model.__table__ for model in (Vendor, Bill, BillLine, BillPart, Price)]
     SQLModel.metadata.create_all(engine, tables=tables)
     with Session(engine) as session:
         session.add_all([Vendor(idx=1, name="가람", grade="VIP"), Vendor(idx=2, name="나래", deleted=True)])
@@ -185,6 +198,15 @@ def test_count_keeps_the_join_that_repeats_rows(db: Session) -> None:
     opened = {"path": [{"key": "lines.name", "value": "의자"}], "offset": 0, "limit": 10}
     page = table.run(db, request(grouping=["lines.name"], groupExpansion=opened, sorting=[{"id": "number", "desc": False}]))
     assert page.meta.total_count == len(page.data)
+
+
+def test_count_keeps_a_link_that_finds_two_rows(db: Session) -> None:
+    """하나만 연결된 관계도 기본 키로 잇지 않으면 행이 겹친다 — 빼고 세면 마지막 쪽을 볼 수 없다."""
+    db.add_all([Price(name="책상", won=100), Price(name="책상", won=120)])
+    db.commit()
+    table = TableQuery(BillLine, extra_paths=["price.won"])
+    page = table.run(db, request(sorting=[{"id": "price.won", "desc": False}]))
+    assert page.meta.total_count == len(page.data) == 6
 
 
 # ──────────────────────────────────────────────────────────────────────────────

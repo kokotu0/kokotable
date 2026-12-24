@@ -6,7 +6,6 @@ from kokotable_server.tree import Node, as_conditions, hide_deleted, loads, tree
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Label, Select, SelectBase, UnaryExpression, func, tuple_
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy.orm import MANYTOONE
 from sqlalchemy.sql import FromClause, visitors
 from sqlalchemy.sql.expression import ColumnClause
 from sqlalchemy.sql.selectable import Subquery
@@ -472,7 +471,7 @@ class QueryBuilder(
                 alias,
                 (onclause if live is None else onclause.and_(live),),
                 isouter=isouter or not prop.uselist,
-                to_one=prop.direction is MANYTOONE,
+                to_one=prop._use_get,
             )
         return column
 
@@ -618,7 +617,7 @@ class QueryBuilder(
         self.base, self.conditions, self.joins, self.order, self.page = query, [], {}, [], None
 
     def _count_joins(self) -> Dict[str, Join]:
-        """건수에 드는 조인 — 정렬만 쓰는 N:1 은 행 수를 바꾸지 않으므로 뺀다."""
+        """건수에 드는 조인 — 기본 키로 잇는 관계는 행 수를 바꾸지 않으므로, 조건이 읽지 않으면 뺀다."""
         read = {
             element.table
             for condition in self.conditions
