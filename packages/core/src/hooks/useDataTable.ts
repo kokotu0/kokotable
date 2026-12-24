@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { columnPin, columnVisibility, flattenColumnDefs, isNeverVisible } from "../columns/read";
 import { isOptionsLoading, startOptionsLoad, subscribeOptionsLoad } from "../columns/options";
 import {
-  getCoreRowModel, useReactTable,
+  useReactTable,
   type ColumnDef, type ColumnPinningState, type OnChangeFn, type RowData, type SortingState,
   type TableState, type VisibilityState,
 } from "@tanstack/react-table";
@@ -11,6 +11,7 @@ import type { TableColumnDefs } from "../types/column";
 import { columnKey } from "../columnFilters/deriveOperators";
 import { mergeDeclaredTree } from "../columns/declaredTree";
 import { rememberSelectedRows } from "../adapters/sources";
+import { getReusedRowModel, markDrawnRows } from "../rows/rowModel";
 import { TABLE_LOCALE_META } from "../tableLocale";
 import { useAppDefaults } from "../options/appDefaults";
 import { useSameList } from "../options/instance";
@@ -25,6 +26,8 @@ import { useColumnLoads } from "./useColumnLoads";
  * (실측: 그룹 펼치기·단순 리렌더 양쪽에서 렌더러 정지)
  */
 const EMPTY_GROUPING: string[] = [];
+
+const ROW_FEATURES = [markDrawnRows];
 
 /** `visibility !== "visible"` 인 컬럼의 기본 숨김 맵 */
 function defaultVisibility<T extends RowData>(columns: TableColumnDefs<T>): VisibilityState {
@@ -178,7 +181,7 @@ export function useDataTable<T extends RowData>(
 
   const table = useReactTable<T>({
     data: data.rows,
-    getCoreRowModel: getCoreRowModel(),
+    getCoreRowModel: getReusedRowModel<T>(),
     // 그룹핑·확장은 `useGrouping` 이 따로 계산한다. TanStack 의 grouped/expanded
     // row model 을 등록하면 쓰지도 않는 auto-reset 기계장치만 딸려온다 —
     // 필요하면 호출부가 `tableOptions` 로 직접 넣는다.
@@ -188,6 +191,7 @@ export function useDataTable<T extends RowData>(
     manualPagination: true,
     rowCount: data.total,
     ...tableOptions,
+    _features: tableOptions?._features ? [...tableOptions._features, markDrawnRows] : ROW_FEATURES,
     // `columns` 는 위에서 합쳐 둔 것을 쓴다 — 스프레드가 덮지 않게 다시 박는다
     columns: effectiveColumns as ColumnDef<T, unknown>[],
     initialState: { ...tableOptions?.initialState, columnVisibility: initialVisibility, columnPinning: initialPinning },
