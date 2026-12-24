@@ -87,7 +87,7 @@ public final class Http {
         }
     }
 
-    private static void respond(HttpExchange exchange, Handler handler) throws IOException {
+    public static void respond(HttpExchange exchange, Handler handler) throws IOException {
         try (exchange) {
             cors(exchange);
             if (exchange.getRequestMethod().equals("OPTIONS")) {

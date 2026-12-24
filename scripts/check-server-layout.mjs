@@ -49,6 +49,7 @@ const required = new Set([
   "src/query/grouping",
   "src/pivot",
   "tests",
+  "examples/connect",
   "examples/demo_shop",
   "examples/conformance",
   "scripts",

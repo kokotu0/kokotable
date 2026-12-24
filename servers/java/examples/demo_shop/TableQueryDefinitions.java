@@ -5,8 +5,8 @@ import io.kokotable.server.Table;
 import examples.P90;
 import static examples.demo_shop.Models.model;
 
-final class TableQueryDefinitions {
-    static Map<String, Table> define() {
+public final class TableQueryDefinitions {
+    public static Map<String, Table> define() {
         var customers = model("customers").globalSearch("name", "region").build();
         var products = model("products").globalSearch("name", "category").build();
         var items = model("order_items")
