@@ -4,7 +4,7 @@ from typing import Any, Dict, FrozenSet, Generic, Iterable, List, Mapping, Optio
 from kokotable_server.errors import HTTPException
 from kokotable_server.tree import Node, as_conditions, hide_deleted, loads, tree
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Label, Select, SelectBase, UnaryExpression, func, tuple_
+from sqlalchemy import ColumnElement, Label, Select, SelectBase, UnaryExpression, and_, func, tuple_
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.sql import FromClause, visitors
 from sqlalchemy.sql.expression import ColumnClause
@@ -20,10 +20,11 @@ from ..request import (
     SourceRequest,
     TableRequest,
 )
-from .filters.column import ColumnFilterMixin
+from .filters.column import ANY_OF_SEPARATOR, ColumnFilterMixin
 from .filters.global_search import GlobalFilterMixin
 from .grouping import GroupMixin
-from .grouping.aggregate import AGGREGATION_SKIPPED_KEYS, GroupAggregation
+from .grouping.aggregate import ADDED, AGGREGATION_SKIPPED_KEYS, ROW_KEY, GroupAggregation, inside
+from .grouping.group import is_relationship
 from .pagination import PaginationMixin
 from .scope import (
     AllowedPaths,
@@ -37,6 +38,7 @@ from .scope import (
     deleted_filtered_loads,
     has_private_segment,
     is_selectable,
+    primary_key,
     response_field_names,
 )
 from .sorting import SortingMixin
@@ -210,8 +212,9 @@ class QueryBuilder(
         self.path_policy: Optional[PathPolicy] = (
             allowed_paths if isinstance(allowed_paths, PathPolicy) and not extra_paths else None
         )
-        # 피벗이 펼칠 자식 행만 구분한다. 권한 검사 전이므로 서버가 신뢰하는 경로와 섞지 않는다.
-        self._pivot_paths = pivot_paths
+        # 피벗의 축이 펼치는 목록만 구분한다. 권한 검사 전이므로 서버가 신뢰하는 경로와 섞지 않는다.
+        self._expanded_paths = tuple(pivot_paths)
+        self._line_conditions: Dict[str, List[ColumnElement]] = {}  # {값을 더할 목록: 그 목록에 건 필터} — 맞는 줄의 값만 더한다
         # 서버 코드가 이름 댄 경로·조건 — 클라이언트 경로 검사 대상이 아니다.
         self._declared_paths: set = set(labels)
         self._server_filters: List[ColumnFilter] = []
@@ -355,9 +358,10 @@ class QueryBuilder(
         마저 판단해야 해서 여기서 예외로 끊지 않는다.
         """
         try:
-            return self._column(path, isouter=True)
+            column = self._column(path, isouter=True)
         except ValueError:
             return None
+        return None if is_relationship(column) else column
 
     def _resolve_virtual_column(self, path: str):
         # 가상 열은 부모마다 값 하나다. 자식마다 펼치는 그룹·피벗의 투영과 다르다.
@@ -505,6 +509,7 @@ class QueryBuilder(
         for key in list((self.request.aggregation or {}).keys()):
             if key not in AGGREGATION_SKIPPED_KEYS:
                 self.authorize_path(key, "aggregation")
+                self._check_aggregation(key)
         if response_model and getattr(self.request, "aggregation", None):
             from kokotable_server.query.grouping.aggregate import enrich_computed_fields
 
@@ -514,6 +519,20 @@ class QueryBuilder(
         # 전개 뒤의 키 — 검사를 마친 키에서 나온 것들이다 (AggMixin 이 다시 묻지 않는다)
         self._aggregation_keys_checked = set((self.request.aggregation or {}).keys())
         return self
+
+    def _check_aggregation(self, key: str) -> None:
+        """관계를 지나는 집계는 목록의 열만 한다 — 하나만 연결된 행의 값(`customer.balance`)은 주문마다 되풀이되고, 관계 자체는 값이 없다."""
+        if key in self.extras or key in self.column_inspector.columns:
+            return
+        if "." not in key and attribute_kind(self.model, key) != "relationship":
+            return
+        try:
+            info = self.column_inspector.analyze_path(key)
+            if info.crosses_to_many and info.column_type != "relation":
+                return
+        except ValueError:
+            pass
+        raise HTTPException(status_code=400, detail=f"집계할 수 없는 열 — '{_shown(key)}'")
 
     def apply_table_request(
         self,
@@ -538,6 +557,8 @@ class QueryBuilder(
             response_model = self.model
         response_model = cast(type[SQLModel], response_model) if response_model is not None else None
         self.register_columns(response_model)
+        for path in self._expanded_paths:
+            self.resolve_column(path)  # 필터가 먼저 INNER 로 잇지 않게 — 피벗은 줄이 없는 주문도 남긴다
         self.apply_global_filter(columns=global_filter_columns)
         self.apply_column_filter()
         self.apply_grouping()
@@ -603,12 +624,73 @@ class QueryBuilder(
         query = self._statement().order_by(*self.order)
         return query if self.page is None else query.offset(self.page[0]).limit(self.page[1])
 
+    def _lists(self) -> List[str]:
+        """조인해 펼친 목록의 경로 — 그 줄 수만큼 표의 행이 겹친다."""
+        return [
+            path for path, join in self.joins.items() if getattr(getattr(join.on[0], "property", None), "uselist", False)
+        ]
+
+    def _row_keys(self) -> List[Tuple[ColumnElement, str]]:
+        """펼친 목록이 있을 때 원본에 함께 싣는 기본 키 — 집계가 같은 주문과 같은 줄을 알아본다 (`Once`)."""
+        entities = {path: self.joins[path].alias for path in self._lists()}
+        if not entities:
+            return []
+        keys = [(key, path) for path, entity in {"": self.model, **entities}.items() for key in primary_key(entity)]
+        return [
+            *((key, f"{ROW_KEY}{i}.{path}") for i, (key, path) in enumerate(keys)),
+            *((and_(*conditions), f"{ADDED}.{path}") for path, conditions in self._line_conditions.items()),
+        ]
+
+    def _expand_values(self, paths: Sequence[str]) -> None:
+        """집계할 값의 목록을 붙인다 — 줄이 없는 주문도 남게 LEFT 로.
+
+        그 목록에 건 필터는 맞는 줄의 값만 더하게도 한다. 어느 주문을 셀지는 이미 건 조건이 정하므로 값을 더해도 건수가
+        바뀌지 않고, 줄은 목록마다 따로 고르므로 다른 값의 합도 바뀌지 않는다.
+        """
+        if self.invalid_paths:
+            return  # 400 이 될 요청 — 필터를 다시 읽으면 같은 오류가 두 번 적힌다
+        before = self._lists()
+        for path in paths:
+            self.resolve_column(path)
+        added = [path for path in self._lists() if path not in before]
+        owners = {max((path for path in added if name.startswith(f"{path}.")), key=len, default="") for name in paths}
+        chosen, expanded = self.conditions, self._expanded_paths
+        for path in added:
+            if path not in owners:
+                continue  # 지나기만 하는 목록 — 더할 값이 없다
+            chain = tuple(f"{outer}." for outer in added if inside(path, outer))
+            self.conditions, self._expanded_paths = [], (*expanded, f"{path}.")
+            for batch in (self.request, *self.request.filterStages):
+                on_lists = [
+                    column_filter
+                    for column_filter in batch.columnFilters
+                    if any(part.strip().startswith(chain) for part in column_filter.id.split(ANY_OF_SEPARATOR))
+                ]
+                self._collect_filters(batch, on_lists)
+            if self.conditions:
+                self._line_conditions[path] = self.conditions
+        self.conditions, self._expanded_paths = chosen, expanded
+
     def _statement(self, joins: Optional[Dict[str, Join]] = None) -> Select:
         """바탕 + 조인 + 조건. 행 · 건수 · 그룹 · 피벗이 모두 여기서 갈라진다."""
-        query = self.base
-        for join in (self.joins if joins is None else joins).values():
-            query = query.join(*join.on, isouter=join.isouter)
-        return query.where(*self.conditions) if self.conditions else query
+        joins = self.joins if joins is None else joins
+
+        def joined(kept: Dict[str, Join]) -> Select:
+            query = self.base
+            for join in kept.values():
+                query = query.join(*join.on, isouter=join.isouter)
+            return query
+
+        query = joined(joins).where(*self.conditions) if self.conditions else joined(joins)
+        lists = [path for path in self._lists() if path in joins]
+        if not lists or self._group_state is None or self._group_state.mode != "rows":
+            return query
+        # 펼친 그룹의 행 — 맞는 줄이 여럿이어도 주문은 한 번 나온다
+        keys = primary_key(self.model)
+        matched = query.add_columns(*(key.label(f"{ROW_KEY}{i}") for i, key in enumerate(keys))).subquery()
+        found = select(*(matched.c[f"{ROW_KEY}{i}"] for i in range(len(keys))))
+        rows = joined({p: j for p, j in joins.items() if not any(p == path or p.startswith(f"{path}.") for path in lists)})
+        return rows.where((keys[0] if len(keys) == 1 else tuple_(*keys)).in_(found))
 
     @property
     def query(self) -> Select:
@@ -670,13 +752,16 @@ class QueryBuilder(
 
     def source(self, paths: Iterable[str]) -> Subquery:
         """피벗의 원본 — 조건에 맞는 모든 행에 `paths` 의 값을 얹는다. 집계의 원본이라 차례도 쪽도 없다.
+        축(`pivot_paths`)이 펼치지 않은 목록의 값은 그룹의 집계처럼 더한다.
 
         해석하지 못한 경로는 싣지 않는다. 없는 이름은 부르는 쪽이 모아서 알린다.
         """
         self._settle()
+        paths = list(paths)
+        self._expand_values(paths)
         self.project(paths)
         self.invalid_paths.clear()
-        return self._build_filtered_subquery(self._statement(), [])
+        return self._build_filtered_subquery(self._statement(), self._row_keys())
 
     def virtual_row_values(self, session: Session, rows: Sequence[Any]) -> Optional[List[Dict[str, Any]]]:
         """SQL 로 번역된 가상 컬럼의 행 값 — 행마다 `{alias: 값}`, 행 순서 그대로.

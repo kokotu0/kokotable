@@ -195,7 +195,7 @@ class TableQuery:
             with_deleted=with_deleted,
             unlock=unlock,
             paginate=False,
-            pivot_paths=paths,
+            pivot_paths=[column.source for axis in spec.axes for column in axis],
         )
         # 스펙도 클라이언트가 보낼 수 있다 — 축·값·HAVING·정렬 기준은 표와 같은 경로 정책을 지난다
         for path in _spec_client_paths(spec):
@@ -270,6 +270,8 @@ class TableQuery:
         if self._reads is not None:
             builder._root = self._reads
         builder.register_columns(self._shape or (None if self._reads is None else self._model))
+        for path in pivot_paths:
+            builder.resolve_column(path)  # 필터가 먼저 INNER 로 잇지 않게 — 피벗은 줄이 없는 주문도 남긴다
         builder.apply_global_filter(self._search)
         builder.apply_column_filter()
         builder.apply_grouping()

@@ -608,11 +608,10 @@ def test_a_formula_number_that_is_not_finite_is_400(session: Session) -> None:
     assert cells(ORDERS.run(session, formula("9" * 200 + " * " + "9" * 200)), "v")[1] is None
 
 
-@pytest.mark.parametrize("column, value", [("quantity", None), ("quantity", ""), ("sku", None)])
 @pytest.mark.parametrize("operator", ["greaterThan", "lessThan", "greaterThanOrEqual", "lessThanOrEqual"])
-def test_an_empty_relation_value_has_no_order(session: Session, column, value, operator) -> None:
-    """빈 값보다 크거나 작은 자식은 없다 — Node · Java 와 같다."""
-    condition = {"column": column, "operator": operator, "value": value}
+def test_an_empty_relation_value_has_no_order(session: Session, operator) -> None:
+    """숫자 칸의 빈 글자보다 크거나 작은 자식은 없다 — 다른 서버와 같다. null 은 400 이다(공통 시험)."""
+    condition = {"column": "quantity", "operator": operator, "value": ""}
     filters = {
         "columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [condition]}]}}],
         "columnFilterFns": {"items": "hasAny"},
@@ -629,7 +628,6 @@ def test_an_empty_relation_value_has_no_order(session: Session, column, value, o
         ("day", "greaterThanOrEqual", "2026-02-01T12:00:00", [2]),
         ("day", "equals", "2026-02-01T00:00:00", [1]),
         # 빈 칸은 isNull 로 찾는다 — 빈 값과 같은 칸은 없다
-        ("day", "equals", None, []),
         ("weight", "equals", "", []),
         ("weight", "isNull", True, [3]),
     ],

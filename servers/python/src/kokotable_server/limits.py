@@ -59,7 +59,8 @@ class TableLimits:
         max_relation_groups · max_relation_conditions: 관계 조건 값의 그룹 수, 그룹 하나의 조건 수 상한.
         max_linear_terms: 선형 필터의 `terms` 항목 수 상한.
         max_relation_lookups: 연결된 행을 찾는 조건 수 상한 — 요청 전체에서 센다. `items.sku` 같은 점 경로 · 관계 · 선형 필터마다
-            하나이고, 모두 맞아야 하는 `hasAll` 의 그룹과 선형 항목은 하나씩 더 센다.
+            하나이고, 모두 맞아야 하는 `hasAll` 의 그룹과 선형 항목은 하나씩 더 센다. 목록 안의 목록(`details.parts`)에 건 관계 필터는
+            지나는 관계 수만큼 센다.
         max_filter_id_columns: `name|memo` 처럼 필터 하나가 함께 보는 열 수 상한.
         max_virtual_columns: `virtualColumns` 항목 수 상한.
         max_pivot_axis_columns · max_pivot_value_columns: 피벗 축 하나의 열 수, 값으로 쓰는 열 수 상한.
@@ -155,7 +156,8 @@ def _check_relation(column_filter: Any, operator: str, limits: TableLimits, wher
     exists = operator == "linearExists" or value.get("mode") == "exists"
     exact = not exists and (operator == "linearExact" or value.get("mode") == "exact")
     any_term = value.get("match_all") is False and not exact
-    return 1 + (len(groups) if operator == "hasAll" else 0 if any_term else len(terms))
+    levels = column_filter.id.count(".") + 1 if operator.startswith("has") else 1
+    return levels * (1 + (len(groups) if operator == "hasAll" else 0 if any_term else len(terms)))
 
 
 def _check_value(value: Any, limits: TableLimits, where: str, depth: int = 0) -> int:

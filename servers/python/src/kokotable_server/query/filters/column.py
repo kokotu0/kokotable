@@ -12,8 +12,8 @@ import math
 from typing import TYPE_CHECKING, Any, cast
 
 from kokotable_server.errors import HTTPException
-from kokotable_server.query.scope import PathInfo
-from sqlalchemy import ColumnElement, not_, or_
+from kokotable_server.query.scope import PathInfo, primary_key, relationship_property
+from sqlalchemy import ColumnElement, and_, not_, or_
 
 from ...request import (
     FILTER_OPERATOR,
@@ -324,7 +324,7 @@ class ColumnFilterMixin:
         if not trusted:
             if is_linear:
                 if isinstance(value, dict):
-                    for linear_path in self._linear_filter.referenced_paths(value):
+                    for linear_path in self._linear_filter.referenced_paths(value, filter_fn):
                         self._authorize(linear_path, "columnFilters")
             else:
                 self._authorize(path, "columnFilters")
@@ -334,7 +334,9 @@ class ColumnFilterMixin:
                 return self._linear_filter.apply(None, cast(LinearOperator, filter_fn), value, live=self._live_criteria)
 
             path_info = self.column_inspector.analyze_path(path)
-            if path_info.column_type != "relation" and path_info.crosses_to_many:
+            if path_info.column_type == "relation":
+                return self._relation_condition(path, filter_fn, value, trusted=trusted)
+            if path_info.crosses_to_many:
                 return self._scalar_path_condition(path_info, filter_fn, value)
 
             # 서버 조건(soft delete 등)은 매핑된 열 그 자체에 건다.
@@ -350,8 +352,6 @@ class ColumnFilterMixin:
             value = _coerce_enum_filter_value(column, value)
             # 그러고도 안 읽히는 값은 DB 로 보내지 않는다 (IN 으로 내려가면 500 이 된다).
             _reject_unknown_enum_value(column, filter_fn, value)
-            if path_info.column_type == "relation":
-                return self._relation_condition(path_info, column, filter_fn, value, trusted=trusted)
             _reject_non_scalar_value(value)
             return self._scalar_condition(column, path_info.column_type, filter_fn, value)
 
@@ -363,31 +363,23 @@ class ColumnFilterMixin:
             return None
 
     def _relation_condition(
-        self: "QueryBuilder", path_info: PathInfo, column, filter_fn: FilterFns, value: Any, *, trusted: bool
+        self: "QueryBuilder", path: str, filter_fn: FilterFns, value: Any, *, trusted: bool
     ) -> ColumnElement:
-        path = path_info.path
         if not self._relation_filter.supports_operator(filter_fn):
             # 관계 자체에 스칼라 연산자(contains 등)를 걸면 관계 속성이 CAST 로 내려가 500 이었다
             raise ValueError(
                 f"관계 경로에는 관계 연산자(hasAny/hasAll/hasChild/hasNotChild)만 쓸 수 있다 ({filter_fn})"
             )
-        if path_info.is_nested and path_info.crosses_to_many:
-            # 앞의 목록을 조인하면 부모 행이 겹친다 — 그 목록에 걸고 나머지를 조건의 경로로 적는다
-            raise ValueError("목록 뒤의 관계에는 관계 필터를 걸 수 없다")
         # 조건의 column 은 관계 대상 기준 경로다 — `items` + `sku` = `items.sku`
         # hasChild · hasNotChild 는 값을 읽지 않으니 검사할 이름도 없다
         if not trusted and filter_fn not in FILTER_VALUELESS_OPERATORS:
             for condition_column in self._relation_filter.condition_columns(value):
                 self._authorize(f"{path}.{condition_column}", "columnFilters")
-        # EXISTS 도 1:N 의 삭제된 자식을 세지 않는다 — 응답의 자식 목록과 같은 기준
-        prop = column.property
-        return self._relation_filter.apply(
-            column,
-            cast(RelationOperator, filter_fn),
-            value,
-            live=self._live_criteria(prop, prop.mapper.class_, path),
-            nested_live=lambda prop, target, sub: self._live_criteria(prop, target, f"{path}.{sub}"),
-        )
+        hops, model = [], self.model
+        for name in path.split("."):
+            hops.append(relationship_property(model, name))
+            model = hops[-1].mapper.class_
+        return self._relation_filter.apply(hops, cast(RelationOperator, filter_fn), value, live=self._live_criteria)
 
     def _scalar_condition(
         self: "QueryBuilder",
@@ -428,11 +420,16 @@ class ColumnFilterMixin:
             exists = self._to_many_exists_condition(
                 info.path,
                 lambda col: [condition(col)],
-                expanded=(*self.request.grouping, *self._declared_paths, *self._pivot_paths),
+                expanded=(*self.request.grouping, *self._declared_paths, *self._expanded_paths),
             )
             if exists is not None:
                 return exists
-        return condition(self._column(info.path))
+        column = self._column(info.path)
+        joined = [path for path in self._lists() if info.path.startswith(f"{path}.")]
+        if joined and self.joins[joined[-1]].isouter:
+            # 줄이 없는 주문의 빈 줄은 값이 빈 줄이 아니다
+            return and_(primary_key(self.joins[joined[-1]].alias)[0].is_not(None), condition(column))
+        return condition(column)
 
     def _any_of_condition(
         self: "QueryBuilder",

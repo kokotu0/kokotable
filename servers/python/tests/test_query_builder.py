@@ -240,14 +240,13 @@ def test_groups_without_the_other_steps_skip_deleted_rows(db: Session) -> None:
     assert {node.group_value: node.count for node in nodes} == {"부산": 1, "서울": 2}
 
 
-def test_count_keeps_the_join_that_repeats_rows(db: Session) -> None:
-    """줄로 묶어 펼친 그룹은 줄마다 한 행이다 — 그 조인을 빼면 건수가 행보다 적어진다."""
+def test_an_opened_line_group_counts_its_rows(db: Session) -> None:
+    """맞는 줄이 둘인 청구서도 한 행이고, 건수도 하나로 센다. 지운 줄만 맞는 2번은 없다."""
     db.add(BillLine(bill_number=3, name="의자"))
     db.commit()
-    table = TableQuery(select(Bill), request=fields(Bill, "number", "lines.name"), response=BillRow)
     opened = {"path": [{"key": "lines.name", "value": "의자"}], "offset": 0, "limit": 10}
-    page = table.run(db, request(grouping=["lines.name"], groupExpansion=opened, sorting=[{"id": "number", "desc": False}]))
-    assert page.meta.total_count == len(page.data)
+    page = built(select(Bill), grouping=["lines.name"], groupExpansion=opened).execute(db)
+    assert ([bill.number for bill in page.rows], page.total_count) == ([3], 1)
 
 
 def test_count_keeps_a_link_that_finds_two_rows(db: Session) -> None:

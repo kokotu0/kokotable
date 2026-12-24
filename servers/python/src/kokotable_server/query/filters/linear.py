@@ -12,7 +12,7 @@ import logging
 from typing import Any, Callable, Dict, Generic, List, Optional, Type, TypeVar
 
 from kokotable_server.query.filters.common import BaseFilter
-from kokotable_server.query.scope import attribute_kind, resolve_relationship_path
+from kokotable_server.query.scope import attribute_kind
 from kokotable_server.request import (
     LinearFilterTerm,
     LinearFilterValue,
@@ -121,12 +121,17 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         quantity_field = filter_value.quantity_field or config.get("quantity_field", "quantity")
         return target_fk, quantity_field
 
-    def referenced_paths(self, value: Any) -> List[str]:
+    @staticmethod
+    def _ignores_quantity(operator: str, filter_value: LinearFilterValue) -> bool:
+        """항목이 있는지만 묻는가 — linearExists 는 값에 남은 mode 를 이긴다."""
+        return operator == "linearExists" or filter_value.mode == "exists"
+
+    def referenced_paths(self, value: Any, operator: str = "linearContains") -> List[str]:
         """이 값이 읽을 컬럼 경로 — 경로 허용 검사 대상 (`relation.target_fk` 등).
 
-        클라이언트가 직접 이름 댄 `quantity_field` 는 존재 여부와 무관하게 검사한다(없는
-        컬럼과 금지된 컬럼이 같은 답을 받게). 기본 수량 컬럼은 대상에 있을 때만 — 없으면
-        원래 수량 조건 없이 도는 값이다. 값 형식이 틀리면 빈 목록이고, apply() 가 400 을 낸다.
+        클라이언트가 직접 이름 댄 `quantity_field` 는 늘 검사한다(없는 컬럼과 금지된 컬럼이 같은 답을 받게).
+        기본 수량 컬럼은 수량을 묻는 항이 있을 때만 — 묻지 않으면 수량 칸이 없는 관계에도 건다.
+        값 형식이 틀리면 빈 목록이고, apply() 가 400 을 낸다.
         """
         try:
             filter_value = self._normalize_value(value)
@@ -139,10 +144,8 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         paths = [f"{relation}.{target_fk}"]
         if filter_value.quantity_field:
             paths.append(f"{relation}.{filter_value.quantity_field}")
-        else:
-            target = resolve_relationship_path(self.model, relation.split("."))
-            if target is not None and attribute_kind(target, quantity_field) is not None:
-                paths.append(f"{relation}.{quantity_field}")
+        elif not self._ignores_quantity(operator, filter_value) and any(t.quantity is not None for t in filter_value.terms):
+            paths.append(f"{relation}.{quantity_field}")
         return paths
 
     def apply(  # type: ignore[override]
@@ -198,7 +201,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         target_fk, quantity_field = self._fields_for(filter_value)
 
         # 모드에 따른 필터 적용 (relation_column 사용)
-        if operator == "linearExists" or filter_value.mode == "exists":
+        if self._ignores_quantity(operator, filter_value):
             condition = self._apply_exists(related_model, relation_column, filter_value, target_fk, relation_live)
         elif operator == "linearExact" or filter_value.mode == "exact":
             condition = self._apply_exact(
@@ -309,11 +312,6 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         match_all=False: 하나라도 만족하면 됨 (OR)
         """
         target_column = _mapped_column(related_model, target_fk, "대상")
-        quantity_column = (
-            getattr(related_model, quantity_field)
-            if attribute_kind(related_model, quantity_field) in ("column", "hybrid")
-            else None
-        )
 
         term_conditions = []
         for term in filter_value.terms:
@@ -321,7 +319,8 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
             idx_condition = target_column == term.target_idx
 
             # 수량 조건 (있는 경우)
-            if quantity_column is not None and term.quantity is not None:
+            if term.quantity is not None:
+                quantity_column = _mapped_column(related_model, quantity_field, "수량")
                 qty_condition = self._build_quantity_condition(
                     quantity_column, term.quantity, term.quantity_op or "gte"
                 )
@@ -354,11 +353,6 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         2. 다른 항목이 없어야 함 (총 항목 수가 같아야 함) — 삭제된 행은 "다른 항목" 이 아니다
         """
         target_column = _mapped_column(related_model, target_fk, "대상")
-        quantity_column = (
-            getattr(related_model, quantity_field)
-            if attribute_kind(related_model, quantity_field) in ("column", "hybrid")
-            else None
-        )
 
         conditions = []
 
@@ -366,7 +360,8 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         for term in filter_value.terms:
             idx_condition = target_column == term.target_idx
 
-            if quantity_column is not None and term.quantity is not None:
+            if term.quantity is not None:
+                quantity_column = _mapped_column(related_model, quantity_field, "수량")
                 # exact 모드에서는 수량도 정확히 일치해야 함
                 qty_condition = quantity_column == term.quantity
                 full_condition = _any(column, and_(idx_condition, qty_condition), live)

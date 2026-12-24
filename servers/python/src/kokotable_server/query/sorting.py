@@ -86,7 +86,7 @@ class SortingMixin:
             # 여러 컬럼을 함께 보는 필터(`a|b|c`)의 id 로 정렬이 들어오면 **첫 경로**로 읽는다.
             # 그 칸의 대표값이 첫 경로이기 때문이다(발송처 = 업체명·연락처·주소 → 업체명).
             # 정렬은 OR 로 묶을 수 없으니 여기서 하나를 고르는 것이 유일한 뜻이다 —
-            # 화면이 정렬 펼치기(프론트 `setSort({ expandsTo })`)를 빠뜨려도 400 이 아니라
+            # 화면이 정렬 펼치기(프론트 `sort: { expandsTo }`)를 빠뜨려도 400 이 아니라
             # 상식대로 정렬된다.
             if ANY_OF_SEPARATOR in column_path:
                 head = next((part.strip() for part in column_path.split(ANY_OF_SEPARATOR) if part.strip()), "")

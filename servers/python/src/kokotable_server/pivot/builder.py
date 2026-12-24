@@ -12,7 +12,7 @@ Usage:
 
 import logging
 import math
-from typing import Any, Callable, Dict, List, Optional, Tuple, Type
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, Type
 
 from sqlalchemy import Boolean, Date, DateTime, Enum, Float, Integer, Numeric, String, and_, case, false, or_, type_coerce
 from sqlalchemy.sql import Select
@@ -23,12 +23,14 @@ from sqlmodel import Session, SQLModel, func, select
 from ..errors import HTTPException
 from ..limits import MAX_OFFSET
 from ..query.filters.coerce import coerce_value, python_type
+from ..query.grouping.aggregate import Once, row_keys
 from .transforms import TransformRegistry, _dim_key, transform_labels
 from .types import (
     COLUMN_TYPE_AGG_FUNCS,
     COLUMN_TYPE_TRANSFORMS,
     AggFunc,
     ColumnMetaInfo,
+    ColumnSpec,
     ColumnTransform,
     DimensionMeta,
     DimensionValue,
@@ -152,26 +154,29 @@ class PivotBuilder:
             kind = self._column_type(cs.source)
             if cs.transform != ColumnTransform.NONE and kind and cs.transform not in COLUMN_TYPE_TRANSFORMS.get(kind, []):
                 raise HTTPException(400, f"pivot: '{cs.source}' 에는 {cs.transform.value} 변환을 쓸 수 없다")
-            transform = TransformRegistry.get(cs.transform)
-            expr = transform.apply(self._source_column(cs.source))
-            # 별칭을 SQL 이름으로 쓰면 `amount@@SUM` 같은 별칭이 집계 칸과 겹친다
-            group_exprs.append(expr.label(f"d{i}"))
+            group_exprs.append(self._axis(cs, self._cte.c))
 
         # ── SELECT: dim 컬럼 + value agg 컬럼 ───────────────────────
-        select_cols = list(group_exprs)
         unique_vals = self._unique_values()
         if spec.sort:
             self._validate_agg(spec.sort.value, spec.sort.agg)
-        sort_column = self._sort_column(group_exprs[len(spec.rows):])
-        for v in unique_vals:
-            for agg_fn in self._resolve_aggs_for_value(v):
-                self._validate_agg(v.source, agg_fn)
-                src_col = self._source_column(v.source)
-                select_cols.append(self._agg(src_col, agg_fn).label(f"{v.source}@@{agg_fn.value}"))
+        sort_column = self._sort_column(self._cte.c)
+        aggs = [(v.source, agg_fn) for v in unique_vals for agg_fn in self._resolve_aggs_for_value(v)]
+        for source, agg_fn in aggs:
+            self._validate_agg(source, agg_fn)
 
-        query = select(*select_cols).select_from(self._cte)
-        if group_exprs:
-            query = query.group_by(*group_exprs)
+        def level(kept: List[int], page_cond: Any = None) -> Select:
+            """`kept` 번째 축으로만 묶은 문장 — 목록을 펼쳤으면 묶는 값마다 주문을 한 번씩 고르는 일도 다시 한다."""
+            once = Once(self._cte, [group_exprs[i] for i in kept], page_cond)
+            # 별칭을 SQL 이름으로 쓰면 `amount@@SUM` 같은 별칭이 집계 칸과 겹친다
+            axes = [self._axis(all_col_specs[i], once.columns).label(f"d{i}") for i in kept]
+            values = [self._agg(once.value(source), agg_fn).label(f"{source}@@{agg_fn.value}") for source, agg_fn in aggs]
+            query = select(*axes, *values).select_from(once.rows)
+            if page_cond is not None and once.rows is self._cte:
+                query = query.where(page_cond)
+            # 차원 레이블과 동점 정렬이 첫 등장 순서를 쓰므로 두 DB에서 같은 순서를 보장한다.
+            return query.group_by(*axes).order_by(*(axis.asc().nulls_last() for axis in axes)) if axes else query
+
         # 행 축 페이지 — 첫 행 컬럼(또는 지정 컬럼)의 distinct 값을 페이지로 잘라 그 값들만 집계한다.
         # 수천 행 축 값을 한 번에 내려주면 화면이 멈춘다.
         total_row_groups: Optional[int] = None
@@ -179,19 +184,19 @@ class PivotBuilder:
         page_cond = None
         page_spec = spec.group_pagination
         if spec.rows and page_spec is not None and page_spec.enabled:
-            group_expr = group_exprs[0]
-            if page_spec.group_column:
-                for cs, expr in zip(spec.rows, group_exprs):
-                    if cs.source == page_spec.group_column:
-                        group_expr = expr
-                        break
-            sort_metric = self._sort_metric([condition for condition, _ in sort_column.values()])
-            keys_query = select(group_expr).select_from(self._cte).group_by(group_expr)
-            if sort_metric is not None:
-                order = sort_metric.desc() if spec.sort and spec.sort.direction == "desc" else sort_metric.asc()
-                keys_query = keys_query.order_by(order.nulls_last(), group_expr.asc().nulls_last())
+            paged = next((i for i, cs in enumerate(spec.rows) if cs.source == page_spec.group_column), 0)
+            # 고른 열의 값만 더하므로 그 열도 묶는 값이다 — 주문의 첫 줄이 다른 열의 줄이면 그 주문이 빠진다
+            by = [paged, *(i for i, cs in enumerate(all_col_specs) if i >= len(spec.rows) and cs.result_name in sort_column)]
+            once = Once(self._cte, [group_exprs[i] for i in by])
+            axis = self._axis(spec.rows[paged], once.columns).label("d0")
+            keys_query = select(axis).select_from(once.rows).group_by(axis)
+            if spec.sort is not None:
+                conds = [condition for condition, _ in self._sort_column(once.columns).values()]
+                metric = self._sort_metric(once.value(spec.sort.value), conds)
+                order = metric.desc() if spec.sort.direction == "desc" else metric.asc()
+                keys_query = keys_query.order_by(order.nulls_last(), axis.asc().nulls_last())
             else:
-                keys_query = keys_query.order_by(group_expr.asc().nulls_last())
+                keys_query = keys_query.order_by(axis.asc().nulls_last())
             total_row_groups = self.session.execute(
                 select(func.count()).select_from(keys_query.order_by(None).subquery())
             ).scalar()
@@ -204,14 +209,11 @@ class PivotBuilder:
             non_null = [k for k in page_keys if k is not None]
             conds = []
             if non_null:
-                conds.append(group_expr.in_(non_null))
+                conds.append(group_exprs[paged].in_(non_null))
             if len(non_null) < len(page_keys):
-                conds.append(group_expr.is_(None))
+                conds.append(group_exprs[paged].is_(None))
             page_cond = or_(*conds) if conds else false()
-            query = query.where(page_cond)
-        # 차원 레이블과 동점 정렬이 첫 등장 순서를 쓰므로 두 DB에서 같은 순서를 보장한다.
-        query = query.order_by(*(expr.asc().nulls_last() for expr in group_exprs))
-        rows_left = max_rows = None if self._max_cells is None else self._max_cells // len(select_cols)
+        rows_left = max_rows = None if self._max_cells is None else self._max_cells // (len(group_exprs) + len(aggs))
 
         def fetch(statement) -> list:
             """다 받기 전에 끊는다 — 값이 수만 가지인 축에 소계를 겹치면 줄이 원본의 수십 배가 된다."""
@@ -224,7 +226,7 @@ class PivotBuilder:
             rows_left -= len(fetched)
             return fetched
 
-        rows = fetch(query)
+        rows = fetch(level(list(range(len(group_exprs))), page_cond))
 
         # ── Fact 목록 생성 ────────────────────────────────────────────
         facts = [self._fact(row, all_col_specs, unique_vals) for row in rows]
@@ -235,19 +237,12 @@ class PivotBuilder:
         # 소계 · 총계 꼭짓점 — 같은 소스 · 같은 페이지 조건으로 축 앞부분만 다시 묶는다 (HAVING 은 화면이 말단 행에만 건다)
         rolled: List[Fact] = []
         if spec.subtotals and facts:
-            agg_cols = select_cols[len(group_exprs):]
             n_rows = len(spec.rows)
             for r, c in self._vertices(len(spec.rows), len(spec.columns)):
                 kept = list(range(r)) + list(range(n_rows, n_rows + c))
                 kept_specs = [all_col_specs[i] for i in kept]
-                kept_exprs = [group_exprs[i] for i in kept]
-                vertex = select(*kept_exprs, *agg_cols).select_from(self._cte)
-                if page_cond is not None:
-                    vertex = vertex.where(page_cond)
-                if kept_exprs:
-                    vertex = vertex.group_by(*kept_exprs).order_by(*(e.asc().nulls_last() for e in kept_exprs))
                 folded = [cs.result_name for i, cs in enumerate(all_col_specs) if i not in kept]
-                for row in fetch(vertex):
+                for row in fetch(level(kept, page_cond)):
                     fact = self._fact(row, kept_specs, unique_vals)
                     fact.rolled_up = folded
                     rolled.append(fact)
@@ -383,14 +378,15 @@ class PivotBuilder:
             return [AggFunc.COUNT, AggFunc.COUNT_DISTINCT]
         return COLUMN_TYPE_AGG_FUNCS.get(col_type, COLUMN_TYPE_AGG_FUNCS["number"])
 
-    def _sort_column(self, column_exprs) -> Dict[str, Tuple[Any, str]]:
+    def _sort_column(self, source_columns: Mapping[str, Any]) -> Dict[str, Tuple[Any, str]]:
         """정렬 열의 값을 그 열의 타입으로 읽는다 — {이름: (SQL 조건, facts 와 견줄 키)}. 쪽을 나누지 않아도 읽지 못하면 400."""
         assert self._spec is not None
         wanted = (self._spec.sort.column if self._spec.sort else None) or {}
         out: Dict[str, Tuple[Any, str]] = {}
-        for cs, expr in zip(self._spec.columns, column_exprs):
+        for cs in self._spec.columns:
             if cs.result_name not in wanted:
                 continue
+            expr = self._axis(cs, source_columns)
             raw = wanted[cs.result_name]
             if isinstance(raw, (list, dict)):
                 raise HTTPException(400, "spec: sort.column 의 값은 목록이나 객체일 수 없다")
@@ -408,16 +404,12 @@ class PivotBuilder:
             out[cs.result_name] = (expr == value, _dim_key(key))
         return out
 
-    def _sort_metric(self, conds: List[Any]):
+    def _sort_metric(self, src: Any, conds: List[Any]):
         """정렬 기준 집계식 — 고른 말단 열에만 값을 흘려(CASE) 집계한다. 열 조건이 없으면 행 합계다."""
-        assert self._spec is not None
-        sort = self._spec.sort
-        if sort is None:
-            return None
-        src = self._source_column(sort.value)
+        assert self._spec is not None and self._spec.sort is not None
         if conds:
             src = case((and_(*conds), src), else_=None)
-        return self._agg(src, sort.agg)
+        return self._agg(src, self._spec.sort.agg)
 
     def _sort_facts(self, facts: List["Fact"], page_keys, wanted: Dict[str, str]):
         """facts 를 정렬 기준으로 세운다 — 첫 행 축 그룹은 SQL 이 정한 페이지 순서(있으면)를, 그 아래 행은 파이썬 합으로.
@@ -434,6 +426,7 @@ class PivotBuilder:
             return all(_dim_key(fact.dim_values.get(k)) == v for k, v in wanted.items())
 
         # 행 조합(전 행 축) 별 지표 — 고른 열(또는 전 열)의 값 합
+        # shortcut: 목록의 열이 열 축이면 주문이 열마다 한 번씩 더해져 행 합계보다 크다 — 그 순서가 문제가 되면 행 축만 묶은 문장으로 센다
         metric: Dict[tuple, float] = {}
         for fact in facts:
             if not matches(fact):
@@ -498,6 +491,11 @@ class PivotBuilder:
 
         return agg_list
 
+    def _axis(self, cs: ColumnSpec, columns: Mapping[str, Any]):
+        """축의 식 — 원본이나 `Once` 가 다시 고른 열로 만든다."""
+        self._source_column(cs.source)
+        return TransformRegistry.get(cs.transform).apply(columns[cs.source])
+
     def _source_column(self, name: str):
         """CTE 의 컬럼 — 없으면 요청 오류(ValueError)다.
 
@@ -520,8 +518,11 @@ class PivotBuilder:
             raise HTTPException(400, "spec.group_pagination: 페이지 위치(page × page_size)가 너무 크다")
 
     def _count_total_rows(self) -> Optional[int]:
+        """원본의 행 수 — 목록을 펼쳤어도 주문의 수다."""
         assert self._cte is not None
-        return self.session.execute(select(func.count()).select_from(self._cte)).scalar()
+        orders = row_keys(self._cte.c).get("")
+        source = self._cte if orders is None else select(*orders).distinct().subquery()
+        return self.session.execute(select(func.count()).select_from(source)).scalar()
 
     def _get_enum_options_map(self) -> Dict[str, List[str]]:
         """주입된 메타에서 enum 컬럼 옵션 매핑 추출"""

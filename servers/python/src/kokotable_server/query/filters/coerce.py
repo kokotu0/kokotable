@@ -118,8 +118,9 @@ def coerce_value(column: Any, value: Any) -> Any:
         return literal(_to_bool(value), Boolean())
     if is_number_type(kind):
         return number_param(to_number(value))
-    if kind is str and isinstance(value, int) and not isinstance(value, bool):
-        return str(value)  # 글자 칸의 수는 글자로 — 64비트를 넘으면 드라이버가 묶지 못한다(500)
+    if kind is str and isinstance(value, (int, float)):
+        # 글자 칸의 수 · 참거짓은 글자로 — 수로 묶으면 SQLite 가 모든 글자보다 작게 보고, 64비트를 넘으면 드라이버가 묶지 못한다(500)
+        return str(value).lower() if isinstance(value, bool) else str(value)
     try:
         if kind is datetime:
             return datetime_param(column, to_datetime(value))
