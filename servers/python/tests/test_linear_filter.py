@@ -8,14 +8,15 @@ Seed items (idx, order_idx, sku): (1, 1, A) (2, 1, B) (3, 2, A) (4, 4, C) (5, 5,
 from __future__ import annotations
 
 import pytest
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from kokotable_server import HTTPException, TableQuery, TableRequest
 from kokotable_server.query.filters.linear import DEFAULT_TARGET_FK, LinearFilter
 
+from .fields import fields
 from .models import Order
 
-ORDERS = TableQuery(Order, extra_paths=["items.idx", "items.sku", "items.quantity"])
+ORDERS = TableQuery(select(Order), request=fields(Order, "*", "items.idx", "items.sku", "items.quantity"))
 
 
 def value(**extra):

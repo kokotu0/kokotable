@@ -1,10 +1,21 @@
 import json
 import logging
 from dataclasses import dataclass
-from typing import Annotated, Any, Dict, List, Literal, Optional, Union
+from functools import lru_cache
+from typing import Annotated, Any, ClassVar, Dict, List, Literal, Optional, Union
 
 from kokotable_server.errors import HTTPException
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter, ValidationError, field_validator, model_serializer
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    create_model,
+    field_validator,
+    model_serializer,
+)
 
 # Material React Table 필터 연산자들
 TextOperator = Literal[
@@ -179,12 +190,16 @@ class Sorting:
 class VirtualColumnDef(BaseModel):
     """가상 컬럼 정의: 수식 + 타입 정보"""
 
+    model_config = ConfigDict(extra="forbid")
+
     expr: str
     type: Literal["number", "string", "boolean"] = "number"
 
 
 class GroupPathItem(BaseModel):
     """그룹 경로의 단일 항목: 특정 그룹 값을 식별"""
+
+    model_config = ConfigDict(extra="forbid")
 
     key: str  # 그룹 컬럼명 (프론트엔드 키, dot-notation 가능)
     value: Any  # 그룹 값
@@ -198,6 +213,8 @@ class GroupExpansion(BaseModel):
     - path가 grouping 깊이와 같으면 → 말단 데이터(rows[]) 반환
     - offset/limit으로 페이지네이션
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     path: List[GroupPathItem] = Field(default=[])
     # 음수 거부는 스키마, 상한은 런타임(`TableLimits.max_group_expansion_limit`)
@@ -227,8 +244,10 @@ class SourceRequest(BaseModel):
 
     `virtualColumns` 가 여기 있는 이유는 vc 가 **소스의 컬럼**이기 때문이다 — 표에서는
     칸으로, 피벗에서는 축·값으로 쓰인다. `[{item.code}]{item.name}` 같은 라벨이
-    그 예다.
+    그 예다. 여기 없는 칸을 보내면 오류다 — 말없이 버리면 걸렀다고 믿고 다른 행을 본다.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     columnFilterFns: ColumnFilterFns = Field(default={})  # 컬럼명을 키로 사용
     columnFilters: List[ColumnFilter] = Field(default=[])
@@ -281,6 +300,21 @@ class TableRequest(SourceRequest):
     # 묶는 단위: {"ordered_at": "year_month", "amount": "range_100k"} — 키는 grouping 에 있는 열
     groupingTransforms: Optional[Dict[str, GroupingTransform]] = Field(default=None)
 
+    #: 이 요청이 이름 댈 수 있는 열을 적은 모델(`narrow`). None 이면 표의 것을 쓴다
+    fields: ClassVar[Optional[type]] = None
+
+
+@lru_cache(maxsize=None)
+def narrow(fields: type[BaseModel]) -> type[TableRequest]:
+    """`fields` 에 적은 열만 이름 댈 수 있는 요청 모델 — 라우트 하나에서만 표의 `request=` 를 줄이거나 늘릴 때.
+
+    안에 든 모델은 연결된 표의 열이다(`customer: CustomerFields` → `customer.name`). 적지 않은 열을 보내면
+    `TableQuery` 가 400 으로 답한다.
+    """
+    request = create_model(f"{fields.__name__}Request", __base__=TableRequest)
+    request.fields = fields
+    return request
+
 
 # ============================================================
 # Linear Filter Types (1:N 관계 + 수량 기반 필터링)
@@ -326,34 +360,6 @@ class LinearFilterValue(BaseModel):
     match_all: bool = Field(default=True, description="true: AND, false: OR")
     target_fk: Optional[str] = Field(default=None, description="대상 FK 컬럼명 (e.g., 'sku_idx', 'item_idx')")
     quantity_field: Optional[str] = Field(default=None, description="수량 필드명 (기본값: 'quantity')")
-
-
-class LinearFilterConfig(BaseModel):
-    """
-    Linear Filter 관계 설정 (백엔드 매핑용)
-
-    각 모델별로 linear filter가 어떤 관계를 참조하는지 설정
-    """
-
-    middle_table: str = Field(description="중간 테이블명")
-    parent_fk: str = Field(description="부모 FK 컬럼명")
-    target_fk: str = Field(description="대상 FK 컬럼명")
-    quantity_field: str = Field(default="quantity", description="수량 필드명")
-
-
-# 모델별 Linear Filter 설정 (필요 시 확장)
-# 실제 사용 시 각 API 모듈에서 정의
-LINEAR_FILTER_CONFIGS: Dict[str, Dict[str, LinearFilterConfig]] = {
-    # 예시:
-    # "ProductOption": {
-    #     "option_skus": LinearFilterConfig(
-    #         middle_table="productoptionsku",
-    #         parent_fk="product_option_idx",
-    #         target_fk="sku_idx",
-    #         quantity_field="quantity",
-    #     )
-    # },
-}
 
 
 # ============================================================
@@ -507,7 +513,7 @@ class GroupState:
 class QueryResult:
     """QueryBuilder.execute() 의 결과 — **일반 조회와 그룹 조회가 같은 모양이다.**
 
-    호출자는 이걸 StandardResponse 로 감싸기만 하면 된다. 모드를 되묻지 않는다:
+    호출자는 이걸 TableResponse 로 감싸기만 하면 된다. 모드를 되묻지 않는다:
     일반 조회와 그룹 말단(rows) 조회는 `rows` 가 차고 `groups` 가 None,
     그룹 헤더(groups) 조회는 그 반대다. 그래서 `data = rows or []`,
     `groups = groups` 두 줄로 끝난다.

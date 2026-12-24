@@ -7,7 +7,7 @@ from typing import Optional
 
 from pydantic import create_model
 from sqlalchemy.orm import foreign, registry, relationship
-from sqlmodel import Field, Relationship, SQLModel
+from sqlmodel import Field, Relationship, SQLModel, select
 
 from kokotable_server import TableQuery
 
@@ -47,19 +47,24 @@ def define(name: str, columns: dict[str, str]) -> type[PracticeTable]:
     return create_model(name, __base__=PracticeTable, __cls_kwargs__={"table": True}, **fields)
 
 
-def response(name: str, model: type[PracticeTable]) -> type[SQLModel]:
+def response(name: str) -> type[SQLModel]:
     # 테이블 자체를 응답 모델로 쓰면 SQLModel이 검증 중 필터 전용 관계까지 읽는다.
-    fields = {key: (field.annotation, ...) for key, field in model.model_fields.items()}
+    fields = {key: (field.annotation, ...) for key, field in models[name].model_fields.items()}
     return create_model(name + "Row", __base__=SQLModel, **fields)
+
+
+def request(name: str) -> type[SQLModel]:
+    """응답의 열에, 거를 때만 쓰는 연결된 표의 열을 더한다."""
+    linked = {CHILDREN[name][0]: (response(CHILDREN[name][1]), ...)} if name in CHILDREN else {}
+    return create_model(name + "Fields", __base__=response(name), **linked)
 
 
 schema = json.loads(SCHEMA.read_text())
 models = {name: define(name, columns) for name, columns in schema.items()}
 tables = {
     name: TableQuery(
-        model, response(name, model),
-        global_filter_columns=[key for key, kind in schema[name].items() if kind == "text"],
-        extra_paths=[CHILDREN[name][0] + ".*"] if name in CHILDREN else [],
+        select(model), request=request(name), response=response(name),
+        search=[key for key, kind in schema[name].items() if kind == "text"],
         limits=LIMITS,
     )
     for name, model in models.items() if name != "artist_tracks"

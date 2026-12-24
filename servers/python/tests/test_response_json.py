@@ -9,10 +9,10 @@ from __future__ import annotations
 import json
 
 import pytest
-from sqlalchemy import func, select
-from sqlmodel import Session
+from sqlalchemy import func
+from sqlmodel import Session, select
 
-from kokotable_server import TableQuery, TableRequest, response_to_json
+from kokotable_server import ALL_ROWS, TableQuery, TableRequest, response_to_json
 
 from .models import Order
 
@@ -23,6 +23,8 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from kokotable_server.fastapi import table_query_router  # noqa: E402
+
+ORDERS = TableQuery(select(Order))
 
 REQUESTS = [
     # 목록 + 가상 열(응답 모델 extra 로 실리는 값) + 날짜 컬럼
@@ -49,7 +51,7 @@ def client(engine) -> TestClient:
             yield session
 
     app = FastAPI()
-    app.include_router(table_query_router(Order, get_session, prefix="/orders"))
+    app.include_router(table_query_router(ORDERS, get_session, scope=ALL_ROWS, prefix="/orders"))
     return TestClient(app)
 
 
@@ -58,7 +60,7 @@ def test_same_envelope_as_the_rest_router(client: TestClient, session: Session, 
     rest = client.post("/orders/query", json=body)
     assert rest.status_code == 200, rest.text
 
-    payload = response_to_json(TableQuery(Order).run(session, TableRequest(**body)))
+    payload = response_to_json(ORDERS.run(session, TableRequest(**body)))
 
     # dict 그대로 JSON 이 된다 (날짜·Enum·Decimal 이 남아 있지 않다)
     assert json.loads(json.dumps(payload)) == payload
@@ -66,21 +68,17 @@ def test_same_envelope_as_the_rest_router(client: TestClient, session: Session, 
 
 
 def test_virtual_column_values_and_dates_survive(session: Session) -> None:
-    payload = response_to_json(TableQuery(Order).run(session, TableRequest(**REQUESTS[0])))
+    payload = response_to_json(ORDERS.run(session, TableRequest(**REQUESTS[0])))
     first = payload["data"][0]
     assert first["vc_double"] == first["amount"] * 2
     assert isinstance(first["created_at"], str) and first["created_at"].startswith("2026-")
     assert payload["meta"]["total_count"] >= 3
 
 
-def test_selectable_rows_become_named_dicts(session: Session) -> None:
-    sub = (
-        select(Order.region.label("region"), func.count(Order.idx).label("orders"))
-        .group_by(Order.region)
-        .subquery("orders_by_region")
-    )
+def test_rows_of_chosen_columns_become_named_dicts(session: Session) -> None:
+    regions = select(Order.region.label("region"), func.count(Order.idx).label("orders")).group_by(Order.region)
     payload = response_to_json(
-        TableQuery.from_selectable(sub).run(session, TableRequest(sorting=[{"id": "region", "desc": False}]))
+        TableQuery(regions).run(session, TableRequest(sorting=[{"id": "region", "desc": False}]))
     )
     assert payload["data"], payload
     assert set(payload["data"][0]) == {"region", "orders"}

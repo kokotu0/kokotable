@@ -133,8 +133,9 @@ from typing import Literal, Optional
 from fastapi import FastAPI
 from pydantic import NaiveDatetime
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Field, Relationship, Session, SQLModel, create_engine
+from sqlmodel import Field, Relationship, Session, SQLModel, create_engine, select
 
+from kokotable_server import ALL_ROWS, TableQuery
 from kokotable_server.fastapi import table_query_router
 from kokotable_server.sqlite_compat import register_sqlite_functions
 
@@ -157,7 +158,7 @@ class Order(SQLModel, table=True):
     customer: Customer = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
 
 
-# 2. 보내는 모양 — 프런트엔드의 Order 타입과 같습니다. 여기 있는 열만 조회할 수 있습니다
+# 2. 보내는 모양 — 프런트엔드의 Order 타입과 같습니다
 
 class CustomerRef(SQLModel):
     idx: int
@@ -197,8 +198,12 @@ def get_session():
         yield session
 
 
+# request에 있는 열만 거르고 정렬할 수 있습니다. 여기서는 보내는 모양과 같게 둡니다
+orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
+
 app = FastAPI()
-app.include_router(table_query_router(Order, get_session, response_model=OrderRow, prefix="/api/orders"))
+# scope는 이 사람이 볼 수 있는 행의 조건을 돌려주는 의존성입니다. ALL_ROWS는 모두에게 모든 행을 보여 줍니다
+app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefix="/api/orders"))
 ```
 
 이미 FastAPI와 SQLModel로 만든 앱이 있다면 `# 2. 보내는 모양`의 응답 모델과 `# 4. 조회 주소`의 `table_query_router`만 추가하면 됩니다.

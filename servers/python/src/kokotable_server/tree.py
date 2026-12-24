@@ -87,6 +87,11 @@ class Node:
     def many(self) -> bool:
         return self.link is not None and bool(self.link.uselist)
 
+    @property
+    def loaded(self) -> bool:
+        """행과 함께 미리 읽는가"""
+        return self.many
+
     @cached_property
     def lists(self) -> dict[str, "Node"]:
         """쓸 수 있는 하위 목록 — 1:N 만. N:M · 보기 전용 · 1:1 은 뺀다."""
@@ -110,10 +115,10 @@ def loads(node: Node, shown: Callable[[type], bool] = lambda model: False) -> li
     """목록을 몇 층이든 미리 읽는다. `shown(모델)` 이 참이면 그 모델의 지운 줄도 싣는다."""
     return [
         selectinload(
-            getattr(node.model, name).and_(*([] if shown(child.model) else child.live(child.model)))
+            getattr(node.model, name).and_(*(child.live(child.model) if child.many and not shown(child.model) else []))
         ).options(*loads(child, shown))
         for name, child in node.children.items()
-        if child.many
+        if child.loaded
     ]
 
 

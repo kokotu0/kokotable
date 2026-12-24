@@ -15,7 +15,7 @@ from typing import Any, Dict, List
 
 import pytest
 from pydantic import TypeAdapter
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from examples.conformance.app import CONFORMANCE, REPO_ROOT, TABLES, Order, OrderRow, database_engine, load_seed, sqlite_engine
 from kokotable_server import ColumnSpec, GroupAggregation, HTTPException, PivotSpec, SourceRequest, TableQuery, TableRequest, response_to_json
@@ -247,8 +247,8 @@ def test_case_count_is_not_trivial() -> None:
 def test_custom_group_values(database, request):
     engine = request.getfixturevalue(database)
     table = TableQuery(
-        Order,
-        OrderRow,
+        select(Order),
+        response=OrderRow,
         aggregations=[
             GroupAggregation("paidCount", {"boolean"}, lambda values: sum(v is True for v in values)),
             GroupAggregation("missing", {"boolean", "datetime"}, lambda values: values.count(None)),

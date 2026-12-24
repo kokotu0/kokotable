@@ -11,17 +11,43 @@ from __future__ import annotations
 
 import random
 from datetime import datetime, timedelta
+from typing import List, Optional
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session, SQLModel, select
 
-from kokotable_server import CONTRACT_VERSION
+from kokotable_server import ALL_ROWS, CONTRACT_VERSION, TableQuery
 from kokotable_server.fastapi import table_query_router
 from kokotable_server.sqlite_compat import register_sqlite_functions
 from tests.models import Order, OrderItem, OrderStatus
+
+
+class ItemFields(SQLModel):
+    sku: str
+    quantity: int
+
+
+class OrderFields(SQLModel):
+    """거르고 정렬하고 묶어도 되는 열 — 데모 화면의 관계 열 "품목" 이 items 의 두 열로 거른다."""
+
+    idx: int
+    name: str
+    status: OrderStatus
+    amount: float
+    region: Optional[str]
+    created_at: datetime
+    planned_process_date: Optional[datetime]
+    planned_finish_date: Optional[datetime]
+    actual_process_date: Optional[datetime]
+    actual_finish_date: Optional[datetime]
+    items: List[ItemFields]
+
+
+# 응답 모델이 없으니 주문의 열이 모두 나간다
+orders = TableQuery(select(Order), request=OrderFields)
 
 REGIONS = ["서울", "부산", "대구", "광주", None]
 NAMES = ["김철수", "김영희", "이민수", "박지훈", "도 담 상사", "ACME Corp", "무진상사", "한빛물산"]
@@ -67,13 +93,7 @@ def get_session():
 
 app = FastAPI(title="kokotable-server demo")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-# 응답 모델 없이 ORM 행을 그대로 내보내므로 기본 경계는 Order 의 컬럼이다. 데모 화면(관계 열
-# "품목")이 쓰는 items.sku / items.quantity 만 더 연다 — 관계 필터 hasChild/hasAny 가 그 경로다.
-app.include_router(
-    table_query_router(
-        Order, get_session, prefix="/orders", tags=["orders"], extra_paths=["items.sku", "items.quantity"]
-    )
-)
+app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefix="/orders", tags=["orders"]))
 
 
 @app.get("/health")

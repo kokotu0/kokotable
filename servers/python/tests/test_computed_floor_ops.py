@@ -9,7 +9,7 @@ from datetime import datetime
 import pytest
 from pydantic import computed_field
 from sqlalchemy import create_engine
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session, SQLModel, select
 
 from examples.demo_shop.models import Customer, Order, OrderItem, Product, ShopTable
 from kokotable_server import TableQuery, TableRequest, register_sqlite_functions, response_to_json
@@ -31,7 +31,7 @@ class FloorRow(SQLModel):
         return self.unit_price % self.quantity
 
 
-floor_lines = TableQuery(OrderItem, FloorRow)
+floor_lines = TableQuery(select(OrderItem), response=FloorRow)
 
 # (idx, unit_price, quantity)
 ITEMS = [(1, 100, 3), (2, -151, 2), (3, -151, 3), (4, 7, 2)]
