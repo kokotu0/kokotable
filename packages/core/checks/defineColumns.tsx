@@ -2,7 +2,7 @@
  * 타입 레벨 검증 — `defineColumns` 객체 열. 키가 행의 키면 셀 값 타입이 좁혀지고, 틀린 키 · 종류 · 값은 막힌다.
  * `@ts-expect-error` 줄은 그 줄이 오류여야 통과한다.
  */
-import { cascade, defineColumns, defineFilterKind, load } from "../src";
+import { cascade, defineColumns, defineFilterKind, load, type KokoColumn } from "../src";
 import { filterSpec } from "../src/engine";
 
 interface Order {
@@ -137,6 +137,16 @@ defineColumns<Sale>([
   // @ts-expect-error — 참거짓은 숫자가 아니다
   { type: "number", key: "paid", header: "입금" },
 ]);
+
+// ─────────────────────────────────────────────────────────────
+// 행 타입을 받는 도우미 — 호출할 때에야 행을 아는 함수 안에서도 열을 적고 셀의 `row` 를 읽는다
+// ─────────────────────────────────────────────────────────────
+export function withActions<T extends { idx: number; name: string }>(columns: KokoColumn<T>[]) {
+  return defineColumns<T>([...columns, { type: "display", id: "actions", header: "", cell: ({ row }) => row.name }]);
+}
+export function nameColumns<T extends { name: string }>() {
+  return [{ type: "text", key: "name", header: "이름" }] as KokoColumn<T>[];
+}
 
 // ─────────────────────────────────────────────────────────────
 // 관계 열의 안쪽 필드 — 그 목록(이나 객체)의 필드 경로. 안의 목록도 지난다

@@ -222,17 +222,20 @@ type TypesFor<V> = unknown extends V ? ValueType
     : [NonNullable<V>] extends [boolean] ? Exclude<ValueType, "number" | "date" | "relation" | "linear">
       : [NonNullable<V>] extends [Scalar] ? Exclude<ValueType, "relation" | "linear"> : ValueType;
 
-/** 행의 키(점 경로 포함)를 읽는 열 — 셀 값 타입이 그 필드 타입이다 */
+/**
+ * 행의 키(점 경로 포함)를 읽는 열 — 셀 값 타입이 그 필드 타입이다.
+ * 필드에 맞지 않는 종류는 빼지 않고 `key` 에서 막는다. 종류를 빼면 행 타입이 정해지지 않은 도우미(`<T extends …>`)에서 열 전체가 풀리지 않는다.
+ */
 type KeyedColumn<T extends RowData, K extends string> = {
-  [D in TypesFor<ValueOfKey<T, K>>]: {
+  [D in ValueType]: {
     type: D;
-    /** 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id */
-    key: K;
+    /** 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id. 있는 키인데 오류면 열 종류가 그 필드에 맞지 않는 것이다 */
+    key: D extends TypesFor<ValueOfKey<T, K>> ? K : never;
     id?: never;
     value?: never;
     reduce?: never;
   } & ValueColumns<T, ValueOfKey<T, K>>[D];
-}[TypesFor<ValueOfKey<T, K>>];
+}[ValueType];
 
 /** 목록을 지나는 키의 값을 하나로 줄인 열 — `V` 는 그 경로 끝의 값 하나 */
 type ReducedColumn<T extends RowData, V> = {
