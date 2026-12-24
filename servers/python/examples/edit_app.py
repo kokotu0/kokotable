@@ -12,6 +12,7 @@
 from typing import Annotated, List, Optional
 
 from fastapi import Depends, FastAPI, Header
+from pydantic import ConfigDict
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import registry
 from sqlalchemy.pool import StaticPool
@@ -51,7 +52,10 @@ class OrderLine(Base, table=True):
 
 # ── 입력 모델 — 여기 적은 칸은 모두 클라이언트가 쓸 수 있다 ──
 # tenant_idx 는 서버가 정하므로 적지 않는다.
+# 모르는 칸은 오류로 답한다. 버리면 본문에 잘못 넣은 version 이나 철자가 틀린 칸이 말없이 사라진다.
 class LineIn(SQLModel):
+    model_config = ConfigDict(extra="forbid")
+
     idx: Optional[int] = None  # 있던 줄은 번호를 보낸다. 비우면 새 줄이다
     product: str
     qty: int = Field(default=1, ge=1)
@@ -59,6 +63,8 @@ class LineIn(SQLModel):
 
 
 class OrderIn(SQLModel):
+    model_config = ConfigDict(extra="forbid")
+
     order_no: str
     memo: Optional[str] = None
     lines: List[LineIn] = []
