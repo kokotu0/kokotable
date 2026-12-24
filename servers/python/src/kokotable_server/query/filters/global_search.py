@@ -106,18 +106,24 @@ class GlobalFilterMixin:
         conditions = []
         searched = set()
 
+        def matches(column) -> List:
+            enum_class = getattr(column.type, "enum_class", None)
+            if enum_class is None:
+                return self._add_text_conditions(column, needle)
+            return self._add_enum_conditions(column, needle, enum_class) or [false()]
+
         for col_path in columns:
             try:
                 # 1:N 을 지나는 경로는 JOIN 이 아니라 EXISTS 다 — JOIN 은 자식 수만큼 부모 행을
                 # 복제해 목록과 count 가 함께 부푼다.
-                to_many = self._to_many_exists_condition(col_path, lambda col: self._add_text_conditions(col, needle))
+                to_many = self._to_many_exists_condition(col_path, matches)
                 if to_many is not None:
                     conditions.append(to_many)
                     searched.add(col_path)
                     logger.debug(f"  명시적 컬럼 '{col_path}' EXISTS 검색 추가 (1:N 경로)")
                     continue
 
-                conditions.extend(self._add_text_conditions(self._column(col_path), needle))
+                conditions.extend(matches(self._column(col_path)))
                 searched.add(col_path)
                 logger.debug(f"  명시적 컬럼 '{col_path}' 검색 추가")
             except Exception as e:

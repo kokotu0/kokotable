@@ -1,5 +1,6 @@
 """앱이 쓰는 표의 선언 — `TableQuery(select(…), request=, response=)` 와 그 라우트."""
 
+from enum import Enum
 from typing import Annotated, Any, Iterator, List, Optional
 
 import pytest
@@ -558,6 +559,31 @@ def test_search_may_be_written_for_one_table(db: Session) -> None:
     assert nos(table.run(db, req(globalFilter="완료"))) == ["B", "A"]
     assert nos(table.run(db, req(globalFilter="가람"))) == ["A"]
     assert table.run(db, req(globalFilter="책상")).data == []
+
+
+def test_search_reads_an_enum_by_the_value_people_see(db: Session) -> None:
+    class Rank(Enum):
+        GOLD = "금"
+        SILVER = "은"
+
+    class Shelf(SQLModel, registry=registry()):
+        pass
+
+    class Card(Shelf, table=True):
+        idx: Optional[int] = Field(default=None, primary_key=True)
+        rank: Rank = Field(search=True)
+        box_idx: Optional[int] = Field(default=None, foreign_key="box.idx")
+
+    class Box(Shelf, table=True):
+        idx: Optional[int] = Field(default=None, primary_key=True)
+        cards: List[Card] = Relationship()
+
+    Shelf.metadata.create_all(db.get_bind())
+    db.add(Box(idx=1, cards=[Card(rank=Rank.GOLD), Card(rank=Rank.GOLD), Card(rank=Rank.SILVER)]))
+    db.commit()
+    for table, gold in ((TableQuery(select(Card)), 2), (TableQuery(select(Box)), 1)):
+        counts = [table.run(db, req(globalFilter=word)).meta.total_count for word in ("금", "GOLD", "동")]
+        assert counts == [gold, 0, 0]
 
 
 # ──────────────────────────────────────────────────────────────────────────────
