@@ -942,7 +942,7 @@ interface PresetStore
 
 ### `RelationField`
 
-타입 · `packages/core/src/columns/defineColumns.ts`
+타입 · `packages/core/src/columns/defineColumns.ts` · 안내: [구조 값 필터 › 조건을 걸 필드 — fields](guides/filters-structured.md#조건을-걸-필드--fields)
 
 관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다.
 `P` 는 관계 행 안의 필드 경로다. `defineColumns` 가 열의 `key` 에서 읽어 오타를 잡는다.
@@ -1672,7 +1672,7 @@ function defineAggregation(def: AggregationDef): AggregationDef
 
 ### `defineColumns`
 
-함수 · `packages/core/src/columns/defineColumns.ts` · 안내: [종속 필터 › 분류에 따라 상품 좁히기](guides/filters-cascade.md#분류에-따라-상품-좁히기)
+함수 · `packages/core/src/columns/defineColumns.ts` · 안내: [계산 열 › 목록의 값을 하나로 줄이기 — reduce](guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)
 
 열 배열을 표 열 정의로 만든다. 모듈 상수로 두거나 메모한다 — 렌더마다 새 배열이면 열을 다시 계산한다.
 

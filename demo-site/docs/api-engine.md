@@ -7329,7 +7329,7 @@ function matchList(cellValue: unknown, filterValue: unknown, negate: boolean): b
 
 함수 · `packages/core/src/filters/list.ts`
 
-리스트 `between` — 백엔드는 닫힌 구간(`>= lo && <= hi`)
+리스트 `between` — 백엔드는 닫힌 구간(`>= lo && <= hi`)이고, 한쪽 끝이 비면 그쪽은 열려 있다. 값이 없는 칸은 걸리지 않는다
 
 ```ts
 function matchListBetween(cellValue: unknown, filterValue: unknown): boolean

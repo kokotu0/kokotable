@@ -96,7 +96,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`PivotValueFormat`](api-kokotable.md#pivotvalueformat) | 타입 | 피벗 값의 단위 · 소수 자리와 백분율 표시. |  |
 | [`PivotValueSpec`](api-kokotable.md#pivotvaluespec) | 타입 | 피벗 셀에 넣을 값 하나 — `source` 컬럼에 집계 함수 `agg` 를 적용하고, 값 키는 `alias` 나 `source_AGG` 다. | [Node 백엔드 API › 타입](guides/backend-node-api.md#타입) |
 | [`PresetStore`](api-kokotable.md#presetstore) | 타입 | 프리셋을 어디에 저장할지 정하는 비동기 저장소 인터페이스다 |  |
-| [`RelationField`](api-kokotable.md#relationfield) | 타입 | 관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다. |  |
+| [`RelationField`](api-kokotable.md#relationfield) | 타입 | 관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다. | [구조 값 필터 › 조건을 걸 필드 — fields](guides/filters-structured.md#조건을-걸-필드--fields) |
 | [`SortKey`](api-kokotable.md#sortkey) | 타입 | 정렬 열 — `"price"` 는 오름차순, `"-price"` 는 내림차순 |  |
 | [`SortSpec`](api-kokotable.md#sortspec) | 타입 | 열의 `sort` 에 적는 객체 |  |
 | [`TableColumnDefs`](api-kokotable.md#tablecolumndefs) | 타입 | 이종 컬럼 배열. |  |
@@ -134,7 +134,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`createMemoryPresetStore`](api-kokotable.md#creatememorypresetstore) | 함수 | 메모리 저장소 — 테스트·스토리·"서버가 아직 없는" 화면용. | [프리셋 · URL · 기억 › 서버에 저장하기](guides/presets-url.md#서버에-저장하기) |
 | [`customOf`](api-kokotable.md#customof) | 함수 | 소비 앱 확장 슬롯(`meta.custom`) 읽기 — 열의 `custom` 에 적은 것. | [열 정의 › 앱에서만 쓰는 정보 — custom](column-definition.md#앱에서만-쓰는-정보--custom) |
 | [`defineAggregation`](api-kokotable.md#defineaggregation) | 함수 | 정의 헬퍼 — 타입만 고정한다 | [집계와 합계 줄 › 직접 만든 함수로 집계하기 — defineAggregation](guides/aggregation.md#직접-만든-함수로-집계하기--defineaggregation) |
-| [`defineColumns`](api-kokotable.md#definecolumns) | 함수 | 열 배열을 표 열 정의로 만든다. | [종속 필터 › 분류에 따라 상품 좁히기](guides/filters-cascade.md#분류에-따라-상품-좁히기) |
+| [`defineColumns`](api-kokotable.md#definecolumns) | 함수 | 열 배열을 표 열 정의로 만든다. | [계산 열 › 목록의 값을 하나로 줄이기 — reduce](guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce) |
 | [`defineExportFormatter`](api-kokotable.md#defineexportformatter) | 함수 | 정의 헬퍼 — 타입만 고정한다 | [내보내기 › 열마다 값 바꾸기 — defineExportFormatter](guides/export.md#열마다-값-바꾸기--defineexportformatter) |
 | [`defineFilterKind`](api-kokotable.md#definefilterkind) | 함수 | 정의 → 브랜드된 kind. | [구조 값 필터 › 직접 만드는 필터](guides/filters-structured.md#직접-만드는-필터) |
 | [`describeColumns`](api-kokotable.md#describecolumns) | 함수 | 선언된 컬럼 전부를 요약한다. |  |
@@ -592,7 +592,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`matchIsEmpty`](api-engine.md#matchisempty) | 함수 | 숫자 NULL 필터. |  |
 | [`matchLinear`](api-engine.md#matchlinear) | 함수 | 선형결합 필터 — 1:N 관계에 "무엇을 몇 개 이상" 조건을 건다. |  |
 | [`matchList`](api-engine.md#matchlist) | 함수 | 리스트 필터 — `inArray` / `notInArray` / `in` / `notIn` 계열. |  |
-| [`matchListBetween`](api-engine.md#matchlistbetween) | 함수 | 리스트 `between` — 백엔드는 닫힌 구간(`>= lo && <= hi`) |  |
+| [`matchListBetween`](api-engine.md#matchlistbetween) | 함수 | 리스트 `between` — 백엔드는 닫힌 구간(`>= lo && <= hi`)이고, 한쪽 끝이 비면 그쪽은 열려 있다. |  |
 | [`matchListOperator`](api-engine.md#matchlistoperator) | 함수 | 리스트 연산자 하나로 셀 값을 판정한다 |  |
 | [`matchNumber`](api-engine.md#matchnumber) | 함수 | 단일 값 비교 — 백엔드 `NumberFilter` 의 스칼라 분기. |  |
 | [`matchRange`](api-engine.md#matchrange) | 함수 | 범위 필터 — `between`(열림) / `betweenInclusive`(닫힘) / `outsideRange`. |  |
@@ -810,7 +810,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`conditions`](api-table-helpers.md#conditions) | 함수 | `kokotable`과 같은 선언입니다. 표의 요청에서 행을 거르는 조건만 꺼낸다 | [구조 값 필터 › 요청에 들어가는 값](guides/filters-structured.md#요청에-들어가는-값) |
 | [`copyToClipboard`](api-table-helpers.md#copytoclipboard) | 함수 | 클립보드 복사 — 메뉴 항목의 `ctx.copy(text)`. | [내보내기 › 클립보드](guides/export.md#클립보드) |
 | [`defineCellRenderer`](api-table-helpers.md#definecellrenderer) | 함수 | 정의 헬퍼 — `T` 를 고정해 `ctx.row` 가 좁혀진다 | [덮어쓰기와 확장 › 셀 · 집계 · 내보내기 늘리기](customization.md#셀--집계--내보내기-늘리기) |
-| [`defineColumns`](api-table-helpers.md#definecolumns) | 함수 | `kokotable`과 같은 선언입니다. 열 배열을 표 열 정의로 만든다. | [종속 필터 › 분류에 따라 상품 좁히기](guides/filters-cascade.md#분류에-따라-상품-좁히기) |
+| [`defineColumns`](api-table-helpers.md#definecolumns) | 함수 | `kokotable`과 같은 선언입니다. 열 배열을 표 열 정의로 만든다. | [계산 열 › 목록의 값을 하나로 줄이기 — reduce](guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce) |
 | [`defineHeader`](api-table-helpers.md#defineheader) | 함수 | 헤더 정의 — 타입을 좁혀 주는 항등 함수. | [덮어쓰기와 확장 › 헤더 정의하기](customization.md#헤더-정의하기) |
 | [`extractRowValues`](api-table-helpers.md#extractrowvalues) | 함수 | 행에서 컬럼 키 순서대로 값을 뽑는다 | [내보내기 › 엑셀과 PDF — ExportAdapter](guides/export.md#엑셀과-pdf--exportadapter) |
 | [`invalidateTables`](api-table-helpers.md#invalidatetables) | 함수 | `kokotable`과 같은 선언입니다. 마운트된 표를 다시 받게 한다 | [서버 모드 › 저장 뒤 다시 받기](guides/server-mode.md#저장-뒤-다시-받기) |

@@ -214,7 +214,7 @@ class OrderLine(Base, table=True):
     __tablename__ = "order_lines"
 
     idx: Optional[int] = Field(default=None, primary_key=True)
-    order_idx: int = Field(foreign_key="orders.idx")
+    order_idx: int = Field(foreign_key="orders.idx", index=True)
     product: str
     qty: int = 1
     deleted: bool = Field(default=False, deleted=True)
