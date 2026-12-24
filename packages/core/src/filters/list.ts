@@ -1,4 +1,4 @@
-import { compareBound } from "../utils/compare";
+import { compareBound, isEmptyBound } from "../utils/compare";
 import { sameMoment } from "./relation";
 
 /**
@@ -87,6 +87,15 @@ export function filterValueToBoolean(value: unknown): boolean | undefined {
   return undefined;
 }
 
+/** 목록의 값과 칸을 열의 종류로 읽는다 — 서버처럼 숫자 열의 `"0.10"` 은 0.1, 참거짓 열의 `" TRUE "` 는 참이다. 못 읽는 값은 그대로 둔다 */
+export function readListItem(value: unknown, dataKind: string): unknown {
+  if (dataKind === "boolean") return filterValueToBoolean(value) ?? value;
+  if (dataKind !== "number" || typeof value !== "string" || value.trim() === "") return value;
+  const number = Number(value);
+  // 2^53 을 넘는 번호는 number 로 읽으면 이웃한 번호와 같아진다 — 글자로 견준다
+  return Math.abs(number) <= Number.MAX_SAFE_INTEGER ? number : value;
+}
+
 /** 칸 값 — 숫자는 0 이 아니면 참(서버 식 열의 `expr <> 0`), 글자는 필터 값과 같은 규칙 */
 function cellToBoolean(cell: unknown): boolean | undefined {
   if (typeof cell === "number") return Number.isNaN(cell) ? undefined : cell !== 0;
@@ -108,13 +117,14 @@ export function matchBooleanFilter(cell: unknown, value: unknown): boolean {
   return (Array.isArray(value) ? value : [value]).some((item) => matchBooleanItem(cell, item));
 }
 
-/** 리스트 `between` — 백엔드는 닫힌 구간(`>= lo && <= hi`)
+/** 리스트 `between` — 백엔드는 닫힌 구간(`>= lo && <= hi`)이고, 한쪽 끝이 비면 그쪽은 열려 있다. 값이 없는 칸은 걸리지 않는다
  * @param cellValue - 조건과 비교할 셀 값.
  * @param filterValue - 필터 입력으로 받은 조건 값.
  */
 export function matchListBetween(cellValue: unknown, filterValue: unknown): boolean {
   if (!Array.isArray(filterValue) || filterValue.length !== 2) return true;
+  if (cellValue === null || cellValue === undefined) return false;
   const [lo, hi] = filterValue as [unknown, unknown];
-  return compareBound(cellValue, lo) >= 0 && compareBound(cellValue, hi) <= 0;
+  return (isEmptyBound(lo) || compareBound(cellValue, lo) >= 0) && (isEmptyBound(hi) || compareBound(cellValue, hi) <= 0);
 }
 

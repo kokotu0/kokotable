@@ -10,7 +10,7 @@ import { getValue, isPathAccessor } from "../utils/getValue";
 import { matchText } from "./text";
 import { matchIsEmpty, matchNumber } from "./number";
 import { matchDate } from "./date";
-import { matchBooleanFilter, matchList, matchListBetween } from "./list";
+import { matchBooleanFilter, matchList, matchListBetween, readListItem, toListFilterValue } from "./list";
 import { matchRelation, type RelationOperatorName } from "./relation";
 import { matchLinear, type LinearOperatorName } from "./linear";
 import { resolveFilterKind } from "./kind";
@@ -160,15 +160,9 @@ export function matchColumnFilter<T extends RowData>(
 
   // 7. List (컬럼 종류와 무관)
   if (has(LIST_OPERATORS, operator)) {
-    switch (operator) {
-      case "between":
-        return matchListBetween(cellValue, filterValue);
-      case "notIn":
-      case "notInArray":
-        return matchList(cellValue, filterValue, true);
-      default:
-        return matchList(cellValue, filterValue, false);
-    }
+    if (operator === "between") return matchListBetween(cellValue, filterValue);
+    const wanted = toListFilterValue(filterValue).map((item) => readListItem(item, dataKind));
+    return matchList(readListItem(cellValue, dataKind), wanted, operator === "notIn" || operator === "notInArray");
   }
 
   // 8. Text

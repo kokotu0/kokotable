@@ -565,6 +565,48 @@
       "modes": ["client", "server"],
       "request": {"columnFilters": [{"id": "due_date", "value": ["2026-01-31T23:59:59", "2026-02-01"]}], "columnFilterFns": {"due_date": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"ids": [4], "rowCount": 1}
+    },
+    {
+      "case": "inArray 실수 열 — 끝에 0 이 붙은 글자도 같은 수다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "rate", "value": ["0.10", ".25"]}], "columnFilterFns": {"rate": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 4, 8], "rowCount": 4}
+    },
+    {
+      "case": "notInArray 실수 열 — 끝에 0 이 붙은 글자도 같은 수라 뺀다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "rate", "value": ["0.10"]}], "columnFilterFns": {"rate": "notInArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 5, 6, 7, 9, 11, 12, 13, 14], "rowCount": 9}
+    },
+    {
+      "case": "inArray 정수 열 — '1500.0' 은 1500 이다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": ["1500.0"]}], "columnFilterFns": {"amount": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 6, 13], "rowCount": 3}
+    },
+    {
+      "case": "inArray 참 · 거짓 열 — 대소문자와 앞뒤 공백을 가리지 않는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "paid", "value": [" TRUE "]}], "columnFilterFns": {"paid": "inArray"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 4, 6, 9, 10, 13], "rowCount": 6}
+    },
+    {
+      "case": "글자 열 between — 상한이 null 이면 열린 경계",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "region", "value": ["부산", null]}], "columnFilterFns": {"region": "between"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 6, 8, 9, 10, 13, 14], "rowCount": 10}
+    },
+    {
+      "case": "글자 열 between — 상한만 있어도 값이 없는 행은 남지 않는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "region", "value": [null, "부산"]}], "columnFilterFns": {"region": "between"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 6, 7, 9, 12, 13], "rowCount": 6}
     }
   ]
 }

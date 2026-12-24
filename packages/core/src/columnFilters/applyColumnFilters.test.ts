@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { runClientQuery } from "../client/runClientQuery";
 import { columns, ids, req, rows } from "../__tests__/queryRows";
+import { defineColumns } from "../columns/defineColumns";
+import type { FilterOperator } from "../filters/operators";
 import { EMPTY_FILTER_VALUE, ALL_FILTER_VALUE } from "../filters/list";
 
 describe("컬럼 필터", () => {
@@ -96,5 +98,14 @@ describe("컬럼 필터", () => {
       columnFilters: [{ id: "customer", value: "acme" }],
     }));
     expect(ids(result.rows)).toEqual([2]);
+  });
+
+  it("숫자 열의 목록은 글자로 온 소수도 수로 견준다", () => {
+    // 서버는 소수를 글자로 보낸다. 글자 열의 "0.10" 과 "0.1" 은 여전히 다르다
+    const prices = [{ idx: 1, price: "0.10", code: "0.10" }, { idx: 2, price: "0.25", code: "0.1" }];
+    const priced = defineColumns<(typeof prices)[number]>([{ type: "number", key: "price", header: "단가" }, { type: "text", key: "code", header: "코드" }]);
+    const kept = (id: string, operator: FilterOperator, value: unknown) =>
+      runClientQuery(prices, priced, req({ columnFilters: [{ id, value }], columnFilterFns: { [id]: operator } })).rows.map((row) => row.idx);
+    expect([kept("price", "inArray", [0.1]), kept("price", "notInArray", [0.1]), kept("code", "inArray", ["0.1"])]).toEqual([[1], [2], [2]]);
   });
 });
