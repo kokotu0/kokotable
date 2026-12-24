@@ -103,8 +103,6 @@ class GroupMixin(AggMixin):
             return name
 
         for col_name in grouping:
-            if not col_name or not col_name.strip():
-                continue
             # 그룹 축은 group_value 로 값이 그대로 나간다 — 해석 전에 경로 정책을 지난다.
             self._authorize(col_name, "grouping")
 
@@ -236,6 +234,9 @@ class GroupMixin(AggMixin):
         pagination = pagination or self.request.pagination
 
         if not grouping:
+            if self.request.groupExpansion and self.request.groupExpansion.path:
+                # 모르는 척하면 그룹 하나를 물은 자리에 모든 행이 나간다
+                raise HTTPException(status_code=400, detail="groupExpansion.path: 묶지 않은 요청에는 펼칠 그룹이 없다")
             return self
 
         # 컬럼 검증

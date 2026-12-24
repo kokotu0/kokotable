@@ -147,7 +147,6 @@ export function toContractRelationValue<V>(value: V): V {
 
 /** 그룹 하나를 만족하는 자식이 하나라도 있는가 (그룹 내 조건은 AND) */
 function groupMatches(items: unknown[], group: RelationConditionGroup): boolean {
-  if (!group.conditions || group.conditions.length === 0) return true; // 빈 그룹은 항상 참
   return items.some((item) =>
     group.conditions.every((c) => valuesAt(item, c.column.split(".")).some((value) => evaluateCondition(value, c))));
 }
@@ -174,10 +173,11 @@ export function matchRelation(
 
   if (items.length === 0) return false;
 
-  const value = filterValue as RelationFilterValue | undefined;
-  if (!value?.groups || value.groups.length === 0) return true; // 자식 존재만 확인
+  // 조건이 빈 묶음은 없는 것과 같다. 남는 묶음이 없으면 자식이 있는지만 본다
+  const groups = (filterValue as RelationFilterValue | undefined)?.groups?.filter((g) => g.conditions?.length) ?? [];
+  if (groups.length === 0) return true;
 
   return operator === "hasAll"
-    ? value.groups.every((g) => groupMatches(items, g))
-    : value.groups.some((g) => groupMatches(items, g));
+    ? groups.every((g) => groupMatches(items, g))
+    : groups.some((g) => groupMatches(items, g));
 }

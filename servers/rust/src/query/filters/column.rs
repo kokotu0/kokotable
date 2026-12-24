@@ -36,6 +36,14 @@ impl Ctx<'_> {
                 let (Some(relation), Some(terms)) = (relation, value.get("terms").and_then(Value::as_array)) else {
                     return Err(TableError::bad_request("선형결합 필터에는 relation 과 terms 가 필요하다"));
                 };
+                let known = ["exact", "contains", "exists"];
+                if value.get("mode").is_some_and(|mode| !mode.as_str().is_some_and(|mode| known.contains(&mode)))
+                    || value.get("match_all").is_some_and(|all| !all.is_boolean())
+                {
+                    return Err(TableError::bad_request(
+                        "선형결합 필터의 mode 는 exact · contains · exists, match_all 은 참거짓이어야 한다",
+                    ));
+                }
                 if terms.is_empty() {
                     continue;
                 }

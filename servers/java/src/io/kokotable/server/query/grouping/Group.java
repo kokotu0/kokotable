@@ -35,7 +35,6 @@ public final class Group {
         List<Label> labels = new ArrayList<>();
         for (JsonNode key : request.path("grouping")) {
             String path = key.asText();
-            if (path.isBlank()) continue;
             s.authorize(path, "grouping");
             var field = s.field(path);
             String transform = transforms.path(path).isTextual() ? transforms.get(path).asText() : null;
@@ -48,7 +47,6 @@ public final class Group {
             if (transform != null) transform(path, field, transform, s.pg);
             labels.add(new Label(path, field, transform));
         }
-        if (labels.isEmpty()) return Pagination.run(s, request, false);
 
         JsonNode expansion = request.path("groupExpansion");
         JsonNode path = expansion.path("path");

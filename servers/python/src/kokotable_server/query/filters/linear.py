@@ -121,8 +121,11 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
 
     def _fields_for(self, filter_value: LinearFilterValue) -> tuple:
         config = self.configs.get(filter_value.relation, {})
-        target_fk = filter_value.target_fk or config.get("target_fk", DEFAULT_TARGET_FK)
-        quantity_field = filter_value.quantity_field or config.get("quantity_field", "quantity")
+        target_fk, quantity_field = filter_value.target_fk, filter_value.quantity_field
+        if target_fk is None:
+            target_fk = config.get("target_fk", DEFAULT_TARGET_FK)
+        if quantity_field is None:
+            quantity_field = config.get("quantity_field", "quantity")
         return target_fk, quantity_field
 
     @staticmethod
@@ -146,7 +149,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
             return []
         target_fk, quantity_field = self._fields_for(filter_value)
         paths = [f"{relation}.{target_fk}"]
-        if filter_value.quantity_field:
+        if filter_value.quantity_field is not None:
             paths.append(f"{relation}.{filter_value.quantity_field}")
         elif not self._ignores_quantity(operator, filter_value) and any(t.quantity is not None for t in filter_value.terms):
             paths.append(f"{relation}.{quantity_field}")
@@ -203,7 +206,7 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
 
         # 설정 가져오기 (filter_value에서 우선, 없으면 config에서)
         target_fk, quantity_field = self._fields_for(filter_value)
-        if filter_value.quantity_field:  # 요청이 적은 수량 칸은 쓰지 않는 모드에서도 확인한다
+        if filter_value.quantity_field is not None:  # 요청이 적은 수량 칸은 쓰지 않는 모드에서도 확인한다
             _mapped_column(related_model, quantity_field, "수량")
 
         # 모드에 따른 필터 적용 (relation_column 사용)
@@ -241,12 +244,15 @@ class LinearFilter(BaseFilter[LinearOperator], Generic[T]):
         relation = value.get("relation") if isinstance(value, dict) else None
         if not relation or not isinstance(relation, str) or not isinstance(value.get("terms"), list):
             raise ValueError("선형결합 필터에는 relation 과 terms 가 필요하다")
+        mode, match_all = value.get("mode", "contains"), value.get("match_all", True)
+        if mode not in ("exact", "contains", "exists") or not isinstance(match_all, bool):
+            raise ValueError("선형결합 필터의 mode 는 exact · contains · exists, match_all 은 참거짓이어야 한다")
 
         return LinearFilterValue(
             relation=relation,
-            mode=value.get("mode", "contains"),
+            mode=mode,
             terms=[_term(t) for t in value["terms"]],
-            match_all=value.get("match_all", True),
+            match_all=match_all,
             target_fk=value.get("target_fk"),
             quantity_field=value.get("quantity_field"),
         )

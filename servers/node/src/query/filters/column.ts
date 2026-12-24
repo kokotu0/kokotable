@@ -79,11 +79,12 @@ function anyOfCondition(scope: Scope, paths: string[], operator: string, value: 
 function filterCondition(scope: Scope, path: string, operator: string, value: unknown): RawBuilder<SqlBool> | null {
   // custom 은 앱이 따로 거르는 자리다 — 경로 · 값 검사 없이 조건을 걸지 않는다(여러 열 id 도 같다)
   if (operator === "custom") return null;
+  // 선형결합 필터는 관계를 값에서 읽는다 — id 는 이름일 뿐이라 가르지 않는다
+  if (includes(LINEAR_OPERATORS, operator)) return linearCondition(scope, operator, value);
   if (path.includes(ANY_OF_SEPARATOR)) {
     const paths = path.split(ANY_OF_SEPARATOR).map((part) => part.trim()).filter(Boolean);
     if (paths.length > 1) return anyOfCondition(scope, paths, operator, value);
   }
-  if (includes(LINEAR_OPERATORS, operator)) return linearCondition(scope, operator, value);
   scope.authorize(path, "columnFilters");
   try {
     const field = scope.field(path);

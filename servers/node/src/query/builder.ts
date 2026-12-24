@@ -44,6 +44,8 @@ export async function runTableRequest(db: Kysely<any>, table: KokoTableOptions, 
   if (body === undefined || body === null) throw badRequest("요청 본문은 JSON 이어야 한다");
   assertContract(body, "request");
   const request = normalizeRequest(body);
+  // 모르는 척하면 그룹 하나를 물은 자리에 모든 행이 나간다
+  if (!request.grouping.length && request.groupExpansion?.path.length) throw badRequest("groupExpansion.path: 묶지 않은 요청에는 펼칠 그룹이 없다");
   const scope = prepareScope(db, table, request, options);
 
   const labels = groupLabels(scope, request.grouping, request.groupingTransforms);

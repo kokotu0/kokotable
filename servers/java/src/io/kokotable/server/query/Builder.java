@@ -27,6 +27,10 @@ public final class Builder {
 
     public static Object run(Connection db, Table table, JsonNode request, Options options) throws SQLException {
         Scope s = prepare(db,table,request,options,false);
-        return request.path("grouping").isEmpty() ? Pagination.run(s,request,false) : Group.run(s,request);
+        if (!request.path("grouping").isEmpty()) return Group.run(s,request);
+        // 모르는 척하면 그룹 하나를 물은 자리에 모든 행이 나간다
+        if (!request.path("groupExpansion").path("path").isEmpty())
+            throw new IllegalArgumentException("groupExpansion.path: 묶지 않은 요청에는 펼칠 그룹이 없다");
+        return Pagination.run(s,request,false);
     }
 }

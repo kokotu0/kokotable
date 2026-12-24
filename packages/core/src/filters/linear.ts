@@ -1,4 +1,4 @@
-import { getValue } from "../utils/getValue";
+import { getValue, valuesThrough } from "../utils/getValue";
 
 /** 수량 비교 연산자 — 백엔드 `LINEAR_QUANTITY_OPERATORS` 와 같다 */
 export type LinearQuantityOp = "eq" | "gte" | "lte" | "gt" | "lt";
@@ -47,11 +47,6 @@ function evalQuantity(itemQty: number, required: number, op: LinearQuantityOp = 
   }
 }
 
-function relationItems(row: unknown, columnId: string, relation?: string): unknown[] {
-  const data = getValue(row, relation || columnId);
-  return Array.isArray(data) ? data : [];
-}
-
 const termExists = (items: unknown[], term: LinearFilterTerm, fk: string): boolean =>
   items.some((item) => getValue(item, fk) === term.target_idx);
 
@@ -92,7 +87,8 @@ export function matchLinear(
   const value = filterValue as LinearFilterValue | undefined;
   if (!value?.terms?.length) return true;
 
-  const items = relationItems(row, columnId, value.relation);
+  // 하나만 이어진 관계는 그 행 하나다(관계 필터와 같다)
+  const items = valuesThrough(row, (value.relation || columnId).split("."));
   const fk = value.target_fk || "idx";
   const quantityField = value.quantity_field || "quantity";
 
@@ -112,5 +108,5 @@ export function matchLinear(
       ? (t: LinearFilterTerm) => termExists(items, t, fk)
       : (t: LinearFilterTerm) => termMatches(items, t, fk, quantityField);
 
-  return value.match_all ? value.terms.every(check) : value.terms.some(check);
+  return value.match_all !== false ? value.terms.every(check) : value.terms.some(check);
 }

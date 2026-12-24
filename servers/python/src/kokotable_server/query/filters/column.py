@@ -32,6 +32,7 @@ from ...request import (
     TextOperator,
 )
 from .coerce import _DECIMAL_TEXT
+from .list import EMPTY_FILTER_VALUE
 
 #: 한 칸이 여러 컬럼을 보는 필터의 경로 구분자 — `sender_name|primary_contact|address`.
 #: 컬럼명·관계 경로에 쓸 수 없는 글자라 기존 경로와 섞이지 않는다.
@@ -374,6 +375,7 @@ class ColumnFilterMixin:
                 info.path,
                 lambda col: [condition(col)],
                 expanded=tuple(path for path in (*self.request.grouping, *self._expanded_paths) if not reduced(path)),
+                finds_empty=filter_fn in ("isEmpty", "empty") or EMPTY_FILTER_VALUE in (value if isinstance(value, list) else [value]),
             )
             if exists is not None:
                 return exists

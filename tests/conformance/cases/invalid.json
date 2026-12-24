@@ -1148,6 +1148,27 @@
       "modes": ["server"],
       "request": {"columnFilters": [{"id": "amount", "value": {"a": 1}}], "columnFilterFns": {"amount": "isEmpty"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "필터 값 형식이 올바르지 않다"}}
+    },
+    {
+      "case": "묶지 않은 요청에 펼칠 경로가 있으면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"groupExpansion": {"path": [{"key": "status", "value": "완료"}], "offset": 0, "limit": 100}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detail": "groupExpansion.path: 묶지 않은 요청에는 펼칠 그룹이 없다"}}
+    },
+    {
+      "case": "묶는 열의 이름이 빈 글자면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": [""], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "grouping: "}}
+    },
+    {
+      "case": "묶는 열의 이름이 공백이면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status", " "], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "grouping: 허용되지 않은 컬럼 경로 — ' '"}}
     }
   ]
 }

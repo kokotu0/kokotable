@@ -110,7 +110,6 @@ export function groupLabels(scope: Scope, grouping: readonly string[], transform
     for (const key of Object.keys(transforms ?? {})) if (!grouping.includes(key)) throw badRequest(`groupingTransforms: 묶지 않는 열 — '${key}'`);
   }
   for (const path of grouping) {
-    if (!path || !path.trim()) continue;
     scope.authorize(path, "grouping");
     try {
       const field = scope.field(path);
