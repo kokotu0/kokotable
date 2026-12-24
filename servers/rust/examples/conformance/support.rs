@@ -96,6 +96,11 @@ pub fn tables() -> Vec<Table> {
             .column("score", ColumnType::Integer)
             .column("amount", ColumnType::Number)
             .global_search(["name", "region"]),
+        Table::new("period_rows")
+            .column("idx", ColumnType::Integer)
+            .column("name", ColumnType::Text)
+            .column("created_at", ColumnType::DateTime)
+            .global_search(["name"]),
     ];
     for table in &mut tables {
         table.period_date = chrono::NaiveDate::from_ymd_opt(2026, 2, 15);

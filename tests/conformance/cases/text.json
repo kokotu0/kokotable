@@ -1141,7 +1141,52 @@
       }
     },
     {
-      "case": "논리식을 notContains 로",
+      "case": "논리식 — ¬ 뒤의 공백은 지운다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "¬ 김치"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          7,
+          8,
+          11,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 11
+      }
+    },
+    {
+      "case": "논리식을 equals 로",
       "table": "orders",
       "modes": [
         "client",
@@ -1152,6 +1197,42 @@
           {
             "id": "name",
             "value": "김치찌개 주문∨깍두기 주문"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "equals"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          11
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "논리식을 notContains 로",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치찌개 주문∧깍두기 주문"
           }
         ],
         "columnFilterFns": {
@@ -1178,13 +1259,11 @@
           7,
           8,
           9,
-          10,
-          11,
           12,
           13,
           14
         ],
-        "rowCount": 13
+        "rowCount": 11
       }
     },
     {
@@ -1198,7 +1277,7 @@
         "columnFilters": [
           {
             "id": "name",
-            "value": "김치찌개 주문∨깍두기 주문"
+            "value": "김치찌개 주문∧깍두기 주문"
           }
         ],
         "columnFilterFns": {
@@ -1225,13 +1304,11 @@
           7,
           8,
           9,
-          10,
-          11,
           12,
           13,
           14
         ],
-        "rowCount": 13
+        "rowCount": 11
       }
     },
     {
@@ -1387,12 +1464,12 @@
       "request": {
         "columnFilters": [
           {
-            "id": "memo",
-            "value": "gift"
+            "id": "name",
+            "value": "김철수"
           }
         ],
         "columnFilterFns": {
-          "memo": "greaterThan"
+          "name": "greaterThan"
         },
         "sorting": [
           {
@@ -1407,12 +1484,9 @@
       },
       "expect": {
         "ids": [
-          1,
-          4,
-          8,
-          12
+          1
         ],
-        "rowCount": 4
+        "rowCount": 1
       }
     },
     {

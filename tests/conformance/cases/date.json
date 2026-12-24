@@ -674,7 +674,7 @@
     },
     {
       "case": "상대 기간 today — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -702,14 +702,15 @@
       },
       "expect": {
         "ids": [
-          13
+          22,
+          23
         ],
-        "rowCount": 1
+        "rowCount": 2
       }
     },
     {
       "case": "상대 기간 yesterday — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -737,14 +738,15 @@
       },
       "expect": {
         "ids": [
-          6
+          20,
+          21
         ],
-        "rowCount": 1
+        "rowCount": 2
       }
     },
     {
       "case": "상대 기간 thisWeek — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -772,15 +774,19 @@
       },
       "expect": {
         "ids": [
-          6,
-          13
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
         ],
-        "rowCount": 2
+        "rowCount": 6
       }
     },
     {
       "case": "상대 기간 lastWeek — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -807,13 +813,16 @@
         }
       },
       "expect": {
-        "ids": [],
-        "rowCount": 0
+        "ids": [
+          16,
+          17
+        ],
+        "rowCount": 2
       }
     },
     {
       "case": "상대 기간 thisMonth — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -841,18 +850,25 @@
       },
       "expect": {
         "ids": [
-          3,
-          6,
-          8,
-          11,
-          13
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25
         ],
-        "rowCount": 5
+        "rowCount": 12
       }
     },
     {
       "case": "상대 기간 lastMonth — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -880,18 +896,17 @@
       },
       "expect": {
         "ids": [
-          1,
-          2,
-          4,
-          9,
-          14
+          10,
+          11,
+          12,
+          13
         ],
-        "rowCount": 5
+        "rowCount": 4
       }
     },
     {
       "case": "상대 기간 thisQuarter — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -919,26 +934,31 @@
       },
       "expect": {
         "ids": [
-          1,
-          2,
-          3,
-          4,
-          6,
-          7,
-          8,
-          9,
           10,
           11,
           12,
           13,
-          14
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27
         ],
-        "rowCount": 13
+        "rowCount": 18
       }
     },
     {
       "case": "상대 기간 lastQuarter — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -966,14 +986,17 @@
       },
       "expect": {
         "ids": [
-          5
+          6,
+          7,
+          8,
+          9
         ],
-        "rowCount": 1
+        "rowCount": 4
       }
     },
     {
       "case": "상대 기간 thisYear — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -1001,26 +1024,33 @@
       },
       "expect": {
         "ids": [
-          1,
-          2,
-          3,
-          4,
-          6,
-          7,
-          8,
-          9,
           10,
           11,
           12,
           13,
-          14
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29
         ],
-        "rowCount": 13
+        "rowCount": 20
       }
     },
     {
       "case": "상대 기간 lastYear — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -1048,14 +1078,21 @@
       },
       "expect": {
         "ids": [
-          5
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
         ],
-        "rowCount": 1
+        "rowCount": 8
       }
     },
     {
       "case": "상대 기간 last7days — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -1083,15 +1120,19 @@
       },
       "expect": {
         "ids": [
-          6,
-          13
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
         ],
-        "rowCount": 2
+        "rowCount": 6
       }
     },
     {
       "case": "상대 기간 last30days — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -1119,19 +1160,25 @@
       },
       "expect": {
         "ids": [
-          2,
-          3,
-          4,
-          6,
-          11,
-          13
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
         ],
-        "rowCount": 6
+        "rowCount": 12
       }
     },
     {
       "case": "상대 기간 last90days — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -1159,23 +1206,29 @@
       },
       "expect": {
         "ids": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
+          8,
           9,
+          10,
           11,
+          12,
           13,
-          14
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
         ],
-        "rowCount": 10
+        "rowCount": 16
       }
     },
     {
       "case": "상대 기간 last12months — 2026-02-15(일) 기준",
-      "table": "orders",
+      "table": "period_rows",
       "modes": [
         "client",
         "server"
@@ -1203,19 +1256,30 @@
       },
       "expect": {
         "ids": [
-          1,
-          2,
-          3,
           4,
           5,
           6,
+          7,
           8,
           9,
+          10,
           11,
+          12,
           13,
-          14
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25
         ],
-        "rowCount": 11
+        "rowCount": 22
       }
     },
     {

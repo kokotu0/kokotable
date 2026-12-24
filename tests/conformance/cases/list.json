@@ -493,7 +493,7 @@
       }
     },
     {
-      "case": "notInArray 에 EMPTY",
+      "case": "inArray 에 EMPTY",
       "table": "orders",
       "modes": [
         "client",
@@ -502,15 +502,15 @@
       "request": {
         "columnFilters": [
           {
-            "id": "region",
+            "id": "memo",
             "value": [
-              "서울",
+              "Gift",
               "EMPTY"
             ]
           }
         ],
         "columnFilterFns": {
-          "region": "notInArray"
+          "memo": "inArray"
         },
         "sorting": [
           {
@@ -525,14 +525,59 @@
       },
       "expect": {
         "ids": [
+          1,
           2,
-          6,
-          7,
           9,
+          10,
           12,
-          13
+          14
         ],
         "rowCount": 6
+      }
+    },
+    {
+      "case": "notInArray 에 EMPTY",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": [
+              "Gift",
+              "EMPTY"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "notInArray"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          11,
+          13
+        ],
+        "rowCount": 8
       }
     },
     {

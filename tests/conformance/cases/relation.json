@@ -982,57 +982,14 @@
                   "target_idx": 500,
                   "quantity": 2,
                   "quantity_op": "eq"
-                }
-              ],
-              "match_all": true,
-              "target_fk": "unit_price",
-              "quantity_field": "qty"
-            }
-          }
-        ],
-        "columnFilterFns": {
-          "items": "linearContains"
-        },
-        "sorting": [
-          {
-            "id": "idx",
-            "desc": false
-          }
-        ],
-        "pagination": {
-          "pageIndex": 0,
-          "pageSize": 100
-        }
-      },
-      "expect": {
-        "ids": [
-          1
-        ],
-        "rowCount": 1
-      }
-    },
-    {
-      "case": "수량 비교 gte 2",
-      "table": "orders",
-      "modes": [
-        "client",
-        "server"
-      ],
-      "request": {
-        "columnFilters": [
-          {
-            "id": "items",
-            "value": {
-              "relation": "items",
-              "mode": "contains",
-              "terms": [
+                },
                 {
-                  "target_idx": 500,
+                  "target_idx": 1500,
                   "quantity": 2,
-                  "quantity_op": "gte"
+                  "quantity_op": "eq"
                 }
               ],
-              "match_all": true,
+              "match_all": false,
               "target_fk": "unit_price",
               "quantity_field": "qty"
             }
@@ -1055,13 +1012,13 @@
       "expect": {
         "ids": [
           1,
-          8
+          9
         ],
         "rowCount": 2
       }
     },
     {
-      "case": "수량 비교 lte 2",
+      "case": "수량 비교 gte 2",
       "table": "orders",
       "modes": [
         "client",
@@ -1078,10 +1035,15 @@
                 {
                   "target_idx": 500,
                   "quantity": 2,
-                  "quantity_op": "lte"
+                  "quantity_op": "gte"
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2,
+                  "quantity_op": "gte"
                 }
               ],
-              "match_all": true,
+              "match_all": false,
               "target_fk": "unit_price",
               "quantity_field": "qty"
             }
@@ -1103,9 +1065,66 @@
       },
       "expect": {
         "ids": [
-          1
+          1,
+          8,
+          9
         ],
-        "rowCount": 1
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "수량 비교 lte 2",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2,
+                  "quantity_op": "lte"
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2,
+                  "quantity_op": "lte"
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearContains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          9,
+          13
+        ],
+        "rowCount": 3
       }
     },
     {
@@ -1127,9 +1146,14 @@
                   "target_idx": 500,
                   "quantity": 2,
                   "quantity_op": "gt"
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2,
+                  "quantity_op": "gt"
                 }
               ],
-              "match_all": true,
+              "match_all": false,
               "target_fk": "unit_price",
               "quantity_field": "qty"
             }
@@ -1175,9 +1199,14 @@
                   "target_idx": 500,
                   "quantity": 2,
                   "quantity_op": "lt"
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2,
+                  "quantity_op": "lt"
                 }
               ],
-              "match_all": true,
+              "match_all": false,
               "target_fk": "unit_price",
               "quantity_field": "qty"
             }
@@ -1198,8 +1227,63 @@
         }
       },
       "expect": {
-        "ids": [],
-        "rowCount": 0
+        "ids": [
+          13
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "수량 연산자를 안 적으면 gte",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "contains",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2
+                },
+                {
+                  "target_idx": 1500,
+                  "quantity": 2
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearContains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          8,
+          9
+        ],
+        "rowCount": 3
       }
     },
     {
@@ -1299,6 +1383,52 @@
           1
         ],
         "rowCount": 1
+      }
+    },
+    {
+      "case": "linearExact — 수량 연산자와 match_all 을 보지 않고 수량이 같아야 한다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "items",
+            "value": {
+              "relation": "items",
+              "mode": "exact",
+              "terms": [
+                {
+                  "target_idx": 500,
+                  "quantity": 2,
+                  "quantity_op": "gte"
+                }
+              ],
+              "match_all": false,
+              "target_fk": "unit_price",
+              "quantity_field": "qty"
+            }
+          }
+        ],
+        "columnFilterFns": {
+          "items": "linearExact"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [],
+        "rowCount": 0
       }
     },
     {

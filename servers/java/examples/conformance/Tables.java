@@ -39,7 +39,11 @@ final class Tables {
                 .column("idx", "integer").column("name", "text").column("region", "text")
                 .column("score", "integer").column("amount", "number")
                 .globalSearch("name", "region").build();
+        var period = Table.builder("period_rows")
+                .column("idx", "integer").column("name", "text").column("created_at", "datetime")
+                .globalSearch("name").build();
         return Map.of("customers", customers, "order_items", items, "orders", orders,
-                "parity_rows", parity, "percentile_rows", percentile, "stage_rows", stage);
+                "parity_rows", parity, "percentile_rows", percentile, "stage_rows", stage,
+                "period_rows", period);
     }
 }

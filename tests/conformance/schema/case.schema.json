@@ -18,7 +18,7 @@
       "additionalProperties": false,
       "properties": {
         "case": { "type": "string", "minLength": 1, "description": "케이스 이름(한국어). 파일 안에서 겹치지 않는다" },
-        "table": { "enum": ["customers", "orders", "order_items", "parity_rows", "stage_rows", "percentile_rows"] },
+        "table": { "enum": ["customers", "orders", "order_items", "parity_rows", "stage_rows", "percentile_rows", "period_rows"] },
         "modes": {
           "type": "array",
           "minItems": 1,

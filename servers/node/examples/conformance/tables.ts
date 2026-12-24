@@ -93,6 +93,16 @@ export const percentileRows = defineTable({
   globalSearch: ["name"],
 });
 
+export const periodRows = defineTable({
+  name: "period_rows",
+  columns: {
+    idx: { type: "integer" },
+    name: { type: "text" },
+    created_at: { type: "datetime" },
+  },
+  globalSearch: ["name"],
+});
+
 export const TABLES: Record<string, KokoTableOptions> = {
   customers,
   orders,
@@ -100,4 +110,5 @@ export const TABLES: Record<string, KokoTableOptions> = {
   parity_rows: parityRows,
   percentile_rows: percentileRows,
   stage_rows: stageRows,
+  period_rows: periodRows,
 };

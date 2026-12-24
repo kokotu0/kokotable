@@ -1,6 +1,6 @@
 # 공통 시험 묶음 (conformance)
 
-`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`koko-table-server`) · Node · Rust · Java 서버가 513건을, 클라이언트 모드 엔진이 그중 413건을 검사합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
+`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`koko-table-server`) · Node · Rust · Java 서버가 519건을, 클라이언트 모드 엔진이 그중 418건을 검사합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
 
 계약(요청 모양)은 [`contract/table-request.schema.json`](../../contract/table-request.schema.json) 이고, 이 묶음은 그 계약의 **뜻**을 못 박습니다. 두 모드가 어디까지 같은지는 [클라이언트 / 서버 의미 일치](../../demo-site/docs/client-server-parity.md), 백엔드 배포 쪽은 [백엔드 고르기와 계약](../../demo-site/docs/backend-contract.md) 에 있습니다.
 
@@ -64,7 +64,7 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 
 | 파일 | 무엇 |
 |---|---|
-| `seed/schema.sqlite.sql` · `seed/schema.postgres.sql` | 씨앗 테이블 여섯(같은 테이블 · 같은 열, 방언만 다름) |
+| `seed/schema.sqlite.sql` · `seed/schema.postgres.sql` | 씨앗 테이블 일곱(같은 테이블 · 같은 열, 방언만 다름) |
 | `seed/rows.json` | 씨앗 행 — 테이블 이름 → 행 배열 |
 | `seed/tables.json` | 서버 표 선언 — 백엔드마다 이것을 자기 코드로 옮긴다. 클라이언트 실행기도 이 파일로 열 정의를 만든다 |
 | `cases/*.json` | 케이스 — 영역마다 한 파일(파일 이름이 영역) |
@@ -84,7 +84,7 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 
 ## 씨앗
 
-테이블 여섯입니다. 열 종류는 `seed/tables.json` 의 `type` 이고, 저장 꼴은 방언마다 아래와 같습니다. **SQLite 는 날짜 · 시각을 글자로 견주므로 모든 백엔드가 같은 꼴로 넣고, 같은 꼴로 값을 묶어(bind) 견줘야 합니다.**
+테이블 일곱입니다. 열 종류는 `seed/tables.json` 의 `type` 이고, 저장 꼴은 방언마다 아래와 같습니다. **SQLite 는 날짜 · 시각을 글자로 견주므로 모든 백엔드가 같은 꼴로 넣고, 같은 꼴로 값을 묶어(bind) 견줘야 합니다.**
 
 | `type` | SQLite | PostgreSQL | rows.json |
 |---|---|---|---|
@@ -98,7 +98,7 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 - 시각은 **시간대 없는 벽시계 값(Asia/Seoul)** 입니다. 넣을 때도 꺼낼 때도 시간대를 옮기지 않습니다. `2026-01-31 23:59:59` 는 1월이고 `2025-12-31 23:30:00` 은 12월입니다(UTC 로 옮기면 틀립니다).
 - 글자 순서는 코드 포인트 순(SQLite `BINARY`, Postgres `COLLATE "C"`)입니다 — DB 를 만든 로캘에 매이지 않게. 영문이 한글 앞입니다. 대소문자만 다른 글자의 순서는 클라이언트 모드(소문자로 견줌)와 다를 수 있어(문서에 적힌 차이) 케이스가 다루지 않습니다.
 - SQLite 에는 `regexp_replace(text, pattern, replacement, flags)` 가 없어 백엔드가 연결마다 등록합니다(공백을 지우는 `fuzzy` · 전역 검색이 씁니다. Python 은 `koko_table_server.sqlite_compat`). 다른 방법으로 같은 뜻을 내도 됩니다.
-- 행: 고객 5 · 주문 16(그중 soft delete 2) · 품목 15(그중 soft delete 1) · 예전 케이스 파일의 행(`parity_rows` 6 · `stage_rows` 12) · 사용자 집계용 `percentile_rows` 12. NULL · 동점 · 한글 · 대소문자 섞인 영문 · `%` · `_` · 빈 글자 · 공백만 · 달을 넘는 시각 · 자정 경계가 들어 있습니다.
+- 행: 고객 5 · 주문 16(그중 soft delete 2) · 품목 15(그중 soft delete 1) · 예전 케이스 파일의 행(`parity_rows` 6 · `stage_rows` 12) · 사용자 집계용 `percentile_rows` 12 · 상대 기간의 경계(지금 2026-02-15 12:00)마다 1초 전과 그 시각을 둔 `period_rows` 30. NULL · 동점 · 한글 · 대소문자 섞인 영문 · `%` · `_` · 빈 글자 · 공백만 · 달을 넘는 시각 · 자정 경계가 들어 있습니다.
 
 ## 서버 표 선언
 
@@ -112,6 +112,7 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 | `percentile_rows` | `idx` · `name` text · `amount` integer? | — | 없음 | — | `name` |
 | `parity_rows` | `idx` · `name` text? · `amount` integer? | — | 없음 | — | `name` |
 | `stage_rows` | `idx` · `name` text · `region` text? · `score` integer? · `amount` number? | — | 없음 | — | `name` `region` |
+| `period_rows` | `idx` · `name` text · `created_at` datetime | — | 없음 | — | `name` |
 
 (`?` 는 NULL 을 허용.) 숨긴 열 — `orders.customer_idx` · `orders.secret` · `deleted` — 은 DB 에는 있지만 응답에 싣지 않고, 요청이 그 열을 필터 · 정렬 · 묶기 · 집계 · 가상 열 식 · 피벗 축에 쓰면 400 입니다. 관계에 적지 않은 자식 열(`items.deleted`)도 400 입니다.
 
@@ -204,7 +205,7 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 ## 새 백엔드를 시험하는 법
 
 1. 씨앗 DB 를 만든다: `seed/schema.<방언>.sql` 을 돌리고 `seed/rows.json` 을 위 저장 꼴로 넣는다.
-2. 위 '서버 표 선언' 여섯 표를 열고 `orders`와 `percentile_rows`에 위 p90을 등록한다. 상대 기간(`inPeriod`)의 지금 시각을 2026-02-15 12:00 으로 고정하고 'HTTP 약속' 의 두 경로로 127.0.0.1 에 띄운다.
+2. 위 '서버 표 선언' 일곱 표를 열고 `orders`와 `percentile_rows`에 위 p90을 등록한다. 상대 기간(`inPeriod`)의 지금 시각을 2026-02-15 12:00 으로 고정하고 'HTTP 약속' 의 두 경로로 127.0.0.1 에 띄운다.
 3. `npm run conformance -- http://127.0.0.1:<포트>` — 다르면 케이스마다 무엇이 어떻게 다른지와 보낸 요청을 적고 1 로 끝난다. `--area text` · `--case 서울` 로 좁힐 수 있다.
 4. Postgres: `sh tests/conformance/conformance-pg.sh -- <백엔드를 띄우고 3 을 돌리는 명령>` — `KOKO_CONFORMANCE_PG_URL=postgresql://postgres@127.0.0.1:<포트>/koko_conformance`(빈 DB)을 받아 씨앗을 넣는다. Python 의 본보기는 `sh tests/conformance/conformance-pg.sh -- sh servers/python/scripts/conformance-http.sh`.
 
