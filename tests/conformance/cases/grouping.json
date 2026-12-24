@@ -1706,6 +1706,62 @@
           }
         ]
       }
+    },
+    {
+      "case": "enum 에 없는 값의 그룹을 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "groupExpansion": {"path": [{"key": "status", "value": "없는 상태"}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "enum 열의 그룹을 숫자로 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "groupExpansion": {"path": [{"key": "status", "value": 5}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "날짜로 읽을 수 없는 값의 그룹을 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["due_date"], "groupExpansion": {"path": [{"key": "due_date", "value": "abc"}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "날짜 열의 그룹을 숫자로 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["due_date"], "groupExpansion": {"path": [{"key": "due_date", "value": 5}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "시각 열의 그룹을 참거짓으로 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["created_at"], "groupExpansion": {"path": [{"key": "created_at", "value": true}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "시각으로 읽을 수 없는 값의 그룹을 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["created_at"], "groupExpansion": {"path": [{"key": "created_at", "value": "abc"}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "글자를 만드는 가상 열의 그룹을 숫자로 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["label"], "groupExpansion": {"path": [{"key": "label", "value": 5}], "offset": 0, "limit": 50}, "virtualColumns": {"label": {"expr": "[{region}]", "type": "string"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
+    },
+    {
+      "case": "숫자를 만드는 가상 열의 그룹을 글자로 펼치면 행이 없다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["twice"], "groupExpansion": {"path": [{"key": "twice", "value": "abc"}], "offset": 0, "limit": 50}, "virtualColumns": {"twice": {"expr": "{amount} * 2", "type": "number"}}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [], "rowCount": 0}
     }
   ]
 }
