@@ -183,7 +183,7 @@ export async function main() {
   try {
     const server = await listen(app, Number(values.port));
     const { address, port } = server.address() as AddressInfo;
-    console.log(`koko-table demo shop (Node) ready: http://${address}:${port}`);
+    console.log(`kokotable demo shop (Node) ready: http://${address}:${port}`);
     const stop = () => server.close();
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);

@@ -1,5 +1,5 @@
 [package]
-name = "koko-table-server-rs"
+name = "kokotable-server"
 version = "0.1.0"
 edition = "2024"
 # 두 예제가 공유하는 p90.rs는 독립 실행 파일이 아니다.
@@ -11,10 +11,6 @@ repository = "https://github.com/kokotu0/kokotable"
 readme = "README.md"
 keywords = ["table", "sea-query", "sqlx", "datagrid", "kokotable"]
 categories = ["database", "web-programming"]
-
-[lib]
-name = "koko_table_server"
-path = "src/lib.rs"
 
 [features]
 default = []

@@ -163,7 +163,7 @@ pub(crate) struct Aggregation {
 /// 표 하나의 선언.
 ///
 /// ```
-/// use koko_table_server::{ColumnType, Relation, Table};
+/// use kokotable_server::{ColumnType, Relation, Table};
 ///
 /// let items = Table::new("order_items")
 ///     .column("idx", ColumnType::Integer)

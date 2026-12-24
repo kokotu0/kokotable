@@ -1,9 +1,9 @@
-# koko-table-server-rs
+# kokotable-server
 
 kokotable의 서버 모드가 보내는 `TableRequest`를 SQL로 바꿔 실행하는 Rust 백엔드입니다. SeaQuery로 SQL을 만들고 sqlx로 SQLite와 PostgreSQL에서 실행합니다. 처음 쓴다면 [Rust 백엔드 안내서](../../demo-site/docs/guides/backend-rust.md)부터 읽으세요.
 
 - 웹 프레임워크에 의존하지 않습니다. `run_table_request(&db, &table, &request)`와 `run_pivot(...)`이 `Result<_, TableError>`를 돌려줍니다. axum 라우터는 기능 플래그 `axum`을 켜면 쓸 수 있습니다.
-- Python 서버(`servers/python/`)와 같은 요청에 같은 결과를 돌려줍니다. `cargo test`가 [공통 시험 묶음](../../tests/conformance/README.md)의 서버 사례 445건을 SQLite와 PostgreSQL에서 확인합니다.
+- Python 서버(`servers/python/`)와 같은 요청에 같은 결과를 돌려줍니다. `cargo test`가 [공통 시험 묶음](../../tests/conformance/README.md)의 서버 사례 519건을 SQLite와 PostgreSQL에서 확인합니다.
 - 프런트엔드와는 계약 스키마([`contract/table-request.schema.json`](../../contract/table-request.schema.json))만 함께 씁니다.
 
 <a id="들이기"></a>
@@ -14,7 +14,7 @@ kokotable의 서버 모드가 보내는 `TableRequest`를 SQL로 바꿔 실행�
 
 ```toml
 [dependencies]
-koko-table-server-rs = { path = "kokotable/servers/rust", features = ["axum"] }
+kokotable-server = { path = "kokotable/servers/rust", features = ["axum"] }
 axum = "0.8"
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
@@ -25,20 +25,20 @@ Rust 1.94 이상(stable, edition 2024)이 필요합니다. sea-query 1.0, sqlx 0
 ## 연결
 
 ```rust
-use koko_table_server::Db;
+use kokotable_server::Db;
 
 let db = Db::connect("postgresql://app@127.0.0.1/app").await?;   // PostgreSQL
 let db = Db::connect("sqlite://app.db").await?;                   // SQLite 파일
 ```
 
-앱에 있는 풀을 넘겨도 됩니다(`Db::from(pg_pool)`). **SQLite 풀은 `koko_table_server::sqlite_pool_options()`로 만드세요.** `fuzzy` 필터와 전역 검색에 필요한 `regexp_replace`가 SQLite에 없어, 이 옵션이 연결마다 등록합니다. 연결을 직접 열었다면 `register_sqlite_functions(&mut conn)`을 호출합니다.
+앱에 있는 풀을 넘겨도 됩니다(`Db::from(pg_pool)`). **SQLite 풀은 `kokotable_server::sqlite_pool_options()`로 만드세요.** `fuzzy` 필터와 전역 검색에 필요한 `regexp_replace`가 SQLite에 없어, 이 옵션이 연결마다 등록합니다. 연결을 직접 열었다면 `register_sqlite_functions(&mut conn)`을 호출합니다.
 
 ## 표 선언
 
 조회할 수 있는 열은 서버 코드에 적은 열뿐입니다. 적지 않은 열이나 `hidden_column`을 필터 · 정렬 · 그룹 · 집계 · 식 열 · 피벗에 쓰면 400입니다.
 
 ```rust
-use koko_table_server::{ColumnType, Relation, Table};
+use kokotable_server::{ColumnType, Relation, Table};
 
 let orders = Table::new("orders")                       // 기본 키는 idx (바꾸려면 .primary_key("id"))
     .column("idx", ColumnType::Integer)
@@ -91,7 +91,7 @@ let items = Table::new("order_items")
 ## 웹 프레임워크 없이
 
 ```rust
-use koko_table_server::{TableRequest, run_table_request, run_pivot, PivotBody};
+use kokotable_server::{TableRequest, run_table_request, run_pivot, PivotBody};
 
 let request: TableRequest = serde_json::from_slice(&body)?;
 match run_table_request(&db, &orders, &request).await {
@@ -108,7 +108,7 @@ let result = run_pivot(&db, &orders, &pivot.spec, pivot.request.as_ref()).await?
 ## axum
 
 ```rust
-use koko_table_server::{Db, axum::router};
+use kokotable_server::{Db, axum::router};
 
 let app = axum::Router::new().nest("/api/tables", router(db, [orders, items]));
 let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await?;
