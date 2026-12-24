@@ -190,10 +190,10 @@ describe("딸린 숨김 열 · 구조 값 열", () => {
   });
 
   it("관계·선형 — 맨 위가 아니라 filter.operators, 렌더러가 없거나 null 이면 \"-\"", () => {
-    const relation = defineColumns<Row>([{ type: "relation", key: "customer", header: "품목", fields: [], filter: { operators: ["hasAny"] } }])[0]!;
+    const relation = defineColumns<Row>([{ type: "relation", key: "customer", header: "품목", fields: [], filter: { operators: ["hasAny"] } } as never])[0]!;
     expect(relation.filter?.operators).toEqual(["hasAny"]);
     expect(relation.enableSorting).toBe(false);
-    const linear = defineColumns<Row>([{ type: "linear", key: "customer", header: "구성", config: {}, cell: () => null }])[0]!;
+    const linear = defineColumns<Row>([{ type: "linear", key: "customer", header: "구성", config: {}, cell: () => null } as never])[0]!;
     const render = linear.cell as (ctx: unknown) => unknown;
     expect(render({ getValue: () => [], row: { original: {}, index: 0 } })).toBe("-");
   });

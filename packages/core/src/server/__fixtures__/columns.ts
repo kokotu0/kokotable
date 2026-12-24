@@ -65,7 +65,7 @@ export function advancedColumns(): TableColumnDefs<SalesRow> {
       cell: ({ row }) => row.items.map((item) => item.name).join(", "),
     },
     {
-      type: "linear", key: "items_linear" as keyof SalesRow & string,
+      type: "linear", id: "items_linear", value: (row) => row.items,
       header: "구성(수량)",
       config: { relation: "items", target_fk: "sku_idx", quantity_field: "quantity" },
       editor: { label: "품목", searchFn: async () => [] },

@@ -277,7 +277,7 @@ describe("만든 컬럼이 실제 조회에 그대로 쓰인다", () => {
 
 describe("열 정의 — filter 가 kind·variant 를 함께 맡는다 / sort · group", () => {
   it("variant 를 바꾸면 내장 kind 와 연산자 후보가 그 종류로 바뀌고, 같은 variant 면 병합만 한다", () => {
-    const relation = defineColumns<Row>([{ type: "text", key: "items", header: "품목", filter: { variant: "relation" } }])[0]!;
+    const relation = defineColumns<Row>([{ type: "text", key: "items", header: "품목", filter: { variant: "relation" } as never }])[0]!;
     expect(resolveVariant(relation)).toBe("relation");
     expect(resolveOperatorOptions(relation)).toEqual(offeredOperators("relation"));
     const custom = defineColumns<Row>([{ type: "text", key: "name", header: "이름", filter: { variant: "text", operators: ["equals"] } }])[0]!;
@@ -311,9 +311,9 @@ describe("열의 칸마다 짝이 되는 읽기 함수", () => {
   });
 
   it("relation → relationColumnsOf · linear → linearConfigOf", () => {
-    const relation = defineColumns<Row>([{ type: "relation", key: "name", header: "품목", fields: [{ key: "q", header: "수량", type: "number" }] }])[0]!;
+    const relation = defineColumns<Row>([{ type: "relation", key: "name" as "items", header: "품목", fields: [{ key: "q" as never, header: "수량", type: "number" }] }])[0]!;
     expect(relationColumnsOf(relation)).toEqual([{ key: "q", header: "수량", type: "number" }]);
-    const linear = defineColumns<Row>([{ type: "linear", key: "name", header: "구성", config: { relation: "parts" } }])[0]!;
+    const linear = defineColumns<Row>([{ type: "linear", key: "name" as "items", header: "구성", config: { relation: "parts" } }])[0]!;
     expect(linearConfigOf(linear)).toEqual({ relation: "parts" });
   });
 
@@ -387,7 +387,7 @@ describe("열의 칸마다 짝이 되는 읽기 함수", () => {
   });
 
   it("접근자는 FilterField 처럼 meta 만 가진 것도 받는다", () => {
-    const column = defineColumns<Row>([{ type: "relation", key: "name", header: "품목", fields: [{ key: "q", header: "수량" }] }])[0]!;
+    const column = defineColumns<Row>([{ type: "relation", key: "name" as "items", header: "품목", fields: [{ key: "q" as never, header: "수량" }] }])[0]!;
     expect(relationColumnsOf({ meta: column.meta })).toEqual([{ key: "q", header: "수량" }]);
     expect(relationColumnsOf(undefined)).toBeUndefined();
   });

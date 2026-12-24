@@ -3,7 +3,7 @@
  * 하위 컬럼 `type`/`operators`/`options` 는 조건 편집기의 연산자·기본값·값 입력을 정한다
  * (`relationConditionOperators` · `relationConditionDefaultValue` · `newRelationCondition`).
  * 읽는 곳: mui `filter/inputs/RelationFilterInput.tsx` · `filter/CompactFilterField.tsx`(요약 문구);
- * core `contracts/aiColumnMeta.ts` · `contracts/describeColumns.ts`(AI 컨텍스트 — 컬럼 정의만 읽는 쪽이 자식 구조를 안다).
+ * addons `aiColumnMeta.ts` · `describeColumns.ts`(AI 컨텍스트 — 컬럼 정의만 읽는 쪽이 자식 구조를 안다).
  */
 import type { RelationCondition } from "../filters/relation";
 import type { RelationField } from "./defineColumns";
@@ -35,14 +35,18 @@ export const RELATION_CONDITION_OPERATORS: readonly RelationConditionOperator[] 
  * 하위 컬럼 타입별 조건 연산자 — **첫 번째가 기본값**이다.
  *
  */
-export const RELATION_OPERATORS_BY_TYPE: Readonly<Record<string, readonly RelationConditionOperator[]>> = {
+export const RELATION_OPERATORS_BY_TYPE = {
   text: ["contains", "notContains", "equals", "notEquals"],
   number: ["equals", "notEquals", "greaterThan", "lessThan", "greaterThanOrEqualTo", "lessThanOrEqualTo"],
   boolean: ["equals", "notEquals"],
   select: ["equals"],
   tree: ["equals"],
   isNull: ["isNull", "isNotNull"],
-};
+} as const satisfies Readonly<Record<string, readonly RelationConditionOperator[]>>;
+
+/** 하위 컬럼 타입 `D` 에 적을 수 있는 연산자 — 그 타입의 것과, 어느 타입이나 되는 빈 값 찾기 */
+export type RelationOperatorOf<D extends keyof typeof RELATION_OPERATORS_BY_TYPE> =
+  (typeof RELATION_OPERATORS_BY_TYPE)[D][number] | "isNull" | "isNotNull";
 
 /** 이 하위 컬럼에 보일 연산자 — 컬럼 `operators` > `type` 표 > 전체 */
 export function relationConditionOperators(column?: RelationField): readonly RelationConditionOperator[] {

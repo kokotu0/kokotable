@@ -24,7 +24,8 @@
 | 열 자료 종류 `"select"` | `"enum"` |
 | 오류 · 경고 문구의 머리말 `[koko-table]` | `[kokotable]` — 문구로 로그를 거르는 앱만 |
 
-- **타입이 잡는 틀린 열이 늘었다.** 전에는 통과하고 화면에서 말없이 틀리던 것이다. 열 종류가 받지 않는 연산자(숫자 열의 `contains`, 글자 열의 `betweenInclusive` · `greaterThan`), 관계 열 `fields` 의 없는 경로, 자리에서 적은 선택지 가운데 그 열의 값이 아닌 것이 걸린다.
+- **타입이 잡는 틀린 열이 늘었다.** 전에는 통과하고 화면에서 말없이 틀리던 것이다. 열 종류가 받지 않는 연산자(숫자 열의 `contains`, 글자 열의 `betweenInclusive` · `greaterThan`)와 필터 입력(숫자 열의 `filter: "text"`), 관계 열 `fields` 의 없는 경로와 그 필드의 `type` 에 없는 `operators`, 값 하나인 필드의 `relation` · `linear`, 참거짓 필드의 `number` · `date`, 자리에서 적은 선택지 가운데 그 열의 값이 아닌 것이 걸린다.
+  `key` 를 `keyof Row` 로 넓게 받는 도우미도 행에 참거짓 필드가 있으면 걸린다. 받을 필드만 적는다(`key: "amount" | "price"`).
   `fields` 를 `RelationField[]` 변수로 빼 둔 앱은 `RelationField<"name" | "price">[]` 처럼 경로를 적는다.
 - **앱으로 복사한 shadcn 관계 필터**(`RelationFilterInput`)는 `item.label` 을 `item.header` 로 고치거나 다시 받는다. `FilterDescribeContext` 와 `formatConditionValue` 에 넘기는 `relationColumns` 도 `label` 대신 `header` 다.
 

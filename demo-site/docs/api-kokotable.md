@@ -953,18 +953,27 @@ type RelationField<P extends string = string> = {
   header: string;
   // `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다
   options?: readonly RelationInnerOption[] | LoadedOptions<RelationInnerOption>;
-  // 이 필드에서 고를 수 있는 연산자. 없으면 `type` 에 맞는 전부.
-  operators?: readonly RelationConditionOperator[];
 } & ({
   // 관계 행 안의 필드 경로 — 안의 목록도 지난다
   key: P;
-  // `text` · `number` · `boolean` · `select` · `isNull` · `tree`. 없으면 연산자 전부에 기본 `equals`
-  type?: "text" | "number" | "boolean" | "select" | "isNull";
   levels?: undefined;
+} & {
+  [D in RelationFieldType]: {
+    // `text` · `number` · `boolean` · `select` · `isNull` · `tree`. 없으면 연산자 전부에 기본 `equals`
+    type: D;
+    // 이 필드에서 고를 수 있는 연산자 — 그 `type` 의 것이거나 빈 값 찾기. 없으면 `type` 에 맞는 전부.
+    operators?: readonly RelationOperatorOf<D>[];
+  }
+}[RelationFieldType] | {
+  key: P;
+  type?: undefined;
+  levels?: undefined;
+  operators?: readonly RelationConditionOperator[];
 } | {
   // 조건 편집기의 이름일 뿐이다 — 경로는 `levels` 에 적는다
   key: P | (string & {});
   type: "tree";
+  operators?: readonly RelationOperatorOf<"tree">[];
   // 단계 필드의 경로 (위 → 아래)
   levels?: readonly P[] | WideArray<string>;
 });

@@ -33,7 +33,7 @@ import type {
 } from "./props";
 import type { CompositeComponent } from "./composite";
 import type { LinearEditorMeta } from "./linear";
-import type { RelationConditionOperator, RelationInnerOption } from "./relation";
+import type { RelationConditionOperator, RelationInnerOption, RelationOperatorOf } from "./relation";
 import type { ColumnCustom, ColumnMetaSource } from "./read";
 
 /**
@@ -41,6 +41,9 @@ import type { ColumnCustom, ColumnMetaSource } from "./read";
  * 자리에서 적은 배열은 글자 하나하나가 타입이라 여기에 맞지 않고, 틀린 값이 걸린다.
  */
 type WideArray<S> = readonly S[] & { indexOf: (item: S) => number };
+
+/** `key` 가 경로인 안쪽 필드의 종류 */
+type RelationFieldType = "text" | "number" | "boolean" | "select" | "isNull";
 
 /**
  * 관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다.
@@ -51,18 +54,27 @@ export type RelationField<P extends string = string> = {
   header: string;
   /** `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다 */
   options?: readonly RelationInnerOption[] | LoadedOptions<RelationInnerOption>;
-  /** 이 필드에서 고를 수 있는 연산자. 없으면 `type` 에 맞는 전부. */
-  operators?: readonly RelationConditionOperator[];
 } & ({
   /** 관계 행 안의 필드 경로 — 안의 목록도 지난다 */
   key: P;
-  /** `text` · `number` · `boolean` · `select` · `isNull` · `tree`. 없으면 연산자 전부에 기본 `equals` */
-  type?: "text" | "number" | "boolean" | "select" | "isNull";
   levels?: undefined;
+} & {
+  [D in RelationFieldType]: {
+    /** `text` · `number` · `boolean` · `select` · `isNull` · `tree`. 없으면 연산자 전부에 기본 `equals` */
+    type: D;
+    /** 이 필드에서 고를 수 있는 연산자 — 그 `type` 의 것이거나 빈 값 찾기. 없으면 `type` 에 맞는 전부. */
+    operators?: readonly RelationOperatorOf<D>[];
+  }
+}[RelationFieldType] | {
+  key: P;
+  type?: undefined;
+  levels?: undefined;
+  operators?: readonly RelationConditionOperator[];
 } | {
   /** 조건 편집기의 이름일 뿐이다 — 경로는 `levels` 에 적는다 */
   key: P | (string & {});
   type: "tree";
+  operators?: readonly RelationOperatorOf<"tree">[];
   /** 단계 필드의 경로 (위 → 아래) */
   levels?: readonly P[] | WideArray<string>;
 });
@@ -78,21 +90,36 @@ interface OperatorsOf {
   composite: FilterOperator;
 }
 
+/** 열 종류에 맞는 필터 입력 — 고르기는 어느 종류나, 직접 그리는 `custom` 도 된다 */
+interface VariantsOf {
+  text: "text";
+  number: "number";
+  date: "date" | "datetime";
+  boolean: "boolean";
+  relation: "relation";
+  linear: "linear";
+  composite: FilterVariant;
+}
+type VariantOf<D extends ValueType> = VariantsOf[D] | "select" | "multiSelect" | "custom";
+
 /** 값을 읽는 열 종류 */
 type ValueType = Exclude<ColumnType, "display">;
 
-type FilterObject<D extends ValueType> = Omit<FilterSpec<any>, "kind" | "hidden" | "operators" | "defaultOperator"> & {
+type FilterObject<D extends ValueType> = Omit<FilterSpec<any>, "kind" | "variant" | "hidden" | "operators" | "defaultOperator"> & {
   /** 선택지 앞의 '전체' 항목 — 기본 켜짐 */
   allOption?: boolean;
   /** 날짜 필터의 입력 방식 — 날짜 열만 */
   dateMode?: [D] extends ["date"] ? DateFilterMode : undefined;
 } & ({
   kind?: undefined;
+  /** 필터 입력의 종류 — 없으면 열 종류의 것, 선택지가 있으면 고르기 */
+  variant?: VariantOf<D>;
   operators?: readonly (OperatorsOf[D] | PassOperator)[] | "all";
   defaultOperator?: OperatorsOf[D] | PassOperator;
 } | {
   /** 직접 만든 필터 종류 — 연산자는 그 종류의 이름이다. 이름까지 검사하려면 `filter: filterSpec(kind, { … })` */
   kind: AnyFilterKind;
+  variant?: FilterVariant;
   operators?: readonly string[];
   defaultOperator?: string;
 });
@@ -134,7 +161,7 @@ interface ValueColumn<T extends RowData, V, D extends ValueType, O = ValueOption
   /** 표 바닥 합계 줄 — 묶지 않았으면 이 쪽의 행, 묶었으면 맨 위 그룹을 합친다. 같은 함수가 `agg` 에도 들어간다 */
   total?: FooterTotalFn;
   /** `false` 면 필터 구역에서 뺀다(`true` 는 기본 그대로 — `filter: isAdmin` 처럼 쓴다). 종류 이름만 주면 `{ variant }` 의 줄임. `operators: "all"` 은 그 종류의 연산자 전부 */
-  filter?: boolean | FilterVariant | FilterObject<D>;
+  filter?: boolean | VariantOf<D> | FilterObject<D>;
   /** 선택지 — 값 배열(`["a", "b"]`, 라벨 = 값)이나 `{ value, label }` 목록. 있으면 필터가 고르기가 된다 */
   options?: O;
   /** 셀 — 렌더러 함수, 또는 표기 · 칩 · 링크 · 툴팁 등을 적은 객체 */
@@ -186,9 +213,18 @@ interface ValueColumns<T extends RowData, V> {
 /** 표에 그리지 않고 필터로만 쓰는 구조 값 종류 — 행에 없는(서버만 아는) 필드도 `id` 로 건다 */
 type FilterOnlyType = "relation" | "linear" | "composite";
 
+/**
+ * 그 필드에 적을 수 있는 열 종류 — 참거짓은 숫자나 날짜가 아니고, 값 하나인 필드에는 관계도 수량 조건도 걸 수 없다.
+ * 막지 않는 것과 까닭은 packages/core/checks/README.md.
+ */
+type TypesFor<V> = unknown extends V ? ValueType
+  : [NonNullable<V>] extends [never] ? ValueType
+    : [NonNullable<V>] extends [boolean] ? Exclude<ValueType, "number" | "date" | "relation" | "linear">
+      : [NonNullable<V>] extends [Scalar] ? Exclude<ValueType, "relation" | "linear"> : ValueType;
+
 /** 행의 키(점 경로 포함)를 읽는 열 — 셀 값 타입이 그 필드 타입이다 */
 type KeyedColumn<T extends RowData, K extends string> = {
-  [D in ValueType]: {
+  [D in TypesFor<ValueOfKey<T, K>>]: {
     type: D;
     /** 행의 키 · 점 경로(3단까지) — 셀 값을 읽는 곳이자 열 id */
     key: K;
@@ -196,7 +232,7 @@ type KeyedColumn<T extends RowData, K extends string> = {
     value?: never;
     reduce?: never;
   } & ValueColumns<T, ValueOfKey<T, K>>[D];
-}[ValueType];
+}[TypesFor<ValueOfKey<T, K>>];
 
 /** 목록을 지나는 키의 값을 하나로 줄인 열 — `V` 는 그 경로 끝의 값 하나 */
 type ReducedColumn<T extends RowData, V> = {

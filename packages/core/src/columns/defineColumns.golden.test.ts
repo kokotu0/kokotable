@@ -407,7 +407,7 @@ describe("defineColumns — 겹치는 칸의 규칙", () => {
 
   it("필터 종류가 바뀌면 판정과 연산자도 바뀌고, 같은 종류면 준 칸만 얹는다", () => {
     expect(built(
-      { type: "text", key: "order_no", header: "주문번호", filter: "number" },
+      { type: "text", key: "order_no", header: "주문번호", filter: "number" as never },
       { type: "text", key: "order_no", header: "주문번호", filter: { variant: "custom", render: () => null } },
       { type: "text", key: "order_no", header: "주문번호", filter: { variant: "text", defaultOperator: "startsWith" } },
       { type: "text", key: "order_no", header: "주문번호", filter: { operators: ["equals"], defaultValue: "A" } },

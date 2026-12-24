@@ -91,6 +91,8 @@ defineColumns<Sale>([
   { type: "number", key: "amount", header: "금액", filter: { defaultOperator: "fuzzy" } },
   // @ts-expect-error — 양 끝을 넣는 범위는 숫자 · 날짜 열만
   { type: "text", key: "code", header: "번호", filter: { operators: ["betweenInclusive"] } },
+  // @ts-expect-error — 크기 비교도 숫자 · 날짜 열만. 글자 열에 걸면 서버가 400 이다
+  { type: "text", key: "code", header: "번호", filter: { operators: ["lessThan"] } },
   // @ts-expect-error — 바깥 범위는 숫자 열만
   { type: "date", key: "sold_at", header: "판매일", filter: { operators: ["outsideRange"] } },
   // @ts-expect-error — 참거짓 열에는 크기 비교가 없다
@@ -99,6 +101,41 @@ defineColumns<Sale>([
   { type: "relation", key: "details", header: "품목", fields: [], filter: { defaultOperator: "equals" } },
   // @ts-expect-error — 수량 조건 열에는 수량 연산자만
   { type: "linear", key: "details", header: "수량", config: {}, filter: { operators: ["hasAny"] } },
+]);
+
+// ─────────────────────────────────────────────────────────────
+// 필터 입력도 열 종류를 따른다 — 고르기와 직접 그리는 것은 어느 종류나
+// ─────────────────────────────────────────────────────────────
+defineColumns<Sale>([
+  { type: "number", key: "amount", header: "금액", filter: "multiSelect" },
+  { type: "date", key: "sold_at", header: "판매일", filter: { variant: "datetime" } },
+  { type: "number", key: "amount", header: "금액", filter: { kind: near, variant: "text" } },
+  // @ts-expect-error — 숫자 열에 관계 입력
+  { type: "number", key: "amount", header: "금액", filter: "relation" },
+  // @ts-expect-error — 숫자 열에 글자 입력
+  { type: "number", key: "amount", header: "금액", filter: "text" },
+  // @ts-expect-error — 숫자 열에 날짜 입력
+  { type: "number", key: "amount", header: "금액", filter: { variant: "date" } },
+]);
+
+// ─────────────────────────────────────────────────────────────
+// 열 종류와 필드의 타입
+// ─────────────────────────────────────────────────────────────
+defineColumns<Sale>([
+  // 날짜를 숫자(밀리초)로, 참거짓을 0 · 1 이나 글자로 싣는 서버가 있다. 목록을 앱이 직접 그리는 열도 글자 열이다
+  { type: "date", key: "amount", header: "시각" },
+  { type: "boolean", key: "amount", header: "사용" },
+  { type: "boolean", key: "code", header: "사용" },
+  { type: "text", key: "details", header: "품목", cell: ({ value }) => value.length },
+  { type: "text", key: "paid", header: "입금" },
+  // @ts-expect-error — 값 하나인 필드에는 관계 조건을 걸 것이 없다
+  { type: "relation", key: "code", header: "번호", fields: [] },
+  // @ts-expect-error — 수량 조건도 같다
+  { type: "linear", key: "amount", header: "금액", config: {} },
+  // @ts-expect-error — 참거짓은 날짜가 아니다
+  { type: "date", key: "paid", header: "입금" },
+  // @ts-expect-error — 참거짓은 숫자가 아니다
+  { type: "number", key: "paid", header: "입금" },
 ]);
 
 // ─────────────────────────────────────────────────────────────
@@ -120,6 +157,16 @@ defineColumns<Sale>([
   { type: "relation", key: "payload", header: "원본", fields: [{ key: "a.b", header: "값" }] },
   { type: "relation", id: "returns", header: "반품", hidden: "always", fields: [{ key: "reason", header: "사유" }] },
 ]);
+// 안쪽 필드의 연산자는 그 필드의 type 을 따른다. 빈 값 찾기는 어느 type 이나 된다
+defineColumns<Sale>([{ type: "relation", key: "details", header: "품목", fields: [
+  { key: "quantity", header: "수량", type: "number", operators: ["greaterThan", "isNull"] },
+  { key: "product.name", header: "상품명", type: "text", operators: ["contains", "isNotNull"] },
+  { key: "product.name", header: "상품명", operators: ["contains", "greaterThan"] },
+] }]);
+// @ts-expect-error — 숫자 필드에 글자 연산자
+defineColumns<Sale>([{ type: "relation", key: "details", header: "품목", fields: [{ key: "quantity", header: "수량", type: "number", operators: ["contains"] }] }]);
+// @ts-expect-error — 글자 필드에 크기 비교
+defineColumns<Sale>([{ type: "relation", key: "details", header: "품목", fields: [{ key: "product.name", header: "상품명", type: "text", operators: ["greaterThan"] }] }]);
 // @ts-expect-error — 안쪽 필드의 오타
 defineColumns<Sale>([{ type: "relation", key: "details", header: "품목", fields: [{ key: "product.nmae", header: "상품명", type: "text" }] }]);
 // @ts-expect-error — 나무 단계의 오타
