@@ -146,18 +146,18 @@ def inside(path: str, outer: str) -> bool:
 
 
 class Once:
-    """목록을 펼친 원본에서 값마다 그 주인을 한 번만 세게 한다.
+    """목록을 펼친 원본에서 값마다 그 값이 속한 행을 한 번만 세게 한다.
 
-    줄로 펼치면 주문 한 건이 줄 수만큼 놓여, 그대로 더하면 주문의 금액이 줄 수만큼 불어난다. 값의 주인은 경로가 지나는
-    마지막 목록의 행이고, 지나는 목록이 없으면 표의 행이다. 묶는 값(`by`)마다 주인의 첫 줄에만 값을 남긴다. 그래서
+    줄로 펼치면 주문 한 건이 줄 수만큼 놓여, 그대로 더하면 주문의 금액이 줄 수만큼 불어난다. 값이 속한 행은 경로가 지나는
+    마지막 목록의 행이고, 지나는 목록이 없으면 표의 행이다. 묶는 값(`by`)마다 그 행의 첫 줄에만 값을 남긴다. 그래서
     소계처럼 묶는 값이 다른 문장은 저마다 새로 만들고, 행을 줄이는 조건(`where`)은 첫 줄을 고르기 전에 건다.
-    첫 줄은 `values`(집계할 열)의 주인만 고르고, 그 일에 필요한 열만 싣는다. 줄 자신의 값과 건수에는 고를 것이 없다.
+    첫 줄은 `values`(집계할 열)가 속한 행만 고르고, 그 일에 필요한 열만 싣는다. 줄 자신의 값과 건수에는 고를 것이 없다.
     고를 것이 없으면 원본을 그대로 쓴다 — `where` 는 부르는 쪽이 건다.
     """
 
     def __init__(self, source: Any, by: Sequence[Any], values: Iterable[str], where: Any = None):
         self.rows, self.columns = source, source.c
-        self._first: dict[str, Any] = {}  # {주인의 경로: 그 값을 더할 줄의 조건}
+        self._first: dict[str, Any] = {}  # {값이 속한 행의 경로: 그 값을 더할 줄의 조건}
         self._keys = keys = row_keys(source.c)
         values = {name for name in values if name in source.c}
         owners = {self._owner(name) for name in values}
