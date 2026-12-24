@@ -22,7 +22,16 @@ from kokotable_server.limits import DEFAULT_LIMITS, TableLimits, enforce_pivot_l
 from kokotable_server.marks import Search, Secret, marked
 from kokotable_server.query.builder import QueryBuilder, read_select
 from kokotable_server.query.grouping.aggregate import GroupAggregation, group_registry
-from kokotable_server.query.scope import PathPolicy, ReadNode, is_secret, is_selectable, path_kind, secret_columns
+from kokotable_server.query.scope import (
+    PathPolicy,
+    ReadNode,
+    check_response,
+    is_secret,
+    is_selectable,
+    names_beside,
+    path_kind,
+    secret_columns,
+)
 from kokotable_server.request import QueryBody, QueryResult, SourceRequest, TableRequest, narrow
 from kokotable_server.serialize import LabelledRow, TableResponse, TableResponseMeta
 from kokotable_server.tree import ALL_ROWS, as_conditions, fresh_lists, hide_deleted, tree
@@ -72,7 +81,7 @@ class TableQuery:
                 열이다. 열만 고른 `select` (집계 등)와 union 은 그 결과가 곧 표다.
             request: 거르고 정렬하고 묶어도 되는 열을 적은 모델. 안에 든 모델은 연결된 표의 열이다. 없으면 표 자신의 열은 모두,
                 연결된 표의 열은 `response` 에 있는 것만 열린다. `Secret` 열은 어느 쪽에 적어도 닫혀 있다.
-            response: 한 행의 모양. 없으면 고른 열이 모두 나간다. 모델을 통째로 골랐으면 `Secret` 열은 빠진다.
+            response: 한 행의 모양. 없으면 고른 열이 모두 나간다. 기본값 없는 필드가 행에 없으면 ValueError 다. 모델을 통째로 골랐으면 `Secret` 열은 빠진다.
             search: 전체 검색이 보는 열. 없으면 모델의 `Search` 표시, 표시도 없으면 이름 댈 수 있는 글자 열이다.
             without: 미리 읽지 않을 큰 목록 — `[Order.logs]`. 응답에 있는 목록은 뺄 수 없다.
             limits: 요청 크기 상한. 넘으면 400.
@@ -106,6 +115,8 @@ class TableQuery:
         self._secrets = secret_columns(statement, dict(model.c) if self._reads is None else labels)
         self._policies: Dict[Tuple[Optional[type], FrozenSet], PathPolicy] = {}
         self._policy(request, frozenset())
+        if response is not None:
+            check_response(model, response, labels)
         self._search = self._search_paths(search)
 
         #: 라우트의 요청 타입 — `request: orders.request`. 이름 댈 수 있는 열이 다른 표와 섞이지 않고, 모르는 칸은 400 이다
@@ -339,7 +350,7 @@ class TableQuery:
         for path in search:
             column = path_kind(self._model, path) in ("column", "hybrid") and not is_secret(self._model, path)
             if not (every.allows(path) or column):
-                raise ValueError(f"search: 찾을 수 있는 열이 아닙니다 — '{path}'")
+                raise ValueError(f"search: 찾을 수 있는 열이 아닙니다 — '{path}'. {names_beside(self._model, path, self._labels)}")
         return list(search)
 
     def _formulas(self, builder: QueryBuilder, rows: List[Any], result: QueryResult) -> List[Dict[str, Any]]:

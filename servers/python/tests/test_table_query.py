@@ -4,6 +4,7 @@ from enum import Enum
 from typing import Annotated, Any, Iterator, List, Optional
 
 import pytest
+from pydantic import model_validator
 from sqlalchemy import ForeignKey, event, func, union_all
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import aliased, joinedload, registry, selectinload
@@ -640,3 +641,74 @@ def test_a_union_takes_no_scope_until_it_is_wrapped(db: Session) -> None:
 def test_a_select_whose_marks_would_not_apply_is_an_error(statement) -> None:
     with pytest.raises(ValueError, match="모델 하나만"):
         TableQuery(statement)
+
+
+# ── 이름을 틀리게 적은 선언 ──
+class LineTypo(SQLModel):
+    product: str
+    quantty: int
+
+
+class Mistyped(SQLModel):
+    order_no: str
+    nope: int
+
+
+class MistypedLine(SQLModel):
+    order_no: str
+    lines: List[LineTypo]
+
+
+@pytest.mark.parametrize(
+    "statement, response, message",
+    [
+        (select(Order), Mistyped, r"response=Mistyped: 'nope' 는 Order 에 없는 열입니다\. 있는 것: .*order_no"),
+        (select(Order), MistypedLine, r"response=LineTypo: 'quantty' 는 Line 에 없는 열입니다\. 있는 것: .*product, quantity"),
+        (
+            select(Order.status, func.sum(Order.amount).label("total")).group_by(Order.status),
+            Mistyped,
+            "'order_no' 는 .* 없는 열입니다\\. 있는 것: status, total",
+        ),
+    ],
+)
+def test_mistyped_name_in_the_response_is_told_when_the_table_is_declared(statement, response, message) -> None:
+    """전에는 선언이 지나가고 모든 요청이 500 이었다."""
+    with pytest.raises(ValueError, match=message):
+        TableQuery(statement, response=response)
+
+
+def test_response_may_have_fields_the_row_does_not(db: Session) -> None:
+    """기본값이 있거나, 행 전체를 받는 검증기가 채우거나, 라벨을 붙여 고른 열이면 오타가 아니다."""
+
+    class Filled(SQLModel):
+        order_no: str
+        photo: str = "없음"
+        shown: str
+
+        @model_validator(mode="before")
+        @classmethod
+        def _fill(cls, row: Any) -> Any:
+            return {"order_no": row.order_no, "shown": f"#{row.order_no}"}
+
+    class Labelled(SQLModel):
+        order_no: str
+        twice: int
+        photo: str = "없음"
+
+    assert rows(TableQuery(select(Order), response=Filled).run(db))[0]["shown"].startswith("#")
+    doubled = TableQuery(select(Order, (Order.amount * 2).label("twice")), response=Labelled)
+    assert {row["photo"] for row in rows(doubled.run(db))} == {"없음"}
+
+
+def test_mistyped_name_lists_the_names_that_exist() -> None:
+    with pytest.raises(ValueError, match="request=Mistyped: 'nope' 는 Order 에 없는 열입니다\\. 있는 것: .*order_no"):
+        TableQuery(select(Order), request=Mistyped)
+    with pytest.raises(ValueError, match="'lines.nope'\\. 있는 것: .*product, quantity"):
+        TableQuery(select(Order), search=["lines.nope"])
+    with pytest.raises(ValueError, match="Order.nope: .*있는 것: amount, buyer_idx, idx"):
+        Records(Order, version="nope")
+
+
+def test_mistyped_name_in_an_input_model_lists_the_names_that_exist(db: Session) -> None:
+    with pytest.raises(ValueError, match="Mistyped.nope: Order .*있는 것: .*order_no"):
+        Records(Order).create(db, Mistyped(order_no="A", nope=1))

@@ -106,6 +106,7 @@ orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
 - **`request=` 를 빼면 넓어진다.** 응답 모델은 이제 무엇으로 거를지 정하지 않는다. `request=` 가 없으면 자기 열은 모두, 연결된 표의 열은 `response=` 에 있는 것만 요청이 이름 댈 수 있다. 전처럼 두려면 `request=` 에도 응답 모델을 적고, 보이면 안 되는 열에는 `Secret` 을 단다.
 - **`table_query_router` 는 `scope` 를 꼭 받는다.** 빼면 앱이 뜰 때 오류다. 모두에게 보일 표는 `scope=ALL_ROWS` 라고 적는다.
 - **조건을 돌려주지 않은 scope 는 모든 행이 아니라 오류다(500).** `return` 을 빠뜨리면 `None` 이라 모두의 행이 나갔다. `run` · `pivot` · `select` · `Records` 의 `where=` 에 `None` 이나 빈 목록을 넘겨도 `TypeError` 다. 모두 볼 사람에게는 `ALL_ROWS` 를 넘긴다. Node 의 `where` 도 적어 놓고 `undefined` 면 오류다.
+- **`response=` 에 틀리게 적은 이름도 선언할 때 오류다.** 행에 없고 기본값도 없는 필드면 앱이 뜰 때 `ValueError` 다(전에는 모든 요청이 500). `request=` · `search=` · `Records` 의 오류도 있는 이름을 함께 적는다.
 - **표시 없는 `deleted` 열이 있으면 선언할 때 오류다.** 표시가 있으면 몇 층 아래의 지운 줄도 빠진다.
 - `run` 의 `data` 는 읽은 행 그대로다. 식 열의 값은 행의 속성이 아니라 나가는 JSON 에 있다.
 - 관계는 층마다 SQL 하나로 미리 읽는다. `lazy="selectin"` 은 필요 없다. 응답 모델에 없는 관계를 행에서 꺼내면 이름을 적은 오류가 난다. 더 읽을 것은 `select(Order).options(selectinload(…))` 에, 읽지 않을 큰 목록은 `without=[…]` 에 적는다.

@@ -133,6 +133,17 @@ def path_depth(path: str) -> int:
     return path.count(".")
 
 
+def names_beside(model: Any, path: str, extra: Iterable[str] = ()) -> str:
+    """선언에 틀리게 적은 이름 옆에 붙이는 말 — 그 자리에 있는 이름들. 클라이언트에게 가는 400 에는 싣지 않는다."""
+    for step in path.split(".")[:-1]:
+        link = relationship_property(model, step)
+        if link is None:
+            break
+        model, extra = link.mapper.class_, ()
+    links = () if is_selectable(model) else sa_inspect(model).relationships.keys()
+    return "있는 것: " + ", ".join(sorted({*column_names(model), *links, *extra}))
+
+
 def reduced(path: str) -> Optional[Tuple[str, str]]:
     """줄인 열 `lines.qty:sum` → `("lines.qty", "sum")`. 줄인 열의 이름이 아니면 None."""
     column, _, how = path.rpartition(":")
@@ -212,7 +223,11 @@ def _derive(
         attr = _source_attribute(model, name, info)
         if attr is None:
             if known is not None and prefix + name not in known and not hasattr(model, name):
-                raise ValueError(f"request={response_model.__name__}: '{prefix}{name}' 는 {_name_of(model)} 에 없는 열입니다")
+                extra = known if not prefix else ()
+                raise ValueError(
+                    f"request={response_model.__name__}: '{prefix}{name}' 는 {_name_of(model)} 에 없는 열입니다. "
+                    f"{names_beside(model, name, extra)}"
+                )
             continue
         kind = attribute_kind(model, attr)
         path = prefix + attr
@@ -1055,6 +1070,28 @@ def _response_relations(model: Type[SQLModel], response: type) -> Optional[Dict[
         elif kind != "column" and hasattr(model, source):
             return None
     return relations
+
+
+def check_response(model: Any, response: type, labels: Iterable[str] = (), above: Tuple[type, ...] = ()) -> None:
+    """행이 주지 못하는 필드가 응답 모델에 있으면 ValueError. 그대로 두면 선언은 지나가고 모든 요청이 500 이다.
+
+    기본값이 있는 필드와, 행 전체를 받는 검증기가 있는 모델은 앱이 채우는 칸일 수 있어 지나간다.
+    """
+    if any(validator.info.mode != "after" for validator in response.__pydantic_decorators__.model_validators.values()):
+        return
+    for name, info in response.model_fields.items():
+        source = name if info.validation_alias is None else info.validation_alias
+        if not isinstance(source, str):
+            continue
+        found = source in labels or (source in model.c if is_selectable(model) else hasattr(model, source))
+        if info.is_required() and not found:
+            raise ValueError(
+                f"response={response.__name__}: '{source}' 는 {_name_of(model)} 에 없는 열입니다. "
+                f"{names_beside(model, source, labels)}"
+            )
+        link, nested = relationship_property(model, source), _nested_model(info.annotation)
+        if link is not None and nested is not None and nested not in (*above, response):
+            check_response(link.mapper.class_, nested, above=(*above, response))
 
 
 @dataclass(frozen=True)

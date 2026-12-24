@@ -70,7 +70,7 @@ orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
 | `limits` | [요청 상한](#limits) | `TableLimits()` |
 | `aggregations` | [직접 만든 집계](#직접-만든-집계) | 없음 |
 
-없는 열을 적는 것 같은 실수는 첫 요청이 아니라 서버를 시작할 때 `ValueError`로 알려 줍니다.
+없는 열을 적는 것 같은 실수는 첫 요청이 아니라 서버를 시작할 때 `ValueError`로 알려 줍니다. 오류에는 그 자리에 쓸 수 있는 이름도 적혀 있습니다. `response`의 필드에 기본값이 있으면 앱이 채우는 칸으로 보고 검사하지 않습니다.
 
 ### `select`에 적을 수 있는 것
 

@@ -34,7 +34,10 @@ class Records(Generic[M]):
         if version is not None:
             column = self.root.columns.get(version)
             if column is None or not isinstance(column.type, Integer):
-                raise ValueError(f"{model.__name__}.{version}: version 은 정수 열이어야 합니다")
+                numbers = sorted(name for name, column in self.root.columns.items() if isinstance(column.type, Integer))
+                raise ValueError(
+                    f"{model.__name__}.{version}: version 은 정수 열이어야 합니다. 있는 것: {', '.join(numbers)}"
+                )
 
     def get(self, session: Session, key: Any, *, where: Any = ALL_ROWS, with_deleted: bool | Sequence[type] = False) -> M:
         """하위 목록까지 읽는다. `with_deleted`: True(전부) 또는 지운 행도 볼 모델의 목록."""
@@ -185,7 +188,8 @@ class Records(Generic[M]):
                     _bad(f"{here}: 자기 자신을 가리키는 목록은 한 층까지만 고칩니다")
             else:
                 raise ValueError(
-                    f"{type(data).__name__}.{name}: {node.model.__name__} 에 쓸 수 있는 열이나 하위 목록이 아닙니다"
+                    f"{type(data).__name__}.{name}: {node.model.__name__} 에 쓸 수 있는 열이나 하위 목록이 아닙니다. "
+                    f"있는 것: {', '.join(sorted({*node.columns, *node.lists}))}"
                 )
         if new:
             for name, column in node.columns.items():
