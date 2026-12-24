@@ -205,6 +205,209 @@ class ItemRow(SQLModel):
 | `types` | 쓸 수 있는 열의 타입. `number` · `datetime` · `boolean` · `text`에서 고릅니다. |
 | `compute` | 그룹에 속한 값의 목록을 받아 결과 하나를 돌려주는 함수. 빈 값(`None`)도 들어오며 순서는 정해져 있지 않습니다. |
 
+## 한 건 읽기와 저장
+
+`Records`는 주문 한 건을 거기에 딸린 줄(품목)까지 함께 읽고, 등록하고, 고치고, 지웁니다. `TableQuery`가 여러 건을 읽는다면 `Records`는 한 건을 다룹니다. 화면의 `onCommit`, `onSave`, `onCreate`, `onDelete`가 부를 주소를 만들 때 씁니다. 화면 쪽 코드는 [편집](editing.md#서버에-저장하기)에 있습니다.
+
+아래 코드는 저장소의 [`edit_app.py`](../../../servers/python/examples/edit_app.py)에서 가져왔습니다. `servers/python`에서 `python -m uvicorn examples.edit_app:app --port 8000`을 실행하면 그대로 돕니다.
+
+### 모델
+
+주문과 줄에 삭제 표시를 답니다. `version`은 저장할 때마다 1씩 오르는 번호입니다.
+
+```python file=servers/python/examples/edit_app.py
+# 앱에서는 SQLModel 을 바로 상속하면 된다. 여기서는 다른 예제의 `Order` 와 이름이 섞이지 않게 등록부를 따로 둔다.
+class Base(SQLModel, registry=registry()):
+    pass
+
+
+class Order(Base, table=True):
+    __tablename__ = "orders"
+
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    order_no: str = Field(unique=True)
+    memo: Optional[str] = None
+    tenant_idx: int
+    version: int = 1  # 저장할 때마다 Records 가 1 올린다
+    deleted: bool = Field(default=False, deleted=True)
+    lines: List["OrderLine"] = Relationship(back_populates="order")
+
+
+class OrderLine(Base, table=True):
+    __tablename__ = "order_lines"
+
+    idx: Optional[int] = Field(default=None, primary_key=True)
+    order_idx: int = Field(foreign_key="orders.idx")
+    product: str
+    qty: int = 1
+    deleted: bool = Field(default=False, deleted=True)
+    order: Order = Relationship(back_populates="lines")
+```
+
+### 입력 모델
+
+**입력 모델에 적은 칸은 모두 클라이언트가 쓸 수 있습니다.** 회사 번호나 승인 상태처럼 서버가 정하는 값은 적지 마세요.
+
+```python file=servers/python/examples/edit_app.py
+class LineIn(SQLModel):
+    model_config = ConfigDict(extra="forbid")
+
+    idx: Optional[int] = None  # 있던 줄은 번호를 보낸다. 비우면 새 줄이다
+    product: str
+    qty: int = Field(default=1, ge=1)
+    deleted: bool = False  # {"idx": 3, "deleted": true} 는 그 줄을 지운다
+
+
+class OrderIn(SQLModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_no: str
+    memo: Optional[str] = None
+    lines: List[LineIn] = []
+
+
+OrderPatch = partial(OrderIn)  # 고칠 칸만 보내는 모델
+
+
+class OrderNew(OrderIn):
+    tenant_idx: int
+```
+
+- `partial(OrderIn)`은 모든 칸을 생략할 수 있는 모델을 만듭니다. 한 칸만 고칠 때 씁니다. 줄의 모델도 함께 바뀝니다.
+- `extra="forbid"`는 모르는 칸을 오류로 만듭니다. 이 줄이 없으면 철자가 틀린 칸이나 본문에 잘못 넣은 `version`이 조용히 버려집니다.
+- `partial`은 테이블을 보지 않습니다. JSON 열에 모델의 목록을 담는다면 그 칸은 고치는 모델을 직접 적으세요.
+
+### 주소
+
+```python file=servers/python/examples/edit_app.py
+def get_session():
+    with Session(engine) as session:
+        yield session
+
+
+def current_tenant(x_tenant: Annotated[int, Header()] = 1) -> int:
+    """앱에서는 로그인한 사용자에게서 얻는다. 헤더를 그대로 믿지 않는다."""
+    return x_tenant
+
+
+def mine(tenant: Annotated[int, Depends(current_tenant)]):
+    """이 사람이 볼 수 있는 주문. 밖의 주문은 없는 주문과 같은 404 다."""
+    return Order.tenant_idx == tenant
+
+
+Db = Annotated[Session, Depends(get_session)]
+Tenant = Annotated[int, Depends(current_tenant)]
+
+# ── 라우트 ──────────────────────────────────────────────
+app = FastAPI(title="kokotable editing")
+records = Records(Order, version="version")
+
+
+@app.get("/api/orders/{idx}", response_model=OrderRow)
+def read_order(idx: int, session: Db, where=Depends(mine)):
+    return records.get(session, idx, where=where)
+
+
+@app.post("/api/orders")
+def create_order(data: OrderIn, session: Db, tenant: Tenant) -> int:
+    key = records.create(session, OrderNew(**data.model_dump(exclude_unset=True), tenant_idx=tenant))
+    session.commit()
+    return key
+
+
+@app.patch("/api/orders/{idx}")
+def patch_order(idx: int, data: OrderPatch, session: Db, version: Optional[int] = None, where=Depends(mine)) -> int:
+    key = records.patch(session, idx, data, where=where, version=version)
+    session.commit()
+    return key
+
+
+@app.put("/api/orders/{idx}")
+def update_order(idx: int, data: OrderIn, version: int, session: Db, where=Depends(mine)) -> int:
+    key = records.update(session, idx, data, where=where, version=version)
+    session.commit()
+    return key
+
+
+@app.delete("/api/orders/{idx}")
+def delete_order(idx: int, session: Db, version: Optional[int] = None, where=Depends(mine)) -> int:
+    records.delete(session, idx, where=where, version=version)
+    session.commit()
+    return idx
+
+
+@app.post("/api/orders/{idx}/restore")
+def restore_order(idx: int, session: Db, where=Depends(mine)) -> int:
+    key = records.restore(session, idx, where=where)
+    session.commit()
+    return key
+```
+
+- **`commit`은 앱이 합니다.** 오류가 나면 `rollback`하세요. 위의 `get_session`처럼 요청마다 세션을 닫으면 저절로 됩니다.
+- 쓰는 메서드는 번호만 돌려줍니다. 저장한 결과가 필요하면 `get`으로 다시 읽으세요.
+- **`create`에는 `where`가 없습니다.** `where`는 이미 있는 행을 찾을 때만 봅니다. 다른 회사의 주문으로 등록되지 않게 하려면 위의 `create_order`처럼 서버가 값을 채우세요.
+- 예제의 `x-tenant` 헤더는 로그인을 대신한 것입니다. 실제 앱에서는 로그인한 사용자에게서 회사 번호를 얻으세요.
+- `Records(Order)`를 만들기 전에 관계로 이어진 모델을 모두 import하세요. 위의 `Order`는 `OrderLine`이 있어야 합니다.
+
+문서번호 붙이기나 상태를 바꿔도 되는지 확인하는 일은 `Records`를 물려받아 감쌉니다.
+
+```python
+class Orders(Records[Order]):
+    def patch(self, session, key, data, **options):
+        if self.get(session, key, where=options.get("where")).memo == "마감":
+            raise HTTPException(status_code=400, detail="마감한 주문은 고칠 수 없습니다")
+        return super().patch(session, key, data, **options)
+
+records = Orders(Order, version="version")
+```
+
+### 메서드
+
+| 메서드 | 하는 일 |
+|---|---|
+| `Records(model, version=None)` | 만들기. `version`에는 정수 열의 이름을 적습니다. 생략하면 동시에 고친 것을 확인하지 않습니다. |
+| `get(session, key, where=None, with_deleted=False)` | 한 건을 줄까지 읽기 |
+| `create(session, data)` | 등록 |
+| `patch(session, key, data, where=None, version=None)` | 보낸 칸만 고치기 |
+| `update(session, key, data, where=None, version=None)` | 통째로 바꾸기. `Records`에 `version`을 적었으면 여기서도 꼭 넘깁니다. |
+| `delete(session, key, where=None, version=None)` | 삭제 |
+| `restore(session, key, where=None, version=None)` | 삭제한 것을 되돌리기. 삭제 표시가 있는 모델에서만 됩니다. |
+
+기본 키가 여러 열이면 `key`에 튜플을 넘깁니다.
+
+### 줄을 저장하는 규칙
+
+줄은 기본 키(`idx`)로 찾습니다. 줄 안에 목록이 또 있어도 같은 규칙입니다.
+
+| 보낸 것 | `patch` | `update` |
+|---|---|---|
+| 번호가 없는 줄 | 새로 넣습니다. | 새로 넣습니다. |
+| 번호가 있는 줄 | 보낸 칸만 고칩니다. | 안 보낸 칸은 입력 모델의 기본값이 됩니다. |
+| `{"idx": 3, "deleted": true}` | 3번을 지웁니다. | 3번을 지웁니다. |
+| 목록에 없는 줄 | 그대로 둡니다. | **지웁니다.** |
+| `lines: []` | 바뀌지 않습니다. | **줄을 모두 지웁니다.** |
+| `lines`를 아예 안 보냄 | 바뀌지 않습니다. | 바뀌지 않습니다. |
+
+- `update`는 주문의 칸도 같은 규칙입니다. `memo`를 안 보내면 메모가 비워집니다. 화면이 바뀐 값만 보낸다면 `patch`를 쓰세요.
+- 삭제 표시가 있으면 표시만 하고, 없으면 행을 정말로 지웁니다.
+- 주문을 삭제해도 줄에는 표시하지 않습니다. 되돌리면 따로 지웠던 줄은 지워진 채로 돌아옵니다.
+- 여러 개 연결된 관계(1:N)만 저장합니다. 고객처럼 하나만 연결된 행과 N:M 관계는 읽기만 합니다.
+- 줄 번호를 사람이 정하는 테이블에서는, 지운 번호를 다시 보내면 그 줄이 되살아납니다.
+
+### 저장이 거절될 때
+
+`HTTPException`이 나고, `detail`은 화면에 그대로 보여 줘도 됩니다.
+
+| 상태 | 원인 |
+|---|---|
+| 400 | 이 주문에 없는 줄 번호, 이미 지운 줄, 같은 줄을 두 번 보냄, 비울 수 없는 칸에 `null`, 너무 긴 값, 고칠 칸이 없는 `patch` |
+| 404 | 없는 주문, 지운 주문, `where` 밖의 주문. 셋의 문구가 같아 다른 회사의 주문이 있는지 드러나지 않습니다. |
+| 409 | 다른 사람이 먼저 고침(`version`이 다름), 겹치면 안 되는 값이 이미 있음, 다른 자료가 이어져 있어 지울 수 없음 |
+
+입력 모델의 형식이 틀리면 FastAPI가 422를 돌려줍니다. 입력 모델에 테이블에 없는 열이 있는 것 같은 코드의 실수는 `ValueError`입니다.
+
+저장하는 동안 그 주문을 잠급니다. SQLite에는 행을 잠그는 기능이 없으니 여러 사람이 함께 고치는 앱에는 PostgreSQL을 쓰세요.
+
 ## FastAPI — kokotable_server.fastapi
 
 `[fastapi]`를 함께 설치했을 때만 쓸 수 있습니다.
