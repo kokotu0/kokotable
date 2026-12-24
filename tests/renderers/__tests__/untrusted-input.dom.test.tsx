@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo } from "react";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { encodeUrlSearchState } from "kokotable/engine";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
-import { helper, makeColumns, rows, useScreen, type Row } from "./fixture";
+import { makeColumns, rows, useScreen, type Row } from "./fixture";
 
 /**
  * 신뢰할 수 없는 입력이 렌더러에 닿는 두 자리 — 행 값으로 만든 링크 주소, 주소창의 검색 상태(`tp=`).
@@ -22,8 +22,8 @@ function LinkHarness({ to, external, onNavigate, columnKey = "customer" }: {
   onNavigate?: (href: string) => void;
   columnKey?: "customer" | "channel" | "memo";
 }) {
-  const columns = useMemo(() => buildColumns<Row>([
-    helper.text({ key: columnKey, header: "링크", cell: { link: { to: (p) => to(p.row as Row), external } } }),
+  const columns = useMemo(() => defineColumns<Row>([
+    { type: "text", key: columnKey, header: "링크", cell: { link: { to: (p: { row: Row }) => to(p.row), external } } },
   ]), []);
   const { table, data } = useScreen({ columns });
   return <TableContent table={table} content={contentSource(data)} onNavigate={onNavigate} />;

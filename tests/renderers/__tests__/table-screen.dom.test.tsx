@@ -6,8 +6,8 @@ import { useClientTable } from "../../../packages/core/src/definition/useDefinit
 import { type TableBundle } from "kokotable/engine";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
 import { ROW_SELECT_COLUMN_ID, ROW_NUMBER_COLUMN_ID, ROW_ACTIONS_COLUMN_ID, ROW_EXPAND_COLUMN_ID } from "kokotable/renderers/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { helper, makeColumns, rows, type Row } from "./fixture";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
+import { makeColumns, rows, type Row } from "./fixture";
 
 const columns = makeColumns();
 
@@ -209,9 +209,9 @@ describe("TableScreen — 인라인 정의", () => {
     let renders = 0;
     function Inline({ suffix }: { suffix: string }) {
       renders += 1;
-      const inlineColumns = buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }).setCell(({ value }) => `${String(value)}${suffix}`),
-        helper.number({ key: "amount", header: "금액" }),
+      const inlineColumns = defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처", cell: ({ value }) => `${String(value)}${suffix}` },
+        { type: "number", key: "amount", header: "금액" },
       ]);
       const definition = tableOptions<Row>({
         key: "inline-columns", columns: inlineColumns, data: rows,

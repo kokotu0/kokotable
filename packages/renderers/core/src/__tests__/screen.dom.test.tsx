@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useMemo, useState } from "react";
 import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../../core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../../core/src/columns/helper";
+import { defineColumns } from "../../../../core/src/columns/defineColumns";
 import { tableOptions } from "../../../../core/src/definition/types";
 import { useClientTable } from "../../../../core/src/definition/useDefinition";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
@@ -23,10 +22,9 @@ interface Row {
   amount: number;
 }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "customer", header: "거래처" }),
-  helper.number({ key: "amount", header: "금액" }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "customer", header: "거래처" },
+  { type: "number", key: "amount", header: "금액" },
 ]);
 
 function makeRows(count: number): Row[] {

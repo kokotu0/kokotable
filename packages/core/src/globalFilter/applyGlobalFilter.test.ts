@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import { runClientQuery } from "../client/runClientQuery";
 import { columns, ids, req, rows } from "../__tests__/queryRows";
 import type { TableColumnDefs } from "../types/column";
-import { createColumnHelper } from "../columns/helper";
-import { buildColumns } from "../columns/ColumnBuilder";
+import { defineColumns } from "../columns/defineColumns";
 import { applyGlobalFilter, defaultGlobalFilterFields } from "./applyGlobalFilter";
 
 describe("globalFilter", () => {
@@ -85,17 +84,15 @@ interface Row {
   items?: Array<{ item_idx: number; quantity: number }>;
 }
 
-const helper = createColumnHelper<Row>();
-
 describe("결함 15 — 전역검색 기본 대상", () => {
-  const columns: TableColumnDefs<Row> = buildColumns<Row>([
-    helper.text({ key: "name", header: "이름" }),
-    helper.text({ key: "status", header: "상태", options: [] }),
-    helper.number({ key: "amount", header: "금액" }),
-    helper.boolean({ key: "active", header: "활성" }),
-    helper.date({ key: "ordered_at", header: "주문일" }),
-    helper.relation({ key: "items", header: "품목", innerColumns: [] }),
-    helper.linear({ key: "linear", header: "구성", config: {} }),
+  const columns: TableColumnDefs<Row> = defineColumns<Row>([
+    { type: "text", key: "name", header: "이름" },
+    { type: "text", key: "status", header: "상태", options: [] },
+    { type: "number", key: "amount", header: "금액" },
+    { type: "boolean", key: "active", header: "활성" },
+    { type: "date", key: "ordered_at", header: "주문일" },
+    { type: "relation", key: "items", header: "품목", fields: [] },
+    { type: "linear", id: "linear", header: "구성", value: (row) => row.items, config: {} },
   ]);
 
   it("텍스트 계열(text/enum)만 남는다", () => {

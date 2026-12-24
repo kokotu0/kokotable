@@ -12,8 +12,8 @@ import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoT
 import { VirtualKokoTable } from "#kit/virtual";
 import { useKokoTable } from "kokotable";
 import { bundleOf } from "kokotable/engine";
-import { helper, makeColumns, rows, type Row } from "./fixture";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { makeColumns, rows, type Row } from "./fixture";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 
 /** 렌더 사이 참조가 같은 컬럼 배열 — 루프 테스트에서 "컬럼은 그대로, 나머지는 새 참조" 를 만들 때 쓴다 */
 const stableColumns = makeColumns();
@@ -55,12 +55,10 @@ describe("useTableMemory — 영구 숨김 열", () => {
   }) {
     const definition = useMemo(() => tableOptions<Row>({
       key: tableKey,
-      columns: buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }),
-        helper.number({ key: "amount", header: "금액" }),
-        ...(never
-          ? [helper.text({ key: "memo", header: "메모" }).setVisibility({ column: "never" })]
-          : [helper.text({ key: "memo", header: "메모" })]),
+      columns: defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처" },
+        { type: "number", key: "amount", header: "금액" },
+        { type: "text", key: "memo", header: "메모", ...(never ? { hidden: "always" as const, filter: false as const } : {}) },
       ]),
       data: rows,
     }), [never, tableKey]);

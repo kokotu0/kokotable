@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useMemo } from "react";
 import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
@@ -21,11 +20,10 @@ interface Row {
   [key: string]: unknown;
 }
 
-const helper = createColumnHelper<Row>();
-const baseColumns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "customer", header: "거래처" }),
-  helper.number({ key: "amount", header: "금액" }),
-  helper.number({ key: "quantity", header: "수량" }),
+const baseColumns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "customer", header: "거래처" },
+  { type: "number", key: "amount", header: "금액" },
+  { type: "number", key: "quantity", header: "수량" },
 ]);
 
 const rows: Row[] = [

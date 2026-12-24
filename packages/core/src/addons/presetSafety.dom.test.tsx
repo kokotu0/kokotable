@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import { PAGE_SIZE_ALL } from "../defaults";
 import type { TableColumnDefs } from "../types/column";
 import type { SearchState } from "../state/search";
@@ -24,11 +23,10 @@ interface Row extends Record<string, unknown> {
 }
 
 function columns(): TableColumnDefs<Row> {
-  const h = createColumnHelper<Row>();
-  return buildColumns([
-    h.number({ key: "idx", header: "번호" }),
-    h.text({ key: "name", header: "품명" }),
-    h.text({ key: "code", header: "코드" }),
+  return defineColumns<Row>([
+    { type: "number", key: "idx", header: "번호" },
+    { type: "text", key: "name", header: "품명" },
+    { type: "text", key: "code", header: "코드" },
   ]);
 }
 

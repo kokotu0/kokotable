@@ -2,8 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo, useState } from "react";
 import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch, type AggFnKey, type AggregationSpec } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
@@ -20,17 +19,16 @@ interface Row {
   active: boolean;
 }
 
-const helper = createColumnHelper<Row>();
-const baseColumns = (): TableColumnDefs<Row> => buildColumns<Row>([
-  helper.text({ key: "channel", header: "채널" }),
-  helper.text({ key: "region", header: "지역", options: [{ label: "서울", value: "SEOUL" }, { label: "부산", value: "BUSAN" }] }),
-  helper.text({
-    key: "status", header: "상태", options: [{ label: "완료", value: "S3" }, { label: "대기", value: "S1" }],
-    agg: { aggregations: ["count_distinct"] },
-  }),
-  helper.number({ key: "amount", header: "금액", agg: { aggregations: ["sum", "avg"] } }),
-  helper.number({ key: "quantity", header: "수량" }),
-  helper.boolean({ key: "active", header: "사용", agg: { aggregations: ["count_true"] } }),
+const baseColumns = (): TableColumnDefs<Row> => defineColumns<Row>([
+  { type: "text", key: "channel", header: "채널" },
+  { type: "text", key: "region", header: "지역", options: [{ label: "서울", value: "SEOUL" }, { label: "부산", value: "BUSAN" }] },
+  {
+    type: "text", key: "status", header: "상태", options: [{ label: "완료", value: "S3" }, { label: "대기", value: "S1" }],
+    agg: "count_distinct",
+  },
+  { type: "number", key: "amount", header: "금액", agg: ["sum", "avg"] },
+  { type: "number", key: "quantity", header: "수량" },
+  { type: "boolean", key: "active", header: "사용", agg: "count_true" },
 ]);
 
 const rows: Row[] = [
@@ -236,10 +234,10 @@ describe("집계 셀 — 후보와 렌더러가 어긋나지 않는다", () => {
 });
 
 describe("집계 셀 — 열의 표기를 따르고 가려지지 않는다", () => {
-  const formatted = (): TableColumnDefs<Row> => buildColumns<Row>([
-    helper.text({ key: "channel", header: "채널" }),
-    helper.number({ key: "amount", header: "금액", cell: { format: { currency: "KRW" } } }),
-    helper.number({ key: "quantity", header: "수량", cell: { format: { unit: "개" } } }),
+  const formatted = (): TableColumnDefs<Row> => defineColumns<Row>([
+    { type: "text", key: "channel", header: "채널" },
+    { type: "number", key: "amount", header: "금액", cell: { format: { currency: "KRW" } } },
+    { type: "number", key: "quantity", header: "수량", cell: { format: { unit: "개" } } },
   ]);
   const aggregation: AggregationSpec = { amount: ["sum", "count"], quantity: ["avg"] };
 

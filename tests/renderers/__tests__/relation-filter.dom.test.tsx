@@ -4,27 +4,25 @@ import { choices, closeSelect, openSelect, pick } from "./selectMenu";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns, type RelationField } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch } from "kokotable/engine";
 import { FilterArea } from "#kit";
 
 interface Row { idx: number; customer: string; items: Array<{ name: string; price: number }> }
-const h = createColumnHelper<Row>();
 
-const INNER = [
-  { key: "name", label: "옵션명", type: "string" },
-  { key: "price", label: "단가", type: "number" },
-  { key: "grade", label: "등급", type: "select", options: [{ value: "A", label: "상" }, { value: "B", label: "하" }] },
-  { key: "used", label: "사용", type: "boolean" },
-  { key: "memo", label: "메모", operators: ["equals", "isNull"] as Array<"equals" | "isNull"> },
-  { key: "legacy", label: "구필드" },
+const INNER: RelationField[] = [
+  { key: "name", header: "옵션명", type: "text" },
+  { key: "price", header: "단가", type: "number" },
+  { key: "grade", header: "등급", type: "select", options: [{ value: "A", label: "상" }, { value: "B", label: "하" }] },
+  { key: "used", header: "사용", type: "boolean" },
+  { key: "memo", header: "메모", operators: ["equals", "isNull"] },
+  { key: "legacy", header: "구필드" },
 ];
 
 function makeColumns(): TableColumnDefs<Row> {
-  return buildColumns<Row>([
-    h.text({ key: "customer", header: "거래처" }),
-    h.relation({ key: "items", header: "품목", innerColumns: INNER, cell: () => null }),
+  return defineColumns<Row>([
+    { type: "text", key: "customer", header: "거래처" },
+    { type: "relation", key: "items", header: "품목", fields: INNER, cell: () => null },
   ]);
 }
 

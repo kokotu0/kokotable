@@ -2,18 +2,15 @@ import { renderers } from "./rendererKits";
 import type { TableContentProps } from "../../packages/renderers/core/src/view/index";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildColumns } from "../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../packages/core/src/columns/helper";
 import { tableOptions } from "../../packages/core/src/definition/types";
 import { useClientTable } from "../../packages/core/src/definition/useDefinition";
 import { RendererProvider } from "kokotable/renderers/core";
 import { defineColumns, useKokoTable } from "kokotable";
 
 type Item = { product: string };
-const h = createColumnHelper<Item>();
 const definition = tableOptions<Item>({
   key: "renderer-detail",
-  columns: buildColumns<Item>([h.text({ key: "product", header: "상품" })]),
+  columns: defineColumns<Item>([{ type: "text", key: "product", header: "상품" }]),
   row: { id: row => row.product, detail: { render: row => row.product } },
   data: [{ product: "수건" }],
 });

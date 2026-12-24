@@ -13,8 +13,7 @@ import Ajv2020 from "ajv/dist/2020";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import { tableOptions } from "../definition/types";
 import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
 import { useTableSearch } from "kokotable/engine";
@@ -33,16 +32,15 @@ interface Row {
   planned_process_date?: string; created_at?: string; items?: unknown[];
 }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.number({ key: "idx", header: "번호" }),
-  helper.text({ key: "name", header: "이름" }),
-  helper.text({ key: "status", header: "상태", options: [{ label: "완료", value: "완료" }, { label: "대기", value: "대기" }] }),
-  helper.number({ key: "amount", header: "금액" }).setAgg({ aggregations: ["sum"] }),
-  helper.text({ key: "region", header: "지역" }),
-  helper.date({ key: "created_at", header: "생성일" }),
-  helper.relation({ key: "items", header: "품목", innerColumns: [{ key: "name", label: "품목명" }] }),
-  helper.date({ key: "planned", header: "예정일", sort: { expandsTo: ["planned_process_date"] } }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "number", key: "idx", header: "번호" },
+  { type: "text", key: "name", header: "이름" },
+  { type: "text", key: "status", header: "상태", options: [{ label: "완료", value: "완료" }, { label: "대기", value: "대기" }] },
+  { type: "number", key: "amount", header: "금액", agg: "sum" },
+  { type: "text", key: "region", header: "지역" },
+  { type: "date", key: "created_at", header: "생성일" },
+  { type: "relation", key: "items", header: "품목", fields: [{ key: "name", header: "품목명" }] },
+  { type: "date", id: "planned", header: "예정일", value: (row) => row.planned_process_date, sort: { expandsTo: ["planned_process_date"] } },
 ]);
 
 type Validator = (json: unknown) => { ok: true } | { ok: false; error: string };

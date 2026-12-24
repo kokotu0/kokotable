@@ -5,14 +5,13 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState } from "react";
 import type { TableOptions } from "@tanstack/react-table";
 import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch, type EditSpec, type FieldErrors, type SearchState } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
 import { withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
 import { useDateEditInput, useEditInput, virtualColumnDefs } from "kokotable/renderers/core";
-import { helper, makeColumns, makeRows, useScreen, type Row } from "./fixture";
+import { makeColumns, makeRows, useScreen, type Row } from "./fixture";
 
 const CHANNELS = [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }];
 
@@ -21,10 +20,9 @@ const nextTick = () => act(async () => { await new Promise((resolve) => setTimeo
 
 describe("칩·단추 고르기 편집기 닫기", () => {
   function Harness({ variant, onCommit }: { variant: "chip" | "button"; onCommit: () => void }) {
-    const columns = useMemo(() => buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" }),
-      helper.text({ key: "channel", header: "채널", options: CHANNELS })
-        .setEdit({ kind: "select", variant, options: CHANNELS }),
+    const columns = useMemo(() => defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처" },
+      { type: "text", key: "channel", header: "채널", options: CHANNELS, edit: { kind: "select", variant, options: CHANNELS } },
     ]), []);
     const { table, data } = useScreen({ columns });
     return <TableContent table={table} content={contentSource(data)} editing={{ mode: "cell", onCommit }} />;
@@ -125,8 +123,8 @@ describe("행 작업 단추의 두 번 누름", () => {
 describe("칸 오류의 접근 이름", () => {
   it("늘 입력에서 Enter로 거절된 값과 수정한 값을 확정할 때 초점을 잃지 않는다", async () => {
     const message = "수량은 1 이상이어야 합니다";
-    const columns = buildColumns<Row>([
-      helper.number({ key: "amount", header: "수량" }).setEdit(true),
+    const columns = defineColumns<Row>([
+      { type: "number", key: "amount", header: "수량", edit: true },
     ]);
     function Harness() {
       const [rows, setRows] = useState(() => [{ ...makeRows(1)[0]!, amount: 2 }]);
@@ -196,9 +194,9 @@ describe("칸 오류의 접근 이름", () => {
 
 describe("브라우저가 읽지 못한 글", () => {
   function Harness({ onCommit }: { onCommit: (value: unknown) => void }) {
-    const columns = useMemo(() => buildColumns<Row>([
-      helper.number({ key: "amount", header: "금액" }).setEdit(true),
-      helper.date({ key: "ordered_at", header: "주문일" }).setEdit(true),
+    const columns = useMemo(() => defineColumns<Row>([
+      { type: "number", key: "amount", header: "금액", edit: true },
+      { type: "date", key: "ordered_at", header: "주문일", edit: true },
     ]), []);
     const { table, data } = useScreen({ columns, data: makeRows(1) });
     return <TableContent table={table} content={contentSource(data)} editing={{ mode: "cell", onCommit }} />;
@@ -289,8 +287,8 @@ it("고르기는 고른 즉시 확정하므로 치던 글로 남기지 않는다
 
 describe("날짜 칸이 보여 주지 않는 시각", () => {
   function Harness({ original, withTime, onCommit }: { original: unknown; withTime: boolean; onCommit: (value: unknown) => void }) {
-    const columns = useMemo(() => buildColumns<Row>([
-      helper.date({ key: "ordered_at", header: "주문일", withTime }).setEdit(true),
+    const columns = useMemo(() => defineColumns<Row>([
+      { type: "date", key: "ordered_at", header: "주문일", withTime, edit: true },
     ]), []);
     const [data] = useState(() => [{ ...makeRows(1)[0]!, ordered_at: original as string }]);
     const { table, data: page } = useScreen({ columns, data });
@@ -384,9 +382,9 @@ describe("날짜 칸이 보여 주지 않는 시각", () => {
 describe("확정 콜백 없는 표", () => {
   /** 콜백 없이 칸 편집만 켠 클라이언트 표 — 행 배열은 처음 한 번 만든 것을 그대로 쓴다 */
   function Harness({ initial }: { initial: Partial<SearchState> }) {
-    const columns = useMemo(() => buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" }),
-      helper.number({ key: "amount", header: "금액" }).setEdit(true),
+    const columns = useMemo(() => defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처" },
+      { type: "number", key: "amount", header: "금액", edit: true },
     ]), []);
     const [rows] = useState(() => makeRows(3));
     const search = useTableSearch<Row>({ columns, initial: { pagination: { pageIndex: 0, pageSize: 10 }, ...initial } });
@@ -430,12 +428,11 @@ describe("확정 콜백 없는 표", () => {
 
 describe("확정 콜백 없는 표의 점 경로 열", () => {
   interface Nested { idx: number; customer: { name: string; grade: string } }
-  const h = createColumnHelper<Nested>();
 
   function Harness({ rows }: { rows: Nested[] }) {
-    const columns = useMemo(() => buildColumns<Nested>([
-      h.text({ key: "customer.grade", header: "등급" }),
-      h.text({ key: "customer.name", header: "고객", edit: true }),
+    const columns = useMemo(() => defineColumns<Nested>([
+      { type: "text", key: "customer.grade", header: "등급" },
+      { type: "text", key: "customer.name", header: "고객", edit: true },
     ]), []);
     const search = useTableSearch<Nested>({ columns, initial: { pagination: { pageIndex: 0, pageSize: 10 } } });
     const data = useTableData<Nested>({ columns, request: search.request, data: rows });
@@ -460,9 +457,9 @@ describe("확정 콜백 없는 표의 식 열", () => {
   /** 클라이언트 표 — 엔진이 식 열 값을 얹은 복사본을 보여 준다. 편집은 원본 행을 고치고 식 값을 다시 계산해야 한다 */
   function Harness({ rows }: { rows: Row[] }) {
     const spec = useMemo(() => ({ vc_1: { expr: "{amount} * 2" } }), []);
-    const columns = useMemo(() => buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" }),
-      helper.number({ key: "amount", header: "금액" }).setEdit(true),
+    const columns = useMemo(() => defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처" },
+      { type: "number", key: "amount", header: "금액", edit: true },
       ...virtualColumnDefs<Row>(spec, { names: { vc_1: "두 배" } }),
     ]), [spec]);
     const search = useTableSearch<Row>({
@@ -498,9 +495,9 @@ describe("확정 콜백 없는 표의 식 열", () => {
 
 describe("줄 편집과 날짜 칸", () => {
   function Harness({ onCancel }: { onCancel: () => void }) {
-    const columns = useMemo(() => buildColumns<Row>([
-      helper.date({ key: "ordered_at", header: "주문일" }).setEdit({ kind: "date" }),
-      helper.text({ key: "customer", header: "거래처" }).setEdit(true),
+    const columns = useMemo(() => defineColumns<Row>([
+      { type: "date", key: "ordered_at", header: "주문일", edit: { kind: "date" } },
+      { type: "text", key: "customer", header: "거래처", edit: true },
     ]), []);
     const { table, data } = useScreen({ columns });
     return (
@@ -538,11 +535,11 @@ describe("줄 편집과 날짜 칸", () => {
 describe("onSave 없는 줄 편집 — 칸마다 onCommit", () => {
   /** 고친 값을 모으기만 하고 표에 되돌려 주지 않는 앱 */
   function Harness({ onCommit }: { onCommit: (value: unknown, row: Row, columnId: string) => void }) {
-    const columns = useMemo(() => buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" }).setEdit(true),
-      helper.text({ key: "memo", header: "메모" }).setEdit(true),
-      helper.number({ key: "amount", header: "금액" }).setEdit(true),
-      helper.date({ key: "ordered_at", header: "주문일" }).setEdit(true),
+    const columns = useMemo(() => defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처", edit: true },
+      { type: "text", key: "memo", header: "메모", edit: true },
+      { type: "number", key: "amount", header: "금액", edit: true },
+      { type: "date", key: "ordered_at", header: "주문일", edit: true },
     ]), []);
     const { table, data } = useScreen({ columns, data: makeRows(1) });
     return <TableContent table={table} content={contentSource(data)} editing={{ mode: "row", onCommit }} />;
@@ -592,7 +589,7 @@ it("다음 자리가 없으면 던지는 rowId 를 줘도 표가 뜨고, 편집�
 
 describe("저장을 기다리는 동안 표가 자료를 다시 받을 때", () => {
   function setup(tableOptions?: Partial<TableOptions<Row>>, rollback = false) {
-    const columns = buildColumns<Row>([helper.text({ key: "customer", header: "거래처" }).setEdit(true)]);
+    const columns = defineColumns<Row>([{ type: "text", key: "customer", header: "거래처", edit: true }]);
     const answers: Array<{ resolve: () => void; reject: (error: Error) => void }> = [];
     let refetch!: (next?: (rows: Row[]) => Row[]) => void;
     function Harness() {

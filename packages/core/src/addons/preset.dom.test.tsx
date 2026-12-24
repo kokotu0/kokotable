@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { useState } from "react";
 import type { TableOptions } from "@tanstack/react-table";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import type { TableColumnDefs } from "../types/column";
 import { useTableSearch } from "../state/useTableSearch";
 import { useTableData } from "../hooks/useTableData";
@@ -22,16 +21,15 @@ interface Row extends Record<string, unknown> {
 }
 
 function columns(): TableColumnDefs<Row> {
-  const h = createColumnHelper<Row>();
-  return buildColumns([
-    h.text({ key: "name", header: "품명" }),
-    h.text({ key: "code", header: "코드" }),
-    h.number({ key: "idx", header: "번호" }),
-    h.date({ key: "created_at", header: "생성일" }),
-    h.text({
-      key: "sourcing_type", header: "소싱",
+  return defineColumns<Row>([
+    { type: "text", key: "name", header: "품명" },
+    { type: "text", key: "code", header: "코드" },
+    { type: "number", key: "idx", header: "번호" },
+    { type: "date", key: "created_at", header: "생성일" },
+    {
+      type: "text", key: "sourcing_type", header: "소싱",
       options: [{ label: "구매", value: "BUY" }, { label: "생산", value: "MAKE" }],
-    }),
+    },
   ]);
 }
 
@@ -127,14 +125,13 @@ describe("extractPresetState / applyPresetState 왕복", () => {
   });
 
   it("프리셋 저장 후 추가된 컬럼은 정의 순서상 앵커 뒤에 끼워진다", () => {
-    const h = createColumnHelper<Row>();
-    const cols = buildColumns([
-      h.text({ key: "name", header: "품명" }),
-      h.text({ key: "code", header: "코드" }),
-      h.text({ key: "memo", header: "메모" }), // 새 컬럼
-      h.number({ key: "idx", header: "번호" }),
-      h.date({ key: "created_at", header: "생성일" }),
-      h.text({ key: "sourcing_type", header: "소싱" }),
+    const cols = defineColumns<Row>([
+      { type: "text", key: "name", header: "품명" },
+      { type: "text", key: "code", header: "코드" },
+      { type: "text", key: "memo", header: "메모" }, // 새 컬럼
+      { type: "number", key: "idx", header: "번호" },
+      { type: "date", key: "created_at", header: "생성일" },
+      { type: "text", key: "sourcing_type", header: "소싱" },
     ]);
     const hook = setup(cols);
     act(() => applyPresetState(hook.result.current.table, preset));

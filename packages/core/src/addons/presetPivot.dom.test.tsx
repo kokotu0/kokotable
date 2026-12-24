@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import type { TableColumnDefs } from "../types/column";
 import { useTableSearch } from "../state/useTableSearch";
 import { useTableData } from "../hooks/useTableData";
@@ -15,8 +14,7 @@ import { usePresets } from "./usePresets";
 interface Pick extends Record<string, unknown> { champ: string; player: string; role: string; win: number }
 
 function columns(): TableColumnDefs<Pick> {
-  const h = createColumnHelper<Pick>();
-  return buildColumns([h.text({ key: "champ", header: "챔피언" }), h.text({ key: "player", header: "선수" }), h.text({ key: "role", header: "포지션" }), h.number({ key: "win", header: "승" })]);
+  return defineColumns<Pick>([{ type: "text", key: "champ", header: "챔피언" }, { type: "text", key: "player", header: "선수" }, { type: "text", key: "role", header: "포지션" }, { type: "number", key: "win", header: "승" }]);
 }
 
 const favorite: PivotSpec = { axes: [[{ source: "player" }, { source: "champ" }], [{ source: "role" }]], values: [{ agg: "count", source: "win", alias: "games" }] };

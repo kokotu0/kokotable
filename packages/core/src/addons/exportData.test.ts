@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import type { TableColumnDefs } from "../types/column";
 import {
   defineExportFormatter, escapeSpreadsheetFormula, exportFormatters, extractExportData, extractRowValues, formatExportValue,
@@ -15,14 +14,13 @@ interface Row extends Record<string, unknown> {
 }
 
 function columns(): TableColumnDefs<Row> {
-  const h = createColumnHelper<Row>();
-  return buildColumns([
-    h.number({ key: "idx", header: "번호" }),
-    h.text({ key: "name", header: "품명" }),
-    h.text({ key: "supplier.name", header: "공급처" }),
-    h.date({ key: "created_at", header: "생성일" }),
-    h.text({ key: "memo", header: "메모" }).setVisibility({ column: "hidden" }),
-    h.text({ key: "ghost", header: "" }).setVisibility({ column: "never" }),
+  return defineColumns<Row>([
+    { type: "number", key: "idx", header: "번호" },
+    { type: "text", key: "name", header: "품명" },
+    { type: "text", key: "supplier.name", header: "공급처" },
+    { type: "date", key: "created_at", header: "생성일" },
+    { type: "text", key: "memo", header: "메모", hidden: true },
+    { type: "text", key: "ghost", header: "", hidden: "always", filter: false },
     { id: "koko-select", header: "" },
   ]);
 }

@@ -1,8 +1,7 @@
 import { StrictMode, createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
 import type { GroupsResult } from "kokotable/engine";
 import { RequestCache } from "./requestCache";
@@ -17,15 +16,14 @@ function wrap(strict = false) {
 
 interface Row { idx: number; status: string; region: string; amount: number }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.number({ key: "idx", header: "번호" }),
-  helper.text({
-    key: "status", header: "상태",
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "number", key: "idx", header: "번호" },
+  {
+    type: "text", key: "status", header: "상태",
     options: [{ label: "완료", value: "S3" }, { label: "대기", value: "S1" }],
-  }),
-  helper.text({ key: "region", header: "지역" }),
-  helper.number({ key: "amount", header: "금액" }).setAgg({ aggregations: ["sum"] }),
+  },
+  { type: "text", key: "region", header: "지역" },
+  { type: "number", key: "amount", header: "금액", agg: "sum" },
 ]);
 
 const REQUEST: TableRequest = {

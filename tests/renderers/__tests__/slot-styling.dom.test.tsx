@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState, type ComponentType } from "react";
 import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useGrouping, useTableSearch, type ContentSource } from "kokotable/engine";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
@@ -16,7 +15,7 @@ import { combineSlotValues, mergeSlotProps, resolveSlotValue } from "../../../pa
 import { expandColumn } from "../../../packages/renderers/core/src/view/columns/displayColumns";
 import { VirtualPivotTable } from "#kit/virtual";
 import { renderers } from "../../unit/rendererKits";
-import { helper, makeColumns, makeRows, rows, useScreen, type Row } from "./fixture";
+import { makeColumns, makeRows, rows, useScreen, type Row } from "./fixture";
 
 // 키트 기본값을 보는 시험은 첫 키트의 렌더러로 감싸 그린다
 const { kit, renderer: kitRenderer } = renderers[0]!;
@@ -139,9 +138,9 @@ describe("표 본체의 자리 — class 와 스타일이 닿는다", () => {
 
   it("footerCell", () => {
     function Harness() {
-      const columns = useMemo(() => buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }).setProps({ footer: "합계" }),
-        helper.number({ key: "amount", header: "금액" }),
+      const columns = useMemo(() => defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처", props: { footer: "합계" } },
+        { type: "number", key: "amount", header: "금액" },
       ]), []);
       const { table, data } = useScreen({ columns });
       return (
@@ -605,10 +604,9 @@ describe("Provider defaults.filterInput — 필터 입력 모양 기본값", () 
 });
 
 describe("filterPopover — 요약 필터의 팝오버", () => {
-  const h = createColumnHelper<{ idx: number; planned_process_date: string }>();
   function Area({ slotProps }: { slotProps?: KokoTableSlotProps }) {
     const columns = useMemo(() => {
-      return buildColumns([h.date({ key: "planned_process_date", header: "예정일", filter: { layout: "compact" } })]);
+      return defineColumns<{ idx: number; planned_process_date: string }>([{ type: "date", key: "planned_process_date", header: "예정일", filter: { layout: "compact" } }]);
     }, []);
     const search = useTableSearch({ columns });
     return <FilterArea source={search} direction="grid" slotProps={slotProps} />;
@@ -758,9 +756,9 @@ describe("combineSlotValues — 두 겹 합치기", () => {
 });
 
 describe("상태 class — koko-selected · koko-editing · koko-error · koko-pinned", () => {
-  const editableColumns = () => buildColumns<Row>([
-    helper.text({ key: "customer", header: "거래처" }).setEdit(true),
-    helper.number({ key: "amount", header: "금액" }).setEdit(true),
+  const editableColumns = () => defineColumns<Row>([
+    { type: "text", key: "customer", header: "거래처", edit: true },
+    { type: "number", key: "amount", header: "금액", edit: true },
   ]);
 
   it("상수 이름이 정한 그대로다", () => {
@@ -979,10 +977,9 @@ describe("자리마다 — 앞에서 보지 않은 함수 꼴 값과 style 가 �
 
   // 판의 색·폭은 jsdom 이 규칙 순서로만 이기게 해서 볼 수 없다 — 뿌리(Modal)에 같은 class 로 합쳐지는 z-index 로 style 가 닿았는지 본다
   it("filterPopover 의 style 가 팝오버 뿌리에 닿는다", () => {
-    const h = createColumnHelper<{ idx: number; planned_process_date: string }>();
     function Area() {
       const columns = useMemo(() => {
-        return buildColumns([h.date({ key: "planned_process_date", header: "예정일", filter: { layout: "compact" } })]);
+        return defineColumns<{ idx: number; planned_process_date: string }>([{ type: "date", key: "planned_process_date", header: "예정일", filter: { layout: "compact" } }]);
       }, []);
       const search = useTableSearch({ columns });
       return <FilterArea source={search} direction="grid" slotProps={{ filterPopover: { style: { zIndex: 1999 } } }} />;

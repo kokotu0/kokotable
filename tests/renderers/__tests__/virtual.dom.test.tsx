@@ -4,12 +4,12 @@ import { useMemo, useState, type ComponentType } from "react";
 import type { TableOptions } from "@tanstack/react-table";
 import { type TableColumnDefs, type TableEdit } from "@koko-table/core";
 import { htmlRenderer } from "kokotable/renderers/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useGrouping } from "kokotable/engine";
 import { contentSource, runClientPivot } from "kokotable/engine";
 import { VirtualKokoTable, VirtualPivotTable, VirtualTableContent } from "#kit/virtual";
 import { KokoProvider, type TableContentProps } from "#kit";
-import { helper, makeRows, rows, useScreen, type Row } from "./fixture";
+import { makeRows, rows, useScreen, type Row } from "./fixture";
 
 const ROWS = 1000;
 
@@ -93,10 +93,10 @@ describe("VirtualTableContent — 행 가상화", () => {
   });
 
   describe("치던 글 — 줄이 창 밖으로 나갔다 돌아와도 남는다", () => {
-    const editColumns = buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" }).setEdit(true),
-      helper.number({ key: "amount", header: "금액" }).setEdit(true),
-      helper.date({ key: "ordered_at", header: "주문일" }).setEdit(true),
+    const editColumns = defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처", edit: true },
+      { type: "number", key: "amount", header: "금액", edit: true },
+      { type: "date", key: "ordered_at", header: "주문일", edit: true },
     ]);
     function setup(edit: Partial<TableEdit<Row>>, html = false, tableOptions?: Partial<TableOptions<Row>>) {
       const saved: unknown[] = [];
@@ -357,10 +357,10 @@ describe("VirtualTableContent — 행 가상화", () => {
 
   /** 60개 숫자 열 — 폭 120 씩. 컨테이너 800 이면 7열 정도만 보인다 */
   function wideColumns(count = 60): TableColumnDefs<Row> {
-    return buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처", size: 140 }),
+    return defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처", size: 140 },
       ...Array.from({ length: count }, (_, i) =>
-        helper.number({ key: `amount`, header: `지표 ${i + 1}`, size: 120 }).setProps({ id: `m${i}` })),
+        ({ type: "number" as const, key: "amount" as const, header: `지표 ${i + 1}`, size: 120, props: { id: `m${i}` } })),
     ]);
   }
 

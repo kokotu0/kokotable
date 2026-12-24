@@ -1,11 +1,10 @@
 /**
- * 회귀 테스트 — **훅 경로**(`createColumnHelper` 컬럼 + `useTableSearch` → `useTableData`)
+ * 회귀 테스트 — **훅 경로**(`defineColumns` 컬럼 + `useTableSearch` → `useTableData`)
  * 로 재현한다. 순수 함수 테스트는 `filters/parity.test.ts` 에 있다.
  */
 import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { createColumnHelper } from "../columns/helper";
-import { buildColumns } from "../columns/ColumnBuilder";
+import { defineColumns } from "../columns/defineColumns";
 import type { TableColumnDefs } from "../types/column";
 import type { RelationFilterValue } from "../filters/relation";
 import { EMPTY_FILTER_VALUE, ALL_FILTER_VALUE } from "../filters/list";
@@ -22,19 +21,17 @@ interface Row {
   planned_process_date?: string;
 }
 
-const helper = createColumnHelper<Row>();
-
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "name", header: "이름" }),
-  helper.text({
-    key: "status", header: "상태",
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "name", header: "이름" },
+  {
+    type: "text", key: "status", header: "상태",
     options: [{ label: "완료", value: "완료" }, { label: "진행", value: "진행" }],
-  }),
-  helper.number({ key: "amount", header: "금액" }).setAgg({ aggregations: ["sum", "avg"] }),
-  helper.relation({
-    key: "items", header: "품목",
-    innerColumns: [{ key: "name", label: "이름" }, { key: "quantity", label: "수량", type: "number" }],
-  }),
+  },
+  { type: "number", key: "amount", header: "금액", agg: ["sum", "avg"] },
+  {
+    type: "relation", key: "items", header: "품목",
+    fields: [{ key: "name", header: "이름" }, { key: "quantity", header: "수량", type: "number" }],
+  },
 ]);
 
 const rows: Row[] = [
@@ -197,9 +194,9 @@ describe("결함 4 — 그룹핑 요청의 aggregation / sortExpandsTo", () => {
   });
 
   it("sortExpandsTo 컬럼 정렬은 요청에서 실제 필드로 펼쳐지고 UI 상태는 통합 컬럼을 유지한다", () => {
-    const withAlias: TableColumnDefs<Row> = buildColumns<Row>([
-      helper.text({ key: "name", header: "이름" }),
-      helper.date({ key: "planned", header: "예정일", sort: { expandsTo: ["planned_process_date"] } }),
+    const withAlias: TableColumnDefs<Row> = defineColumns<Row>([
+      { type: "text", key: "name", header: "이름" },
+      { type: "date", id: "planned", header: "예정일", value: (row) => row.planned_process_date, sort: { expandsTo: ["planned_process_date"] } },
     ]);
     const data: Row[] = [
       { idx: 1, name: "a", status: null, amount: null, items: null, planned_process_date: "2025-03-01" },

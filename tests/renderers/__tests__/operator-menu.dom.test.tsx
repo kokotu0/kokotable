@@ -2,18 +2,16 @@
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch } from "kokotable/engine";
 import { FilterArea } from "#kit";
 
 interface Row { idx: number; name: string; disabled: boolean }
-const h = createColumnHelper<Row>();
 
 // name(텍스트)은 연산자 3개 → 버튼, disabled(boolean)는 1개 → 자리표시
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  h.text({ key: "name", header: "이름" }),
-  h.boolean({ key: "disabled", header: "사용중지" }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "name", header: "이름" },
+  { type: "boolean", key: "disabled", header: "사용중지" },
 ]);
 
 function Harness() {

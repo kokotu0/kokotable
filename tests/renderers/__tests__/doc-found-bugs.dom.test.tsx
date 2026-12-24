@@ -7,8 +7,7 @@ import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useMemo, type ReactNode } from "react";
 import { defineAggregation, type TableColumnDefs } from "@koko-table/core";
 import { aggregations, useDataTable, useGrouping, useTableData, useTableSearch, type FlatItem, type GroupPath } from "kokotable/engine";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
@@ -19,10 +18,9 @@ import { useScreen } from "./fixture";
 
 interface Row { idx: number; channel: string; amount: number }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "channel", header: "채널" }).setGroup(true),
-  helper.number({ key: "amount", header: "금액" }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "channel", header: "채널", group: true },
+  { type: "number", key: "amount", header: "금액" },
 ]);
 const rows: Row[] = [
   { idx: 1, channel: "쿠팡", amount: 100 },

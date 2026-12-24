@@ -12,9 +12,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { useMemo } from "react";
 import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { configureTableDefaults, getTableDefaults } from "../../../packages/core/src/defaults";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useDataTable, useTableData, useTableSearch, type DataTable } from "kokotable/engine";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
@@ -24,16 +23,15 @@ import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoT
 
 interface Row { idx: number; a: string; b: string; c: string }
 
-const h = createColumnHelper<Row>();
 const DATA: Row[] = Array.from({ length: 3 }, (_, i) => ({ idx: i + 1, a: `a${i}`, b: `b${i}`, c: `c${i}` }));
 
 /** 폭을 다 선언한다 — 안 그러면 못 박기가 jsdom 의 0px 을 박는다 */
 function columns(): TableColumnDefs<Row> {
-  return buildColumns<Row>([
-    h.number({ key: "idx", header: "번호", size: 80 }),
-    h.text({ key: "a", header: "A", size: 120 }),
-    h.text({ key: "b", header: "B", size: 100, minSize: 60 }),
-    h.text({ key: "c", header: "C", size: 140 }),
+  return defineColumns<Row>([
+    { type: "number", key: "idx", header: "번호", size: 80 },
+    { type: "text", key: "a", header: "A", size: 120 },
+    { type: "text", key: "b", header: "B", size: 100, minSize: 60 },
+    { type: "text", key: "c", header: "C", size: 140 },
   ]);
 }
 

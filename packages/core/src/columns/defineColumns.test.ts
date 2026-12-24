@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { buildColumns } from "./ColumnBuilder";
-import { createColumnHelper } from "./helper";
 import { defineColumns } from "./defineColumns";
 import { cascade, load } from "./props";
 import { footerTotal } from "../grouping/footerTotal";
@@ -16,35 +14,39 @@ interface Line {
   ordered_at: string;
   customer: { name: string };
 }
-const h = createColumnHelper<Line>();
 const row: Line = { idx: 1, name: "가", unit_price: 300, quantity: 2, ordered_at: "2026-12-01", customer: { name: "김" } };
 
-/** 함수는 참조가 달라 같은지 못 본다 — 자리만 남기고 비교한다 */
+/** 함수는 참조가 달라 같은지 못 본다 — 자리만 남기고, 필터 종류는 이름으로 비교한다 */
 function shape(value: unknown): unknown {
   if (typeof value === "function") return "fn";
   if (Array.isArray(value)) return value.map(shape);
+  if (value && typeof value === "object" && "__filterKind" in value) return (value as unknown as { id: string }).id;
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shape(v)]));
   return value;
 }
 
-describe("defineColumns — 객체 하나가 헬퍼 생성자 하나와 같다", () => {
-  it("키 열 · 날짜 · 묶음 · props 통과구가 헬퍼로 만든 것과 같은 정의다 — 묶기 생략 유지 · 숫자 오른쪽이 기본", () => {
+describe("defineColumns — 객체 하나가 열 정의 하나", () => {
+  it("키 열 · 날짜 · 묶음 · props 통과구 — 묶기 생략 유지 · 숫자 오른쪽이 기본", () => {
     const fromObjects = defineColumns<Line>([
       { type: "number", key: "idx", header: "번호", sort: false },
       { type: "text", key: "customer.name", header: "고객", group: true, filter: { variant: "multiSelect" } },
       { type: "date", key: "ordered_at", header: "주문일", withTime: true },
       { header: "값", columns: [{ type: "number", key: "unit_price", header: "단가", props: { enableResizing: false } }] },
     ]);
-    const fromHelper = buildColumns<Line>([
-      h.number({ key: "idx", header: "번호", sort: false, align: "right" }),
-      h.text({ key: "customer.name", header: "고객", group: true, filter: { variant: "multiSelect" } }),
-      h.date({ key: "ordered_at", header: "주문일", withTime: true }),
-      { header: "값", columns: [h.number({ key: "unit_price", header: "단가", align: "right" }).setProps({ enableResizing: false })] },
+    const read = { accessorFn: "fn", cell: "fn" };
+    expect(shape(fromObjects)).toEqual([
+      { ...read, id: "idx", header: "번호", meta: { dataType: "number", align: "right" }, enableSorting: false,
+        filter: { kind: "number", variant: "number", operators: ["betweenInclusive", "outsideRange", "isEmpty"] } },
+      { ...read, id: "customer.name", header: "고객", meta: { dataType: "text" }, enableGrouping: true,
+        filter: { kind: "enum", variant: "multiSelect", operators: ["inArray", "notInArray"] } },
+      { ...read, id: "ordered_at", header: "주문일", meta: { dataType: "datetime" },
+        filter: { kind: "date", variant: "datetime", operators: ["betweenInclusive", "inPeriod", "isEmpty"] } },
+      { header: "값", columns: [{ ...read, id: "unit_price", header: "단가", meta: { dataType: "number", align: "right" }, enableResizing: false,
+        filter: { kind: "number", variant: "number", operators: ["betweenInclusive", "outsideRange", "isEmpty"] } }] },
     ]);
-    expect(shape(fromObjects)).toEqual(shape(fromHelper));
   });
 
-  it("줄임 꼴 — hidden · agg 이름 · 값 배열 선택지 · 필터 줄임 · 관계 fields 가 헬퍼의 긴 꼴과 같다", () => {
+  it("줄임 꼴 — hidden · agg 이름 · 값 배열 선택지 · 필터 줄임 · 관계 fields", () => {
     const fromObjects = defineColumns<Line>([
       { type: "text", key: "name", header: "이름", hidden: true, options: ["가", "나"], filter: "multiSelect" },
       { type: "number", key: "quantity", header: "수량", agg: "avg", filter: false, group: false, align: "left" },
@@ -52,16 +54,21 @@ describe("defineColumns — 객체 하나가 헬퍼 생성자 하나와 같다",
       { type: "relation", key: "customer", header: "고객", hidden: "always",
         fields: [{ key: "name", header: "이름", type: "text" }] },
     ]);
-    const fromHelper = buildColumns<Line>([
-      h.text({ key: "name", header: "이름", visibility: { column: "hidden" },
-        options: [{ value: "가", label: "가" }, { value: "나", label: "나" }], filter: { variant: "multiSelect" } }),
-      h.number({ key: "quantity", header: "수량", group: false, align: "left", agg: { aggregations: ["avg"] }, visibility: { filter: "hidden" } }),
-      h.number({ key: "unit_price", header: "단가", align: "right", agg: { aggregations: ["sum", "avg"] },
-        filter: { operators: OPERATORS_BY_VARIANT.number } }),
-      h.relation({ key: "customer", header: "고객", visibility: { column: "never", filter: "visible" },
-        innerColumns: [{ key: "name", label: "이름", type: "string" }] }),
+    const read = { accessorFn: "fn", cell: "fn" };
+    expect(shape(fromObjects)).toEqual([
+      { ...read, id: "name", header: "이름",
+        meta: { dataType: "text", visibility: "hidden", selectOptions: [
+          { label: "전체", value: "_ALL_SELECTED", labelKey: "allOption" }, { label: "가", value: "가" }, { label: "나", value: "나" }] },
+        filter: { kind: "enum", variant: "multiSelect", operators: ["inArray", "notInArray"], hidden: false } },
+      { ...read, id: "quantity", header: "수량", enableGrouping: false,
+        meta: { dataType: "number", visibility: "visible", enableAgg: true, aggregations: ["avg"], align: "left" },
+        filter: { kind: "number", variant: "number", operators: ["betweenInclusive", "outsideRange", "isEmpty"], hidden: true } },
+      { ...read, id: "unit_price", header: "단가", meta: { dataType: "number", enableAgg: true, aggregations: ["sum", "avg"], align: "right" },
+        filter: { kind: "number", variant: "number", operators: OPERATORS_BY_VARIANT.number } },
+      { ...read, id: "customer", header: "고객", enableSorting: false,
+        meta: { dataType: "text", visibility: "never", relationColumns: [{ key: "name", label: "이름", type: "string" }] },
+        filter: { kind: "relation", variant: "relation", operators: ["hasAny", "hasAll", "hasChild", "hasNotChild"], hidden: false } },
     ]);
-    expect(shape(fromObjects)).toEqual(shape(fromHelper));
   });
 
   it("관계 fields 의 options: load(fn) 은 편집기가 열릴 때 부르는 안쪽 loadOptions 로 간다", async () => {
@@ -151,8 +158,10 @@ describe("defineColumns — 객체 하나가 헬퍼 생성자 하나와 같다",
 
   it("display 열은 값을 읽지 않는다", () => {
     const [fromObject] = defineColumns<Line>([{ type: "display", id: "actions", header: "작업", cell: () => "x" }]);
-    const [fromHelper] = buildColumns<Line>([h.display({ id: "actions", header: "작업", cell: () => "x" })]);
-    expect(shape(fromObject)).toEqual(shape(fromHelper));
+    expect(shape(fromObject)).toEqual({
+      id: "actions", header: "작업", cell: "fn", meta: { dataType: "text", enableAgg: false }, enableSorting: false, enableGrouping: false,
+      filter: { kind: "text", variant: "text", operators: ["fuzzy", "equals", "empty"], hidden: true },
+    });
     expect("accessorFn" in fromObject!).toBe(false);
   });
 

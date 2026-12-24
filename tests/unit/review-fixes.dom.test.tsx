@@ -4,8 +4,6 @@ import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-libr
 import { useEffect, useMemo } from "react";
 import { defineColumns, useKokoTable, type TableColumnDefs, type TableRequest, type TableResponse } from "@koko-table/core";
 import { type TableQueryFn } from "../../packages/core/src/types/data";
-import { buildColumns } from "../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../packages/core/src/columns/helper";
 import { tableOptions, type TableBundle } from "../../packages/core/src/definition/types";
 import { useClientTable } from "../../packages/core/src/definition/useDefinition";
 import { aggregateValues, matchLinear } from "kokotable/engine";
@@ -32,12 +30,11 @@ afterEach(() => {
 const COLS = makeColumns();
 
 interface SRow { idx: number; status: string; region: string; amount: number }
-const sh = createColumnHelper<SRow>();
-const SCOLS: TableColumnDefs<SRow> = buildColumns<SRow>([
-  sh.number({ key: "idx", header: "번호" }),
-  sh.text({ key: "status", header: "상태", group: true }),
-  sh.text({ key: "region", header: "지역", group: true }),
-  sh.number({ key: "amount", header: "금액" }),
+const SCOLS: TableColumnDefs<SRow> = defineColumns<SRow>([
+  { type: "number", key: "idx", header: "번호" },
+  { type: "text", key: "status", header: "상태", group: true },
+  { type: "text", key: "region", header: "지역", group: true },
+  { type: "number", key: "amount", header: "금액" },
 ]);
 const ALL: SRow[] = [
   { idx: 1, status: "S3", region: "서울", amount: 100 },

@@ -2,8 +2,7 @@ import { renderers } from "./rendererKits";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { textKind, type FilterField } from "kokotable/engine";
-import { buildColumns } from "../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../packages/core/src/columns/helper";
+import { defineColumns } from "../../packages/core/src/columns/defineColumns";
 import { tableOptions } from "../../packages/core/src/definition/types";
 import { useClientTable } from "../../packages/core/src/definition/useDefinition";
 import { useTableInstance } from "../../packages/core/src/options/instance";
@@ -12,10 +11,9 @@ import {
 } from "kokotable/renderers/core";
 
 type Item = { name: string };
-const h = createColumnHelper<Item>();
 const definition = tableOptions<Item>({
   key: "shared-options",
-  columns: buildColumns<Item>([h.text({ key: "name", header: "상품" })]),
+  columns: defineColumns<Item>([{ type: "text", key: "name", header: "상품" }]),
   data: [{ name: "수건" }, { name: "연필" }],
   features: { globalFilter: true },
   row: { id: row => row.name },
@@ -111,7 +109,7 @@ it.each([...renderers, { kit: "HTML", view: null }])("$kit 교체 입력기에 �
 it.each(renderers)("$kit Enter로 교체 편집기를 열면 행 값과 스타일을 받고 변경을 취소할 수 있다", ({ view: { KokoTableScreen } }) => {
   const editable = tableOptions<Item>({
     key: "replace-editor", data: [{ name: "수건" }], row: { id: row => row.name },
-    columns: buildColumns<Item>([h.text({ key: "name", header: "상품", edit: true })]),
+    columns: defineColumns<Item>([{ type: "text", key: "name", header: "상품", edit: true }]),
   });
   function Orders() {
     const bundle = useClientTable(editable);

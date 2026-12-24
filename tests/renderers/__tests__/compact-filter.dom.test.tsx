@@ -1,19 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch } from "kokotable/engine";
 import { FilterArea } from "#kit";
 import { KokoProvider } from "#kit";
 
 interface Row { idx: number; customer: string; planned_process_date: string }
-const h = createColumnHelper<Row>();
 
 function makeColumns(layout?: "inline" | "compact"): TableColumnDefs<Row> {
-  return buildColumns<Row>([
-    h.text({ key: "customer", header: "거래처" }),
-    h.date({ key: "planned_process_date", header: "예정일", filter: { layout, operators: ["equals"], defaultOperator: "equals" } }),
+  return defineColumns<Row>([
+    { type: "text", key: "customer", header: "거래처" },
+    { type: "date", key: "planned_process_date", header: "예정일", filter: { layout, operators: ["equals"], defaultOperator: "equals" } },
   ]);
 }
 

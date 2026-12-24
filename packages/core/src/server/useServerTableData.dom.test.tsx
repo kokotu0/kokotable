@@ -1,18 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import { type TableColumnDefs, type TableRequest, type TableResponse } from "@koko-table/core";
 import { useTableSearch } from "kokotable/engine";
 import { useServerTableData } from "./useServerTableData";
 
 interface Row { idx: number; status: string; amount: number; planned_process_date?: string }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "status", header: "상태", options: [{ label: "완료", value: "완료" }] }),
-  helper.number({ key: "amount", header: "금액" }).setAgg({ aggregations: ["sum"] }),
-  helper.date({ key: "planned", header: "예정일", sort: { expandsTo: ["planned_process_date"] } }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "status", header: "상태", options: [{ label: "완료", value: "완료" }] },
+  { type: "number", key: "amount", header: "금액", agg: "sum" },
+  { type: "date", id: "planned", header: "예정일", value: (row) => row.planned_process_date, sort: { expandsTo: ["planned_process_date"] } },
 ]);
 
 describe("useServerTableData 는 TableSearch.request 를 그대로 보낸다", () => {
