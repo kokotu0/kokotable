@@ -1,10 +1,10 @@
 """Request size limits — a client request must not be able to make the server do unbounded work.
 
-`TableLimits` is configured once per `TableQuery` (or passed to `QueryBuilder`). Every limit
+`TableLimits` is configured once per `TableQuery`. Every limit
 that a request exceeds is a **400**, never a 500 from the driver (`too many SQL variables`,
 `LIKE pattern too complex`, `OFFSET must not be negative`).
 
-    TableQuery(Order, OrderOut, limits=TableLimits(max_page_size=500))
+    TableQuery(select(Order), response=OrderRow, limits=TableLimits(max_page_size=500))
 
 Defaults are generous enough for the kokotable frontend; only `max_page_size` is off by
 default, because the frontend's "fetch all rows" (export) sends `pageSize: PAGE_SIZE_ALL`.

@@ -95,7 +95,7 @@ export interface MatchContext {
 /**
  * 컬럼 필터 하나를 행에 적용한다.
  *
- * 분기 순서는 백엔드 `_apply_filter_by_type` 을 그대로 따른다 —
+ * 분기 순서는 네 백엔드와 같다 —
  * 순서가 어긋나면 같은 요청이 client/server 에서 다른 결과를 낸다.
  * (예: `between` 은 숫자·날짜·리스트 셋 다 지원하므로 컬럼 종류가 먼저 결정돼야 한다)
  *

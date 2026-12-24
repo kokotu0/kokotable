@@ -67,7 +67,7 @@ export function tableFieldSql(table: KokoTableOptions, alias: string, name: stri
 
 /**
  * 요청 하나의 조립 상태 — 경로 허용 · 해석 · 필요한 조인 · 가상 열 · 쌓인 조건.
- * Python `QueryBuilder` 의 경로 쪽(`authorize_path` · `PathResolver` · `_join_aliases` · `invalid_paths`)과 같은 일을 한다.
+ * Python `QueryBuilder` 의 경로 쪽(`authorize_path` · `PathResolver` · `invalid_paths`)과 같은 일을 한다.
  */
 export class Scope {
   readonly dialect: Dialect;

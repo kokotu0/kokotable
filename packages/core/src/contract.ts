@@ -71,7 +71,7 @@ export interface TableRequest {
 }
 
 /**
- * 서버 응답 봉투 — 백엔드 `StandardResponse` 의 `data`·`meta`·`groups`.
+ * 서버 응답 봉투 — 백엔드 `TableResponse` 의 `data`·`meta`·`groups`.
  *
  * 그룹 노드 조회(`grouping` 있고 `groupExpansion.path` 깊이 < `grouping` 깊이)면
  * `data` 는 비고 `groups.nodes` 가 차며 `meta.total_count` 는 **그 레벨의 전체 그룹 수**다.

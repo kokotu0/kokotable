@@ -87,7 +87,7 @@ export function warnSearchFieldsMismatch(request: TableRequest, response: TableR
   console.warn(
     Array.isArray(seen)
       ? `[kokotable] 서버가 전역 검색 대상 열 일부를 보지 않았습니다 — 보냄 ${JSON.stringify(sent)}, 서버가 본 열 ${JSON.stringify(seen)}. ` +
-          "빠진 열은 서버의 허용 열(global_filter_columns · 응답 모델 경계) 밖입니다. 두 모드의 검색 결과가 다를 수 있습니다."
+          "빠진 열은 서버의 표 선언이 검색을 허용하지 않은 열입니다. 두 모드의 검색 결과가 다를 수 있습니다."
       : "[kokotable] 서버 응답에 meta.globalFilterFields 가 없습니다 — 서버가 계약 0.101.0 보다 오래되어 " +
           "보낸 전역 검색 대상 열을 모르고 자기 규칙으로 찾았을 수 있습니다. 두 모드의 검색 결과가 다를 수 있습니다.",
   );

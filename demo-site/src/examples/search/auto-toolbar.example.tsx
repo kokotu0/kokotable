@@ -33,7 +33,7 @@ export default function Example({ source, opts }: ExampleProps<OrderRow>) {
   const table = useKokoTable({
     ...source,
     columns,
-    // 클라이언트 모드만 읽는다 — 데모 서버의 global_filter_columns 와 같은 칸이라 같은 검색어에 두 모드가 같은 건수
+    // 클라이언트 모드만 읽는다 — 데모 서버의 표 선언에 적은 search 와 같은 칸이라 같은 검색어에 두 모드가 같은 건수
     searchIn: ["order_no", "customer.name", "memo", "status", "channel", "items.product.name"],
   });
   return <KokoTable table={table} searchPlacement={opts.position} />;

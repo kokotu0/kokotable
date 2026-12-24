@@ -112,7 +112,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`TableRememberField`](api-kokotable.md#tablerememberfield) | 타입 | 기억할 화면 설정 항목 — 표의 `remember: { include }` 에 적는 이름이다 |  |
 | [`TableRememberOption`](api-kokotable.md#tablerememberoption) | 타입 | 표 정의의 `remember` — `true` 면 화면 설정을 모두, `{ include }` 면 고른 항목만 표 `key` 별로 localStorage 에 기억한다. |  |
 | [`TableRequest`](api-kokotable.md#tablerequest) | 타입 | 표 조회 요청. | [서버 모드 › 요청 — TableRequest](guides/server-mode.md#요청--tablerequest) |
-| [`TableResponse`](api-kokotable.md#tableresponse) | 타입 | 서버 응답 봉투 — 백엔드 `StandardResponse` 의 `data`·`meta`·`groups`. | [서버 모드 › koko 응답 — TableResponse](guides/server-mode.md#koko-응답--tableresponse) |
+| [`TableResponse`](api-kokotable.md#tableresponse) | 타입 | 서버 응답 봉투 — 백엔드 `TableResponse` 의 `data`·`meta`·`groups`. | [서버 모드 › koko 응답 — TableResponse](guides/server-mode.md#koko-응답--tableresponse) |
 | [`TableResponseMeta`](api-kokotable.md#tableresponsemeta) | 타입 | 서버 응답의 `meta` — 전체 건수 `total_count`(묶은 요청이면 그 레벨의 그룹 수)와 성공 · 실패 건수, 그 밖에 서버가 더 싣는 키를 담는다. | [Python 백엔드 API › 응답](guides/backend-python-api.md#응답) |
 | [`TableRowAction`](api-kokotable.md#tablerowaction) | 타입 | 행 작업 하나 — 작업 열의 단추와 오른쪽 클릭 메뉴 항목으로 함께 그려진다 |  |
 | [`TableRowActions`](api-kokotable.md#tablerowactions) | 타입 | 행 작업 — 작업 목록 하나가 기본 꼴이다. |  |
@@ -800,7 +800,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`TableContent`](api-table-components.md#tablecontent) | 컴포넌트 · 값 | 표 본문 | [모양 바꾸기 › 앱의 모든 표에 적용하기](guides/shapes.md#앱의-모든-표에-적용하기) |
 | [`TableContentProps`](api-table-props.md#tablecontentprops) | 타입 | 표 본문의 props — `useTableScreen().content` 를 그대로 펼쳐 넣고, 그 위에 그리기 설정을 얹는다. |  |
 | [`TableRequest`](api-table-props.md#tablerequest) | 타입 | `kokotable`과 같은 선언입니다. 표 조회 요청. | [서버 모드 › 요청 — TableRequest](guides/server-mode.md#요청--tablerequest) |
-| [`TableResponse`](api-table-props.md#tableresponse) | 타입 | `kokotable`과 같은 선언입니다. 서버 응답 봉투 — 백엔드 `StandardResponse` 의 `data`·`meta`·`groups`. | [서버 모드 › koko 응답 — TableResponse](guides/server-mode.md#koko-응답--tableresponse) |
+| [`TableResponse`](api-table-props.md#tableresponse) | 타입 | `kokotable`과 같은 선언입니다. 서버 응답 봉투 — 백엔드 `TableResponse` 의 `data`·`meta`·`groups`. | [서버 모드 › koko 응답 — TableResponse](guides/server-mode.md#koko-응답--tableresponse) |
 | [`TableRoot`](api-table-components.md#tableroot) | 컴포넌트 | 부품을 원하는 자리에 놓는 표 — 안의 부품이 prop 없이 이 표를 쓴다. | [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot) |
 | [`TableRootProps`](api-table-props.md#tablerootprops) | 타입 | `TableRoot` 의 props — 이미 만든 표(`table`)나, 안에서 만들 옵션(`options`) 가운데 하나 |  |
 | [`TableSource`](api-table-props.md#tablesource) | 타입 | `kokotable`과 같은 선언입니다. 자료 자리 — 둘 중 하나만. |  |

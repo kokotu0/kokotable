@@ -164,7 +164,7 @@ export async function materializeRows(
   return out;
 }
 
-/** 표 응답 — Python `TableResponse`(StandardResponse) 와 같은 JSON. */
+/** 표 응답 — Python `TableResponse` 와 같은 JSON. */
 export interface TableResponse<Row = Record<string, unknown>> {
   success: true;
   message: "Success";
