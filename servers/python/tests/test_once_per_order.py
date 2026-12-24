@@ -1,0 +1,237 @@
+"""줄로 묶거나 줄의 값을 함께 집계해도 주문의 값은 주문마다 한 번만 더한다. 건수는 줄이 아니라 주문의 수다.
+
+씨앗의 금액: 완료 1(의자 1 · 책상 9) · 2(의자 5 · 의자 6), 대기 3(선반 3) · 4(줄 없음).
+"""
+
+from typing import Any, List
+
+import pytest
+from sqlmodel import Session
+
+from kokotable_server import GroupAggregation, HTTPException, PivotSpec, TableQuery
+
+from .lists import Note, Shipment, filters, request, shipments_db, shipments_statements  # noqa: F401  fixture `db` · `statements`
+
+PATHS = ["lines.*", "lines.parts.code", "lines.parts.qty", "lines.shipment.amount", "notes.*", "buyer.name", "buyer.balance"]
+LISTED = GroupAggregation(id="listed", types={"number"}, compute=lambda values: sorted(values, key=str))
+SHIPMENTS = TableQuery(Shipment, extra_paths=PATHS, aggregations=[LISTED])
+
+
+def nodes(session: Session, grouping: List[str], aggregation: dict, path: tuple = (), **more) -> dict:
+    """{그룹 값: (건수, 집계)}"""
+    opened = {"path": [{"key": key, "value": value} for key, value in path], "offset": 0, "limit": 100}
+    page = SHIPMENTS.run(session, request(grouping=grouping, aggregation=aggregation, groupExpansion=opened, **more))
+    return {node.group_value: (node.count, node.aggregates) for node in page.groups.nodes}
+
+
+def facts(session: Session, rows: List[str], values: List[str], columns: List[str] = (), agg: str = "SUM", **more) -> dict:
+    """{축 값(소계는 접은 축을 뺀 것): 집계 값}. 값이 하나면 그 값만."""
+    source = more.pop("request", None)
+    result = pivot(session, rows, values, columns, agg, request=source, **more)
+    return {
+        tuple(fact.dim_values.values()): [fact.values[f"{value}@@{agg}"] for value in values] for fact in result.facts
+    }
+
+
+def pivot(session: Session, rows, values, columns=(), agg="SUM", request=None, **more) -> Any:
+    spec = PivotSpec.model_validate(
+        {
+            "axes": [[{"source": path} for path in rows], [{"source": path} for path in columns]],
+            "values": [{"source": value, "agg": agg, "aggs": [agg]} for value in values],
+            **more,
+        }
+    )
+    return SHIPMENTS.pivot(session, spec, request)
+
+
+# ── 묶기 ──────────────────────────────
+
+
+def test_a_group_by_a_line_column_adds_each_order_once(db: Session) -> None:
+    """2번 주문에는 의자 줄이 둘이다 — 금액 2 를 두 번 더해 5 였고, 건수는 줄 3 이었다."""
+    found = nodes(db, ["lines.product"], {"amount": ["sum", "avg", "min", "max", "count", "count_distinct"], "lines.qty": ["sum"]})
+    assert found == {
+        "의자": (2, {"amount": {"sum": 3, "avg": 1.5, "min": 1, "max": 2, "count": 2, "count_distinct": 2}, "lines.qty": {"sum": 12}}),
+        "책상": (1, {"amount": {"sum": 1, "avg": 1, "min": 1, "max": 1, "count": 1, "count_distinct": 1}, "lines.qty": {"sum": 9}}),
+        "선반": (1, {"amount": {"sum": 3, "avg": 3, "min": 3, "max": 3, "count": 1, "count_distinct": 1}, "lines.qty": {"sum": 3}}),
+    }
+
+
+def test_line_values_under_a_group_of_orders(db: Session) -> None:
+    """줄이 없는 주문도 남고, 부품까지 펼쳐도 줄의 수량은 줄마다 한 번이다."""
+    wanted = {"amount": ["sum"], "lines.qty": ["sum", "avg", "count"], "lines.parts.qty": ["sum"]}
+    assert nodes(db, ["status"], wanted) == {
+        "완료": (2, {"amount": {"sum": 3}, "lines.qty": {"sum": 21, "avg": 5.25, "count": 4}, "lines.parts.qty": {"sum": 24}}),
+        "대기": (2, {"amount": {"sum": 7}, "lines.qty": {"sum": 3, "avg": 3, "count": 1}, "lines.parts.qty": {"sum": None}}),
+    }
+
+
+def test_two_lists_do_not_multiply_each_other(db: Session) -> None:
+    db.add_all([Note(shipment_idx=1, kind="전화"), Note(shipment_idx=1, kind="방문"), Note(shipment_idx=1, kind="방문")])
+    db.commit()
+    wanted = {"amount": ["sum"], "lines.qty": ["sum"], "notes.idx": ["count"], "notes.kind": ["count_distinct"]}
+    both = nodes(db, ["status"], wanted)["완료"]
+    assert both == (2, {"amount": {"sum": 3}, "lines.qty": {"sum": 21}, "notes.idx": {"count": 3}, "notes.kind": {"count_distinct": 2}})
+    assert nodes(db, ["notes.kind"], {"amount": ["sum"], "lines.qty": ["sum"]}) == {
+        "방문": (1, {"amount": {"sum": 1}, "lines.qty": {"sum": 10}}),
+        "전화": (1, {"amount": {"sum": 1}, "lines.qty": {"sum": 10}}),
+    }
+
+
+def test_an_app_aggregation_gets_each_value_once(db: Session) -> None:
+    wanted = {"amount": ["listed"], "lines.qty": ["listed"], "lines.parts.qty": ["listed"]}
+    assert nodes(db, ["status"], wanted) == {
+        "완료": (2, {"amount": {"listed": [1, 2]}, "lines.qty": {"listed": [1, 5, 6, 9]}, "lines.parts.qty": {"listed": [1, 1, 4, 9, 9]}}),
+        "대기": (2, {"amount": {"listed": [3, 4]}, "lines.qty": {"listed": [3]}, "lines.parts.qty": {"listed": []}}),
+    }
+
+
+def test_a_column_of_the_order_read_from_the_line(db: Session) -> None:
+    """목록 뒤의 하나만 연결된 행은 줄마다 한 번 더한다."""
+    assert nodes(db, ["status"], {"lines.shipment.amount": ["sum"]})["완료"] == (2, {"lines.shipment.amount": {"sum": 6}})
+
+
+def test_inner_levels_keep_the_rule(db: Session) -> None:
+    wanted = {"amount": ["sum"], "lines.qty": ["sum"]}
+    steps = ["status", "lines.product"]
+    assert nodes(db, steps, wanted)["완료"] == (2, {"amount": {"sum": 3}, "lines.qty": {"sum": 21}})
+    assert nodes(db, steps, wanted, path=(("status", "완료"),)) == {
+        "의자": (2, {"amount": {"sum": 3}, "lines.qty": {"sum": 12}}),
+        "책상": (1, {"amount": {"sum": 1}, "lines.qty": {"sum": 9}}),
+    }
+
+
+def test_a_filter_on_the_list_chooses_the_lines_that_are_added(db: Session) -> None:
+    """묶기와 피벗의 합이 같다. 집계를 더해도 건수는 묶지 않은 표에 나오는 주문의 수다."""
+    chairs = filters(("lines.product", "equals", "의자"))
+    assert nodes(db, ["status"], {"amount": ["sum"], "lines.qty": ["sum"]}, **chairs) == {
+        "완료": (2, {"amount": {"sum": 3}, "lines.qty": {"sum": 12}})
+    }
+    assert facts(db, ["status"], ["amount", "lines.qty"], request=request(**chairs)) == {("완료",): [3, 12]}
+
+    # 1번은 의자와 9개짜리 책상이 따로 있다 — 표에는 나오지만 둘 다 맞는 줄은 없다
+    both = filters(("lines.product", "equals", "의자"), ("lines.qty", "greaterThan", 8))
+    assert [row.idx for row in SHIPMENTS.run(db, request(**both)).data] == [1]
+    assert nodes(db, ["status"], {"amount": ["sum"]}, **both) == {"완료": (1, {"amount": {"sum": 1}})}
+    assert nodes(db, ["status"], {"amount": ["sum"], "lines.qty": ["sum", "listed"]}, **both) == {
+        "완료": (1, {"amount": {"sum": 1}, "lines.qty": {"sum": None, "listed": []}})
+    }
+
+
+def test_a_filter_on_the_inner_list_chooses_lines_too(db: Session) -> None:
+    """다리가 든 줄은 의자 1 · 5 · 6 이다."""
+    legs = filters(("lines.parts.code", "equals", "다리"))
+    wanted = {"lines.qty": ["sum"], "lines.parts.qty": ["sum"]}
+    assert nodes(db, ["status"], wanted, **legs) == {"완료": (2, {"lines.qty": {"sum": 12}, "lines.parts.qty": {"sum": 14}})}
+    assert nodes(db, ["lines.product"], wanted, **legs) == {"의자": (2, {"lines.qty": {"sum": 12}, "lines.parts.qty": {"sum": 14}})}
+
+
+@pytest.mark.parametrize("key", ["buyer.balance", "buyer", "lines", "lines.parts"])
+def test_what_cannot_be_added_is_400(db: Session, key: str) -> None:
+    """하나만 연결된 행의 값과 관계 자체는 집계하지 않는다 — 전에는 말없이 빠졌다."""
+    table = TableQuery(Shipment, extra_paths=[*PATHS, "buyer", "lines", "lines.parts"])
+    for grouping in (["status"], []):
+        with pytest.raises(HTTPException) as error:
+            table.run(db, request(grouping=grouping, aggregation={key: ["sum"]}))
+        assert (error.value.status_code, error.value.detail) == (400, f"집계할 수 없는 열 — '{key}'")
+
+
+def test_a_closed_line_column_cannot_be_added(db: Session) -> None:
+    with pytest.raises(HTTPException) as error:
+        TableQuery(Shipment, extra_paths=["lines.product"]).run(db, request(grouping=["status"], aggregation={"lines.qty": ["sum"]}))
+    assert (error.value.status_code, "허용되지 않은" in error.value.detail) == (400, True)
+
+
+def test_an_opened_group_shows_each_order_once(db: Session, statements: List[str]) -> None:
+    def opened(value: str, offset: int = 0, limit: int = 10, **more):
+        path = {"path": [{"key": "lines.product", "value": value}], "offset": offset, "limit": limit}
+        page = SHIPMENTS.run(db, request(grouping=["lines.product"], groupExpansion=path, **more))
+        return [row.idx for row in page.data], page.meta.total_count
+
+    assert opened("의자") == ([2, 1], 2)
+    assert opened("의자", offset=1, limit=1) == ([1], 2)
+    assert opened("의자", sorting=[{"id": "buyer.name", "desc": False}, {"id": "amount", "desc": False}]) == ([1, 2], 2)
+    assert opened("의자", **filters(("lines.qty", "greaterThan", 5))) == ([2], 1)  # 같은 줄이 의자이고 5개를 넘는다
+    assert opened("의자", aggregation={"lines.qty": ["sum"]}) == ([2, 1], 2)
+    assert opened("없음") == ([], 0)
+
+    named = {"virtualColumns": {"who": {"expr": "{buyer.name}/{amount}", "type": "string"}}}
+    path = {"path": [{"key": "lines.product", "value": "의자"}], "offset": 0, "limit": 10}
+    rows = SHIPMENTS.run(db, request(grouping=["lines.product"], groupExpansion=path, **named)).data
+    assert [row.who for row in rows] == ["가람/2", "가람/1"]
+
+
+def test_no_list_no_change_and_no_more_statements(db: Session, statements: List[str]) -> None:
+    statements.clear()
+    nodes(db, ["buyer.name"], {"amount": ["sum"]})
+    facts(db, ["status"], ["amount"], subtotals=True)
+    assert not any("row_number" in statement for statement in statements)
+    statements.clear()
+    nodes(db, ["lines.product"], {"amount": ["sum"], "lines.qty": ["sum"], "lines.parts.qty": ["sum"]})
+    assert len(statements) == 1
+
+
+# ── 피벗 ──────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "agg, chairs, shelf", [("SUM", 3, 3), ("AVG", 1.5, 3), ("COUNT", 2, 1), ("COUNT_DISTINCT", 2, 1), ("MIN", 1, 3), ("MAX", 2, 3)]
+)
+def test_a_pivot_by_a_line_column_adds_each_order_once(db: Session, agg: str, chairs: float, shelf: float) -> None:
+    found = facts(db, ["lines.product"], ["amount"], agg=agg)
+    assert (found[("의자",)], found[("선반",)]) == ([chairs], [shelf])
+
+
+def test_a_line_value_beside_an_order_value(db: Session) -> None:
+    """상태별 금액이 3 인데 하위 수량을 값에 더하면 6 이 됐다."""
+    assert facts(db, ["status"], ["amount"]) == {("완료",): [3], ("대기",): [7]}
+    found = facts(db, ["status"], ["amount", "lines.qty", "lines.parts.qty"])
+    assert found == {("완료",): [3, 21, 24], ("대기",): [7, 3, 0]}
+    assert pivot(db, ["status"], ["amount", "lines.qty"]).total_source_rows == 4
+
+
+def test_every_subtotal_counts_the_order_again_from_the_source(db: Session) -> None:
+    """칸을 더하면 1번 주문이 의자와 책상에 한 번씩 들어간다 — 소계는 축을 접은 뒤에 한 번만 센다."""
+    result = pivot(db, ["status"], ["amount", "lines.qty"], columns=["lines.product"], subtotals=True)
+    found = {
+        tuple(fact.dim_values.items()): tuple(fact.values.values()) for fact in result.facts
+    }
+    status, product = "status", "lines.product"
+    assert found == {
+        ((status, "대기"), (product, "선반")): (3, 3),
+        ((status, "대기"), (product, None)): (4, 0),
+        ((status, "완료"), (product, "의자")): (3, 12),
+        ((status, "완료"), (product, "책상")): (1, 9),
+        ((status, "대기"),): (7, 3),
+        ((status, "완료"),): (3, 21),
+        ((product, "선반"),): (3, 3),
+        ((product, "의자"),): (3, 12),
+        ((product, "책상"),): (1, 9),
+        ((product, None),): (4, 0),
+        (): (10, 24),
+    }
+
+
+def test_a_page_of_rows_and_its_totals(db: Session) -> None:
+    """쪽의 소계는 그 쪽의 행만 센다 — 1번 주문은 의자 줄이 먼저여도 책상 쪽에 들어간다."""
+    paged = {"group_pagination": {"enabled": True, "page": 3, "page_size": 1}, "subtotals": True}
+    result = pivot(db, ["lines.product"], ["amount"], columns=["status"], **paged)
+    assert result.total_row_groups == 4  # 선반 · 의자 · 책상 · 줄 없음
+    assert [(tuple(fact.dim_values.values()), fact.values["amount@@SUM"]) for fact in result.facts] == [
+        (("책상", "완료"), 1), (("책상",), 1), (("완료",), 1), ((), 1),
+    ]
+
+
+def test_a_page_is_chosen_by_the_order_value_once(db: Session) -> None:
+    """금액 합의 내림차순 — 줄마다 더하면 의자가 5 로 맨 앞에 온다."""
+    first = {"group_pagination": {"enabled": True, "page": 1, "page_size": 1}, "sort": {"value": "amount", "agg": "SUM", "direction": "desc"}}
+    assert facts(db, ["lines.product"], ["amount"], **first) == {(None,): [4]}
+
+
+def test_a_page_sorted_by_one_line_column(db: Session) -> None:
+    """책상 열로 정렬하면 완료가 앞이다 — 1번 주문의 첫 줄은 의자다."""
+    paged = {
+        "group_pagination": {"enabled": True, "page": 1, "page_size": 1},
+        "sort": {"value": "amount", "agg": "SUM", "column": {"lines.product": "책상"}, "direction": "desc"},
+    }
+    assert set(facts(db, ["status"], ["amount"], columns=["lines.product"], **paged)) == {("완료", "의자"), ("완료", "책상")}

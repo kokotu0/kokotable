@@ -420,7 +420,7 @@ class ColumnFilterMixin:
             exists = self._to_many_exists_condition(
                 info.path,
                 lambda col: [condition(col)],
-                expanded=(*self.request.grouping, *self._declared_paths, *self._pivot_paths),
+                expanded=(*self.request.grouping, *self._declared_paths, *self._expanded_paths),
             )
             if exists is not None:
                 return exists

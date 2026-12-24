@@ -14,6 +14,8 @@ GroupMixin에서 집계 로직을 분리.
 컬럼의 개수 집계가 타입 검사에서 조용히 버려진다.
 `count` 는 NULL 을 세지 않고(`COUNT(col)`), 중복은 센다 — 중복을 접는 쪽은 `count_distinct` 다.
 `count_true` 는 boolean 전용이며 참인 행만 센다.
+
+목록을 지나는 열(`details.quantity`)도 집계한다. 목록을 펼친 문장에서 값을 한 번씩만 더하는 일은 `Once` 가 한다.
 """
 
 from __future__ import annotations
@@ -27,9 +29,8 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import JSON, func, type_coerce
+from sqlalchemy import JSON, and_, case, func, select, type_coerce
 from sqlalchemy import cast as sa_cast
-from sqlalchemy.sql.selectable import Subquery
 from sqlalchemy.types import Boolean, Date, DateTime, Float, Integer, Numeric, TypeDecorator
 
 from ..expression import translate_computed_field
@@ -115,6 +116,7 @@ class _GroupValues(TypeDecorator):
         self.column_type = column_type
 
     def process_result_value(self, values, dialect):
+        values = values or []  # 더할 줄이 하나도 없는 그룹 — PostgreSQL 은 NULL 을 준다
         if isinstance(self.column_type, Boolean):
             return [bool(v) if v is not None else None for v in values]
         if isinstance(self.column_type, DateTime):
@@ -122,12 +124,82 @@ class _GroupValues(TypeDecorator):
         return values
 
 
+#: 목록을 펼친 원본에 함께 싣는 기본 키 — 뒤에 순번과 목록의 경로가 붙는다(`__koko_key1.lines`). 표의 행은 경로가 비었다
+ROW_KEY = "__koko_key"
+#: 이 줄의 값을 더하는가 — 집계가 읽는 목록에 필터를 걸었을 때만 싣는다
+ADDED = "__koko_added"
+
+
+def row_keys(columns: Mapping[str, Any]) -> dict[str, list]:
+    """{펼친 목록의 경로: 기본 키 열}. 펼친 목록이 없는 원본이면 비어 있다."""
+    keys: dict[str, list] = {}
+    for name, column in columns.items():
+        if name.startswith(ROW_KEY):
+            keys.setdefault(name.partition(".")[2], []).append(column)
+    return keys
+
+
+def _inside(path: str, outer: str) -> bool:
+    return not outer or path == outer or path.startswith(f"{outer}.")
+
+
+class Once:
+    """목록을 펼친 원본에서 값마다 그 주인을 한 번만 세게 한다.
+
+    줄로 펼치면 주문 한 건이 줄 수만큼 놓여, 그대로 더하면 주문의 금액이 줄 수만큼 불어난다. 값의 주인은 경로가 지나는
+    마지막 목록의 행이고, 지나는 목록이 없으면 표의 행이다. 묶는 값(`by`)마다 주인의 첫 줄에만 값을 남긴다. 그래서
+    소계처럼 묶는 값이 다른 문장은 저마다 새로 만들고, 행을 줄이는 조건(`where`)은 첫 줄을 고르기 전에 건다.
+    펼친 목록이 없으면 원본을 그대로 쓴다 — `where` 는 부르는 쪽이 건다.
+    """
+
+    def __init__(self, source: Any, by: Iterable[Any], where: Any = None):
+        self.rows, self.columns = source, source.c
+        self._first: dict[str, Any] = {}  # {주인의 경로: 그 값을 더할 줄의 조건}
+        keys = row_keys(source.c)
+        if not keys:
+            return
+        numbers = {}
+        for path in keys:
+            if all(_inside(path, other) for other in keys):
+                continue  # 가장 안쪽 목록의 행은 겹치지 않는다
+            owner = [key for outer, found in keys.items() if _inside(path, outer) for key in found]
+            if path and ADDED in source.c:
+                owner.append(source.c[ADDED])
+            numbers[path] = func.row_number().over(partition_by=[*by, *owner]).label(f"__koko_first{len(numbers)}")
+        rows = select(*source.c, *numbers.values())
+        self.rows = (rows if where is None else rows.where(where)).subquery()
+        selected = list(self.rows.c)
+        self.columns = dict(zip(source.c.keys(), selected))
+        first = dict(zip(numbers, selected[len(self.columns) :]))
+        for path, found in row_keys(self.columns).items():
+            conditions = [first[path] == 1] if path in first else []
+            if path:
+                conditions.append(found[0].is_not(None))  # 줄이 없는 주문의 빈 줄은 값이 아니다
+                if ADDED in self.columns:
+                    conditions.append(self.columns[ADDED])
+            self._first[path] = and_(*conditions)
+
+    def first(self, name: str) -> Any:
+        """열 `name` 의 값을 더할 줄의 조건 — 펼친 목록이 없으면 None."""
+        owners = [path for path in self._first if not path or name.startswith(f"{path}.")]
+        return self._first[max(owners, key=len)] if owners else None
+
+    def value(self, name: str) -> Any:
+        """집계할 열 — 더하지 않을 줄에서는 NULL 이라 내장 집계가 모두 건너뛴다."""
+        first = self.first(name)
+        return self.columns[name] if first is None else case((first, self.columns[name]))
+
+    def count(self) -> Any:
+        """표의 행(주문)의 수 — 펼친 줄의 수가 아니다."""
+        return func.count(case((self._first[""], 1))) if self._first else func.count()
+
+
 class AggMixin:
     """집계 expression 생성 Mixin (GroupMixin에 상속)"""
 
     def _build_aggregate_expressions(
         self: "QueryBuilder",  # pyright: ignore[reportGeneralTypeIssues]
-        subquery: Subquery,
+        once: Once,
         group_column_labels: set,
     ) -> list:
         """
@@ -155,11 +227,11 @@ class AggMixin:
         for col_name, agg_fns in aggregation.items():
             if col_name in skip_columns:
                 continue
-            if col_name not in subquery.c:
+            if col_name not in once.columns:
                 logger.warning(f"집계 대상 컬럼 '{col_name}'이 서브쿼리에 없음. 건너뜀.")
                 continue
 
-            sa_col = subquery.c[col_name]
+            sa_col = once.value(col_name)
             col_type = _classify_column_type(sa_col.type)
             valid_fns = _VALID_AGG_BY_TYPE.get(col_type, set())
 
@@ -172,7 +244,11 @@ class AggMixin:
                     # 쪽을 자르기 전 같은 GROUP BY 에서 모아야 필터와 데이터 범위가 내장 집계와 일치한다.
                     sqlite = self.session is not None and self.session.get_bind().dialect.name == "sqlite"
                     collect = func.json_group_array if sqlite else func.json_agg
-                    values = type_coerce(collect(sa_col), _GroupValues(sa_col.type))
+                    collected = collect(once.columns[col_name])
+                    first = once.first(col_name)
+                    if first is not None:
+                        collected = collected.filter(first)
+                    values = type_coerce(collected, _GroupValues(sa_col.type))
                     agg_exprs.append(values.label(f"{col_name}__{agg_fn}"))
                     continue
                 if agg_fn not in _AGG_FN_MAP:

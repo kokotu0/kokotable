@@ -23,7 +23,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, List, Optional, Tuple, cast
 
-from sqlalchemy import Select, asc, desc, false, func
+from sqlalchemy import Select, and_, asc, desc, false, func
 from sqlalchemy.orm import RelationshipProperty
 from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import select
@@ -36,8 +36,8 @@ from kokotable_server.request import GroupExpansion, GroupState, Pagination
 from kokotable_server.serialize import GroupNode, GroupsResult
 
 from ..filters.coerce import UTC_DATETIME, coerce_value, datetime_param, number_param, python_type, to_datetime
-from ..filters.column import _coerce_enum_filter_value
-from .aggregate import AGGREGATION_SKIPPED_KEYS, AggMixin
+from ..filters.column import ANY_OF_SEPARATOR, _coerce_enum_filter_value
+from .aggregate import ADDED, AGGREGATION_SKIPPED_KEYS, AggMixin, Once
 from .transforms import path_value_fits, transform_expr, unit_mismatch
 
 logger = logging.getLogger(__name__)
@@ -274,7 +274,33 @@ class GroupMixin(AggMixin):
             if key not in AGGREGATION_SKIPPED_KEYS and key not in self._aggregation_keys_checked:
                 self._authorize(key, "aggregation")
         self._collect_group_path(expansion)
+        if self._group_state.mode == "groups":
+            self._expand_aggregated_lists()
         return self
+
+    def _expand_aggregated_lists(self: "QueryBuilder") -> None:  # pyright: ignore[reportGeneralTypeIssues]
+        """집계가 읽는 목록을 붙인다 — 줄이 없는 주문도 남게 LEFT 로.
+
+        그 목록에 건 필터는 맞는 줄의 값만 더하게도 한다(피벗의 값과 같다). 어느 주문을 셀지는 이미 건 조건이 정하므로
+        집계를 더해도 건수가 바뀌지 않는다.
+        """
+        aggregated = [key for key in self.request.aggregation or {} if "." in key and key not in self.extras]
+        before = set(self.joins)
+        for key in aggregated:
+            self.extras[key] = self._column(key, isouter=True)
+        added = [path for path in self._lists() if path not in before]
+        if not added or self.invalid_paths:
+            return
+        self._expanded_paths = (*self._expanded_paths, *aggregated)
+        chosen, self.conditions = self.conditions, []
+        for batch in (self.request, *self.request.filterStages):
+            on_lists = [
+                column_filter
+                for column_filter in batch.columnFilters
+                if any(part.strip().startswith(f"{path}.") for path in added for part in column_filter.id.split(ANY_OF_SEPARATOR))
+            ]
+            self._collect_filters(batch, on_lists)
+        self._line_conditions, self.conditions = self.conditions, chosen
 
     def _collect_group_path(
         self: "QueryBuilder",  # pyright: ignore[reportGeneralTypeIssues]
@@ -329,9 +355,12 @@ class GroupMixin(AggMixin):
             return None
         next_label = gs.labels[len(gs.expansion.path)]
 
-        relevant_extras = [(col, label) for col, label in gs.extra_columns if label == next_label]
-        filtered_subquery = self._build_filtered_subquery(self._statement(), relevant_extras)
-        sub_col = filtered_subquery.c[next_label]
+        extras = [(col, label) for col, label in gs.extra_columns if label == next_label] + self._row_keys()
+        if self._line_conditions:
+            extras.append((and_(*self._line_conditions), ADDED))
+        filtered_subquery = self._build_filtered_subquery(self._statement(), extras)
+        once = Once(filtered_subquery, [filtered_subquery.c[next_label]])
+        sub_col = once.columns[next_label]
 
         # 정렬 — 빈 그룹(NULL)은 방향과 상관없이 맨 뒤. DB 기본에 맡기면 SQLite 는
         # 오름차순에서 앞, PostgreSQL 은 뒤라 같은 요청의 첫 그룹 페이지가 DB 마다 달랐다.
@@ -342,12 +371,12 @@ class GroupMixin(AggMixin):
         # 집계 (AggMixin) — 타입 안전 검증 포함
         # 묶는 단위로 묶었으면 원래 열도 이 단계의 집계에서 뺀다 — 클라이언트처럼 묶은 열 자신은 집계하지 않는다
         skipped = {next_label, gs.original_name_map[next_label]}
-        agg_exprs = self._build_aggregate_expressions(filtered_subquery, skipped)
+        agg_exprs = self._build_aggregate_expressions(once, skipped)
 
         return (
             select(
                 sub_col,
-                func.count().label("_count"),
+                once.count().label("_count"),  # 건수는 표의 행(주문)의 수다
                 func.count().over().label("_total"),  # LIMIT 전 전체 그룹 수 (윈도우)
                 *agg_exprs,
             )
