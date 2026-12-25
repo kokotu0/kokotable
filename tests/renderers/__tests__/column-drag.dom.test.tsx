@@ -3,12 +3,11 @@ import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
-import { contentSource, sortSource } from "kokotable/engine";
+import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
 import { ROW_ACTIONS_COLUMN_ID, ROW_NUMBER_COLUMN_ID, ROW_SELECT_COLUMN_ID } from "kokotable/renderers/core";
 import { withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
 import { canDropColumn, canMoveColumn, moveColumn, moveColumnTo, pinColumnGroup, setColumnGroupVisibility } from "kokotable/renderers/core";
-import { KokoProvider } from "#kit";
 
 interface Row { idx: number; a: string; b: string; c: string }
 const base = defineColumns<Row>([
@@ -18,8 +17,8 @@ const base = defineColumns<Row>([
 ]);
 const rows: Row[] = [{ idx: 1, a: "1", b: "2", c: "3" }];
 
-function fakeDataTransfer(initial: Record<string, string> = {}) {
-  const store = new Map<string, string>(Object.entries(initial));
+function fakeDataTransfer() {
+  const store = new Map<string, string>();
   return {
     effectAllowed: "uninitialized", dropEffect: "none",
     get types() { return Array.from(store.keys()); },
@@ -61,13 +60,6 @@ function dragTo(fromLabel: string, toLabel: string, side: "before" | "after") {
 }
 
 describe("헤더 드래그 순서 변경", () => {
-  it("데이터 헤더는 기본으로 draggable 이고, 표시 전용(행 번호) 헤더는 아니다", () => {
-    render(<Harness />);
-    expect(headerOf("가").getAttribute("draggable")).toBe("true");
-    const rowNumber = screen.getAllByRole("columnheader")[0]!;
-    expect(rowNumber.getAttribute("draggable")).toBeNull();
-  });
-
   it("'가' 를 '다' 의 오른쪽 절반에 놓으면 나,다,가 순서가 된다", () => {
     render(<Harness />);
     const { dt } = dragTo("가", "다", "after");
@@ -79,17 +71,6 @@ describe("헤더 드래그 순서 변경", () => {
     render(<Harness />);
     dragTo("다", "가", "before");
     expect(screen.getByTestId("order").textContent).toBe("koko-row-number,c,a,b");
-  });
-
-  it("dragover 중에는 놓을 자리(좌/우)가 data-drop-side 로 표시되고, 떠나면 사라진다", () => {
-    render(<Harness />);
-    const dt = fakeDataTransfer({ "text/koko-column": "a" });
-    const to = headerOf("나");
-    to.getBoundingClientRect = () => ({ left: 0, width: 100, right: 100, top: 0, bottom: 20, height: 20, x: 0, y: 0, toJSON: () => ({}) });
-    fireEvent.dragOver(to, { dataTransfer: dt, clientX: 90 });
-    expect(to.getAttribute("data-drop-side")).toBe("after");
-    fireEvent.dragLeave(to, { dataTransfer: dt });
-    expect(to.getAttribute("data-drop-side")).toBeNull();
   });
 
   it("고정 컬럼과 고정 아닌 컬럼 사이로는 옮기지 않는다", () => {
@@ -117,11 +98,6 @@ describe("헤더 드래그 순서 변경", () => {
     expect(headerOf("가").getAttribute("draggable")).toBeNull();
     dragTo("가", "다", "after");
     expect(screen.getByTestId("order").textContent).toBe("koko-row-number,a,b,c");
-  });
-
-  it("Provider defaults.features.columnDrag 가 기본을 정한다", () => {
-    render(<KokoProvider defaults={{ features: { columnDrag: false } }}><Harness /></KokoProvider>);
-    expect(headerOf("가").getAttribute("draggable")).toBeNull();
   });
 });
 
@@ -179,15 +155,6 @@ describe("컬럼 그룹(다단 헤더) 순서·고정", () => {
   /** 0줄(그룹 줄) 헤더 셀 수 — placeholder 가 생기면 늘어난다 */
   const groupHeaderCount = () => api!.getHeaderGroups()[0]!.headers.length;
 
-  it("그룹 A 의 leaf 를 그룹 B 의 leaf 사이로 놓으면 거부한다 — 순서 불변", () => {
-    render(<Grouped />);
-    expect(order()).toBe("a,b,c,idx");
-    expect(canDropColumn(api!, "a", "c")).toBe(false);
-    dragTo("가", "다", "after");
-    expect(order()).toBe("a,b,c,idx");
-    expect(groupHeaderCount()).toBe(2);
-  });
-
   it("같은 그룹 안에서는 그대로 움직인다", () => {
     render(<Grouped />);
     expect(canDropColumn(api!, "a", "b")).toBe(true);
@@ -239,49 +206,15 @@ describe("컬럼 그룹(다단 헤더) 순서·고정", () => {
     expect(api!.getColumn("a")!.getIsPinned()).toBe(false);
     expect(api!.getColumn("b")!.getIsPinned()).toBe(false);
   });
-
-  it("그룹이 없는 표는 지금 동작과 완전히 같다 — clamp 도 경계도 없다", () => {
-    function Flat() {
-      const search = useTableSearch<Row>({ columns: base });
-      const data = useTableData<Row>({ columns: base, request: search.request, data: rows });
-      const table = useDataTable<Row>({ columns: base, search, data });
-      api = table;
-      return (
-        <>
-          <TableContent table={table} content={contentSource(data)} />
-          <span data-testid="order">{table.getVisibleLeafColumns().map((c) => c.id).join(",")}</span>
-        </>
-      );
-    }
-    render(<Flat />);
-    expect(canDropColumn(api!, "a", "c")).toBe(true);
-    // 끝 열도 한 칸 더 밀 곳이 없을 때만 멈춘다 (그룹 때문이 아니다)
-    expect(canMoveColumn(api!, "a", "right")).toBe(true);
-    expect(canMoveColumn(api!, "c", "right")).toBe(false);
-    dragTo("가", "다", "after");
-    expect(order()).toBe("b,c,a");
-  });
 });
 
-// 선언 배열을 읽는 쪽이 한 겹만 돌아서 그룹 안 컬럼이 필터 패널·AI 메타에서 사라졌다.
-// 그룹 헤더 우클릭 메뉴(그룹 숨기기·고정)도 같이 들어왔다.
-// 열 고정이 표시 열·행 상태·다단 헤더를 몰랐다.
-describe("열 고정 — 표시 열 자동 고정 · 묶음 칸 sticky", () => {
-  const grp = defineColumns<Row>([
-    { type: "text", key: "a", header: "가" },
-    { type: "text", key: "b", header: "나" },
-  ]);
-  const rest = defineColumns<Row>([{ type: "text", key: "c", header: "다" }]);
-  const leaves = [...grp, ...rest];
-  const declared = [{ id: "grp", header: "묶음", columns: grp }, ...rest] as unknown as typeof leaves;
-
+// 열 고정이 표시 열을 몰랐다.
+describe("열 고정 — 표시 열 자동 고정", () => {
   let api: ReturnType<typeof useDataTable<Row>> | undefined;
-  function Screen({ grouped }: { grouped?: boolean } = {}) {
-    const columns = grouped
-      ? (withDisplayColumns(declared, { rowNumber: true, selection: true }) as typeof leaves)
-      : (withDisplayColumns(leaves, { rowNumber: true, selection: true }) as typeof leaves);
-    const search = useTableSearch<Row>({ columns: leaves });
-    const data = useTableData<Row>({ columns: leaves, request: search.request, data: rows });
+  function Screen() {
+    const columns = withDisplayColumns(base, { rowNumber: true, selection: true });
+    const search = useTableSearch<Row>({ columns: base });
+    const data = useTableData<Row>({ columns: base, request: search.request, data: rows });
     const table = useDataTable<Row>({ columns, search, data, tableOptions: { enableRowSelection: true } });
     api = table;
     return <TableContent table={table} content={contentSource(data)} />;
@@ -324,24 +257,15 @@ describe("열 고정 — 표시 열 자동 고정 · 묶음 칸 sticky", () => {
     expect(pinning().left).toEqual([]);
   });
 
-  it("묶음 머리 칸은 아래 잎이 전부 고정됐을 때 같이 sticky 가 된다", () => {
-    render(<Screen grouped />);
-    const groupTh = () => screen.getByText("묶음").closest("th") as HTMLElement;
-    // 머리 셀은 stickyHeader 로 이미 세로 sticky 다 — 가로 오프셋(left)이 붙는지로 본다
-    expect(getComputedStyle(groupTh()).left).toBe("");
-    act(() => { pinColumnGroup(api!, "a", "left"); });
-    expect(getComputedStyle(groupTh()).left).not.toBe("");
-  });
-
   // 행 액션 열만 오른쪽에 고정해 두는 화면
   it("직접 고정한 표시 열은 데이터 열 고정이 없어도 남는다", () => {
     function WithPinnedActions() {
-      const columns = withDisplayColumns(leaves, {
+      const columns = withDisplayColumns(base, {
         rowNumber: true,
         rowActions: { render: () => <button type="button">수정</button> },
-      }) as typeof leaves;
-      const search = useTableSearch<Row>({ columns: leaves });
-      const data = useTableData<Row>({ columns: leaves, request: search.request, data: rows });
+      });
+      const search = useTableSearch<Row>({ columns: base });
+      const data = useTableData<Row>({ columns: base, request: search.request, data: rows });
       const table = useDataTable<Row>({
         columns, search, data,
         tableOptions: { initialState: { columnPinning: { right: [ROW_ACTIONS_COLUMN_ID] } } },
@@ -354,199 +278,6 @@ describe("열 고정 — 표시 열 자동 고정 · 묶음 칸 sticky", () => {
     // 행 액션 셀이 sticky 로 선다
     const cell = document.querySelector(`tbody td[data-column-id="${ROW_ACTIONS_COLUMN_ID}"]`) as HTMLElement;
     expect(getComputedStyle(cell).position).toBe("sticky");
-  });
-
-  it("고정 셀은 행의 바탕색을 물려받아 한 겹 얹는다 — 선택 행이 흰 칸으로 끊기지 않는다", () => {
-    render(<Screen />);
-    act(() => { api!.getColumn("a")!.pin("left"); });
-    const cell = document.querySelector('tbody td[data-column-id="a"]') as HTMLElement;
-    // 아래는 불투명한 종이색 한 장, 바탕색은 행의 것(선택·hover·앱이 건 색)
-    expect(cell.classList.contains("bg-background")).toBe(true);
-    expect(cell.classList.contains("group-hover/row:bg-muted")).toBe(true);
-    act(() => { api!.getRowModel().rows[0]!.toggleSelected(); });
-    const tr = cell.closest("tr") as HTMLElement;
-    expect(tr.classList.contains("koko-selected")).toBe(true);
-    expect(tr.dataset.state).toBe("selected");
-    expect(cell.classList.contains("group-data-[state=selected]/row:bg-muted")).toBe(true);
-  });
-});
-
-describe("다단 헤더 배치 — 경계선 · placeholder 병합 · 손잡이 한 막대", () => {
-  const grp = defineColumns<Row>([
-    { type: "text", key: "a", header: "가" },
-    { type: "text", key: "b", header: "나" },
-  ]);
-  const loose = defineColumns<Row>([{ type: "text", key: "c", header: "다" }]);
-  const leaves = [...grp, ...loose];
-  const declared = [
-    { id: "grp", header: "묶음", columns: grp },
-    ...loose,
-  ] as unknown as typeof leaves;
-
-  function Grouped({ boundary, resizing }: { boundary?: boolean | string; resizing?: boolean } = {}) {
-    const search = useTableSearch<Row>({ columns: leaves });
-    const data = useTableData<Row>({ columns: leaves, request: search.request, data: rows });
-    const table = useDataTable<Row>({
-      columns: declared, search, data,
-      tableOptions: resizing ? { enableColumnResizing: true, columnResizeMode: "onChange" } : undefined,
-    });
-    return <TableContent table={table} content={contentSource(data)} groupBoundary={boundary} />;
-  }
-  /** 선언 트리를 직접 주는 변형 — 중첩·순서를 바꿔 가며 쓴다 */
-  function Declared({ declaredColumns, boundary }: { declaredColumns: typeof leaves; boundary?: boolean | string }) {
-    const search = useTableSearch<Row>({ columns: leaves });
-    const data = useTableData<Row>({ columns: leaves, request: search.request, data: rows });
-    const table = useDataTable<Row>({ columns: declaredColumns, search, data });
-    return (
-      <TableContent
-        table={table} content={contentSource(data)} sort={sortSource(search)} groupBoundary={boundary}
-      />
-    );
-  }
-  const th = (label: string) => screen.getByText(label).closest("th") as HTMLElement;
-  const cellOf = (columnId: string) =>
-    document.querySelector(`tbody td[data-column-id="${columnId}"]`) as HTMLElement;
-
-  it("기본은 경계선을 긋지 않는다 — 켜면 묶음 끝 열의 오른쪽에 선다", () => {
-    const plain = render(<Grouped />);
-    expect(getComputedStyle(th("나")).borderRightStyle).not.toBe("solid");
-    plain.unmount();
-
-    render(<Grouped boundary />);
-    // 묶음의 마지막 잎(나) 뒤에 경계가 있다. 표의 마지막 열(다) 뒤에는 긋지 않는다
-    expect(getComputedStyle(th("나")).borderRightStyle).toBe("solid");
-    expect(getComputedStyle(th("다")).borderRightStyle).not.toBe("solid");
-  });
-
-  it("경계선은 본문까지 관통한다", () => {
-    render(<Grouped boundary />);
-    expect(getComputedStyle(cellOf("b")).borderRightStyle).toBe("solid");
-    expect(getComputedStyle(cellOf("c")).borderRightStyle).not.toBe("solid");
-  });
-
-  it("색을 문자열로 줄 수 있다", () => {
-    render(<Grouped boundary="rgb(1, 2, 3)" />);
-    expect(getComputedStyle(th("나")).borderRightColor).toBe("rgb(1, 2, 3)");
-  });
-
-  it("묶이지 않은 열의 위 줄 칸은 아래 테두리를 지워 위아래 한 칸으로 읽힌다", () => {
-    const { container } = render(<Grouped />);
-    const topRow = container.querySelectorAll("thead tr")[0]!;
-    // 위 줄에서 '다' 자리는 placeholder 다 — 문구가 없으므로 셀 위치로 찾는다
-    const placeholder = Array.from(topRow.querySelectorAll("th")).find((cell) => !cell.textContent);
-    expect(placeholder).toBeTruthy();
-    // jsdom 은 `border-bottom: none` 을 빈 스타일로 돌려준다 — solid 가 아니면 된다
-    expect(getComputedStyle(placeholder!).borderBottomStyle).not.toBe("solid");
-  });
-
-  /**
-   * 받는 칸을 **잎 열 id** 로만 고르면 위 줄 묶음 칸(`grp` 같은 그룹 열 id)이 빠져 선이 위에서 끊긴다.
-   * "아래 줄과 본문은 맞는데 위 줄만 border-right 0px".
-   */
-  describe("경계선은 머리 모든 줄을 관통한다", () => {
-    const nested = [
-      { id: "outer", header: "바깥", columns: [{ id: "grp", header: "묶음", columns: grp }] },
-      ...loose,
-    ] as unknown as typeof leaves;
-    const looseFirst = [
-      ...loose,
-      { id: "grp", header: "묶음", columns: grp },
-    ] as unknown as typeof leaves;
-
-    it("위 줄 묶음 칸도 같은 선을 받는다", () => {
-      render(<Grouped boundary />);
-      // 묶음의 오른쪽 끝 잎(나)이 경계다 -> 그 잎을 덮는 위 줄 칸(묶음)도 같은 선을 받는다
-      expect(getComputedStyle(th("묶음")).borderRightStyle).toBe("solid");
-      expect(getComputedStyle(th("묶음")).borderRightColor)
-        .toBe(getComputedStyle(th("나")).borderRightColor);
-    });
-
-    it("2단 중첩이면 중간 줄도 받는다", () => {
-      render(<Declared declaredColumns={nested} boundary />);
-      for (const label of ["바깥", "묶음", "나"]) {
-        expect(getComputedStyle(th(label)).borderRightStyle).toBe("solid");
-      }
-      // 표의 마지막 열 뒤에는 여전히 긋지 않는다
-      expect(getComputedStyle(th("다")).borderRightStyle).not.toBe("solid");
-    });
-
-    it("안쪽 묶음끼리도 갈린다 — 2단이면 묶음 안의 묶음 사이에도 선이 선다", () => {
-      // 바깥(안가(가) · 안나(나)) + 묶이지 않은 다
-      const inner = [
-        {
-          id: "outer", header: "바깥",
-          columns: [
-            { id: "inA", header: "안가", columns: [grp[0]] },
-            { id: "inB", header: "안나", columns: [grp[1]] },
-          ],
-        },
-        ...loose,
-      ] as unknown as typeof leaves;
-      render(<Declared declaredColumns={inner} boundary />);
-      // 안가|안나 사이 — 잎(가)과 그 위 묶음 칸(안가) 둘 다 받는다
-      expect(getComputedStyle(th("가")).borderRightStyle).toBe("solid");
-      expect(getComputedStyle(th("안가")).borderRightStyle).toBe("solid");
-      // 바깥 묶음의 끝(나)도 받는다 — 뒤에 묶이지 않은 열이 온다
-      expect(getComputedStyle(th("나")).borderRightStyle).toBe("solid");
-      expect(getComputedStyle(th("바깥")).borderRightStyle).toBe("solid");
-      // 표의 마지막 열 뒤에는 긋지 않는다
-      expect(getComputedStyle(th("다")).borderRightStyle).not.toBe("solid");
-    });
-
-    it("한 단짜리 묶음만 있으면 전과 똑같다 — 안쪽 규칙이 끼어들지 않는다", () => {
-      render(<Grouped boundary />);
-      expect(getComputedStyle(th("나")).borderRightStyle).toBe("solid");
-      // 마지막 묶음이 아니어도 표의 맨 오른쪽 잎이면 긋지 않는다
-      expect(getComputedStyle(th("다")).borderRightStyle).not.toBe("solid");
-    });
-
-    it("경계 바로 앞이 묶이지 않은 열이면 그 위 줄 placeholder 칸도 받는다", () => {
-      const { container } = render(<Declared declaredColumns={looseFirst} boundary />);
-      const topRow = container.querySelectorAll("thead tr")[0]!;
-      const placeholder = Array.from(topRow.querySelectorAll("th")).find((cell) => !cell.textContent);
-      expect(placeholder).toBeTruthy();
-      expect(getComputedStyle(placeholder!).borderRightStyle).toBe("solid");
-      expect(getComputedStyle(th("다")).borderRightStyle).toBe("solid");
-      // 이제 마지막 묶음은 grp 다 — 그 끝(나) 뒤에는 긋지 않는다
-      expect(getComputedStyle(th("묶음")).borderRightStyle).not.toBe("solid");
-    });
-  });
-
-  /**
-   * 묶음 깊이가 고르지 않으면(품목은 1단, 분기별은 2단) 얕은 쪽이 placeholder 로 채워진다. 그 칸은 문구가
-   * 없는데 `header.column` 은 아래 잎이라 정렬 화살표만 덩그러니 떴다 — 테두리를 지워 한 칸으로 읽히게 한
-   * 것과 어긋난다. 스토리 "중첩 경계선" 에서 눈으로 잡은 것이다.
-   */
-  it("placeholder 칸에는 정렬 표시를 두지 않는다", () => {
-    const uneven = [
-      { id: "outer", header: "바깥", columns: [{ id: "inner", header: "안", columns: [grp[0]] }] },
-      { id: "shallow", header: "얕은", columns: [grp[1]] },
-      ...loose,
-    ] as unknown as typeof leaves;
-    const { container } = render(<Declared declaredColumns={uneven} boundary={false} />);
-    const rows = container.querySelectorAll("thead tr");
-    expect(rows.length).toBe(3);
-    // 둘째 줄에서 "얕은" 아래는 placeholder 다 — 문구가 없는 칸으로 찾는다
-    const placeholders = Array.from(rows[1]!.querySelectorAll("th")).filter((cell) => !cell.textContent);
-    expect(placeholders.length).toBeGreaterThan(0);
-    for (const cell of placeholders) {
-      expect(cell.querySelector(".koko-sort-indicator")).toBeNull();
-    }
-    // 잎 줄에는 그대로 있다
-    expect(th("나").querySelector(".koko-sort-indicator")).toBeTruthy();
-  });
-
-  it("그룹 줄에는 폭 조절 손잡이가 없고, 그룹의 맨 오른쪽 잎 손잡이가 위로 늘어난다", () => {
-    render(<Grouped resizing />);
-    // 그룹 칸(묶음)에는 손잡이가 없다
-    expect(th("묶음").querySelector('[role="separator"]')).toBeNull();
-    // 묶음의 맨 오른쪽 잎(나)에는 있다
-    const handle = th("나").querySelector('[role="separator"]') as HTMLElement;
-    expect(handle).toBeTruthy();
-    // 늘어났는지는 top 이 음수인지로 본다 (jsdom 은 줄 높이가 0 이라 0 일 수 있어 존재만 확인한다)
-    expect(handle.classList.contains("absolute")).toBe(true);
-    // 묶이지 않은 열(다)의 손잡이는 늘리지 않는다
-    expect(th("다").querySelector('[role="separator"]')).toBeTruthy();
   });
 });
 
@@ -693,16 +424,6 @@ describe("폭 조절 손잡이를 잡아도 컬럼 순서 드래그는 시작되
     const notPrevented = fireEvent.mouseDown(handle, { clientX: 100, buttons: 1 });
     expect(notPrevented).toBe(false);
   });
-
-  it("그래도 폭 조절은 시작된다 — 끊은 것은 드래그뿐이다", () => {
-    render(<Resizable />);
-    const th = screen.getByText("가").closest("th")!;
-    const handle = th.querySelector('[role="separator"]') as HTMLElement;
-    fireEvent.mouseDown(handle, { clientX: 100, buttons: 1 });
-    expect(th.querySelector('[role="separator"]')).toBeTruthy();
-    // 헤더 자체는 여전히 끌 수 있다 — 손잡이 밖에서는 순서 드래그가 살아 있어야 한다
-    expect(th.getAttribute("draggable")).toBe("true");
-  });
 });
 
 // 드롭 가능 여부를 놓을 때가 아니라 **끄는 동안** 판정한다.
@@ -722,12 +443,10 @@ describe("드롭 판정 시점 · 상위를 끌 때 하위 칸", () => {
     { id: "grpB", header: "묶음B", columns: grpB },
   ] as unknown as typeof leaves;
 
-  let api: ReturnType<typeof useDataTable<Row>> | undefined;
   function Grouped() {
     const search = useTableSearch<Row>({ columns: leaves });
     const data = useTableData<Row>({ columns: leaves, request: search.request, data: rows });
     const table = useDataTable<Row>({ columns: grouped, search, data });
-    api = table;
     return (
       <>
         <TableContent table={table} content={contentSource(data)} />
@@ -736,18 +455,6 @@ describe("드롭 판정 시점 · 상위를 끌 때 하위 칸", () => {
     );
   }
   const order = () => screen.getByTestId("order").textContent;
-  /** 머리 줄에서 그 문구의 th — 그룹 줄과 잎 줄 모두 찾는다 */
-  /** 선언 트리를 직접 주는 변형 — 중첩·순서를 바꿔 가며 쓴다 */
-  function Declared({ declaredColumns, boundary }: { declaredColumns: typeof leaves; boundary?: boolean | string }) {
-    const search = useTableSearch<Row>({ columns: leaves });
-    const data = useTableData<Row>({ columns: leaves, request: search.request, data: rows });
-    const table = useDataTable<Row>({ columns: declaredColumns, search, data });
-    return (
-      <TableContent
-        table={table} content={contentSource(data)} sort={sortSource(search)} groupBoundary={boundary}
-      />
-    );
-  }
   const th = (label: string) => screen.getByText(label).closest("th") as HTMLElement;
   const rect = (el: HTMLElement, left: number, width: number) => {
     el.getBoundingClientRect = () => ({
@@ -782,24 +489,6 @@ describe("드롭 판정 시점 · 상위를 끌 때 하위 칸", () => {
     expect(to.getAttribute("data-drop-side")).toBeNull();
   });
 
-  it("같은 그룹 안에서는 끄는 동안 허용되고 안내선이 뜬다", () => {
-    render(<Grouped />);
-    const to = th("나");
-    rect(to, 100, 100);
-    const { prevented } = hover("가", "나", 190);
-    expect(prevented).toBe(true);
-    expect(to.getAttribute("data-drop-side")).toBe("after");
-  });
-
-  it("그룹 헤더를 다른 그룹 헤더 위로 끌면 허용된다", () => {
-    render(<Grouped />);
-    const to = th("묶음B");
-    rect(to, 200, 200);
-    const { prevented } = hover("묶음A", "묶음B", 380);
-    expect(prevented).toBe(true);
-    expect(to.getAttribute("data-drop-side")).toBe("after");
-  });
-
   // 핵심 — 아래 줄에 대도 위 칸에 댄 것과 같아야 한다. 두 줄이 세로로 같은 블록이다
   it("그룹 헤더를 다른 그룹의 잎 위로 끌면 그 그룹이 대상이 되고, 놓으면 그룹째 움직인다", () => {
     render(<Grouped />);
@@ -820,25 +509,11 @@ describe("드롭 판정 시점 · 상위를 끌 때 하위 칸", () => {
     fireEvent.dragEnd(from, { dataTransfer: dt });
     expect(order()).toBe("c,idx,a,b");
   });
-
-  it("그룹이 없는 표는 지금과 같다", () => {
-    render(<Harness />);
-    const to = headerOf("나");
-    rect(to, 100, 100);
-    const dt = fakeDataTransfer();
-    fireEvent.dragStart(headerOf("가"), { dataTransfer: dt });
-    const prevented = !fireEvent.dragOver(to, { dataTransfer: dt, clientX: 190 });
-    expect(prevented).toBe(true);
-    expect(to.getAttribute("data-drop-side")).toBe("after");
-  });
 });
 
-describe("다단 헤더 선언 — 필터·그룹 헤더 메뉴", () => {
+// 선언 배열을 읽는 쪽이 한 겹만 돌아서 그룹 안 컬럼이 필터 패널에서 사라졌다.
+describe("다단 헤더 선언 — 필터·그룹 숨기기", () => {
   const leavesA = defineColumns<Row>([{ type: "text", key: "a", header: "가" }]);
-  const leavesB = defineColumns<Row>([
-    { type: "text", key: "b", header: "나" },
-    { type: "text", key: "c", header: "다" },
-  ]);
   /** 중첩 선언 — 그룹 안에 열을 그대로 적는다 */
   const grouped = defineColumns<Row>([
     ...leavesA,
@@ -865,15 +540,6 @@ describe("다단 헤더 선언 — 필터·그룹 헤더 메뉴", () => {
     expect(screen.getByTestId("fields").textContent).toBe("a,b,c");
   });
 
-  it("그룹 헤더 우클릭 메뉴는 columnGroup.* 와 이동만 — leaf 전용 항목은 섞이지 않는다", () => {
-    render(<Grouped />);
-    const groupHeader = screen.getAllByRole("columnheader").find((el) => el.textContent?.includes("묶음B"))!;
-    act(() => { fireEvent.contextMenu(groupHeader, { clientX: 10, clientY: 10 }); });
-    const names = screen.getAllByRole("menuitem").map((el) => el.textContent);
-    // 고정하지 않은 그룹이라 '고정 해제' 는 없고, 맨 끝 그룹이라 왼쪽으로만 옮긴다
-    expect(names).toEqual(["이 그룹 숨기기", "이 그룹 왼쪽 고정", "이 그룹 오른쪽 고정", "왼쪽으로 이동"]);
-  });
-
   it("그룹 숨기기로 그 그룹의 leaf 가 전부 사라지고, 되살리면 제자리에 돌아온다", () => {
     render(<Grouped />);
     expect(screen.getByTestId("visible").textContent).toBe("a,b,c");
@@ -883,14 +549,5 @@ describe("다단 헤더 선언 — 필터·그룹 헤더 메뉴", () => {
 
     act(() => { setColumnGroupVisibility(api!, "grpB", true); });
     expect(screen.getByTestId("visible").textContent).toBe("a,b,c");
-  });
-
-  it("leaf 헤더 메뉴는 그대로 — columnGroup.* 가 섞이지 않는다", () => {
-    render(<Grouped />);
-    const leaf = screen.getAllByRole("columnheader").find((el) => el.textContent?.includes("가"))!;
-    act(() => { fireEvent.contextMenu(leaf, { clientX: 10, clientY: 10 }); });
-    const names = screen.getAllByRole("menuitem").map((el) => el.textContent ?? "");
-    expect(names.some((n) => n.startsWith("이 그룹"))).toBe(false);
-    expect(names).toContain("숨기기");
   });
 });

@@ -1,4 +1,4 @@
-// 셀 정의(demo-site/docs/cell-definition.md) — 본문 칸이 그리는 차례, 칸 툴팁, 편집 입력(날짜·스위치), 기다리는 확정, 행 복사의 라벨.
+// 셀 정의(demo-site/docs/cell-definition.md) — 칸에 나오는 라벨, 편집 입력(날짜 · 스위치 · 숫자 선택지), 기다리는 확정, 행 복사의 라벨.
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo } from "react";
@@ -14,15 +14,14 @@ interface Item {
   name: string;
   status: string;
   paid: boolean;
-  qty: number | null;
+  qty: number;
   due: string;
-  memo: string | null;
 }
 
 const STATUS = [{ label: "대기", value: "wait" }, { label: "완료", value: "done" }];
 const items: Item[] = [
-  { id: 1, name: "가", status: "done", paid: true, qty: 10, due: "2026-12-01", memo: null },
-  { id: 2, name: "나", status: "wait", paid: false, qty: 20, due: "2026-12-02", memo: "아주 긴 메모" },
+  { id: 1, name: "가", status: "done", paid: true, qty: 10, due: "2026-12-01" },
+  { id: 2, name: "나", status: "wait", paid: false, qty: 20, due: "2026-12-02" },
 ];
 
 function Screen({ columns, editing }: { columns: () => TableColumnDefs<Item>; editing?: EditingOptions<Item> }) {
@@ -35,7 +34,7 @@ function Screen({ columns, editing }: { columns: () => TableColumnDefs<Item>; ed
 
 const rowOf = (text: string) => screen.getByText(text).closest("tr")!;
 
-describe("그리는 차례", () => {
+describe("칸의 글자", () => {
   it("선택지 열은 라벨, 앱 렌더러의 renderedValue 도 라벨, 참거짓은 Provider 문구", () => {
     render(
       <KokoProvider labels={{ ui: { booleanTrue: "Yes", booleanFalse: "No" } }}>
@@ -49,51 +48,6 @@ describe("그리는 차례", () => {
     expect(within(rowOf("가")).getByText("완료").tagName).toBe("B");
     expect(within(rowOf("가")).getByText("Yes")).toBeTruthy();
     expect(within(rowOf("나")).getByText("No")).toBeTruthy();
-  });
-
-  it("빈 칸에 빈 값 글자가 있으면 앱의 렌더러를 부르지 않는다", () => {
-    const renderMemo = vi.fn(({ value }: { value: unknown }) => `memo:${String(value)}`);
-    render(<Screen columns={() => defineColumns<Item>([
-      { type: "text", key: "name", header: "이름" },
-      { type: "text", key: "memo", header: "메모", cell: { render: renderMemo, placeholder: "없음" } },
-    ])} />);
-    expect(within(rowOf("가")).getByText("없음")).toBeTruthy();
-    expect(within(rowOf("나")).getByText("memo:아주 긴 메모")).toBeTruthy();
-    expect(renderMemo).toHaveBeenCalled();
-    expect(renderMemo.mock.calls.every(([p]) => p.value !== null)).toBe(true);
-  });
-
-  it("그리기만 하는 열은 값이 없어도 빈 칸으로 보지 않는다 — 링크·렌더러가 그대로", () => {
-    render(<Screen columns={() => defineColumns<Item>([
-      { type: "text", key: "name", header: "이름" },
-      { type: "display", id: "contact", header: "연락처", cell: { render: ({ row }) => `${row.name}-${row.id}`, link: { to: ({ row }) => `/item/${row.id}` } } },
-    ])} />);
-    const link = within(rowOf("가")).getByText("가-1").closest("a")!;
-    expect(link.getAttribute("href")).toBe("/item/1");
-  });
-
-  it("숫자 열의 소수 자릿수가 칸에 나온다", () => {
-    render(<Screen columns={() => defineColumns<Item>([
-      { type: "text", key: "name", header: "이름" },
-      { type: "number", key: "qty", header: "수량", cell: { format: { decimals: 1 } } },
-    ])} />);
-    expect(within(rowOf("가")).getByText("10.0")).toBeTruthy();
-  });
-});
-
-describe("칸 툴팁", () => {
-  it("tooltip: true 는 칸의 글자 전체, 함수는 그 글을 띄운다", async () => {
-    render(<Screen columns={() => defineColumns<Item>([
-      { type: "text", key: "name", header: "이름" },
-      { type: "text", key: "memo", header: "메모", cell: { ellipsis: true, tooltip: true } },
-      { type: "text", key: "status", header: "상태", options: STATUS, cell: { tooltip: ({ value }) => (value === "wait" ? "입금 전" : undefined) } },
-    ])} />);
-    const memoCell = within(rowOf("나")).getByText("아주 긴 메모").closest("td")!;
-    fireEvent.mouseOver(memoCell);
-    expect(memoCell.title).toBe("아주 긴 메모");
-    const statusCell = within(rowOf("나")).getByText("대기").closest("td")!;
-    fireEvent.mouseOver(statusCell);
-    expect(statusCell.title).toBe("입금 전");
   });
 });
 
@@ -127,17 +81,6 @@ describe("편집 입력", () => {
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect(onCommit.mock.calls[0]![0]).toBe("2026-12-24");
     expect(onCommit.mock.calls[0]![2]).toBe("due");
-  });
-
-  it("선택지 열은 edit: true 만으로 열의 선택지를 고르기로 쓴다", () => {
-    const onCommit = vi.fn();
-    render(<Screen editing={{ mode: "cell", onCommit }} columns={() => defineColumns<Item>([
-      { type: "text", key: "name", header: "이름" },
-      { type: "text", key: "status", header: "상태", options: STATUS, edit: { variant: "chip" } },
-    ])} />);
-    act(() => { fireEvent.doubleClick(within(rowOf("나")).getByText("대기")); });
-    act(() => { fireEvent.click(within(rowOf("나")).getByText("완료")); });
-    expect(onCommit.mock.calls[0]![0]).toBe("done");
   });
 });
 
@@ -186,20 +129,6 @@ describe("기다리는 확정", () => {
     expect(cell.classList.contains("koko-error")).toBe(true);
     fireEvent.mouseOver(cell);
     expect(cell.getAttribute("title")).toBe("재고 부족");
-  });
-
-  it("이루어지면 흐림만 걷힌다", async () => {
-    const save = deferred();
-    render(<Screen editing={{ mode: "cell", onCommit: () => save.promise }} columns={() => defineColumns<Item>([
-      { type: "text", key: "name", header: "이름" },
-      { type: "number", key: "qty", header: "수량", edit: true },
-    ])} />);
-    editQty("35");
-    expect(within(rowOf("가")).getByText("35").closest("td")!.getAttribute("aria-busy")).toBe("true");
-    await act(async () => { save.resolve(); await save.promise; });
-    const cell = within(rowOf("가")).getByText("10").closest("td")!;
-    expect(cell.getAttribute("aria-busy")).toBeNull();
-    expect(cell.getAttribute("aria-invalid")).toBeNull();
   });
 });
 

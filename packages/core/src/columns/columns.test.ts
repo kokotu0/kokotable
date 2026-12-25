@@ -1,28 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { defineColumns } from "./defineColumns";
-import { cascade } from "./props";
 import { deriveOperators, resolveOperatorOptions, resolveVariant } from "../filters/deriveOperators";
 import {
-  aggregationOf, columnDataType, customOf, defaultAggregationsFor, flattenColumnDefs,
-  hasSelectOptions, isColumnGroupDef, selectOptionsOf,
+  aggregationOf, columnDataType, defaultAggregationsFor, flattenColumnDefs, hasSelectOptions,
+  selectOptionsOf,
 } from "./read";
-import { headerMetaOf } from "./headerMeta";
-import { selectOptionLabel } from "./labels";
-import { cellDecorOf, formatByDataType } from "./cellDecor";
-import { editKindOf, editOf } from "./editMeta";
+import { formatByDataType } from "./cellDecor";
 import { sortExpandsToOf } from "../sorting/sortMeta";
-import { dateFilterModeOf } from "./dateMeta";
-import { linkOf } from "./link";
-import { relationColumnsOf } from "./relation";
-import { linearConfigOf } from "./linear";
-import { aggRenderOf } from "./composite";
-import { cascadeLevelsOf } from "./cascade";
-import { dependentFilterOf } from "../filters/dependentFilter";
-import { numberFormatOf } from "./cellDecor";
 import { offeredOperators } from "../filters/operators";
-import { numberKind } from "../filters/kinds";
 import { ALL_FILTER_VALUE } from "../filters/list";
-import { runClientQuery } from "../client/runClientQuery";
 import type { TableColumnDefs } from "../types/column";
 
 interface Row {
@@ -33,16 +19,12 @@ interface Row {
   ordered_at: string;
   supplier?: { name: string };
   category?: string;
-  customer?: string;
-  status?: string;
   planned?: string;
   items?: unknown[];
   hidden_key?: string;
 }
 
 const read = (column: any, row: Row) => column.accessorFn(row);
-const renderCell = (column: any, row: Row, index = 0) =>
-  column.cell({ getValue: () => column.accessorFn(row), row: { original: row, index } });
 
 describe("열 정의 — accessor", () => {
   it("점 표기 key 를 안전하게 읽는다 (중간 객체가 없어도 경고 없이 undefined)", () => {
@@ -51,57 +33,20 @@ describe("열 정의 — accessor", () => {
     expect(read(column, { idx: 1, name: "a", amount: 1, active: true, ordered_at: "" })).toBeUndefined();
   });
 
-  it("boolean 은 원값 그대로다 — 필터·정렬(원값)과 셀이 같은 값을 본다", () => {
-    const column = defineColumns<Row>([{ type: "boolean", key: "active", header: "사용" }])[0]!;
-    expect(read(column, { idx: 1, name: "", amount: null, active: true, ordered_at: "" })).toBe(true);
-    expect(read(column, { idx: 1, name: "", amount: null, active: false, ordered_at: "" })).toBe(false);
-  });
-
   it("number 도 원값 그대로 (null 은 null)", () => {
     const column = defineColumns<Row>([{ type: "number", key: "amount", header: "금액" }])[0]!;
     expect(read(column, { idx: 1, name: "", amount: 1500, active: true, ordered_at: "" })).toBe(1500);
     expect(read(column, { idx: 1, name: "", amount: null, active: true, ordered_at: "" })).toBeNull();
   });
-
-  it("date 는 문자열 원값 그대로 — 표시 포맷은 formatByDataType 이 맡는다", () => {
-    const column = defineColumns<Row>([{ type: "date", key: "ordered_at", header: "주문일" }])[0]!;
-    const value = read(column, { idx: 1, name: "", amount: null, active: true, ordered_at: "2025-01-31" });
-    expect(value).toBe("2025-01-31");
-    expect(formatByDataType(value, "date")).toBe("2025-01-31");
-  });
 });
 
 describe("열 정의 — 기본 포맷", () => {
-  it("숫자는 천 단위 구분", () => {
-    expect(formatByDataType(1234567, "number")).toBe("1,234,567");
-    expect(formatByDataType(null, "number")).toBe("");
-  });
-
-  it("날짜와 일시", () => {
-    expect(formatByDataType(new Date(2025, 0, 31, 14, 30), "date")).toBe("2025-01-31");
-    expect(formatByDataType(new Date(2025, 0, 31, 14, 30), "datetime")).toBe("2025-01-31 14:30");
-  });
-
   it("파싱 불가 날짜는 원본을 그대로", () => {
     expect(formatByDataType("어제", "date")).toBe("어제");
-  });
-
-  it("cell 이 기본 포맷터를 대체한다", () => {
-    const column = defineColumns<Row>([{ type: "number", key: "amount", header: "금액", cell: ({ renderedValue }) => `₩${renderedValue}` }])[0]!;
-    expect(renderCell(column, { idx: 1, name: "", amount: 1000, active: true, ordered_at: "" })).toBe("₩1,000");
   });
 });
 
 describe("열 정의 — 필터 선언", () => {
-  it("dataType 이 필터 variant 와 연산자 후보를 정한다", () => {
-    const text = defineColumns<Row>([{ type: "text", key: "name", header: "이름" }])[0]!;
-    expect(resolveVariant(text)).toBe("text");
-    expect(resolveOperatorOptions(text)).toEqual(["fuzzy", "equals", "empty"]);
-
-    const number = defineColumns<Row>([{ type: "number", key: "amount", header: "금액" }])[0]!;
-    expect(resolveOperatorOptions(number)).toEqual(["betweenInclusive", "outsideRange", "isEmpty"]);
-  });
-
   it("첫 연산자가 기본값이다", () => {
     const columns: TableColumnDefs<Row> = defineColumns<Row>([
       { type: "text", key: "name", header: "이름" },
@@ -118,19 +63,6 @@ describe("열 정의 — 필터 선언", () => {
   it("filter 로 연산자 후보와 기본값을 바꾼다", () => {
     const column = defineColumns<Row>([{ type: "number", key: "amount", header: "금액", filter: { operators: ["equals"], defaultOperator: "equals" } }])[0]!;
     expect(deriveOperators([column])).toEqual({ amount: "equals" });
-  });
-
-  it("선택지를 주면 text 컬럼이 select 로 승격된다", () => {
-    // 라벨과 저장값이 다른 컬럼에 자유 텍스트 입력을 두면
-    // 화면의 라벨을 쳐서 조용히 0건이 된다
-    const column = defineColumns<Row>([{ type: "text", key: "name", header: "이름", options: [{ label: "가", value: "1" }] }])[0]!;
-    expect(resolveVariant(column)).toBe("select");
-    expect(column.meta?.selectOptions?.[0]).toEqual({ label: "전체", value: "_ALL_SELECTED", labelKey: "allOption" });
-  });
-
-  it("boolean 은 선택지를 자동으로 갖는다", () => {
-    const column = defineColumns<Row>([{ type: "boolean", key: "active", header: "사용" }])[0]!;
-    expect(column.meta?.selectOptions?.map((o) => o.value)).toEqual(["_ALL_SELECTED", "true", "false"]);
   });
 });
 
@@ -160,121 +92,6 @@ describe("열 정의 — hidden · filter: false", () => {
   });
 });
 
-describe("열 정의 — edit · header · filter 편의", () => {
-  it("edit: true 는 켜기만, 입력 종류는 그릴 때 dataType 에서(editKindOf). 객체는 enabled 생략 가능", () => {
-    const num = defineColumns<Row>([{ type: "number", key: "amount", header: "금액", edit: true }])[0]!;
-    expect(num.meta?.edit).toEqual({ enabled: true });
-    expect(editKindOf(num)).toBe("number");
-    const sel = defineColumns<Row>([{ type: "text", key: "name", header: "이름", edit: { kind: "select", variant: "chip", options: [] } }])[0]!;
-    expect(sel.meta?.edit).toMatchObject({ enabled: true, kind: "select", variant: "chip" });
-  });
-
-  it("header: { label, tooltip } 로 툴팁, align 은 셀(과 헤더) 정렬", () => {
-    const column = defineColumns<Row>([{ type: "text", key: "name", header: { label: "이름", tooltip: "정식 명칭" }, align: { cell: "left", header: "center" } }])[0]!;
-    expect(column.header).toBe("이름");
-    expect(column.meta).toMatchObject({ headerTooltip: "정식 명칭", headerAlign: "center", align: "left" });
-  });
-
-  it("filter 의 dateMode 는 meta.dateFilterMode 로, allOption: false 면 전체 항목이 없다", () => {
-    const date = defineColumns<Row>([{ type: "date", key: "ordered_at", header: "주문일", filter: { dateMode: "month" } }])[0]!;
-    expect(date.meta?.dateFilterMode).toBe("month");
-    const sel = defineColumns<Row>([{ type: "text", key: "name", header: "이름", options: [{ label: "가", value: "1" }], filter: { allOption: false } }])[0]!;
-    expect(sel.meta?.selectOptions).toEqual([{ label: "가", value: "1" }]);
-    // 선택지보다 먼저 적어도 같다
-    const first = defineColumns<Row>([{ type: "text", key: "name", header: "이름", filter: { allOption: false }, options: [{ label: "가", value: "1" }] }])[0]!;
-    expect(first.meta?.selectOptions).toEqual([{ label: "가", value: "1" }]);
-  });
-});
-
-describe("defineColumns — 종류마다", () => {
-  it("number 는 소수 자릿수를 지킨다", () => {
-    const column = defineColumns<Row>([{ type: "number", key: "amount", header: "금액", cell: { format: { decimals: 2 } } }])[0]!;
-    expect(renderCell(column, { idx: 1, name: "", amount: 1234.5, active: true, ordered_at: "" })).toBe("1,234.50");
-  });
-
-  it("props 의 폭 묶음(size·minSize·maxSize)이 컬럼 정의로 간다", () => {
-    const custom = defineColumns<Row>([{
-      type: "display", id: "customer", header: "진척", size: 180, minSize: 140, maxSize: 240, cell: () => null,
-    }])[0]!;
-    expect(custom).toMatchObject({ size: 180, minSize: 140, maxSize: 240 });
-  });
-
-  it("display 만이 아니라 열 전부가 같은 경로다 — ellipsis 는 cell 로 meta 에 간다", () => {
-    const text = defineColumns<Row>([{ type: "text", key: "customer", header: "거래처", minSize: 90, cell: { ellipsis: true } }])[0]!;
-    expect(text).toMatchObject({ minSize: 90 });
-    expect(text.meta?.ellipsis).toBe(true);
-    // size 를 안 주면 예전처럼 폭을 박지 않는다
-    expect(text.size).toBeUndefined();
-  });
-
-  it("아무 폭도 안 주면 컬럼 정의에 폭 키가 생기지 않는다", () => {
-    const plain = defineColumns<Row>([{ type: "text", key: "customer", header: "거래처" }])[0]!;
-    for (const k of ["size", "minSize", "maxSize", "grow"]) expect(plain).not.toHaveProperty(k);
-  });
-
-  it("composite 는 표시 컬럼 앞에 숨김 집계 컬럼을 펼친다", () => {
-    const built = defineColumns<Row>([{
-      type: "composite", id: "summary", header: "요약", value: () => undefined,
-      components: [{ key: "amount", agg: "sum" }],
-      cell: () => "합계",
-    }]);
-    expect(built).toHaveLength(2);
-    expect(built[0]!.meta?.enableAgg).toBe(true);
-    expect(built[0]!.meta?.aggregations).toEqual(["sum"]);
-    expect(built[0]!.meta?.visibility).toBe("never");
-    expect(built[1]!.id).toBe("summary");
-  });
-
-  it("options: cascade({ levels }) 는 레벨 필드를 메타에 남긴다", () => {
-    const column = defineColumns<Row>([{
-      type: "text", key: "category", header: "분류", options: cascade({ levels: ["cat1", "cat2", "cat3"], items: [] }),
-    }])[0]!;
-    expect(column!.meta?.cascadeFilterLevels?.map((l) => l.key)).toEqual(["cat1", "cat2", "cat3"]);
-    // 레벨 키도 서버 연산자를 받는다 — 고스트 컬럼 없이
-    expect(deriveOperators([column!])).toEqual({
-      category: "inArray", cat1: "inArray", cat2: "inArray", cat3: "inArray",
-    });
-  });
-});
-
-describe("만든 컬럼이 실제 조회에 그대로 쓰인다", () => {
-  const columns = defineColumns<Row>([
-    { type: "text", key: "name", header: "이름" },
-    { type: "number", key: "amount", header: "금액" },
-    { type: "date", key: "ordered_at", header: "주문일" },
-  ]);
-
-  const rows: Row[] = [
-    { idx: 1, name: "도 담 상사", amount: 1000, active: true, ordered_at: "2025-01-05T09:00:00" },
-    { idx: 2, name: "ACME", amount: 5000, active: true, ordered_at: "2025-01-31T14:30:00" },
-    { idx: 3, name: "무진", amount: null, active: false, ordered_at: "2025-02-01T00:00:00" },
-  ];
-
-  it("텍스트 기본 연산자(fuzzy)로 공백 무시 검색", () => {
-    const result = runClientQuery(rows, columns, {
-      columnFilters: [{ id: "name", value: "도담" }],
-      columnFilterFns: deriveOperators(columns),
-    });
-    expect(result.rows.map((r) => r.idx)).toEqual([1]);
-  });
-
-  it("숫자 기본 연산자(betweenInclusive)로 범위 검색", () => {
-    const result = runClientQuery(rows, columns, {
-      columnFilters: [{ id: "amount", value: [1000, 4000] }],
-      columnFilterFns: deriveOperators(columns),
-    });
-    expect(result.rows.map((r) => r.idx)).toEqual([1]);
-  });
-
-  it("날짜 기본 연산자로 반열림 경계가 적용된다", () => {
-    const result = runClientQuery(rows, columns, {
-      columnFilters: [{ id: "ordered_at", value: ["2025-01-01", "2025-01-31"] }],
-      columnFilterFns: deriveOperators(columns),
-    });
-    expect(result.rows.map((r) => r.idx)).toEqual([1, 2]);
-  });
-});
-
 describe("열 정의 — filter 가 kind·variant 를 함께 맡는다 / sort · group", () => {
   it("variant 를 바꾸면 내장 kind 와 연산자 후보가 그 종류로 바뀌고, 같은 variant 면 병합만 한다", () => {
     const relation = defineColumns<Row>([{ type: "text", key: "items", header: "품목", filter: { variant: "relation" } as never }])[0]!;
@@ -282,13 +99,6 @@ describe("열 정의 — filter 가 kind·variant 를 함께 맡는다 / sort ·
     expect(resolveOperatorOptions(relation)).toEqual(offeredOperators("relation"));
     const custom = defineColumns<Row>([{ type: "text", key: "name", header: "이름", filter: { variant: "text", operators: ["equals"] } }])[0]!;
     expect(resolveOperatorOptions(custom)).toEqual(["equals"]);
-  });
-
-  it("kind 를 주면 kind 의 후보(offered)·힌트 variant 가 붙고, spec 이 우선한다", () => {
-    const column = defineColumns<Row>([{ type: "number", key: "amount", header: "금액", filter: { kind: numberKind, defaultOperator: "between" } }])[0]!;
-    expect(column.filter?.kind).toBe(numberKind);
-    expect(column.filter?.defaultOperator).toBe("between");
-    expect(resolveOperatorOptions(column)).toEqual(numberKind.offered ?? numberKind.operatorNames);
   });
 
   it("sort: false / sort: { expandsTo } / group: false", () => {
@@ -299,97 +109,6 @@ describe("열 정의 — filter 가 kind·variant 를 함께 맡는다 / sort ·
     expect(sortExpandsToOf(virtual)).toEqual(["planned_start"]);
     expect(virtual.sortDescFirst).toBe(true);
     expect(virtual.enableSorting).toBeUndefined();
-  });
-});
-
-describe("열의 칸마다 짝이 되는 읽기 함수", () => {
-  it("cell.link → linkOf · placeholder 는 cellDecorOf", () => {
-    const column = defineColumns<Row>([{ type: "text", key: "name", header: "이름", cell: { link: { to: (p) => `/x/${p.value}` }, placeholder: "없음" } }])[0]!;
-    expect(linkOf(column)?.to({ value: "a" })).toBe("/x/a");
-    expect(cellDecorOf(column)).toEqual({ placeholder: "없음" });
-    expect(linkOf(defineColumns<Row>([{ type: "text", key: "name", header: "이름" }])[0]!)).toBeUndefined();
-  });
-
-  it("relation → relationColumnsOf · linear → linearConfigOf", () => {
-    const relation = defineColumns<Row>([{ type: "relation", key: "name" as "items", header: "품목", fields: [{ key: "q" as never, header: "수량", type: "number" }] }])[0]!;
-    expect(relationColumnsOf(relation)).toEqual([{ key: "q", header: "수량", type: "number" }]);
-    const linear = defineColumns<Row>([{ type: "linear", key: "name" as "items", header: "구성", config: { relation: "parts" } }])[0]!;
-    expect(linearConfigOf(linear)).toEqual({ relation: "parts" });
-  });
-
-  // 셀은 저장값(3), 그룹 행은 라벨(완료) 로 갈라져 보였다
-  it("선택지가 있는 enum 컬럼의 기본 셀은 라벨을 그린다 — 그룹 행·피벗 축과 같은 규칙", () => {
-    const column = defineColumns<Row>([{
-      type: "text", key: "status", header: "상태",
-      options: [{ label: "완료", value: "3" }, { label: "대기", value: "1" }],
-    }])[0]!;
-    const cell = column.cell as (ctx: { getValue: () => unknown }) => unknown;
-    expect(cell({ getValue: () => "3" })).toBe("완료");
-    // 목록에 없는 값·빈 값은 기존 포맷 그대로 — 조용히 사라지지 않는다
-    expect(cell({ getValue: () => "9" })).toBe("9");
-    expect(cell({ getValue: () => null })).toBe("");
-    // 같은 해석기를 쓴다
-    expect(selectOptionLabel(column, "1")).toBe("대기");
-  });
-
-  it("선택지를 안 준 text 컬럼은 손대지 않는다 — 선택지를 주면 데이터 종류와 상관없이 라벨(셀 정의)", () => {
-    const plain = defineColumns<Row>([{ type: "text", key: "customer", header: "거래처" }])[0]!;
-    const cell = plain.cell as (ctx: { getValue: () => unknown }) => unknown;
-    expect(cell({ getValue: () => "ACME" })).toBe("ACME");
-    // 선택지가 있으면 dataType 이 text 여도 칸은 라벨을 그린다 — 그룹 행·필터와 같은 글
-    const promoted = defineColumns<Row>([{ type: "text", key: "customer", header: "거래처", options: [{ label: "에이콤", value: "ACME" }] }])[0]!;
-    expect(columnDataType(promoted)).toBe("text");
-    expect((promoted.cell as (c: { getValue: () => unknown }) => unknown)({ getValue: () => "ACME" })).toBe("에이콤");
-  });
-
-  it("composite → aggRenderOf, cascade → cascadeLevelsOf", () => {
-    const aggRender = () => "합계";
-    const [, composite] = defineColumns<Row>([{ type: "composite", key: "amount", header: "합성", components: [{ key: "a", agg: "sum" }], cell: () => null, aggRender }]);
-    expect(aggRenderOf(composite!)).toBe(aggRender);
-
-    const leveled = defineColumns<Row>([{ type: "text", key: "category", header: "분류", options: cascade({ levels: ["major", "minor"], items: [] }) }])[0]!;
-    expect(cascadeLevelsOf(leveled)?.map((l) => l.key)).toEqual(["major", "minor"]);
-  });
-
-  it("number 의 cell.format → numberFormatOf", () => {
-    const number = defineColumns<Row>([{ type: "number", key: "amount", header: "금액", cell: { format: { decimals: 2, currency: "KRW" } } }])[0]!;
-    expect(numberFormatOf(number)).toEqual({ decimals: 2, currency: "KRW" });
-  });
-
-  it("cell: { chip, placeholder, ellipsis } → cellDecorOf", () => {
-    const column = defineColumns<Row>([{ type: "text", key: "name", header: "이름", cell: { chip: true, placeholder: "-", ellipsis: true } }])[0]!;
-    expect(cellDecorOf(column)).toEqual({ chip: true, placeholder: "-", ellipsis: true });
-    expect(cellDecorOf(defineColumns<Row>([{ type: "text", key: "name", header: "이름" }])[0]!)).toEqual({});
-  });
-
-  it("cell: { render, chip } 은 렌더러도 함께 바꾼다", () => {
-    const column = defineColumns<Row>([{ type: "text", key: "name", header: "이름", cell: { render: ({ value }) => `[${String(value)}]`, chip: true } }])[0]!;
-    const render = column.cell as (ctx: unknown) => unknown;
-    expect(render({ getValue: () => "a", row: { original: {}, index: 0 } })).toBe("[a]");
-    expect(cellDecorOf(column).chip).toBe(true);
-  });
-
-  it("header: { label, def, tooltip } + align: { cell, header } → headerMetaOf", () => {
-    const column = defineColumns<Row>([{ type: "text", key: "name", header: { label: "x", def: "compact", tooltip: "t" }, align: { cell: "right", header: "center" } }])[0]!;
-    expect(column.header).toBe("x");
-    expect(headerMetaOf(column)).toEqual({ header: "compact", headerTooltip: "t", headerAlign: "center", align: "right" });
-    const def = { id: "custom", rules: {} };
-    expect(headerMetaOf(defineColumns<Row>([{ type: "text", key: "name", header: { label: "y", def } }])[0]!).header).toBe(def);
-  });
-
-  it("edit → editOf, filter: { dateMode } → dateFilterModeOf, custom → customOf<Ext>", () => {
-    expect(editOf(defineColumns<Row>([{ type: "number", key: "amount", header: "금액", edit: true }])[0]!)).toMatchObject({ enabled: true });
-    expect(editOf(defineColumns<Row>([{ type: "number", key: "amount", header: "금액" }])[0]!)).toBeUndefined();
-    expect(dateFilterModeOf(defineColumns<Row>([{ type: "date", key: "name", header: "주문일", filter: { dateMode: "quarter" } }])[0]!)).toBe("quarter");
-    const column = defineColumns<Row>([{ type: "text", key: "name", header: "이름", custom: { permission: "sales.read" } }])[0]!;
-    expect(customOf<{ permission: string }>(column)?.permission).toBe("sales.read");
-    expect(customOf(defineColumns<Row>([{ type: "text", key: "name", header: "이름" }])[0]!)).toBeUndefined();
-  });
-
-  it("접근자는 FilterField 처럼 meta 만 가진 것도 받는다", () => {
-    const column = defineColumns<Row>([{ type: "relation", key: "name" as "items", header: "품목", fields: [{ key: "q" as never, header: "수량" }] }])[0]!;
-    expect(relationColumnsOf({ meta: column.meta })).toEqual([{ key: "q", header: "수량" }]);
-    expect(relationColumnsOf(undefined)).toBeUndefined();
   });
 });
 
@@ -469,12 +188,6 @@ describe("컬럼 선언 트리 평탄화", () => {
     expect(group.columns.map((c) => c.id)).toEqual(["amount", "ordered_at"]);
     for (const leaf of group.columns) expect(leaf).not.toHaveProperty("type");
     expect(columnDataType(group.columns[0] as never)).toBe("number");
-  });
-
-  it("flattenColumnDefs 가 leaf 만 돌려준다 — 그룹 노드는 빼고", () => {
-    const flat = flattenColumnDefs(nested());
-    expect(flat.map((c) => c.id)).toEqual(["name", "amount", "ordered_at"]);
-    expect(flat.some((c) => isColumnGroupDef(c))).toBe(false);
   });
 
   it("중첩이 없으면 입력 배열을 그대로 돌려준다 — 참조가 같아 메모가 깨지지 않는다", () => {

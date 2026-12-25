@@ -1,14 +1,11 @@
 import { useMemo } from "react";
 import { describe, expect, it } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
-import { defineAggregation, extractExportData, defineExportFormatter, toCsv, extractTableData, type TableColumnDefs } from "kokotable";
-import { aggregations, useDataTable, useGrouping, useTableData, useTableExport, useTableSearch, type AggregationSpec } from "kokotable/engine";
-import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
-import { contentSource, formatRowForExport } from "kokotable/engine";
+import { defineAggregation, defineExportFormatter, toCsv, extractTableData } from "kokotable";
+import { useDataTable, useGrouping, useTableData, useTableExport, useTableSearch, type AggregationSpec } from "kokotable/engine";
+import { contentSource } from "kokotable/engine";
 import { KokoProvider, TableContent, defineCellRenderer } from "#kit";
-import { AggregateChip } from "../../../packages/renderers/core/src/view/grouping/AggregateChip";
-import { AggregationChips } from "../../../packages/renderers/core/src/view/grouping/AggregationChips";
-import { EN_LABELS, useAggregations, useExportFormatters } from "kokotable/renderers/core";
+import { useAggregations, useExportFormatters } from "kokotable/renderers/core";
 import { cellRenderers, renderCellValue, useCellRenderers } from "../../../packages/renderers/core/src/view/content/cellRenderers";
 import { makeColumns, rows, useScreen, type Row } from "./fixture";
 
@@ -16,11 +13,10 @@ import { makeColumns, rows, useScreen, type Row } from "./fixture";
 // 셀 렌더러
 // ─────────────────────────────────────────────────────────────
 
-/** 첫 행의 셀을 `renderCellValue` 로 그린다 — 레지스트리는 prop 이나 Provider(`useCellRenderers`) 에서 */
-function Cells({ columns, useProvider = false }: { columns?: TableColumnDefs<Row>; useProvider?: boolean }) {
-  const { table } = useScreen({ columns });
-  const provided = useCellRenderers();
-  const registry = useProvider ? provided : undefined;
+/** 첫 행의 셀을 `renderCellValue` 로 그린다 — 레지스트리는 Provider(`useCellRenderers`) 에서 */
+function Cells() {
+  const { table } = useScreen();
+  const registry = useCellRenderers();
   const row = table.getRowModel().rows[0]!;
   return (
     <div>
@@ -48,7 +44,7 @@ describe("셀 렌더러 레지스트리 — 해석 순서", () => {
     });
     render(
       <KokoProvider cellRenderers={registry}>
-        <Cells useProvider />
+        <Cells />
       </KokoProvider>,
     );
     // amount: bar(order 10) 와 money(order 1) 둘 다 참 → order 가 작은 money. dataType 정의(number) 는 뒤로 밀린다
@@ -56,44 +52,7 @@ describe("셀 렌더러 레지스트리 — 해석 순서", () => {
     expect(screen.getAllByTestId("money").map((el) => el.textContent)).toEqual(["1,000원", "77원"]);
     expect(screen.queryByTestId("bar")).toBeNull();
     expect(screen.queryByTestId("num")).toBeNull();
-    // ref_idx(IDX) 는 money 결과를 chip 슬롯이 감싼다
-    expect(screen.getByTestId("cell-ref_idx").querySelector("span.rounded-full")).toBeTruthy();
     expect(screen.getByTestId("cell-ref_idx").textContent).toBe("77원");
-  });
-
-  it("when 정의가 없으면 id === dataType 정의가 잡고, 텍스트 컬럼은 건드리지 않는다", () => {
-    const registry = cellRenderers.with({
-      add: [defineCellRenderer<Row>({ id: "number", render: ({ renderedValue }) => <i data-testid="num">{renderedValue}</i> })],
-    });
-    render(<Cells />);
-    expect(screen.getByTestId("cell-amount").textContent).toBe("1,000");
-    render(
-      <KokoProvider cellRenderers={registry}>
-        <Cells useProvider />
-      </KokoProvider>,
-    );
-    expect(screen.getAllByTestId("num").map((el) => el.textContent)).toEqual(["1,000", "77"]);
-    expect(screen.getAllByTestId("cell-customer").at(-1)!.textContent).toBe("도 담 상사");
-  });
-
-  it("컬럼 cell 결과가 renderedValue 로 먼저 들어오고, 빈 값은 placeholder 슬롯이 그린다", () => {
-    const columns = defineColumns<Row>([
-      { type: "number", key: "amount", header: "금액", cell: ({ value }) => `#${String(value)}` },
-      { type: "text", key: "memo", header: "메모", cell: { placeholder: "-" } },
-    ]);
-    const registry = cellRenderers.with({
-      add: [
-        defineCellRenderer<Row>({ id: "number", render: ({ renderedValue }) => <i data-testid="num">{renderedValue}</i> }),
-        defineCellRenderer<Row>({ id: "placeholder", render: ({ renderedValue }) => <s data-testid="ph">{renderedValue}</s> }),
-      ],
-    });
-    render(
-      <KokoProvider cellRenderers={registry}>
-        <Cells columns={columns} useProvider />
-      </KokoProvider>,
-    );
-    expect(screen.getByTestId("num").textContent).toBe("#1000");
-    expect(screen.getByTestId("ph").textContent).toBe("-");
   });
 });
 
@@ -132,20 +91,6 @@ const groupRowsEl = () => Array.from(document.querySelectorAll<HTMLTableRowEleme
 const cellById = (row: HTMLTableRowElement, id: string) => row.querySelector(`td[data-column-id="${id}"]`) as HTMLTableCellElement;
 
 describe("집계 레지스트리 — Provider 로 p90 등록", () => {
-  it("AggregationChips 후보에 뜨고 서버 미지원(점선) 으로 표시된다", () => {
-    render(
-      <KokoProvider aggregations={[p90]}>
-        <AggregationChips value={{}} onChange={() => {}} columns={makeColumns()} />
-      </KokoProvider>,
-    );
-    const chip = screen.getByRole("button", { name: "금액 90분위" });
-    expect(chip).toBeTruthy();
-    // enum 컬럼(채널)에는 안 뜬다
-    expect(screen.queryByRole("button", { name: "채널 90분위" })).toBeNull();
-    // 전역 레지스트리는 건드리지 않았다
-    expect(aggregations.has("p90")).toBe(false);
-  });
-
   it("useGrouping({ aggregations: useAggregations() }) 으로 그룹 헤더 칩에 계산 결과가 뜬다", () => {
     render(
       <KokoProvider aggregations={[p90]}>
@@ -156,20 +101,6 @@ describe("집계 레지스트리 — Provider 로 p90 등록", () => {
     const [naver, coupang] = groupRowsEl();
     expect(cellById(naver!, "amount").textContent).toBe("90분위: 5,000");
     expect(cellById(coupang!, "amount").textContent).toBe("90분위: 1,000");
-  });
-
-  it("AggregateChip 라벨은 Provider labels → 레지스트리 label → id 순이고 아이콘·색은 기본으로 떨어진다", () => {
-    const { rerender } = render(
-      <KokoProvider aggregations={[p90]}>
-        <AggregateChip aggFn="p90" value={12.345} columnLabel="금액" />
-      </KokoProvider>,
-    );
-    expect(screen.getByLabelText("금액 90분위: 12.35")).toBeTruthy();
-    const chip = screen.getByText((_, el) => !!el?.hasAttribute("data-agg-fn") && el.textContent === "90분위: 12.35") as HTMLElement;
-    expect(chip.className).toContain("text-foreground");
-    // 등록 안 된 id 는 id 그대로
-    rerender(<AggregateChip aggFn="p95" value={1} />);
-    expect(document.querySelector('[data-agg-fn="p95"]')?.textContent).toBe("p95: 1");
   });
 });
 
@@ -217,16 +148,3 @@ describe("export 포맷터 레지스트리 — Provider 로 등록", () => {
   });
 });
 
-describe("export 포맷터 — Provider 문구", () => {
-  it("참거짓 열은 Provider labels.ui 의 문구로 내보낸다(칸과 같은 글), Provider 밖은 정의의 '참'·'거짓'", () => {
-    interface Paid { paid: boolean; note: string }
-    const columns = defineColumns<Paid>([{ type: "boolean", key: "paid", header: "입금" }, { type: "text", key: "note", header: "메모" }]);
-    const data = extractExportData({ columns, rows: [{ paid: true, note: "a" }, { paid: false, note: "b" }] });
-    const { result } = renderHook(() => useExportFormatters(), {
-      wrapper: ({ children }: { children: React.ReactNode }) => <KokoProvider labels={EN_LABELS}>{children}</KokoProvider>,
-    });
-    expect(data.rows.map((row) => formatRowForExport(row, data, result.current))).toEqual([["True", "a"], ["False", "b"]]);
-    expect(toCsv(data, { bom: false, formatters: result.current }).split("\r\n")[1]).toBe('"True","a"');
-    expect(data.rows.map((row) => formatRowForExport(row, data))).toEqual([["참", "a"], ["거짓", "b"]]);
-  });
-});

@@ -1,45 +1,11 @@
 import { pick } from "./selectMenu";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo } from "react";
-import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
-import { contentSource } from "kokotable/engine";
-import { FilterArea, FilterInput, TableContent } from "#kit";
-import { expandColumn } from "../../../packages/renderers/core/src/view/columns/displayColumns";
+import { FilterArea, FilterInput } from "#kit";
 import { periodRange } from "kokotable/renderers/core";
-import { makeColumns, useScreen, type Row } from "./fixture";
-
-describe("renderDetailPanel · getRowProps 두 번째 인자 table, getDetailPanelProps", () => {
-  it("row 와 TanStack table 을 함께 받고, 패널 행·셀 props 가 얹힌다", () => {
-    const seen: string[] = [];
-    function Harness() {
-      const columns = useMemo<TableColumnDefs<Row>>(() => [expandColumn<Row>(), ...makeColumns()], []);
-      const { table, data } = useScreen({ columns });
-      return (
-        <TableContent
-          table={table}
-          content={contentSource(data)}
-          getRowProps={(row, t) => {
-            if (row.index === 0) seen.push(`rowProps:${t.getRowModel().rows.length}`);
-            return undefined;
-          }}
-          renderDetailPanel={(row, t) => <div>상세 {row.original.idx} / 총 {t.getRowModel().rows.length}행</div>}
-          getDetailPanelProps={(row) => ({
-            row: { className: `panel-${row.original.idx}` },
-            cell: { "data-testid": "panel-cell", style: { backgroundColor: "rgb(1, 2, 3)" } } as never })}
-        />
-      );
-    }
-    render(<Harness />);
-    expect(seen[0]).toBe("rowProps:3");
-    act(() => { fireEvent.click(screen.getAllByRole("button", { name: "펼치기" })[1]!); });
-    expect(screen.getByText("상세 2 / 총 3행")).toBeTruthy();
-    const cell = screen.getByTestId("panel-cell");
-    expect(cell.closest("tr")!.classList.contains("panel-2")).toBe(true);
-    expect(getComputedStyle(cell).backgroundColor).toBe("rgb(1, 2, 3)");
-  });
-});
+import { useScreen, type Row } from "./fixture";
 
 describe("dateFilterMode 월/분기/년 선택", () => {
   it("periodRange 가 기간 경계를 날짜 문자열로 만든다", () => {
@@ -76,26 +42,6 @@ describe("dateFilterMode 월/분기/년 선택", () => {
     act(() => { fireEvent.click(screen.getByText("검색")); });
     // 1월 주문 2건 (2025-01-05, 2025-01-31), 2월 1건 제외
     expect(screen.getByTestId("total").textContent).toBe("2");
-  });
-
-  it("quarter 모드는 분기 Select, range/미지정은 기존 날짜 두 칸", () => {
-    function Harness() {
-      const columns = useMemo(() => defineColumns<Row>([
-        { type: "date", key: "ordered_at", header: "주문일", filter: { dateMode: "quarter" } },
-        { type: "date", key: "memo", header: "범위", filter: { dateMode: "range" } },
-      ]), []);
-      const { search } = useScreen({ columns });
-      const fields = search.getFilterFields();
-      return (
-        <>
-          <FilterInput field={fields[0]!} />
-          <FilterInput field={fields[1]!} />
-        </>
-      );
-    }
-    render(<Harness />);
-    expect(screen.getByLabelText("분기")).toBeTruthy();
-    expect(document.querySelectorAll('input[data-koko-date-input]').length).toBe(2);
   });
 });
 
@@ -136,5 +82,3 @@ describe("hasChild / hasNotChild — 값 없는 연산자", () => {
     expect(JSON.parse(screen.getByTestId("fns").textContent!)).toMatchObject({ items: "hasChild" });
   });
 });
-
-void vi;

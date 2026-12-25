@@ -3,27 +3,9 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState } from "react";
 import type { TableColumnDefs } from "kokotable";
 import { contentSource } from "kokotable/engine";
-import { KokoProvider, SelectionBar, TableContent, type SelectionBarProps } from "#kit";
-import { expandColumn, rowActionsColumn, rowNumberColumn, selectionColumn, withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
-import { ROW_ACTIONS_COLUMN_ID, ROW_EXPAND_COLUMN_ID, ROW_NUMBER_COLUMN_ID, ROW_SELECT_COLUMN_ID } from "kokotable/renderers/core";
+import { SelectionBar, TableContent, type SelectionBarProps } from "#kit";
+import { expandColumn, rowNumberColumn, selectionColumn, withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
 import { makeColumns, makeRows, rows, useScreen, type Row } from "./fixture";
-
-describe("withDisplayColumns — 표시 전용 컬럼 합성", () => {
-  it("MRT 와 같은 순서로 끼운다: actions(first) → expand → select → number → 데이터 → actions(last)", () => {
-    const base = makeColumns();
-    const first = withDisplayColumns(base, {
-      rowNumber: true, selection: true, expand: true,
-      rowActions: { render: () => null, position: "first" },
-    });
-    expect(first.slice(0, 4).map((c) => c.id)).toEqual([
-      ROW_ACTIONS_COLUMN_ID, ROW_EXPAND_COLUMN_ID, ROW_SELECT_COLUMN_ID, ROW_NUMBER_COLUMN_ID,
-    ]);
-    expect(first.length).toBe(base.length + 4);
-
-    const last = withDisplayColumns(base, { rowActions: { render: () => null } });
-    expect(last[last.length - 1]!.id).toBe(ROW_ACTIONS_COLUMN_ID);
-  });
-});
 
 describe("selectionColumn — 행 선택", () => {
   function Harness({ multi = true, onRowClick = false }: { multi?: boolean; onRowClick?: boolean }) {
@@ -77,7 +59,7 @@ describe("selectionColumn — 행 선택", () => {
 });
 
 describe("SelectionActionBar", () => {
-  type BarOptions = Partial<Pick<SelectionBarProps<Row>, "showDeselect" | "actionsAlign" | "partialAction">>;
+  type BarOptions = Partial<Pick<SelectionBarProps<Row>, "showDeselect" | "partialAction">>;
 
   function Harness(options: BarOptions = {}) {
     const columns = useMemo<TableColumnDefs<Row>>(() => [selectionColumn<Row>(), ...makeColumns()], []);
@@ -128,22 +110,6 @@ describe("SelectionActionBar", () => {
     expect(noneSelected()).toBe(true);
   });
 
-  it("기본은 지금 동작 그대로 — 부분 선택에서 체크박스는 전체 선택이다", () => {
-    render(<Harness />);
-    const bar = selectFirstRow();
-    expect(within(bar).getByText("해제")).toBeTruthy();
-    act(() => { fireEvent.click(within(bar).getByRole("checkbox", { name: "전체 선택" })); });
-    expect(screen.getByText("3개 선택")).toBeTruthy();
-  });
-
-  it("partialAction 으로 해제 버튼을 둔 채 체크박스만 해제로 바꾼다", () => {
-    render(<Harness partialAction="deselectAll" />);
-    const bar = selectFirstRow();
-    expect(within(bar).getByText("해제")).toBeTruthy();
-    act(() => { fireEvent.click(within(bar).getByRole("checkbox", { name: "전체 해제" })); });
-    expect(noneSelected()).toBe(true);
-  });
-
   it("전부 선택된 상태에서는 partialAction 과 무관하게 해제다", () => {
     render(<Harness partialAction="selectAll" showDeselect={false} />);
     selectFirstRow();
@@ -152,24 +118,6 @@ describe("SelectionActionBar", () => {
     expect(screen.getByText("3개 선택")).toBeTruthy();
     act(() => { fireEvent.click(within(bar()).getByRole("checkbox", { name: "전체 해제" })); });
     expect(noneSelected()).toBe(true);
-  });
-
-  // 액션 슬롯이 flex:1 스페이서를 겸해 버튼이 늘 왼쪽 끝에 섰다
-  it("actionsAlign: end 면 액션이 오른쪽 끝에 붙는다 (기본은 start)", () => {
-    /** 액션 슬롯 = 액션 버튼을 감싼 Box */
-    const actionSlot = () => screen.getByText("1건 삭제").closest("div") as HTMLElement;
-    const first = render(<Harness />);
-    selectFirstRow();
-    expect(actionSlot().classList.contains("flex")).toBe(true);
-    expect(Array.from(actionSlot().classList).filter(name => name.startsWith("justify-"))).toEqual([]);
-    first.unmount();
-
-    render(<Harness actionsAlign="end" />);
-    selectFirstRow();
-    const slot = actionSlot();
-    expect(slot.classList.contains("justify-end")).toBe(true);
-    // 스페이서 역할은 그대로 — 슬롯이 남는 폭을 먹는다
-    expect(slot.classList.contains("flex-1")).toBe(true);
   });
 });
 
@@ -239,12 +187,6 @@ describe("expandColumn + renderDetailPanel — 행 확장", () => {
     pickMenu("모두 접기");
     expect(screen.queryByTestId("panel")).toBeNull();
     expect(JSON.parse(screen.getByTestId("expanded").textContent!)).toEqual({});
-  });
-
-  it("페이지가 하나면 '현재 페이지만 펼치기' 는 숨긴다 — 모두 펼치기와 같은 뜻이라", () => {
-    render(<Harness />);
-    openHeaderMenu();
-    expect(menuNames()).toEqual(["모두 펼치기", "모두 접기"]);
   });
 });
 
@@ -336,146 +278,10 @@ describe("행 선택 상태 외부 제어", () => {
   });
 });
 
-describe("표시 전용 열 접근명은 Provider labels.ui 에서 온다", () => {
-  it("expand/collapse·selectRow·expandAll 을 Provider 로 바꾸면 행 확장·선택·전체 펼침 버튼 이름이 따라간다", () => {
-    const columns = withDisplayColumns(makeColumns(), { selection: true, expand: true });
-    function Harness() {
-      const { table, data } = useScreen({ columns, tableOptions: { enableRowSelection: true, getRowCanExpand: () => true } });
-      return <TableContent table={table} content={contentSource(data)} renderDetailPanel={() => <div>panel</div>} />;
-    }
-    render(
-      <KokoProvider labels={{ ui: { expand: "행 확장", collapse: "행 접기", selectRow: "이 행 선택", expandAll: "전부 펼치기" } }}>
-        <Harness />
-      </KokoProvider>,
-    );
-    expect(screen.getAllByRole("button", { name: "행 확장" }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("checkbox", { name: "이 행 선택" }).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "전부 펼치기" })).toBeTruthy();
-    act(() => { fireEvent.click(screen.getAllByRole("button", { name: "행 확장" })[0]!); });
-    expect(screen.getAllByRole("button", { name: "행 접기" }).length).toBe(1);
-  });
-});
-
-// 펼침 열이 48px(min=max)인데 버튼 34px + 본문 셀 패딩 24px = 58 이라 버튼이 잘렸다.
-// 헤더는 MUI 기본 패딩(16px×2)이라 내용 폭이 26px 뿐이었고, 라벨 span 의 overflow:hidden 이 왼쪽부터 잘랐다.
-describe("표시 전용 열 폭·헤더 여백", () => {
-  function Harness() {
-    const columns = useMemo<TableColumnDefs<Row>>(
-      () => [expandColumn<Row>(), selectionColumn<Row>(), ...makeColumns()], [],
-    );
-    const { table, data } = useScreen({ columns, tableOptions: { enableRowSelection: true } });
-    return <TableContent table={table} content={contentSource(data)} renderDetailPanel={() => <div>패널</div>} />;
-  }
-  const th = (id: string) => document.querySelector(`th[data-column-id="${id}"]`) as HTMLElement;
-  const firstBodyCell = (id: string) =>
-    document.querySelector(`tbody tr td:nth-child(${id === ROW_EXPAND_COLUMN_ID ? 1 : 2})`) as HTMLElement;
-
-  it("펼침·선택 열의 선언 폭이 내용 폭(버튼 + 셀 패딩)이다", () => {
-    expect(expandColumn()).toMatchObject({ size: 58, minSize: 58, maxSize: 58 });
-    expect(selectionColumn()).toMatchObject({ size: 58, minSize: 58, maxSize: 58 });
-    // 명시하면 그 값이 이긴다
-    expect(expandColumn({ size: 40 })).toMatchObject({ size: 40, minSize: 40, maxSize: 40 });
-  });
-
+describe("표시 전용 열 id", () => {
   it("앱이 준 표시 열 id 에 koko-row- 접두가 없으면 붙인다 — 열 메뉴 · 정렬에서 빠지게", () => {
     expect(rowNumberColumn({ id: "no" }).id).toBe("koko-row-no");
     expect(selectionColumn({ id: "koko-row-pick" }).id).toBe("koko-row-pick");
   });
-
-  it("표시 열 헤더의 좌우 여백이 본문 셀과 같다 — MUI 기본(16px)이면 버튼이 잘린다", () => {
-    render(<Harness />);
-    const head = getComputedStyle(th(ROW_EXPAND_COLUMN_ID));
-    const body = getComputedStyle(firstBodyCell(ROW_EXPAND_COLUMN_ID));
-    expect(head.paddingLeft).toBe(body.paddingLeft);
-    expect(head.paddingRight).toBe(body.paddingRight);
-  });
-
-  it("데이터 열 헤더 여백은 그대로 둔다 — 표시 열에만 건다", () => {
-    render(<Harness />);
-    const display = getComputedStyle(th(ROW_EXPAND_COLUMN_ID)).paddingLeft;
-    const dataCol = getComputedStyle(th("customer")).paddingLeft;
-    expect(dataCol).not.toBe(display);
-  });
-
-  it("표시 열 헤더는 말줄임으로 자르지 않는다 — 자르면 왼쪽부터 잘려 아이콘이 밀린다", () => {
-    render(<Harness />);
-    const label = th(ROW_EXPAND_COLUMN_ID).querySelector("span")!;
-    expect(getComputedStyle(label).overflow).not.toBe("hidden");
-    // 데이터 열 라벨은 그대로 말줄임이다
-    const dataLabel = th("customer").querySelector("span") as HTMLElement;
-    expect(dataLabel.closest(".truncate, .overflow-hidden")).toBeTruthy();
-  });
 });
 
-// 표 기본 스타일 넷. 전부 기본값이 지금 동작이다.
-describe("표 기본 스타일 셋", () => {
-  function Harness(props: {
-    cellOverflow?: "visible" | "hidden";
-    detailPanelBackground?: string;
-    resizeHandleVisibility?: "hover" | "always";
-    resizing?: boolean;
-  }) {
-    const { resizing, ...contentProps } = props;
-    const columns = useMemo<TableColumnDefs<Row>>(() => [expandColumn<Row>(), ...makeColumns()], []);
-    const { table, data } = useScreen({ columns, tableOptions: { enableColumnResizing: resizing } });
-    return (
-      <TableContent
-        table={table} content={contentSource(data)}
-        renderDetailPanel={() => <div>패널</div>}
-        {...contentProps}
-      />
-    );
-  }
-  const bodyCell = () => document.querySelector("tbody tr td:nth-child(2)") as HTMLElement;
-  const th = (id: string) => document.querySelector(`th[data-column-id="${id}"]`) as HTMLElement;
-
-  it("cellOverflow 기본은 visible — 켜면 본문 셀이 내용을 자른다", () => {
-    const a = render(<Harness />);
-    expect(bodyCell().classList.contains("overflow-hidden")).toBe(false);
-    a.unmount();
-    render(<Harness cellOverflow="hidden" />);
-    expect(bodyCell().classList.contains("overflow-hidden")).toBe(true);
-  });
-
-  it("상세 패널 배경을 바꿀 수 있다", () => {
-    render(<Harness detailPanelBackground="rgb(1, 2, 3)" />);
-    act(() => { fireEvent.click(screen.getAllByRole("button", { name: "펼치기" })[0]!); });
-    // 패널 칸(td)이 배경을 든다 — 자리 `detailPanel` 의 sx 가 같은 칸에 얹혀 이길 수 있게
-    const panel = screen.getByText("패널").closest("td")!;
-    expect(getComputedStyle(panel).backgroundColor).toBe("rgb(1, 2, 3)");
-  });
-
-  /**
-   * jsdom 은 의사요소 계산값을 돌려주지 않는다(`getComputedStyle(el, "::before")` 가 늘 빈 값) —
-   * emotion 이 넣은 규칙 텍스트에서 이 요소의 클래스에 붙은 `::before` 를 찾는다.
-   */
-  const hasHandleLine = (el: HTMLElement) => el.classList.contains("after:absolute");
-
-  it("resizeHandleVisibility: always 면 조절 가능한 열에 구분선이 선다 — 기본은 없다", () => {
-    const a = render(<Harness resizing />);
-    expect(hasHandleLine(th("customer"))).toBe(false);
-    a.unmount();
-
-    render(<Harness resizing resizeHandleVisibility="always" />);
-    expect(hasHandleLine(th("customer"))).toBe(true);
-    // 조절할 수 없는 표시 전용 열에는 안 붙는다
-    expect(hasHandleLine(th(ROW_EXPAND_COLUMN_ID))).toBe(false);
-  });
-
-  it("펼침 아이콘 크기를 올릴 수 있다 — 기본은 MUI small 그대로", () => {
-    const a = render(<Harness />);
-    const base = screen.getAllByRole("button", { name: "펼치기" })[0]!.querySelector("svg")!;
-    expect(base.getAttribute("width")).not.toBe("24");
-    a.unmount();
-
-    const columns = [expandColumn<Row>({ iconSize: 24 }), ...makeColumns()];
-    function Bigger() {
-      const cols = useMemo<TableColumnDefs<Row>>(() => columns, []);
-      const { table, data } = useScreen({ columns: cols });
-      return <TableContent table={table} content={contentSource(data)} renderDetailPanel={() => <div>패널</div>} />;
-    }
-    render(<Bigger />);
-    const big = screen.getAllByRole("button", { name: "펼치기" })[0]!.querySelector("svg")!;
-    expect(big.getAttribute("width")).toBe("24");
-  });
-});

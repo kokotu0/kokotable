@@ -13,7 +13,7 @@ paths["#kit/primitives"] = ["./packages/renderers/" + kit + "/src/primitives.tsx
 paths["#kit/virtual"] = ["./packages/table-virtual.ts"];
 paths["#kit/renderer"] = ["./packages/renderers/" + kit + "/src/index.ts"];
 if (!availableKits.includes("mui")) {
-  exclude.push("stories/mui", ".storybook/mui-theme.tsx", "tests/renderers/__tests__/dark-mode.dom.test.tsx");
+  exclude.push("stories/mui", ".storybook/mui-theme.tsx");
   paths["#story-controls"] = ["./stories/native/controls.tsx"];
 }
 for (const other of allKits) {

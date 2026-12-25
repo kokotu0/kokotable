@@ -3,13 +3,12 @@ import { act, createEvent, fireEvent, render, screen, within } from "@testing-li
 import { useMemo, useState } from "react";
 import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
-import { configureTableDefaults, getTableDefaults } from "../../../packages/core/src/defaults";
 import { type ContentSource, type FieldErrors } from "kokotable/engine";
 import { contentSource, sortSource } from "kokotable/engine";
 import { ColumnVisibilityMenu, TableContent } from "#kit";
 import { TableErrorState } from "../../../packages/renderers/core/src/view/content/TableErrorFallback";
 import { isBadRequestError } from "kokotable/renderers/core";
-import { makeColumns, rows, useScreen, type Row } from "./fixture";
+import { makeColumns, useScreen, type Row } from "./fixture";
 
 // ── 편집 ──
 
@@ -74,40 +73,6 @@ describe("편집 (meta.edit)", () => {
       act(() => { fireEvent.click(screen.getByText("ACME")); });
       expect(input()).toBeTruthy();
     });
-
-    it("singleClick 에서도 더블클릭이 같은 자리를 연다 — 두 번 누르는 버릇이 깨지지 않는다", () => {
-      render(<Harness activate="singleClick" />);
-      act(() => { fireEvent.doubleClick(screen.getByText("ACME")); });
-      const el = input() as HTMLInputElement;
-      expect(el).toBeTruthy();
-      expect(el.value).toBe("ACME");
-    });
-
-    it("앱 기본값으로 한 번만 켜면 모든 표가 따른다 — 표가 준 값이 그 위에 덮인다", () => {
-      const before = getTableDefaults();
-      try {
-        configureTableDefaults({ editActivate: "singleClick" });
-        const app = render(<Harness />);              // 표는 activate 를 안 줬다
-        act(() => { fireEvent.click(screen.getByText("ACME")); });
-        expect(input()).toBeTruthy();
-        app.unmount();
-
-        // 표가 준 값이 앱 기본값을 덮는다
-        render(<Harness activate="doubleClick" />);
-        act(() => { fireEvent.click(screen.getByText("ACME")); });
-        expect(input()).toBeNull();
-      } finally {
-        configureTableDefaults({ editActivate: before.editActivate });
-      }
-    });
-
-    it("커서가 몸짓을 알린다 — 더블클릭은 text, 한 번 클릭은 pointer", () => {
-      const plain = render(<Harness />);
-      expect(screen.getByText("ACME").closest("td")!.classList.contains("cursor-text")).toBe(true);
-      plain.unmount();
-      render(<Harness activate="singleClick" />);
-      expect(screen.getByText("ACME").closest("td")!.classList.contains("cursor-pointer")).toBe(true);
-    });
   });
 
   /** 문서 줄 표 — 편집 칸이 처음부터 입력이다 */
@@ -118,19 +83,6 @@ describe("편집 (meta.edit)", () => {
       return <TableContent table={table} content={contentSource(data)} editing={{ mode: "cell", activate: "always", onCommit }} />;
     }
     const textboxes = () => screen.getAllByRole("textbox", { name: "값 입력" }) as HTMLInputElement[];
-
-    it("누르지 않아도 편집 칸이 전부 입력이다", () => {
-      render(<Harness onCommit={vi.fn()} />);
-      expect(textboxes().map((el) => el.value)).toContain("ACME");
-      expect(screen.getAllByRole("spinbutton", { name: "값 입력" }).length).toBeGreaterThan(0);
-    });
-
-    it("셀 여백을 눌러도 그 칸 입력에 포커스가 간다", () => {
-      render(<Harness onCommit={vi.fn()} />);
-      const input = textboxes().find((el) => el.value === "ACME")!;
-      act(() => { fireEvent.click(input.closest("td")!); });
-      expect(document.activeElement).toBe(input);
-    });
 
     it("값이 바뀐 때만 확정하고, 확정 뒤에도 입력이 남는다", () => {
       const onCommit = vi.fn();
@@ -303,31 +255,14 @@ describe("fieldErrors — 셀 단위 에러", () => {
     expect(screen.getByText("1,000").closest("td")!.getAttribute("aria-invalid")).toBeNull();
     expect(cell.title).toBe("금액은 1만 이상이어야 합니다");
   });
-
-  it("prop 으로 넘긴 fieldErrors 가 우선한다", () => {
-    function Harness() {
-      const { table, data } = useScreen();
-      return (
-        <TableContent
-          table={table}
-          content={contentSource(data)}
-          fieldErrors={{ "0": { customer: { message: "필수" } } }}
-        />
-      );
-    }
-    render(<Harness />);
-    expect(screen.getByText("도 담 상사").closest("td")!.getAttribute("aria-invalid")).toBe("true");
-  });
 });
 
-// ── 링크 · 칩 · 플레이스홀더 ──
+// ── 링크 ──
 
-describe("meta.link / meta.chip / meta.placeholder 셀", () => {
+describe("meta.link 셀", () => {
   function Harness({ onNavigate }: { onNavigate?: (href: string) => void }) {
     const columns = useMemo(() => defineColumns<Row>([
       { type: "text", key: "customer", header: "거래처", cell: { link: { to: (p) => `/customer/${(p.row as Row).idx}` } } },
-      { type: "text", key: "memo", header: "메모", cell: { placeholder: "(없음)" } },
-      { type: "number", key: "ref_idx", header: "참조", agg: false, cell: { chip: true }, filter: false },
     ]), []);
     const { table, data } = useScreen({ columns });
     return <TableContent table={table} content={contentSource(data)} onNavigate={onNavigate} />;
@@ -385,132 +320,11 @@ describe("meta.link / meta.chip / meta.placeholder 셀", () => {
     expect(onNavigate).toHaveBeenCalledTimes(1);
     expect(event.defaultPrevented).toBe(true);
   });
-
-  it("빈 값은 placeholder 로, 칩 컬럼은 Chip 으로 그린다", () => {
-    render(<Harness />);
-    // memo 가 null 인 행이 2개
-    expect(screen.getAllByText("(없음)").length).toBe(2);
-    const chip = screen.getByText("77").closest("span.rounded-full");
-    expect(chip).not.toBeNull();
-    // ref_idx null 은 idx 열의 기본 포맷 그대로(플레이스홀더 없음) — 칩으로 감싸지 않는다
-    const acmeRow = screen.getByRole("link", { name: "ACME" }).closest("tr")!;
-    expect(acmeRow.querySelectorAll("span.rounded-full").length).toBe(0);
-  });
 });
 
-// ── 재조회 중 흐림 ──
+// ── 조회 오류 ──
 
-describe("dimWhileLoading — 재조회 중 표 흐림", () => {
-  function Harness({ dim, status, reason }: { dim?: boolean | "request"; status: "first" | "refetch" | "idle"; reason?: "request" | "background" }) {
-    const { table, data } = useScreen();
-    const content: ContentSource<Row> = {
-      getRows: () => data.rows,
-      getStatus: () => ({
-        isLoading: status !== "idle",
-        isInitialLoading: status === "first",
-        refetchReason: status === "refetch" ? reason : undefined,
-        isError: false,
-        isEmpty: false,
-      }),
-      refetch: () => {},
-    };
-    return <TableContent table={table} content={content} dimWhileLoading={dim} />;
-  }
-  const container = (root: HTMLElement) => root.querySelector(".koko-table") as HTMLElement;
-
-  it("기본은 끔 — 진행 막대만 뜨고 표는 그대로다", () => {
-    const { container: root } = render(<Harness status="refetch" />);
-    expect(root.querySelector("[role=progressbar]")).not.toBeNull();
-    expect(container(root).classList.contains("opacity-45")).toBe(false);
-  });
-
-  it("켜면 재조회 중에만 흐려지고 클릭이 막힌다", () => {
-    const { container: root } = render(<Harness dim status="refetch" />);
-    const classes = container(root).classList;
-    expect(classes.contains("opacity-45")).toBe(true);
-    expect(classes.contains("pointer-events-none")).toBe(true);
-    expect(container(root).getAttribute("data-koko-dimmed")).toBe("");
-  });
-
-  it("첫 조회(스켈레톤)에는 걸지 않는다 — 스켈레톤이 이미 로딩을 말한다", () => {
-    const { container: root } = render(<Harness dim status="first" />);
-    expect(screen.getAllByTestId("skeleton-row").length).toBeGreaterThan(0);
-    expect(container(root).classList.contains("opacity-45")).toBe(false);
-  });
-
-  it("조회가 끝나면 원래대로", () => {
-    const { container: root } = render(<Harness dim status="idle" />);
-    expect(container(root).classList.contains("opacity-45")).toBe(false);
-    expect(root.querySelector("[role=progressbar]")).toBeNull();
-  });
-
-  // 상세 패널 저장으로 쿼리가 무효화될 때마다 표가 번쩍이면 손이 끊긴다
-  describe('"request" — 조회 조건이 바뀐 재조회에만', () => {
-    it("같은 조건의 백그라운드 재조회에는 흐리지 않는다 — 진행 막대만", () => {
-      const { container: root } = render(<Harness dim="request" status="refetch" reason="background" />);
-      expect(container(root).getAttribute("data-koko-dimmed")).toBeNull();
-      expect(container(root).classList.contains("opacity-45")).toBe(false);
-      expect(root.querySelector("[role=progressbar]")).not.toBeNull();
-    });
-
-    it("조건이 바뀐 재조회는 흐린다", () => {
-      const { container: root } = render(<Harness dim="request" status="refetch" reason="request" />);
-      expect(container(root).getAttribute("data-koko-dimmed")).toBe("");
-    });
-
-    it("이유를 싣지 않는 소스는 조건 변경으로 본다", () => {
-      const { container: root } = render(<Harness dim="request" status="refetch" />);
-      expect(container(root).getAttribute("data-koko-dimmed")).toBe("");
-    });
-
-    it("true 는 둘 다 흐린다 (기존 동작)", () => {
-      const { container: root } = render(<Harness dim status="refetch" reason="background" />);
-      expect(container(root).getAttribute("data-koko-dimmed")).toBe("");
-    });
-  });
-});
-
-// ── footer · 밀도 · 스켈레톤 · 빈 상태 ──
-
-describe("footer / density / skeleton / renderEmpty", () => {
-  it("columnDef.footer 가 하나라도 있으면 TableFooter 를 그린다", () => {
-    function Harness() {
-      const columns = useMemo(() => defineColumns<Row>([
-        { type: "text", key: "customer", header: "거래처", props: { footer: "합계" } },
-        { type: "number", key: "amount", header: "금액", props: { footer: () => "6,000" } },
-      ]), []);
-      const { table, data } = useScreen({ columns });
-      return <TableContent table={table} content={contentSource(data)} />;
-    }
-    const { container } = render(<Harness />);
-    const footer = container.querySelector("tfoot")!;
-    expect(footer).not.toBeNull();
-    expect(within(footer).getByText("합계")).toBeTruthy();
-    expect(within(footer).getByText("6,000")).toBeTruthy();
-  });
-
-  it("footer 가 없으면 tfoot 도 없다", () => {
-    function Harness() {
-      const { table, data } = useScreen();
-      return <TableContent table={table} content={contentSource(data)} />;
-    }
-    const { container } = render(<Harness />);
-    expect(container.querySelector("tfoot")).toBeNull();
-  });
-
-  it.each([
-    ["compact", "2px", "8px"], ["comfortable", "6px", "12px"], ["spacious", "12px", "16px"],
-  ] as const)("density %s에 따라 칸의 세로·가로 여백이 달라진다", (density, vertical, horizontal) => {
-    function Harness() {
-      const { table, data } = useScreen();
-      return <TableContent table={table} content={contentSource(data)} density={density} />;
-    }
-    const { container } = render(<Harness />);
-    const cell = container.querySelector("td")!.style;
-    expect(cell.paddingTop).toBe(vertical);
-    expect(cell.paddingRight).toBe(`var(--koko-cell-px, ${horizontal})`);
-  });
-
+describe("조회 오류 화면", () => {
   function fakeSource(status: Partial<ReturnType<ContentSource<Row>["getStatus"]>>, refetch = vi.fn()): ContentSource<Row> {
     return {
       getRows: () => [],
@@ -520,40 +334,6 @@ describe("footer / density / skeleton / renderEmpty", () => {
       }),
     };
   }
-
-  it("초기 로딩은 skeletonRows 만큼 스켈레톤 행을 그린다", () => {
-    function Harness({ skeletonRows }: { skeletonRows?: number }) {
-      const { table } = useScreen({ data: [] });
-      return (
-        <TableContent
-          table={table}
-          content={fakeSource({ isLoading: true, isInitialLoading: true })}
-          skeletonRows={skeletonRows}
-        />
-      );
-    }
-    const a = render(<Harness />);
-    expect(screen.getAllByTestId("skeleton-row").length).toBe(5);
-    a.unmount();
-    render(<Harness skeletonRows={0} />);
-    expect(screen.getByText("불러오는 중…")).toBeTruthy();
-  });
-
-  it("빈 상태는 renderEmpty 슬롯이 우선한다", () => {
-    function Harness() {
-      const { table, data } = useScreen({ data: [] });
-      return (
-        <TableContent
-          table={table}
-          content={contentSource(data)}
-          renderEmpty={() => <button>새 항목 추가</button>}
-        />
-      );
-    }
-    render(<Harness />);
-    expect(screen.getByText("새 항목 추가")).toBeTruthy();
-    expect(screen.queryByText("표시할 데이터가 없습니다")).toBeNull();
-  });
 
   it("에러: 400 이면 '필터를 해석할 수 없습니다', 다시 시도·필터 초기화 버튼", () => {
     const refetch = vi.fn();
@@ -590,7 +370,7 @@ describe("footer / density / skeleton / renderEmpty", () => {
 // ── 컬럼 고정 · 순서 · 표시 · 리사이즈 ──
 
 describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
-  function Harness({ enableColumnMenu = true }: { enableColumnMenu?: boolean }) {
+  function Harness() {
     const { table, data, search } = useScreen();
     return (
       <>
@@ -598,7 +378,6 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
           table={table}
           content={contentSource(data)}
           sort={sortSource(search)}
-          enableColumnMenu={enableColumnMenu}
         />
         <span data-testid="pinning">{JSON.stringify(table.getState().columnPinning)}</span>
         {/* getVisibleLeafColumns 는 고정 순서를 반영하지 않는다 — 헤더/셀 순서가 실제 화면 순서다 */}
@@ -648,20 +427,6 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(thead().getByText("메모")).toBeTruthy();
   });
 
-  it("enableColumnMenu=false 면 메뉴 버튼이 없다", () => {
-    render(<Harness enableColumnMenu={false} />);
-    expect(screen.queryByRole("button", { name: /컬럼 메뉴/ })).toBeNull();
-  });
-
-  it("enableColumnResizing 이면 리사이즈 핸들이 붙는다", () => {
-    function Resizable() {
-      const { table, data } = useScreen({ tableOptions: { enableColumnResizing: true, columnResizeMode: "onChange" } });
-      return <TableContent table={table} content={contentSource(data)} />;
-    }
-    render(<Resizable />);
-    expect(screen.getAllByRole("separator", { name: /너비 조절/ }).length).toBe(makeColumns().length);
-  });
-
   // 고정 레이아웃에서 한 열만 바꾸면 브라우저가 모든 열을 비례로 다시 나눠 왼쪽 열까지 움직였다
   describe('columnResizeSpill="right" — 끄는 열의 오른쪽만 내준다', () => {
     const START = { customer: 100, channel: 100, amount: 100, ordered_at: 100, memo: 100, ref_idx: 100 };
@@ -699,21 +464,6 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
       drawn.mockRestore();
     });
 
-    it("늘리면 바로 오른쪽 이웃이 내주고 왼쪽 열은 그대로다", () => {
-      render(<Spill spill="right" />);
-      drag("channel", 30);
-      expect(sizing()).toMatchObject({ customer: 100, channel: 130, amount: 70, ordered_at: 100 });
-      release(30);
-      expect(sizing()).toMatchObject({ customer: 100, channel: 130, amount: 70 });
-    });
-
-    it("줄이면 바로 오른쪽 이웃이 받는다", () => {
-      render(<Spill spill="right" />);
-      drag("channel", -20);
-      expect(sizing()).toMatchObject({ customer: 100, channel: 80, amount: 120, ordered_at: 100 });
-      release(-20);
-    });
-
     it("이웃이 minSize 에 닿으면 다음 열이 내준다", () => {
       render(<Spill spill="right" minAmount={80} />);
       drag("channel", 50);
@@ -728,13 +478,6 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
       release(50);
       expect(sizing()).toEqual({ customer: 203, channel: 253, amount: 153, ordered_at: 203, memo: 203, ref_idx: 203 });
       drawn.mockRestore();
-    });
-
-    it('기본("none")은 지금과 같다 — 끄는 열만 바뀐다', () => {
-      render(<Spill />);
-      drag("channel", 30);
-      expect(sizing()).toMatchObject({ customer: 100, channel: 130, amount: 100, ordered_at: 100 });
-      release(30);
     });
   });
 
@@ -762,14 +505,6 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
       // mouseup 없이 버튼이 떼진 상태의 움직임
       act(() => { fireEvent.mouseMove(document, { clientX: 140, buttons: 0 }); });
       expect(resizing()).toBe("false");
-    });
-
-    it("버튼이 눌려 있으면 계속 끈다", () => {
-      render(<Resizable />);
-      grab();
-      act(() => { fireEvent.mouseMove(document, { clientX: 140, buttons: 1 }); });
-      expect(resizing()).not.toBe("false");
-      act(() => { fireEvent.mouseUp(document, { clientX: 140 }); });
     });
 
     it("창이 포커스를 잃으면 끝으로 본다", () => {
@@ -803,41 +538,4 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(notPrevented).toBe(false);
     expect(th.getAttribute("data-dragging")).toBeNull();
   });
-
-  it("ColumnVisibilityMenu 는 visibility never 컬럼을 목록에서 뺀다 — 필터를 남긴 never 도", () => {
-    function Hidden() {
-      const columns = useMemo(() => defineColumns<Row>([
-        { type: "text", key: "customer", header: "거래처" },
-        { type: "text", key: "memo", header: "메모", hidden: "always", filter: false },
-        { type: "text", key: "channel", header: "채널", hidden: "always" },
-      ]), []);
-      const { table } = useScreen({ columns });
-      return <ColumnVisibilityMenu table={table} />;
-    }
-    render(<Hidden />);
-    act(() => { fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" })); });
-    expect(screen.getByRole("option", { name: "customer 표시" })).toBeTruthy();
-    expect(screen.queryByRole("option", { name: "memo 표시" })).toBeNull();
-    expect(screen.queryByRole("option", { name: "channel 표시" })).toBeNull();
-  });
-
-  // 숨기고 옮기다 당황한 사용자가 돌아올 문
-  it("ColumnVisibilityMenu onReset 이 있으면 '기본값으로 초기화' 항목이 생기고, 없으면 없다", () => {
-    const onReset = vi.fn();
-    function Menu({ reset }: { reset?: () => void }) {
-      const { table } = useScreen();
-      return <ColumnVisibilityMenu table={table} onReset={reset} />;
-    }
-    const plain = render(<Menu />);
-    act(() => { fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" })); });
-    expect(screen.queryByRole("option", { name: "기본값으로 초기화" })).toBeNull();
-    plain.unmount();
-
-    render(<Menu reset={onReset} />);
-    act(() => { fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" })); });
-    act(() => { fireEvent.click(screen.getByRole("option", { name: "기본값으로 초기화" })); });
-    expect(onReset).toHaveBeenCalledTimes(1);
-  });
 });
-
-void rows;

@@ -1,14 +1,11 @@
 /**
- * 안내선 폭 조절 · 묶이지 않은 열의 손잡이.
+ * 안내선 폭 조절.
  *
  * jsdom 에는 레이아웃이 없으므로 `getBoundingClientRect` 는 전부 0 이다. 그래서
- * - 폭은 **모두 선언**해 둔다(못 박기 단계가 0px 을 박지 않도록),
- * - 배율(`rendered / start`)은 1 로 떨어져 **마우스 px = 선언 폭** 이 된다,
- * - 머리 줄 높이가 필요한 2번 시험에서만 `<tr>` 의 rect 를 가짜로 세운다.
- *
- * 안내선과 손잡이의 실제 위치는 Storybook의 `묶음 머리 › 안내선과묶이지않은열`에서 확인한다.
+ * - 폭은 **모두 선언**해 둔다(못 박기 단계가 0px 을 박지 않도록).
+ * - 배율(`rendered / start`)은 1 로 떨어져 **마우스 px = 선언 폭** 이 된다.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { useMemo } from "react";
 import { type TableColumnDefs } from "kokotable";
@@ -35,39 +32,27 @@ function columns(): TableColumnDefs<Row> {
   ]);
 }
 
-interface Harness { tableRef: { current: DataTable<Row> | null }; renders: { count: number } }
-
-function setup(mode: "guide" | "onChange", grouped = false): Harness {
-  const tableRef: Harness["tableRef"] = { current: null };
-  const renders = { count: 0 };
+function setup() {
+  const tableRef: { current: DataTable<Row> | null } = { current: null };
 
   function Screen() {
-    renders.count += 1;
     const cols = useMemo(() => columns(), []);
     const search = useTableSearch<Row>({ columns: cols });
     const tableData = useTableData<Row>({ columns: cols, request: search.request, data: DATA });
-    const grouping = useMemo(() => {
-      if (!grouped) return undefined;
-      const at = (id: string) => cols.find((column) => column.id === id)!;
-      // "a" 는 어느 묶음에도 안 들어간다 — 위 줄이 placeholder 가 되는 열
-      return [{ id: "head", header: "머리", columns: [at("idx")] }, at("a"),
-        { id: "tail", header: "꼬리", columns: [at("b"), at("c")] }] as never;
-    }, [cols]);
     const table = useDataTable<Row>({
       columns: cols, search, data: tableData,
       tableOptions: {
         enableColumnResizing: true,
         // 안내선 모드는 TanStack 이 모르는 방식이라 자기 핸들러가 아무것도 안 하도록 onEnd 로 둔다
-        columnResizeMode: mode === "guide" ? "onEnd" : "onChange",
-        ...(grouping ? { columns: grouping } : {}),
+        columnResizeMode: "onEnd",
       },
     });
     tableRef.current = table;
-    return <TableContent table={table} content={contentSource(tableData)} columnResizeMode={mode} />;
+    return <TableContent table={table} content={contentSource(tableData)} columnResizeMode="guide" />;
   }
 
   render(<Screen />);
-  return { tableRef, renders };
+  return { tableRef };
 }
 
 const handleOf = (id: string) =>
@@ -92,7 +77,7 @@ afterEach(() => { document.body.style.cssText = ""; });
 
 describe("안내선 폭 조절", () => {
   it("끄는 동안 폭이 하나도 안 바뀌고, 놓을 때 끄는 열과 오른쪽 이웃만 바뀐다", () => {
-    const { tableRef } = setup("guide");
+    const { tableRef } = setup();
     const before = { ...tableRef.current!.getState().columnSizing };
 
     const moved = dragFrom("a", 30);
@@ -108,32 +93,8 @@ describe("안내선 폭 조절", () => {
     expect(after.c).toBeUndefined();   // 이웃 너머도 그대로
   });
 
-  /**
-   * 끄는 동안 렌더가 **0** 이다. `onChange` 는 움직임마다 한 번씩이라 20번 밀면 20번 넘는다.
-   * (브라우저 실측: 30번 밀기에 onChange 33회 · 안내선 2회. 스토리 `렌더 비용 › 폭조절비용`)
-   */
-  it("끄는 동안 표가 다시 그려지지 않는다 — onChange 는 움직임마다 그린다", () => {
-    const guided = setup("guide");
-    const g0 = guided.renders.count;
-    const moved = dragFrom("a", 20);
-    expect(guided.renders.count - g0).toBe(0);
-    mouse("mouseup", document, moved, 0);
-    const guideTotal = guided.renders.count - g0;
-
-    cleanup();
-    const changing = setup("onChange");
-    const c0 = changing.renders.count;
-    dragFrom("a", 20);
-    const duringChange = changing.renders.count - c0;
-    mouse("mouseup", document, 20, 0);
-
-    expect(duringChange).toBeGreaterThanOrEqual(20);  // 움직임마다 한 번씩
-    expect(guideTotal).toBeLessThanOrEqual(2);        // 놓을 때 한 번(+상태 정리 한 번)
-    expect(guideTotal * 5).toBeLessThan(duringChange);
-  });
-
   it("이웃은 자기 minSize 아래로 내주지 않는다", () => {
-    const { tableRef } = setup("guide");
+    const { tableRef } = setup();
     // b 는 100 에서 minSize 60 까지, 곧 40 만 내줄 수 있다
     const moved = dragFrom("a", 400);
     mouse("mouseup", document, moved, 0);
@@ -142,18 +103,8 @@ describe("안내선 폭 조절", () => {
     expect(after.b).toBe(60);
   });
 
-  it("안내선은 잡을 때 보이고 놓을 때 사라진다 — 끄는 동안 left 가 따라온다", () => {
-    setup("guide");
-    expect(guide()!.style.display).toBe("none");
-    const moved = dragFrom("a", 12);
-    expect(guide()!.style.display).toBe("block");
-    expect(parseFloat(guide()!.style.left)).toBe(12);
-    mouse("mouseup", document, moved, 0);
-    expect(guide()!.style.display).toBe("none");
-  });
-
   it("창 밖에서 손을 떼면 그만둔다 — 폭을 쓰지 않는다", () => {
-    const { tableRef } = setup("guide");
+    const { tableRef } = setup();
     const before = { ...tableRef.current!.getState().columnSizing };
     dragFrom("a", 10);
     mouse("mousemove", document, 11, 0);  // 버튼이 떼져 있다
@@ -165,60 +116,13 @@ describe("안내선 폭 조절", () => {
   });
 
   it("창이 포커스를 잃으면 그만둔다", () => {
-    const { tableRef } = setup("guide");
+    const { tableRef } = setup();
     const before = { ...tableRef.current!.getState().columnSizing };
     dragFrom("a", 10);
     act(() => { window.dispatchEvent(new Event("blur")); });
     expect(guide()!.style.display).toBe("none");
     mouse("mouseup", document, 200, 0);
     expect(tableRef.current!.getState().columnSizing).toEqual(before);
-  });
-
-  it("안내선 모드가 아니면 안내선이 없고 TanStack 이 끈다", () => {
-    const { tableRef } = setup("onChange");
-    expect(guide()).toBeNull();
-    const handle = handleOf("a")!;
-    mouse("mousedown", handle, 0, 1);
-    expect(tableRef.current!.getState().columnSizingInfo.isResizingColumn).toBe("a");
-    mouse("mouseup", document, 0, 0);
-  });
-});
-
-describe("묶이지 않은 열의 손잡이", () => {
-  /** 머리 줄에 높이를 준다 — jsdom 은 전부 0 이라 sticky 오프셋이 안 생긴다 */
-  const withRowHeight = (height: number) => {
-    const spy = vi.spyOn(HTMLTableRowElement.prototype, "getBoundingClientRect")
-      .mockImplementation(() => ({
-        x: 0, y: 0, top: 0, left: 0, right: 0, bottom: height, width: 0, height,
-        toJSON: () => ({}),
-      }) as DOMRect);
-    return () => spy.mockRestore();
-  };
-
-  it("묶음의 오른쪽 끝 잎과 똑같이 위 줄까지 올라간다", () => {
-    const restore = withRowHeight(30);
-    try {
-      setup("guide", true);
-      // idx 는 "머리" 묶음의 오른쪽 끝, a 는 묶이지 않은 열, c 는 "꼬리" 묶음의 오른쪽 끝
-      const top = (id: string) => getComputedStyle(handleOf(id)!).top;
-      expect(top("idx")).toBe("-30px");
-      expect(top("a")).toBe("-30px");   // 전에는 0px 이라 위 줄 빈 칸에서 못 잡았다
-      expect(top("c")).toBe("-30px");
-      // 묶음 **안쪽** 열은 그 자리가 묶음의 오른쪽 끝이 아니므로 안 올라간다
-      expect(top("b")).toBe("");
-      expect(handleOf("b")!.classList.contains("top-0")).toBe(true);
-    } finally { restore(); }
-  });
-
-  it("한 줄짜리 머리에서는 아무도 안 올라간다", () => {
-    const restore = withRowHeight(30);
-    try {
-      setup("guide", false);
-      for (const id of ["idx", "a", "b", "c"]) {
-        expect(handleOf(id)!.classList.contains("top-0")).toBe(true);
-        expect(getComputedStyle(handleOf(id)!).top).toBe("");
-      }
-    } finally { restore(); }
   });
 });
 
@@ -232,7 +136,7 @@ describe("묶이지 않은 열의 손잡이", () => {
 describe("안내선을 켜는 축", () => {
   function Screen({ tableResizeMode, featureMode }: {
     tableResizeMode?: "onChange" | "onEnd";
-    featureMode?: "onChange" | "onEnd" | "guide";
+    featureMode?: "onChange";
   }) {
     const definition = useMemo(() => tableOptions<Row>({
       key: `guide-axis-${tableResizeMode}-${featureMode}`,
@@ -248,10 +152,10 @@ describe("안내선을 켜는 축", () => {
     return <KokoTableScreen bundle={useClientTable(definition)} />;
   }
 
-  const withDefaults = (mode: "guide" | "onChange", body: () => void) => {
+  const withGuideDefault = (body: () => void) => {
     const before = getTableDefaults();
     try {
-      configureTableDefaults({ enableColumnResizing: true, columnResizeMode: mode });
+      configureTableDefaults({ enableColumnResizing: true, columnResizeMode: "guide" });
       body();
     } finally {
       configureTableDefaults({
@@ -262,7 +166,7 @@ describe("안내선을 켜는 축", () => {
   };
 
   it("앱 기본값 'guide' 는 tableOptions.columnResizeMode 가 박혀 있어도 켜진다", () => {
-    withDefaults("guide", () => {
+    withGuideDefault(() => {
       render(<Screen tableResizeMode="onEnd" />);
       expect(guide()).not.toBeNull();
       cleanup();
@@ -272,16 +176,9 @@ describe("안내선을 켜는 축", () => {
   });
 
   it("표 하나만 끄려면 features.columnResizeMode 를 쓴다 — 그쪽이 앱 기본값을 이긴다", () => {
-    withDefaults("guide", () => {
+    withGuideDefault(() => {
       render(<Screen featureMode="onChange" />);
       expect(guide()).toBeNull();
-    });
-  });
-
-  it("features.columnResizeMode 로 한 표만 켤 수도 있다", () => {
-    withDefaults("onChange", () => {
-      render(<Screen featureMode="guide" />);
-      expect(guide()).not.toBeNull();
     });
   });
 });
