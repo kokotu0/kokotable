@@ -28,6 +28,10 @@ class TableQueryTest {
         return json.valueToTree(TableQuery.run(db,orders,json.readTree(request),options));
     }
 
+    @Test void theJarCarriesTheLicense() {
+        assertNotNull(TableQuery.class.getResource("/META-INF/LICENSE"));
+    }
+
     @Test void directBuilderRejectsUnsupportedOperators() throws Exception {
         for (String operator : List.of("topPercent", "bottomPercent", "unknownOperator")) {
             var batch = json.readTree("""

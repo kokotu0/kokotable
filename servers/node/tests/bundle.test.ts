@@ -1,4 +1,5 @@
 // 묶음에 React 와 화면 패키지의 파일이 없다 — 서버는 자기 규칙을 따로 가진다.
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -21,6 +22,11 @@ async function bundle() {
   });
   return result;
 }
+
+it("패키지에 저장소와 같은 LICENSE 가 실린다", () => {
+  // npm 은 패키지 폴더의 LICENSE 를 `files` 에 적지 않아도 싣는다
+  expect(readFileSync(path.join(PACKAGE_ROOT, "LICENSE"), "utf8")).toBe(readFileSync(path.join(REPO_ROOT, "LICENSE"), "utf8"));
+});
 
 it("묶음에 react 를 부르는 곳이 없다", async () => {
   const result = await bundle();
