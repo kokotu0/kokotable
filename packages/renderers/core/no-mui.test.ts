@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const ENTRY = path.join(ROOT, "packages/renderers/core/index.tsx");
+const ENTRY = path.join(ROOT, "packages/renderers/core/src/index.ts");
 const SPEC = /(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)|import\s+["']([^"']+)["']/g;
 
 function resolveFile(from: string, spec: string): string | undefined {

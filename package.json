@@ -29,8 +29,8 @@
       "default": "./dist/engine.js"
     },
     "./renderers/core": {
-      "types": "./dist/renderers/core/index.d.ts",
-      "default": "./dist/renderers/core/index.js"
+      "types": "./dist/renderers/core/src/index.d.ts",
+      "default": "./dist/renderers/core/src/index.js"
     },
     "./table": {
       "types": "./dist/table/index.d.ts",

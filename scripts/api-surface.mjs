@@ -30,7 +30,7 @@ export const ENTRIES = [
   { entry: "kokotable/engine", file: "packages/engine.ts", list: "kokotable-engine.txt" },
   { entry: "kokotable/table", file: "packages/table/index.tsx", list: "kokotable-table.txt" },
   { entry: "kokotable/table/virtual", file: "packages/table/virtual.tsx", list: "kokotable-table-virtual.txt" },
-  { entry: "kokotable/renderers/core", file: "packages/renderers/core/index.tsx", list: "kokotable-renderers-core.txt" },
+  { entry: "kokotable/renderers/core", file: "packages/renderers/core/src/index.ts", list: "kokotable-renderers-core.txt" },
 ];
 
 /** 진입점마다 내보내는 이름(이름순) — 빌드 설정(`tsconfig.build.json`)과 같은 컴파일러 옵션으로 본다 */

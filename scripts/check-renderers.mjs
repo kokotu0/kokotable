@@ -11,7 +11,7 @@ const config = ts.getParsedCommandLineOfConfigFile("tsconfig.renderers.json", {}
 });
 const program = ts.createProgram(config.fileNames, config.options);
 const checker = program.getTypeChecker();
-const core = program.getSourceFile("packages/renderers/core/index.tsx");
+const core = program.getSourceFile("packages/renderers/core/src/index.ts");
 const rendererSymbol = checker.getExportsOfModule(checker.getSymbolAtLocation(core)).find(s => s.name === "Renderer");
 assert(rendererSymbol, "Renderer");
 const rendererType = checker.getDeclaredTypeOfSymbol(rendererSymbol);

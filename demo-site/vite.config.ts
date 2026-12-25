@@ -47,7 +47,7 @@ export default defineConfig({
       ...shadcnAliases,
       ...rendererAliases,
       { find: /^kokotable\/engine$/, replacement: pkg("core/src/engine.ts") },
-      { find: /^kokotable\/renderers\/core$/, replacement: pkg("renderers/core/index.tsx") },
+      { find: /^kokotable\/renderers\/core$/, replacement: pkg("renderers/core/src/index.ts") },
       { find: /^kokotable$/, replacement: pkg("core/src/index.ts") },
     ],
   },

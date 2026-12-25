@@ -1560,7 +1560,7 @@ interface RendererAppearance
 
 ### `RendererBadgeProps`
 
-타입 · `packages/renderers/core/index.tsx`
+타입 · `packages/renderers/core/src/renderer.tsx`
 
 상태 배지에 연결할 속성과 공통 모양 옵션.
 
@@ -1590,7 +1590,7 @@ function RendererBoundary(props: { children: ReactNode }): string | number | big
 
 ### `RendererButtonProps`
 
-타입 · `packages/renderers/core/index.tsx` · 안내: [덮어쓰기와 확장 › 컴포넌트 하나 바꾸기](customization.md#컴포넌트-하나-바꾸기)
+타입 · `packages/renderers/core/src/renderer.tsx` · 안내: [덮어쓰기와 확장 › 컴포넌트 하나 바꾸기](customization.md#컴포넌트-하나-바꾸기)
 
 키트가 실제 버튼에 연결할 속성과 공통 모양 옵션.
 
@@ -1670,7 +1670,7 @@ type RendererPivotStyles = Partial<Record<KokoPivotSlot, RendererStyleRule>>;
 
 ### `RendererPrimitives`
 
-타입 · `packages/renderers/core/index.tsx` · 안내: [덮어쓰기와 확장 › 렌더러 만들기](customization.md#렌더러-만들기)
+타입 · `packages/renderers/core/src/renderer.tsx` · 안내: [덮어쓰기와 확장 › 렌더러 만들기](customization.md#렌더러-만들기)
 
 렌더러를 처음부터 만들 때 꼭 줄 기본 부품 12개. `satisfies RendererPrimitives` 로 빠진 부품과 props 를 확인한다.
 나머지 부품(`RendererParts`)은 주지 않으면 이 12개로 그린 공통 구현을 쓴다.

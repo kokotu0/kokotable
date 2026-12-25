@@ -20,7 +20,7 @@
         "./packages/core/src/engine.ts"
       ],
       "kokotable/renderers/core": [
-        "./packages/renderers/core/index.tsx"
+        "./packages/renderers/core/src/index.ts"
       ],
       "kokotable/table": [
         "./packages/table/index.tsx"

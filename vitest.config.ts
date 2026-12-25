@@ -15,7 +15,7 @@ export default defineConfig({
       "#kit/virtual": path.resolve(root, "packages/table/virtual.tsx"),
       "#kit": path.resolve(root, "packages/table/index.tsx"),
       "kokotable/engine": path.resolve(root, "packages/core/src/engine.ts"),
-      "kokotable/renderers/core": path.resolve(root, "packages/renderers/core/index.tsx"),
+      "kokotable/renderers/core": path.resolve(root, "packages/renderers/core/src/index.ts"),
       "kokotable": path.resolve(root, "packages/core/src/index.ts"),
     },
   },

@@ -6,10 +6,62 @@ import type { CellEditorProps } from "./body/useCell";
 import type { UseColumnMenuReturn } from "./columns/useColumnMenu";
 import type { KokoTableSlot, KokoPivotSlot } from "./slots";
 import type { KokoTableDefaults } from "./config";
-import type { RendererPrimitives } from "../index";
 import type { ViewParts } from "../../../table/parts";
 import { useStableProps } from "./stableProps";
 import type { KokoTableRegionComponents } from "../../../table/KokoTable";
+
+/**
+ * 렌더러를 처음부터 만들 때 꼭 줄 기본 부품 12개. `satisfies RendererPrimitives` 로 빠진 부품과 props 를 확인한다.
+ * 나머지 부품(`RendererParts`)은 주지 않으면 이 12개로 그린 공통 구현을 쓴다.
+ *
+ * ```tsx
+ * import { defineRenderer, htmlRenderer } from "kokotable/renderers/core";
+ * export const myRenderer = defineRenderer(htmlRenderer, {
+ *   parts: { Button, Badge, Input, Label, Skeleton, Separator, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell },
+ * });
+ * ```
+ */
+export interface RendererPrimitives {
+  /** variant와 size를 키트 속성으로 바꾸고 클릭, disabled, ref를 전달한다. */
+  Button: ComponentType<RendererButtonProps>;
+  /** 상태와 조건의 요약을 표시한다. */
+  Badge: ComponentType<RendererBadgeProps>;
+  /** value, onChange, 키보드·한글 조합 이벤트와 ref를 실제 입력칸에 연결한다. */
+  Input: ComponentType<ComponentPropsWithRef<"input">>;
+  /** htmlFor가 가리키는 입력칸으로 초점을 옮긴다. */
+  Label: ComponentType<ComponentPropsWithRef<"label">>;
+  /** 로딩 중에도 요청한 크기를 유지한다. */
+  Skeleton: ComponentType<ComponentPropsWithRef<"div">>;
+  /** 필터 영역을 나누는 구분선. */
+  Separator: ComponentType;
+
+  /** 머리글 행을 담는 영역. 개별 머리 칸은 TableHead가 담당한다. */
+  TableHeader: ComponentType<ComponentPropsWithRef<"thead">>;
+  /** 데이터 행을 담는 영역. */
+  TableBody: ComponentType<ComponentPropsWithRef<"tbody">>;
+  /** 합계 행을 담는 영역. */
+  TableFooter: ComponentType<ComponentPropsWithRef<"tfoot">>;
+  /** 선택 상태와 행 이벤트를 전달한다. */
+  TableRow: ComponentType<ComponentPropsWithRef<"tr">>;
+  /** 머리 칸의 정렬 상태, 열 너비와 ref를 전달한다. */
+  TableHead: ComponentType<ComponentPropsWithRef<"th">>;
+  /** 본문 칸의 colSpan, 스타일과 편집 이벤트를 전달한다. */
+  TableCell: ComponentType<ComponentPropsWithRef<"td">>;
+
+  /** 키트에 테마 Provider가 필요할 때만 사용한다. */
+  KitBoundary?: ComponentType<{ children: ReactNode }>;
+}
+
+/** 키트가 실제 버튼에 연결할 속성과 공통 모양 옵션. */
+export type RendererButtonProps = ComponentPropsWithRef<"button"> & {
+  size?: "sm" | "icon" | "default";
+  variant?: "default" | "ghost" | "outline" | "destructive";
+};
+
+/** 상태 배지에 연결할 속성과 공통 모양 옵션. */
+export type RendererBadgeProps = ComponentPropsWithRef<"span"> & {
+  variant?: "default" | "secondary" | "outline";
+};
 
 /** 스타일과 부품에 전달하는 현재 자리의 상태. `T` 는 원본 행 — 표 하나의 `styles` 면 그 표의 행 타입, 앱 전체(Provider)면 `unknown`. */
 export interface RendererState<T = unknown> {

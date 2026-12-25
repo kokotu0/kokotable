@@ -1,5 +1,5 @@
+"use client";
 // kokotable/renderers/core 의 이름 — 표 화면(packages/table) · 키트 · shadcn 레지스트리 · 예제 · 시험이 쓰는 것만 적어 낸다.
-// 렌더러 계약(Renderer · defineRenderer · htmlRenderer)은 ../index.tsx 에 있다.
 
 // ── 코어 ──
 export {
@@ -213,6 +213,9 @@ export {
 
 // ── html ──
 export {
+  htmlComponents, htmlRenderer,
+} from "./html/components";
+export {
   HtmlPivot,
 } from "./html/Pivot";
 export {
@@ -260,7 +263,10 @@ export {
 
 // ── renderer ──
 export {
-  type RendererAppearance, type RendererProviderProps, type RendererTextInputProps,
+  defineRenderer, type Renderer, type RendererAppearance, type RendererBadgeProps, RendererBoundary, type RendererButtonProps,
+  type RendererComponents, type RendererFilters, type RendererParts, type RendererPivotStyles, type RendererPrimitives,
+  RendererProvider, type RendererProviderProps, type RendererState, type RendererStyles, type RendererTextInputProps,
+  resolveRendererFilter, useRenderer,
 } from "./renderer";
 
 // ── resizeGuide ──

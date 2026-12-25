@@ -34,7 +34,7 @@ const config: StorybookConfig = {
       "storybook-base": kit === "mantine" ? "@mantine/core/styles.layer.css" : path.resolve(root, "../stories/native/controls.css"),
       "storybook-theme": path.resolve(root, demoKits.includes("mui") ? "mui-theme.tsx" : "plain-theme.tsx"),
       "kokotable/engine": path.resolve(root, "../packages/core/src/engine.ts"),
-      "kokotable/renderers/core": path.resolve(root, "../packages/renderers/core/index.tsx"),
+      "kokotable/renderers/core": path.resolve(root, "../packages/renderers/core/src/index.ts"),
       "kokotable": path.resolve(root, "../packages/core/src/index.ts"),
     };
     return viteConfig;
