@@ -30,6 +30,8 @@ class Base(SQLModel, registry=registry()):
 class Customer(Base, table=True):
     idx: Optional[int] = Field(default=None, primary_key=True)
     name: str
+    discount: Optional[int] = 10
+    credit: Optional[int] = Field(default=None, sa_column=Column(Integer, server_default="5"))
 
 
 class Order(Base, table=True):
@@ -314,6 +316,14 @@ def test_create_refused(db: Database) -> None:
     assert create({"order_no": "B"}) == IN_USE
     assert db.refused(lambda s: docs.create(s, DocIn(title="t"))) == (400, "code: 값이 필요합니다")
     assert db.refused(lambda s: docs.create(s, DocIn(code="KR", title="t"))) == IN_USE
+
+
+def test_create_keeps_a_null_that_was_sent(db: Database) -> None:
+    fields = {"name": (str, ...), "discount": (Optional[int], None), "credit": (Optional[int], None)}
+    CustomerIn, customers = create_model("CustomerIn", __base__=SQLModel, **fields), Records(Customer)
+    for body, stored in (({}, (10, 5)), ({"discount": None, "credit": None}, (None, None))):
+        key = db.do(lambda s: customers.create(s, CustomerIn(name="가게", **body)))
+        assert db.do(lambda s: (customers.get(s, key).discount, customers.get(s, key).credit)) == stored
 
 
 def test_create_uses_the_default_list_of_the_input_model(db: Database) -> None:

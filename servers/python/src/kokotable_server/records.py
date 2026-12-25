@@ -13,7 +13,7 @@ from types import UnionType
 from typing import Any, Callable, Generic, NoReturn, Optional, Sequence, TypeVar, Union, get_args, get_origin
 
 from pydantic import BaseModel, create_model
-from sqlalchemy import Column, Integer, inspect
+from sqlalchemy import Column, Integer, inspect, null
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import ONETOMANY, selectinload, with_parent
 from sqlalchemy.orm.attributes import set_committed_value
@@ -182,6 +182,8 @@ class Records(Generic[M]):
                         continue  # 테이블의 기본값
                     if not node.columns[name].nullable:
                         _bad(f"{here}: 비울 수 없습니다")
+                    if new and _by_default(node.columns[name]):
+                        values[name] = null()  # None 이면 SQLAlchemy 가 안 보낸 칸으로 보고 기본값을 넣는다
                 setattr(row, name, values[name])
             elif name in tree(node.model).lists:
                 if getattr(data, name):
