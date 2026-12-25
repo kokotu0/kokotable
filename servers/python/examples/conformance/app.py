@@ -79,7 +79,7 @@ class Order(ConformanceTable, table=True):
     planned_process_date: Optional[datetime] = _datetime(nullable=True)
     customer_idx: int = Field(foreign_key="customers.idx")
     secret: str
-    deleted: bool = Field(default=False, deleted=True)
+    deleted: Optional[bool] = Field(default=False, deleted=True)
 
     customer: Customer = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
     items: List["OrderItem"] = Relationship(back_populates="order")
@@ -93,7 +93,7 @@ class OrderItem(ConformanceTable, table=True):
     sku: str
     unit_price: int
     qty: int
-    deleted: bool = Field(default=False, deleted=True)
+    deleted: Optional[bool] = Field(default=False, deleted=True)
 
     order: Optional[Order] = Relationship(back_populates="items")
 
@@ -150,7 +150,7 @@ class ShipmentLine(ConformanceTable, table=True):
     shipment_idx: int = Field(foreign_key="shipments.idx")
     product: str
     qty: int
-    deleted: bool = Field(default=False, deleted=True)
+    deleted: Optional[bool] = Field(default=False, deleted=True)
 
     parts: List["ShipmentPart"] = Relationship()
 
@@ -162,7 +162,7 @@ class ShipmentPart(ConformanceTable, table=True):
     line_idx: int = Field(foreign_key="shipment_lines.idx")
     part: str
     qty: int
-    deleted: bool = Field(default=False, deleted=True)
+    deleted: Optional[bool] = Field(default=False, deleted=True)
 
 
 # ── 응답 모양 = 클라이언트가 이름 댈 수 있는 경계 (tables.json 의 exposed · relations.columns) ──

@@ -8,7 +8,7 @@
     {"idx": 5, "name": "Alice Kim", "grade": "NORMAL", "region": "대구"}
   ],
   "orders": [
-    {"idx": 1, "order_no": "A-001", "name": "김철수 주문", "status": "완료", "amount": 1500, "rate": 0.1, "region": "서울", "memo": "Gift", "paid": true, "created_at": "2026-01-10T09:00:00", "due_date": "2026-01-15", "planned_process_date": "2026-01-11T09:00:00", "customer_idx": 1, "secret": "s-001", "deleted": false},
+    {"idx": 1, "order_no": "A-001", "name": "김철수 주문", "status": "완료", "amount": 1500, "rate": 0.1, "region": "서울", "memo": "Gift", "paid": true, "created_at": "2026-01-10T09:00:00", "due_date": "2026-01-15", "planned_process_date": "2026-01-11T09:00:00", "customer_idx": 1, "secret": "s-001", "deleted": null},
     {"idx": 2, "order_no": "A-002", "name": "김영희 주문", "status": "완료", "amount": 800, "rate": 0.25, "region": "부산", "memo": null, "paid": false, "created_at": "2026-01-20T18:30:00", "due_date": "2026-01-31", "planned_process_date": "2026-01-21T09:00:00", "customer_idx": 2, "secret": "s-002", "deleted": false},
     {"idx": 3, "order_no": "A-003", "name": "이민수 주문", "status": "대기", "amount": 3000, "rate": null, "region": "서울", "memo": "50% 할인", "paid": null, "created_at": "2026-02-01T00:00:00", "due_date": null, "planned_process_date": "2026-02-02T09:00:00", "customer_idx": 3, "secret": "s-003", "deleted": false},
     {"idx": 4, "order_no": "A-004", "name": "김 철 수 재주문", "status": "완료", "amount": 12000, "rate": 0.1, "region": "서울", "memo": "GIFT box", "paid": true, "created_at": "2026-01-31T23:59:59", "due_date": "2026-02-01", "planned_process_date": null, "customer_idx": 1, "secret": "s-004", "deleted": false},
@@ -26,7 +26,7 @@
     {"idx": 16, "order_no": "A-016", "name": "삭제된 이씨 주문", "status": "대기", "amount": 5, "rate": 0.0, "region": "부산", "memo": null, "paid": false, "created_at": "2026-02-10T10:00:00", "due_date": null, "planned_process_date": null, "customer_idx": 2, "secret": "s-016", "deleted": true}
   ],
   "order_items": [
-    {"idx": 1, "order_idx": 1, "sku": "A", "unit_price": 500, "qty": 2, "deleted": false},
+    {"idx": 1, "order_idx": 1, "sku": "A", "unit_price": 500, "qty": 2, "deleted": null},
     {"idx": 2, "order_idx": 1, "sku": "B", "unit_price": 250, "qty": 2, "deleted": false},
     {"idx": 3, "order_idx": 2, "sku": "A", "unit_price": 400, "qty": 2, "deleted": false},
     {"idx": 4, "order_idx": 4, "sku": "C", "unit_price": 3000, "qty": 4, "deleted": false},
@@ -117,7 +117,7 @@
     {"idx": 4, "no": "S-4", "status": "대기", "amount": 4}
   ],
   "shipment_lines": [
-    {"idx": 1, "shipment_idx": 1, "product": "의자", "qty": 1, "deleted": false},
+    {"idx": 1, "shipment_idx": 1, "product": "의자", "qty": 1, "deleted": null},
     {"idx": 2, "shipment_idx": 1, "product": "책상", "qty": 9, "deleted": false},
     {"idx": 3, "shipment_idx": 2, "product": "의자", "qty": 5, "deleted": false},
     {"idx": 4, "shipment_idx": 2, "product": "의자", "qty": 6, "deleted": false},
@@ -125,7 +125,7 @@
     {"idx": 6, "shipment_idx": 3, "product": "의자", "qty": 99, "deleted": true}
   ],
   "shipment_parts": [
-    {"idx": 1, "line_idx": 1, "part": "다리", "qty": 4, "deleted": false},
+    {"idx": 1, "line_idx": 1, "part": "다리", "qty": 4, "deleted": null},
     {"idx": 2, "line_idx": 1, "part": "못", "qty": 1, "deleted": false},
     {"idx": 3, "line_idx": 1, "part": "못", "qty": 500, "deleted": true},
     {"idx": 4, "line_idx": 2, "part": "상판", "qty": 9, "deleted": false},

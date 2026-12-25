@@ -52,6 +52,11 @@ export function ref(alias: string, column: string): RawBuilder<unknown> {
   return sql.ref(`${alias}.${column}`);
 }
 
+/** 지우지 않은 행 — 참인 행만 빠진다. 빈 값은 지우지 않은 것이다. */
+export function isLive(alias: string, column: string): RawBuilder<SqlBool> {
+  return sql<SqlBool>`${ref(alias, column)} IS NOT TRUE`;
+}
+
 /** 표의 값 칸(열 또는 계산 필드)을 별칭 위에서 SQL 로. */
 export function tableFieldSql(table: KokoTableOptions, alias: string, name: string, dialect: Dialect): RawBuilder<unknown> {
   if (Object.hasOwn(table.columns, name)) return ref(alias, name);
@@ -96,7 +101,7 @@ export class Scope {
       this.serverConditions.push(sql<SqlBool>`(${condition})`);
     }
     if (table.softDelete && !options.loadDeleted) {
-      this.serverConditions.push(sql<SqlBool>`${ref(ROOT, table.softDelete)} = ${this.dialect.falseLiteral}`);
+      this.serverConditions.push(isLive(ROOT, table.softDelete));
     }
   }
 
@@ -150,7 +155,7 @@ export class Scope {
   /** 1:N 자식의 '살아 있는 행만' 조건 — 응답의 자식 목록 · `items.*` 경로 · `hasChild` 가 같은 기준을 쓴다. */
   private live(relation: RelationDefinition, alias: string): RawBuilder<SqlBool> | null {
     if (this.options.loadDeleted || !relation.softDelete) return null;
-    return sql<SqlBool>`${ref(alias, relation.softDelete)} = ${this.dialect.falseLiteral}`;
+    return isLive(alias, relation.softDelete);
   }
 
   /** 관계 대상에 (조건에 맞는) 행이 있는가 — 1:N 은 지운 자식을 세지 않는다. */

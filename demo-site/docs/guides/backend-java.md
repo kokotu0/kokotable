@@ -81,7 +81,7 @@ final class Tables {
 | `primaryKey` | 기본 키. 기본값은 `idx`입니다. |
 | `computed` | 사칙연산 식으로 만드는 계산 열. 필터, 정렬, 그룹, 집계에도 쓸 수 있습니다. |
 | `relation` | 연결된 테이블([아래](#관계)) |
-| `softDelete` | 삭제 표시 열. 참인 행은 모든 조회에서 빠집니다. |
+| `softDelete` | 삭제 표시 열. 참인 행은 모든 조회에서 빠집니다. 빈 값(NULL)은 지우지 않은 행입니다. |
 | `globalSearch` | 전역 검색에서 찾을 열. 생략하면 허용한 `text` · `enum` 열을 찾습니다. |
 | `aggregation` | [직접 만든 집계](#직접-만든-집계) |
 

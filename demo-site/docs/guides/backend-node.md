@@ -85,7 +85,7 @@ export const orders = defineTable({
 | `primaryKey` | 기본 키 열 | `idx` |
 | `computed` | 계산 열. 사칙연산 식이나 Kysely 식을 돌려주는 함수로 적습니다. 필터, 정렬, 그룹, 집계에도 쓸 수 있습니다. | 없음 |
 | `relations` | 연결된 테이블([아래](#관계)) | 없음 |
-| `softDelete` | 삭제 표시 열. 참인 행은 모든 조회에서 빠집니다. | 없음 |
+| `softDelete` | 삭제 표시 열. 참인 행은 모든 조회에서 빠집니다. 빈 값(NULL)은 지우지 않은 행입니다. | 없음 |
 | `globalSearch` | 전역 검색에서 찾을 열 | 허용한 `text` · `enum` 열 |
 | `aggregations` | [직접 만든 집계](#직접-만든-집계) | 없음 |
 

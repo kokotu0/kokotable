@@ -24,7 +24,7 @@ CREATE TABLE orders (
   planned_process_date TIMESTAMP WITHOUT TIME ZONE,
   customer_idx INTEGER NOT NULL REFERENCES customers (idx),
   secret TEXT COLLATE "C" NOT NULL,
-  deleted BOOLEAN NOT NULL DEFAULT FALSE
+  deleted BOOLEAN DEFAULT FALSE
 );
 
 CREATE TABLE order_items (
@@ -33,7 +33,7 @@ CREATE TABLE order_items (
   sku TEXT COLLATE "C" NOT NULL,
   unit_price INTEGER NOT NULL,
   qty INTEGER NOT NULL,
-  deleted BOOLEAN NOT NULL DEFAULT FALSE
+  deleted BOOLEAN DEFAULT FALSE
 );
 
 CREATE TABLE parity_rows (
@@ -74,7 +74,7 @@ CREATE TABLE shipment_lines (
   shipment_idx INTEGER NOT NULL REFERENCES shipments (idx),
   product TEXT COLLATE "C" NOT NULL,
   qty INTEGER NOT NULL,
-  deleted BOOLEAN NOT NULL DEFAULT FALSE
+  deleted BOOLEAN DEFAULT FALSE
 );
 
 CREATE TABLE shipment_parts (
@@ -82,5 +82,5 @@ CREATE TABLE shipment_parts (
   line_idx INTEGER NOT NULL REFERENCES shipment_lines (idx),
   part TEXT COLLATE "C" NOT NULL,
   qty INTEGER NOT NULL,
-  deleted BOOLEAN NOT NULL DEFAULT FALSE
+  deleted BOOLEAN DEFAULT FALSE
 );
