@@ -20,9 +20,6 @@ export type { GroupExpansionRequest, GroupNode, GroupPathItem, GroupsResult } fr
  */
 export const CONTRACT_VERSION = "0.102.0";
 
-/** `kokotable/contract/table-request.schema.json` 의 패키지 내 경로 */
-export const TABLE_REQUEST_SCHEMA_PATH = "contract/table-request.schema.json";
-
 /** 같은 입력에서 모든 조건을 계산하고 모두 만족한 행만 다음 단계에 넘긴다. */
 export interface FilterStage {
   /** 요청 형식의 열 조건. 같은 단계에서 열 ID는 중복될 수 없다. */

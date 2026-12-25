@@ -25,10 +25,6 @@ export interface SearchFieldProps<T extends RowData> extends UseGlobalSearchOpti
   className?: string;
 }
 
-/** 검색어 입력의 문구와 상태를 지정한다. */
-export type GlobalSearchProps<T extends RowData> = SearchFieldProps<T>;
-export { SearchField as GlobalSearch };
-
 /** 전역 검색 칸 — 모든 열에서 찾는다. 조회 대기 중이면 칸 끝에 도는 표시 */
 export const SearchField = replaceable("SearchField", function SearchField<T extends RowData>(props: SearchFieldProps<T>) {
   return <TableSlotsProvider value={props.slotProps}><SearchFieldBody {...props} /></TableSlotsProvider>;

@@ -8,7 +8,7 @@ import { defineFilterKind, type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { filterSpec, numberKind, textKind, useTableSearch, type FilterField } from "kokotable/engine";
 import { FilterArea, KokoProvider } from "#kit";
-import { builtinFilterEditors, registerBuiltinEditors, resolveFilterEditor, withEditor } from "../../../packages/renderers/core/src/view/filter/FilterInput";
+import { builtinFilterEditors, resolveFilterEditor, withEditor } from "../../../packages/renderers/core/src/view/filter/FilterInput";
 import { createFilterKindStore } from "kokotable/engine";
 
 interface Row { customer: string; amount: number; price: number }
@@ -82,14 +82,5 @@ describe("FilterInput — editor 우선순위", () => {
     );
     expect(screen.getByTestId("prov-text").getAttribute("aria-label")).toBe("customer");
     expect(screen.getByTestId("kind-editor").getAttribute("aria-label")).toBe("price");
-  });
-
-  it("registerBuiltinEditors 는 내장 kind 에 editor 를 붙여 레지스트리에 넣는다 (원본 kind 객체는 그대로)", () => {
-    const store = createFilterKindStore([textKind, numberKind]);
-    registerBuiltinEditors(store);
-    expect(store.get("text")?.editor).toBe(builtinFilterEditors.text);
-    expect(store.get("number")?.editor).toBe(builtinFilterEditors.number);
-    expect(textKind.editor).toBeUndefined();
-    expect(withEditor(textKind, {}).editor).toBeUndefined();
   });
 });

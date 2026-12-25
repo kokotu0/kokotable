@@ -1,8 +1,13 @@
 'use client';
 import { replaceable } from "../replaceable";
-import { createContext, useContext, type ReactNode } from "react";
-import type { FilterField } from "kokotable/engine";
-import { resolveRendererFilter, useRenderer, useFilterInput, type FilterInputKind } from "kokotable/renderers/core";
+import type { ReactNode } from "react";
+import type { FilterVariant } from "kokotable";
+import {
+  BUILTIN_FILTER_KINDS, type AnyFilterKind, type FilterField, type FilterKind, type FilterRender,
+} from "kokotable/engine";
+import {
+  filterInputKindOfVariant, resolveRendererFilter, useRenderer, type FilterInputKind, type RendererFilters,
+} from "kokotable/renderers/core";
 import { TextFilterInput } from "./inputs/TextFilterInput";
 import { NumberFilterInput } from "./inputs/NumberFilterInput";
 import { DateFilterInput } from "./inputs/DateFilterInput";
@@ -10,22 +15,6 @@ import { BooleanFilterInput, MultiSelectFilterInput, SelectFilterInput } from ".
 import { RelationFilterInput } from "./inputs/RelationFilterInput";
 import { TreeFilterInput } from "./inputs/TreeFilterInput";
 import { LinearFilterInput } from "./inputs/LinearFilterInput";
-
-/** 입력 종류마다 앱이 바꿔 끼울 입력 — `<FilterEditorsProvider value={{ date: (f) => <MyDate field={f} /> }}>` */
-export type FilterEditors = Partial<Record<FilterInputKind, (field: FilterField) => ReactNode>>;
-
-const FilterEditorsContext = createContext<FilterEditors>({});
-
-/** 아래 필터가 사용할 입력기들을 종류별로 교체한다. */
-export function FilterEditorsProvider({ value, children }: { value: FilterEditors; children?: ReactNode }) {
-  const parent = useContext(FilterEditorsContext);
-  return <FilterEditorsContext.Provider value={{ ...parent, ...value }}>{children}</FilterEditorsContext.Provider>;
-}
-
-import { type FilterVariant } from "kokotable";
-import { filterKinds, type FilterKindStore, type FilterKind, type AnyFilterKind, type FilterRender } from "kokotable/engine";
-import { BUILTIN_FILTER_KINDS } from "kokotable/engine";
-import { filterInputKindOfVariant, type RendererFilters } from "kokotable/renderers/core";
 
 /** 필터 kind 의 표시 부분 — 입력 렌더러(`editor`)와 값 칩(`chip`)이다. `withEditor` 로 kind 에 붙인다. */
 export interface FilterKindDisplay<TValue = unknown, TOp extends string = string> {
@@ -106,17 +95,6 @@ export function defaultEditorForVariant(variant: FilterVariant): FilterRender | 
   return kind === undefined ? undefined : inputEditors[kind];
 }
 
-/**
- * 내장 kind 를 editor 가 붙은 채로 레지스트리에 다시 등록한다.
- * `FilterInput` 은 이것 없이도 `builtinFilterEditors` 를 보므로 필수는 아니다 —
- * `filterKinds.get("text").editor` 처럼 레지스트리에서 표시 부분까지 읽고 싶을 때 부른다.
- */
-export function registerBuiltinEditors(store: FilterKindStore = filterKinds): void {
-  for (const kind of BUILTIN_FILTER_KINDS) {
-    store.register({ ...kind, editor: builtinFilterEditors[kind.id] });
-  }
-}
-
 /** Provider 가 넘기는 `filterKinds` 항목 — kind 전체이거나 표시 부분만 */
 export type ProvidedFilterKinds = Readonly<Record<string, (FilterKindDisplay & { id?: string }) | AnyFilterKind>>;
 
@@ -157,12 +135,6 @@ export function resolveFilterChip(field: FilterField, config: ResolveFilterEdito
  * 필드 하나를 그린다. 열의 직접 설정, 앱 입력기, kind 편집기, 내장 입력 순서로 고른다.
  */
 export const FilterInput = replaceable("FilterInput", function FilterInput({ field }: { field: FilterField }) {
-  const input = useFilterInput(field);
-  const editors = useContext(FilterEditorsContext);
-  const renderer = useRenderer();
-  const appEditor = input.inputKind && editors[input.inputKind];
-  const editor = resolveFilterEditor(field, renderer, {
-    filterInputs: appEditor ? { [field.variant]: appEditor } : undefined,
-  });
+  const editor = resolveFilterEditor(field, useRenderer());
   return editor ? <>{editor(field)}</> : null;
 });

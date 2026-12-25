@@ -4,6 +4,7 @@ import { defineColumns } from "../../packages/core/src/columns/defineColumns";
 import { tableOptions } from "../../packages/core/src/definition/types";
 import { useClientTable } from "../../packages/core/src/definition/useDefinition";
 import { renderers } from "./rendererKits";
+import { useRenderer } from "kokotable/renderers/core";
 
 type Order = { product: string; status: string };
 const columns = defineColumns<Order>([
@@ -84,13 +85,12 @@ it.each(renderers)("$kit 중첩 설정을 읽어 앱이 교체한 단추와 편�
     components: { Button }, filterInputs: { text: editor }, filterKinds: { text: { editor } },
     slotProps: { row: { title: "바깥" } },
   };
-  const merged = view.mergeKokoTableConfig(view.DEFAULT_KOKO_TABLE_CONFIG, input);
   function ReadConfig() {
-    const actual = view.useKokoTableConfig();
-    expect(actual.components.Button).toBe(merged.components.Button);
+    const actual = useRenderer();
+    expect(actual.components.Button).toBe(Button);
     expect(actual.filterInputs.text).toBe(editor);
     expect(actual.filterKinds.text.editor).toBe(editor);
-    expect(actual.slotProps.row).toMatchObject({ title: "바깥", className: "inner" });
+    expect(view.useTableSlots()!.row).toMatchObject({ title: "바깥", className: "inner" });
     return null;
   }
   render(<view.KokoProvider {...input}>

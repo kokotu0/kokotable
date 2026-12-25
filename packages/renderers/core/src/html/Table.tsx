@@ -18,7 +18,7 @@ import {
   type UseTableBodyReturn,
 } from "../body";
 import {
-  RendererProvider, useRenderer, resolveRendererFilter, type RendererComponents, type RendererProviderProps,
+  RendererProvider, useRenderer, resolveRendererFilter, type RendererProviderProps,
   type RendererAppearance, type RendererState,
 } from "../renderer";
 import { htmlComponents } from "./components";

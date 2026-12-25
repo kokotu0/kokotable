@@ -22,8 +22,6 @@ import { DEFAULT_UI_LABELS, type KokoUiLabels } from "./labels";
 
 /** 빈 값을 보일 때 쓰는 기본 문구 — 한국어 기본은 "(없음)" 이다. */
 export const EMPTY_VALUE_TEXT = DEFAULT_DESCRIBE_LABELS.empty;
-/** 값을 쓰지 않는 연산자의 값 칸 */
-export const VALUELESS_TEXT = DEFAULT_DESCRIBE_LABELS.valueless;
 
 /** 조건 한 줄의 적용 상태 — 적용된 값(params)과 고치는 중인 값(draft)을 견준 결과다. */
 export type ConditionStatus =

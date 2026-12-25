@@ -7,8 +7,7 @@ import { defineColumns } from "../../../packages/core/src/columns/defineColumns"
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, sortSource } from "kokotable/engine";
 import { KokoProvider, TableContent } from "#kit";
-import { useKokoTableConfig } from "../../../packages/renderers/core/src/view/config";
-import { type ColumnMenuItem } from "kokotable/renderers/core";
+import { useKokoHeadlessConfig, type ColumnMenuItem } from "kokotable/renderers/core";
 import { useScreen, type Row } from "./fixture";
 
 function Table({ columns, ...rest }: {
@@ -102,7 +101,7 @@ describe("행 컨텍스트 메뉴", () => {
 describe("defaults · 중첩 Provider 병합", () => {
   it("중첩 Provider 는 바깥 설정 위에 병합된다 — 안쪽이 지정하지 않은 항목은 바깥 값", () => {
     function Probe() {
-      const { labels, defaults } = useKokoTableConfig();
+      const { labels, defaults } = useKokoHeadlessConfig();
       return <span data-testid="probe">{labels.ui.empty}|{labels.operators.equals}|{defaults.skeletonRows}|{defaults.pageSizeOptions.join(",")}</span>;
     }
     render(

@@ -255,15 +255,6 @@ export function defineExportFormatter(def: ExportFormatterDef): ExportFormatterD
 /** 배열·레지스트리 어느 쪽으로도 받는다 */
 export type ExportFormatters = ExportFormatterDef[] | Registry<ExportFormatterDef>;
 
-const toDate = (value: unknown): Date | undefined => {
-  if (value instanceof Date) return value;
-  if (typeof value === "string" || typeof value === "number") {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? undefined : date;
-  }
-  return undefined;
-};
-
 /**
  * 선택지가 있는 열의 라벨 — 칸과 같은 글(배열 값은 쉼표로 이음). 선택지가 없거나 값이 목록에 없으면 `undefined`.
  * 참거짓 열은 `column.optionLabels` 의 문구, 없으면 정의의 "참"·"거짓" 이다.

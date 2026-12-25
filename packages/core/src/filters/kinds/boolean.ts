@@ -1,5 +1,4 @@
 import { defineFilterKind } from "../kind";
-import { describeScalar } from "../describe";
 import { isUnsetFilterValue } from "../../utils/getValue";
 import { EMPTY_FILTER_VALUE, filterValueToBoolean, matchBooleanFilter } from "../list";
 

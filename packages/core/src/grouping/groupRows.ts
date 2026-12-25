@@ -2,7 +2,6 @@ import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../types/column";
 import type { FlatItem, GroupTreeNode, GroupPath } from "./grouping";
 import { pathKey } from "./grouping";
-import { columnKey } from "../filters/deriveOperators";
 import { createLabelResolver, type LabelResolver } from "../columns/labels";
 import { createRowValueReader, type RowValueReader } from "../client/rowValue";
 import { aggregateRows, type AggregationDef, type AggregationSpec } from "./aggregate";

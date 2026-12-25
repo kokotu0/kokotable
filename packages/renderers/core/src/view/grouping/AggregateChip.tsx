@@ -9,7 +9,7 @@ import type { AggregationDef, AggregationId } from "kokotable";
 import type { GroupTreeNode } from "kokotable/engine";
 import type { Registry } from "kokotable/renderers/core";
 import { resolveAggregateCell, useAggregateChip, type AggChipColor } from "kokotable/renderers/core";
-import { ArrowDownIcon, ArrowUpIcon, ArrowUpDownIcon, CheckIcon, SigmaIcon, FunctionIcon } from "../icons";
+import { CheckIcon } from "../icons";
 import { useParts, useSlotClass, type AggregateChipProps } from "../kit";
 
 // 집계 성격(주 집계 · 대표값 · 하한/상한 …)을 색으로 — 다크 모드에서도 읽히게 글자색과 옅은 바탕을 함께 바꾼다
@@ -91,15 +91,4 @@ export function renderAggregateCellContent<T extends RowData>({ column, node, se
       registry={registry} onChangeAggFn={model.onChangeAggFn} column={column.columnDef}
     />
   );
-}
-
-/** 집계 함수에 맞는 그림 부품을 돌려준다. */
-export function getAggIcon(fn: AggregationId) {
-  switch (fn) {
-    case "sum": return SigmaIcon;
-    case "min": return ArrowDownIcon;
-    case "max": return ArrowUpIcon;
-    case "avg": return ArrowUpDownIcon;
-    default: return FunctionIcon;
-  }
 }

@@ -13,7 +13,7 @@ import type {
   AnyContentSource, AnyFilterSource, AnyPaginationSource, AnySelectionSource,
   DataTable,
 } from "../types/table";
-import { columnKey, resolveOperatorOptions, resolveVariant } from "../filters/deriveOperators";
+import { resolveOperatorOptions, resolveVariant } from "../filters/deriveOperators";
 import { resolveFilterKind } from "../filters/kind";
 import { recordsOf, toggleAllRows } from "../rows/rowModel";
 

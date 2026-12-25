@@ -274,12 +274,3 @@ export function withDisplayColumns<T extends RowData>(
   // 더한 열이 없으면 같은 배열 — 새 배열이면 처음 뜰 때 모든 칸을 두 번 그린다
   return leading.length || trailing.length ? [...leading, ...columns, ...trailing] : columns;
 }
-
-/** 선택 열의 전체 선택 단추와 폭, 식별자. */
-export type SelectionColumnOptions = NonNullable<Parameters<typeof selectionColumn>[0]>;
-/** 펼치기 열의 폭과 식별자. */
-export type ExpandColumnOptions = NonNullable<Parameters<typeof expandColumn>[0]>;
-/** 번호 열의 표시 문구와 폭. */
-export type RowNumberColumnOptions = NonNullable<Parameters<typeof rowNumberColumn>[0]>;
-/** 행 작업 열에 전달할 설정. */
-export type RowActionsColumnOptions<T extends RowData> = NonNullable<DisplayColumnOptions<T>["rowActions"]>;

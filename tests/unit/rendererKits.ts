@@ -4,13 +4,11 @@ import { availableKits } from "../../scripts/renderers.mjs";
 import * as publicTable from "../../packages/table";
 import { KokoTableScreen } from "../../packages/renderers/core/src/view/KokoTable";
 import { ColumnMenu } from "../../packages/renderers/core/src/view/content/ColumnMenu";
-import {
-  DEFAULT_KOKO_TABLE_CONFIG, mergeKokoTableConfig, useKokoTableConfig,
-} from "../../packages/renderers/core/src/view/config";
+import { useTableSlots } from "../../packages/renderers/core/src/view/slots";
 import { useRenderer, type Renderer } from "kokotable/renderers/core";
 
-// 공개 표 화면 + 시험이 안쪽에서 보는 부품(번들로 그리는 화면 · 열 메뉴 · 설정 합치기)
-const table = { ...publicTable, KokoTableScreen, ColumnMenu, DEFAULT_KOKO_TABLE_CONFIG, mergeKokoTableConfig, useKokoTableConfig };
+// 공개 표 화면 + 시험이 안쪽에서 보는 부품(번들로 그리는 화면 · 열 메뉴 · 자리 props)
+const table = { ...publicTable, KokoTableScreen, ColumnMenu, useTableSlots };
 type View = typeof table;
 
 // 표 화면은 한 벌이다. 키트마다 그 렌더러로 감싼 화면을 돌려준다 — 시험이 Provider 없이 부품을 그려도 키트 모양이 난다.

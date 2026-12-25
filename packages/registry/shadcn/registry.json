@@ -924,16 +924,6 @@
           "target": "components/kokotable/index.tsx"
         },
         {
-          "path": "view/config.tsx",
-          "type": "registry:component",
-          "target": "components/kokotable/config.tsx"
-        },
-        {
-          "path": "view/registry.tsx",
-          "type": "registry:component",
-          "target": "components/kokotable/registry.tsx"
-        },
-        {
           "path": "view/content/CardContent.tsx",
           "type": "registry:component",
           "target": "components/kokotable/card-content.tsx"

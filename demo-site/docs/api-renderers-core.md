@@ -128,7 +128,7 @@ interface CellEditorProps<T extends RowData>
 
 셀 렌더러 레지스트리 — 설계 문서 4절.
 
-해석 순서(`renderCellValue`):
+해석 순서(`renderCellContent`):
 1. 컬럼 `cell`(코어 포맷터 · 앱의 렌더러) 결과가 `ctx.renderedValue` 로 들어온다 — 항상 먼저.
 2. 값이 비었고 `meta.placeholder` 가 있으면 `placeholder` 정의 → 끝.
 3. `when(ctx)` 가 참인 정의 중 `order` 오름차순(같으면 등록 순) 첫 것 → 없으면 `id === meta.dataType` 이고 `when` 이 없는 정의
