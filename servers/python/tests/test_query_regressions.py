@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import BaseModel, NaiveDatetime
-from sqlalchemy import create_engine, func
+from sqlalchemy import create_engine, func, text
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Field, Session, SQLModel, select
 
@@ -337,8 +337,8 @@ VISITS = TableQuery(select(Visit))
 SEOUL = ZoneInfo("Asia/Seoul")
 
 
-@pytest.fixture()
-def visits() -> Session:
+@pytest.fixture(params=["SQLAlchemy 가 넣은 글자", "다른 프로그램이 넣은 글자"])
+def visits(request: pytest.FixtureRequest) -> Session:
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     register_sqlite_functions(engine)
     SQLModel.metadata.create_all(engine)
@@ -349,6 +349,10 @@ def visits() -> Session:
             Visit(idx=idx, naive=at, aware=at and at.replace(tzinfo=timezone.utc)) for idx, at in enumerate(times, 1)
         )
         session.commit()
+        if request.param.startswith("다른"):  # '… 09:30:00.000000' 이 아니라 '… 09:30:00'
+            for column in ("naive", "aware"):
+                session.exec(text(f"UPDATE kts_visit SET {column} = replace({column}, '.000000', '')"))
+            session.commit()
         yield session
 
 
@@ -359,6 +363,10 @@ def visits() -> Session:
         ("equals", "2026-02-01", [2, 3]),
         ("equals", "2026-02-01T09:30:00Z", [3]),
         ("notEquals", "2026-02-01T09:30:00", [1, 2, 4]),
+        ("lessThan", "2026-02-01T09:30:00", [1, 2]),
+        ("lessThanOrEqualTo", "2026-02-01T09:30:00", [1, 2, 3]),
+        ("greaterThan", "2026-02-01T09:30:00", [4]),
+        ("greaterThanOrEqualTo", "2026-02-01T09:30:00", [3, 4]),
         ("lessThanOrEqualTo", "2026-02-01", [1, 2, 3]),
         ("greaterThan", "2026-02-01", [4]),
         ("between", ["2026-01-31", "2026-02-02"], [2, 3]),
@@ -378,6 +386,14 @@ def test_date_filters_on_a_datetime_column(visits: Session, monkeypatch, column,
         ),
     )
     assert sorted(idxs(response)) == expected
+
+
+@pytest.mark.parametrize("stored", ["09:30:00.5", "09:30:00.500", "09:30:00.500000"])
+def test_a_fraction_of_a_second_is_one_instant_however_it_is_written(visits: Session, stored) -> None:
+    visits.exec(text(f"UPDATE kts_visit SET naive = '2026-02-01 {stored}' WHERE idx = 3"))
+    for operator, expected in (("equals", [3]), ("lessThan", [1, 2]), ("greaterThan", [4]), ("notEquals", [1, 2, 4])):
+        asked = request(columnFilters=[{"id": "naive", "value": "2026-02-01T09:30:00.5"}], columnFilterFns={"naive": operator})
+        assert sorted(idxs(VISITS.run(visits, asked))) == expected
 
 
 @contextmanager

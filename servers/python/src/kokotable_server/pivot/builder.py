@@ -6,6 +6,7 @@ PivotBuilder - Query를 Long format Pivot Query로 변환하는 Builder
 
 import logging
 import math
+from operator import eq
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, Type
 
 from sqlalchemy import Boolean, Date, DateTime, Enum, Float, Integer, Numeric, String, and_, case, false, or_, type_coerce
@@ -16,7 +17,7 @@ from sqlmodel import Session, SQLModel, func, select
 
 from ..errors import HTTPException
 from ..limits import MAX_OFFSET
-from ..query.filters.coerce import coerce_value, python_type
+from ..query.filters.coerce import coerce_value, compare, python_type
 from ..query.grouping.aggregate import Once, row_keys
 from .transforms import TransformRegistry, _dim_key, transform_labels
 from .types import (
@@ -357,7 +358,7 @@ class PivotBuilder:
                 raise HTTPException(400, f"spec: sort.column 의 값이 '{cs.result_name}' 에 맞지 않다 — {e}") from e
             # 타입을 모르는 열(enum)은 값을 바꾸지 않았다
             key = raw if python_type(expr) is None else self._axis_value(getattr(value, "value", value))
-            out[cs.result_name] = (expr == value, _dim_key(key))
+            out[cs.result_name] = (compare(expr, eq, value), _dim_key(key))
         return out
 
     def _sort_metric(self, src: Any, conds: List[Any]):

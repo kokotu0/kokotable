@@ -8,7 +8,7 @@ from kokotable_server.query.filters.text import LIKE_ESCAPE, escape_like
 from kokotable_server.query.scope import attribute_kind, relationship_property
 from kokotable_server.request import RelationOperator
 
-from .coerce import coerce_value, python_type
+from .coerce import coerce_value, compare as compare_value, python_type
 from .column import _coerce_enum_filter_value, _reject_unknown_enum_value
 from .linear import LiveCriteria, _any
 from sqlalchemy import ColumnElement, String, and_, case, cast, false, func, or_, true
@@ -237,4 +237,4 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         _reject_unknown_enum_value(inner_column, "equals", value)
         value = coerce_value(inner_column, value)
         # 숫자 칸에 준 빈 글자는 값이 아니다 — 같은 칸도, 다르거나 크거나 작은 칸도 없다
-        return false() if value is None else compare(inner_column, value)
+        return false() if value is None else compare_value(inner_column, compare, value)

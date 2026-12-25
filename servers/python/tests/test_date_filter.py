@@ -64,7 +64,8 @@ class TestDateOnlyBoundary:
         assert "d < '2025-02-01 00:00:00'" in s
 
     def test_equals_on_an_instant_stays_exact(self):
-        assert "d = '2025-01-31 00:00:00'" in sql("equals", "2025-01-31T00:00:00")
+        # 양 끝이 같은 구간 — SQLite 에서는 한 시각의 짧은 글자와 긴 글자다
+        assert sql("equals", "2025-01-31T00:00:00") == "t.d >= '2025-01-31 00:00:00' AND t.d <= '2025-01-31 00:00:00'"
 
     def test_open_ended_upper_only(self):
         s = sql("betweenInclusive", [None, "2025-01-31"])

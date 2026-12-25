@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from decimal import Decimal
+from operator import eq
 from typing import TYPE_CHECKING, List, Optional, Tuple, cast
 
 from sqlalchemy import Select, asc, desc, false, func, inspect
@@ -35,7 +36,7 @@ from kokotable_server.errors import HTTPException
 from kokotable_server.request import GroupExpansion, GroupState, Pagination
 from kokotable_server.serialize import GroupNode, GroupsResult
 
-from ..filters.coerce import UTC_DATETIME, coerce_value, datetime_param, number_param, python_type, to_datetime
+from ..filters.coerce import UTC_DATETIME, coerce_value, compare, datetime_param, number_param, python_type, to_datetime
 from ..filters.column import _coerce_enum_filter_value
 from ..scope import is_selectable
 from .aggregate import AGGREGATION_SKIPPED_KEYS, AggMixin, Once
@@ -312,7 +313,7 @@ class GroupMixin(AggMixin):
                 if value is None and path_item.value is not None:
                     self.conditions.append(false())  # 그 열에 들어갈 수 없는 값의 그룹은 없다
                     continue
-                self.conditions.append(column == value)
+                self.conditions.append(compare(column, eq, value))
             except ValueError as e:
                 # 건너뛰면 펼치지 않은 그룹의 행까지 200 으로 나간다 — 그룹 축과 같은 400
                 self.invalid_paths.append(path_item.key if transform is not None else f"{path_item.key}: {e}")

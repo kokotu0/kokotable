@@ -1,10 +1,12 @@
+from datetime import datetime
+from operator import ge, le
 from typing import Any, List
 
 from kokotable_server.query.filters.common import BaseFilter
 from kokotable_server.request import LIST_OPERATORS, ListOperator
 from sqlalchemy import ColumnElement, and_, or_, true
 
-from .coerce import coerce_value, python_type
+from .coerce import coerce_value, compare, python_type, spellings
 
 # EMPTY 필터 값 상수 (프론트엔드와 동일)
 EMPTY_FILTER_VALUE = "EMPTY"
@@ -82,9 +84,9 @@ class ListFilter(BaseFilter[ListOperator]):
             low, high = value
             bounds = []
             if low is not None and low != "":
-                bounds.append(column >= coerce_value(column, low))
+                bounds.append(compare(column, ge, coerce_value(column, low)))
             if high is not None and high != "":
-                bounds.append(column <= coerce_value(column, high))
+                bounds.append(compare(column, le, coerce_value(column, high)))
             return and_(*bounds) if bounds else true()
         # 빈 문자열 제거 (단, EMPTY 상수는 유지)
         if isinstance(value, list):
@@ -107,6 +109,8 @@ class ListFilter(BaseFilter[ListOperator]):
         for text, bound in zip(given, value):
             if bound is None:  # 숫자 열의 공백뿐인 글자 — NULL 로 묶이면 `NOT IN` 이 모든 행을 뺐다
                 raise ValueError(f"숫자 컬럼에 '{text}' 를 넣을 수 없다")
+
+        value = [bound for v in value for bound in (spellings(column, v) if isinstance(v, datetime) else (v,))]
 
         if operator == "in" and isinstance(value, list):
             return self._build_condition_with_empty(column, value, include_empty, negate=False)
