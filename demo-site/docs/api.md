@@ -357,7 +357,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`Options`](api-engine.md#options) | 타입 | 열의 `options` 칸 — 고정 목록, `load(fn)`, `cascade(...)` | [Java 백엔드 API › Options](guides/backend-java-api.md#options) |
 | [`OptionsMeta`](api-engine.md#optionsmeta) | 타입 | `ColumnMeta` 슬라이스 |  |
 | [`PERIODS`](api-engine.md#periods) | 값 | 상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/kokotable_server/query/filt… | [날짜 필터 › 오늘 기준 기간으로 찾기 — inPeriod](guides/filters-date.md#오늘-기준-기간으로-찾기--inperiod) |
-| [`PERIOD_TOKENS`](api-engine.md#period_tokens) | 값 | `inPeriod` 연산자가 받는 상대 기간 토큰 목록 — `PERIODS` 의 키다. |  |
+| [`PERIOD_TOKENS`](api-engine.md#period_tokens) | 값 | 필터 목록에 늘 나오는 상대 기간 토큰 — 라이브러리가 정한 것만 있다. |  |
 | [`PIVOT_SEPARATOR`](api-engine.md#pivot_separator) | 값 | 피벗 축 노드 키에서 상위 값과 하위 값을 잇는 구분자(`\|`) — 열 leaf 키가 `값1\|값2` 꼴이 된다. |  |
 | [`Pagination`](api-engine.md#pagination) | 타입 | 요청의 페이지 — 0부터 세는 `pageIndex` 와 쪽당 행 수 `pageSize`(TanStack `PaginationState` 와 같은 모양)다. | [애드온 › 표에 넣기](guides/addons.md#표에-넣기) |
 | [`PaginationInfo`](api-engine.md#paginationinfo) | 타입 | 페이지 구역이 읽는 페이지 상태 — 지금 쪽(`pageIndex`, 0부터), 쪽당 행 수, 전체 건수, 전체 쪽 수다. |  |

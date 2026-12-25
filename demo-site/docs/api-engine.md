@@ -3005,7 +3005,7 @@ const PERIODS: Record<string, (now: Date) => [Date, Date]>
 
 값 · `packages/core/src/filters/date.ts`
 
-`inPeriod` 연산자가 받는 상대 기간 토큰 목록 — `PERIODS` 의 키다.
+필터 목록에 늘 나오는 상대 기간 토큰 — 라이브러리가 정한 것만 있다. 앱이 `PERIODS` 에 더한 기간은 들지 않는다.
 
 ```ts
 const PERIOD_TOKENS: string[]

@@ -215,7 +215,7 @@ export const PERIODS: Record<string, (now: Date) => [Date, Date]> = {
   last12months: trailingMonths(12),
 };
 
-/** `inPeriod` 연산자가 받는 상대 기간 토큰 목록 — `PERIODS` 의 키다. */
+/** 필터 목록에 늘 나오는 상대 기간 토큰 — 라이브러리가 정한 것만 있다. 앱이 `PERIODS` 에 더한 기간은 들지 않는다. */
 export const PERIOD_TOKENS = Object.keys(PERIODS);
 
 /** 토큰 → 반열림 [start, end). 모르는 토큰이면 null
