@@ -18,6 +18,8 @@ from pydantic import BaseModel, create_model
 from sqlalchemy import Column, Connection, inspect, null
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import ONETOMANY, selectinload, with_parent
+from sqlalchemy.orm.collections import collection_adapter
+from sqlalchemy.orm.util import identity_key
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Session, SQLModel, select
 
@@ -78,7 +80,7 @@ class Records(Generic[M]):
 
     def delete(self, session: Session, key: Any, *, where: Any = ALL_ROWS, version: Optional[int] = None) -> None:
         """표시가 있으면 이 행에만 표시하고 줄은 그대로 둔다. 표시가 없으면 정말로 지운다."""
-        with _all_or_nothing(session, self.model):
+        with _all_or_nothing(session, self.model, key):
             row = self._open(session, key, as_conditions(where), version)
             _remove(session, self.root, row)
             _ask(session.flush)
@@ -86,7 +88,7 @@ class Records(Generic[M]):
     def restore(self, session: Session, key: Any, *, where: Any = ALL_ROWS, version: Optional[int] = None) -> Any:
         if not self.root.deleted:
             raise ValueError(f"{self.model.__name__}: Deleted 표시가 없어 되돌릴 수 없습니다")
-        with _all_or_nothing(session, self.model):
+        with _all_or_nothing(session, self.model, key):
             row = self._open(session, key, as_conditions(where), version, gone=True)
             setattr(row, self.root.deleted, False)
             _ask(session.flush)
@@ -142,7 +144,7 @@ class Records(Generic[M]):
         self, session: Session, key: Any, data: BaseModel, where: Any, version: Optional[int], *, whole: bool
     ) -> Any:
         conditions = as_conditions(where)
-        with _all_or_nothing(session, self.model):
+        with _all_or_nothing(session, self.model, key):
             row = self._open(session, key, conditions, version, options=_named(self.root, [data]))
             with session.no_autoflush:  # 덜 채운 행이 먼저 나가면 DB 의 거절이 409 로 바뀌지 않는다
                 self._fill(session, self.root, row, data, whole=whole, new=False)
@@ -261,17 +263,20 @@ def _bad(message: str, status: int = 400) -> NoReturn:
 
 
 @contextmanager
-def _all_or_nothing(session: Session, model: type) -> Iterator[None]:
+def _all_or_nothing(session: Session, model: type, key: Any = None) -> Iterator[None]:
     """거절하면 이 안에서 바꾼 것을 DB 와 세션에서 함께 되돌린다. 앱이 오류를 잡고 commit 해도 남지 않는다."""
     _ask(session.flush)  # 앱이 먼저 바꾼 것은 되돌리지 않는다
     connection = session.connection({"mapper": model})
     begun = connection.dialect.name == "sqlite" and _begin_sqlite(connection)
+    lists = [] if key is None else _loaded_lists(session.identity_map.get(identity_key(model, key)))
     try:
         with _ask(session.begin_nested):
             yield
     except BaseException:
         if begun and connection.connection.driver_connection.in_transaction:
             connection.exec_driver_sql("ROLLBACK")  # 되돌릴 것이 없는데 쓰기 잠금을 쥐고 있지 않는다
+        for row, name, items in lists:
+            set_committed_value(row, name, items)  # 고치려고 새로 읽은 목록에는 지운 줄까지 들어 있다
         raise
 
 
@@ -295,6 +300,22 @@ def _begin_sqlite(connection: Connection) -> bool:
         return False
     connection.exec_driver_sql("BEGIN IMMEDIATE")
     return True
+
+
+def _loaded_lists(top: Any) -> list[tuple[Any, str, list]]:
+    """세션이 이미 읽어 둔 문서의 목록. 몇 층이든."""
+    found, rows, seen = [], [top] if top is not None else [], set()
+    for row in rows:
+        state = inspect(row)
+        if state in seen:
+            continue
+        seen.add(state)
+        for link in state.mapper.relationships:
+            if link.uselist and link.key in state.dict:
+                items = list(collection_adapter(state.dict[link.key]))
+                found.append((row, link.key, items))
+                rows.extend(items)
+    return found
 
 
 def _ask(work: Callable[[], T]) -> T:

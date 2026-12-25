@@ -558,6 +558,22 @@ def test_a_write_is_not_final_until_the_app_commits(db: Database) -> None:
     assert db.do(lambda s: [(row.order_no, row.buyer) for row in s.exec(select(Order).order_by(Order.idx))]) == [("A", None), ("B", None)]
 
 
+def test_a_refused_write_keeps_the_lists_the_app_has_read(db: Database) -> None:
+    db.patch(1, {"lines": [{"idx": 2, "deleted": True}]})
+    writes = [
+        lambda s: orders.patch(s, 1, OrderPatch(lines=[{"idx": 1, "qty": 9}]), version=1),
+        lambda s: orders.patch(s, 1, OrderPatch(order_no="B", lines=[{"idx": 1, "qty": 9, "parts": [{"code": "새"}]}])),
+        lambda s: orders.patch(s, 1, OrderPatch(lines=[{"product": "새 줄"}, {"idx": 99}])),
+    ]
+    for write in writes:
+        with Session(db.engine) as session:
+            row = orders.get(session, 1)
+            with pytest.raises(HTTPException):
+                write(session)
+            assert (row.order_no, row.version) == ("A", 2)
+            assert [(line.idx, line.qty, sorted(part.code for part in line.parts)) for line in row.lines] == [(1, 1, ["다리", "못"])]
+
+
 # ── SQLite 의 트랜잭션 ──
 @pytest.fixture
 def sqlite_file(tmp_path: Path) -> Iterator[Callable[..., Database]]:
