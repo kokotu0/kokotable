@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { TableColumnDefs } from "../types/column";
 import { useTableSearch } from "./useTableSearch";
 import { useTableData } from "../hooks/useTableData";
-import { paginationSource, contentSource, toFilterSource } from "../adapters/sources";
+import { paginationSource, contentSource, toFilterSource } from "../sources";
 import { defineFilterKind, filterSpec } from "../filters/kind";
 import { numberKind } from "../filters/kinds";
 import { configureTableDefaults, getTableDefaults } from "../defaults";

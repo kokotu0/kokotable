@@ -10,7 +10,7 @@ import type { DataTable, DataTableOptions } from "../types/table";
 import type { TableColumnDefs } from "../types/column";
 import { columnKey } from "../filters/deriveOperators";
 import { mergeDeclaredTree } from "../columns/declaredTree";
-import { rememberSelectedRows } from "../adapters/sources";
+import { rememberSelectedRows } from "../sources";
 import { sourceRowOf } from "../formulaColumns/evaluate";
 import { idFieldOrIndex, rowIdField } from "../rows/rowId";
 import { getLazyRowModel, recordsOf } from "../rows/rowModel";

@@ -9,7 +9,7 @@ import { useClientTable } from "../../../packages/core/src/definition/useDefinit
 import { type TableBundle } from "kokotable/engine";
 import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { ROW_ACTIONS_COLUMN_ID } from "kokotable/renderers/core";
-import { toSelectionSource } from "../../../packages/core/src/adapters/sources";
+import { toSelectionSource } from "../../../packages/core/src/sources";
 import { makeColumns, makeRows, rows, type Row } from "./fixture";
 
 const columns = makeColumns();

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { getCoreRowModel, type RowSelectionState, type TableFeature } from "@tanstack/react-table";
 import type * as TanStack from "@tanstack/react-table";
-import { selectionSourceFromTable } from "../adapters/sources";
+import { selectionSourceFromTable } from "../sources";
 import { defineColumns } from "../columns/defineColumns";
 import { useKokoTable } from "../options/useKokoTable";
 import { toggleAllRows } from "./rowModel";

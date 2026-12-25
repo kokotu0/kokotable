@@ -27,7 +27,7 @@ import { tableLocaleOf } from "../tableLocale";
 import { formatNumberText, numberFormatOf, valueOptionsOf } from "../columns/cellDecor";
 import type { OptionLabels } from "../columns/optionLabels";
 import { createRegistry, toRegistry, type Registry } from "../registry";
-import { toSelectionSource } from "../adapters/sources";
+import { toSelectionSource } from "../sources";
 
 /** 포맷터가 보는 컬럼 — TanStack 인스턴스·컬럼 정의 어느 쪽에서 왔든 같은 모양 */
 export interface ExportColumn {

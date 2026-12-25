@@ -5,7 +5,7 @@ import { tableOptions, resolveDefinitionMode, type TableDefinition } from "./typ
 import { useClientTable } from "./useDefinition";
 import { configureTableDefaults } from "../defaults";
 import { encodeUrlSearchState, decodeUrlSearchState } from "../state/useUrlSync";
-import { selectedIdsOf, toSelectionSource } from "../adapters/sources";
+import { selectedIdsOf, toSelectionSource } from "../sources";
 
 interface Row {
   idx: number;

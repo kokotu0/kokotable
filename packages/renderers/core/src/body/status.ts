@@ -1,7 +1,7 @@
 'use client';
 import type { ReactNode } from "react";
 import type { RowData, Table } from "@tanstack/react-table";
-import { toContentSource } from "../../../../core/src/adapters/sources";
+import { toContentSource } from "../../../../core/src/sources";
 import { isPositionalRow, rowIdField } from "../../../../core/src/rows/rowId";
 import type { ContentStatus } from "../../../../core/src/types/sources";
 import type { AnyContentSource } from "../../../../core/src/types/table";

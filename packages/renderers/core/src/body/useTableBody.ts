@@ -20,7 +20,7 @@ import { slotClassName } from "../slots";
 import { arrangeGroupedColumns, declaredLeafRank } from "./columns";
 import { editingOf, useTableEditing, type EditingOptions, type UseTableEditingReturn } from "./useTableEditing";
 import { bundleOfInput, type TableInput } from "../tableInput";
-import { contentSource } from "../../../../core/src/adapters/sources";
+import { contentSource } from "../../../../core/src/sources";
 import { recordsOf } from "../../../../core/src/rows/rowModel";
 import { virtualWindow, type VirtualColumns, type VirtualRows, type VirtualWindow } from "./virtual";
 

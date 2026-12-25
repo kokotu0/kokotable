@@ -11,7 +11,7 @@ import type { TableColumnDefs } from "../../../../core/src/types/column";
 import type { ExpandState, FlatItem, GroupPath, GroupTreeNode } from "../../../../core/src/grouping/grouping";
 import type { ContentSource, PaginationSource, SortSource } from "../../../../core/src/types/sources";
 import { rowContextOf } from "../../../../core/src/rows/rowId";
-import { contentSource, paginationSource, sortSource } from "../../../../core/src/adapters/sources";
+import { contentSource, paginationSource, sortSource } from "../../../../core/src/sources";
 import { deriveAggregation, type AggregationSpec } from "../../../../core/src/grouping/aggregate";
 import { useAppDefaults as useAppTableDefaults } from "../../../../core/src/options/appDefaults";
 import { useTableDefaults, useTableLabels } from "../provider";

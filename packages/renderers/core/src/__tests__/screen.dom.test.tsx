@@ -6,7 +6,7 @@ import { defineColumns } from "../../../../core/src/columns/defineColumns";
 import { tableOptions } from "../../../../core/src/definition/types";
 import { useClientTable } from "../../../../core/src/definition/useDefinition";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
-import { paginationSource } from "../../../../core/src/adapters/sources";
+import { paginationSource } from "../../../../core/src/sources";
 import type { SearchMode } from "../../../../core/src/defaults";
 import {
   EN_LABELS, KokoHeadlessProvider, pageRangeText, paginationItems,

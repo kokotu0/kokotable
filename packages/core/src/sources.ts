@@ -1,21 +1,21 @@
 import type { Row, RowData, RowModel, RowSelectionState, Table } from "@tanstack/react-table";
-import { isFilterHidden } from "../columns/read";
-import type { FilterField, FilterRender } from "../filters/filter";
+import { isFilterHidden } from "./columns/read";
+import type { FilterField, FilterRender } from "./filters/filter";
 import type {
   ContentSource, FilterSource, PaginationSource,
   SelectionSource,
-} from "../types/sources";
-import type { FilterOperator } from "../filters/operators";
-import type { TableColumnDef } from "../types/column";
-import type { TableSearch } from "../state/search";
-import type { TableData } from "../types/data";
+} from "./types/sources";
+import type { FilterOperator } from "./filters/operators";
+import type { TableColumnDef } from "./types/column";
+import type { TableSearch } from "./state/search";
+import type { TableData } from "./types/data";
 import type {
   AnyContentSource, AnyFilterSource, AnyPaginationSource, AnySelectionSource,
   DataTable,
-} from "../types/table";
-import { resolveOperatorOptions, resolveVariant } from "../filters/deriveOperators";
-import { resolveFilterKind } from "../filters/kind";
-import { recordsOf, toggleAllRows } from "../rows/rowModel";
+} from "./types/table";
+import { resolveOperatorOptions, resolveVariant } from "./filters/deriveOperators";
+import { resolveFilterKind } from "./filters/kind";
+import { recordsOf, toggleAllRows } from "./rows/rowModel";
 
 /**
  * 어댑터 — 테이블 인스턴스를 좁은 계약으로 좁힌다.
@@ -329,4 +329,4 @@ export function toContentSource<T extends RowData>(src: AnyContentSource<T>): Co
   return isContentSource<T>(src) ? src : contentSourceFromTable(src as Table<T>);
 }
 
-export { sortSource, sortSourceFromTable, isSortSource, toSortSource } from "../sorting/source";
+export { sortSource, sortSourceFromTable, isSortSource, toSortSource } from "./sorting/source";

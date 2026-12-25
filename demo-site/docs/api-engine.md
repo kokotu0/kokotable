@@ -2224,7 +2224,7 @@ type FooterTotalFn = "sum" | "count" | "min" | "max" | "avg";
 
 ### `GroupExpansionRequest`
 
-타입 · `packages/core/src/grouping/contract.ts`
+타입 · `packages/core/src/contract.ts`
 
 백엔드 `GroupExpansion` 과 1:1
 
@@ -2242,7 +2242,7 @@ interface GroupExpansionRequest
 
 ### `GroupNode`
 
-타입 · `packages/core/src/grouping/contract.ts` · 안내: [Node 백엔드 API › 타입](guides/backend-node-api.md#타입)
+타입 · `packages/core/src/contract.ts` · 안내: [Node 백엔드 API › 타입](guides/backend-node-api.md#타입)
 
 백엔드 `GroupNode` 와 1:1 — 한 레벨의 그룹 하나
 
@@ -2292,7 +2292,7 @@ type GroupPath = Array<{ key: string; value: unknown }>;
 
 ### `GroupPathItem`
 
-타입 · `packages/core/src/grouping/contract.ts` · 안내: [Python 백엔드 API › 요청](guides/backend-python-api.md#요청)
+타입 · `packages/core/src/contract.ts` · 안내: [Python 백엔드 API › 요청](guides/backend-python-api.md#요청)
 
 백엔드 `GroupPathItem` — 그룹 경로의 한 단계
 
@@ -2310,7 +2310,7 @@ interface GroupPathItem
 타입 · `packages/core/src/grouping/grouping.ts` · 안내: [그룹핑 › 코드로 펼치기](guides/grouping.md#코드로-펼치기)
 
 그룹 트리 노드 — **클라이언트 트리**다.
-서버 응답의 `GroupNode`(`grouping/contract.ts`)는 평평한 한 레벨 요약이라 다른 타입이다.
+서버 응답의 `GroupNode`(`contract.ts`)는 평평한 한 레벨 요약이라 다른 타입이다.
 
 ```ts
 interface GroupTreeNode<T>
@@ -2385,7 +2385,7 @@ type GroupingTransforms = Record<string, GroupingTransform>;
 
 ### `GroupsResult`
 
-타입 · `packages/core/src/grouping/contract.ts` · 안내: [Python 백엔드 API › 응답](guides/backend-python-api.md#응답)
+타입 · `packages/core/src/contract.ts` · 안내: [Python 백엔드 API › 응답](guides/backend-python-api.md#응답)
 
 백엔드 `servers/python/src/kokotable_server/serialize.py` 의 `GroupsResult` 와 1:1.
 
@@ -5194,7 +5194,7 @@ function computedAccessorOf<T extends RowData>(column: TableColumnDef<T> | undef
 
 ### `contentSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 콘텐츠 구역 — 데이터에서 직접.
 카드 그리드·차트처럼 테이블 인스턴스가 없는 화면이 쓰는 경로다.
@@ -5213,7 +5213,7 @@ function contentSource<T extends RowData>(data: TableData<T>): ContentSource<T>
 
 ### `contentSourceFromTable`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 콘텐츠 구역 — 테이블 인스턴스에서.
 `useDataTable` 로 만든 인스턴스는 `data` 를 들고 있으므로 상태를 그대로 쓴다.
@@ -6089,7 +6089,7 @@ const filterKinds: FilterKindStore
 
 ### `filterSourceFromTable`
 
-함수 · `packages/core/src/adapters/sources.ts` · 안내: [코어 폴더 지도 › 조회 처리 찾기](source-map.md#조회-처리-찾기)
+함수 · `packages/core/src/sources.ts` · 안내: [코어 폴더 지도 › 조회 처리 찾기](source-map.md#조회-처리-찾기)
 
 TanStack 인스턴스에서 필터 필드를 뽑는다.
 
@@ -6607,7 +6607,7 @@ function isColumnGroupDef(column: unknown): boolean
 
 ### `isContentSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 값이 이미 `ContentSource` 계약(`getRows` 가 있음)인지 본다 — 아니면 테이블 인스턴스로 다룬다.
 
@@ -6696,7 +6696,7 @@ function isFilterKind(value: unknown): value is AnyFilterKind
 
 ### `isFilterSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 어댑터 — 테이블 인스턴스를 좁은 계약으로 좁힌다.
 
@@ -6815,7 +6815,7 @@ function isNeverVisible<T extends RowData>(column: TableColumnDef<T, any>): bool
 
 ### `isPaginationSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 값이 이미 `PaginationSource` 계약(`getPagination` 이 있음)인지 본다 — 아니면 테이블 인스턴스로 다룬다.
 
@@ -6871,7 +6871,7 @@ function isRegistry<Def extends { id: string }>(value: unknown): value is Regist
 
 ### `isSelectionSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 값이 이미 `SelectionSource` 계약(`getSelectedRows` 가 있음)인지 본다 — 아니면 테이블 인스턴스로 다룬다.
 
@@ -7683,7 +7683,7 @@ function paginateRows<T>(rows: T[], pagination: Pagination | undefined): T[]
 
 ### `paginationSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 페이지네이션 계약 — 현재 페이지는 검색 상태가, 총 건수는 데이터가 안다.
 둘을 합쳐야 비로소 `PaginationSource` 가 성립한다.
@@ -7703,7 +7703,7 @@ function paginationSource<T extends RowData>(search: TableSearch<T>, data: Table
 
 ### `paginationSourceFromTable`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 TanStack 테이블 인스턴스에서 `PaginationSource` 를 만든다 — 쪽 상태와 행 수(`getRowCount`)를 읽고, 쪽 이동은 인스턴스에 맡긴다.
 
@@ -8493,7 +8493,7 @@ function selectOptionsOf(column: ColumnMetaSource): SelectOption[] | undefined
 
 ### `selectionSourceFromTable`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 TanStack 테이블 인스턴스에서 `SelectionSource` 를 만든다 — 지금 쪽의 고른 행에 다른 쪽에서 고른 행까지 더해 낸다.
 전체 선택 · 판정은 보이는 쪽 기준이고, `deselectAll` 은 다른 쪽 선택까지 지운다.
@@ -8742,7 +8742,7 @@ function toAiColumnType<T extends RowData>(column: TableColumnDef<T, any>): AiCo
 
 ### `toContentSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 테이블 인스턴스나 `ContentSource` 를 받아 `ContentSource` 로 맞춘다 — 컴포넌트 진입점에서 한 번 부른다.
 
@@ -8777,7 +8777,7 @@ function toDateOnly(value: unknown): unknown
 
 ### `toFilterSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 컴포넌트 진입점에서 한 번 정규화한다
 
@@ -8833,7 +8833,7 @@ function toNumber(value: unknown): unknown
 
 ### `toPaginationSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 테이블 인스턴스나 `PaginationSource` 를 받아 `PaginationSource` 로 맞춘다 — 컴포넌트 진입점에서 한 번 부른다.
 
@@ -8870,7 +8870,7 @@ function toRegistry<Def extends { id: string }>(value: Def[] | Registry<Def> | u
 
 ### `toSelectionSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 테이블 인스턴스나 `SelectionSource` 를 받아 `SelectionSource` 로 맞춘다 — 컴포넌트 진입점에서 한 번 부른다.
 

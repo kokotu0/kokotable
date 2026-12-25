@@ -2,7 +2,7 @@
 import type { RowData } from "@tanstack/react-table";
 import type { FilterField } from "../../../../core/src/filters/filter";
 import type { AnyFilterSource } from "../../../../core/src/types/table";
-import { toFilterSource } from "../../../../core/src/adapters/sources";
+import { toFilterSource } from "../../../../core/src/sources";
 import { bundleOf } from "../../../../core/src/options/instance";
 import type { KokoTableInstance } from "../../../../core/src/options/types";
 import { resolveSurroundDensity, type Density } from "../density";

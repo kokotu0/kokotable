@@ -5,7 +5,7 @@ import { defineColumns, load, type TableRequest, type TableResponse } from "koko
 import { KokoAppContext, type KokoAppContextValue } from "kokotable/engine";
 import { runClientQuery } from "kokotable/engine";
 import { useKokoTable } from "./useKokoTable";
-import { toSelectionSource } from "../adapters/sources";
+import { toSelectionSource } from "../sources";
 import { bundleOf } from "./instance";
 import type { KokoTableInstance, KokoTableOptions } from "./types";
 import { applyPresetState } from "../addons/preset";

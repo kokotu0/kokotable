@@ -6,7 +6,7 @@ export {
   isPaginationSource, isSelectionSource, isSortSource, paginationSource, paginationSourceFromTable,
   selectionSourceFromTable, sortSource, sortSourceFromTable, toContentSource, toFilterSource,
   toPaginationSource, toSelectionSource, toSortSource,
-} from "./adapters/sources";
+} from "./sources";
 export {
   BOOLEAN_AGG_KEYS, BUILTIN_AGGREGATIONS, ENUM_AGG_KEYS, NUMERIC_AGG_KEYS, SERVER_AGG_KEYS, aggregateRows,
   aggregateValues, aggregationKeysFor, aggregationLabel, aggregationLabels, deriveAggregation,
@@ -171,7 +171,7 @@ export {
   type AlignProp, type CascadeItem, type CascadeItems, type CascadeOptions, type EditProp, type HeaderProp, type OptionList, type Options, type OptionValue, type PassThroughProps, type SizingProps,
 } from "./columns/props";
 export {
-  type FilterStage,
+  type FilterStage, type GroupExpansionRequest, type GroupNode, type GroupPathItem, type GroupsResult,
 } from "./contract";
 export {
   DEFAULT_GROUP_BATCH_SIZE, DEFAULT_PAGE_SIZE, DEFAULT_TABLE_STALE_TIME, type EditActivate, formatLocaleDate, formatLocaleNumber,
@@ -236,9 +236,6 @@ export {
 export {
   CASCADE_GROUPINGS, type CascadeGrouping, cascadeGroupLabels, cascadeGroupLevels, expandCascadeGrouping,
 } from "./grouping/cascade";
-export {
-  type GroupExpansionRequest, type GroupNode, type GroupPathItem, type GroupsResult,
-} from "./grouping/contract";
 export {
   type ExpandState, type FlatItem, type GroupPath, type GroupTreeNode,
 } from "./grouping/grouping";
