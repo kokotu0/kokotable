@@ -653,6 +653,7 @@ def tied_by_hand() -> Any:
             and_(Order.buyer_idx == Buyer.idx, Buyer.name == "가람"), and_(Order.buyer_idx == Buyer.idx, Buyer.name == "없음")
         ),
         lambda: [func.instr(Order.buyer_idx, Buyer.idx) == 1, Buyer.name == "가람"],
+        lambda: [Order.buyer_idx == Buyer.idx, Buyer.name == "가람", or_(*[])],  # 빈 or_ 는 SQLAlchemy 가 조건에서 뺀다
         lambda: Order.order_no + Buyer.name == "A가람",
         lambda: [Order.buyer_idx.op("=")(Buyer.idx), Buyer.name == "가람"],
         lambda: exists().where(Buyer.idx == Order.buyer_idx, Buyer.name == "가람"),

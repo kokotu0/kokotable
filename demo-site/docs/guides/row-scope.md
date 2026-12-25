@@ -86,6 +86,7 @@ def orders_of_grade(grade: str):
 - `text()`로 직접 쓴 SQL
 - 주문과 잇지 않은 `exists()`. 관리자인지 확인할 때처럼 모두 보이거나 하나도 안 보이게 할 때만 쓰세요.
 - 함수나 `case` 안에 넣은 “또는” 조건
+- `any`나 `has` 안에 다시 넣은 `select`가 주문의 열을 읽는 조건. SQLAlchemy가 지금 보는 주문 대신 모든 주문과 견주어, 다른 사람의 주문이 나갈 수 있습니다. 안쪽 `select`에 `.correlate(Order)`를 붙이세요.
 
 ## 넘겨야 하는 곳
 

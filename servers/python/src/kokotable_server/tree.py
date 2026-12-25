@@ -60,7 +60,7 @@ def _tie(condition: Any, tied: set) -> set:
     while isinstance(condition, Grouping):
         condition = condition.element
     if isinstance(condition, BooleanClauseList):
-        if condition.operator is operators.or_:  # 어느 쪽이 맞을지 모르므로 모든 갈래가 이어야 한다
+        if condition.operator is operators.or_ and condition.clauses:  # 어느 쪽이 맞을지 모르므로 모든 갈래가 이어야 한다
             return set.intersection(*(_tie(part, tied) for part in condition.clauses))
         return _tie_all(condition.clauses, tied)
     if getattr(condition, "operator", None) in (operators.ne, operators.inv):
@@ -100,7 +100,7 @@ def only_tied(statement: SelectBase, outer: frozenset = frozenset()) -> None:
     행 범위가 말없이 풀린다. 조인했거나, 조건에서 `Order.customer_idx == Customer.idx` 처럼 이었으면 그대로 쓴다.
 
     shortcut: 실수를 잡는 그물이지 증명이 아니다. `text()`, 바깥과 잇지 않은 `exists()`(앱 전체의 스위치일 수 있다),
-    함수나 `case` 안에 넣은 OR 는 그냥 지나간다. 이런 꼴로 범위가 풀린 일이 또 나오면 넓힌다.
+    함수나 `case` 안에 넣은 OR, 두 겹 안에서 바깥 표를 다시 읽는 select(`correlate` 가 없으면 모든 행과 견준다)는 그냥 지나간다. 이런 꼴로 범위가 풀린 일이 또 나오면 넓힌다.
     """
     if not isinstance(statement, Select):
         for inner in _selects(statement):
