@@ -1,4 +1,8 @@
-"""문서가 보여 주는 저장 예제(`examples/edit_app.py`)가 그대로 돈다."""
+"""문서가 보여 주는 저장 예제(`examples/edit_app.py`)와 그 글(`guides/records.md`)의 코드가 그대로 돈다."""
+
+import json
+import re
+from pathlib import Path
 
 import pytest
 
@@ -65,3 +69,39 @@ def test_the_requests_of_an_editable_table() -> None:
         client.delete(url, headers={"x-tenant": "2"}),
     ):
         assert refused.status_code == 404
+
+
+def test_the_rest_of_the_page_runs_too() -> None:
+    from fastapi import HTTPException
+    from sqlmodel import Session, delete
+
+    from examples import edit_app
+    from kokotable_server import Records
+
+    page = (Path(__file__).parents[3] / "demo-site/docs/guides/records.md").read_text(encoding="utf-8")
+    names = {**vars(edit_app)}
+    for code in re.findall(r"^```python\n(.*?)^```", page, re.M | re.S):  # `file=` 블록은 npm run typecheck 가 원본과 견준다
+        exec(code, names)
+    client = TestClient(edit_app.app)
+
+    with Session(edit_app.engine) as session:
+        session.exec(delete(edit_app.OrderLine))
+        session.exec(delete(edit_app.Order))
+        session.commit()
+    created, patched = (json.loads(body) for body in re.findall(r"-d '(.*?)'", page))
+    shown = [json.loads(body) for body in re.findall(r"^```json\n(.*?)^```", page, re.M | re.S)]
+    assert client.post("/api/orders", json=created).json() == 1
+    assert client.get("/api/orders/1").json() == shown[0]
+    assert client.patch("/api/orders/1?version=1", json=patched).status_code == 200
+    assert client.get("/api/orders/1").json() == shown[1]
+    assert client.patch("/api/orders/1?version=1", json=patched).status_code == 409
+    assert client.post("/api/orders/query", json={}).json()["data"] == [shown[1]]
+
+    names["Tag"].metadata.create_all(edit_app.engine, tables=[names["Tag"].__table__])
+    with Session(edit_app.engine) as session:
+        names["records"].patch(session, 1, edit_app.OrderPatch(memo="마감"))
+        with pytest.raises(HTTPException, match="마감한 주문"):
+            names["records"].patch(session, 1, edit_app.OrderPatch(memo="x"))
+        assert type(names["records"]) is not Records
+        session.add(names["Tag"](idx=1, name="가"))
+        names["tags"].delete(session, 1)  # 번호를 다시 쓰지 않는 테이블이라 지울 수 있다

@@ -12,6 +12,17 @@ const movedSections = new Map<string, string>([
   ["extension-design#4-셀-렌더러--집계--export-포맷터", docHref("extension-design", "4-칸-표시-함수집계-함수내보내기-서식-등록하기")],
   ["guides/sorting#머리-없이--sortcontrol", docHref("guides/sorting", "머리글-없이--sortcontrol")],
   ["guides/sorting#머리-누르기", docHref("guides/sorting", "머리글-누르기")],
+  // Records 를 제 글로 옮긴 절
+  ["guides/backend-python-api#한-건-읽기와-저장", docHref("guides/records")],
+  ["guides/backend-python-api#모델", docHref("guides/records", "모델")],
+  ["guides/backend-python-api#입력-모델", docHref("guides/records", "입력-모델")],
+  ["guides/backend-python-api#응답-모델과-데이터베이스", docHref("guides/records", "응답-모델과-데이터베이스")],
+  ["guides/backend-python-api#주소", docHref("guides/records", "주소")],
+  ["guides/backend-python-api#목록과-함께-쓰기", docHref("guides/records", "목록과-함께-쓰기")],
+  ["guides/backend-python-api#업무-규칙-더하기", docHref("guides/records", "업무-규칙-더하기")],
+  ["guides/backend-python-api#메서드", docHref("guides/records", "메서드")],
+  ["guides/backend-python-api#줄을-저장하는-규칙", docHref("guides/records", "줄을-저장하는-규칙")],
+  ["guides/backend-python-api#저장이-거절될-때", docHref("guides/records", "저장이-거절될-때")],
   // 피벗 글을 넷으로 나누며 옮긴 절
   ["guides/pivot#자동으로-적용하거나-실행-버튼으로-모으기", docHref("guides/pivot-panel", "실행-시점-정하기")],
   ["guides/pivot#선택할-열-지정하기", docHref("guides/pivot-panel", "선택할-열-지정하기")],

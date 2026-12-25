@@ -13,7 +13,10 @@
 
 ## 다음 서버 판 (아직 내지 않음) — 네 백엔드 함께
 
-- **Python 의 `Records` 는 SQLite 에서 삭제 표시가 없는 행을 지울 때 번호를 다시 쓰지 않는 테이블을 요구한다.** SQLite 는 지운 번호를 새 행에 다시 줘서, 지운 줄을 고치려던 늦은 요청이 새 줄을 고쳤다. 모델에 `__table_args__ = {"sqlite_autoincrement": True}` 를 적고 테이블을 다시 만들거나 삭제 표시를 단다. 적지 않으면 지울 때 `ValueError` 다. PostgreSQL 과 UUID · 직접 정하는 번호는 그대로다. [안내](demo-site/docs/guides/backend-python-api.md#줄을-저장하는-규칙)
+- **깨짐: Python 의 `Records` 가 판을 모델의 표시로 안다.** `Records(Order, version="version")` 를 `Records(Order)` 로 바꾸고 모델의 열을 `version: int = Field(default=1, version=True)` 로 적는다. 그대로 두면 `TypeError` 다. 표시가 달린 줄은 문서를 거쳐 고쳐도 판이 오른다. [안내](demo-site/docs/guides/records.md#모델)
+- **깨짐: Python 의 `Records` 가 저장한 뒤에도 `where` 를 본다.** 저장해서 `where` 를 벗어나는 값은 403 이다. 전에는 입력 모델에 회사 번호가 있으면 주문을 남의 회사로 옮길 수 있었다. `where=Order.status == "대기"` 처럼 바꿀 값으로 거르던 앱은 그 확인을 [업무 규칙](demo-site/docs/guides/records.md#업무-규칙-더하기)으로 옮긴다. 조건이 있으면 저장마다 조회가 하나 는다.
+- **Python 의 `Records.create` 가 서버가 정하는 값을 따로 받는다.** `records.create(session, data, tenant_idx=tenant)` 로 적는다. 입력 모델에 그 칸을 더한 모델을 하나 더 만들지 않아도 된다. `where` 도 받는다.
+- **Python 의 `Records` 는 SQLite 에서 삭제 표시가 없는 행을 지울 때 번호를 다시 쓰지 않는 테이블을 요구한다.** SQLite 는 지운 번호를 새 행에 다시 줘서, 지운 줄을 고치려던 늦은 요청이 새 줄을 고쳤다. 모델에 `__table_args__ = {"sqlite_autoincrement": True}` 를 적고 테이블을 다시 만들거나 삭제 표시를 단다. 적지 않으면 지울 때 `ValueError` 다. PostgreSQL 과 UUID · 직접 정하는 번호는 그대로다. [안내](demo-site/docs/guides/records.md#줄을-저장하는-규칙)
 - **Python 에서 열만 고른 `select` 가 목록을 `outerjoin` 하면 지운 줄이 합계에 들어가지 않는다.** 전에는 `join` 만 지운 줄을 뺐다. 줄이 남지 않은 행은 그대로 나온다.
 - **Python 의 `Records.create` 에 빈 값(`null`)을 보낸 칸은 비어 있다.** 전에는 비울 수 있고 기본값이 있는 칸에 `null` 을 보내면 기본값이 들어갔다. 보내지 않은 칸에는 전처럼 기본값이 들어간다. 새로 넣는 줄도 같다.
 - **Node · Rust · Java 도 삭제 열이 빈(`NULL`) 행을 지우지 않은 행으로 본다.** Python 은 이미 그랬고, 나머지 셋은 그 행을 목록 · 건수 · 합계 · 하위 목록에서 뺐다. 삭제 열이 거짓인 행만 담은 부분 인덱스(`WHERE NOT deleted`)를 쓰던 앱은 `WHERE deleted IS NOT TRUE` 로 다시 만든다.

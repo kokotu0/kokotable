@@ -388,7 +388,7 @@ export const p90: GroupAggregation = {
 | 1:N 관계의 열로 그룹이나 피벗을 요청 | 400 | [자식의 값으로 묶고 부모는 그룹마다 한 번만 셈](grouping.md#품목의-열로-묶을-때) |
 | 목록을 [`reduce`](computed-columns.md#목록의-값을-하나로-줄이기--reduce)로 줄인 열, [목록 안의 목록](filters-structured.md#목록-안의-목록에-조건-걸기)에 거는 필터 | 400 | 지원 |
 | 사용자별 조건(`where`)을 빠뜨렸을 때 | 모든 행을 조회. 알려 주지 않음 | 라우터에서는 오류 |
-| 등록, 수정, 삭제 | 없음 | [`Records`](backend-python-api.md#한-건-읽기와-저장) |
+| 등록, 수정, 삭제 | 없음 | [`Records`](records.md) |
 | 조회할 수 있는 관계 | `customer.name`과 `items.product.name`까지 | 세 단계까지 |
 | [선형 필터](filters-structured.md)의 대상 | 연결된 행에 바로 있는 열 | 그 행에 연결된 열까지 |
 

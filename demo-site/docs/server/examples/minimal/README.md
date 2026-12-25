@@ -71,5 +71,5 @@ curl -s localhost:8000/api/orders/query -H 'content-type: application/json' \
 
 - **사용자마다 볼 수 있는 주문이 다르다면** 라우터의 `scope`를 [조건을 만드는 함수](../../README.md#scope-tenant-permissions)로 바꾸세요.
 - **공개 API로 쓴다면** 한 번에 받을 수 있는 행 수를 [`TableLimits`](../../README.md#limits)로 제한하세요.
-- **주문을 등록하고 고치려면** [한 건 읽기와 저장](../../../guides/backend-python-api.md#한-건-읽기와-저장)을 보세요. 예제는 [`edit_app.py`](../../../../../servers/python/examples/edit_app.py)입니다.
+- **주문을 등록하고 고치려면** [한 건 읽기와 저장](../../../guides/records.md)을 보세요. 예제는 [`edit_app.py`](../../../../../servers/python/examples/edit_app.py)입니다.
 - **고객, 상품, 품목까지 연결한 예**는 문서 사이트의 예제가 쓰는 [`demo_shop`](../../../../../servers/python/examples/demo_shop/)에 있습니다.
