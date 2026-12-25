@@ -19,11 +19,13 @@
 - **깨짐: Python 의 `Records` 가 되돌릴 수 없는 SQLite 연결에서 저장하지 않는다.** 앱의 `session.begin_nested()` 안에서 저장하던 앱은 그것을 빼거나 `connect_args={"autocommit": False}` 로 연결하고, `"autocommit": True` 로 연결하던 앱은 그것을 뺀다. 그대로 두면 `ValueError` 다. 앞의 것은 `rollback` 해도 저장이 남았고, 뒤의 것은 `commit` 해도 저장되지 않은 채 파일이 잠겼다. PostgreSQL 은 그대로다. [안내](demo-site/docs/guides/records.md#sqlite를-쓸-때)
 - **Python 의 `Records.create` 가 서버가 정하는 값을 따로 받는다.** `records.create(session, data, tenant_idx=tenant)` 로 적는다. 입력 모델에 그 칸을 더한 모델을 하나 더 만들지 않아도 된다. `where` 도 받는다.
 - **깨짐: Python 의 `Records` 는 SQLite 에서 삭제 표시가 없는 행을 지울 때 번호를 다시 쓰지 않는 테이블을 요구한다.** SQLite 는 지운 번호를 새 행에 다시 줘서, 지운 줄을 고치려던 늦은 요청이 새 줄을 고쳤다. 모델에 `__table_args__ = {"sqlite_autoincrement": True}` 를 적고 테이블을 다시 만들거나 삭제 표시를 단다. 적지 않으면 지울 때 `ValueError` 다. PostgreSQL 과 UUID · 직접 정하는 번호는 그대로다. [안내](demo-site/docs/guides/records.md#삭제와-되돌리기)
-- **Python 에서 열만 고른 `select` 가 목록을 `outerjoin` 하면 지운 줄이 합계에 들어가지 않는다.** 전에는 `join` 만 지운 줄을 뺐다. 줄이 남지 않은 행은 그대로 나온다.
+- **깨짐: `kokotable_server.serialize` 의 `row_to_dict` · `rows_to_dicts` 를 지웠다.** 그대로 두면 `ImportError` 다. 표의 응답은 `response_to_json(result)["data"]` 로, 행 하나는 `row.model_dump(mode="json")` 으로 바꾼다. 응답 모델의 칸만 내보내려면 `OrderRow.model_validate(row, from_attributes=True).model_dump(mode="json")` 이다.
+- **Python 의 `Records.update` 가 이미 지운 줄의 판을 올리지 않는다.** 전에는 같은 요청을 보낼 때마다 지운 줄의 `version` 이 올랐다.
+- **Python 에서 열만 고른 `select` 가 목록을 `outerjoin` 하면 지운 줄이 합계에 들어가지 않는다.** 전에는 `join` 만 지운 줄을 뺐다. 조인을 묶어 거는 `A LEFT JOIN (B JOIN C)` 도 같다. 줄이 남지 않은 행은 그대로 나온다.
 - **Python 의 `Records.create` 에 빈 값(`null`)을 보낸 칸은 비어 있다.** 전에는 비울 수 있고 기본값이 있는 칸에 `null` 을 보내면 기본값이 들어갔다. 보내지 않은 칸에는 전처럼 기본값이 들어간다. 새로 넣는 줄도 같다.
 - **Node · Rust · Java 도 삭제 열이 빈(`NULL`) 행을 지우지 않은 행으로 본다.** Python 은 이미 그랬고, 나머지 셋은 그 행을 목록 · 건수 · 합계 · 하위 목록에서 뺐다. 삭제 열이 거짓인 행만 담은 부분 인덱스(`WHERE NOT deleted`)를 쓰던 앱은 `WHERE deleted IS NOT TRUE` 로 다시 만든다.
 - **네 서버가 하나만 연결된 관계(`customer`)의 `hasAny` 에 같은 답을 낸다.** Node 와 Java 는 "고객의 지역이 비었다" 에 고객이 아예 없는 행도 넣었다. 이제 연결된 행이 있어야 맞는다.
-- **Python 이 SQLite 에 초까지만 적힌 시각(`2025-01-02 10:00:00`)도 같은 시각으로 거른다.** 다른 프로그램이 넣은 행이 "같다" 와 그 날의 자정에서 빠지고 "보다 앞" 에는 들어갔다. 열 필터 · 목록 · 관계 조건 · 펼친 그룹이 모두 그렇다. PostgreSQL 의 답은 그대로다.
+- **Python 이 SQLite 에 초까지만 적힌 시각(`2025-01-02 10:00:00`)이나 소수를 짧게 적은 시각(`10:00:00.500`)도 같은 시각으로 거른다.** 다른 프로그램이 넣은 행이 "같다" 와 그 날의 자정에서 빠지고 "보다 앞" 에는 들어갔다. 열 필터 · 목록 · 관계 조건 · 펼친 그룹이 모두 그렇다. PostgreSQL 의 답은 그대로다.
 - **Node 의 묶음과 Java 의 jar 에 MIT 허가 문구(`LICENSE`)가 들어 있다.** 앱이 할 일은 없다.
 - **관계 조건이 `startsWith` · `endsWith` · `empty` · `notEmpty` 를 받는다.** 전에는 네 서버 모두 400 이었다. 뜻은 글자 열의 필터와 같다.
 
