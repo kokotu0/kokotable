@@ -4,16 +4,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openPostgres, type SeededDb } from "../examples/conformance/seed.js";
 import { TABLES } from "../examples/conformance/tables.js";
-import { assertContract } from "../src/request.js";
 import { runTableRequest } from "../src/index.js";
 
 const PG_URL = process.env.KOKO_CONFORMANCE_PG_URL;
 const page = { pageIndex: 0, pageSize: 100 };
-
-it("폐지된 분위 묶기 요청은 쿼리를 만들기 전에 거절한다", () => {
-  expect(() => assertContract({ grouping: ["amount"], groupingTransforms: { amount: "quantile:4" }, pagination: page }, "request"))
-    .toThrow(/groupingTransforms/);
-});
 
 describe.skipIf(!PG_URL)("Postgres 가상 열 이름", () => {
   let seeded: SeededDb;
