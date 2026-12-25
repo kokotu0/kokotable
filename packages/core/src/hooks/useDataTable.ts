@@ -12,7 +12,7 @@ import { columnKey } from "../filters/deriveOperators";
 import { mergeDeclaredTree } from "../columns/declaredTree";
 import { rememberSelectedRows } from "../sources";
 import { sourceRowOf } from "../formulaColumns/evaluate";
-import { idFieldOrIndex, rowIdField } from "../rows/rowId";
+import { idFieldOrIndex, isPositionalRow, rowIdField } from "../rows/rowId";
 import { getLazyRowModel, recordsOf } from "../rows/rowModel";
 import { sameContent } from "../rows/sameRecord";
 import { useHydrating } from "./useHydrating";
@@ -98,17 +98,22 @@ function useDeselectMoved<T extends RowData>(table: Table<T>): void {
     const before = seen.current;
     seen.current = model;
     const selection = table.getState().rowSelection ?? {};
-    const { getRowId } = table.options;
-    if (!before || before === model || (getRowId && getRowId !== idFieldOrIndex) || Object.keys(selection).length === 0) return;
-    const now = new Map<string, T>();
-    const { ids, records } = recordsOf(model);
-    ids.forEach((id, index) => { if (selection[id]) now.set(id, records[index]!); });
+    if (!before || before === model || Object.keys(selection).length === 0) return;
+    /** 행 id 가 순번인가 — 기본 규칙이면 행 객체를 만들지 않고 자료만 본다 */
+    const positional = ({ records, rowAt }: ReturnType<typeof recordsOf<T>>, index: number) =>
+      table.options.getRowId === idFieldOrIndex ? rowIdField(records[index]) === undefined : isPositionalRow(table, rowAt(index));
+    const now = recordsOf(model);
+    const places = new Map<string, number>();
+    now.ids.forEach((id, index) => { if (selection[id]) places.set(id, index); });
     const was = recordsOf(before);
     const moved = was.ids.filter((id, index) => {
       if (!selection[id]) return false;
-      const [a, b] = [was.records[index], now.get(id)] as [object, object | undefined];
-      if (getRowId && rowIdField(a) !== undefined) return false;
-      return !b || (sourceRowOf(a) !== sourceRowOf(b) && !sameContent(a, b));
+      const place = places.get(id);
+      const [a, b] = [was.records[index], place === undefined ? undefined : now.records[place]] as [object, object | undefined];
+      if (b && sourceRowOf(a) === sourceRowOf(b)) return false;
+      // 앞뒤 어느 쪽이든 순번이면 id 만으로는 같은 기록인지 모른다
+      if (!positional(was, index) && !(place !== undefined && positional(now, place))) return false;
+      return !b || !sameContent(a, b);
     });
     if (moved.length === 0) return;
     table.setRowSelection((prev) => {

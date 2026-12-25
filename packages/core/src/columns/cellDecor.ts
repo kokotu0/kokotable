@@ -18,6 +18,7 @@ import { localizeOptions, type OptionLabels } from "./optionLabels";
 import { linkOf } from "./link";
 import { formatLocaleNumber } from "../defaults";
 import { ALL_FILTER_VALUE } from "../filters/list";
+import { numberForFormat } from "../utils/exact";
 import { isBlank } from "../utils/getValue";
 
 /** 셀 렌더러가 받는 값 — table·row 인스턴스가 아니라 순수 값이다. `V` 는 셀 값 타입(기본 `unknown`) */
@@ -205,7 +206,7 @@ export function hasNumberFormat(format: NumberFormat): boolean {
 export function formatNumberText(value: unknown, format: NumberFormat, locale?: string): string {
   // `Number("")` 은 0 이다 — 값이 없는 칸을 0 으로 적지 않는다
   if (isBlank(value)) return "";
-  const num = Number(value);
+  const num = numberForFormat(value);
   if (Number.isNaN(num)) return "";
   const { decimals, currency, unit } = format;
   const digits: Intl.NumberFormatOptions = decimals !== undefined

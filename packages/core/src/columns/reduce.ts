@@ -6,6 +6,7 @@
  * 행이 그 목록을 받지 못했으면 어느 것이나 `null` 이다.
  */
 import { valuesThrough } from "../utils/getValue";
+import { compareNumbers, sumExact } from "../utils/exact";
 import { warnOnce } from "../utils/warnOnce";
 
 /** 줄이는 법 — 합계 · 최대 · 최소 · 빈 값이 아닌 것의 수 */
@@ -20,46 +21,6 @@ function missing(current: unknown, keys: string[], inLine = false): boolean {
   if (Array.isArray(current)) return current.length > 0 && current.every((entry) => missing(entry, keys, true));
   if (typeof current !== "object" || !(keys[0]! in current)) return !(inLine && keys.length === 1);
   return missing((current as Record<string, unknown>)[keys[0]!], keys.slice(1), inLine);
-}
-
-/** `1 / unit` 자리까지 정수로 바꿔 더한다 — 오차 없이 되지 않으면 `undefined` */
-function sumScaled(values: readonly unknown[], unit: number): number | undefined {
-  let total = 0;
-  for (const value of values) {
-    // 열다섯 자리까지는 글자를 number 로 읽어도 적힌 수가 남는다
-    if (typeof value === "string" && value.length > 15) return undefined;
-    const number = Number(value) || 0;
-    const units = Math.round(number * unit);
-    total += units;
-    if (units / unit !== number || !Number.isSafeInteger(units) || !Number.isSafeInteger(total)) return undefined;
-  }
-  return total / unit;
-}
-
-const DECIMAL = /^([+-]?)(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i;
-
-/** 적힌 자리를 모두 지켜 더한다. number 가 담지 못하는 합계는 글자다 */
-function sumExact(values: readonly unknown[]): number | string {
-  let [total, scale, rounded] = [0n, 0, false];
-  for (const value of values) {
-    const number = Number(value);
-    if (!number) continue;
-    if (!Number.isFinite(number)) return values.reduce<number>((sum, each) => sum + (Number(each) || 0), 0);
-    if (typeof value === "number" && !Number.isInteger(value)) rounded = true;
-    const [, sign, whole, fraction = "", exponent = "0"] = DECIMAL.exec(String(value).trim()) ?? DECIMAL.exec(String(number))!;
-    let digits = BigInt(`${sign === "-" ? "-" : ""}${whole}${fraction}`);
-    const places = fraction.length - Number(exponent);
-    if (places < scale) digits *= 10n ** BigInt(scale - places);
-    else [total, scale] = [total * 10n ** BigInt(places - scale), places];
-    total += digits;
-  }
-  const digits = String(total < 0n ? -total : total).padStart(scale + 1, "0");
-  const fraction = digits.slice(digits.length - scale).replace(/0+$/, "");
-  const text = `${total < 0n ? "-" : ""}${digits.slice(0, digits.length - scale)}${scale > 0 && fraction ? `.${fraction}` : ""}`;
-  const number = Number(text);
-  // 나눠서 나온 number(1 / 3)는 끝자리가 이미 어긋나 있다 — 서버처럼 열다섯 자리로 맞춘다
-  if (rounded && !Number.isInteger(number)) return Number(number.toPrecision(15));
-  return String(number) === text || values.every((value) => typeof value === "number") ? number : text;
 }
 
 /**
@@ -82,10 +43,12 @@ export function reducedAccessor(path: string, reduce: Reducer, numeric: boolean)
       const values = read(row);
       if (values === null) return null;
       // 0.1 + 0.2 는 0.30000000000000004 다 — 그대로 두면 "0.3 과 같다" 에 안 걸리고 내보낸 파일에도 그렇게 적힌다
-      return sumScaled(values, 1) ?? sumScaled(values, 1e6) ?? sumExact(values);
+      const total = sumExact(values);
+      // 필드가 number 뿐인 열은 값의 타입도 number 다
+      return typeof total === "string" && values.every((value) => typeof value === "number") ? Number(total) : total;
     };
   }
-  const order = (value: unknown) => (numeric ? Number(value) : value as string);
-  const wins = reduce === "max" ? (a: unknown, b: unknown) => order(a) > order(b) : (a: unknown, b: unknown) => order(a) < order(b);
+  const order = numeric ? compareNumbers : (a: unknown, b: unknown) => ((a as string) > (b as string) ? 1 : (a as string) < (b as string) ? -1 : 0);
+  const wins = (a: unknown, b: unknown) => (reduce === "max" ? order(a, b) > 0 : order(a, b) < 0);
   return (row) => (read(row) ?? []).reduce((best, value) => (best === null || wins(value, best) ? value : best), null);
 }

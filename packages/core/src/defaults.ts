@@ -186,14 +186,14 @@ function cached<F>(cache: Map<string, F>, key: string, make: () => F): F {
 }
 
 /** 숫자 → 로캘 문자열. 로캘을 안 주면 내장 기본(ko-KR) — 앱 값은 `<KokoProvider defaults={{ locale }}>`
- * @param value - 표시할 숫자.
+ * @param value - 표시할 숫자. 글자로 주면 number 가 담지 못하는 자리까지 적는다.
  * @param options - Intl.NumberFormat에 전달할 숫자 표시 옵션.
  * @param locale - BCP 47 로캘(보통 Provider `defaults.locale`).
  */
-export function formatLocaleNumber(value: number, options?: Intl.NumberFormatOptions, locale?: string): string {
+export function formatLocaleNumber(value: number | string, options?: Intl.NumberFormatOptions, locale?: string): string {
   const resolved = locale ?? tableDefaults.locale;
   const key = options ? `${resolved}|${JSON.stringify(options)}` : resolved;
-  return cached(numberFormats, key, () => new Intl.NumberFormat(resolved, options)).format(value);
+  return cached(numberFormats, key, () => new Intl.NumberFormat(resolved, options)).format(value as number);
 }
 
 /** `Date` → 로캘 날짜(·시각) 문자열

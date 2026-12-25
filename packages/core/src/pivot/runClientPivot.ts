@@ -324,7 +324,9 @@ function aggregate(
       return value !== null && value !== undefined;
     }).length;
   }
-  return aggregateValues(rows.map((row) => readValue(row, source)), fn as AggFnKey, {}, registry);
+  const value = aggregateValues(rows.map((row) => readValue(row, source)), fn as AggFnKey, {}, registry);
+  // shortcut: 피벗은 number 로만 셈한다 — 비율 · 누계 · 정렬도 큰 합계를 지켜야 하면 글자를 받게 한다
+  return typeof value === "string" && !Number.isNaN(Number(value)) ? Number(value) : value;
 }
 
 function passesHaving(

@@ -260,8 +260,8 @@ describe("선택", () => {
     interface Named { id?: number; name: string }
     const nameColumns = defineColumns<Named>([{ type: "text", key: "name", header: "이름" }]);
     const names = (...list: string[]): Named[] => list.map((name) => ({ name }));
-    const pick = (rows: Named[]) => {
-      const { result, rerender } = renderHook((props: { rows: Named[] }) => useKokoTable<Named>({ ...props, columns: nameColumns, select: true }), { initialProps: { rows } });
+    const pick = (rows: Named[], rowId?: (row: Named, index: number) => string) => {
+      const { result, rerender } = renderHook((props: { rows: Named[] }) => useKokoTable<Named>({ ...props, columns: nameColumns, select: true, ...(rowId ? { rowId } : {}) }), { initialProps: { rows } });
       act(() => { result.current.selection.set(["0"]); });
       return { picked: () => result.current.selection.rows.map((row) => row.name), table: result, refetch: (next: Named[]) => rerender({ rows: next }) };
     };
@@ -274,9 +274,17 @@ describe("선택", () => {
     refetched.refetch([]);
     refetched.refetch(names("새것", "B", "C"));
     expect(refetched.picked()).toEqual([]);
+    // 고른 기록에는 id 가 있었는데 그 순번에 id 없는 기록이 온다
+    const mixed = pick([{ id: 0, name: "B" }]);
+    mixed.refetch(names("C"));
+    expect(mixed.picked()).toEqual([]);
     const known = pick([{ id: 0, name: "B" }, { id: 1, name: "A" }]);
     act(() => { known.table.current.sort.set("name"); });
     expect(known.picked()).toEqual(["B"]);
+    // 앱의 `rowId` 가 순번을 돌려주면 id 가 없는 것과 같다
+    const own = pick(names("B", "A"), (_row, index) => String(index));
+    act(() => { own.table.current.sort.set("name"); });
+    expect(own.picked()).toEqual([]);
     vi.mocked(console.warn).mockRestore();
   });
 });

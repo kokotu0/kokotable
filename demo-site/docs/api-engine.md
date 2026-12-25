@@ -6192,14 +6192,14 @@ function flattenGroups<T extends RowData>(nodes: Array<GroupTreeNode<T>>, option
 ```
 
 ```ts
-function footerTotal<T = unknown>(columnId: string, fn?: FooterTotalFn, format?: (value: number) => string): (ctx: FooterTotalContext<T>) => string
+function footerTotal<T = unknown>(columnId: string, fn?: FooterTotalFn, format?: (value: number | string) => string): (ctx: FooterTotalContext<T>) => string
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `columnId` | `string` | 해당 없음 (필수) | 열 id. |
 | `fn?` | `FooterTotalFn` | `"sum"` | 집계 함수. 기본 `"sum"`. |
-| `format?` | `(value: number) => string` | 미기재 | 값 → 글자. 기본은 열의 표기와 표의 로캘(`<KokoProvider defaults={{ locale }}>`)로 쓴 숫자. |
+| `format?` | `(value: number \| string) => string` | 미기재 | 값 → 글자. 기본은 열의 표기와 표의 로캘(`<KokoProvider defaults={{ locale }}>`)로 쓴 숫자. |
 
 반환: `(ctx: FooterTotalContext<T>) => string`
 
@@ -6302,12 +6302,12 @@ function formatLocaleDate(value: Date, withTime?: boolean, locale?: string): str
 숫자 → 로캘 문자열. 로캘을 안 주면 내장 기본(ko-KR) — 앱 값은 `<KokoProvider defaults={{ locale }}>`
 
 ```ts
-function formatLocaleNumber(value: number, options?: Intl.NumberFormatOptions, locale?: string): string
+function formatLocaleNumber(value: number | string, options?: Intl.NumberFormatOptions, locale?: string): string
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `value` | `number` | 해당 없음 (필수) | 표시할 숫자. |
+| `value` | `number \| string` | 해당 없음 (필수) | 표시할 숫자. 글자로 주면 number 가 담지 못하는 자리까지 적는다. |
 | `options?` | `Intl.NumberFormatOptions` | 미기재 | Intl.NumberFormat에 전달할 숫자 표시 옵션. |
 | `locale?` | `string` | 미기재 | BCP 47 로캘(보통 Provider `defaults.locale`). |
 
@@ -7447,8 +7447,8 @@ function matchText(cellValue: unknown, filterValue: unknown, operator: string): 
 
 함수 · `packages/core/src/filters/text.ts`
 
-`empty` 판정 — 백엔드는 NULL, 빈 문자열, 공백만 셋 다 "비어 있음"으로 본다.
-값이 false(문자열 "false"/"False"/"0" 포함)면 방향이 뒤집힌다.
+`empty` 판정 — 백엔드는 NULL, 빈 문자열, 빈칸(스페이스)만 셋 다 "비어 있음"으로 본다. 탭 · 줄바꿈은 SQL 의 `trim` 처럼 글자다.
+값이 거짓(`false` · `0` 과 글자 "false" · "False" · "0")이면 방향이 뒤집힌다.
 
 ```ts
 function matchTextEmpty(cellValue: unknown, filterValue: unknown): boolean
@@ -7646,7 +7646,7 @@ function optionsLoadingOf(column: { meta?: unknown } | undefined): boolean
   또는 `avg`)가 있어야 한다. 없으면 `null`.
 
 ```ts
-function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn?: FooterTotalFn): number | null
+function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn?: FooterTotalFn): number | string | null
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
@@ -7655,7 +7655,7 @@ function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn?: FooterT
 | `columnId` | `string` | 해당 없음 (필수) | 열 id. |
 | `fn?` | `FooterTotalFn` | `"sum"` | 집계 함수. 기본 `"sum"`. |
 
-반환: `number \| null` — 값, 셀 수 없으면 `null`.
+반환: `number \| string \| null` — 값, 셀 수 없으면 `null`. number 가 담지 못하는 합계 · 최소 · 최대는 글자다.
 
 관련: [`FooterTotalContext`](api-engine.md#footertotalcontext) · [`FooterTotalFn`](api-engine.md#footertotalfn)
 
