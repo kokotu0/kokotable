@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Generic, Iterable, List, Optional, TypeVar
+from typing import Any, Dict, Generic, List, Optional, TypeVar
 
 from pydantic import BaseModel, ConfigDict, PrivateAttr, SerializationInfo, model_serializer, model_validator
 from pydantic_core import to_jsonable_python
@@ -111,25 +111,6 @@ def _named(row: Any, mode: str) -> Any:
     return _jsonable(dict(row._mapping), mode)
 
 
-def row_to_dict(row: Any) -> Any:
-    """SQLModel/pydantic 행 → dict(선언 필드 + extra). dict·스칼라는 그대로."""
-    if isinstance(row, dict) or row is None:
-        return row
-    dump = getattr(row, "model_dump", None)
-    if dump is None:
-        return row
-    data: Dict[str, Any] = dump(mode="json")
-    extra = getattr(row, "__pydantic_extra__", None)
-    if extra:
-        for key, value in extra.items():
-            data[key] = value
-    return data
-
-
-def rows_to_dicts(rows: Iterable[Any]) -> List[Any]:
-    return [row_to_dict(row) for row in rows]
-
-
 def response_to_json(response: TableResponse) -> Dict[str, Any]:
     """`TableQuery.run()` 결과 → **전송 방식과 무관한 JSON 봉투** (dict).
 
@@ -150,6 +131,4 @@ __all__ = [
     "TableResponse",
     "TableResponseMeta",
     "response_to_json",
-    "row_to_dict",
-    "rows_to_dicts",
 ]

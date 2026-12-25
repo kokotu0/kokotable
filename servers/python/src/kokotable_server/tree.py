@@ -6,7 +6,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
-from typing import Any, Callable, Iterable, Iterator, List, Optional
+from typing import Any, Callable, Iterable, Iterator, List, Optional, Union
 
 from sqlalchemy import Boolean, Column, Join, and_, inspect, literal
 from sqlalchemy.orm import ONETOMANY, RelationshipProperty, Session, selectinload
@@ -43,6 +43,13 @@ def as_conditions(where: Any) -> List[Any]:
             "모든 행을 보여 줄 때는 ALL_ROWS 하나만 적습니다"
         )
     return conditions
+
+
+def shows_deleted(with_deleted: Union[bool, Iterable[type]]) -> Callable[[type], bool]:
+    """`with_deleted=` 인자 → 그 모델의 지운 행도 보이는가. True 는 전부, 목록은 적은 모델만이다."""
+    if isinstance(with_deleted, bool):
+        return lambda model: with_deleted
+    return frozenset(with_deleted).__contains__
 
 
 def is_live(column: Any, nullable: bool) -> Any:

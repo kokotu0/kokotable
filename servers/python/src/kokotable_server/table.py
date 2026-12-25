@@ -34,7 +34,7 @@ from kokotable_server.query.scope import (
 )
 from kokotable_server.request import QueryBody, QueryResult, SourceRequest, TableRequest, narrow
 from kokotable_server.serialize import LabelledRow, TableResponse, TableResponseMeta
-from kokotable_server.tree import ALL_ROWS, as_conditions, fresh_lists, hide_deleted, tree
+from kokotable_server.tree import ALL_ROWS, as_conditions, fresh_lists, hide_deleted, shows_deleted, tree
 from pydantic import BaseModel
 from sqlalchemy import Select, SelectBase
 from sqlalchemy import inspect as sa_inspect
@@ -257,7 +257,7 @@ class TableQuery:
         paginate: bool = True,
         pivot_paths: Sequence[str] = (),
     ) -> QueryBuilder:
-        with_deleted = with_deleted if isinstance(with_deleted, bool) else frozenset(with_deleted)
+        with_deleted = with_deleted if isinstance(with_deleted, bool) else frozenset(with_deleted)  # 두 번 읽는다
         # 라우트가 narrow() 로 받은 요청은 그 경계를, 그 밖에는 표의 경계를 쓴다. 넓은 TableRequest 로 받아도 열리지 않는다
         fields = getattr(type(request), "fields", None) or self._fields
         statement = self.statement
@@ -300,10 +300,7 @@ class TableQuery:
         if self._entity is None:
             return statement
         root = tree(sa_inspect(self._entity).mapper.class_)
-
-        def shown(model: type) -> bool:
-            return with_deleted if isinstance(with_deleted, bool) else model in with_deleted
-
+        shown = shows_deleted(with_deleted)
         live = [] if shown(root.model) else root.live(self._entity)
         return hide_deleted(statement, root, shown).where(*live)
 

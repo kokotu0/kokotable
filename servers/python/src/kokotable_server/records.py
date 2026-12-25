@@ -20,7 +20,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Session, SQLModel, select
 
 from kokotable_server.errors import HTTPException
-from kokotable_server.tree import ALL_ROWS, Node, as_conditions, fresh_lists, loads, tree
+from kokotable_server.tree import ALL_ROWS, Node, as_conditions, fresh_lists, loads, shows_deleted, tree
 
 M = TypeVar("M", bound=SQLModel)
 T = TypeVar("T")
@@ -41,10 +41,7 @@ class Records(Generic[M]):
 
     def get(self, session: Session, key: Any, *, where: Any = ALL_ROWS, with_deleted: bool | Sequence[type] = False) -> M:
         """하위 목록까지 읽는다. `with_deleted`: True(전부) 또는 지운 행도 볼 모델의 목록."""
-
-        def shown(model: type) -> bool:
-            return with_deleted if isinstance(with_deleted, bool) else model in with_deleted
-
+        shown = shows_deleted(with_deleted)
         state = [] if shown(self.model) else self.root.live(self.model)
 
         def read() -> M:

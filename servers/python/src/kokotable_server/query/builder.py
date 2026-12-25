@@ -1,9 +1,9 @@
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from kokotable_server.errors import HTTPException
-from kokotable_server.tree import ALL_ROWS, Node, as_conditions, hide_deleted, loads, tree
+from kokotable_server.tree import ALL_ROWS, Node, as_conditions, hide_deleted, loads, shows_deleted, tree
 from sqlalchemy import BigInteger, ColumnElement, Integer, Label, Select, SelectBase, UnaryExpression, and_, cast, func, tuple_
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import aliased
@@ -106,9 +106,7 @@ class QueryBuilder(
         **요청은 복사해서 쓴다.** 빌더가 집계 키를 펼치는 등 요청을 고치는데, 호출자의 객체를 그대로
         고치면 같은 요청을 두 번 쓰는 호출자가 앞 호출의 흔적을 클라이언트 입력으로 다시 보낸다.
         """
-        self.with_deleted: Union[bool, FrozenSet[type]] = (
-            with_deleted if isinstance(with_deleted, bool) else frozenset(with_deleted)
-        )
+        self._shows_deleted = shows_deleted(with_deleted)
         conditions = as_conditions(where)
         self.base, model, labels = read_select(statement)
         self._root: Optional[Node] = None  # 모델을 통째로 고른 표 — 삭제 · 미리 읽기 · 기본 정렬을 모델의 표시가 정한다
@@ -322,9 +320,6 @@ class QueryBuilder(
         ):
             return
         self.authorize_path(name, "virtualColumns")
-
-    def _shows_deleted(self, model: type) -> bool:
-        return self.with_deleted if isinstance(self.with_deleted, bool) else model in self.with_deleted
 
     def _live_criteria(self, prop, target_entity):
         """1:N hop 의 대상이 soft delete 면 "살아있는 행만" 조건 — 아니면 None.
