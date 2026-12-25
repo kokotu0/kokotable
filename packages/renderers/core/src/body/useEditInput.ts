@@ -103,6 +103,8 @@ export interface EditDraftSlot {
   read: () => EditDraft | undefined;
   /** 글을 둔다(`undefined` 면 지운다). */
   write: (next: EditDraft | undefined) => void;
+  /** 이 칸의 앞 확정이 아직 끝나지 않았나 — 끝나며 바뀐 값은 그사이 친 글을 덮지 않는다. */
+  saving?: boolean;
 }
 
 /** 입력이 시작할 글 — 값이 그대로일 때만 치던 글을 잇고, 밖에서 바뀌었으면 그 값을 따른다 */
@@ -129,6 +131,13 @@ function useKeptDraft(slot: EditDraftSlot | undefined) {
       return true;
     },
   };
+}
+
+/** 기다리던 확정이 이번 렌더에 끝났나 */
+function useSettled(saving: boolean): boolean {
+  const [was, setWas] = useState(saving);
+  if (was !== saving) setWas(saving);
+  return was && !saving;
 }
 
 /** `useEditInput` 의 입력 — 편집기(`EditCell`)가 받는 것과 같다. */
@@ -207,18 +216,27 @@ export function useEditInput<T>({
   const [invalid, setInvalid] = useState(false);
   /** 마지막으로 확정한 글 — 값을 모으기만 하고 되돌려 주지 않는 앱에는 원래 값으로 되돌린 것도 알려야 한다 */
   const committed = useRef(initial);
-  if (wasDropped() || seen !== initial) {
-    setSeen(initial);
-    setLocal(initial);
-    setInvalid(false);
-    committed.current = initial;
-  }
   const isNumber = spec.kind === "number";
   /** 글을 치고 있는 입력 — `commit()` 을 이벤트 없이 부르는 편집기에서도 읽지 못한 글을 가린다 */
   const typing = useRef<EventTarget>(undefined);
+  /** 값을 따라 글을 바꾼 횟수 */
+  const [resets, setResets] = useState(0);
+  const settled = useSettled(!!draft?.saving);
+  const dropped = wasDropped();
+  if (dropped || seen !== initial) {
+    setSeen(initial);
+    committed.current = initial;
+    // 확정이 끝나며 바뀐 값은 그사이 친 글을 덮지 않는다 — 기다리는 동안 seen 은 확정한 글이다
+    if (dropped || !settled || (local === seen && !isUnreadable(typing.current))) {
+      setLocal(initial);
+      setInvalid(false);
+      setResets((count) => count + 1);
+    }
+  }
 
   // 읽지 못한 글은 local 이 빈 글자라, 새 값도 비었으면 다시 그려도 화면에 남는다
-  useEffect(() => { if (isUnreadable(typing.current)) typing.current.value = initial; }, [initial]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isUnreadable(typing.current)) typing.current.value = initial; }, [resets]);
 
   const finish = (text: string) => {
     keep(undefined);
@@ -372,12 +390,22 @@ export function useDateEditInput({
   const rewrite = (day: string, clock: string) => {
     for (const input of unreadable()) input.value = input.type === "time" ? clock : day;
   };
-  if (wasDropped() || seen !== initialKey) {
+  const [resets, setResets] = useState(0);
+  const settled = useSettled(!!draft?.saving);
+  const dropped = wasDropped();
+  if (dropped || seen !== initialKey) {
     setSeen(initialKey);
-    setDate(initial.date); setTime(initial.time); setInvalid({ date: false, time: false }); committed.current = null;
+    committed.current = null;
+    // 확정이 끝나며 바뀐 값은 그사이 친 쪽(날짜 · 시각)을 덮지 않는다
+    const follow = dropped || !settled;
+    const [seenDate, seenTime] = seen.split("\u0000");
+    const typing = follow ? [] : unreadable();
+    if (follow || (date === seenDate && !typing.some((input) => input.type !== "time"))) setDate(initial.date);
+    if (follow || (time === seenTime && !typing.some((input) => input.type === "time"))) setTime(initial.time);
+    if (follow) { setInvalid({ date: false, time: false }); setResets((count) => count + 1); }
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => rewrite(initial.date, initial.time), [initialKey]);
+  useEffect(() => rewrite(initial.date, initial.time), [resets]);
   useEffect(() => {
     // 치던 입력(시각)의 초점을 첫 입력이 빼앗지 않는다
     if (!autoFocus || boxRef.current?.contains(document.activeElement)) return;

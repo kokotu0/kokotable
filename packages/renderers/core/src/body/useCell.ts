@@ -172,7 +172,8 @@ export function cellState<T extends RowData>(cell: Cell<T, unknown>, options: Us
     ? () => setEditingCell({ rowId: row.id, columnId: column.id })
     : undefined;
 
-  const draft = isEditing ? editing!.draftSlot?.(row, column.id) : undefined;
+  const slot = isEditing ? editing!.draftSlot?.(row, column.id) : undefined;
+  const draft = slot && { ...slot, saving: pending };
   const editor: CellEditorProps<T> | null = isEditing ? {
     spec: {
       ...editSpec!,

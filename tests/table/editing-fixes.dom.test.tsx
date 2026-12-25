@@ -2,7 +2,7 @@
 // 오류 칸의 접근 이름, 확정 콜백 없는 표의 다시 계산(식 열 포함)
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { useMemo, useState } from "react";
+import { StrictMode, useMemo, useState } from "react";
 import type { TableOptions } from "@tanstack/react-table";
 import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../packages/core/src/columns/defineColumns";
@@ -117,6 +117,76 @@ describe("행 작업 단추의 두 번 누름", () => {
     act(() => { fireEvent.doubleClick(within(acmeRow).getByText("ACME")); });
     expect(onEditRow).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+});
+
+describe("늘 열린 칸의 확정이 끝나기 전에 이어서 친 글", () => {
+  const byIdx = { getRowId: (row: Row) => String(row.idx) };
+  /** 앱이 담는 값은 `store` 가 정하고, 확정은 `answer` 를 부를 때 끝난다 */
+  function setup(type: "number" | "datetime", first: unknown, store: (value: unknown) => unknown) {
+    const committed: unknown[] = [];
+    const answers: Array<{ resolve: () => void; reject: (error: Error) => void }> = [];
+    const columns = defineColumns<Row>([
+      type === "number"
+        ? { type: "number", key: "amount", header: "수량", edit: true }
+        : { type: "date", key: "ordered_at", header: "일시", edit: { kind: "datetime" } },
+    ]);
+    const key = type === "number" ? "amount" : "ordered_at";
+    function Harness() {
+      const [rows, setRows] = useState(() => [{ ...makeRows(1)[0]!, [key]: first } as Row]);
+      const { table, data } = useScreen({ columns, data: rows, tableOptions: byIdx });
+      return <TableContent table={table} content={contentSource(data)} editing={{ activate: "always", onCommit: (value) => {
+        committed.push(value);
+        setRows((prev) => prev.map((row) => ({ ...row, [key]: store(value) })));
+        return new Promise<void>((resolve, reject) => { answers.push({ resolve, reject }); });
+      } }} />;
+    }
+    const { container } = render(<StrictMode><Harness /></StrictMode>);
+    const inputs = () => Array.from(container.querySelectorAll("input"));
+    const write = (index: number, value: string) => fireEvent.change(inputs()[index]!, { target: { value } });
+    const enter = () => fireEvent.keyDown(inputs()[0]!, { key: "Enter" });
+    const answer = (error?: string) => act(async () => { const last = answers.at(-1)!; if (error) last.reject(new Error(error)); else last.resolve(); });
+    return { committed, inputs, type: write, enter, answer };
+  }
+
+  it.each([
+    ["앱이 물린", "0", () => 10, undefined, "10"],
+    ["앱이 고쳐 담은", "7.9", () => 7, undefined, "7"],
+    ["앱이 받은", "8", (value: unknown) => value, undefined, "8"],
+    ["실패한", "9", () => 10, "저장 실패", "10"],
+  ])("%s 확정이 끝나도 남고, 벗어나면 저장된다", async (_case, first, store, error, shown) => {
+    const { committed, inputs, type, enter, answer } = setup("number", 10, store);
+    type(0, first);
+    enter();
+    type(0, "47");
+    await answer(error);
+    expect(inputs()[0]!.value).toBe("47");
+    enter();
+    expect(committed).toEqual([Number(first), 47]);
+    // 이어서 친 것이 없으면 앱의 값이다
+    await answer(error);
+    expect(inputs()[0]!.value).toBe(shown === "8" ? "47" : shown);
+  });
+
+  it("숫자로 읽히기 전의 글(`-`)도 남는다", async () => {
+    const { inputs, type, enter, answer } = setup("number", 10, () => 10);
+    type(0, "0");
+    enter();
+    const input = inputs()[0]!;
+    type(0, "");
+    Object.defineProperty(input, "validity", { configurable: true, value: { badInput: true } });
+    const write = vi.spyOn(input, "value", "set");
+    await answer();
+    expect(write.mock.calls.flat().filter(Boolean)).toEqual([]);
+  });
+
+  it("일시 칸은 이어서 친 쪽만 남기고 다른 쪽은 앱의 값을 보인다", async () => {
+    const { inputs, type, enter, answer } = setup("datetime", "2026-01-05T10:30", () => "2026-01-05T09:00");
+    type(1, "08:00");
+    enter();
+    type(0, "2026-02-06");
+    await answer();
+    expect(inputs().map((input) => input.value)).toEqual(["2026-02-06", "09:00"]);
   });
 });
 
