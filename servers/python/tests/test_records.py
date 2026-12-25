@@ -3,6 +3,7 @@
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Annotated, Any, Callable, Iterator, List, Optional
 from uuid import UUID, uuid4
 
@@ -555,6 +556,64 @@ def test_a_write_is_not_final_until_the_app_commits(db: Database) -> None:
         orders.patch(session, 1, OrderPatch(buyer="을"))
         session.rollback()
     assert db.do(lambda s: [(row.order_no, row.buyer) for row in s.exec(select(Order).order_by(Order.idx))]) == [("A", None), ("B", None)]
+
+
+# ── SQLite 의 트랜잭션 ──
+@pytest.fixture
+def sqlite_file(tmp_path: Path) -> Iterator[Callable[..., Database]]:
+    """파일 하나에 연결을 여러 벌 여는 앱. 잠금을 기다리지 않는다."""
+    opened = []
+
+    def connect(**options: Any) -> Database:
+        engine = create_engine(f"sqlite:///{tmp_path}/orders.db", connect_args={"timeout": 0, **options})
+        opened.append(engine)
+        Base.metadata.create_all(engine)
+        return Database(engine)
+
+    yield connect
+    for engine in opened:
+        engine.dispose()
+
+
+def test_sqlite_refuses_to_save_inside_a_savepoint_it_cannot_undo(sqlite_file: Callable[..., Database]) -> None:
+    def saved(db: Database) -> int:
+        with Session(db.engine) as session:
+            with session.begin_nested():
+                orders.create(session, OrderIn(order_no="A"))
+            session.rollback()
+        with db.engine.connect() as connection:  # 바깥 트랜잭션을 앱이 쥔 세션
+            outer = connection.begin()
+            with Session(connection, join_transaction_mode="create_savepoint") as session:
+                orders.create(session, OrderIn(order_no="B"))
+                session.commit()
+            outer.rollback()
+        return len(db.do(lambda s: s.exec(select(Order)).all()))
+
+    assert saved(sqlite_file(autocommit=False)) == 0
+    plain = sqlite_file()
+    with pytest.raises(ValueError, match='"autocommit": False'):
+        saved(plain)
+    assert plain.do(lambda s: s.exec(select(Order)).all()) == []
+
+
+def test_sqlite_refuses_a_connection_whose_commit_does_nothing(sqlite_file: Callable[..., Database]) -> None:
+    with pytest.raises(ValueError, match='"autocommit": True 를 뺍니다'):
+        sqlite_file(autocommit=True).do(lambda s: orders.create(s, OrderIn(order_no="A")))
+    assert sqlite_file().do(lambda s: orders.create(s, OrderIn(order_no="B"))) == 1  # 잠기지 않았다
+
+
+def test_a_refusal_does_not_keep_sqlite_locked(sqlite_file: Callable[..., Database]) -> None:
+    db = sqlite_file()
+    with Session(db.engine) as session:
+        with pytest.raises(HTTPException) as caught:
+            orders.patch(session, 99, OrderPatch(buyer="갑"))
+        assert caught.value.status_code == 404
+        assert db.do(lambda s: orders.create(s, OrderIn(order_no="A"))) == 1
+        session.add(Customer(name="앞"))  # 앱이 먼저 한 일이 있으면 되돌리지 않는다
+        with pytest.raises(HTTPException):
+            orders.patch(session, 99, OrderPatch(buyer="갑"))
+        session.commit()
+    assert db.do(lambda s: s.exec(select(Customer.name)).all()) == ["앞"]
 
 
 # ── 삭제와 복원 ──

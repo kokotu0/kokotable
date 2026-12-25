@@ -15,7 +15,7 @@ from types import UnionType
 from typing import Any, Callable, Collection, Generic, Iterator, NoReturn, Optional, Sequence, TypeVar, Union, get_args, get_origin
 
 from pydantic import BaseModel, create_model
-from sqlalchemy import Column, inspect, null
+from sqlalchemy import Column, Connection, inspect, null
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import ONETOMANY, selectinload, with_parent
 from sqlalchemy.orm.attributes import set_committed_value
@@ -263,12 +263,38 @@ def _bad(message: str, status: int = 400) -> NoReturn:
 @contextmanager
 def _all_or_nothing(session: Session, model: type) -> Iterator[None]:
     """거절하면 이 안에서 바꾼 것을 DB 와 세션에서 함께 되돌린다. 앱이 오류를 잡고 commit 해도 남지 않는다."""
+    _ask(session.flush)  # 앱이 먼저 바꾼 것은 되돌리지 않는다
     connection = session.connection({"mapper": model})
-    if connection.dialect.name == "sqlite" and not connection.connection.driver_connection.in_transaction:
-        # 파이썬의 SQLite 드라이버는 SAVEPOINT 앞에 BEGIN 을 보내지 않는다. 그대로면 세이브포인트를 닫을 때 저장이 확정된다
-        connection.exec_driver_sql("BEGIN IMMEDIATE")
-    with _ask(session.begin_nested):
-        yield
+    begun = connection.dialect.name == "sqlite" and _begin_sqlite(connection)
+    try:
+        with _ask(session.begin_nested):
+            yield
+    except BaseException:
+        if begun and connection.connection.driver_connection.in_transaction:
+            connection.exec_driver_sql("ROLLBACK")  # 되돌릴 것이 없는데 쓰기 잠금을 쥐고 있지 않는다
+        raise
+
+
+def _begin_sqlite(connection: Connection) -> bool:
+    """쓰기 잠금을 쥐고 트랜잭션을 연다. 이미 열려 있으면 False.
+
+    파이썬의 SQLite 드라이버는 SAVEPOINT 앞에 BEGIN 을 보내지 않는다. 그대로면 맨 바깥 세이브포인트를 닫을 때 저장이 확정된다.
+    """
+    driver = connection.connection.driver_connection
+    mode = getattr(getattr(driver, "_conn", driver), "autocommit", None)  # aiosqlite 는 sqlite3 의 연결을 `_conn` 에 싸 둔다
+    if mode is True:
+        raise ValueError(
+            'SQLite 연결의 autocommit=True 는 session.commit() 을 무시합니다. connect_args 에서 "autocommit": True 를 뺍니다'
+        )
+    if mode is not False and connection.in_nested_transaction():
+        raise ValueError(
+            "이 SQLite 연결에서는 앱의 begin_nested() 안에서 저장하면 rollback 해도 남을 수 있습니다. begin_nested() 를 빼거나, "
+            'create_engine(..., connect_args={"autocommit": False}) 로 연결합니다'
+        )
+    if driver.in_transaction:
+        return False
+    connection.exec_driver_sql("BEGIN IMMEDIATE")
+    return True
 
 
 def _ask(work: Callable[[], T]) -> T:
