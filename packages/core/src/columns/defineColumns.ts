@@ -249,7 +249,8 @@ type ReducedColumn<T extends RowData, V> = {
 } & (
   // 더할 수 있는 것은 숫자뿐이다. 소수를 글자로 싣는 서버가 있어 글자는 막지 못한다
   | ({ type: "number"; reduce: "count" | (unknown extends V ? "sum" : [V] extends [number | string | bigint | null | undefined] ? "sum" : never) }
-    & ValueColumn<T, number, "number">)
+    // number 가 담지 못하는 합계는 글자로 온다 — 필드가 number 뿐이면 그럴 일이 없다
+    & ValueColumn<T, unknown extends V ? number : [V] extends [number | null | undefined] ? number : number | string, "number">)
   | { [D in "text" | "number" | "date" | "boolean"]: { type: D; reduce: "max" | "min" } & ValueColumns<T, V | null>[D] }[
     "text" | "number" | "date" | "boolean"]
 );
