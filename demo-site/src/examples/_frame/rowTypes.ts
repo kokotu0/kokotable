@@ -2,7 +2,7 @@ import contractSource from "../_shared/contract.ts?raw";
 
 /**
  * 예제가 쓰는 행 타입(`OrderRow` 등)의 TypeScript 선언 글 — '앱에 넣을 코드' 에 함께 싣는다.
- * 데이터 모델 탭은 파이썬 응답 모델이라, 이것이 없으면 독자가 타입 파일을 손으로 다시 써야 한다.
+ * 서버 코드 탭은 서버의 응답 모델이라, 이것이 없으면 독자가 타입 파일을 손으로 다시 써야 한다.
  * 약속 파일(`_shared/contract.ts`)의 선언을 그대로 떼어 오므로 응답 모양이 바뀌어도 따라간다.
  */
 export function rowTypeDeclarations(names: string[]): string {

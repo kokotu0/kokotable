@@ -4,16 +4,14 @@
 import { describe, expect, it } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
 import { useMemo } from "react";
-import { defineFilterKind, type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineFilterKind, type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { filterSpec, numberKind, textKind, useTableSearch, type FilterField } from "kokotable/engine";
 import { FilterArea, KokoProvider } from "#kit";
 import { builtinFilterEditors, registerBuiltinEditors, resolveFilterEditor, withEditor } from "../../../packages/renderers/core/src/view/filter/FilterInput";
 import { createFilterKindStore } from "kokotable/engine";
 
 interface Row { customer: string; amount: number; price: number }
-const helper = createColumnHelper<Row>();
 
 const moneyKind = defineFilterKind({
   id: "money-ui",
@@ -47,11 +45,10 @@ describe("FilterInput — editor 우선순위", () => {
   });
 
   it("컬럼 filter.render 가 kind.editor 보다 앞이고, 내장 kind 는 지금의 기본 입력을 그린다", () => {
-    const columns = buildColumns<Row>([
-      helper.number({ key: "price", header: "단가" })
-        .setFilter({ kind: moneyWithEditor, render: (field) => <input data-testid="col-render" aria-label={String(field.id)} /> }),
-      helper.number({ key: "amount", header: "금액" }),
-      helper.text({ key: "customer", header: "거래처" }),
+    const columns = defineColumns<Row>([
+      { type: "number", key: "price", header: "단가", filter: { kind: moneyWithEditor, render: (field) => <input data-testid="col-render" aria-label={String(field.id)} /> } },
+      { type: "number", key: "amount", header: "금액" },
+      { type: "text", key: "customer", header: "거래처" },
     ]);
     render(<Screen columns={columns} />);
     expect(screen.getByTestId("col-render").getAttribute("aria-label")).toBe("price");
@@ -64,9 +61,9 @@ describe("FilterInput — editor 우선순위", () => {
   it("Provider.filterKinds[id].editor > Provider.filterInputs[variant] > kind.editor > 내장", () => {
     const provText = (field: FilterField) => <input data-testid="prov-text" aria-label={String(field.id)} />;
     const provMoney = (field: FilterField) => <input data-testid="prov-money" aria-label={String(field.id)} />;
-    const columns = buildColumns<Row>([
-      helper.number({ key: "price", header: "단가" }).setFilter({ kind: moneyWithEditor, variant: "number" }),
-      helper.text({ key: "customer", header: "거래처" }),
+    const columns = defineColumns<Row>([
+      { type: "number", key: "price", header: "단가", filter: { kind: moneyWithEditor, variant: "number" } },
+      { type: "text", key: "customer", header: "거래처" },
     ]);
     const { result } = renderHook(() => useTableSearch<Row>({ columns }));
     const fields = result.current.getFilterFields();

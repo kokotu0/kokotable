@@ -18,10 +18,10 @@ koko 백엔드는 표가 보낸 조회 조건을 SQL로 바꾸고 결과를 돌�
 
 | 언어 | 패키지 | 데이터베이스 연결 | HTTP 연결 예제 |
 |---|---|---|---|
-| [Python](server/README.md) | `koko-table-server` | SQLModel · SQLAlchemy | [FastAPI](server/examples/minimal/README.md) · [GraphQL](graphql.md) |
-| [Node](guides/backend-node.md) | `koko-table-server-node` | Kysely | Express |
-| [Rust](guides/backend-rust.md) | `koko-table-server-rs` | SeaQuery · sqlx | axum |
-| [Java](guides/backend-java.md) | `koko-table-server-java` | JDBC | JDK HTTP 서버 |
+| [Python](server/README.md) | `kokotable-server` | SQLModel · SQLAlchemy | [FastAPI](server/examples/minimal/README.md) · [GraphQL](graphql.md) |
+| [Node](guides/backend-node.md) | `kokotable-server` | Kysely | Express |
+| [Rust](guides/backend-rust.md) | `kokotable-server` | SeaQuery · sqlx | axum |
+| [Java](guides/backend-java.md) | `kokotable-server` | JDBC | JDK HTTP 서버 |
 
 요청이 어떤 SQL이 되는지, 앱이 직접 할 일은 무엇인지는 [백엔드 모듈이 하는 일](guides/backend-modules.md)에 있습니다. 함수와 기본값은 언어별 API([Python](guides/backend-python-api.md) · [Node](guides/backend-node-api.md) · [Rust](guides/backend-rust-api.md) · [Java](guides/backend-java-api.md))에서 찾으세요.
 
@@ -84,7 +84,7 @@ koko 백엔드는 표가 보낸 조회 조건을 SQL로 바꾸고 결과를 돌�
 | `sorting` · `grouping` | 20개 · 10개. 펼칠 그룹의 경로(`groupExpansion.path`)도 10단계까지입니다. |
 | 관계 필터(연결된 테이블의 값으로 거르기) | 조건 그룹 20개, 그룹마다 조건 50개 |
 | [선형 필터](guides/filters-structured.md#선형-필터)(항목과 수량으로 거르기) | 필터마다 항목 100개 |
-| 연결된 행을 찾는 조건(`items.sku`처럼 점으로 이은 필터, 관계 필터, 선형 필터) | 요청 하나에 30개. 필터마다 하나로 세고, `hasAll`의 조건 그룹과 모두 맞아야 하는 선형 필터의 항목은 하나씩 더 셉니다. |
+| 연결된 행을 찾는 조건(`items.sku`처럼 점으로 이은 필터, 관계 필터, 선형 필터) | 요청 하나에 30개. 필터마다 하나로 세고, `hasAll`의 조건 그룹과 모두 맞아야 하는 선형 필터의 항목은 하나씩 더 셉니다. Python은 `items.parts`처럼 목록 안의 목록을 찾으면 단계마다 하나로 셉니다. |
 | 필터 값에 든 목록 | 목록 하나에 10,000개, 요청 하나의 목록을 모두 더해 30,000개. `name\|memo`처럼 여러 열을 함께 보는 필터의 목록은 열마다 한 번씩 셉니다. |
 | 필터 문자열 · 검색어 · [식 열](guides/formula-columns.md)(사용자가 만든 열)의 수식 | 1,000자 |
 | 식 열 | 100개 |
@@ -140,14 +140,29 @@ Go처럼 koko 백엔드가 없는 언어로 필터, 그룹, 피벗까지 모두 
 
 <a id="개발-중-엄격-검증--모르는-키를-400-으로"></a>
 
-스키마에 없는 최상위 키(예: `columnFilter`처럼 철자가 틀린 키)를 처리하는 방법은 백엔드마다 다릅니다.
+스키마에 없는 필드가 있으면 네 백엔드 모두 400을 돌려줍니다. `columnFilter`처럼 철자가 틀리거나 `pagination.pagesize`처럼 안쪽 이름이 틀려도 같습니다. 틀린 필드를 무시하면 필터가 빠진 결과가 나가기 때문입니다.
 
-| 백엔드 | 모르는 키를 받으면 |
-|---|---|
-| [Node](guides/backend-node.md) | 400을 돌려줍니다. |
-| [Java](guides/backend-java.md) | 400을 돌려줍니다. |
-| [Python](server/README.md#엄격-검증) | 오류 없이 무시합니다. 개발 중에는 `validate_strict`로 400을 받을 수 있습니다. |
-| [Rust](guides/backend-rust.md) | 오류 없이 무시합니다. |
+```json
+{ "detail": "request: 계약(table-request.schema.json)에 맞지 않는다 — / must NOT have additional properties ('columnFilter')" }
+```
+
+Rust에서 라우터를 쓰지 않고 본문을 직접 읽는다면 `axum::validate_keys`를 먼저 호출해야 합니다([Rust 백엔드](guides/backend-rust.md#다른-웹-프레임워크)).
+
+### 목록을 줄인 열
+
+[`reduce`](guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)를 적은 열은 경로 뒤에 `:sum`, `:count`, `:max`, `:min`을 붙인 이름으로 보냅니다. 필터, 정렬, 그룹, 집계, 피벗에서 모두 같은 이름입니다. 총 수량이 10개를 넘는 주문을 총 수량이 많은 순서로 요청하는 예입니다.
+
+```json
+{
+  "columnFilters": [{ "id": "items.quantity:sum", "value": 10 }],
+  "columnFilterFns": { "items.quantity:sum": "greaterThan" },
+  "sorting": [{ "id": "items.quantity:sum", "desc": true }]
+}
+```
+
+- 서버는 `items.quantity`를 조회할 수 있을 때만 계산합니다. 값이 없으면 `sum`과 `count`는 0, `max`와 `min`은 `null`입니다.
+- **Python만 처리합니다.** Node, Rust, Java는 400을 돌려줍니다.
+- 이름만 다르고 요청의 형식은 같으므로 계약 번호는 그대로입니다.
 
 ### 단계별 필터
 
@@ -170,13 +185,13 @@ Go처럼 koko 백엔드가 없는 언어로 필터, 그룹, 피벗까지 모두 
 
 | 패키지 | 릴리스 번호 | 계약 번호 |
 |---|---|---|
-| `kokotable` | `1.2.0` | `0.102.0` |
-| [Python](server/README.md) | `0.102.0` | `0.102.0` |
-| [Node](guides/backend-node.md) | `0.1.0` | `0.102.0` |
-| [Rust](guides/backend-rust.md) | `0.1.0` | `0.102.0` |
-| [Java](guides/backend-java.md) | `0.1.0` | `0.102.0` |
+| `kokotable` | `1.3.0` | `0.102.0` |
+| [Python](server/README.md) | `0.103.0` | `0.102.0` |
+| [Node](guides/backend-node.md) | `0.103.0` | `0.102.0` |
+| [Rust](guides/backend-rust.md) | `0.103.0` | `0.102.0` |
+| [Java](guides/backend-java.md) | `0.103.0` | `0.102.0` |
 
-코드에서는 `kokotable`과 `koko_table_server`(Python)의 `CONTRACT_VERSION`으로 확인합니다. 다른 세 패키지는 계약 번호를 내보내지 않으므로 위 표에서 확인하세요.
+코드에서는 `kokotable`과 `kokotable_server`(Python)의 `CONTRACT_VERSION`으로 확인합니다. 다른 세 패키지는 계약 번호를 내보내지 않으므로 위 표에서 확인하세요.
 
 <a id="양방향-검증--npm-run-contractverify"></a>
 

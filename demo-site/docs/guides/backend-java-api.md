@@ -1,14 +1,14 @@
 # Java 백엔드 API
 
-`koko-table-server-java`에서 앱이 쓰는 클래스와 메서드의 목록입니다. 인자의 순서와 기본값을 찾거나, 하려는 일에 맞는 메서드를 고를 때 씁니다. 설치와 첫 연결은 [Java 백엔드](backend-java.md)에 있습니다.
+`kokotable-server`에서 앱이 쓰는 클래스와 메서드의 목록입니다. 인자의 순서와 기본값을 찾거나, 하려는 일에 맞는 메서드를 고를 때 씁니다. 설치와 첫 연결은 [Java 백엔드](backend-java.md)에 있습니다.
 
 ```java
-import koko.Options;
-import koko.Table;
-import koko.TableQuery;
+import io.kokotable.server.Options;
+import io.kokotable.server.Table;
+import io.kokotable.server.TableQuery;
 ```
 
-앱에서 쓸 클래스는 `koko` 패키지의 이 셋입니다. `koko.query`와 `koko.pivot` 패키지는 모듈 내부에서 쓰므로 직접 호출하지 마세요.
+앱에서 쓸 클래스는 `io.kokotable.server` 패키지의 이 셋입니다. `io.kokotable.server.query`와 `io.kokotable.server.pivot` 패키지는 모듈 내부에서 쓰므로 직접 호출하지 마세요.
 
 ## 무엇을 호출할지 고르기
 

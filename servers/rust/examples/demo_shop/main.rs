@@ -19,7 +19,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use koko_table_server::{
+use kokotable_server::{
     ColumnType, Db, PAGE_SIZE_ALL, Pagination, PivotBody, PivotLongResult, Relation, RelationKind, Sorting, Table,
     TableError, TableRequest, run_table_request, sqlite_pool_options,
 };
@@ -28,7 +28,6 @@ use serde_json::{Value, json};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
 use tokio::sync::OnceCell;
 
-const CONTRACT_VERSION: &str = "0.98.0";
 const CACHE: &str = "public, max-age=3600";
 
 static PRACTICE: LazyLock<BTreeMap<String, BTreeMap<String, String>>> = LazyLock::new(|| {
@@ -73,7 +72,7 @@ fn practice_tables() -> impl Iterator<Item = Table> {
         }
         table
             .global_search(search)
-            .limits(koko_table_server::TableLimits { max_page_size: Some(PAGE_SIZE_ALL), ..Default::default() })
+            .limits(kokotable_server::TableLimits { max_page_size: Some(PAGE_SIZE_ALL), ..Default::default() })
     })
 }
 
@@ -96,10 +95,23 @@ fn not_found() -> TableError {
 fn invalid_request(error: JsonRejection) -> TableError {
     let detail = error.body_text();
     let reason = detail.rsplit(": ").next().unwrap_or_default();
-    if reason.starts_with(koko_table_server::INVALID_OPERATOR) {
-        return TableError::bad_request(koko_table_server::INVALID_OPERATOR);
+    if reason.starts_with(kokotable_server::INVALID_OPERATOR) {
+        return TableError::bad_request(kokotable_server::INVALID_OPERATOR);
     }
     TableError::unprocessable(detail)
+}
+
+/// 읽기 전에 `check` 로 계약을 본다 — 읽고 나면 모르는 칸이 남지 않는다.
+fn read<T: serde::de::DeserializeOwned>(
+    body: Result<Json<Box<serde_json::value::RawValue>>, JsonRejection>,
+    check: impl Fn(&Value) -> Result<(), TableError>,
+) -> Result<T, TableError> {
+    let Json(body) = body.map_err(|err| TableError::unprocessable(err.body_text()))?;
+    let bytes = body.get().as_bytes();
+    let Json(value) = Json::from_bytes(bytes).map_err(|err| TableError::unprocessable(err.body_text()))?;
+    check(&value)?;
+    let Json(request) = Json::from_bytes(bytes).map_err(invalid_request)?;
+    Ok(request)
 }
 
 async fn query(
@@ -108,11 +120,10 @@ async fn query(
     body: Result<Json<Box<serde_json::value::RawValue>>, JsonRejection>,
 ) -> Result<Json<Value>, TableError> {
     let resource = shop.resources.get(&name).ok_or_else(not_found)?;
-    let Json(body) = body.map_err(|err| TableError::unprocessable(err.body_text()))?;
-    let bytes = body.get().as_bytes();
-    let Json(value) = Json::from_bytes(bytes).map_err(|err| TableError::unprocessable(err.body_text()))?;
-    koko_table_server::axum::validate_sorting(&value)?;
-    let Json(request) = Json::from_bytes(bytes).map_err(invalid_request)?;
+    let request: TableRequest = read(body, |value| {
+        kokotable_server::axum::validate_sorting(value)?;
+        kokotable_server::axum::validate_keys(value)
+    })?;
     let start = Instant::now();
     let (mut result, statements) = tablequery::OPTIONS.run_with_sql(&shop.db, &resource.table, &request).await?;
     let data = std::mem::take(&mut result.data);
@@ -129,13 +140,13 @@ async fn query(
 async fn pivot(
     State(shop): State<Arc<Shop>>,
     Route(name): Route<String>,
-    body: Result<Json<PivotBody>, JsonRejection>,
+    body: Result<Json<Box<serde_json::value::RawValue>>, JsonRejection>,
 ) -> Result<Json<PivotLongResult>, TableError> {
     if name != "orders" && !PRACTICE.contains_key(&name) {
         return Err(not_found());
     }
     let resource = shop.resources.get(&name).ok_or_else(not_found)?;
-    let Json(payload) = body.map_err(invalid_request)?;
+    let payload: PivotBody = read(body, |value| kokotable_server::axum::validate_keys(&value["request"]))?;
     let result =
         tablequery::OPTIONS.run_pivot(&shop.db, &resource.table, &payload.spec, payload.request.as_ref()).await?;
     Ok(Json(result))
@@ -281,8 +292,6 @@ async fn schema_payload(db: &Db, tables: &[Table]) -> Result<Value, TableError> 
         samples[&table.name] = Value::Array(result.data.into_iter().map(Value::Object).collect());
     }
     Ok(json!({
-        "modelsSource": include_str!("models.rs"),
-        "tableQuerySource": include_str!("tablequery.rs"),
         "erDiagram": er_diagram(tables),
         "counts": counts,
         "samples": samples,
@@ -313,13 +322,15 @@ async fn router(pool: SqlitePool) -> Result<Router, TableError> {
     let db = Db::from(pool);
     let tables = tablequery::tables();
     let schema = schema_payload(&db, &tables).await?;
+    let package: Value = serde_json::from_str(include_str!("../../../../package.json")).expect("package.json 오류");
+    let health = json!({ "ok": true, "contractVersion": package["koko"]["contractVersion"] });
     let resources = tables
         .into_iter()
         .chain(practice_tables())
         .map(|table| (table.name.clone(), Resource { table, all: OnceCell::new() }))
         .collect();
     Ok(Router::new()
-        .route("/health", get(|| async { Json(json!({ "ok": true, "contractVersion": CONTRACT_VERSION })) }))
+        .route("/health", get(|| async { Json(health) }))
         .route("/schema", get(|State(shop): State<Arc<Shop>>| async move { Json(shop.schema.clone()) }))
         .route("/lookups/{name}", get(lookup))
         .route("/{name}/pivot", post(pivot))

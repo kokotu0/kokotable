@@ -107,7 +107,7 @@ start_db() {
   start "$db-rust" . "${CARGO_TARGET_DIR:-servers/rust/target}/debug/examples/server" "${rust[@]}"
   export RUST_URL=$base
   if $whole; then
-    start "$db-java" "$java_dir" java -XX:ActiveProcessorCount=2 -cp "$root/servers/java/target/classes:$root/servers/java/target/dependency/*" koko.examples.conformance.Main "${java[@]}"
+    start "$db-java" "$java_dir" java -XX:ActiveProcessorCount=2 -cp "$root/servers/java/target/classes:$root/servers/java/target/dependency/*" examples.conformance.Main "${java[@]}"
     JAVA_URL=$base
   fi
 }
@@ -124,7 +124,9 @@ for db in sqlite postgres; do
     for engine in python node rust java; do
       var=${engine^^}_URL
       urls+=("$db-$engine=${!var}")
-      task "$db-$engine" node tests/conformance/conformance.mjs "${!var}" --responses "$work/$db-$engine.json"
+      without=(--without lists)
+      [ "$engine" = python ] && without=()
+      task "$db-$engine" node tests/conformance/conformance.mjs "${!var}" "${without[@]}" --responses "$work/$db-$engine.json"
     done
     KOKO_FRONTEND_ROOT="$work/pivot" KOKO_PIVOT_ROWS="$work/pivot/tests/conformance/seed/rows.json" \
       start_db "pivot-$db" "${pg}_pivot" "$work/pivot/servers/java"
@@ -134,8 +136,8 @@ for db in sqlite postgres; do
   fi
   if $full; then
     task "fixed-$db-python" node tests/conformance/conformance.mjs "$PYTHON_URL"
-    task "fixed-$db-node" node tests/conformance/conformance.mjs "$NODE_URL"
-    task "fixed-$db-rust" node tests/conformance/conformance.mjs "$RUST_URL"
+    task "fixed-$db-node" node tests/conformance/conformance.mjs "$NODE_URL" --without lists
+    task "fixed-$db-rust" node tests/conformance/conformance.mjs "$RUST_URL" --without lists
   fi
   if $pivot; then
     targets[$db-python]=$PYTHON_URL

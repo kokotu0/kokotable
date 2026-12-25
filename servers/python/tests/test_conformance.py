@@ -10,15 +10,17 @@ from __future__ import annotations
 import json
 import math
 import os
+from datetime import datetime
 from typing import Any, Dict, List
 
 import pytest
 from pydantic import TypeAdapter
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from examples.conformance.app import CONFORMANCE, REPO_ROOT, TABLES, Order, OrderRow, database_engine, load_seed, sqlite_engine
-from koko_table_server import ColumnSpec, GroupAggregation, HTTPException, PivotSpec, SourceRequest, TableQuery, TableRequest, response_to_json
-from koko_table_server.fastapi import QueryBody
+from kokotable_server import ColumnSpec, GroupAggregation, HTTPException, PivotSpec, SourceRequest, TableQuery, TableRequest, response_to_json
+from kokotable_server.fastapi import QueryBody
+from kokotable_server.query.filters.date import set_now
 
 PG_URL = os.environ.get("KOKO_CONFORMANCE_PG_URL")
 
@@ -74,6 +76,8 @@ def compare(case: dict, actual: dict) -> List[str]:
         if actual["error"]["status"] != expect["error"]["status"]:
             problems.append(f"오류 상태: 기대 {expect['error']['status']} · 받음 {actual['error']['status']}")
         detail = str(actual["error"]["detail"])
+        if "detail" in expect["error"] and detail != expect["error"]["detail"]:
+            problems.append(f"오류 문구: 기대 {expect['error']['detail']!r} · 받음 {detail!r}")
         if "detailPrefix" in expect["error"] and not detail.startswith(expect["error"]["detailPrefix"]):
             problems.append(f"오류 문구: 기대 앞부분 {expect['error']['detailPrefix']!r} · 받음 {detail!r}")
         if "detailContains" in expect["error"] and expect["error"]["detailContains"] not in detail:
@@ -163,6 +167,13 @@ def run_case(engine, case: dict) -> dict:
     }
 
 
+@pytest.fixture(scope="module", autouse=True)
+def fixed_now():
+    set_now(lambda: datetime(2026, 2, 15, 12))
+    yield
+    set_now(None)
+
+
 @pytest.fixture(scope="module")
 def sqlite_seeded():
     engine = load_seed(sqlite_engine())
@@ -238,8 +249,8 @@ def test_case_count_is_not_trivial() -> None:
 def test_custom_group_values(database, request):
     engine = request.getfixturevalue(database)
     table = TableQuery(
-        Order,
-        OrderRow,
+        select(Order),
+        response=OrderRow,
         aggregations=[
             GroupAggregation("paidCount", {"boolean"}, lambda values: sum(v is True for v in values)),
             GroupAggregation("missing", {"boolean", "datetime"}, lambda values: values.count(None)),

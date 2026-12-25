@@ -34,7 +34,7 @@
 React 19.2 이상이 필요합니다.
 
 ```bash
-npm i kokotable@1.2.0 @tanstack/react-table@8
+npm i kokotable@1.3.0 @tanstack/react-table@8
 ```
 
 앱에서 쓰는 UI 라이브러리를 골라 추가로 설치하고 CSS를 불러옵니다.
@@ -120,15 +120,19 @@ export function OrdersPage() {
 FastAPI와 SQLModel을 쓰는 서버라면 주소를 한 줄로 만들 수 있습니다.
 
 ```bash
-pip install "koko-table-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.102.0#subdirectory=servers/python"
+pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.103.0#subdirectory=servers/python"
 ```
 
 ```python
-from koko_table_server.fastapi import table_query_router
-app.include_router(table_query_router(Order, get_session, response_model=OrderOut, prefix="/orders"))   # POST /orders/query
+from kokotable_server import ALL_ROWS, TableQuery
+from kokotable_server.fastapi import table_query_router
+from sqlmodel import select
+
+orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
+app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefix="/api/orders"))   # POST /api/orders/query
 ```
 
-`response_model`에 있는 필드로만 조회할 수 있습니다. 그 밖의 필드를 요청하면 400으로 응답합니다. 서버까지 처음부터 따라 하려면 [서버에 연결하기](demo-site/docs/guides/server-quickstart.md)를, 다른 언어를 쓴다면 [백엔드 고르기와 계약](demo-site/docs/backend-contract.md)을 보세요.
+`request`에 있는 필드로만 거르고 정렬할 수 있고, 그 밖의 필드를 요청하면 400으로 응답합니다. `response`에 있는 필드만 나갑니다. 사용자마다 볼 수 있는 행이 다르면 `ALL_ROWS` 대신 조건을 만드는 함수를 `scope`에 넘기세요. 서버까지 처음부터 따라 하려면 [서버에 연결하기](demo-site/docs/guides/server-quickstart.md)를, 다른 언어를 쓴다면 [백엔드 고르기와 계약](demo-site/docs/backend-contract.md)을 보세요.
 
 ## 문서
 
@@ -160,17 +164,17 @@ packages/renderers/{kit}/  → kokotable/renderers/{kit}  키트마다의 버튼
 packages/registry/shadcn/  → shadcn 레지스트리       npx shadcn add 로 앱에 복사
 contract/                  → JSON Schema             프런트엔드와 백엔드가 공유하는 요청 형식
 tests/                     → 공통 시험               api · contract · conformance · e2e · perf · unit
-tests/conformance/         → 결과 비교               같은 데이터로 서버 444건, 클라이언트 344건 검사
-servers/python/            → koko-table-server       Python 백엔드 (기준 구현, TableRequest → SQLAlchemy → TableResponse)
-servers/node/              → koko-table-server-node  Node 백엔드 (Kysely, SQLite · Postgres)
-servers/rust/              → koko-table-server-rs    Rust 백엔드 (SeaQuery + sqlx, SQLite · Postgres, axum)
+tests/conformance/         → 결과 비교               같은 데이터로 서버 665건, 클라이언트 476건 검사
+servers/python/            → kokotable-server        Python 백엔드 (기준 구현, TableRequest → SQLAlchemy → TableResponse)
+servers/node/              → kokotable-server        Node 백엔드 (Kysely, SQLite · Postgres)
+servers/rust/              → kokotable-server        Rust 백엔드 (SeaQuery + sqlx, SQLite · Postgres, axum)
 servers/java/              → Java 백엔드             같은 계약을 Java 로 (SQLite · Postgres)
 stories/                   → Storybook               기능별 화면
 demo-site/                 → GitHub Pages            랜딩 + 문서 + 라이브 데모
 demo-site/vendor/          → @hq/library-docs        문서 사이트 전용 설치 파일
 ```
 
-[표 엔진 소스](packages/core/src/)는 기능별로 폴더가 나뉘어 있습니다. 필터는 `columnFilters/`, 전역 검색은 `globalFilter/`, 정렬은 `sorting/`, 그룹핑은 `grouping/`, 피벗은 `pivot/`에 있습니다. 요청과 응답의 타입은 `contract.ts`에 있습니다.
+[표 엔진 소스](packages/core/src/)는 기능별로 폴더가 나뉘어 있습니다. 필터와 전역 검색은 `filters/`, 정렬은 `sorting/`, 그룹핑은 `grouping/`, 피벗은 `pivot/`에 있습니다. 요청과 응답의 타입은 `contract.ts`에 있습니다.
 
 프런트엔드와 백엔드는 따로 배포하지만 한 저장소에 둡니다. 요청 형식이 바뀌면 `npm run contract:verify`가, 결과가 달라지면 공통 시험이 실패해서 바로 알 수 있습니다.
 

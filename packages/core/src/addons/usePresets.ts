@@ -165,7 +165,7 @@ export function usePresets<T extends RowData>(options: UsePresetsOptions<T>): Pr
     ? bundleOf(options.table as KokoTableInstance<T>) : undefined;
   const table = bundle ? bundle.tanstack : options.table as DataTable<T> | undefined;
   const tableKey = options.tableKey ?? bundle?.definition.key;
-  if (tableKey === undefined) throw new Error("[koko-table] usePresets: table 에 useKokoTable 이 준 표를 넘기세요 — 프리셋은 표의 key 로 묶여 저장됩니다.");
+  if (tableKey === undefined) throw new Error("[kokotable] usePresets: table 에 useKokoTable 이 준 표를 넘기세요 — 프리셋은 표의 key 로 묶여 저장됩니다.");
 
   const [presets, setPresets] = useState<TablePreset[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -298,7 +298,7 @@ export function usePresets<T extends RowData>(options: UsePresetsOptions<T>): Pr
       run(async () => {
         const s = latest.current.store;
         const current = presets.find((p) => p.id === id) ?? (await s.list(tableKey)).find((p) => p.id === id);
-        if (!current) throw new Error(`[koko-table] 프리셋을 찾을 수 없습니다: ${id}`);
+        if (!current) throw new Error(`[kokotable] 프리셋을 찾을 수 없습니다: ${id}`);
         const { isDefault, ...rest } = patch;
         if (rest.state && latest.current.pivotOnly) rest.state = pivotState(rest.state.pivot);
         let saved = current;

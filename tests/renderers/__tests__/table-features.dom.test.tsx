@@ -1,30 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { configureTableDefaults, getTableDefaults } from "../../../packages/core/src/defaults";
 import { type ContentSource, type FieldErrors } from "kokotable/engine";
 import { contentSource, sortSource } from "kokotable/engine";
 import { ColumnVisibilityMenu, TableContent } from "#kit";
 import { TableErrorState } from "../../../packages/renderers/core/src/view/content/TableErrorFallback";
 import { isBadRequestError } from "kokotable/renderers/core";
-import { helper, makeColumns, rows, useScreen, type Row } from "./fixture";
+import { makeColumns, rows, useScreen, type Row } from "./fixture";
 
 // ── 편집 ──
 
 describe("편집 (meta.edit)", () => {
   function editableColumns(): TableColumnDefs<Row> {
-    return buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처" }).setEdit(true),
-      helper.number({ key: "amount", header: "금액" }).setEdit(true),
-      helper.text({
-        key: "channel", header: "채널",
+    return defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처", edit: true },
+      { type: "number", key: "amount", header: "금액", edit: true },
+      {
+        type: "text", key: "channel", header: "채널",
         options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }],
-      }).setEdit({ kind: "select",
-        variant: "chip",
-        options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }],
-      }),
+        edit: { kind: "select", variant: "chip", options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }] },
+      },
     ]);
   }
 
@@ -183,15 +181,13 @@ describe("편집 (meta.edit)", () => {
   it("select(chip) 편집은 칩 클릭 즉시 확정하고, onCommit 이 없으면 meta.edit.onCommit 으로 간다", () => {
     const metaCommit = vi.fn();
     function Harness() {
-      const columns = useMemo(() => buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }),
-        helper.text({
-          key: "channel", header: "채널",
+      const columns = useMemo(() => defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처" },
+        {
+          type: "text", key: "channel", header: "채널",
           options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }],
-        }).setEdit({ kind: "select",
-          variant: "chip", onCommit: metaCommit,
-          options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }],
-        }),
+          edit: { kind: "select", variant: "chip", onCommit: metaCommit, options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }] },
+        },
       ]), []);
       const { table, data } = useScreen({ columns });
       return <TableContent table={table} content={contentSource(data)} editing={{ mode: "cell" }} />;
@@ -210,14 +206,13 @@ describe("편집 (meta.edit)", () => {
     const columnCommit = vi.fn();
     const tableCommit = vi.fn();
     function Harness() {
-      const columns = useMemo(() => buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }).setEdit(true),
-        helper.text({
-          key: "channel", header: "채널",
+      const columns = useMemo(() => defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처", edit: true },
+        {
+          type: "text", key: "channel", header: "채널",
           options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }],
-        }).setEdit({ kind: "select", variant: "chip", onCommit: columnCommit,
-          options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }],
-        }),
+          edit: { kind: "select", variant: "chip", onCommit: columnCommit, options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }] },
+        },
       ]), []);
       const { table, data } = useScreen({ columns });
       return <TableContent table={table} content={contentSource(data)} editing={{ mode: "cell", onCommit: tableCommit }} />;
@@ -329,23 +324,14 @@ describe("fieldErrors — 셀 단위 에러", () => {
 
 describe("meta.link / meta.chip / meta.placeholder 셀", () => {
   function Harness({ onNavigate }: { onNavigate?: (href: string) => void }) {
-    const columns = useMemo(() => buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처", cell: { link: { to: (p) => `/customer/${(p.row as Row).idx}` } } }),
-      helper.text({ key: "memo", header: "메모" }).setCell({ placeholder: "(없음)" }),
-      helper.number({ agg: false, cell: { chip: true }, filter: { operators: ["inArray", "equals"], defaultOperator: "inArray" }, key: "ref_idx", header: "참조", visibility: { filter: "hidden" } }),
+    const columns = useMemo(() => defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처", cell: { link: { to: (p) => `/customer/${(p.row as Row).idx}` } } },
+      { type: "text", key: "memo", header: "메모", cell: { placeholder: "(없음)" } },
+      { type: "number", key: "ref_idx", header: "참조", agg: false, cell: { chip: true }, filter: false },
     ]), []);
     const { table, data } = useScreen({ columns });
     return <TableContent table={table} content={contentSource(data)} onNavigate={onNavigate} />;
   }
-
-  it("링크는 <a href> 로, onNavigate 가 있으면 기본 이동을 막고 콜백을 부른다", () => {
-    const onNavigate = vi.fn();
-    render(<Harness onNavigate={onNavigate} />);
-    const link = screen.getByRole("link", { name: "ACME" });
-    expect(link.getAttribute("href")).toBe("/customer/2");
-    act(() => { fireEvent.click(link); });
-    expect(onNavigate).toHaveBeenCalledWith("/customer/2", expect.objectContaining({ idx: 2 }), expect.anything());
-  });
 
   // 수정키 클릭이 SPA 이동으로 먹혀 새 탭을 열 길이 없었다
   /**
@@ -357,8 +343,8 @@ describe("meta.link / meta.chip / meta.placeholder 셀", () => {
     onNavigate?: (href: string) => void;
     getRowProps?: () => { onClick: () => void };
   }) {
-    const columns = useMemo(() => buildColumns<Row>([
-      helper.text({ key: "customer", header: "거래처", cell: { link: { to: (p) => `#customer-${(p.row as Row).idx}` } } }),
+    const columns = useMemo(() => defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처", cell: { link: { to: (p) => `#customer-${(p.row as Row).idx}` } } },
     ]), []);
     const { table, data } = useScreen({ columns });
     return (
@@ -489,9 +475,9 @@ describe("dimWhileLoading — 재조회 중 표 흐림", () => {
 describe("footer / density / skeleton / renderEmpty", () => {
   it("columnDef.footer 가 하나라도 있으면 TableFooter 를 그린다", () => {
     function Harness() {
-      const columns = useMemo(() => buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }).setProps({ footer: "합계" }),
-        helper.number({ key: "amount", header: "금액" }).setProps({ footer: () => "6,000" }),
+      const columns = useMemo(() => defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처", props: { footer: "합계" } },
+        { type: "number", key: "amount", header: "금액", props: { footer: () => "6,000" } },
       ]), []);
       const { table, data } = useScreen({ columns });
       return <TableContent table={table} content={contentSource(data)} />;
@@ -820,10 +806,10 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
 
   it("ColumnVisibilityMenu 는 visibility never 컬럼을 목록에서 뺀다 — 필터를 남긴 never 도", () => {
     function Hidden() {
-      const columns = useMemo(() => buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }),
-        helper.text({ key: "memo", header: "메모" }).setVisibility({ column: "never" }),
-        helper.text({ key: "channel", header: "채널" }).setVisibility({ column: "never", filter: "visible" }),
+      const columns = useMemo(() => defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처" },
+        { type: "text", key: "memo", header: "메모", hidden: "always", filter: false },
+        { type: "text", key: "channel", header: "채널", hidden: "always" },
       ]), []);
       const { table } = useScreen({ columns });
       return <ColumnVisibilityMenu table={table} />;

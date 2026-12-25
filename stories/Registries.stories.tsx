@@ -72,7 +72,7 @@ const progressRenderer = defineCellRenderer<SalesRow>({
 const statusBadge = defineCellRenderer<SalesRow>({
   id: "status-badge",
   order: 1,
-  when: ({ columnId, meta }) => columnId === "status" && (meta?.dataType === "enum" || meta?.dataType === "select"),
+  when: ({ columnId, meta }) => columnId === "status" && meta?.dataType === "enum",
   render: ({ value, renderedValue }) => (
     <Chip size="small" color={STATUS_COLOR[String(value)] ?? "default"} label={renderedValue} />
   ),

@@ -195,7 +195,7 @@ function ExportScreen() {
   return (
     <Stack spacing={2}>
       <Guide>
-        <code>table.fetchAll()</code> 는 지금 조건(필터·정렬·전역검색)으로 <b>첫 쪽, 쪽 크기 999999</b>(<code>PAGE_SIZE_ALL</code>)를 한 번 더 조회한다(로그의 <code>pagination: {"{ pageIndex: 0, pageSize: 999999 }"}</code>).
+        <code>table.fetchAll()</code> 는 지금 조건(필터·정렬·전역검색)으로 <b>첫 쪽, 쪽 크기 999999</b>(<code>PAGE_SIZE_ALL</code>)를 한 번 더 조회한다(50,000건이 넘으면 나눠 받는다. 로그의 <code>pagination: {"{ pageIndex: 0, pageSize: 999999 }"}</code>).
         받은 행을 <code>extractExportData({"{ columns, rows, columnVisibility, columnOrder }"})</code> 에 넘기면 보이는 열·순서대로 머리글이 잡히고 <code>toCsv</code> 가 문자열을 만든다.
         열 보이기로 숨긴 열은 CSV 에서도 빠진다. 필터를 걸고 다시 눌러 보라.
       </Guide>
@@ -453,7 +453,7 @@ interface PivotRequest {
   filter?: TableRequest;
 }
 
-/** 가짜 `PivotBuilder` — 행 축 × 열 축으로 평평한 행과 열 메타를 만든다 */
+/** 가짜 서버 피벗 — 행 축 × 열 축으로 평평한 행과 열 메타를 만든다 */
 async function fakePivotServer(request: PivotRequest): Promise<ServerPivotResponse> {
   await delay(300);
   const { filtered } = runClientQuery(GROUP_ROWS, GROUP_COLUMNS, { ...(request.filter ?? {}), pagination: undefined });
@@ -504,7 +504,7 @@ function PivotScreen() {
   return (
     <Stack spacing={2}>
       <Guide>
-        피벗은 테이블 정의와 별개의 계약이다 — 서버 <code>PivotBuilder</code> 응답(평평한 행 + 열 메타 트리)을 <code>serverPivotResult(response, {"{ labelOf }"})</code> 가
+        피벗은 테이블 정의와 별개의 계약이다 — 서버의 피벗 응답(평평한 행 + 열 메타 트리)을 <code>serverPivotResult(response, {"{ labelOf }"})</code> 가
         클라이언트 계산과 같은 <code>PivotResult</code> 로 바꾸고 <code>PivotTable</code> 이 그린다. 상태 코드(S1…)는 컬럼 선택지로 "대기/진행…" 라벨이 된다. 열 합계·총합계는 응답 행을 더한 값이다.
       </Guide>
       <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: "wrap", gap: 1 }}>

@@ -158,10 +158,10 @@ async function guide(page, backend, requests) {
   await button(axes, "주문 수").click();
   await expect(grid).toContainText("30,000");
   await button(axes, "금액 평균").click();
-  const mean = await grid.locator("tbody td").last().innerText();
+  const mean = await grid.locator("tfoot td").last().innerText();
   await button(axes, "축 뒤집기").click();
   await expect(grid.locator("thead")).toContainText("VIP");
-  await expect(grid.locator("tbody td").last()).toHaveText(mean);
+  await expect(grid.locator("tfoot td").last()).toHaveText(mean);
   assert(!requests.some(r => r.url().includes("/orders/all")));
   console.log("VIP 분기·월", vip, "축 뒤집기 평균", mean);
 }

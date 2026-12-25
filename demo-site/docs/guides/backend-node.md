@@ -1,6 +1,6 @@
-# Node 백엔드 (`koko-table-server-node`)
+# Node 백엔드 (`kokotable-server`)
 
-`koko-table-server-node`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Node 패키지입니다. Express 같은 Node 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. SQL은 [Kysely](https://kysely.dev)로 만듭니다.
+`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Node 패키지입니다. Express 같은 Node 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. SQL은 [Kysely](https://kysely.dev)로 만듭니다.
 
 요청이 어떤 SQL이 되는지는 [백엔드 모듈이 하는 일](backend-modules.md)에, 함수와 타입의 전체 목록은 [Node 백엔드 API](backend-node-api.md)에 있습니다.
 
@@ -15,7 +15,7 @@ Node 24 이상이 필요합니다. 아직 npm에 올리지 않아 저장소에�
 ```bash
 git clone https://github.com/kokotu0/kokotable.git
 (cd kokotable/servers/node && npm ci && npm pack)
-npm install ./kokotable/servers/node/koko-table-server-node-0.1.0.tgz kysely@0.29 better-sqlite3
+npm install ./kokotable/servers/node/kokotable-server-0.103.0.tgz kysely@0.29 better-sqlite3
 ```
 
 PostgreSQL을 쓰면 `better-sqlite3` 대신 `pg@8`을 설치합니다. 아래의 서버 예제까지 따라 하려면 `npm install express@5`도 실행하세요. Kysely는 0.28과 0.29를 지원합니다. 이 패키지는 ESM이므로 앱에서도 `import`로 불러오세요.
@@ -31,7 +31,7 @@ PostgreSQL을 쓰면 `better-sqlite3` 대신 `pg@8`을 설치합니다. 아래�
 
 ```ts
 // tables.ts
-import { defineTable } from "koko-table-server-node";
+import { defineTable } from "kokotable-server";
 
 export const customers = defineTable({
   name: "customers",                       // 데이터베이스의 테이블 이름
@@ -119,7 +119,7 @@ SQLite는 연결마다 `registerSqliteFunctions`를 적용합니다. SQLite에 �
 // db.ts
 import Database from "better-sqlite3";
 import { Kysely, SqliteDialect } from "kysely";
-import { registerSqliteFunctions } from "koko-table-server-node";
+import { registerSqliteFunctions } from "kokotable-server";
 
 const database = registerSqliteFunctions(new Database("app.db"));
 export const db = new Kysely<any>({ dialect: new SqliteDialect({ database }) });
@@ -148,7 +148,7 @@ export const db = new Kysely<any>({ dialect: new PostgresDialect({ pool }) });
 ```ts
 // server.ts
 import express, { type ErrorRequestHandler } from "express";
-import { TableQueryError, runPivot, runTableRequest } from "koko-table-server-node";
+import { TableQueryError, runPivot, runTableRequest } from "kokotable-server";
 import { db } from "./db.js";
 import { orders } from "./tables.js";
 
@@ -175,6 +175,8 @@ app.listen(8791, "127.0.0.1");
 `npx tsx server.ts`로 실행합니다. TypeScript 타입은 `npm install -D @types/express@5 @types/better-sqlite3`로 추가하세요. PostgreSQL이면 `@types/pg`입니다.
 
 <a id="react-표에-조회-함수-연결하기"></a>
+
+그대로 실행할 수 있는 연결 코드는 저장소의 [`examples/connect`](../../../servers/node/examples/connect/)에 있습니다. SQLite와 PostgreSQL 연결, 조회 주소, 로그인한 고객의 주문만 주는 주소가 파일 하나씩입니다.
 
 React 화면을 이 주소에 연결하는 방법은 [서버에 연결하기](server-quickstart.md)에 있습니다. 오류 응답의 문구만 화면에 보여 주려면 `getRows`에서 `detail`을 꺼내세요.
 
@@ -327,6 +329,7 @@ app.post("/api/orders/query", async (req, res) => {
 });
 ```
 
+- `where`를 적었는데 조건이 없으면(`undefined`) 모든 행이 아니라 `TypeError`입니다. 모두 볼 사람에게는 `where`를 적지 마세요.
 - 피벗 주소에도 같은 `where`를 넘기세요. 빠뜨리면 다른 사용자의 데이터가 집계에 들어갑니다.
 - 조건은 주문에만 적용됩니다. 연결된 고객이나 품목은 다시 검사하지 않습니다.
 
@@ -334,7 +337,7 @@ app.post("/api/orders/query", async (req, res) => {
 |---|---|---|
 | `where` | 서버가 추가하는 행 조건 | 없음 |
 | `loadDeleted` | `true`면 삭제된 행도 조회 | `false` |
-| `limits.maxPageSize` | `pageSize`의 상한. 정하면 전체 행 조회(`fetchAll`)도 400이 되므로, 전체 내보내기가 필요하면 주소를 따로 만드세요. | 없음 |
+| `limits.maxPageSize` | `pageSize`의 상한. 정하면 전체 행 조회(`pageSize: 999999`)도 400이 되므로, 전체 내보내기가 필요하면 주소를 따로 만드세요. | 없음 |
 | `limits.maxGroupExpansionLimit` | 그룹을 펼칠 때 한 번에 받는 수 | `maxPageSize`와 같음 |
 | `limits.maxInList` | 필터 값에 든 목록의 길이 | 10,000 |
 | `limits.maxTextLength` | 필터 문자열, 검색어, 식 열의 수식 길이 | 1,000자 |
@@ -362,7 +365,7 @@ app.post("/api/orders/query", async (req, res) => {
 합계나 평균으로 부족하면 함수를 만들어 `defineTable`의 `aggregations`에 넘깁니다. 프런트엔드에도 같은 이름으로 등록해야 합니다([집계](aggregation.md#서버-모드에서-쓰기)).
 
 ```ts
-import type { GroupAggregation } from "koko-table-server-node";
+import type { GroupAggregation } from "kokotable-server";
 
 export const p90: GroupAggregation = {
   id: "p90",                                                       // 90번째 백분위수
@@ -382,10 +385,12 @@ export const p90: GroupAggregation = {
 
 | 경우 | Node | Python |
 |---|---|---|
-| 계약에 없는 최상위 키 | 400 | 무시 |
-| 1:N 관계의 열로 그룹이나 피벗을 요청 | 400 | 자식 행마다 한 줄로 계산 |
+| 1:N 관계의 열로 그룹이나 피벗을 요청 | 400 | [자식의 값으로 묶고 부모는 그룹마다 한 번만 셈](grouping.md#품목의-열로-묶을-때) |
+| 목록을 [`reduce`](computed-columns.md#목록의-값을-하나로-줄이기--reduce)로 줄인 열, [목록 안의 목록](filters-structured.md#목록-안의-목록에-조건-걸기)에 거는 필터 | 400 | 지원 |
+| 사용자별 조건(`where`)을 빠뜨렸을 때 | 모든 행을 조회. 알려 주지 않음 | 라우터에서는 오류 |
+| 등록, 수정, 삭제 | 없음 | [`Records`](backend-python-api.md#한-건-읽기와-저장) |
 | 조회할 수 있는 관계 | `customer.name`과 `items.product.name`까지 | 세 단계까지 |
-| [선형 필터](filters-structured.md)의 대상 | 1:N 관계의 자식 열 | 자식에 연결된 열까지 |
+| [선형 필터](filters-structured.md)의 대상 | 연결된 행에 바로 있는 열 | 그 행에 연결된 열까지 |
 
 <a id="8-공통-시험-묶음-돌리기"></a>
 

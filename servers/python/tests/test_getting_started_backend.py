@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from .conftest import needs_utc_datetime
+
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
 
@@ -38,6 +40,7 @@ def app_block() -> str:
     return m.group(1)
 
 
+@needs_utc_datetime
 def test_getting_started_backend_runs() -> None:
     check = textwrap.dedent(
         """
@@ -77,6 +80,7 @@ def pivot_block() -> str:
     return m.group(1)
 
 
+@needs_utc_datetime
 def test_pivot_guide_backend_runs_on_the_getting_started_app() -> None:
     """서버 피벗 안내서의 '양쪽 잇기' 경로를 서버에 연결하기 앱에 더해, 프론트가 보내는 본문({ spec, request })을 받는다."""
     check = textwrap.dedent(

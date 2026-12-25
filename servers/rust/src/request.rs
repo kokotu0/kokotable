@@ -1,7 +1,7 @@
 //! 요청 · 응답 모양 — `contract/table-request.schema.json` 과 tests/conformance/README.md 'HTTP 약속'.
 //!
-//! 런타임 서버는 모르는 키를 무시한다(Python 서버와 같다). 계약 스키마의 `additionalProperties: false` 는
-//! 프론트 쪽 계약 시험이 보는 것이고, 여기서 막으면 프론트가 새 칸을 더한 순간 옛 서버가 422 를 낸다.
+//! 이 타입으로 읽으면 모르는 키는 버려진다(`flatten` 과 `deny_unknown_fields` 는 함께 쓸 수 없다). JSON 본문을 받는 라우트는
+//! 읽기 전에 `axum::validate_keys` 로 막는다 — 새 조건을 모르는 서버가 말없이 무시하면 걸렀다고 믿고 다른 행을 본다.
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
@@ -66,7 +66,6 @@ pub struct Sorting {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct GroupPathItem {
     pub key: String,
-    #[serde(default)]
     pub value: Value,
 }
 

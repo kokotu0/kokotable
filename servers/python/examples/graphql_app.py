@@ -1,4 +1,4 @@
-"""GraphQL 로 붙이기 — koko-table 서버 모드를 GraphQL 필드 하나로 낸다 (Strawberry + FastAPI).
+"""GraphQL 로 붙이기 — kokotable 서버 모드를 GraphQL 필드 하나로 낸다 (Strawberry + FastAPI).
 
     pip install "strawberry-graphql[fastapi]"
     .venv/bin/python -m uvicorn examples.graphql_app:app --port 8766     # servers/python/ 에서
@@ -12,7 +12,7 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from typing import Any, Optional
 from urllib.parse import unquote
 
 import strawberry
@@ -24,12 +24,9 @@ from sqlmodel import Session
 from strawberry.fastapi import GraphQLRouter
 from strawberry.scalars import JSON
 
-from examples.demo_app import engine  # 시드된 SQLite 메모리 DB (주문 300건) — REST 데모와 같은 데이터
-from koko_table_server import HTTPException, TableQuery, TableRequest, response_to_json
+from examples.demo_app import engine, orders  # 시드된 SQLite 메모리 DB (주문 300건)와 그 표 — REST 데모와 같다
+from kokotable_server import ALL_ROWS, HTTPException, TableQuery, TableRequest, response_to_json
 from tests.models import Order
-
-# REST 데모와 같은 선언 — 응답 모델이 없으니 경계는 Order 의 컬럼이고, 관계 열 "품목" 이 쓰는 두 경로만 더 연다
-orders = TableQuery(Order, extra_paths=["items.sku", "items.quantity"])
 
 
 def run_table(table: TableQuery, info: strawberry.Info, request: Any) -> Any:
@@ -51,7 +48,7 @@ def run_table(table: TableQuery, info: strawberry.Info, request: Any) -> Any:
             },
         ) from error
     try:
-        response = table.run(info.context["session"], parsed, where=info.context.get("where"))
+        response = table.run(info.context["session"], parsed, where=info.context["where"])
     except HTTPException as error:
         raise GraphQLError(
             str(error.detail), extensions={"code": "BAD_USER_INPUT", "status": error.status_code}
@@ -61,7 +58,7 @@ def run_table(table: TableQuery, info: strawberry.Info, request: Any) -> Any:
 
 @strawberry.type
 class Query:
-    @strawberry.field(description="주문 표 — koko-table TableRequest 를 받아 TableResponse 봉투를 돌려준다")
+    @strawberry.field(description="주문 표 — kokotable TableRequest 를 받아 TableResponse 봉투를 돌려준다")
     def orders_table(self, info: strawberry.Info, request: JSON) -> JSON:  # GraphQL 이름은 ordersTable
         return run_table(orders, info, request)
 
@@ -71,21 +68,21 @@ def get_session():
         yield session
 
 
-def region_scope(x_region: Optional[str] = Header(default=None)) -> List[Any]:
+def region_scope(x_region: Optional[str] = Header(default=None)) -> Any:
     """서버 스코프 예 — 헤더의 지역만 보게 한다(헤더는 ASCII 라 `encodeURIComponent("서울")` 로 보낸다).
     실제 앱은 클라이언트가 고르는 헤더가 아니라 **인증된 사용자**에서 테넌트·권한 조건을 만든다.
 
     목록·총건수·그룹 노드·집계에 모두 걸린다(`TableQuery.run(..., where=...)`).
     """
-    return [Order.region == unquote(x_region)] if x_region else []
+    return [Order.region == unquote(x_region)] if x_region else ALL_ROWS
 
 
-async def get_context(session: Session = Depends(get_session), where: List[Any] = Depends(region_scope)) -> dict:
+async def get_context(session: Session = Depends(get_session), where: Any = Depends(region_scope)) -> dict:
     return {"session": session, "where": where}
 
 
 schema = strawberry.Schema(query=Query)
 
-app = FastAPI(title="koko-table-server GraphQL demo")
+app = FastAPI(title="kokotable-server GraphQL demo")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(GraphQLRouter(schema, context_getter=get_context), prefix="/graphql")

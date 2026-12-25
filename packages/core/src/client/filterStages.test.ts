@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { columns, ids, rows } from "../__tests__/queryRows";
-import { FilterValueError } from "../columnFilters/applyColumnFilters";
+import { FilterValueError } from "../filters/applyColumnFilters";
 import type { FilterStage } from "../contract";
 import { defineFilterKind, filterSpec } from "../filters/kind";
 import { runClientQuery } from "./runClientQuery";

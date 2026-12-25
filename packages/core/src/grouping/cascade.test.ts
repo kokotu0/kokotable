@@ -3,7 +3,7 @@
  * 단계 필드 그룹 값을 통합 열 선택지 라벨로 보인다. 저장된 상태는 통합 열에만 받는다.
  */
 import { describe, expect, it } from "vitest";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import { cascade } from "../columns/props";
 import { createLabelResolver } from "../columns/labels";
 import { sanitizeSearchState } from "../state/sanitizeSearchState";
@@ -13,10 +13,9 @@ import { applyTransform } from "../pivot/transforms";
 import { groupCascadeOf, groupTransformOf, groupTransformOptionsOf } from "../columns/read";
 
 type Row = { region: string; city: string; status: string; amount: number };
-const helper = createColumnHelper<Row>();
-const columns = [
-  helper.text({
-    key: "region", header: "지역", group: true,
+const columns = defineColumns<Row>([
+  {
+    type: "text", key: "region", header: "지역", group: true,
     options: cascade({
       levels: ["region", "city"],
       items: [
@@ -26,9 +25,9 @@ const columns = [
         { value: "송파구", label: "송파구", parent: "서울" },
       ],
     }),
-  }).build()!,
-  helper.text({ key: "status", header: "상태", group: true }).build()!,
-];
+  },
+  { type: "text", key: "status", header: "상태", group: true },
+]);
 const levels = cascadeGroupLevels(columns);
 
 describe("expandCascadeGrouping", () => {
@@ -72,14 +71,14 @@ describe("groupingCascade 저장 상태", () => {
 
 describe("열 기본 묶는 방식 · 직접 정한 단위", () => {
   it("group: { cascade, transforms } 는 메타로 남는다", () => {
-    const column = helper.number({
-      key: "amount", header: "금액", group: { transforms: ["range:5000", "range_10k"], transform: "range:5000" },
-    }).build()!;
+    const column = defineColumns<Row>([{
+      type: "number", key: "amount", header: "금액", group: { transforms: ["range:5000", "range_10k"], transform: "range:5000" },
+    }])[0]!;
     expect(groupTransformOptionsOf(column)).toEqual(["range:5000", "range_10k"]);
-    const region = helper.text({
-      key: "region", header: "지역", group: { cascade: "leaf" },
+    const region = defineColumns<Row>([{
+      type: "text", key: "region", header: "지역", group: { cascade: "leaf" },
       options: cascade({ levels: ["region", "city"], items: [{ value: "경북", label: "경상북도" }] }),
-    }).build()!;
+    }])[0]!;
     expect(groupCascadeOf(region)).toBe("leaf");
   });
 });
@@ -104,7 +103,7 @@ describe("range:<N>", () => {
     const removed = "quantile:4";
     expect(isGroupingTransform(removed)).toBe(false);
     expect(() => applyGroupingTransform(100, removed as never)).toThrow("지원하지 않는 그룹 단위");
-    const amount = helper.number({ key: "amount", header: "금액", group: { transform: "range_10k" } }).build()!;
+    const amount = defineColumns<Row>([{ type: "number", key: "amount", header: "금액", group: { transform: "range_10k" } }])[0]!;
     const old = { grouping: ["amount", "status"], groupingTransforms: { amount: removed } };
     expect(sanitizeSearchState(old, [...columns, amount])).toEqual({ grouping: ["status"] });
     expect(sanitizeSearchState({ ...old, grouping: ["amount"] })).toEqual({ grouping: [] });
@@ -123,22 +122,22 @@ describe("시 · 분 · 초 · 그대로 없음", () => {
   });
 
   it("날짜 열은 정하지 않아도 기본 단위가 date — 원래 값으로 묶지 않는다", () => {
-    const date = helper.date({ key: "city", header: "날짜", group: true }).build()!;
+    const date = defineColumns<Row>([{ type: "date", key: "city", header: "날짜", group: true }])[0]!;
     expect(groupTransformOf(date)).toBe("date");
-    expect(groupTransformOf(helper.number({ key: "amount", header: "수량", group: true }).build()!)).toBeUndefined();
+    expect(groupTransformOf(defineColumns<Row>([{ type: "number", key: "amount", header: "수량", group: true }])[0]!)).toBeUndefined();
   });
 });
 
 describe("리뷰 반영 — 기본 단위 끄기 · 목록 · 시간대 · 숫자 아닌 값 · 하나로 금지", () => {
   it("group: { transform: null } 이면 날짜 열도 원래 값으로 묶는다", () => {
-    const raw = helper.date({ key: "city", header: "날짜", group: { transform: null } }).build()!;
+    const raw = defineColumns<Row>([{ type: "date", key: "city", header: "날짜", group: { transform: null } }])[0]!;
     expect(groupTransformOf(raw)).toBeUndefined();
   });
 
   it("기본 단위가 고를 목록에 없으면 앞에 붙는다", () => {
-    const date = helper.date({ key: "city", header: "날짜", group: { transforms: ["year_month", "year"] } }).build()!;
+    const date = defineColumns<Row>([{ type: "date", key: "city", header: "날짜", group: { transforms: ["year_month", "year"] } }])[0]!;
     expect(groupTransformOptionsOf(date)).toEqual(["date", "year_month", "year"]);
-    const amount = helper.number({ key: "amount", header: "금액", group: { transform: "range:5000" } }).build()!;
+    const amount = defineColumns<Row>([{ type: "number", key: "amount", header: "금액", group: { transform: "range:5000" } }])[0]!;
     expect(groupTransformOptionsOf(amount)[0]).toBe("range:5000");
   });
 
@@ -155,8 +154,8 @@ describe("리뷰 반영 — 기본 단위 끄기 · 목록 · 시간대 · 숫�
 
   it("다른 부모 아래 같은 이름이 있으면 하나로를 쓰지 않는다", () => {
     expect(cascadeLeafAmbiguous(columns[0]!)).toBe(false);
-    const dup = helper.text({
-      key: "region", header: "지역", group: true,
+    const dup = defineColumns<Row>([{
+      type: "text", key: "region", header: "지역", group: true,
       options: cascade({
         levels: ["region", "city"],
         items: [
@@ -164,7 +163,7 @@ describe("리뷰 반영 — 기본 단위 끄기 · 목록 · 시간대 · 숫�
           { value: "중구", label: "중구", parent: "서울" }, { value: "중구", label: "중구", parent: "부산" },
         ],
       }),
-    }).build()!;
+    }])[0]!;
     expect(cascadeLeafAmbiguous(dup)).toBe(true);
   });
 });

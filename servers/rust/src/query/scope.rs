@@ -38,7 +38,8 @@ pub(crate) struct Ctx<'a> {
     pub dialect: Dialect,
     pub sqlite_datetime_micros: bool,
     pub vcs: IndexMap<String, VirtualColumn>,
-    joins: Vec<String>,
+    /// 요청의 조건 · 정렬 · 식 열이 지나는 N:1 관계
+    pub joins: Vec<String>,
     pub invalid: Vec<String>,
     /// 요청이 `globalFilterFields` 를 보냈을 때 전역 검색이 실제로 본 칸 — 응답 `meta.globalFilterFields`
     pub global_filter_fields: Option<Vec<String>>,
@@ -116,7 +117,11 @@ impl<'a> Ctx<'a> {
                 Num::Int(i) => SqlValue::BigInt(Some(i)),
                 Num::Float(f) => SqlValue::Double(Some(f)),
             })),
-            ColumnType::Text | ColumnType::Enum => Ok(Some(SqlValue::String(Some(py_str(value))))),
+            // 글자 칸의 참거짓은 'true' · 'false' 다 — 파이썬 글자('True')면 대소문자를 가리는 비교가 다른 서버와 갈린다
+            ColumnType::Text | ColumnType::Enum => Ok(Some(SqlValue::String(Some(match value {
+                Value::Bool(b) => b.to_string(),
+                other => py_str(other),
+            })))),
             ColumnType::Boolean => Ok(Some(self.sql_bool(to_bool(value)?))),
             ColumnType::Date | ColumnType::DateTime => match value {
                 Value::String(text) => {

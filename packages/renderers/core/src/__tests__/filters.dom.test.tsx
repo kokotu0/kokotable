@@ -2,9 +2,8 @@
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../../core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../../core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../../core/src/columns/defineColumns";
 import { useTableData, useTableSearch, type FilterField } from "kokotable/engine";
 import {
   useCompactFilter, useDateFilter, useDateText, useFilterArea, useFilterInput, useGlobalSearch,
@@ -13,14 +12,13 @@ import {
 } from "../filters";
 
 interface Row { idx: number; name: string; amount: number; status: string; tag: string; ordered_at: string }
-const h = createColumnHelper<Row>();
 const OPTIONS = [{ label: "대기", value: "wait" }, { label: "완료", value: "done" }];
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  h.text({ key: "name", header: "이름" }),
-  h.number({ key: "amount", header: "금액" }),
-  h.text({ key: "status", header: "상태", options: OPTIONS }),
-  h.text({ key: "tag", header: "태그", options: [{ label: "빨강", value: "red" }, { label: "파랑", value: "blue" }], filter: { variant: "multiSelect" } }),
-  h.date({ key: "ordered_at", header: "주문일" }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "name", header: "이름" },
+  { type: "number", key: "amount", header: "금액" },
+  { type: "text", key: "status", header: "상태", options: OPTIONS },
+  { type: "text", key: "tag", header: "태그", options: [{ label: "빨강", value: "red" }, { label: "파랑", value: "blue" }], filter: { variant: "multiSelect" } },
+  { type: "date", key: "ordered_at", header: "주문일" },
 ]);
 const rows: Row[] = Array.from({ length: 10 }, (_, i) => ({
   idx: i + 1,

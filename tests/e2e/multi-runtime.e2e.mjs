@@ -73,10 +73,10 @@ try {
           const other = example.getByRole("status").getByRole("button", { name: /모드로 전환$/ });
           await example.locator(".ex-live").or(other).first().waitFor({ timeout: 60000 });
           if (await other.count()) continue;
-          await example.locator(".ex-live").locator(".koko-group-row, tbody tr, .MuiCardContent-root").first().waitFor({ timeout: 60000 });
+          await example.locator(".ex-live").locator(".koko-group-row, tbody tr, article").first().waitFor({ timeout: 60000 });
           await expect(example.locator(".ex-alert")).toHaveCount(0);
         }
-        if (slug === "guides/headless" || slug === "guides/shadcn") {
+        if (slug === "guides/headless") {
           const plain = page.locator("#example-headless-plain");
           await plain.scrollIntoViewIfNeeded();
           await plain.getByRole("button", { name: "4행", exact: true }).click();
@@ -99,6 +99,7 @@ try {
         }
         if (slug === "examples/grouping") {
           const example = page.locator("#example-quick-grouping");
+          await expect(example.locator("tfoot")).toContainText("4,675", { timeout: 60000 });
           const footer = await example.locator("tfoot").innerText();
           assert(footer.includes("4,675") && footer.includes("907,050,200"), `11월 주문 합계: ${footer}`);
           if (mode === "server") groupedTotal = footer;
@@ -129,7 +130,7 @@ try {
   const row = editing.locator("tbody tr").filter({ has: page.getByRole("cell", { name: /^ORD-/ }) }).first();
   await row.getByRole("cell", { name: /^ORD-/ }).dblclick();
   await expect(row.locator("input")).not.toHaveCount(0);
-  const dateInput = row.locator('input[placeholder="YYYY-MM-DD"]');
+  const dateInput = row.locator('input[type="date"]');
   await expect(dateInput).toHaveCount(1);
   await dateInput.focus();
   await dateInput.press("Tab");

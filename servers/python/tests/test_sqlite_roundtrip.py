@@ -1,11 +1,11 @@
-"""End-to-end: koko-table requests -> TableQuery on SQLite -> TableResponse envelope.
+"""End-to-end: kokotable requests -> TableQuery on SQLite -> TableResponse envelope.
 
-Uses the fixtures koko-table dumps from its hooks (``tests/contract/requests``)
+Uses the fixtures kokotable dumps from its hooks (``tests/contract/requests``)
 against the small ``Order``/``OrderItem`` schema in ``tests/models.py``. Each
 test asserts the envelope shape (``data`` / ``meta.total_count`` / ``groups.nodes``)
 and, where the SQLite seed makes it meaningful, the actual rows.
 
-``regexp_replace``/``trunc`` are shimmed by ``koko_table_server.sqlite_compat``;
+``regexp_replace``/``trunc`` are shimmed by ``kokotable_server.sqlite_compat``;
 the NaN literal of SQL-translated virtual columns compiles to ``NULL`` on SQLite.
 """
 
@@ -16,19 +16,21 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 from pydantic import BaseModel
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from koko_table_server import (
+from kokotable_server import (
     GroupsResult,
     HTTPException,
-    QueryBuilder,
-    StandardResponse,
+    Records,
     TableQuery,
     TableRequest,
+    TableResponse,
+    response_to_json,
 )
-from koko_table_server.request import PAGE_SIZE_ALL
+from kokotable_server.request import PAGE_SIZE_ALL
 
 from .conftest import REQUEST_DIR, load_request_cases, require_frontend_fixtures
+from .fields import fields
 from .models import Article, Order, OrderStatus
 
 require_frontend_fixtures()
@@ -49,15 +51,9 @@ class OrderResponse(BaseModel):
     region: Optional[str] = None
 
 
-# The frontend fixtures also filter/sort on columns this slim response model does not carry
-# (``created_at``, ``planned_process_date``, the ``items`` relation). A client may only name
-# the paths the response model exposes, so those are opened explicitly - see
-# ``tests/test_path_policy.py`` for the default itself.
-ORDERS = TableQuery(
-    Order,
-    OrderResponse,
-    extra_paths=["created_at", "planned_process_date", "items.sku", "items.quantity"],
-)
+# The frontend fixtures also filter on the ``items`` relation, which this slim response model
+# does not carry - so the request model names it.
+ORDERS = TableQuery(select(Order), request=fields(Order, "*", "items.sku", "items.quantity"), response=OrderResponse)
 
 
 def fixture(case: str, **overrides: Any) -> TableRequest:
@@ -71,11 +67,11 @@ def request(**payload: Any) -> TableRequest:
     return TableRequest.model_validate(payload)
 
 
-def idxs(response: StandardResponse) -> List[int]:
+def idxs(response: TableResponse) -> List[int]:
     return [row.idx for row in response.data]
 
 
-def assert_envelope(response: StandardResponse) -> None:
+def assert_envelope(response: TableResponse) -> None:
     assert response.success is True
     assert response.message == "Success"
     assert isinstance(response.data, list)
@@ -180,7 +176,7 @@ def test_global_filter_auto_discovers_text_and_enum_columns(session: Session) ->
 
 
 def test_global_filter_explicit_columns(session: Session) -> None:
-    table = TableQuery(Order, OrderResponse, global_filter_columns=["region"])
+    table = TableQuery(select(Order), response=OrderResponse, search=["region"])
     assert set(idxs(table.run(session, request(globalFilter="김철수")))) == set()
     assert set(idxs(table.run(session, request(globalFilter="서울")))) == {1, 3, 4}
 
@@ -213,7 +209,7 @@ def test_pagination_pages(session: Session) -> None:
 
 
 def test_page_size_zero_returns_no_rows_but_counts(session: Session) -> None:
-    """koko-table: ``pageSize 0`` is LIMIT 0 (0 rows), not "all"."""
+    """kokotable: ``pageSize 0`` is LIMIT 0 (0 rows), not "all"."""
     response = ORDERS.run(session, fixture("13-pageSize-0", columnFilters=[], globalFilter=""))
     assert_envelope(response)
     assert response.data == []
@@ -222,36 +218,29 @@ def test_page_size_zero_returns_no_rows_but_counts(session: Session) -> None:
 
 def test_omitted_pagination_uses_default_page_size(session: Session) -> None:
     """pagination을 생략하면 스키마 기본값인 pageSize 10을 쓴다."""
-    builder = QueryBuilder(Order, request=request(columnFilters=[])).apply_table_request()
-    assert builder.wants_pagination()
-    assert builder.request.pagination.pageSize == 10
-    assert "LIMIT" in str(builder.build().compile()).upper()
+    assert "LIMIT 10" in str(ORDERS.select().compile(compile_kwargs={"literal_binds": True}))
     response = ORDERS.run(session, request())
     assert_envelope(response)
     assert set(idxs(response)) == LIVE_IDX  # 5 live rows fit in one default page
     assert response.meta.total_count == 5
 
 
-def test_fetch_all_rows_fixture_sends_page_size_all(session: Session) -> None:
-    """koko-table ``fetchAllRows`` sends ``pageSize: PAGE_SIZE_ALL`` explicitly - no LIMIT."""
+def test_fetch_all_rows_fixture_sends_first_block(session: Session) -> None:
+    """kokotable ``fetchAllRows`` of a grouped table asks for rows in blocks of 50000 - this is the first block."""
     req = fixture("17-definition-fetchAllRows")
-    assert req.pagination.pageSize >= PAGE_SIZE_ALL
-    builder = QueryBuilder(Order, request=req).apply_table_request()
-    assert not builder.wants_pagination()
-    assert "LIMIT" not in str(builder.build().compile()).upper()
+    assert (req.pagination.pageIndex, req.pagination.pageSize) == (0, 50_000)
+    assert "LIMIT 50000" in str(ORDERS.select(req).compile(compile_kwargs={"literal_binds": True}))
     response = ORDERS.run(session, req)
     assert_envelope(response)
     assert set(idxs(response)) == LIVE_IDX
+    assert response.meta.total_count == len(LIVE_IDX)
 
 
 def test_page_size_all_means_all_rows(session: Session) -> None:
-    """koko-table ``fetchAllRows`` sends ``pageSize: PAGE_SIZE_ALL`` - no LIMIT is applied."""
-    builder = QueryBuilder(
-        Order, request=request(pagination={"pageIndex": 0, "pageSize": PAGE_SIZE_ALL})
-    ).apply_table_request()
-    assert not builder.wants_pagination()
-    assert "LIMIT" not in str(builder.build().compile()).upper()
-    response = ORDERS.run(session, request(pagination={"pageIndex": 0, "pageSize": PAGE_SIZE_ALL}))
+    """kokotable ``fetchAllRows`` sends ``pageSize: PAGE_SIZE_ALL`` when it asks for all rows at once - no LIMIT is applied."""
+    req = request(pagination={"pageIndex": 0, "pageSize": PAGE_SIZE_ALL})
+    assert "LIMIT" not in str(ORDERS.select(req))
+    response = ORDERS.run(session, req)
     assert set(idxs(response)) == LIVE_IDX
 
 
@@ -432,7 +421,7 @@ def test_definition_grouping_roots_fixture(session: Session) -> None:
 def test_grouping_by_relationship_path(session: Session) -> None:
     from .models import OrderItem
 
-    items = TableQuery(OrderItem, deleted_column=None, extra_paths=["order.region"])
+    items = TableQuery(select(OrderItem), request=fields(OrderItem, "*", "order.region"))
     response = items.run(
         session,
         request(
@@ -440,6 +429,7 @@ def test_grouping_by_relationship_path(session: Session) -> None:
             groupExpansion={"path": [], "offset": 0, "limit": 10},
             aggregation={"quantity": ["sum"]},
         ),
+        with_deleted=[OrderItem],
     )
     by_region = {n.group_value: n for n in response.groups.nodes}
     assert by_region["서울"].aggregates == {"quantity": {"sum": 6}}
@@ -456,7 +446,7 @@ def test_virtual_columns_are_filled_in_python_for_plain_lists(session: Session) 
         fixture("12-virtual-columns", columnFilters=[], globalFilter="", pagination={"pageIndex": 0, "pageSize": 50}),
     )
     assert_envelope(response)
-    rows = {row.idx: row.model_dump() for row in response.data}
+    rows = {row["idx"]: row for row in response_to_json(response)["data"]}
     assert rows[1]["vc_1"] == 3000
     assert rows[1]["vc_label"] == "[1]김철수 주문"
 
@@ -497,53 +487,44 @@ def test_sorting_and_filtering_by_sql_virtual_column(session: Session) -> None:
 # --------------------------------------------------------------------------- misc exits
 
 
-def test_rows_and_builder_share_soft_delete(session: Session) -> None:
-    rows = ORDERS.rows(session, request(sorting=[{"id": "idx", "desc": False}]))
-    assert [r.idx for r in rows] == [1, 2, 3, 4, 5]
-    deleted_too = ORDERS.rows(session, request(sorting=[{"id": "idx", "desc": False}]), load_deleted=True)
-    assert [r.idx for r in deleted_too] == [1, 2, 3, 4, 5, 6]
+def test_run_and_select_leave_the_same_rows_out(session: Session) -> None:
+    by_idx = request(sorting=[{"id": "idx", "desc": False}])
+    assert idxs(ORDERS.run(session, by_idx)) == [row.idx for row in session.exec(ORDERS.select(by_idx))] == [1, 2, 3, 4, 5]
+    everything = session.exec(ORDERS.select(by_idx, with_deleted=True))
+    assert idxs(ORDERS.run(session, by_idx, with_deleted=True)) == [row.idx for row in everything] == [1, 2, 3, 4, 5, 6]
 
 
-def test_child_soft_delete_filter_on_eager_load(session: Session) -> None:
-    table = TableQuery(Order, relationship_deleted_columns={"items": "deleted"})
-    rows = table.rows(session, request(columnFilters=[{"id": "idx", "value": 5}], columnFilterFns={"idx": "equals"}))
+def test_deleted_lines_are_not_loaded(session: Session) -> None:
+    table = TableQuery(select(Order))
+    fifth = request(columnFilters=[{"id": "idx", "value": 5}], columnFilterFns={"idx": "equals"})
+    rows = table.run(session, fifth).data
     assert len(rows) == 1 and rows[0].items == []  # its only item is deleted
     session.expire_all()  # identity map would otherwise keep the filtered collection
-    rows = table.rows(
-        session,
-        request(columnFilters=[{"id": "idx", "value": 5}], columnFilterFns={"idx": "equals"}),
-        load_deleted=True,
-    )
-    assert len(rows[0].items) == 1
+    assert len(table.run(session, fifth, with_deleted=True).data[0].items) == 1
 
 
-def test_get_by_idx(session: Session) -> None:
-    assert ORDERS.get_by_idx(session, 1).name == "김철수 주문"
+def test_one_record(session: Session) -> None:
+    orders = Records(Order)
+    assert orders.get(session, 1).name == "김철수 주문"
     with pytest.raises(HTTPException) as exc:
-        ORDERS.get_by_idx(session, 6)
-    assert exc.value.status_code == 404
-    assert ORDERS.get_by_idx(session, 6, load_deleted=True).idx == 6
+        orders.get(session, 6)
+    assert (exc.value.status_code, exc.value.detail) == (404, "찾을 수 없습니다")
+    assert orders.get(session, 6, with_deleted=True).idx == 6
 
 
 def test_model_without_deleted_column(session: Session) -> None:
-    table = TableQuery(Article)
-    assert table.deleted_column is None
-    response = table.run(session, request())
-    assert response.meta.total_count == 1
+    assert TableQuery(select(Article)).run(session, request()).meta.total_count == 1
 
 
-def test_selectable_source(session: Session) -> None:
+def test_a_select_of_columns(session: Session) -> None:
     from sqlalchemy import func
-    from sqlmodel import select
 
     from .models import OrderItem
 
-    sub = (
+    table = TableQuery(
         select(OrderItem.order_idx.label("order_idx"), func.sum(OrderItem.quantity).label("qty"))
         .group_by(OrderItem.order_idx)
-        .subquery("qty_by_order")
     )
-    table = TableQuery.from_selectable(sub)
     response = table.run(
         session,
         request(
@@ -563,7 +544,7 @@ def test_selectable_source(session: Session) -> None:
 
 
 def test_pivot_exit_on_sqlite(session: Session) -> None:
-    from koko_table_server.pivot.types import AggFunc, ColumnSpec, PivotSpec, ValueSpec
+    from kokotable_server.pivot.types import AggFunc, ColumnSpec, PivotSpec, ValueSpec
 
     spec = PivotSpec(
         axes=([ColumnSpec(source="status")], [ColumnSpec(source="region")]),
@@ -581,7 +562,7 @@ def test_pivot_exit_on_sqlite(session: Session) -> None:
 
 
 def test_pivot_common_code_loader_is_injected(session: Session) -> None:
-    from koko_table_server.pivot.types import AggFunc, ColumnSpec, PivotSpec, ValueSpec
+    from kokotable_server.pivot.types import AggFunc, ColumnSpec, PivotSpec, ValueSpec
 
     spec = PivotSpec(
         axes=([ColumnSpec(source="idx")], [ColumnSpec(source="status")]),

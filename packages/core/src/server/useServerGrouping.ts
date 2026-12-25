@@ -135,7 +135,7 @@ function toAggregates(raw: Record<string, Record<string, unknown>> | undefined):
 /**
  * 서버 그룹핑 — 최상위 그룹 노드를 먼저 받고, 펼칠 때 하위를 가져온다.
  *
- * 요청은 백엔드 `GroupMixin._build_group_query` 규칙 그대로다: `groupExpansion.path` 깊이가
+ * 요청은 백엔드의 그룹 규칙 그대로다: `groupExpansion.path` 깊이가
  * `grouping` 깊이보다 얕으면 다음 레벨 노드(`groups.nodes`), 같으면 말단 행(`data`)이 오고,
  * `meta.total_count` 는 그 레벨의 전체 개수(노드 수 또는 행 수)다.
  *

@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { StrictMode, useEffect, useMemo } from "react";
 import { configureTableDefaults } from "../../../packages/core/src/defaults";
-import { defineTable } from "../../../packages/core/src/definition/types";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { tableOptions } from "../../../packages/core/src/definition/types";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { encodeUrlSearchState, type TableBundle } from "kokotable/engine";
 import { renderToString } from "react-dom/server";
 import { createTableMemoryStore, useTableMemory, reconcileTableMemory, restoreColumnOrder, forgetDisplayColumns, tableMemoryStore, ROW_EXPAND_COLUMN_ID, ROW_SELECT_COLUMN_ID, ROW_ACTIONS_COLUMN_ID, type TableMemoryStore } from "kokotable/renderers/core";
@@ -12,8 +12,8 @@ import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoT
 import { VirtualKokoTable } from "#kit/virtual";
 import { useKokoTable } from "kokotable";
 import { bundleOf } from "kokotable/engine";
-import { helper, makeColumns, rows, type Row } from "./fixture";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { makeColumns, rows, type Row } from "./fixture";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 
 /** 렌더 사이 참조가 같은 컬럼 배열 — 루프 테스트에서 "컬럼은 그대로, 나머지는 새 참조" 를 만들 때 쓴다 */
 const stableColumns = makeColumns();
@@ -29,8 +29,8 @@ function fakeStorage() {
 }
 
 function Harness({ store, onBundle, tableKey = "sales" }: { store: TableMemoryStore; onBundle?: (b: TableBundle<Row>) => void; tableKey?: string }) {
-  const definition = useMemo(() => defineTable<Row>({ key: tableKey, columns: makeColumns(), data: rows }), [tableKey]);
-  const bundle = useTableFromDefinition(definition);
+  const definition = useMemo(() => tableOptions<Row>({ key: tableKey, columns: makeColumns(), data: rows }), [tableKey]);
+  const bundle = useClientTable(definition);
   useTableMemory<Row>({ key: tableKey, table: bundle.tanstack, search: bundle.search, store, debounceMs: 0 });
   useEffect(() => { onBundle?.(bundle); });
   return (
@@ -53,18 +53,16 @@ describe("useTableMemory — 영구 숨김 열", () => {
   function NeverHarness({ store, never, tableKey, onBundle }: {
     store: TableMemoryStore; never: boolean; tableKey: string; onBundle?: (b: TableBundle<Row>) => void;
   }) {
-    const definition = useMemo(() => defineTable<Row>({
+    const definition = useMemo(() => tableOptions<Row>({
       key: tableKey,
-      columns: buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }),
-        helper.number({ key: "amount", header: "금액" }),
-        ...(never
-          ? [helper.text({ key: "memo", header: "메모" }).setVisibility({ column: "never" })]
-          : [helper.text({ key: "memo", header: "메모" })]),
+      columns: defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처" },
+        { type: "number", key: "amount", header: "금액" },
+        { type: "text", key: "memo", header: "메모", ...(never ? { hidden: "always" as const, filter: false as const } : {}) },
       ]),
       data: rows,
     }), [never, tableKey]);
-    const bundle = useTableFromDefinition(definition);
+    const bundle = useClientTable(definition);
     useTableMemory<Row>({ key: tableKey, table: bundle.tanstack, search: bundle.search, store, debounceMs: 0 });
     useEffect(() => { onBundle?.(bundle); });
     return <span data-testid="visibility">{JSON.stringify(bundle.tanstack.getState().columnVisibility)}</span>;
@@ -158,12 +156,12 @@ describe("useTableMemory", () => {
     let bundle: TableBundle<Row> | undefined;
     let clearFn: (() => void) | undefined;
     function WithHidden() {
-      const definition = useMemo(() => defineTable<Row>({
+      const definition = useMemo(() => tableOptions<Row>({
         key: "hid",
         columns: makeColumns().map((c) => c.id === "memo" ? { ...c, meta: { ...c.meta, visibility: "hidden" as const } } : c),
         data: rows,
       }), []);
-      const b = useTableFromDefinition(definition);
+      const b = useClientTable(definition);
       const { clear } = useTableMemory<Row>({ key: "hid", table: b.tanstack, search: b.search, store, debounceMs: 0 });
       useEffect(() => { bundle = b; clearFn = clear; });
       return null;
@@ -193,8 +191,8 @@ describe("useTableMemory", () => {
     const store = createTableMemoryStore({ storage: fakeStorage(), name: "t" });
     let bundle: TableBundle<Row> | undefined;
     function Only() {
-      const definition = useMemo(() => defineTable<Row>({ key: "only", columns: makeColumns(), data: rows }), []);
-      const b = useTableFromDefinition(definition);
+      const definition = useMemo(() => tableOptions<Row>({ key: "only", columns: makeColumns(), data: rows }), []);
+      const b = useClientTable(definition);
       useTableMemory<Row>({ key: "only", table: b.tanstack, search: b.search, store, include: ["columnSizing"], debounceMs: 0 });
       useEffect(() => { bundle = b; });
       return null;
@@ -207,10 +205,10 @@ describe("useTableMemory", () => {
     vi.useRealTimers();
   });
 
-  it("TableScreen features.remember 로 켠다 (정의 key 가 기억 key)", () => {
+  it("TableScreen 은 정의의 remember 로 켠다 (정의 key 가 기억 key)", () => {
     function Screen() {
-      const definition = useMemo(() => defineTable<Row>({ key: "screen-remember", columns: makeColumns(), data: rows, features: { remember: true } }), []);
-      const bundle = useTableFromDefinition(definition);
+      const definition = useMemo(() => tableOptions<Row>({ key: "screen-remember", columns: makeColumns(), data: rows, remember: true }), []);
+      const bundle = useClientTable(definition);
       return <KokoTableScreen bundle={bundle} />;
     }
     render(<Screen />);
@@ -259,9 +257,9 @@ describe("컬럼 구성이 바뀐 뒤의 기억", () => {
   });
 });
 
-// 가상화 화면에서 `features.remember` 가 조용히 무시된다는 보고.
+// 가상화 화면에서 `remember` 가 조용히 무시된다는 보고.
 // 배선은 `VirtualKokoTable` 이 아니라 둘이 공유하는 `KokoTableScreen` 에 있다 — 여기서 못 박는다.
-describe("VirtualTableScreen — features.remember", () => {
+describe("VirtualTableScreen — remember", () => {
   const KEY = "table-virtual-remember";
   const headerTexts = () => Array.from(document.querySelectorAll("thead th")).map((th) => th.textContent);
 
@@ -307,54 +305,39 @@ describe("VirtualTableScreen — features.remember", () => {
   });
 });
 
-// remember 는 렌더 기능 토글이 아니라 "상태를 어디에 남기나" 축이라 최상위로 올렸다.
-// features.remember 는 과도기 호환으로 계속 받는다.
-describe("remember 자리 — 최상위 · features 양립", () => {
+// remember 는 렌더 기능 토글이 아니라 "상태를 어디에 남기나" 축이라 features 가 아니라 정의의 맨 위에 적는다.
+describe("표 정의의 remember", () => {
   const KEY = "table-remember-placement";
   const headerTexts = () => Array.from(document.querySelectorAll("thead th")).map((th) => th.textContent);
 
   afterEach(() => { tableMemoryStore.getState().clear(KEY); });
 
-  function Screen({ definition }: { definition: ReturnType<typeof defineTable<Row>> }) {
-    return <KokoTableScreen bundle={useTableFromDefinition(definition)} />;
+  function Screen({ definition }: { definition: ReturnType<typeof tableOptions<Row>> }) {
+    return <KokoTableScreen bundle={useClientTable(definition)} />;
   }
 
   /** 저장된 "메모 열 숨김" 이 되살아났나 = remember 가 켜졌나 */
   const restored = () => !headerTexts().includes("메모");
 
-  const render1 = (definition: ReturnType<typeof defineTable<Row>>) => {
+  const render1 = (definition: ReturnType<typeof tableOptions<Row>>) => {
     tableMemoryStore.getState().patch(KEY, { columnVisibility: { memo: false } });
     render(<Screen definition={definition} />);
   };
 
-  it("최상위 remember 로 켜진다", () => {
-    render1(defineTable<Row>({ key: KEY, columns: makeColumns(), data: rows, remember: true }));
+  it("remember 로 켜진다", () => {
+    render1(tableOptions<Row>({ key: KEY, columns: makeColumns(), data: rows, remember: true }));
     expect(restored()).toBe(true);
   });
 
-  it("features.remember 도 그대로 동작한다 (과도기)", () => {
-    render1(defineTable<Row>({ key: KEY, columns: makeColumns(), data: rows, features: { remember: true } }));
-    expect(restored()).toBe(true);
-  });
-
-  it("둘 다 있으면 최상위가 이긴다 — 최상위 false 가 features true 를 끈다", () => {
-    render1(defineTable<Row>({
-      key: KEY, columns: makeColumns(), data: rows,
-      remember: false, features: { remember: true },
-    }));
-    expect(restored()).toBe(false);
-  });
-
-  it("최상위 include 가 features 쪽 include 를 대신한다", () => {
+  it("include 로 고른 항목만 되살린다", () => {
     tableMemoryStore.getState().patch(KEY, { columnVisibility: { memo: false }, pageSize: 50 });
     let bundle: TableBundle<Row> | undefined;
     function Probe() {
-      const definition = useMemo(() => defineTable<Row>({
+      const definition = useMemo(() => tableOptions<Row>({
         key: KEY, columns: makeColumns(), data: rows,
         remember: { include: ["pageSize"] },
-        features: { remember: { include: ["columnVisibility"] } },
       }), []);
-      bundle = useTableFromDefinition(definition);
+      bundle = useClientTable(definition);
       return <KokoTableScreen bundle={bundle} />;
     }
     render(<Probe />);
@@ -367,10 +350,10 @@ describe("remember 자리 — 최상위 · features 양립", () => {
   it("configureTableDefaults({ remember }) 가 정의에 없을 때의 기본이고, 정의의 false 가 이긴다", () => {
     configureTableDefaults({ remember: true });
     try {
-      render1(defineTable<Row>({ key: KEY, columns: makeColumns(), data: rows }));
+      render1(tableOptions<Row>({ key: KEY, columns: makeColumns(), data: rows }));
       expect(restored()).toBe(true);
       cleanup();
-      render1(defineTable<Row>({ key: KEY, columns: makeColumns(), data: rows, remember: false }));
+      render1(tableOptions<Row>({ key: KEY, columns: makeColumns(), data: rows, remember: false }));
       expect(restored()).toBe(false);
     } finally {
       configureTableDefaults({ remember: undefined });
@@ -378,7 +361,7 @@ describe("remember 자리 — 최상위 · features 양립", () => {
   });
 
   it("아무 데도 안 주면 기억하지 않는다", () => {
-    render1(defineTable<Row>({ key: KEY, columns: makeColumns(), data: rows }));
+    render1(tableOptions<Row>({ key: KEY, columns: makeColumns(), data: rows }));
     expect(restored()).toBe(false);
   });
 });
@@ -404,8 +387,8 @@ describe("무한 렌더 루프 방어 (kalendar K6)", () => {
       // 루프가 나면 멈추지 말고 실패해야 한다 — 옛 코드는 여기서 끝없이 돌았다
       if (++renders > 100) throw new Error("렌더 100회 초과 — 복원 루프");
       // 정의·data 를 렌더마다 새로 만든다(소비 앱이 useMemo 를 못 지키는 경우). 컬럼 배열은 유지 — 그건 3층 등록 문제라 별개다
-      const definition = defineTable<Row>({ key: "loop", columns: stableColumns, data: [...rows] });
-      const bundle = useTableFromDefinition(definition);
+      const definition = tableOptions<Row>({ key: "loop", columns: stableColumns, data: [...rows] });
+      const bundle = useClientTable(definition);
       // table 정체성도 렌더마다 바뀐다 — 예전 코드는 이것만으로 복원 → 리렌더 → 복원 … 이 끝나지 않았다
       const wrapped = new Proxy(bundle.tanstack, {});
       useTableMemory<Row>({ key: "loop", table: wrapped, search: bundle.search, store, debounceMs: 0 });
@@ -424,15 +407,15 @@ describe("무한 렌더 루프 방어 (kalendar K6)", () => {
     vi.useRealTimers();
   });
 
-  it("TableScreen features.remember + 기억이 있는 상태에서 부모가 렌더마다 새 정의(data)를 넘겨도 죽지 않는다", () => {
+  it("TableScreen remember + 기억이 있는 상태에서 부모가 렌더마다 새 정의(data)를 넘겨도 죽지 않는다", () => {
     vi.useFakeTimers();
     const store = createTableMemoryStore({ storage: fakeStorage(), name: "t" });
     store.getState().patch("screen-loop", { columnSizing: { customer: 240 }, columnOrder: ["amount", "customer"], columnVisibility: { memo: false }, pageSize: 50 });
     let renders = 0;
     function Screen({ tick }: { tick: number }) {
       if (++renders > 100) throw new Error("렌더 100회 초과 — 복원 루프");
-      const definition = defineTable<Row>({ key: "screen-loop", columns: stableColumns, data: [...rows], features: { remember: true } });
-      const bundle = useTableFromDefinition(definition);
+      const definition = tableOptions<Row>({ key: "screen-loop", columns: stableColumns, data: [...rows], remember: true });
+      const bundle = useClientTable(definition);
       useTableMemory<Row>({ key: "screen-loop", table: bundle.tanstack, store, include: [] }); // 스토어만 공유하려고 — 저장·복원은 KokoTableScreen 몫
       return <KokoTableScreen bundle={bundle} components={{ Pagination: () => null }} />;
     }
@@ -455,12 +438,12 @@ describe("무한 렌더 루프 방어 (kalendar K6)", () => {
     let renders = 0;
     function Harness() {
       renders++;
-      const definition = useMemo(() => defineTable<Row>({
+      const definition = useMemo(() => tableOptions<Row>({
         key: "noop", columns: makeColumns(), data: rows,
         initial: { pagination: { pageIndex: 0, pageSize: 20 } },
         tableOptions: { onStateChange: stateChanges },
       }), []);
-      const bundle = useTableFromDefinition(definition);
+      const bundle = useClientTable(definition);
       useTableMemory<Row>({ key: "noop", table: bundle.tanstack, search: bundle.search, store, debounceMs: 0 });
       return null;
     }
@@ -478,8 +461,8 @@ describe("무한 렌더 루프 방어 (kalendar K6)", () => {
     const stateChanges = vi.fn();
     let bundle: TableBundle<Row> | undefined;
     function Harness() {
-      const definition = useMemo(() => defineTable<Row>({ key: "strict", columns: makeColumns(), data: rows, tableOptions: { onStateChange: stateChanges } }), []);
-      const b = useTableFromDefinition(definition);
+      const definition = useMemo(() => tableOptions<Row>({ key: "strict", columns: makeColumns(), data: rows, tableOptions: { onStateChange: stateChanges } }), []);
+      const b = useClientTable(definition);
       useTableMemory<Row>({ key: "strict", table: b.tanstack, store, include: ["columnSizing"], debounceMs: 0 });
       useEffect(() => { bundle = b; });
       return <span data-testid="sizing">{JSON.stringify(b.tanstack.getState().columnSizing)}</span>;
@@ -540,8 +523,8 @@ describe("기억 복원과 표시 전용 열", () => {
 // `clear` 만 쓰는 화면이 저장마다 다시 그려지지 않게 구독을 끌 수 있다
 describe("기억 구독", () => {
   function Counter({ store, watch }: { store: TableMemoryStore; watch?: boolean }) {
-    const definition = useMemo(() => defineTable<Row>({ key: "sales", columns: makeColumns(), data: rows }), []);
-    const bundle = useTableFromDefinition(definition);
+    const definition = useMemo(() => tableOptions<Row>({ key: "sales", columns: makeColumns(), data: rows }), []);
+    const bundle = useClientTable(definition);
     useTableMemory<Row>({ key: "sales", table: bundle.tanstack, store, debounceMs: 0, watch });
     renders += 1;
     return <span data-testid="renders">{renders}</span>;
@@ -579,8 +562,8 @@ describe("집계 방식도 기억한다", () => {
   afterEach(() => { tableMemoryStore.getState().clear(KEY); });
 
   function Harness({ store }: { store: TableMemoryStore }) {
-    const definition = useMemo(() => defineTable<Row>({ key: KEY, columns: makeColumns(), data: rows }), []);
-    const bundle = useTableFromDefinition(definition);
+    const definition = useMemo(() => tableOptions<Row>({ key: KEY, columns: makeColumns(), data: rows }), []);
+    const bundle = useClientTable(definition);
     useTableMemory<Row>({ key: KEY, table: bundle.tanstack, search: bundle.search, store, debounceMs: 0 });
     return <span data-testid="agg">{JSON.stringify(bundle.search.params.aggregation ?? null)}</span>;
   }
@@ -589,10 +572,10 @@ describe("집계 방식도 기억한다", () => {
     vi.useFakeTimers();
     const storage = fakeStorage();
     const store = createTableMemoryStore({ storage, name: "agg" });
-    let search: ReturnType<typeof useTableFromDefinition<Row>>["search"] | undefined;
+    let search: ReturnType<typeof useClientTable<Row>>["search"] | undefined;
     function First() {
-      const definition = useMemo(() => defineTable<Row>({ key: KEY, columns: makeColumns(), data: rows }), []);
-      const bundle = useTableFromDefinition(definition);
+      const definition = useMemo(() => tableOptions<Row>({ key: KEY, columns: makeColumns(), data: rows }), []);
+      const bundle = useClientTable(definition);
       useTableMemory<Row>({ key: KEY, table: bundle.tanstack, search: bundle.search, store, debounceMs: 0 });
       search = bundle.search;
       return null;
@@ -613,10 +596,10 @@ describe("집계 방식도 기억한다", () => {
   it("include 에서 빼면 저장되지 않는다", () => {
     vi.useFakeTimers();
     const store = createTableMemoryStore({ storage: fakeStorage(), name: "agg2" });
-    let search: ReturnType<typeof useTableFromDefinition<Row>>["search"] | undefined;
+    let search: ReturnType<typeof useClientTable<Row>>["search"] | undefined;
     function Only() {
-      const definition = useMemo(() => defineTable<Row>({ key: KEY, columns: makeColumns(), data: rows }), []);
-      const bundle = useTableFromDefinition(definition);
+      const definition = useMemo(() => tableOptions<Row>({ key: KEY, columns: makeColumns(), data: rows }), []);
+      const bundle = useClientTable(definition);
       useTableMemory<Row>({ key: KEY, table: bundle.tanstack, search: bundle.search, store, debounceMs: 0, include: ["pageSize"] });
       search = bundle.search;
       return null;

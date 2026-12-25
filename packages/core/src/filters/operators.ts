@@ -1,12 +1,11 @@
 /**
- * 필터 연산자 — 백엔드 `servers/python/src/request.py` 와 1:1 대응한다.
+ * 필터 연산자 — 백엔드 `servers/python/src/kokotable_server/request.py` 와 1:1 대응한다.
  *
  * 새 연산자는 프론트와 서버에 함께 추가한다.
  */
 
 export type TextOperator =
   | "equals" | "notEquals"
-  | "lessThan" | "lessThanOrEqualTo" | "greaterThan" | "greaterThanOrEqualTo"
   | "contains" | "notContains" | "startsWith" | "endsWith"
   | "fuzzy" | "empty" | "notEmpty";
 
@@ -51,8 +50,7 @@ export type FilterVariant =
 
 /** 백엔드가 받는 글자 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다(그것은 `OPERATORS_BY_VARIANT`). */
 export const TEXT_OPERATORS = [
-  "equals", "notEquals", "lessThan", "lessThanOrEqualTo",
-  "greaterThan", "greaterThanOrEqualTo", "contains", "notContains",
+  "equals", "notEquals", "contains", "notContains",
   "startsWith", "endsWith", "fuzzy", "empty", "notEmpty",
 ] as const satisfies readonly TextOperator[];
 
@@ -62,6 +60,11 @@ export const NUMBER_OPERATORS = [
   "greaterThan", "greaterThanOrEqualTo", "between", "betweenInclusive",
   "outsideRange", "isEmpty",
 ] as const satisfies readonly NumberOperator[];
+
+/** 크기 비교인가 — 숫자와 날짜 열에서만 뜻이 있다. 다른 열에 걸면 서버는 400 이다. 관계 조건의 계약 이름(`…OrEqual`)도 센다. */
+export function isSizeOperator(op: string): boolean {
+  return /^(?:less|greater)Than(?:OrEqual(?:To)?)?$/.test(op);
+}
 
 /** 저장된 검색 조건에서 없어진 연산자의 값을 다른 조건으로 해석하지 않는다. */
 export function isRetiredOperator(op: unknown): boolean {
@@ -90,7 +93,7 @@ export const LINEAR_OPERATORS = ["linearExact", "linearContains", "linearExists"
 /**
  * variant → 연산자 후보. `FilterSpec.operators` 미지정 시의 기본값이다.
  *
- * 위의 `*_OPERATORS` 는 **백엔드 검증 목록**(`servers/python/src/request.py` 와 같은 순서)이고,
+ * 위의 `*_OPERATORS` 는 **백엔드 검증 목록**(`servers/python/src/kokotable_server/request.py` 와 같은 순서)이고,
  * 이 표는 **UI 노출 순서**다. 둘을 같은 배열로 쓰면 안 된다 —
  * 검증 목록의 첫 항목은 아무 의미가 없는데, 이 표는 **첫 항목이 기본 연산자**이기
  * 때문이다. 텍스트의 기본 연산자는 공백을 무시하는 `fuzzy` 다.

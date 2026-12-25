@@ -2,7 +2,8 @@
 import { replaceable } from "../../replaceable";
 import type { FilterField } from "kokotable/engine";
 import { useDateFilter, usePeriodFilter, type PeriodMode } from "kokotable/renderers/core";
-import { SingleSelect, useSlotClass } from "../../kit";
+import { SingleSelect } from "../../kit";
+import { useFilterInputClass } from "../filterInputClass";
 import { OperatorMenu } from "./OperatorMenu";
 import { DateField, DateRangeField } from "./DateInput";
 
@@ -10,7 +11,7 @@ import { DateField, DateRangeField } from "./DateInput";
 
 function PeriodModeInput({ field, mode }: { field: FilterField; mode: PeriodMode }) {
   const period = usePeriodFilter(field, mode);
-  const slot = useSlotClass("filterInput", { columnId: field.id });
+  const slot = useFilterInputClass({ columnId: field.id });
   return (
     <div style={slot.style} className={slot(period.className, "flex items-center gap-1")}>
       <OperatorMenu operator={field.operator} options={field.operatorOptions} onChange={field.onOperatorChange} />
@@ -33,7 +34,7 @@ function PeriodModeInput({ field, mode }: { field: FilterField; mode: PeriodMode
 /** 날짜 필터 — 한 날 · 기간 · 기간 이름표(이번 달 …) · 연 · 분기 · 월 고르기로 갈린다 */
 export const DateFilterInput = replaceable("DateFilterInput", function DateFilterInput({ field }: { field: FilterField }) {
   const date = useDateFilter(field);
-  const slot = useSlotClass("filterInput", { columnId: field.id });
+  const slot = useFilterInputClass({ columnId: field.id });
   if (date.periodMode) return <PeriodModeInput field={field} mode={date.periodMode} />;
   const operator = <OperatorMenu operator={field.operator} options={field.operatorOptions} onChange={field.onOperatorChange} />;
 

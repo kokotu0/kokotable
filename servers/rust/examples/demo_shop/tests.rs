@@ -1,7 +1,7 @@
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
 use axum::{Router, response::Response};
-use koko_table_server::{Db, TableRequest, run_table_request, run_table_request_with_sql};
+use kokotable_server::{Db, TableRequest, run_table_request, run_table_request_with_sql};
 use serde_json::{Value, json};
 use sqlx::AssertSqlSafe;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
@@ -252,6 +252,19 @@ async fn lookups_filter_sort_escape_wildcards_and_reject_invalid_limits() {
 }
 
 #[tokio::test]
+async fn unknown_request_keys_are_rejected() {
+    let app = super::router(seed().await).await.unwrap();
+    let spec = json!({"axes": [[], []], "values": [{"agg": "SUM", "source": "amount"}]});
+    for (path, body) in [
+        ("/orders/query", json!({"oops": 1})),
+        ("/orders/query", json!({"pagination": {"oops": 1}})),
+        ("/orders/pivot", json!({"request": {"oops": 1}, "spec": spec})),
+    ] {
+        assert_eq!(send(&app, path, Some(body)).await.status(), StatusCode::BAD_REQUEST);
+    }
+}
+
+#[tokio::test]
 async fn hidden_columns_and_oversized_pages_are_rejected() {
     let app = super::router(seed().await).await.unwrap();
     for path in ["customer_idx", "items.order_idx", "items.product.price"] {
@@ -296,7 +309,11 @@ async fn opens_the_provided_file_without_creating_or_modifying_it() {
     let readonly = super::open(&path).await.unwrap();
     assert!(sqlx::query("DELETE FROM products").execute(&readonly).await.is_err());
     let app = super::router(readonly.clone()).await.unwrap();
-    assert_eq!(ok(send(&app, "/health", None).await).await["ok"], true);
+    let package: Value = serde_json::from_str(include_str!("../../../../package.json")).unwrap();
+    assert_eq!(
+        ok(send(&app, "/health", None).await).await,
+        json!({ "ok": true, "contractVersion": package["koko"]["contractVersion"] })
+    );
     assert_eq!(query(&app, "products", json!({})).await["meta"]["total_count"], 3);
     drop(app);
     readonly.close().await;

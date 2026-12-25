@@ -2,12 +2,11 @@ import { pick } from "./selectMenu";
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useMemo } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
-import { defineTable } from "../../../packages/core/src/definition/types";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
+import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { TableContent, FormulaColumnSection } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
@@ -21,11 +20,10 @@ interface Row {
   [key: string]: unknown;
 }
 
-const helper = createColumnHelper<Row>();
-const baseColumns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "customer", header: "거래처" }),
-  helper.number({ key: "amount", header: "금액" }),
-  helper.number({ key: "quantity", header: "수량" }),
+const baseColumns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "customer", header: "거래처" },
+  { type: "number", key: "amount", header: "금액" },
+  { type: "number", key: "quantity", header: "수량" },
 ]);
 
 const rows: Row[] = [
@@ -286,7 +284,7 @@ describe("가상 열 — 수식 검증·평가 (서버 규칙 이식)", () => {
 // components.FilterArea 로 필터 구역을 바꾸면 화면이 쓰는 같은 검색 상태(source)와 계산 열 칸(children)을 받는다.
 // 계산 열 칸은 서버 모드 표에서만 그려진다 — 클라이언트 표에서는 children 이 비어 있다.
 describe("components.FilterArea — 화면의 검색 상태를 넘겨받는다", () => {
-  const definition = defineTable<Row>({
+  const definition = tableOptions<Row>({
     key: "vc-slot", columns: baseColumns, data: rows,
     features: { virtualColumns: { enableFilter: false } },
   });
@@ -299,7 +297,7 @@ describe("components.FilterArea — 화면의 검색 상태를 넘겨받는다",
       return <div data-testid="own-filter" />;
     }
     function Screen() {
-      const bundle = useTableFromDefinition(definition);
+      const bundle = useClientTable(definition);
       own = bundle.search;
       return <KokoTableScreen bundle={bundle} components={{ FilterArea: OwnFilter as never }} />;
     }
@@ -310,10 +308,18 @@ describe("components.FilterArea — 화면의 검색 상태를 넘겨받는다",
 
   it("인자를 안 받는 부품도 그대로 동작한다", () => {
     function Screen() {
-      const bundle = useTableFromDefinition(definition);
+      const bundle = useClientTable(definition);
       return <KokoTableScreen bundle={bundle} components={{ FilterArea: (() => <div>내 필터</div>) as never }} />;
     }
     render(<Screen />);
     expect(screen.getByText("내 필터")).toBeTruthy();
   });
+});
+
+it("목록을 줄인 열(reduce)은 수식에 쓸 필드로 내놓지 않는다 — 식은 행의 필드만 읽는다", () => {
+  const columns = defineColumns<{ amount: number; lines: Array<{ qty: number }> }>([
+    { type: "number", key: "amount", header: "금액" },
+    { type: "number", key: "lines.qty", reduce: "sum", header: "총 수량" },
+  ]);
+  expect(virtualColumnFields(columns)).toEqual([{ key: "amount", header: "금액" }]);
 });

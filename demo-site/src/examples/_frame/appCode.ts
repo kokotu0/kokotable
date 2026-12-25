@@ -3,13 +3,15 @@ import orderStatusSource from "../_shared/orderStatus.tsx?raw";
 import { DEMO_API, type DemoResource, type ExampleFeature, type ExampleMode, type ExampleControl, type ExampleControlValues } from "../_shared/contract";
 import { defaultRenderer, type DemoSettings } from "../../siteMode";
 import { describeControl, effectiveControls } from "./controls";
-import { RESOURCE_PARTS } from "./modelParts";
 import { rowTypeDeclarations } from "./rowTypes";
 import pivotSource from "../_shared/orderPivot.tsx?raw";
 import lookupSource from "../_shared/lookup.ts?raw";
 import sllFeedSource from "../_shared/sllFeed.ts?raw";
 import appearance from "./appearance.css?raw";
 
+const ROW_TYPE: Record<DemoResource, string> = {
+  orders: "OrderRow", customers: "CustomerRow", products: "ProductRow", order_items: "OrderLineRow",
+};
 
 /**
  * 예제 파일 → 앱에 그대로 붙일 코드.
@@ -120,7 +122,7 @@ export function toAppCode(
   const head = /^export default function \w+\((?:\{ (?:source(?:, opts)?|opts) \}: ExampleProps<\w+>)?\) \{$/m;
   if (!head.test(code)) return null;
   // 주문을 품목으로 펼치는 예제처럼 앱이 받는 행과 표에 그릴 행이 다를 수 있다.
-  const inputType = RESOURCE_PARTS[resource].rows[0]!;
+  const inputType = ROW_TYPE[resource];
   // `order_items` → `orderItems` — 앱 코드의 컴포넌트 이름
   const base = resource.replace(/_(\w)/g, (_m, c: string) => c.toUpperCase());
   const Base = `${base[0]!.toUpperCase()}${base.slice(1)}`;
@@ -244,7 +246,7 @@ export function ${pageName}(${withRows ? `{ rows }: { rows: ${inputType}[] | und
     .filter((c) => (c.when?.(values, { mode, searchMode }) ?? true) && !c.disabled?.(values, { mode, searchMode }))
     .map((c) => `${c.label} ${describeControl(c, values[c.key])}`).join(" · ");
   const comment = chosen ? `// 표 위 컨트롤: ${chosen} — 아래 선언의 값이 지금 고른 값이다\n` : "";
-  const install = `// 설치와 테마는 ${display.renderer} 안내서의 소개 및 설치 참고 (kokotable@1.2.0)\n`;
+  const install = `// 설치와 테마는 ${display.renderer} 안내서의 소개 및 설치 참고 (kokotable@1.3.0)\n`;
   return `${comment}${install}${code.replace(/\n{3,}/g, "\n\n").replace(/\n+$/, "\n")}${page}`;
 }
 

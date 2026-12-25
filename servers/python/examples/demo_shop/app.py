@@ -8,7 +8,7 @@
 - POST /{실습 자료}/query · /{실습 자료}/pivot    실거래와 한국 차트 표의 조회와 피벗
 - GET  /{orders,customers,products,order_items}/all    전체 행(JSON 배열) — 클라이언트 모드 비교용, gzip
   (order_items 는 품목 한 줄이 한 행이고 계산 열 line_total = 단가 × 수량이 실린다)
-- GET  /schema                             모델 · TableQuery 소스, ER 도식, 행 수, 표마다 앞 5행
+- GET  /schema                             ER 도식, 행 수, 표마다 앞 5행
 - GET  /lookups/{regions,categories}       선택지(글자 배열, 가나다순)
 - GET  /lookups/products?category=         상품(idx · 이름 · 분류) — 종속 필터의 하위 선택지
 - GET  /lookups/customers?region=&q=&limit= 고객(idx · 이름 · 등급 · 지역 · 시군)
@@ -39,9 +39,9 @@ from sqlalchemy import create_engine, func, inspect as sa_inspect, select
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session
 
-from koko_table_server import CONTRACT_VERSION, PivotSpec, TableQuery, response_to_json
-from koko_table_server.fastapi import QueryBody, SourceBody
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server import CONTRACT_VERSION, PivotSpec, TableQuery, response_to_json
+from kokotable_server.fastapi import QueryBody, SourceBody
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 from . import models, real_data, sql_capture, tablequery
 from .models import Customer, CustomerRow, Order, OrderItem, OrderLineRow, OrderRow, Product, ProductRow
@@ -81,7 +81,7 @@ RESOURCES: Dict[str, tuple[TableQuery, Any, Any]] = {
     "order_items": (tablequery.order_items, OrderItem, OrderLineRow),
 }
 
-app = FastAPI(title="koko-table demo shop", version=CONTRACT_VERSION)
+app = FastAPI(title="kokotable demo shop", version=CONTRACT_VERSION)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
@@ -199,7 +199,7 @@ def bake_all_rows() -> List[Path]:
     return written
 
 
-# ── 스키마 (놀이터의 모델 · TableQuery 패널) ──────────────────────
+# ── 스키마 (놀이터의 데이터 모델 패널) ──────────────────────
 
 _MERMAID_TYPES = {"INTEGER": "int", "VARCHAR": "string", "DATETIME": "datetime", "FLOAT": "float", "BOOLEAN": "bool"}
 
@@ -240,8 +240,6 @@ def schema_payload() -> Dict[str, Any]:
                 for row in result
             ]
     return {
-        "modelsSource": Path(models.__file__).read_text(encoding="utf-8"),
-        "tableQuerySource": Path(tablequery.__file__).read_text(encoding="utf-8"),
         "erDiagram": er_diagram(),
         "counts": counts,
         "samples": samples,

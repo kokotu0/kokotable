@@ -273,6 +273,97 @@
         ],
         "rowCount": 5
       }
+    },
+    {
+      "case": "검색어 안의 U+00A0 은 지운다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "김 철수",
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          4
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "검색어 안의 U+3000 은 지운다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "김　철수",
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          4
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "검색어 안의 탭은 지운다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "globalFilter": "김\t철수",
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          4
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "전역 검색에 크기 비교를 적으면 400",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"globalFilter": "김", "globalfilterFns": "greaterThan", "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detail": "globalfilterFns: 크기 비교(greaterThan)는 숫자 · 날짜 열에만 쓸 수 있다"}}
     }
   ]
 }

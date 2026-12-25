@@ -4,9 +4,9 @@ from pydantic import computed_field
 from sqlalchemy import func
 from sqlmodel import SQLModel, select
 
-from koko_table_server.query.expression import translate_computed_field
-from koko_table_server.query.grouping.aggregate import enrich_computed_fields
-from koko_table_server.request import TableRequest
+from kokotable_server.query.expression import translate_computed_field
+from kokotable_server.query.grouping.aggregate import enrich_computed_fields
+from kokotable_server.request import TableRequest
 
 from .models import OrderItem
 

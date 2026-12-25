@@ -111,6 +111,26 @@ function startText(draft: EditDraftSlot | undefined, initial: string): string {
   return kept?.from === initial ? kept.text : initial;
 }
 
+/**
+ * 치던 글을 자리에 두는 함수와, 둔 글을 표가 버렸는지 보는 함수 — 행 id 가 순번인 표는 그 자리에 다른 기록이 오면 버린다.
+ * @param slot - 치던 글을 둘 자리.
+ */
+function useKeptDraft(slot: EditDraftSlot | undefined) {
+  const kept = useRef(false);
+  return {
+    keep: (next: EditDraft | undefined) => {
+      kept.current = !!next;
+      slot?.write(next);
+    },
+    /** 버렸으면 한 번만 참 */
+    wasDropped: () => {
+      if (!slot || !kept.current || slot.read()) return false;
+      kept.current = false;
+      return true;
+    },
+  };
+}
+
 /** `useEditInput` 의 입력 — 편집기(`EditCell`)가 받는 것과 같다. */
 export interface UseEditInputOptions<T> {
   /** 이 칸의 편집 명세(종류 · 선택지). */
@@ -179,12 +199,13 @@ export function useEditInput<T>({
   const initial = editTextOf("text", value);
   // 날짜 칸의 글은 useDateEditInput 이 다룬다
   const draft = spec.kind === "date" || spec.kind === "datetime" ? undefined : slot;
+  const { keep, wasDropped } = useKeptDraft(draft);
   const [local, setLocal] = useState(() => startText(draft, initial));
   // 값이 밖에서 바뀌면 따라간다 — 렌더 중에 맞춘다. effect 로 하면 늦게 돈 effect 가 그 사이 친 글자를 옛 값으로 덮는다
   const [seen, setSeen] = useState(initial);
   /** 마지막으로 확정한 글 — 값을 모으기만 하고 되돌려 주지 않는 앱에는 원래 값으로 되돌린 것도 알려야 한다 */
   const committed = useRef(initial);
-  if (seen !== initial) {
+  if (wasDropped() || seen !== initial) {
     setSeen(initial);
     setLocal(initial);
     committed.current = initial;
@@ -195,7 +216,7 @@ export function useEditInput<T>({
   const typing = useRef<EventTarget>(undefined);
 
   const finish = (text: string) => {
-    draft?.write(undefined);
+    keep(undefined);
     committed.current = text;
     if (isNumber) {
       if (text.trim() === "") return onCommit(null);
@@ -206,7 +227,7 @@ export function useEditInput<T>({
   };
   // 입력이 사라져도 남게 치던 글을 밖에 둔다
   useEffect(() => {
-    draft?.write(local === committed.current || isUnreadable(typing.current)
+    keep(local === committed.current || isUnreadable(typing.current)
       ? undefined : { from: initial, text: local, commit: () => finish(local) });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [local, initial]);
@@ -239,7 +260,7 @@ export function useEditInput<T>({
     } else if (event.key === "Escape") {
       event.preventDefault();
       setLocal(initial);
-      draft?.write(undefined);
+      keep(undefined);
       setInvalid(false);
       // 원래 빈 칸이면 local 이 그대로라 남은 글이 화면에서 지워지지 않는다
       if (isUnreadable(event.target)) event.target.value = "";
@@ -323,6 +344,7 @@ export function useDateEditInput({
 }: UseDateEditInputOptions): UseDateEditInputReturn {
   const initial = splitDateValue(value);
   const initialKey = editTextOf("date", value);
+  const { keep, wasDropped } = useKeptDraft(draft);
   const [date, setDate] = useState(() => startText(draft, initialKey).split("\u0000")[0]!);
   const [time, setTime] = useState(() => startText(draft, initialKey).split("\u0000")[1]!);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -334,7 +356,7 @@ export function useDateEditInput({
   const committed = useRef<string | null>(null);
   // 값이 밖에서 바뀌면 따라간다 — 렌더 중에 맞춘다(위 useEditInput 과 같은 까닭)
   const [seen, setSeen] = useState(initialKey);
-  if (seen !== initialKey) {
+  if (wasDropped() || seen !== initialKey) {
     setSeen(initialKey);
     setDate(initial.date); setTime(initial.time); committed.current = null;
   }
@@ -357,7 +379,7 @@ export function useDateEditInput({
     const stamp = `${nextDate} ${withTime ? nextTime : ""}`;
     const original = nextDate === initial.date && (!withTime || nextTime === initial.time);
     const unchanged = original && committed.current === null;
-    draft?.write(undefined);
+    keep(undefined);
     if (unchanged || committed.current === stamp) {
       if (!persistent && cancelUnchanged && unchanged) onCancel?.();
       return;
@@ -370,7 +392,7 @@ export function useDateEditInput({
   // 입력이 사라져도 남게 치던 글을 밖에 둔다(위 useEditInput 과 같다)
   useEffect(() => {
     const text = `${date}\u0000${time}`;
-    draft?.write(text === initialKey || unreadable().length > 0 ? undefined : { from: initialKey, text, commit: () => commit() });
+    keep(text === initialKey || unreadable().length > 0 ? undefined : { from: initialKey, text, commit: () => commit() });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, time, initialKey]);
 
@@ -392,7 +414,7 @@ export function useDateEditInput({
       if (event.key === "Enter") { event.preventDefault(); commit(); unreadable()[0]?.reportValidity(); }
       else if (event.key === "Escape") {
         event.preventDefault();
-        setDate(initial.date); setTime(initial.time); draft?.write(undefined); setInvalid({ date: false, time: false });
+        setDate(initial.date); setTime(initial.time); keep(undefined); setInvalid({ date: false, time: false });
         for (const input of unreadable()) input.value = "";
         onCancel?.();
       }

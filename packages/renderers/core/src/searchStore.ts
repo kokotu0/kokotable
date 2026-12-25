@@ -137,7 +137,7 @@ export function createSearchStore(options: CreateSearchStoreOptions = {}): Searc
     _bind: (next) => {
       if (next && actions && actions !== next && isDevelopment() && typeof console !== "undefined") {
         console.warn(
-          "[koko-table] 이미 표가 이어진 검색 저장소(createSearchStore)에 둘째 표를 이었습니다 — 나중 표가 잡습니다. "
+          "[kokotable] 이미 표가 이어진 검색 저장소(createSearchStore)에 둘째 표를 이었습니다 — 나중 표가 잡습니다. "
           + "표마다 저장소를 따로 만드세요.",
         );
       }

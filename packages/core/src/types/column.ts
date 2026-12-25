@@ -2,7 +2,7 @@
  * 컬럼 정의 시 받는 타입 — 한눈에 보는 표.
  *
  * `TableColumnDef<T, V, Ext>` = TanStack `ColumnDef<T, V>` + 아래 세 필드.
- * `V` 는 셀 값 타입(helper 프리셋은 `key` 의 값 타입으로 추론한다. 점 경로는 `unknown`),
+ * `V` 는 셀 값 타입(`defineColumns` 의 열은 `key` 의 값 타입을 따른다),
  * `Ext` 는 `meta.custom` 의 타입(소비 앱 확장 슬롯. 기본 `{}`).
  *
  * | 위치 | 필드 | 뜻 |
@@ -15,29 +15,29 @@
  * | `TableColumnDef` | `filterLabel?: ReactNode` | 필터 패널 전용 라벨 (헤더가 ReactNode 일 때) |
  * | `FilterSpec` | `kind` | 필터 kind (`defineFilterKind` 객체 또는 등록된 id) — 있으면 연산자·판정·직렬화·문구·codec 의 근거 |
  * | `FilterSpec` | `variant` / `operators` / `defaultOperator` | 필터 UI 종류 · 허용 연산자 · 기본 연산자 (kind 가 있으면 kind 의 연산자로 좁혀진다) |
- * | `FilterSpec` | `render` / `hidden` / `detail` | 커스텀 입력 · 필터 제외 · "상세 조건" 그룹 |
- * | `FilterSpec` | `applyOnChange` / `debounceMs` | 값 변경 즉시 조회 · 그 지연(ms, 컬럼 단위가 `TableSearchOptions.debounceMs` 보다 우선) |
+ * | `FilterSpec` | `render` / `hidden` | 커스텀 입력 · 필터 제외 |
+ * | `FilterSpec` | `apply` / `debounceMs` | 이 칸을 거는 때(즉시 · 버튼) · 즉시 조회의 지연(ms, 컬럼 단위가 `TableSearchOptions.debounceMs` 보다 우선) |
  * | `FilterSpec` | `defaultValue` | 초기값 |
  *
- * `ColumnMeta` 는 **슬라이스의 합**이다. 키마다 쓰는 메서드/프리셋과 읽는 접근자가 **한 모듈**에 있고, 이 파일은 그 모듈들을
+ * `ColumnMeta` 는 **슬라이스의 합**이다. 키마다 읽는 접근자가 **한 모듈**에 있고, 이 파일은 그 모듈들을
  * `import type` 으로 모아 합칠 뿐이다. `meta?.x` 를 직접 읽지 말고 그 모듈의 접근자를 부른다.
  *
  * | 슬라이스 | 모듈 | 키 | 쓰는 곳 → 읽는 접근자 |
  * |---|---|---|---|
- * | `CoreMeta` | `columns/read.ts` | `dataType` · `visibility` · `selectOptions` · `enableAgg` · `aggregations` | 생성자 · `setVisibility` · `setOptions` · `setAgg` → `columnDataType` · `columnVisibility` · `selectOptionsOf` · `aggregationOf` |
- * | `HeaderMeta` | `columns/headerMeta.ts` | `align` · `headerAlign` · `headerTooltip` · `header` | `setAlign` · `setHeader({ label, tooltip, def })` → `headerMetaOf` |
- * | `CellDecorMeta` | `columns/cellDecor.ts` | `chip` · `placeholder` · `ellipsis` · `tooltip` · `format` | `setCell({ format, chip, placeholder, ellipsis, tooltip })` → `cellDecorOf` · `numberFormatOf` |
- * | `EditMeta` | `columns/editMeta.ts` | `edit` | `setEdit` → `editOf` · `editKindOf` · `editOptionsOf` |
- * | `SortMeta` | `sorting/sortMeta.ts` | `sortExpandsTo` | `setSort({ expandsTo })` → `sortExpandsToOf` |
- * | `DateFilterMeta` | `columns/dateMeta.ts` | `dateFilterMode` | `setFilter({ dateMode })` → `dateFilterModeOf` |
- * | `LinkMeta` | `columns/presets/link.ts` | `link` | `setCell({ link })` → `linkOf` |
- * | `RelationMeta` | `columns/presets/relation.ts` | `relationColumns` | `h.relation` → `relationColumnsOf` |
- * | `LinearMeta` | `columns/presets/linear.ts` | `linearConfig` | `h.linear` → `linearConfigOf` |
- * | `AggRenderMeta` | `columns/presets/composite.ts` | `aggRender` | `h.composite` → `aggRenderOf` |
- * | `CascadeMeta` | `columns/presets/cascade.ts` | `cascadeFilterLevels` | `options: cascade({ levels })` → `cascadeLevelsOf` |
- * | `DependentFilterSlice` | `columnFilters/dependentFilter.ts` | `dependentFilter` | `options: cascade({ dependsOn })` → `dependentFilterOf` |
+ * | `CoreMeta` | `columns/read.ts` | `dataType` · `visibility` · `selectOptions` · `enableAgg` · `aggregations` | 열의 `type` · `hidden` · `options` · `agg` → `columnDataType` · `columnVisibility` · `selectOptionsOf` · `aggregationOf` |
+ * | `HeaderMeta` | `columns/headerMeta.ts` | `align` · `headerAlign` · `headerTooltip` · `header` | `align` · `header: { label, tooltip, def }` → `headerMetaOf` |
+ * | `CellDecorMeta` | `columns/cellDecor.ts` | `chip` · `placeholder` · `ellipsis` · `tooltip` · `format` | `cell: { format, chip, placeholder, ellipsis, tooltip }` → `cellDecorOf` · `numberFormatOf` |
+ * | `EditMeta` | `columns/editMeta.ts` | `edit` | `edit` → `editOf` · `editKindOf` · `editOptionsOf` |
+ * | `SortMeta` | `sorting/sortMeta.ts` | `sortExpandsTo` | `sort: { expandsTo }` → `sortExpandsToOf` |
+ * | `DateFilterMeta` | `columns/dateMeta.ts` | `dateFilterMode` | `filter: { dateMode }` → `dateFilterModeOf` |
+ * | `LinkMeta` | `columns/link.ts` | `link` | `cell: { link }` → `linkOf` |
+ * | `RelationMeta` | `columns/relation.ts` | `relationColumns` | `type: "relation"` 의 `fields` → `relationColumnsOf` |
+ * | `LinearMeta` | `columns/linear.ts` | `linearConfig` | `type: "linear"` 의 `config` · `editor` → `linearConfigOf` |
+ * | `AggRenderMeta` | `columns/composite.ts` | `aggRender` | `type: "composite"` 의 `aggRender` → `aggRenderOf` |
+ * | `CascadeMeta` | `columns/cascade.ts` | `cascadeFilterLevels` | `options: cascade({ levels })` → `cascadeLevelsOf` |
+ * | `DependentFilterSlice` | `filters/dependentFilter.ts` | `dependentFilter` | `options: cascade({ dependsOn })` → `dependentFilterOf` |
  * | `OptionsMeta` | `columns/options.ts` | `optionsLoad` · `optionsAll` | `options: load(fn)` → `selectOptionsOf` · `optionsLoadingOf` |
- * | — | `columns/read.ts` | `custom?: Ext` | `setCustom` → `customOf` |
+ * | — | `columns/read.ts` | `custom?: Ext` | `custom` → `customOf` |
  *
  * 필터 값 타입은 셀 값 타입 `V` 와 **독립**이다(숫자 컬럼의 범위 필터는 `[number, number]`).
  * `filter.kind` 가 있으면 필터 값·연산자 타입은 kind 가 정한다(`FilterSpecOf<K>`, `FilterSpecInput`).
@@ -46,7 +46,7 @@
  */
 import type { ReactNode } from "react";
 import type { ColumnDef, RowData } from "@tanstack/react-table";
-import type { FilterSpecInput } from "../columnFilters/filter";
+import type { FilterSpecInput } from "../filters/filter";
 // 슬라이스 — 전부 `import type` 이라 런타임 순환이 없다
 import type { CoreMeta } from "../columns/read";
 import type { HeaderMeta } from "../columns/headerMeta";
@@ -54,12 +54,12 @@ import type { CellDecorMeta } from "../columns/cellDecor";
 import type { EditMeta } from "../columns/editMeta";
 import type { SortMeta } from "../sorting/sortMeta";
 import type { DateFilterMeta } from "../columns/dateMeta";
-import type { LinkMeta } from "../columns/presets/link";
-import type { RelationMeta } from "../columns/presets/relation";
-import type { LinearMeta } from "../columns/presets/linear";
-import type { AggRenderMeta } from "../columns/presets/composite";
-import type { CascadeMeta } from "../columns/presets/cascade";
-import type { DependentFilterSlice } from "../columnFilters/dependentFilter";
+import type { LinkMeta } from "../columns/link";
+import type { RelationMeta } from "../columns/relation";
+import type { LinearMeta } from "../columns/linear";
+import type { AggRenderMeta } from "../columns/composite";
+import type { CascadeMeta } from "../columns/cascade";
+import type { DependentFilterSlice } from "../filters/dependentFilter";
 import type { OptionsMeta } from "../columns/options";
 
 /**
@@ -82,7 +82,7 @@ export interface EditSpec<T extends RowData = any> {
    */
   variant?: "dropdown" | "chip" | "button";
   /**
-   * 고르기 목록 — 기본은 열의 선택지(`setFilter({ options })`, 참거짓 열이면 "참"·"거짓")다.
+   * 고르기 목록 — 기본은 열의 선택지(`options`, 참거짓 열이면 "참"·"거짓")다.
    * 행마다 좁힐 때만 함수 `(row, options) => options` 를 준다. 배열을 주면 열 선택지 대신 그 목록을 쓴다.
    */
   options?: SelectOption[] | ((row: T, options: SelectOption[]) => SelectOption[]);
@@ -125,24 +125,21 @@ export interface SelectOption {
 /** 코어가 열 정의에 써넣는 선택지 문구의 자리 */
 export type OptionLabelKey = "booleanTrue" | "booleanFalse" | "allOption";
 
-/**
- * 컬럼의 실제 데이터 타입. 필터 UI 종류(`FilterVariant`)와는 직교다.
- * `"select"` 는 `"enum"` 의 별칭이다(모든 판정에서 같게 취급) — 새 코드는 `"enum"` 을 쓴다.
- */
+/** 컬럼의 실제 데이터 타입. 필터 UI 종류(`FilterVariant`)와는 직교다. */
 export type ColumnDataType =
-  | "number" | "text" | "date" | "datetime" | "boolean" | "enum" | "select";
+  | "number" | "text" | "date" | "datetime" | "boolean" | "enum";
 
 /**
  * 날짜 열 필터의 범위 입력 방식 — `month` · `quarter` · `year` 는 그 기간 하나를 골라 범위로 채우고, `range` 는 시작·끝 날짜를 직접 넣는다.
- * 열에서는 `setFilter({ dateMode })` 로 정한다.
+ * 열에서는 `filter: { dateMode }` 로 정한다.
  */
 export type DateFilterMode = "month" | "quarter" | "year" | "range";
 
 /**
- * 컬럼 표시 — 표 축만 말한다. 필터 축은 `filter.hidden`(`setVisibility({ filter })`) 이 따로 정한다.
+ * 컬럼 표시 — 표 축만 말한다. 필터 축은 `filter.hidden` 이 따로 정한다. 열에서는 `hidden: true` 가 `"hidden"`, `hidden: "always"` 가 `"never"` 다.
  * - `"hidden"` — 기본 숨김. 열 표시 메뉴·프리셋으로 켤 수 있다.
  * - `"never"` — 영구 숨김. 토글·프리셋으로도 안 보이고 정렬·그룹·집계 후보·내보내기에서도 빠진다.
- *   필터는 **기본으로 같이 꺼지지만**(고스트 필터 방지) `filter: "visible"` 을 명시하면 남는다 —
+ *   필터는 **기본으로 같이 꺼지지만**(고스트 필터 방지) `filter.hidden: false` 면 남는다(`hidden: "always"` 가 그렇다) —
  *   통합 열이 이미 보여 주는 값을 필터로만 쓰고 싶을 때.
  */
 export type ColumnVisibility = "visible" | "hidden" | "never";
@@ -169,7 +166,7 @@ export type AggRenderFn = (values: AggRenderValues, column?: unknown) => ReactNo
  * 컬럼 메타 — 슬라이스의 합. 각 슬라이스는 자기 모듈이 쓰고 읽는다(파일 머리 표).
  *
  * 필터 관련 항목은 `FilterSpec` 에 있다(`filter.hidden` 등). `visibility` 는 순수하게 **컬럼 표시** 여부이며
- * 빌더(`setVisibility`)가 정의 시점에 확정해 둔다 — 읽는 쪽은 `columns/read.ts` 의 접근자를 쓰고 다시 해석하지 않는다.
+ * `defineColumns` 가 정의 시점에 확정해 둔다 — 읽는 쪽은 `columns/read.ts` 의 접근자를 쓰고 다시 해석하지 않는다.
  */
 export interface ColumnMeta<Ext = {}>
   extends CoreMeta, HeaderMeta, CellDecorMeta, EditMeta, SortMeta, DateFilterMeta,
@@ -189,7 +186,7 @@ export interface ColumnMeta<Ext = {}>
  *
  * `V` 의 기본값이 `any` 인 이유: `ColumnDef<T, V>` 는 `cell` 콜백 때문에 `V` 에 반변이라
  * `TableColumnDef<T, number>` 가 `TableColumnDef<T, unknown>` 에 들어가지 않는다.
- * helper 가 값 타입을 추론해 내놓는 컬럼을 `TableColumnDef<T>` 파라미터가 그대로 받으려면
+ * 값 타입이 정해진 컬럼을 `TableColumnDef<T>` 파라미터가 그대로 받으려면
  * 기본값이 `any` 여야 한다 (기존 호출부는 전부 `TableColumnDef<T, any>` 를 받고 있었다).
  */
 export type TableColumnDef<T extends RowData, V = any, Ext = {}> = ColumnDef<T, V> & {
@@ -223,22 +220,51 @@ export type Path<T, D extends 0 | 1 | 2 | 3 = 3> =
       }[Extract<keyof T, string>];
 
 /**
- * 컬럼 `key` 에 올 수 있는 것 — 행 타입의 키·점 경로를 **후보로 띄우되 아무 문자열도 받는다**.
- *
- * `(string & {})` 가 핵심이다. 그냥 `Path<T> | string` 이면 유니온이 `string` 으로 접혀 후보가 사라진다.
- * 행에 없는 키(표시 전용 열, 서버가 접어 보내는 기간 잎 `2026-09-19__views` 등)도 그대로 통과한다.
+ * `Path` 처럼 점 경로를 풀되 **목록 안으로도** 들어간다 (`"details.product.name"`). 관계 열의 안쪽 필드 후보다.
+ * 값의 안쪽을 타입이 모르면(`unknown` · 글자 목록 · 행에 없는 이름) 아무 문자열이나 받는다.
  */
-export type ColumnKey<T> = Path<T> | (string & {});
+export type RelationPath<V> = [DeepPath<NonNullable<V>>] extends [never] ? string : DeepPath<NonNullable<V>>;
+
+/**
+ * 행에서 시작해 **목록을 하나라도 지나는** 경로 (`"details.quantity"`) — `Path` 가 멈추는 자리의 안쪽이다. 깊이는 `Path` 처럼 3단까지.
+ * 값의 안쪽을 타입이 모르면(`unknown`) 그 아래는 아무 이름이나 받는다.
+ */
+export type ListPath<T, D extends 0 | 1 | 2 | 3 = 3> =
+  [D] extends [0] ? never
+    : T extends PathLeaf ? never
+      : {
+        [K in Extract<keyof T, string>]:
+          unknown extends T[K] ? `${K}.${string}`
+            : NonNullable<T[K]> extends readonly unknown[] ? `${K}.${DeepPath<NonNullable<T[K]>, Prev[D]>}`
+            : NonNullable<T[K]> extends PathLeaf ? never : `${K}.${ListPath<NonNullable<T[K]>, Prev[D]>}`;
+      }[Extract<keyof T, string>];
+
+type DeepPath<T, D extends 0 | 1 | 2 | 3 = 3> =
+  [D] extends [0] ? never
+    // 목록의 목록은 풀지 않는다 — 자기 목록을 담는 타입(json)이면 끝나지 않는다
+    : T extends readonly (infer E)[] ? DeepPath<Exclude<NonNullable<E>, readonly unknown[]>, D>
+      : T extends PathLeaf ? never
+        : {
+          [K in Extract<keyof T, string>]: K | `${K}.${DeepPath<NonNullable<T[K]>, Prev[D]>}`;
+        }[Extract<keyof T, string>];
 
 /**
  * 행 타입 `T` 에서 키 `K` 의 값 타입. **점 경로도 푼다**. 어느 쪽도 아니면 `unknown`.
- * helper 프리셋이 `key` 리터럴로 `TableColumnDef<T, V>` 의 `V` 를 추론하는 데 쓴다.
+ * `defineColumns` 가 `key` 로 셀 값 타입을 정하는 데 쓴다.
  */
 export type ValueOfKey<T, K extends string> =
   K extends keyof T ? T[K]
     : K extends `${infer Head}.${infer Rest}`
       ? Head extends keyof T ? ValueOfKey<NonNullable<T[Head]>, Rest> : unknown
       : unknown;
+
+/** `ListPath` 의 끝에 있는 값 하나의 타입 — 목록은 그 안의 것으로 푼다 */
+export type ItemOfKey<T, K extends string> =
+  T extends readonly (infer E)[] ? ItemOfKey<NonNullable<E>, K>
+    : K extends keyof T ? T[K]
+      : K extends `${infer Head}.${infer Rest}`
+        ? Head extends keyof T ? ItemOfKey<NonNullable<T[Head]>, Rest> : unknown
+        : unknown;
 
 /**
  * 이종 컬럼 배열.

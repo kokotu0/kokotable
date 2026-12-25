@@ -7,7 +7,7 @@ from pydantic import computed_field
 from sqlalchemy import func
 from sqlmodel import SQLModel, select
 
-from koko_table_server import TableQuery
+from kokotable_server import TableQuery
 
 from .demo_shop.models import Customer, Order, OrderItem
 
@@ -24,7 +24,7 @@ class ArithmeticLineRow(SQLModel):
 
 
 # 단순 산술 getter 는 응답 값을 만들고 필터·정렬용 SQL 로도 자동 발견된다.
-arithmetic_lines = TableQuery(OrderItem, ArithmeticLineRow)
+arithmetic_lines = TableQuery(select(OrderItem), request=ArithmeticLineRow, response=ArithmeticLineRow)
 
 
 class ProjectedLineRow(SQLModel):
@@ -46,7 +46,6 @@ line_source = (
     )
     .join(Order, Order.idx == OrderItem.order_idx)
     .outerjoin(Customer, Customer.idx == Order.customer_idx)
-    .subquery("computed_lines")
 )
 
-projected_lines = TableQuery.from_selectable(line_source, ProjectedLineRow)
+projected_lines = TableQuery(line_source, response=ProjectedLineRow)

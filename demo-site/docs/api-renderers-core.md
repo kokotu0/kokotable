@@ -129,7 +129,7 @@ interface CellEditorProps<T extends RowData>
 셀 렌더러 레지스트리 — 설계 문서 4절.
 
 해석 순서(`renderCellValue`):
-1. 컬럼 `cell`(코어 포맷터·`setCell`) 결과가 `ctx.renderedValue` 로 들어온다 — 항상 먼저.
+1. 컬럼 `cell`(코어 포맷터 · 앱의 렌더러) 결과가 `ctx.renderedValue` 로 들어온다 — 항상 먼저.
 2. 값이 비었고 `meta.placeholder` 가 있으면 `placeholder` 정의 → 끝.
 3. `when(ctx)` 가 참인 정의 중 `order` 오름차순(같으면 등록 순) 첫 것 → 없으면 `id === meta.dataType` 이고 `when` 이 없는 정의
    → 없으면 `renderedValue` 그대로.
@@ -1500,7 +1500,7 @@ interface RelationValueInput
 | `value` | `string` | 해당 없음 (필수) | 칸에 보일 값(글자). 불리언은 `"true"` / `"false"`. |
 | `options` | `Array<{ value: string; label: string; parent?: string }>` | 해당 없음 (필수) | 선택지 — `boolean` 은 예/아니오, `select` 는 하위 컬럼 선택지, `tree` 는 `parent` 로 이어진 나무 선택지. |
 | `paths?` | `string[]` | 미기재 | `tree` 칸의 고른 경로 목록. |
-| `load?` | `() => Promise<Array<{ value: string \| number; label: string; parent?: string \| number }>>` | 미기재 | `tree` 칸의 선택지를 불러오는 함수(하위 컬럼 `loadOptions`) — 있으면 `options` 대신. |
+| `load?` | `() => Promise<Array<{ value: string \| number; label: string; parent?: string \| number }>>` | 미기재 | `tree` 칸의 선택지를 불러오는 함수(하위 컬럼의 `load(fn)`) — 있으면 `options` 대신. |
 | `parse` | `(raw: string) => RelationCondition["value"]` | 해당 없음 (필수) | 칸 글자 → 조건 값. |
 | `placeholder` | `string` | 해당 없음 (필수) | 글자 칸의 자리표시. |
 
@@ -2583,7 +2583,7 @@ interface UseSearchBarOptions<T extends RowData = RowData>
 | `isDirty?` | `boolean` | 미기재 | 아직 검색하지 않은 변경이 있나 — 있으면 검색 단추를 강조한다. |
 | `disabled?` | `boolean` | 미기재 | 단추를 끈다. |
 | `autoApply?` | `boolean` | 미기재 | 입력하면 바로 조회하는 방식인가(`searchMode === "auto"`) — 검색 단추 대신 '자동 조회' 안내를 둔다. |
-| `searchButton?` | `boolean` | 미기재 | auto 방식이어도 검색 단추를 둔다 — 즉시 반영을 끈 칸(`filter.applyOnChange: false`)이 있을 때. |
+| `searchButton?` | `boolean` | 미기재 | auto 방식이어도 검색 단추를 둔다 — 즉시 반영을 끈 칸(`filter.apply: "button"`)이 있을 때. |
 
 관련: [`TableSearch`](api-engine.md#tablesearch)
 
@@ -2843,7 +2843,7 @@ type VirtualColumnInput = Omit<VirtualColumn, "slotKey">;
 
 식 열 수식 문법 — 토큰화·검증 (평가는 `formulaColumns/evaluate.ts`).
 
-서버 `servers/python/src/query/expression.py` 의 문법을 그대로 옮겼다. 서버가 400 을
+서버 `servers/python/src/kokotable_server/query/expression.py` 의 문법을 그대로 옮겼다. 서버가 400 을
 줄 식은 **여기서 먼저 거른다** — 다이얼로그가 저장을 막고 이유를 보여 줄 수 있어야 하고,
 URL·프리셋에서 들어온 식(`sanitizeSearchState`)도 같은 규칙으로 걸러야 한다.
 그래서 문법은 core 에 하나만 두고 mui 는 이것을 다시 내보낸다.
@@ -3364,7 +3364,7 @@ function editingOf<T extends RowData>(definition: Pick<TableDefinition<T>, "colu
 
 ### `errorStatus`
 
-함수 · `packages/renderers/core/src/body/status.ts`
+함수 · `packages/core/src/server/transport.ts`
 
 axios(`response.status`)·fetch 래퍼(`status`) 양쪽에서 HTTP 상태를 읽는다
 
@@ -4255,7 +4255,7 @@ function resolveAggregateCell<T extends RowData>(props: ResolveAggregateCellOpti
 함수 · `packages/renderers/core/src/cellAlign.ts`
 
 컬럼 정렬 — **헤더·본문 셀·그룹 행 집계 셀이 같은 값**을 쓴다.
-우선순위: 컬럼 `setAlign`(`headerMetaOf(column).align`) > 표 옵션(`TableContent cellAlign` /
+우선순위: 컬럼 `align`(`headerMetaOf(column).align`) > 표 옵션(`TableContent cellAlign` /
 `features.cellAlign` / Provider `defaults.cellAlign`) > `DEFAULT_CELL_ALIGN`(center).
 dataType 으로 자동 판정하지 않는다 — 숫자만 오른쪽, 나머지 왼쪽 식으로 갈라 놓으면 그룹 집계와
 어긋나 보였고, 화면마다 기준이 달라졌다. 타입별 정렬이 필요하면 컬럼 정의에서 명시한다.
@@ -5479,7 +5479,7 @@ function useGroupingSettings<T extends RowData>(props: UseGroupingSettingsOption
 열 메뉴 · 우클릭을 한곳에서 계산한다. 화면 키트는 `<th>` 에 `className` · `dragHandlers` · `onContextMenu` 를 붙이고
 `renderContext(기본 내용)` 으로 헤더 정의의 `render`/`slots` 를 부른다.
 
-정의 적용 순서: `headerDef` → `setHeader({ label, def })`(id 또는 정의) → Provider `headers[]` 중 `when` 이 참인 첫 정의 → 기본.
+정의 적용 순서: `headerDef` → 열의 `header: { label, def }`(id 또는 정의) → Provider `headers[]` 중 `when` 이 참인 첫 정의 → 기본.
 
 ```ts
 function useHeaderCell<T extends RowData>(header: Header<T, unknown>, options?: UseHeaderCellOptions<T>): UseHeaderCellReturn<T>
@@ -6546,7 +6546,7 @@ function virtualColumnDefs<T extends RowData>(spec: Record<string, VirtualColumn
 함수 · `packages/renderers/core/src/formulaColumns/virtualColumnDefs.ts`
 
 수식에 참조할 수 있는 필드 목록 — `describeColumns(columns)` 로 컬럼 id·헤더를 뽑는다.
-표시 전용 컬럼(`koko-`)과 값 보관 전용(`visibility: "never"`) 컬럼, 식 열 자신(`vc_`)은 제외한다.
+표시 전용 컬럼(`koko-`)과 값 보관 전용(`visibility: "never"`) 컬럼, 식 열 자신(`vc_`), 목록을 줄인 열(`reduce`)은 제외한다.
 
 ```ts
 function virtualColumnFields<T extends RowData>(columns: TableColumnDefs<T>, options?: { slotPrefix?: string }): VirtualColumnField[]

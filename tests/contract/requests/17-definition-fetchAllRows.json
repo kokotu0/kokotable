@@ -5,7 +5,7 @@
     "columnFilterFns": {},
     "pagination": {
       "pageIndex": 0,
-      "pageSize": 999999
+      "pageSize": 50000
     }
   }
 }

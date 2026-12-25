@@ -19,10 +19,10 @@ from typing import Any, Dict, List, Optional
 import pytest
 from pydantic import BaseModel
 from sqlalchemy.dialects import postgresql
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from koko_table_server import HTTPException, TableQuery, TableRequest
-from koko_table_server.query.expression import ExpressionParser
+from kokotable_server import ALL_ROWS, HTTPException, TableQuery, TableRequest, response_to_json
+from kokotable_server.query.expression import ExpressionParser
 
 from .models import Order
 
@@ -32,11 +32,10 @@ class OrderRow(BaseModel):
 
     idx: int
     amount: float
-    # 날짜 결과 식이 경로 경계에 막히지 않고 식 검사까지 가도록 응답 모델에 둔다.
     created_at: Optional[datetime] = None
 
 
-ORDERS = TableQuery(Order, OrderRow)
+ORDERS = TableQuery(select(Order), response=OrderRow)
 
 
 def run(session: Session, expr: str, **payload: Any):
@@ -51,8 +50,8 @@ def rejected(session: Session, expr: str) -> str:
     return str(exc.value.detail)
 
 
-def vc_values(rows: List[OrderRow]) -> Dict[int, Optional[float]]:
-    return {row.idx: (row.model_extra or {}).get("vc") for row in rows}
+def vc_values(response) -> Dict[int, Optional[float]]:
+    return {row["idx"]: row.get("vc") for row in response_to_json(response)["data"]}
 
 
 # --------------------------------------------------------------------------- shape
@@ -89,14 +88,14 @@ def test_malformed_expression_is_400_over_http(engine) -> None:
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from koko_table_server.fastapi import table_query_router
+    from kokotable_server.fastapi import table_query_router
 
     def get_session():
         with Session(engine) as session:
             yield session
 
     app = FastAPI()
-    app.include_router(table_query_router(Order, get_session, prefix="/orders"))
+    app.include_router(table_query_router(ORDERS, get_session, scope=ALL_ROWS, prefix="/orders"))
     response = TestClient(app).post(
         "/orders/query", json={"virtualColumns": {"vc": {"expr": "{amount} *", "type": "number"}}}
     )
@@ -132,12 +131,12 @@ def test_python_none_propagates_through_later_operators() -> None:
 
 
 def test_rows_get_none_for_division_by_zero(session: Session) -> None:
-    rows = run(session, "{amount} / 0").data
+    rows = run(session, "{amount} / 0")
     assert vc_values(rows) == {1: None, 2: None, 3: None, 4: None, 5: None}
 
 
 def test_rows_still_divide_normally(session: Session) -> None:
-    rows = run(session, "{amount} / 2").data
+    rows = run(session, "{amount} / 2")
     assert vc_values(rows)[1] == 750
 
 
@@ -215,7 +214,7 @@ def test_boolean_filter_means_nonzero(session: Session, value: Any, expected: Li
 
 
 def test_boolean_filter_agrees_with_row_values(session: Session) -> None:
-    rows = vc_values(run_bool(session, "{idx} - 3").data)
+    rows = vc_values(run_bool(session, "{idx} - 3"))
     assert rows == {1: True, 2: True, 3: False, 4: True, 5: True}
     assert bool_filter(session, "{idx} - 3", True) == sorted(i for i, v in rows.items() if v is True)
     assert bool_filter(session, "{idx} - 3", False) == sorted(i for i, v in rows.items() if v is False)
@@ -224,7 +223,7 @@ def test_boolean_filter_agrees_with_row_values(session: Session) -> None:
 def test_boolean_null_is_neither_true_nor_false(session: Session) -> None:
     # idx 3 divides by zero - no value, like the row (None) and the client (null)
     expr = "{idx} / ({idx} - 3)"
-    assert vc_values(run_bool(session, expr).data)[3] is None
+    assert vc_values(run_bool(session, expr))[3] is None
     assert bool_filter(session, expr, True) == [1, 2, 4, 5]
     assert bool_filter(session, expr, False) == []
     assert bool_filter(session, expr, "EMPTY") == [3]
@@ -246,15 +245,15 @@ def test_boolean_count_true_counts_rows(session: Session) -> None:
             "aggregation": {"vc": ["count_true"]},
         }
     )
-    response = TableQuery(Order, OrderRow, extra_paths=["status"]).run(session, request)
+    response = ORDERS.run(session, request)
     by_status = {node.group_value: node.aggregates["vc"]["count_true"] for node in response.groups.nodes}
     # DONE: idx 1, 2, 4 (all nonzero) - as numbers the sum would be -2 + -1 + 1 = -2
     assert by_status == {"완료": 3, "대기": 0, "취소": 1}
 
 
 def test_boolean_sql_is_not_equal_zero() -> None:
-    from koko_table_server.query.scope import ColumnInspector
-    from koko_table_server.request import VirtualColumnDef
+    from kokotable_server.query.scope import ColumnInspector
+    from kokotable_server.request import VirtualColumnDef
 
     inspector = ColumnInspector(Order)
     inspector.register_virtual_columns({"vc": VirtualColumnDef(expr="{idx} - 1", type="boolean")})
@@ -269,14 +268,12 @@ def test_boolean_sql_is_not_equal_zero() -> None:
 
 def test_row_value_is_the_sql_value_for_a_missing_date(session: Session) -> None:
     """날짜가 없는 행의 EXTRACT 는 0 이 아니라 null — 거르는 값(`isEmpty`)과 같다."""
-    table = TableQuery(Order, OrderRow, extra_paths=["planned_process_date"])
-
     def day(**payload: Any):
         vc = {"vc": {"expr": "EXTRACT('day', {planned_process_date})", "type": "number"}}
-        return table.run(session, TableRequest.model_validate({"virtualColumns": vc, **payload})).data
+        return ORDERS.run(session, TableRequest.model_validate({"virtualColumns": vc, **payload}))
 
     rows = vc_values(day())
-    empty = day(columnFilters=[{"id": "vc", "value": True}], columnFilterFns={"vc": "isEmpty"})
+    empty = day(columnFilters=[{"id": "vc", "value": True}], columnFilterFns={"vc": "isEmpty"}).data
     assert rows[1] == 11
     assert {row.idx for row in empty} == {idx for idx, value in rows.items() if value is None}
     assert empty
@@ -284,7 +281,7 @@ def test_row_value_is_the_sql_value_for_a_missing_date(session: Session) -> None
 
 def test_row_value_epoch_matches_filter(session: Session) -> None:
     """epoch 는 SQL 이 계산한 값 그대로(시간대 없는 시각을 UTC 로 센다) — 프로세스 시간대를 타지 않는다."""
-    rows = vc_values(run(session, "EXTRACT('epoch', {created_at})").data)
+    rows = vc_values(run(session, "EXTRACT('epoch', {created_at})"))
     epoch = rows[1]
     matched = run(
         session,

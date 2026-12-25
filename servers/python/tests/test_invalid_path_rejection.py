@@ -5,13 +5,15 @@
 
 import pytest
 from pydantic import ValidationError
+from sqlmodel import select
 
-from koko_table_server import ALLOW_ALL_PATHS
-from koko_table_server.errors import HTTPException
-from koko_table_server.query.builder import QueryBuilder
-from koko_table_server.request import ColumnFilter, Pagination, Sorting, TableRequest
+from kokotable_server import TableQuery
+from kokotable_server.errors import HTTPException
+from kokotable_server.request import ColumnFilter, Pagination, Sorting, TableRequest
 
 from .models import Order
+
+ORDERS = TableQuery(select(Order))
 
 
 def _request(**kw) -> TableRequest:
@@ -24,13 +26,13 @@ def _request(**kw) -> TableRequest:
     )
 
 
-def _build(request: TableRequest) -> QueryBuilder:
-    return QueryBuilder(Order, request=request).apply_table_request()
+def _build(request: TableRequest) -> str:
+    """거절하지 않은 요청의 WHERE 절."""
+    return str(ORDERS.select(request)).partition("WHERE ")[2]
 
 
 def test_valid_filter_passes() -> None:
-    builder = _build(_request(fns={"name": "contains"}, filters=[ColumnFilter(id="name", value="SO")]))
-    assert builder.invalid_paths == []
+    assert "kts_order.name" in _build(_request(fns={"name": "contains"}, filters=[ColumnFilter(id="name", value="SO")]))
 
 
 def test_unknown_column_filter_is_rejected() -> None:
@@ -55,7 +57,7 @@ def test_unknown_sort_column_is_rejected() -> None:
 
 
 def test_empty_request_passes() -> None:
-    assert _build(_request()).invalid_paths == []
+    assert "kts_order.name" not in _build(_request())
 
 
 # --- enum values -----------------------------------------------------------------
@@ -67,13 +69,11 @@ def test_empty_request_passes() -> None:
 
 
 def test_enum_value_label_passes() -> None:
-    builder = _build(_request(fns={"status": "inArray"}, filters=[ColumnFilter(id="status", value=["완료"])]))
-    assert builder.invalid_paths == []
+    assert "kts_order.status" in _build(_request(fns={"status": "inArray"}, filters=[ColumnFilter(id="status", value=["완료"])]))
 
 
 def test_enum_member_name_passes() -> None:
-    builder = _build(_request(fns={"status": "inArray"}, filters=[ColumnFilter(id="status", value=["DONE"])]))
-    assert builder.invalid_paths == []
+    assert "kts_order.status" in _build(_request(fns={"status": "inArray"}, filters=[ColumnFilter(id="status", value=["DONE"])]))
 
 
 def test_unknown_enum_value_is_rejected() -> None:
@@ -97,18 +97,15 @@ def test_equals_with_unknown_enum_value_is_rejected() -> None:
 
 def test_partial_match_operators_are_not_checked() -> None:
     for filter_fn in ("contains", "fuzzy", "startsWith"):
-        builder = _build(_request(fns={"status": filter_fn}, filters=[ColumnFilter(id="status", value="완")]))
-        assert builder.invalid_paths == [], filter_fn
+        assert "kts_order.status" in _build(_request(fns={"status": filter_fn}, filters=[ColumnFilter(id="status", value="완")]))
 
 
 def test_empty_sentinel_is_not_rejected() -> None:
-    builder = _build(_request(fns={"status": "inArray"}, filters=[ColumnFilter(id="status", value=["EMPTY", "완료"])]))
-    assert builder.invalid_paths == []
+    assert "kts_order.status" in _build(_request(fns={"status": "inArray"}, filters=[ColumnFilter(id="status", value=["EMPTY", "완료"])]))
 
 
 def test_non_enum_column_is_unaffected() -> None:
-    builder = _build(_request(fns={"name": "inArray"}, filters=[ColumnFilter(id="name", value=["SO-20240115-003"])]))
-    assert builder.invalid_paths == []
+    assert "kts_order.name" in _build(_request(fns={"name": "inArray"}, filters=[ColumnFilter(id="name", value=["SO-20240115-003"])]))
 
 
 def test_number_column_rejects_uncastable_text() -> None:
@@ -155,22 +152,6 @@ def test_unknown_grouping_column_is_rejected(grouping, transforms) -> None:
     request.grouping = grouping
     request.groupingTransforms = transforms
     with pytest.raises(HTTPException) as exc:
-        QueryBuilder(Order, request=request, allowed_paths=ALLOW_ALL_PATHS).apply_table_request()
+        ORDERS.select(request)
     assert exc.value.status_code == 400
     assert "nam" in str(exc.value.detail)
-
-
-@pytest.mark.parametrize("leave", [lambda b: b.build(), lambda b: b.subquery(), lambda b: b.get_row_count_query()])
-def test_applying_filters_one_by_one_still_rejects_bad_values(leave) -> None:
-    """`apply_column_filter` 만 부른 빌더도 틀린 조건을 버린 채 전량을 내보내지 않는다."""
-    builder = QueryBuilder(Order, request=_request(fns={"amount": "equals"}, filters=[ColumnFilter(id="amount", value="abc")]))
-    with pytest.raises(HTTPException) as exc:
-        leave(builder.apply_column_filter())
-    assert exc.value.status_code == 400
-    assert "amount" in str(exc.value.detail)
-
-
-def test_server_filter_reaches_the_query_without_apply_table_request() -> None:
-    """모듈 설명의 `QueryBuilder(Sales).add_column_filter(...).build()` 가 정말 거른다."""
-    sql = str(QueryBuilder(Order).add_column_filter("region", "equals", "서울").build())
-    assert "region" in sql.split("WHERE")[1] and "deleted" in sql.split("WHERE")[1]

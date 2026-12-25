@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDef, TableColumnDefs } from "../types/column";
-import type { DependentFilterSlice } from "../columnFilters/dependentFilter";
+import type { DependentFilterSlice } from "../filters/dependentFilter";
 import type { OptionsMeta } from "../columns/options";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { loadsMade, madeAt } from "../columns/props";
 import { flattenColumnDefs } from "../columns/read";
 

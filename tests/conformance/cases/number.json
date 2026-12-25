@@ -788,6 +788,55 @@
         ],
         "rowCount": 14
       }
+    },
+    {
+      "case": "숫자 글자의 앞뒤 공백은 지운다 — 줄바꿈 없는 공백(U+00A0)도",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "amount", "value": " 1500 "}], "columnFilterFns": {"amount": "equals"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 6, 13], "rowCount": 3}
+    },
+    {
+      "case": "밑줄로 끊은 수는 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "amount", "value": "1_500"}], "columnFilterFns": {"amount": "equals"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "숫자 컬럼에 '1_500' 를 넣을 수 없다"}}
+    },
+    {
+      "case": "숫자 칸을 글자로 찾을 때도 밑줄로 끊은 수는 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "amount", "value": "1_500"}], "columnFilterFns": {"amount": "contains"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "숫자 컬럼에 '1_500' 를 넣을 수 없다"}}
+    },
+    {
+      "case": "전각 숫자는 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "amount", "value": "１５００"}], "columnFilterFns": {"amount": "equals"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "숫자 컬럼에 '１５００' 를 넣을 수 없다"}}
+    },
+    {
+      "case": "공백 하나뿐인 목록의 between 은 빈 값이라 값이 없는 행이다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "amount", "value": [" "]}], "columnFilterFns": {"amount": "between"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [7], "rowCount": 1}
+    },
+    {
+      "case": "in — 숫자 칸",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": [1500, "3000"]}], "columnFilterFns": {"amount": "in"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 3, 6, 9, 13], "rowCount": 5}
+    },
+    {
+      "case": "inArrayFilter — 숫자 칸의 값과 EMPTY",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount", "value": [800, "EMPTY"]}], "columnFilterFns": {"amount": "inArrayFilter"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 7], "rowCount": 2}
     }
   ]
 }

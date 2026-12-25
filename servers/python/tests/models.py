@@ -1,6 +1,6 @@
 """Small SQLModel schema used by the package tests.
 
-The column names mirror the ones the koko-table contract fixtures use
+The column names mirror the ones the kokotable contract fixtures use
 (``tests/contract/requests/*.json``): idx, name, status, amount, region,
 created_at, items (1:N), planned/actual process/finish dates.
 """
@@ -11,7 +11,9 @@ from typing import List, Optional
 
 from pydantic import NaiveDatetime
 from sqlalchemy import Column, Enum
-from sqlmodel import Field, Relationship, SQLModel
+from sqlmodel import Relationship, SQLModel
+
+from kokotable_server import Field
 
 
 class OrderStatus(str, enum.Enum):
@@ -32,13 +34,13 @@ class Order(SQLModel, table=True):
     )
     amount: float = 0
     region: Optional[str] = None
-    # sqlmodel >= 0.0.43에서 시간대 없는 시각을 쓰려면 필드에 명시해야 한다.
+    # sqlmodel >= 0.0.45에서 시간대 없는 시각을 쓰려면 필드에 명시해야 한다.
     created_at: NaiveDatetime = Field(default_factory=datetime.now)
     planned_process_date: Optional[NaiveDatetime] = None
     planned_finish_date: Optional[NaiveDatetime] = None
     actual_process_date: Optional[NaiveDatetime] = None
     actual_finish_date: Optional[NaiveDatetime] = None
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
 
     items: List["OrderItem"] = Relationship(back_populates="order")
 
@@ -50,7 +52,7 @@ class OrderItem(SQLModel, table=True):
     order_idx: int = Field(foreign_key="kts_order.idx")
     sku: str
     quantity: int = 1
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
 
     order: Optional[Order] = Relationship(back_populates="items")
 

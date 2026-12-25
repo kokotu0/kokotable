@@ -1,6 +1,6 @@
-# Rust 백엔드 (`koko-table-server-rs`)
+# Rust 백엔드 (`kokotable-server`)
 
-`koko-table-server-rs`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Rust 크레이트입니다. axum 같은 Rust 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. [SeaQuery](https://github.com/SeaQL/sea-query)로 SQL을 만들고 [sqlx](https://github.com/launchbadge/sqlx)로 실행합니다.
+`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Rust 크레이트입니다. axum 같은 Rust 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. [SeaQuery](https://github.com/SeaQL/sea-query)로 SQL을 만들고 [sqlx](https://github.com/launchbadge/sqlx)로 실행합니다.
 
 요청이 어떤 SQL이 되는지는 [백엔드 모듈이 하는 일](backend-modules.md)에, 함수와 타입의 전체 목록은 [Rust 백엔드 API](backend-rust-api.md)에 있습니다.
 
@@ -21,13 +21,13 @@ git clone https://github.com/kokotu0/kokotable.git
 ```toml
 # Cargo.toml
 [dependencies]
-koko-table-server-rs = { path = "kokotable/servers/rust", features = ["axum"] }
+kokotable-server = { path = "kokotable/servers/rust", features = ["axum"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 axum = "0.8"
 serde_json = "1"
 ```
 
-크레이트 이름은 `koko-table-server-rs`이고, 코드에서는 `koko_table_server`로 불러옵니다. `axum` 기능은 아래에서 쓰는 라우터를 추가합니다. SQLite는 함께 들어 있습니다.
+크레이트 이름은 `kokotable-server`이고, 코드에서는 `kokotable_server`로 불러옵니다. `axum` 기능은 아래에서 쓰는 라우터를 추가합니다. SQLite는 함께 들어 있습니다.
 
 <a id="3-표-선언"></a>
 <a id="주문과-연결된-고객-및-품목-공개하기"></a>
@@ -40,7 +40,7 @@ serde_json = "1"
 아래는 고객 한 명과 품목 여러 개가 연결된 주문의 예입니다. `src/main.rs`에 넣으세요.
 
 ```rust
-use koko_table_server::{ColumnType, Relation, Table};
+use kokotable_server::{ColumnType, Relation, Table};
 
 pub fn orders() -> Table {
     Table::new("orders")                                     // 데이터베이스의 테이블 이름
@@ -88,7 +88,7 @@ pub fn order_items() -> Table {
 | `computed` | 사칙연산 식으로 만드는 계산 열. 필터, 정렬, 그룹, 집계에도 쓸 수 있습니다. |
 | `relation` | 연결된 테이블([아래](#관계)) |
 | `soft_delete` | 삭제 표시 열. 참인 행은 모든 조회에서 빠집니다. |
-| `global_search` | 전역 검색에서 찾을 열. **적지 않으면 검색어가 적용되지 않습니다.** |
+| `global_search` | 전역 검색에서 찾을 열. 적지 않으면 공개한 텍스트 열을 모두 찾습니다. 여기에 적을 열과 관계는 먼저 선언하세요. |
 | `limits` | [요청 상한](#5-조회-범위와-상한) |
 | `aggregation` | [직접 만든 집계](#직접-만든-집계) |
 
@@ -115,7 +115,7 @@ pub fn order_items() -> Table {
 `router`에 표를 넘기면 표마다 `/{표 이름}/query`와 `/{표 이름}/pivot` 주소가 열립니다. 아래 코드는 `/api/orders/query`와 `/api/orders/pivot`을 만듭니다.
 
 ```rust
-use koko_table_server::{Db, axum::router};
+use kokotable_server::{Db, axum::router};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -131,25 +131,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### 이미 있는 연결 풀 쓰기
 
-앱에 PostgreSQL 풀이 있으면 `Db::from(pg_pool)`로 넘깁니다. SQLite 풀은 `koko_table_server::sqlite_pool_options()`로 만드세요. 전역 검색에 필요한 함수를 연결마다 등록합니다. 연결을 직접 열었다면 `register_sqlite_functions(&mut conn).await?`를 호출합니다.
+앱에 PostgreSQL 풀이 있으면 `Db::from(pg_pool)`로 넘깁니다. SQLite 풀은 `kokotable_server::sqlite_pool_options()`로 만드세요. 전역 검색에 필요한 함수를 연결마다 등록합니다. 연결을 직접 열었다면 `register_sqlite_functions(&mut conn).await?`를 호출합니다.
 
 <a id="axum-없이-요청-읽기"></a>
 
 ### 다른 웹 프레임워크
 
-axum이 아니어도 됩니다. 본문을 `TableRequest`로 읽어 `run_table_request`에 넘기세요.
+axum이 아니어도 됩니다. 본문을 `TableRequest`로 읽어 `run_table_request`에 넘기세요. **읽기 전에 `validate_keys`를 호출해야** 철자가 틀린 필드에 400을 돌려줍니다. 빠뜨리면 틀린 필드가 조용히 버려져 필터가 빠진 결과가 나갑니다. 이 함수는 `axum` 기능에 들어 있습니다.
 
 ```rust
-use koko_table_server::{TableError, TableRequest, TableResponse, run_table_request};
+use kokotable_server::{TableError, TableRequest, TableResponse, axum::validate_keys, run_table_request};
 
-async fn list_orders(db: &koko_table_server::Db, body: &[u8]) -> Result<TableResponse, TableError> {
-    let request: TableRequest = serde_json::from_slice(body)
-        .map_err(|error| TableError { status: 422, detail: error.to_string(), cause: None })?;
+async fn list_orders(db: &kokotable_server::Db, body: &[u8]) -> Result<TableResponse, TableError> {
+    let unreadable = |error: serde_json::Error| TableError { status: 422, detail: error.to_string(), cause: None };
+    let body: serde_json::Value = serde_json::from_slice(body).map_err(unreadable)?;
+    validate_keys(&body)?;
+    let request: TableRequest = serde_json::from_value(body).map_err(unreadable)?;
     run_table_request(db, &orders(), &request).await
 }
 ```
 
-오류가 나면 `error.status`를 상태 코드로, `{"detail": error.detail}`을 본문으로 보냅니다. 피벗 요청은 `PivotBody`로 읽고 `run_pivot(&db, &table, &body.spec, body.request.as_ref())`를 호출합니다.
+axum을 쓰면서 주소만 직접 만들 때의 코드는 저장소의 [`examples/connect/route.rs`](../../../servers/rust/examples/connect/route.rs)에 있습니다. 같은 폴더에 준비된 라우터와 SQLite, PostgreSQL 연결도 있습니다.
+
+오류가 나면 `error.status`를 상태 코드로, `{"detail": error.detail}`을 본문으로 보냅니다. 피벗 요청은 `validate_keys(&body["request"])`로 확인한 뒤 `PivotBody`로 읽고 `run_pivot(&db, &table, &body.spec, body.request.as_ref())`를 호출합니다.
 
 <a id="5-요청과-응답"></a>
 <a id="공통-시험-서버-실행하기"></a>
@@ -225,19 +229,22 @@ curl -s http://127.0.0.1:8791/orders/query -H 'Content-Type: application/json' -
 
 ```rust
 use axum::{Extension, Json, extract::State};
-use koko_table_server::{TableError, TableRequest, TableResponse, run_table_request};
+use kokotable_server::{TableError, TableRequest, TableResponse, axum::validate_keys, run_table_request};
 
 #[derive(Clone)]
 struct OrdersAccess;   // 미들웨어: request.extensions_mut().insert(OrdersAccess)
 
 async fn query_orders(
-    State(db): State<koko_table_server::Db>,
+    State(db): State<kokotable_server::Db>,
     access: Option<Extension<OrdersAccess>>,
-    Json(request): Json<TableRequest>,
+    Json(body): Json<serde_json::Value>,
 ) -> Result<Json<TableResponse>, TableError> {
     if access.is_none() {
         return Err(TableError { status: 401, detail: "로그인이 필요합니다".into(), cause: None });
     }
+    validate_keys(&body)?;   // 모르는 필드에 400
+    let request: TableRequest = serde_json::from_value(body)
+        .map_err(|error| TableError { status: 422, detail: error.to_string(), cause: None })?;
     Ok(Json(run_table_request(&db, &orders(), &request).await?))
 }
 ```
@@ -248,7 +255,7 @@ async fn query_orders(
 
 | 필드 | 뜻 | 기본값 |
 |---|---|---|
-| `max_page_size` | `pageSize`의 상한. 정하면 전체 행 조회도 거절합니다. | 없음 |
+| `max_page_size` | `pageSize`의 상한. 정하면 전체 행 조회(`pageSize: 999999`)도 거절합니다. | 없음 |
 | `max_group_expansion_limit` | 그룹을 펼칠 때 한 번에 받는 수 | `max_page_size`와 같음 |
 | `max_in_list` | 필터 값에 든 목록의 길이 | 10,000 |
 | `max_text_length` | 필터 문자열, 검색어, 식 열의 수식 길이 | 1,000자 |
@@ -293,9 +300,8 @@ let orders = orders().aggregation("p90", ColumnType::is_numeric, p90);
 같은 요청에는 같은 결과를 돌려줍니다. 다음 경우만 다릅니다.
 
 - 사용자별 행 범위를 정하는 옵션(`scope` · `where`)이 없습니다.
-- 계약에 없는 최상위 키를 무시합니다. Python도 같고, Node는 400을 돌려줍니다.
-- 1:N 관계의 열로 그룹이나 피벗을 요청하면 400입니다. Node도 같고, Python은 자식 행마다 한 줄로 계산합니다.
-- `global_search`를 적지 않으면 전역 검색을 하지 않습니다. Python과 Node는 허용한 텍스트 열을 찾습니다.
+- 1:N 관계의 열로 그룹이나 피벗을 요청하면 400입니다. Node도 같고, Python은 [자식의 값으로 묶고 부모는 그룹마다 한 번만 셉니다](grouping.md#품목의-열로-묶을-때).
+- 목록을 [`reduce`](computed-columns.md#목록의-값을-하나로-줄이기--reduce)로 줄인 열과 [목록 안의 목록](filters-structured.md#목록-안의-목록에-조건-걸기)에 거는 필터는 400입니다. Node도 같고, Python은 지원합니다.
 
 <a id="8-공통-시험-묶음-돌리기"></a>
 

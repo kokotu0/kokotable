@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   createRow, functionalUpdate, type OnChangeFn, type Row, type RowData, type RowSelectionState, type TableOptions,
 } from "@tanstack/react-table";
+import { editOf } from "../columns/editMeta";
+import { flattenColumnDefs } from "../columns/read";
 import type { TableColumnDefs } from "../types/column";
 import type { TableData } from "../types/data";
 import type { DataTable } from "../types/table";
@@ -139,8 +141,7 @@ export function useDefinitionSearch<T extends RowData>(definition: TableDefiniti
     initialOperators: definition.initialOperators,
   };
   // `TableSearchOptions.debounceMs` 는 1층이 지원할 때만 의미가 있다 — 없으면 무시된다
-  const debounce = definition.search?.debounceMs ?? definition.debounceMs;
-  if (debounce !== undefined) searchOptions.debounceMs = debounce;
+  if (definition.search?.debounceMs !== undefined) searchOptions.debounceMs = definition.search.debounceMs;
   if (definition.search?.mode !== undefined) searchOptions.searchMode = definition.search.mode;
   // 그룹핑 없이도 집계를 싣는다 — 옛 wire 와 맞추려는 소비자용
   if (definition.search?.alwaysSendAggregation !== undefined) {
@@ -242,17 +243,18 @@ function duplicateIdField(rows: ReadonlyArray<unknown>): string | undefined {
   return undefined;
 }
 
-/** 행 id 에 매인 상태(선택 · 펼침 · 행 편집)를 켠 정의인가 */
+/** 행 id 에 매인 상태(선택 · 펼침 · 표 안 편집)를 켠 정의인가 */
 function keepsRowState<T extends RowData>(definition: TableDefinition<T>): boolean {
-  return !!definition.row?.select || !!definition.row?.detail || definition.edit?.mode === "row";
+  if (definition.row?.select || definition.row?.detail || definition.edit?.mode === "row") return true;
+  return !definition.embed && definition.edit?.mode !== "modal" && flattenColumnDefs(definition.columns).some((column) => editOf(column)?.enabled);
 }
 
 /** 경고를 이미 낸 정의 key — 마운트·StrictMode 재실행마다 같은 말을 반복하지 않는다 */
 const rowIdWarned = new Set<string>();
 
 /**
- * 선택·펼침·행 편집을 켰는데 행 id 가 순번이면 한 번 경고한다 — 쪽을 넘기거나 정렬·재조회로 순번이 바뀌면
- * 고른 행·펼친 행이 다른 행으로 옮겨 가고, 저장하지 않은 행 편집은 버린다. 읽기 전용 화면은 문제가 없어 보지 않는다.
+ * 선택·펼침·편집을 켰는데 행 id 가 순번이면 한 번 경고한다 — 쪽을 넘기거나 정렬·재조회로 순번이 바뀌면
+ * 고른 행·펼친 행이 다른 행으로 옮겨 가고, 저장하지 않은 편집은 버린다. 읽기 전용 화면은 문제가 없어 보지 않는다.
  * 자료가 와야 `id` 칸이 있는지 알 수 있어 행이 없으면 아직 판단하지 않는다.
  *
  * 열 정의가 아니라 **조립할 때** 본다 — 행 id 를 정하는 앱 기본값(`<KokoProvider defaults={{ rowId }}>`)은 렌더 때에야 안다.
@@ -264,7 +266,7 @@ function warnIfRowIdIsIndex<T extends RowData>(definition: TableDefinition<T>, r
   if (duplicate !== undefined) {
     rowIdWarned.add(definition.key);
     console.warn(
-      `[koko-table] "${definition.key}": 자료의 \`id\` 칸 "${duplicate}" 가 여러 행에 있어 행 id 가 겹칩니다 — ` +
+      `[kokotable] "${definition.key}": 자료의 \`id\` 칸 "${duplicate}" 가 여러 행에 있어 행 id 가 겹칩니다 — ` +
         "겹친 행은 함께 골라지고 그려지는 키도 겹칩니다. `row.id` 로 행마다 다른 id 를 주세요.",
     );
     return;
@@ -272,9 +274,9 @@ function warnIfRowIdIsIndex<T extends RowData>(definition: TableDefinition<T>, r
   if (!keepsRowState(definition) || !hasIndexIds(rows)) return;
   rowIdWarned.add(definition.key);
   console.warn(
-    `[koko-table] "${definition.key}": 선택·펼침·행 편집을 켰는데 행 id 가 쪽 안 순번입니다 — ` +
+    `[kokotable] "${definition.key}": 선택·펼침·편집을 켰는데 행 id 가 쪽 안 순번입니다 — ` +
       "표 옵션 `rowId`(또는 앱 기본 `<KokoProvider defaults={{ rowId }}>`)를 주거나 자료에 `id` 칸을 두세요. " +
-      "순번이면 정렬·재조회 뒤 고른 행이 다른 행으로 옮겨 가고, 쪽을 넘길 때 선택과 저장하지 않은 행 편집을 버립니다.",
+      "순번이면 정렬·재조회 뒤 고른 행이 다른 행으로 옮겨 가고, 치던 줄의 내용이 바뀌거나 쪽을 넘기면 저장하지 않은 편집을 버립니다.",
   );
 }
 
@@ -489,7 +491,7 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
   const mode = resolveDefinitionMode(definition);
   if (mode === "server") {
     throw new Error(
-      `[koko-table] useClientTable("${definition.key}"): 서버 모드 정의(server)는 useServerTable 로 조립합니다 — ` +
+      `[kokotable] useClientTable("${definition.key}"): 서버 모드 정의(server)는 useServerTable 로 조립합니다 — ` +
         "공개 훅 useKokoTable 에 getRows 를 주면 알아서 고릅니다.",
     );
   }
@@ -589,12 +591,6 @@ export function useClientTable<T extends RowData>(definition: TableDefinition<T>
     [definition, search, data, table, grouping, more, urlSync, history, tableColumns, setTableColumns, fetchAllRows],
   );
 }
-
-/**
- * 클라이언트 모드 정의를 표 묶음으로 조립한다 — `useClientTable` 의 호환 별칭이다.
- * @deprecated 현재 동작함. `useClientTable` 과 같은 함수의 호환 별칭. 두 모드를 한 이름으로 쓰려면 `useKokoTable`
- */
-export const useTableFromDefinition = useClientTable;
 
 /**
  * 옵션 검증 — 키 · 열 · 모드가 바뀔 때만 돈다. 옵션 객체를 컴포넌트 안에서 렌더마다 새로 만들어도 된다.

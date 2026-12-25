@@ -19,11 +19,11 @@ const roles = {
 const expected = new Set(Object.entries(roles).flatMap(([dir, names]) =>
   names.split(" ").map(name => posix.join(dir, name))));
 
-// 패키지 진입점, 이전 import 연결, 스키마 추출, DB와 HTTP 어댑터만 예외다.
+// 패키지 진입점, 스키마 추출, DB와 HTTP 어댑터, Python 에만 있는 열 표시 · 관계 나무 · 저장만 예외다.
 const plumbing = {
   python: [
     ...Object.keys(roles).map(dir => posix.join(dir, "__init__.py")),
-    "_compat.py", "contract.py", "fastapi.py", "sqlite_compat.py",
+    "contract.py", "fastapi.py", "marks.py", "records.py", "sqlite_compat.py", "tree.py",
     // 서버 안 도우미 — 필터 값 바꾸기, 묶기 변환 식(Node · Java 는 group 안에 둔다)
     "query/filters/coerce.py", "query/grouping/transforms.py",
   ],
@@ -41,11 +41,15 @@ function role(server, path) {
   return posix.join(dir, key);
 }
 
+// 패키지 소스가 시작하는 폴더. 언어의 관례를 따르므로 서버마다 다르다.
+const roots = { python: "src/kokotable_server/", node: "src/", rust: "src/", java: "src/io/kokotable/server/" };
+
 const required = new Set([
   "src/query/filters",
   "src/query/grouping",
   "src/pivot",
   "tests",
+  "examples/connect",
   "examples/demo_shop",
   "examples/conformance",
   "scripts",
@@ -64,10 +68,11 @@ for (const [server, ext] of Object.entries(extensions)) {
     encoding: "utf8",
   }).split("\0").filter(file => file && existsSync(join(cwd, file)));
 
+  const root = roots[server];
   const found = new Map();
   for (const file of files) {
     if (!file.startsWith("src/")) continue;
-    const path = file.slice(4);
+    const path = file.startsWith(root) ? file.slice(root.length) : file;
     if (plumbing[server].includes(path)) continue;
     const key = role(server, path);
     let error;
@@ -83,17 +88,18 @@ for (const [server, ext] of Object.entries(extensions)) {
     }
   }
   for (const key of expected) {
-    if (!found.has(key)) missing(server, "src/" + key);
+    if (!found.has(key)) missing(server, root + key);
   }
 
-  const dirs = new Set(files.map((file) => posix.dirname(file)));
+  const dirs = new Set(files.map((file) => posix.dirname(file.startsWith(root) ? "src/" + file.slice(root.length)
+    : file.replace(/^tests\/io\/kokotable\/server\//, "tests/")))); // Java 시험은 패키지 안 멤버를 써서 같은 패키지 폴더에 있다
   for (const dir of dirs) required.add(dir);
   trees.set(server, dirs);
 }
 
 for (const [server, dirs] of trees) {
   for (const dir of required) {
-    if (!dirs.has(dir)) missing(server, dir);
+    if (!dirs.has(dir)) missing(server, dir.replace(/^src\//, roots[server]));
   }
 }
 if (!process.exitCode) console.log(`서버 폴더 ${required.size}개 · 기능 파일 ${expected.size}개 일치 — ${[...trees.keys()].join(", ")}`);

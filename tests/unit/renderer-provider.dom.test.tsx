@@ -1,20 +1,18 @@
 import { fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { buildColumns } from "../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../packages/core/src/columns/helper";
-import { defineTable } from "../../packages/core/src/definition/types";
+import { defineColumns } from "../../packages/core/src/columns/defineColumns";
+import { tableOptions } from "../../packages/core/src/definition/types";
 import { useClientTable } from "../../packages/core/src/definition/useDefinition";
 import { renderers } from "./rendererKits";
 
 type Order = { product: string; status: string };
-const helper = createColumnHelper<Order>();
-const columns = buildColumns<Order>([
-  helper.text({ key: "product", header: "상품" }),
-  helper.text({ key: "status", header: "상태" }),
+const columns = defineColumns<Order>([
+  { type: "text", key: "product", header: "상품" },
+  { type: "text", key: "status", header: "상태" },
 ]);
 const data = [{ product: "수건", status: "대기" }, { product: "연필", status: "대기" }];
-const plain = defineTable<Order>({ key: "provider-sort", columns, data });
-const grouped = defineTable<Order>({
+const plain = tableOptions<Order>({ key: "provider-sort", columns, data });
+const grouped = tableOptions<Order>({
   key: "provider-group", columns, data, grouping: { enabled: true, initial: ["status"] },
 });
 

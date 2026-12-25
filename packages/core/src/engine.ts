@@ -1,6 +1,6 @@
-// kokotable/engine — 자기 렌더러나 프리셋 팩을 만드는 사람의 이름.
-// 필터 엔진 함수, 연산자 표, 소스 어댑터, 클라이언트 파이프라인(정렬·그룹·집계·피벗), meta 접근자(`xxxOf`),
-// 프리셋 팩 세터(`setLink(builder, …)` 등). 표를 쓰는 앱은 `kokotable` 만으로 충분하다.
+// kokotable/engine — 자기 렌더러를 만들거나 표를 손으로 조립하는 사람의 이름.
+// 필터 엔진 함수, 연산자 표, 소스 어댑터, 클라이언트 파이프라인(정렬·그룹·집계·피벗), meta 접근자(`xxxOf`).
+// 표를 쓰는 앱은 `kokotable` 만으로 충분하다.
 export {
   contentSource, contentSourceFromTable, filterSourceFromTable, isContentSource, isFilterSource,
   isPaginationSource, isSelectionSource, isSortSource, paginationSource, paginationSourceFromTable,
@@ -20,43 +20,38 @@ export {
 } from "./grouping/groupRows";
 export {
   FilterValueError, applyColumnFilters,
-} from "./columnFilters/applyColumnFilters";
-export { applyGlobalFilter, defaultGlobalFilterFields } from "./globalFilter/applyGlobalFilter";
+} from "./filters/applyColumnFilters";
+export { applyGlobalFilter, defaultGlobalFilterFields } from "./filters/applyGlobalFilter";
 export { applyPagination, paginateRows } from "./pagination/paginateRows";
 export { applySorting } from "./sorting/applySorting";
 export {
   type ClientQueryOptions, type ClientQueryResult, filterAndSortRows, runClientQuery,
 } from "./client/runClientQuery";
 export { type RowValueReader, computedAccessorOf, createRowValueReader } from "./client/rowValue";
-export { formatByDataType, inferFilterVariant } from "./columns/ColumnBuilder";
-export { type CascadeOptionMap, pruneCascadeValues, resolveCascadeOptions } from "./columnFilters/cascade";
+export { type CascadeOptionMap, pruneCascadeValues, resolveCascadeOptions } from "./filters/cascade";
 export {
-  type CellDecorMeta, cellDecorOf, cellText, numberFormatOf,
+  type CellDecorMeta, cellDecorOf, cellText, formatByDataType, numberFormatOf,
 } from "./columns/cellDecor";
 export { type DateFilterMeta, dateFilterModeOf } from "./columns/dateMeta";
-export { applyColumnProps } from "./columns/applyProps";
-export { type DependentFilterMeta, type DependentFilterSlice, dependentFilterOf } from "./columnFilters/dependentFilter";
+export { type DependentFilterMeta, type DependentFilterSlice, dependentFilterOf } from "./filters/dependentFilter";
 export {
   columnKey, columnMetaOf, deriveOperators, inferVariant, mergeOperators, resolveOperatorOptions,
   resolveVariant,
-} from "./columnFilters/deriveOperators";
+} from "./filters/deriveOperators";
 export { type EditMeta, editKindOf, editOf, editOptionsOf } from "./columns/editMeta";
 export { expandSorting } from "./sorting/expandSorting";
 export { type HeaderMeta, headerMetaOf } from "./columns/headerMeta";
 export { type LabelResolver, createLabelResolver, selectOptionLabel } from "./columns/labels";
 export { localizeOptions } from "./columns/optionLabels";
 export { type OptionsMeta, optionsLoadingOf } from "./columns/options";
-export { type CascadeMeta, cascadeLevelsOf } from "./columns/presets/cascade";
-export { type AggRenderMeta, aggRenderOf, setAggRender } from "./columns/presets/composite";
-export {
-  type LinearMeta, linearConfigOf, linearEditorOf, setLinearConfig, setLinearEditor,
-} from "./columns/presets/linear";
-export { type LinkMeta, linkOf } from "./columns/presets/link";
+export { type CascadeMeta, cascadeLevelsOf } from "./columns/cascade";
+export { type AggRenderMeta, aggRenderOf } from "./columns/composite";
+export { type LinearMeta, linearConfigOf, linearEditorOf } from "./columns/linear";
+export { type LinkMeta, linkOf } from "./columns/link";
 export {
   RELATION_CONDITION_OPERATORS, RELATION_OPERATORS_BY_TYPE, type RelationMeta, isValuelessConditionOperator,
   newRelationCondition, relationColumnsOf, relationConditionDefaultValue, relationConditionOperators,
-  setRelationColumns,
-} from "./columns/presets/relation";
+} from "./columns/relation";
 export {
   type ColumnAggregation, type ColumnMetaSource, type CoreMeta, aggregationOf, columnDataType,
   columnValueKind, columnVisibility, defaultAggregationsFor, flattenColumnDefs, hasSelectOptions, isColumnGroupDef,
@@ -104,11 +99,11 @@ export { pivotCellStages } from "./pivot/cellFilter";
 export { decodePivotView, encodePivotView, pivotParamKey, type PivotView } from "./pivot/viewUrl";
 // 서버 계약 변환 — 보낼 요청 본문 · 서버 피벗 명세 · 서버 피벗 응답 → 교차표
 export { toWireRequest, type WireRequestOptions } from "./server/wire";
-export { toServerSpec } from "./server/usePivot";
+export { toServerSpec } from "./pivot/usePivot";
 export {
   serverPivotResult, serverPivotResultFromLong,
   type ServerPivotLongOptions, type ServerPivotLongResponse, type ServerPivotOptions, type ServerPivotResponse,
-} from "./server/serverPivot";
+} from "./pivot/serverPivot";
 export { applyPatch, isRegistry, toRegistry } from "./registry";
 export { resolveDefinitionMode } from "./definition/types";
 export { isPathWithin, pathKey } from "./grouping/grouping";
@@ -147,10 +142,7 @@ export {
 } from "./addons/usePresets";
 export {
   type ColumnFilterEntry, type FilterField, type FilterLayout, type FilterRender, type FilterSpec, type FilterSpecInput,
-} from "./columnFilters/filter";
-export {
-  type FilterVisibility, type VisibilitySpec,
-} from "./columns/ColumnBuilder";
+} from "./filters/filter";
 export {
   type CellLink, type CellRender, type CellSpec, type CellTooltip, type NumberFormat,
 } from "./columns/cellDecor";
@@ -162,21 +154,21 @@ export {
 } from "./columns/optionLabels";
 export {
   type CascadeFilterLevel,
-} from "./columns/presets/cascade";
+} from "./columns/cascade";
 export {
   type CompositeComponent,
-} from "./columns/presets/composite";
+} from "./columns/composite";
 export {
   type LinearEditorMeta, type LinearTargetOption,
-} from "./columns/presets/linear";
+} from "./columns/linear";
 export {
   type LinkSpec, type SafeLinkHrefOptions,
-} from "./columns/presets/link";
+} from "./columns/link";
 export {
-  type RelationConditionOperator, type RelationInnerColumn, type RelationInnerOption,
-} from "./columns/presets/relation";
+  type RelationConditionOperator, type RelationInnerOption,
+} from "./columns/relation";
 export {
-  type AggProp, type AlignProp, type BooleanProps, type CascadeItem, type CascadeItems, type CascadeOptions, type ColumnDataKind, type ColumnProps, type CompositeProps, type DateProps, type DisplayProps, type EditProp, type FilterProps, type HeaderProp, type KindFilterProps, type LinearProps, type NumberProps, type OptionList, type Options, type OptionValue, type PassThroughProps, type RelationProps, type SizingProps, type TextProps,
+  type AlignProp, type CascadeItem, type CascadeItems, type CascadeOptions, type EditProp, type HeaderProp, type OptionList, type Options, type OptionValue, type PassThroughProps, type SizingProps,
 } from "./columns/props";
 export {
   type FilterStage,
@@ -302,7 +294,7 @@ export {
   decodeUrlSearchState, DEFAULT_URL_PARAM_KEY, encodeUrlSearchState, readUrlSearchState, type ReadUrlSearchStateOptions, type UrlSync, useUrlSync, type UseUrlSyncOptions,
 } from "./state/useUrlSync";
 export {
-  type AggRenderFn, type AggRenderValues, type CellAlign, type ColumnDataType, type ColumnKey, type ColumnMeta, type ColumnVisibility, type DateFilterMode, type EditCommit, type EditKind, type EditSpec, type OptionLabelKey, type SelectOption, type TableColumnDef, type ValueOfKey,
+  type AggRenderFn, type AggRenderValues, type CellAlign, type ColumnDataType, type ColumnMeta, type ColumnVisibility, type DateFilterMode, type EditCommit, type EditKind, type EditSpec, type OptionLabelKey, type SelectOption, type TableColumnDef, type ValueOfKey,
 } from "./types/column";
 export {
   type FieldErrors, type RefetchReason, type TableData, type TableDataOptions, type TableMode,

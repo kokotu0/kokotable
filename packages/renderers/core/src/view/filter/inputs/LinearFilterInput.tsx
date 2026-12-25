@@ -6,6 +6,7 @@ import { useRef } from "react";
 import type { FilterField } from "kokotable/engine";
 import { useLinearFilter, useLinearTargetPicker, type UseLinearFilterReturn } from "kokotable/renderers/core";
 import { NativeCheckbox, SingleSelect, Spinner, useSlotClass } from "../../kit";
+import { useFilterInputClass } from "../filterInputClass";
 import { CheckIcon, ChevronsUpDownIcon, PlusIcon, SlidersIcon, TrashIcon, XIcon } from "../../icons";
 import { OperatorMenu } from "./OperatorMenu";
 
@@ -75,7 +76,7 @@ export const LinearFilterInput = replaceable("LinearFilterInput", function Linea
   const { buttonVariants } = useVariants();
   const lin = useLinearFilter(field);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const slot = useSlotClass("filterInput", { columnId: field.id });
+  const slot = useFilterInputClass({ columnId: field.id });
   const popoverSlot = useSlotClass("filterPopover", { columnId: field.id });
   const { editor, enableQuantity, ignoresQuantity, value, summary } = lin;
   return (

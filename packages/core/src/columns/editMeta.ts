@@ -1,7 +1,7 @@
 /**
  * 편집 슬라이스 — `edit`.
  *
- * 쓰는 곳: `ColumnBuilder.setEdit` · props 의 `edit`.
+ * 쓰는 곳: 열의 `edit` 칸.
  * 읽는 곳: mui `content/TableContent.tsx`(편집 진입·커밋) · `content/BodyCell.tsx` · `content/EditCell.tsx`(입력 컴포넌트).
  */
 import type { EditKind, EditSpec, SelectOption } from "../types/column";

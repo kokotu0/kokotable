@@ -44,7 +44,7 @@ export {
 export type {
   AggRender, AggRenderProps, AggregateCellModel, ResolveAggregateCellOptions,
 } from "./groupValue";
-export { virtualWindow, virtualItemCount, columnSizeKey, resolveVirtualizeFeature } from "./virtual";
-export type { VirtualRows, VirtualColumns, VirtualWindow, ResolvedVirtualizeFeature } from "./virtual";
+export { virtualWindow, virtualItemCount, columnSizeKey } from "./virtual";
+export type { VirtualRows, VirtualColumns, VirtualWindow } from "./virtual";
 export { errorStatus, isBadRequestError, useErrorState, useContentState } from "./status";
 export type { UseErrorStateReturn, UseContentStateReturn } from "./status";

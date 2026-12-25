@@ -375,7 +375,7 @@ function relatedNames(text, self, index) {
 
 /**
  * `@example` 블록의 언어 — 사이트 코드 블록이 이 이름표를 머리에 보이므로 JSX 가 있을 때만 tsx.
- * 이름 바로 뒤의 `<`(`createColumnHelper<Row>()`)는 제네릭이라 JSX 로 치지 않는다.
+ * 이름 바로 뒤의 `<`(`defineColumns<Row>()`)는 제네릭이라 JSX 로 치지 않는다.
  */
 export function exampleLanguage(code) {
   return /(?<![\w$.\])])<\/?[A-Za-z][\w.]*(?:\s[^<>]*)?\/?>|(?<![\w$.\])])<>/.test(code) ? "tsx" : "ts";

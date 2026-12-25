@@ -71,7 +71,7 @@ type ApplyMode = "instant" | "button";
 프론트는 백엔드 코드를 직접 쓰지 않는다. 서버 모드를 켰을 때 wire 계약
 (`TableRequest`/`TableResponse`)으로만 호환을 보증하며, 그 계약은 이 패키지에 실린
 `contract/table-request.schema.json`(백엔드 pydantic `TableRequest` 에서 생성, `kokotable/contract/table-request.schema.json`) 이다.
-백엔드 패키지 `koko-table-server` 의 `CONTRACT_VERSION` 과 같은 값이어야 하고,
+백엔드 패키지 `kokotable-server` 의 `CONTRACT_VERSION` 과 같은 값이어야 하고,
 계약이 바뀌는 릴리스에서만 minor 를 올린다.
 
 ```ts
@@ -96,12 +96,12 @@ type CellErrors = Readonly<Record<string, Readonly<Record<string, string>>>>;
 숫자 표기 `format` 은 숫자 열(`D = "number"`)만 받는다.
 
 ```ts
-type CellProp<T extends RowData, V = unknown, D extends ColumnDataKind = ColumnDataKind> =
+type CellProp<T extends RowData, V = unknown, D extends ColumnType = ColumnType> =
   | CellRender<T, V>
   | ([D] extends ["number"] ? CellSpec<T, V> : Omit<CellSpec<T, V>, "format"> & { format?: undefined });
 ```
 
-관련: [`ColumnDataKind`](api-engine.md#columndatakind) · [`CellRender`](api-engine.md#cellrender) · [`CellSpec`](api-engine.md#cellspec)
+관련: [`ColumnType`](api-kokotable.md#columntype) · [`CellRender`](api-engine.md#cellrender) · [`CellSpec`](api-engine.md#cellspec)
 
 ### `CellRenderProps`
 
@@ -140,17 +140,20 @@ interface ColumnCustom
 
 ### `ColumnType`
 
-타입 · `packages/core/src/columns/defineColumns.ts` · 안내: [집계와 합계 줄 › 서버 모드에서 쓰기](guides/aggregation.md#서버-모드에서-쓰기)
+타입 · `packages/core/src/columns/props.ts` · 안내: [집계와 합계 줄 › 서버 모드에서 쓰기](guides/aggregation.md#서버-모드에서-쓰기)
 
 열 종류 — 값을 읽는 일곱과 그리기만 하는 `display`
 
 ```ts
-type ColumnType = keyof ColumnTypeProps<RowData, string> | "display";
+type ColumnType =
+  | "text" | "number" | "date" | "boolean"
+  | "relation" | "linear" | "composite"
+  | "display";
 ```
 
 ### `EditSpecInput`
 
-타입 · `packages/core/src/columns/ColumnBuilder.ts`
+타입 · `packages/core/src/columns/props.ts`
 
 열의 `edit` 에 적는 객체 — `enabled` 는 생략하면 true
 
@@ -325,12 +328,14 @@ interface GroupRow
 ```ts
 { type: "number", key: "amount", header: "금액", cell: { format: { currency: "KRW" } } }
 { type: "number", id: "lineTotal", header: "품목 금액", value: (row) => row.unit_price * row.quantity }
+{ type: "number", key: "details.quantity", reduce: "sum", header: "총 수량" }
 { type: "display", id: "actions", header: "", cell: ({ row }) => <RowMenu row={row} /> }
 ```
 
 ```ts
 type KokoColumn<T extends RowData> =
   | { [K in Path<T>]: KeyedColumn<T, K> }[Path<T>]
+  | { [K in ListPath<T>]: ListColumn<T, K> }[ListPath<T>]
   | ComputedColumn<T>
   | FilterOnlyColumn<T>
   | DisplayColumn<T>;
@@ -471,7 +476,7 @@ const PAGE_SIZE_ALL: 999999
 
 ### `PagedPivotOptions`
 
-타입 · `packages/core/src/server/usePagedPivot.ts`
+타입 · `packages/core/src/pivot/usePagedPivot.ts`
 
 앱 전용 서버 연동. key에는 검색 조건, 모델, 자료와 권한 버전을 포함한다.
 
@@ -513,7 +518,7 @@ type Path<T, D extends 0 | 1 | 2 | 3 = 3> =
 
 ### `PivotAction`
 
-타입 · `packages/core/src/server/usePagedPivot.ts`
+타입 · `packages/core/src/pivot/usePagedPivot.ts`
 
 조회와 출력에 각각 적용할 앱 권한.
 
@@ -655,7 +660,7 @@ interface PivotDepth
 
 ### `PivotPage`
 
-타입 · `packages/core/src/server/usePagedPivot.ts`
+타입 · `packages/core/src/pivot/usePagedPivot.ts`
 
 앱이 전체 자료를 집계한 뒤 자른 첫 행 축 그룹과 전체 그룹 수.
 
@@ -741,7 +746,7 @@ interface PivotRowNode extends PivotAxisNode
 
 ### `PivotServerFn`
 
-타입 · `packages/core/src/server/usePivot.ts` · 안내: [서버 피벗 › 2. React에서 연결하기](guides/pivot-server.md#2-react에서-연결하기)
+타입 · `packages/core/src/pivot/usePivot.ts` · 안내: [서버 피벗 › 2. React에서 연결하기](guides/pivot-server.md#2-react에서-연결하기)
 
 서버 피벗을 묻는 함수 — 표와 같은 조건과 피벗 명세를 받아 긴 꼴 응답을 돌려준다
 
@@ -812,7 +817,7 @@ interface PivotSpec
 
 ### `PivotState`
 
-타입 · `packages/core/src/server/usePivot.ts`
+타입 · `packages/core/src/pivot/usePivot.ts`
 
 `usePivot` 의 결과
 
@@ -843,7 +848,7 @@ interface PivotState
 
 ### `PivotStep`
 
-타입 · `packages/core/src/server/usePivot.ts`
+타입 · `packages/core/src/pivot/usePivot.ts`
 
 들어간 갈래의 한 단계 — 축 값과 보일 이름
 
@@ -937,24 +942,44 @@ interface PresetStore
 
 ### `RelationField`
 
-타입 · `packages/core/src/columns/defineColumns.ts`
+타입 · `packages/core/src/columns/defineColumns.ts` · 안내: [구조 값 필터 › 조건을 걸 필드 — fields](guides/filters-structured.md#조건을-걸-필드--fields)
 
-관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다
+관계 열이 거를 수 있는 안쪽 필드 — 바깥 열처럼 `key` · `header` · `type` 으로 적는다.
+`P` 는 관계 행 안의 필드 경로다. `defineColumns` 가 열의 `key` 에서 읽어 오타를 잡는다.
 
 ```ts
-interface RelationField
+type RelationField<P extends string = string> = {
+  // 조건 편집기에 보일 이름
+  header: string;
+  // `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다
+  options?: readonly RelationInnerOption[] | LoadedOptions<RelationInnerOption>;
+} & ({
+  // 관계 행 안의 필드 경로 — 안의 목록도 지난다
+  key: P;
+  levels?: undefined;
+} & {
+  [D in RelationFieldType]: {
+    // `text` · `number` · `boolean` · `select` · `isNull` · `tree`. 없으면 연산자 전부에 기본 `equals`
+    type: D;
+    // 이 필드에서 고를 수 있는 연산자 — 그 `type` 의 것이거나 빈 값 찾기. 없으면 `type` 에 맞는 전부.
+    operators?: readonly RelationOperatorOf<D>[];
+  }
+}[RelationFieldType] | {
+  key: P;
+  type?: undefined;
+  levels?: undefined;
+  operators?: readonly RelationConditionOperator[];
+} | {
+  // 조건 편집기의 이름일 뿐이다 — 경로는 `levels` 에 적는다
+  key: P | (string & {});
+  type: "tree";
+  operators?: readonly RelationOperatorOf<"tree">[];
+  // 단계 필드의 경로 (위 → 아래)
+  levels?: readonly P[] | WideArray<string>;
+});
 ```
 
-| 속성 | 타입 | 기본값 | 설명 |
-|---|---|---|---|
-| `key` | `string` | 해당 없음 (필수) | 관계 행 안의 필드 경로 |
-| `header` | `string` | 해당 없음 (필수) | 조건 편집기에 보일 이름 |
-| `type?` | `"text" \| "number" \| "boolean" \| "select" \| "tree" \| "isNull"` | 미기재 | `text` · `number` · `boolean` · `select` · `tree` · `isNull`. 없으면 연산자 전부에 기본 `equals` |
-| `options?` | `readonly RelationInnerOption[] \| LoadedOptions<RelationInnerOption>` | 미기재 | `select` 의 선택지 · `tree` 의 나무 선택지(`parent` 로 잇는다). `load(fn)` 이면 편집기가 열릴 때 한 번 불러온다 |
-| `operators?` | `RelationInnerColumn["operators"]` | 미기재 | 이 필드에서 고를 수 있는 연산자. 없으면 `type` 에 맞는 전부. |
-| `levels?` | `RelationInnerColumn["levels"]` | 미기재 | `type: "tree"` 의 단계 필드 (위 → 아래) |
-
-관련: [`RelationInnerOption`](api-engine.md#relationinneroption) · [`LoadedOptions`](api-kokotable.md#loadedoptions) · [`RelationInnerColumn`](api-engine.md#relationinnercolumn)
+관련: [`RelationInnerOption`](api-engine.md#relationinneroption) · [`LoadedOptions`](api-kokotable.md#loadedoptions) · [`RelationConditionOperator`](api-engine.md#relationconditionoperator)
 
 ### `SortKey`
 
@@ -970,7 +995,7 @@ type SortKey<T> = Path<T> | `-${Path<T>}` | (string & {});
 
 ### `SortSpec`
 
-타입 · `packages/core/src/columns/ColumnBuilder.ts`
+타입 · `packages/core/src/columns/props.ts`
 
 열의 `sort` 에 적는 객체
 
@@ -1239,7 +1264,7 @@ interface TableRequest
 
 타입 · `packages/core/src/contract.ts` · 안내: [서버 모드 › koko 응답 — TableResponse](guides/server-mode.md#koko-응답--tableresponse)
 
-서버 응답 봉투 — 백엔드 `StandardResponse` 의 `data`·`meta`·`groups`.
+서버 응답 봉투 — 백엔드 `TableResponse` 의 `data`·`meta`·`groups`.
 
 그룹 노드 조회(`grouping` 있고 `groupExpansion.path` 깊이 < `grouping` 깊이)면
 `data` 는 비고 `groups.nodes` 가 차며 `meta.total_count` 는 **그 레벨의 전체 그룹 수**다.
@@ -1515,7 +1540,7 @@ interface TableUrlSyncOptions
 
 ### `UsePivotOptions`
 
-타입 · `packages/core/src/server/usePivot.ts`
+타입 · `packages/core/src/pivot/usePivot.ts`
 
 `usePivot` 의 옵션
 
@@ -1656,7 +1681,7 @@ function defineAggregation(def: AggregationDef): AggregationDef
 
 ### `defineColumns`
 
-함수 · `packages/core/src/columns/defineColumns.ts` · 안내: [종속 필터 › 분류에 따라 상품 좁히기](guides/filters-cascade.md#분류에-따라-상품-좁히기)
+함수 · `packages/core/src/columns/defineColumns.ts` · 안내: [계산 열 › 목록의 값을 하나로 줄이기 — reduce](guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)
 
 열 배열을 표 열 정의로 만든다. 모듈 상수로 두거나 메모한다 — 렌더마다 새 배열이면 열을 다시 계산한다.
 
@@ -1907,7 +1932,7 @@ function planChart(result: PivotResult, spec: PivotSpec, options?: PivotChartOpt
 
 ### `safeLinkHref`
 
-함수 · `packages/core/src/columns/presets/link.ts` · 안내: [셀 정의 › 링크](cell-definition.md#링크)
+함수 · `packages/core/src/columns/link.ts` · 안내: [셀 정의 › 링크](cell-definition.md#링크)
 
 링크 셀 href 검사 — 행 값(서버 데이터)으로 만든 주소가 스크립트 실행·외부 이동이 되지 않게 한다.
 
@@ -1999,7 +2024,7 @@ function useKokoTable<T extends RowData>(options: KokoTableOptions<T>): KokoTabl
 
 ### `usePagedPivot`
 
-훅 · `packages/core/src/server/usePagedPivot.ts` · 안내: [피벗 페이지 나누기 › 화면 만들기](guides/pivot-pages.md#화면-만들기)
+훅 · `packages/core/src/pivot/usePagedPivot.ts` · 안내: [피벗 페이지 나누기 › 화면 만들기](guides/pivot-pages.md#화면-만들기)
 
 적용된 명세로만 그룹 페이지를 조회한다. 앱은 결과와 소계 · 총계를 직접 제공한다.
 
@@ -2017,7 +2042,7 @@ function usePagedPivot(options: PagedPivotOptions): { pivot: PivotState; activeS
 
 ### `usePivot`
 
-훅 · `packages/core/src/server/usePivot.ts` · 안내: [피벗 › usePivot이 돌려주는 값](guides/pivot.md#usepivot이-돌려주는-값)
+훅 · `packages/core/src/pivot/usePivot.ts` · 안내: [피벗 › usePivot이 돌려주는 값](guides/pivot.md#usepivot이-돌려주는-값)
 
 표와 같은 조건의 교차표.
 

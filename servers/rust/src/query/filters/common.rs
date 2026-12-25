@@ -21,21 +21,17 @@ pub(super) enum FilterError {
     Fatal(TableError),
 }
 
-pub(crate) const TEXT_OPERATORS: [&str; 13] = [
-    "equals",
-    "notEquals",
-    "lessThan",
-    "lessThanOrEqualTo",
-    "greaterThan",
-    "greaterThanOrEqualTo",
-    "contains",
-    "notContains",
-    "startsWith",
-    "endsWith",
-    "fuzzy",
-    "empty",
-    "notEmpty",
-];
+pub(crate) const TEXT_OPERATORS: [&str; 9] =
+    ["equals", "notEquals", "contains", "notContains", "startsWith", "endsWith", "fuzzy", "empty", "notEmpty"];
+/// 크기 비교는 숫자와 날짜 열에서만 뜻이 있다. 이름은 열 필터(`…OrEqualTo`)와 관계 조건(`…OrEqual`)이 다르다.
+/// 경로는 맞으므로 그 말 없이 까닭만 적은 400 이다.
+pub(super) fn reject_size_operator(path: &str, kind: ColumnType, op: &str) -> Result<(), TableError> {
+    let size = op.starts_with("lessThan") || op.starts_with("greaterThan");
+    if size && !kind.is_numeric() && !kind.is_temporal() {
+        return Err(TableError::bad_request(format!("{path}: 크기 비교({op})는 숫자 · 날짜 열에만 쓸 수 있다")));
+    }
+    Ok(())
+}
 pub(crate) const NUMBER_OPERATORS: [&str; 10] = [
     "equals",
     "notEquals",
@@ -218,24 +214,20 @@ pub(crate) fn is_date_only(text: &str) -> bool {
 }
 
 fn parse_date_part(text: &str) -> Option<NaiveDate> {
-    if text.len() == 10 {
-        NaiveDate::parse_from_str(text, "%Y-%m-%d").ok().filter(|day| day.year() > 0)
-    } else if text.len() == 8 && text.chars().all(|c| c.is_ascii_digit()) {
-        NaiveDate::parse_from_str(text, "%Y%m%d").ok().filter(|day| day.year() > 0)
-    } else {
-        None
-    }
+    // chrono 는 자리마다 부호와 앞 공백도 받는다('+2026-1-15')
+    let shaped = text.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() });
+    NaiveDate::parse_from_str(text, "%Y-%m-%d").ok().filter(|day| shaped && day.year() > 0)
 }
 
 fn parse_time_part(text: &str) -> Option<NaiveTime> {
     // 시간대 표기(Z · ±HH:MM)는 벽시계 값만 남기고 버린다 — 씨앗 · 열이 모두 시간대 없는 값이다. 없는 시차(+25:00)는 틀린 값이다
-    let body = match text.find(['Z', 'z', '+', '-']) {
+    let body = match text.find(['Z', '+', '-']) {
         Some(at) => {
             let digits = text[at + 1..].replace(':', "");
             let offset = matches!(digits.len(), 2 | 4 | 6)
                 && digits.bytes().all(|b| b.is_ascii_digit())
                 && digits.as_str() < "24";
-            if !offset && !text[at..].eq_ignore_ascii_case("z") {
+            if !offset && &text[at..] != "Z" {
                 return None;
             }
             &text[..at]
@@ -274,19 +266,12 @@ fn parse_time_part(text: &str) -> Option<NaiveTime> {
 /// ISO 글자 → 벽시계 시각. 파이썬 `datetime.fromisoformat` 이 받는 흔한 꼴(날짜만 · `T`/공백 · 초 · 소수 초 · 시간대).
 pub(crate) fn parse_datetime(text: &str) -> Result<NaiveDateTime, String> {
     let invalid = || format!("Invalid isoformat string: {}", py_repr_str(text));
-    let chars: Vec<char> = text.chars().collect();
-    let date_len = if chars.len() >= 10 && chars.get(4) == Some(&'-') { 10 } else { 8 };
-    if chars.len() < date_len || !text.is_char_boundary(date_len) {
-        return Err(invalid());
-    }
-    let date = parse_date_part(&text[..date_len]).ok_or_else(invalid)?;
-    if text.len() == date_len {
+    let (day, rest) = text.split_at_checked(10).ok_or_else(invalid)?;
+    let date = parse_date_part(day).ok_or_else(invalid)?;
+    if rest.is_empty() {
         return Ok(date.and_time(NaiveTime::MIN));
     }
-    let rest = &text[date_len..];
-    let mut rest_chars = rest.chars();
-    rest_chars.next(); // 날짜와 시각 사이의 구분자 한 글자 — 파이썬도 아무 글자나 받는다
-    let time = parse_time_part(rest_chars.as_str()).ok_or_else(invalid)?;
+    let time = rest.strip_prefix(['T', ' ']).and_then(parse_time_part).ok_or_else(invalid)?;
     Ok(date.and_time(time))
 }
 
@@ -303,7 +288,9 @@ mod tests {
         assert_eq!(parse_datetime("2026-02-01T09:30:00Z").unwrap().to_string(), "2026-02-01 09:30:00");
         assert_eq!(parse_datetime("2026-02-01T09:30:00+09:00").unwrap().to_string(), "2026-02-01 09:30:00");
         assert!(parse_datetime("2026-02-01T09:30:00+25:00").is_err());
-        assert!(parse_datetime("0000-01-01").is_err());
+        for text in ["0000-01-01", "20260131", "2026-W05-6", " 2026-01-31", "+2026-1-31", "2026-01-31X09:30"] {
+            assert!(parse_datetime(text).is_err(), "{text}");
+        }
         assert_eq!(parse_datetime("abc").unwrap_err(), "Invalid isoformat string: 'abc'");
         assert!(is_date_only("2026-01-31"));
         assert!(!is_date_only("2026-01-31T00:00:00"));

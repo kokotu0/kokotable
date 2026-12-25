@@ -2,12 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useEffect, useMemo } from "react";
-import { defineColumns, useKokoTable, type TableColumnDefs, type TableRequest, type TableResponse } from "@koko-table/core";
+import { defineColumns, useKokoTable, type TableColumnDefs, type TableRequest, type TableResponse } from "kokotable";
 import { type TableQueryFn } from "../../packages/core/src/types/data";
-import { buildColumns } from "../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../packages/core/src/columns/helper";
-import { defineTable, type TableBundle } from "../../packages/core/src/definition/types";
-import { useTableFromDefinition } from "../../packages/core/src/definition/useDefinition";
+import { tableOptions, type TableBundle } from "../../packages/core/src/definition/types";
+import { useClientTable } from "../../packages/core/src/definition/useDefinition";
 import { aggregateValues, matchLinear } from "kokotable/engine";
 import { useServerTable } from "../../packages/core/src/server/useServerTable";
 import { useServerGrouping } from "../../packages/core/src/server/useServerGrouping";
@@ -32,12 +30,11 @@ afterEach(() => {
 const COLS = makeColumns();
 
 interface SRow { idx: number; status: string; region: string; amount: number }
-const sh = createColumnHelper<SRow>();
-const SCOLS: TableColumnDefs<SRow> = buildColumns<SRow>([
-  sh.number({ key: "idx", header: "번호" }),
-  sh.text({ key: "status", header: "상태", group: true }),
-  sh.text({ key: "region", header: "지역", group: true }),
-  sh.number({ key: "amount", header: "금액" }),
+const SCOLS: TableColumnDefs<SRow> = defineColumns<SRow>([
+  { type: "number", key: "idx", header: "번호" },
+  { type: "text", key: "status", header: "상태", group: true },
+  { type: "text", key: "region", header: "지역", group: true },
+  { type: "number", key: "amount", header: "금액" },
 ]);
 const ALL: SRow[] = [
   { idx: 1, status: "S3", region: "서울", amount: 100 },
@@ -48,8 +45,8 @@ const ALL: SRow[] = [
 describe("주소 · 번들", () => {
   it("뒤로 가기는 주소를 상태 전체로 본다 — 주소에 없는 그룹은 지운다", () => {
     window.history.replaceState(null, "", "/review-url");
-    const def = defineTable<Row>({ key: "review-url", columns: COLS, data: rows, urlSync: true, grouping: { enabled: true } });
-    const { result, unmount } = renderHook(() => useTableFromDefinition(def));
+    const def = tableOptions<Row>({ key: "review-url", columns: COLS, data: rows, urlSync: true, grouping: { enabled: true } });
+    const { result, unmount } = renderHook(() => useClientTable(def));
     const before = window.location.href;
     act(() => result.current.search.setGrouping(["channel"]));
     expect(window.location.href).not.toBe(before);
@@ -61,8 +58,8 @@ describe("주소 · 번들", () => {
   it("주소 동기화 · 검색 이력을 켜도 다시 그릴 때 번들 참조가 그대로다", async () => {
     window.history.replaceState(null, "", "/review-identity");
     for (const extra of [{ urlSync: true }, { history: true }]) {
-      const def = defineTable<Row>({ key: "review-identity", columns: COLS, data: rows, ...extra });
-      const { result, rerender, unmount } = renderHook(() => useTableFromDefinition(def));
+      const def = tableOptions<Row>({ key: "review-identity", columns: COLS, data: rows, ...extra });
+      const { result, rerender, unmount } = renderHook(() => useClientTable(def));
       await tick();
       const first = result.current;
       rerender();
@@ -87,14 +84,14 @@ describe("그룹을 끈 정의", () => {
     it(`${label} 이 있어도 묶지 않는다 — 서버 · 클라이언트 모두 행이 나온다`, async () => {
       const sent: TableRequest[] = [];
       const queryFn: TableQueryFn<SRow> = async (request) => { sent.push(request); return groupedResponse(request); };
-      const server = defineTable<SRow>({ key: `review-nogroup-s-${label}`, columns: SCOLS, server: { queryFn }, row: { id: (r) => String(r.idx) }, ...extra });
+      const server = tableOptions<SRow>({ key: `review-nogroup-s-${label}`, columns: SCOLS, server: { queryFn }, row: { id: (r) => String(r.idx) }, ...extra });
       const s = renderHook(() => useServerTable(server));
       await waitFor(() => expect(s.result.current.data.isInitialLoading).toBe(false));
       expect(sent[0]?.grouping).toBeUndefined();
       expect(s.result.current.tanstack.getRowModel().rows).toHaveLength(3);
 
-      const client = defineTable<SRow>({ key: `review-nogroup-c-${label}`, columns: SCOLS, data: ALL, row: { id: (r) => String(r.idx) }, ...extra });
-      const c = renderHook(() => useTableFromDefinition(client));
+      const client = tableOptions<SRow>({ key: `review-nogroup-c-${label}`, columns: SCOLS, data: ALL, row: { id: (r) => String(r.idx) }, ...extra });
+      const c = renderHook(() => useClientTable(client));
       expect(c.result.current.tanstack.getRowModel().rows).toHaveLength(3);
       expect(c.result.current.search.request.grouping).toBeUndefined();
     });
@@ -204,10 +201,10 @@ describe("기억과 표시 열", () => {
     tableMemoryStore.getState().patch(key, { columnOrder: ["amount", "customer", "channel", "ordered_at", "memo", "ref_idx"] });
     let bundle: TableBundle<Row> | undefined;
     function Screen() {
-      const definition = useMemo(() => defineTable<Row>({
-        key, columns: makeColumns(), data: rows, row: { select: true, actions } as never, features: { remember: true },
+      const definition = useMemo(() => tableOptions<Row>({
+        key, columns: makeColumns(), data: rows, row: { select: true, actions } as never, remember: true,
       }), []);
-      const b = useTableFromDefinition(definition);
+      const b = useClientTable(definition);
       useEffect(() => { bundle = b; });
       return <KokoTableScreen bundle={b} />;
     }

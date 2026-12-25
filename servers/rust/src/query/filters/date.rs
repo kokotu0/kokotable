@@ -52,7 +52,7 @@ impl Ctx<'_> {
             match item {
                 // null · 빈 글자 경계는 열린 경계
                 Value::Null => Ok(None),
-                Value::String(text) if text.trim().is_empty() => Ok(None),
+                Value::String(text) if text.is_empty() => Ok(None),
                 Value::String(text) => parse_datetime(text).map(|m| Some((m, is_date_only(text)))).map_err(fail),
                 _ => Err(fail("fromisoformat: argument must be str".into())),
             }

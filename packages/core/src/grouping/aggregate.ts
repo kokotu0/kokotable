@@ -1,6 +1,6 @@
 import type { RowData } from "@tanstack/react-table";
 import type { ColumnDataType, TableColumnDefs } from "../types/column";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { aggregationOf, flattenColumnDefs } from "../columns/read";
 import { getValue } from "../utils/getValue";
 import { formatLocaleNumber } from "../defaults";

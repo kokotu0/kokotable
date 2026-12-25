@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo } from "react";
-import { type PivotResult, type PivotState, type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type PivotResult, type PivotState, type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, paginationSource, runClientPivot, sortSource } from "kokotable/engine";
 import {
@@ -19,17 +18,15 @@ interface Row {
   memo: string | null;
 }
 
-const helper = createColumnHelper<Row>();
-
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "customer", header: "거래처" }),
-  helper.text({
-    key: "channel", header: "채널",
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "customer", header: "거래처" },
+  {
+    type: "text", key: "channel", header: "채널",
     options: [{ label: "쿠팡", value: "쿠팡" }, { label: "네이버", value: "네이버" }],
-  }),
-  helper.number({ key: "amount", header: "금액" }),
-  helper.date({ key: "ordered_at", header: "주문일" }),
-  helper.text({ key: "memo", header: "메모" }).setVisibility({ column: "hidden" }),
+  },
+  { type: "number", key: "amount", header: "금액" },
+  { type: "date", key: "ordered_at", header: "주문일" },
+  { type: "text", key: "memo", header: "메모", hidden: true },
 ]);
 
 const rows: Row[] = [

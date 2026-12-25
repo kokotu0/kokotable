@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # 버리는 PostgreSQL 을 띄워 공통 시험 묶음을 돌린다 — VM 용. 다른 언어의 실행기도 같은 Postgres 준비를 쓴다.
 #
-#   sh tests/conformance/conformance-pg.sh                 # Python 서버 pytest(servers/python/tests/test_conformance.py)
+#   sh tests/conformance/conformance-pg.sh                 # Python 서버 pytest(servers/python/tests 의 test_conformance.py · test_records.py · test_connect_examples.py)
 #   sh tests/conformance/conformance-pg.sh -- <명령> ...   # 그 명령을 대신 돌린다 (Node · Rust 실행기, conformance-python.sh …)
 #
 # 명령에는 KOKO_CONFORMANCE_PG_URL=postgresql://postgres@127.0.0.1:<포트>/koko_conformance 가 넘어간다(비밀번호 없음, trust).
@@ -102,5 +102,5 @@ ensure_server_deps
 cd "$root/servers/python"
 status=0
 # 일꾼마다 연결을 몇 개씩 연다 — 일꾼 수를 묶어 max_connections 안에 둔다
-"$root/scripts/server-python.sh" -m pytest tests/test_conformance.py -n 8 || status=$?
+"$root/scripts/server-python.sh" -m pytest tests/test_conformance.py tests/test_records.py tests/test_connect_examples.py -n 8 || status=$?
 exit "$status"

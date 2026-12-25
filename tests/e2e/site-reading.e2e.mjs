@@ -653,7 +653,9 @@ async function searchMode(page, base) {
       await role(root, "tab", "응답").click();
       await expect(root.getByRole("tabpanel")).toContainText(mode === "server" ? third : "/orders/all");
       await role(root, "tab", "데이터 모델").click();
-      await expect(root.getByRole("tabpanel")).toContainText("TableQuery 선언");
+      await expect(root.getByRole("tabpanel")).toContainText("orders 앞 5행 (DB)");
+      await role(root, "tab", "서버 코드").click();
+      await expect(root.getByRole("tabpanel")).toContainText("orders = TableQuery(");
       await role(root, "tab", "예제 파일 원본").click();
       await expect(root.getByRole("tabpanel")).toContainText("ExampleMeta");
       await inspectCode(root, async (code) => {

@@ -25,6 +25,17 @@ describe("데모 설정 링크", () => {
     expect(site.DEMO_APIS.java).toBe("http://127.0.0.1:8768");
   });
 
+  it("없는 서버의 옛 주소는 있는 서버로 열고 그 설정만 주소에서 뺀다", async () => {
+    vi.stubEnv("VITE_DEMO_JAVA_API", "");
+    try {
+      const site = await load("/?backend=java&x=keep");
+      expect(site.DEMO_API).toBe(site.DEMO_APIS.python);
+      expect(location.search).toBe("?x=keep");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("촘촘한 행과 줄무늬 끔을 공유하고 기본값 복원 시 주소에서 뺀다", async () => {
     const site = await load("/?demoDensity=compact&demoStriped=0");
     expect(new URL(site.demoShareUrl()).search).toBe("?demoDensity=compact&demoStriped=0");

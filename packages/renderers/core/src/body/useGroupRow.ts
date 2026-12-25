@@ -1,7 +1,7 @@
 'use client';
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import type { Column, RowData, Table } from "@tanstack/react-table";
-import { cascadeLevelsOf } from "../../../../core/src/columns/presets/cascade";
+import { cascadeLevelsOf } from "../../../../core/src/columns/cascade";
 import type { AggFnKey } from "../../../../core/src/grouping/aggregate";
 import type { FlatItem, GroupTreeNode } from "../../../../core/src/grouping/grouping";
 import { pathValueText } from "../../../../core/src/grouping/grouping";

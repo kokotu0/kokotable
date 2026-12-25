@@ -2,6 +2,158 @@
 
 깨지는 변경과 소비 앱이 손대야 하는 것만 적는다.
 
+## 1.3.0 (2026-12-25) — 열의 타입 검사 · 목록을 하나로 줄인 열 · 옛 이름 정리
+
+**깨지는 변경이 있다.** 열을 `defineColumns` 로 적는 앱은 적는 모양이 그대로다. 아래 이름을 쓰던 자리와 틀리게 적은 열은 타입 오류로 알게 된다. 옛 이름은 남기지 않았다.
+계약 번호는 `0.102.0` 그대로라 서버 0.102.0 과도 함께 쓸 수 있다. 다만 `reduce` 열과 목록 안의 목록에 거는 관계 필터는 Python 서버 0.103.0 부터 된다.
+
+### 손대야 하는 것 — 옛 → 새
+
+| 옛 | 새 |
+|---|---|
+| `kokotable/engine` 의 `ColumnProps` · `TextProps` · `NumberProps` · `BooleanProps` · `DateProps` · `RelationProps` · `LinearProps` · `CompositeProps` · `DisplayProps` · `FilterProps` · `KindFilterProps` · `AggProp` | `KokoColumn<T>` |
+| `ColumnDataKind` · `ColumnKey` | `ColumnType` · `Path<T>` |
+| `VisibilitySpec` · `FilterVisibility` | 열의 `hidden` · `filter: false` |
+| `RelationInnerColumn` | `RelationField`(`kokotable`). 하위 열의 `label` 은 `header`, 종류 `"string"` 은 `"text"`, `loadOptions: fn` 은 `options: load(fn)` |
+| `applyColumnProps` · `setAggRender` · `setLinearConfig` · `setLinearEditor` · `setRelationColumns` | `defineColumns` 의 칸 `aggRender` · `config` · `editor` · `fields` |
+| `inferFilterVariant` | `inferVariant` |
+| 직접 쓴 열 정의의 `filter: { applyOnChange: true }` · `false` | `filter: { apply: "instant" }` · `"button"`. 검색칸(`SearchField`)의 `applyOnChange` 는 다른 칸이라 그대로다 |
+| 필터의 `detail` | `layout`(`detail` 은 적어도 무시되던 칸이다) |
+| 표 정의의 `debounceMs` · `features.remember` | `search.debounceMs` · 맨 위의 `remember` |
+| `ColumnMenu` 의 `anchorPosition` · `onAnchorPositionClose` | `anchor`(좌표도 받는다) · `onAnchorClose` |
+| 열 자료 종류 `"select"` | `"enum"` |
+| 오류 · 경고 문구의 머리말 `[koko-table]` | `[kokotable]` — 문구로 로그를 거르는 앱만 |
+
+- **타입이 잡는 틀린 열이 늘었다.** 열 종류가 받지 않는 연산자(숫자 열의 `contains`, 글자 열의 `betweenInclusive` · `greaterThan`)와 필터 입력(숫자 열의 `filter: "text"`), 관계 열 `fields` 의 없는 경로와 그 필드의 `type` 에 없는 `operators`, 값 하나인 필드의 `relation` · `linear`, 참거짓 필드의 `number` · `date`, 자리에서 적은 선택지 가운데 그 열의 값이 아닌 것이 걸린다.
+- **클라이언트 모드에서 잘 되던 열도 몇 가지는 타입 오류가 된다.** 필터 입력을 다른 종류로 바꿔 달던 열이다. 필터 대신 열의 종류를 적는다.
+
+  | 전에 되던 것 | 새로 적는 것 |
+  |---|---|
+  | 날짜가 든 글자 열의 `filter: { variant: "date" }` | `type: "date"` |
+  | 참거짓이나 0 · 1 이 든 열의 `filter: "boolean"` | `type: "boolean"` |
+  | 목록이 든 글자 열의 `filter: { variant: "relation" }` | `type: "relation"` 과 `fields` |
+- **`key` 에서 `'"no"' is not assignable to …` 가 나는데 그 필드가 있으면 이름이 아니라 `type` 이 틀린 것이다.** 글자 필드의 `relation`, 참거짓 필드의 `number` 가 그렇다. 필드에 맞는 종류를 적는다.
+  종류를 식으로 고르는 `map`(`type: key === "price" ? "number" : "boolean"`)도 행에 참거짓 필드가 있으면 걸린다. 열을 통째로 고른다: `key === "price" ? { type: "number", key, … } : { type: "boolean", key, … }`. `key` 를 `keyof Row` 로 넓게 받는 도우미는 받을 필드만 적는다(`key: "amount" | "price"`).
+- `fields` 를 `RelationField[]` 변수로 빼 둔 앱은 `RelationField<"name" | "price">[]` 처럼 경로를 적는다.
+- **앱으로 복사한 shadcn 관계 필터**(`RelationFilterInput`)는 `item.label` 을 `item.header` 로 고치거나 다시 받는다. `FilterDescribeContext` 와 `formatConditionValue` 에 넘기는 `relationColumns` 도 `label` 대신 `header` 다.
+
+### 결과가 달라지는 것 (클라이언트 모드)
+
+- **볼 열이 하나도 없는 검색은 0건이다.** 전에는 검색어가 있어도 모든 행이 나왔다.
+- **하나만 이어진 관계**(`customer`)에 건 관계 필터와 수량 필터가 그 행 하나를 본다. 전에는 늘 0건이거나(관계 · 수량) 서버와 답이 달랐다.
+- **목록 필터**(`inArray` 등)가 숫자 열의 `"0.10"` 과 `0.1`, 참거짓 열의 `"TRUE"` 와 `true` 를 같은 값으로 본다. 글자 열의 `between` 은 한쪽 끝이 비면 그쪽이 열려 있다.
+- **글자 · 참거짓 열의 크기 비교**(`greaterThan` 등)는 오류다. 전에는 ‘포함’ 으로 걸렀다. 서버도 같은 요청에 400 으로 답한다. `TextOperator` 에서도 이 넷이 빠졌다. 전역 검색에 적은 크기 비교와, 관계 열의 `fields` 에 `type: "text"` · `"boolean"` 으로 적은 필드의 크기 비교도 오류다. 1.2.0 은 그런 관계 조건을 글자 순서로 견줬다.
+- **`hasAny` 는 조건이 빈 묶음을 건너뛴다.** 전에는 빈 묶음이 하나 있으면 줄이 있는 모든 행이 나왔다. `match_all` 을 적지 않은 수량 필터는 서버처럼 모두 맞아야 한다.
+
+### 더한 것 · 고친 것
+
+- **`reduce`** — 목록을 지나는 열을 행마다 값 하나로 줄인다: `{ type: "number", key: "details.quantity", reduce: "sum", header: "총 수량" }`. `sum` · `count` · `max` · `min` 이고 칸 · 정렬 · 거르기 · 묶기 · 집계 · 피벗 · 내보내기가 같은 값을 쓴다. 목록을 지나는 `key` 에 `reduce` 가 없으면 타입 오류다. 서버의 응답에 그 목록이 없으면 틀린 0 대신 빈 칸이고 개발 콘솔이 알린다. 줄은 있는데 그 칸만 없으면 빈 값으로 친다. [안내](demo-site/docs/guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)
+- **관계 필터를 목록 안의 목록에도 건다** — `{ type: "relation", key: "details.compositions", … }`. 한 묶음의 조건은 같은 행 하나가 모두 맞아야 한다.
+- 관계 필터의 고르기 필드(`type: "select"`)에 `options: load(fn)` 을 주면 목록을 불러 고른다. 전에는 값 칸이 비어 있었다.
+- shadcn 레지스트리의 표시 열 파일이 앱에 없는 파일을 부르지 않는다. 전에는 다시 받은 앱에서 행 작업 열이 깨졌다.
+
+### 알아 둘 것
+
+- **행 id 가 없는 표에서 고치는 동안 그 자리에 다른 기록이 오면 편집을 닫는다.** 전에는 치던 글이 다른 기록에 저장됐다. 자료에 `id` · `idx` 도 표 옵션 `rowId` 도 없을 때의 일이고, 고칠 열이 있는 그런 표는 콘솔에 한 번 경고한다. `rowId` 를 적으면 편집도 이어지고 경고도 없다.
+- **`table.tanstack` 의 행 객체는 그 행을 읽을 때 만든다.** `getRowModel().rows` 는 전처럼 보통 배열이고 길이 · 훑기 · 자르기가 같다. 모든 행을 읽는 앱의 코드 · 바닥 합계 줄 · `select.can` 이 있는 표의 전체 선택은 처음 읽을 때 한 번 만드는 값을 치른다(전에는 표를 열 때). 바닥 합계가 있는 큰 표는 열거나 행을 바꿀 때 그 값이 전보다 조금 더 든다. `rowsById` 와 아직 다 읽지 않은 배열의 칸이 접근자(getter)라 `Object.getOwnPropertyDescriptor` 로 들여다보면 값 대신 함수가 보인다. 하위 행이 있는 표(`getSubRows`)는 전과 같다.
+- **열 메뉴의 항목**(`columnMenuItems`, `menus.column` 의 `when` · `label` 등)은 그 열의 머리에 처음 초점이 가거나 메뉴를 처음 열 때부터 부른다. 전에는 닫혀 있어도 표를 그릴 때마다 모든 열에서 불렀다.
+- **`select.can` · 행 작업의 `show` 의 답이 바뀌면 그 행의 체크 · 작업 칸이 바로 따라온다.** 전에는 행이 그대로면 앞의 답으로 남아, 이제 할 수 없는 행의 단추가 눌렸다. 두 함수를 화면을 다시 그릴 때마다 보이는 행에 묻는다.
+- **쓰지 않는 피벗 · 필터 화면의 코드가 앱 묶음에서 빠진다.** `package.json` 에 `sideEffects` 를 적었다. 앱이 할 일은 없다.
+- **서버가 먼저 그린 화면(Next.js 등)에도 체크 · 번호 · 펼침 · 작업 열과 식 열이 있다.** 전에는 브라우저가 이어받은 뒤에 나타났다. 앱이 할 일은 없다.
+- **`fetchAll()` 은 50,000건이 넘거나 묶은 표면 여러 요청으로 나눠 받는다.** `getRows` 가 쪽 크기 50000 · 49999 · 49998 … 의 요청을 차례로 받고, 서버가 모든 행을 한꺼번에 메모리에 올리지 않는다. 받는 사이 행이 늘거나 줄거나 자리를 옮기거나, `total` · 행 id 가 없거나, 서버가 이 크기를 400 으로 거절하면 전처럼 999999 로 한 번에 받는다. 값만 바뀐 것은 알 수 없어 앞뒤 묶음이 다른 때의 값일 수 있다. 도중에 화면이 닫히면 나머지를 요청하지 않고 `AbortError` 로 끝난다. 묶지 않은 50,000건 이하는 전과 같다. 쪽 크기 999999 를 보고 내보내기를 가려내던 앱은 이 요청도 받는다.
+
+1.2.0 에 들어 있었으나 그 판에 적지 않은 고침이다. 손댈 것은 없다.
+
+- **편집에서 값이 잘못 저장되던 것** — 행 id 가 없는 표에서 고치던 값이 다른 행에 저장되지 않는다. 행을 고치다 다른 행을 두 번 눌러도 저장하지 않은 값이 남는다. 행 편집을 열기만 하면 고치지 않은 칸은 저장하지 않는다. 숫자나 날짜를 잘못 쳐도 저장된 값이 지워지지 않는다. 날짜만 고치면 저장된 시각은 그대로다.
+- **보이는 값** — 한국보다 서쪽의 시간대에서 날짜가 하루 앞으로 보이지 않는다. 빈 숫자 칸을 0 으로 보이지 않는다. 자료가 바뀌면 피벗의 합계와 이름도 다시 나온다. 숫자와 글자가 섞인 열은 늘 같은 순서로 정렬된다.
+- **그 밖** — 열을 컴포넌트 안에서 만들어도 선택지를 되풀이해 부르지 않는다. 마지막 쪽의 행이 모두 사라지면 클라이언트 모드도 남은 마지막 쪽으로 옮긴다.
+
+## 서버 0.103.0 (2026-12-25) — 네 백엔드 함께
+
+**깨지는 변경이 있다.** 네 서버의 이름이 `kokotable-server` 하나가 되고 판 번호도 같아졌다. Python 은 표를 적는 모양이 바뀌었다. 옛 이름과 옛 모양은 남기지 않았다.
+Python 은 태그 `server-v0.103.0` 으로 받는다. 계약 번호는 `0.102.0` 그대로다.
+
+### 설치 이름과 부르는 이름 — 옛 → 새
+
+| 서버 | 옛 | 새 |
+|---|---|---|
+| Python 설치 · 부르기 | `koko-table-server` · `koko_table_server` | `kokotable-server` · `kokotable_server` |
+| Node | `koko-table-server-node` | `kokotable-server` |
+| Rust 의존 · 부르기 | `koko-table-server-rs` · `koko_table_server` | `kokotable-server` · `kokotable_server` |
+| Java 설치 · 부르기 | `koko-table-server-java` · `koko.*` | `io.kokotable:kokotable-server` · `io.kokotable.server.*` |
+| Python 옛 경로 `querybuilder` · `tablequery` · `pivotbuilder` · `schemas` | `koko_table_server.…` | `kokotable_server.query` · `table` · `pivot` · `serialize` |
+
+**Python 은 옛 패키지를 먼저 지운다: `pip uninstall koko-table-server`.** 이름이 달라 새 것을 설치해도 옛 것이 남고, 고치지 않은 `import` 가 말없이 옛 서버를 부른다.
+저장소를 받아 폴더로 설치하던 사람은 `servers/python` 의 `.venv` · `build` · `*.egg-info` 를 지우고 다시 설치한다. 남아 있으면 옛 이름이 계속 불린다. Java 의 jar 에는 이제 예제와 데모 자료가 들어 있지 않다.
+
+### Python — 표 선언, 옛 → 새
+
+```python
+from kokotable_server import Field  # sqlmodel 의 Field 대신. deleted= · search= · secret= 은 여기에만 있다
+
+# 옛
+orders = TableQuery(Order, OrderRow, relationship_deleted_columns={"lines": "deleted"}, extra_paths=["memo"])
+# 새 — 무엇을 읽는지, 무엇으로 거르고 정렬해도 되는지, 무엇이 나가는지
+orders = TableQuery(select(Order), request=OrderFields, response=OrderRow)
+```
+
+| 옛 | 새 |
+|---|---|
+| `TableQuery(Order, OrderRow)` | `TableQuery(select(Order), request=OrderRow, response=OrderRow)` |
+| `TableQuery.from_selectable(…)` | `TableQuery(select(…))` |
+| `deleted_column` · `relationship_deleted_columns` | 모델의 `Field(deleted=True)`(`kokotable_server` 의 `Field`)나 `Annotated[bool, Deleted]`. 참거짓 열에만 단다 |
+| `load_deleted` · `load_deleted_children` | `with_deleted=` |
+| `allowed_paths` · `extra_paths` · `ALLOW_ALL_PATHS` · `PathPolicy` | `request=` |
+| `global_filter_columns` | 모델의 `Field(search=True)` 나 `search=[…]` |
+| `row_transform` | 라우트의 응답 모델 |
+| `orders.get_by_idx(…)` | `Records(Order).get(…)` — 없으면 404 `찾을 수 없습니다` |
+| `orders.rows(…)` · `orders.builder(…)` · `QueryBuilder` | `orders.run(…).data` · `orders.select(request)` · 조건은 `where=` |
+| `PivotBuilder` 와 `from_model` · `from_cte` · `execute` | `orders.pivot(…)` |
+| `table_query_router(response_model=, table=, …)` | 표의 `request=` 와 `response=` 둘 다 · 첫 인수 `orders` · 나머지는 `TableQuery` 에. `response=` 만 적으면 응답에 없는 자기 열도 거를 수 있어, 값을 바꿔 가며 물어 숨긴 값을 알아낼 수 있다 |
+| `StandardResponse` · `StandardResponseMeta` | `TableResponse` · `TableResponseMeta` |
+| `StrictTableRequest` · `validate_strict` · `interpret` · `RequestInterpreter` | `TableRequest` 의 `model_validate` · `model_validate_json` |
+| 안쪽 모듈의 `AllowedPaths`(타입 별명) · `AUTO` · `DEFAULT_DELETED_COLUMN` | 없음. `request=` 와 모델의 표시가 그 일을 한다 |
+| `PivotExecuteResult` | `orders.pivot(…)` 이 돌려주는 `PivotLongResult` |
+| `PivotBuilder.include_totals` · `PivotBuilder.debug` | 없음(불러도 하는 일이 없었다). 합계는 스펙의 `subtotals` |
+| `GroupHeader` · `GroupHeaderValue` · `QueryResult` · `LinearFilterConfig` · `LINEAR_FILTER_CONFIGS` · `ModelColumnInfo` · `ModelInfo` | 없음(늘 비어 있거나 쓰지 않던 것) |
+
+- **`request=` 를 빼면 넓어진다.** 응답 모델은 이제 무엇으로 거를지 정하지 않는다. `request=` 가 없으면 자기 열은 모두, 연결된 표의 열은 `response=` 에 있는 것만 요청이 이름 댈 수 있다. 전처럼 두려면 `request=` 에도 응답 모델을 적고, 보이면 안 되는 열에는 `Secret` 을 단다.
+- **`table_query_router` 는 `scope` 를 꼭 받는다.** 빼면 앱이 뜰 때 오류다. 모두에게 보일 표는 `scope=ALL_ROWS` 라고 적는다.
+- **조건을 돌려주지 않은 scope 는 모든 행이 아니라 오류다(500).** `return` 을 빠뜨리면 `None` 이라 모두의 행이 나갔다. `run` · `pivot` · `select` · `Records` 의 `where=` 에 `None` 이나 빈 목록을 넘겨도 `TypeError` 다. 조건 목록에 `None` 이 하나라도 섞여 있으면 나머지만 걸지 않고 오류다. 모두 볼 사람에게는 `ALL_ROWS` 를 넘긴다. Node 의 `where` 도 적어 놓고 `undefined` 면 오류다.
+- **`response=` 에 틀리게 적은 이름도 선언할 때 오류다.** 행에 없고 기본값도 없는 필드면 앱이 뜰 때 `ValueError` 다(전에는 모든 요청이 500). `request=` · `search=` · `Records` 의 오류도 있는 이름을 함께 적는다.
+- **표시 없는 `deleted` 열이 있으면 선언할 때 오류다.** 표시가 있으면 몇 층 아래의 지운 줄도 빠진다. 이름이 `is_deleted` · `removed` 처럼 다르면 표시를 빠뜨려도 알리지 않고 지운 줄이 나간다. `relationship_deleted_columns` 에 적던 이름마다 표시를 단다.
+- **삭제 열은 참거짓이어야 한다.** 비울 수 있으면 빈 값은 지우지 않은 행이다. 0 · 1 정수나 지운 시각을 담은 열은 올리기 전에 참거짓 열로 바꾼다. 전에는 0 · 1 열도 됐다.
+- `run` 의 `data` 는 읽은 행 그대로다. 식 열의 값은 행의 속성이 아니라 나가는 JSON 에 있다.
+- 관계는 층마다 SQL 하나로 미리 읽는다. `lazy="selectin"` 은 필요 없다. 응답 모델에 없는 관계를 행에서 꺼내면 이름을 적은 오류가 난다. 더 읽을 것은 `select(Order).options(selectinload(…))` 에, 읽지 않을 큰 목록은 `without=[…]` 에 적는다.
+- pydantic 은 2.10.1 이상이어야 한다(전에는 2.10).
+- SQLModel 을 0.0.45 이상으로 함께 올리면 `datetime` 으로 적은 열이 UTC 로 저장된다. 시간대 없이 두려면 `NaiveDatetime` 으로 적는다. 그대로 두면 `datetime.now()` 처럼 시간대 없는 값은 저장할 때 `ValueError` 다. 이 서버는 0.0.22 부터 받으므로 서둘러 올리지 않아도 된다.
+
+### 이제 400 인 요청
+
+전에는 그 조건을 말없이 버리고 다른 행을 주거나 500 이던 것이다.
+
+- **네 서버 모두** — 글자 · 고르기 · 참거짓 열의 크기 비교(`lessThan` · `lessThanOrEqualTo` · `greaterThan` · `greaterThanOrEqualTo`, 전에는 ‘포함’ 으로 읽었다. 글자의 앞뒤는 `between` 으로 견준다), 관계 필터의 안쪽 조건이 글자 · 고르기 · 참거짓 열에 건 크기 비교(전에는 글자 순서로 견줬다)와 검색의 `globalfilterFns` 에 적은 크기 비교(전에는 ‘포함’), `hasAny` · `hasAll` 의 값이 `{ groups: [{ conditions: […] }] }` 모양이 아닐 때, 관계 조건의 비교 값이 `null` 일 때(빈 값은 `isNull` 로 찾는다), 수량 필터에 `relation` 이나 수량 열이 없거나 `match_all` 이 참거짓이 아니거나 `mode` 가 `exact` · `contains` · `exists` 가 아닐 때(`null` 과 빈 글자의 `target_fk` · `quantity_field` 도), `grouping` 없는 `groupExpansion.path` 와 빈 이름의 `grouping`, 하나만 이어진 관계의 열(`customer.balance`)과 관계 이름의 집계.
+- **Python · Rust** — 계약에 없는 요청 칸(`paginaton` 같은 오타). Node · Java 는 전부터 400 이다. Rust 에서 본문을 직접 읽는 앱은 `axum::validate_keys(&body)` 를 부른다.
+- **Python** — `"1_500"` 과 전각 숫자, `20260115` · 주 번호 날짜 · 공백이 붙은 날짜, 글자로 보낸 `target_idx`. 표의 라우터의 GET `filter_json` 은 JSON 이 아니거나, 객체가 아니거나, 모르는 칸이나 모르는 연산자가 있으면 422 대신 400 이다. 값의 형식이 틀린 것(`{"pagination": 3}`, 음수 쪽)은 POST 처럼 422 그대로다. **Rust** — `20260115`, 관계 조건의 연산자 `isNotNull`(`isNull` 에 `false`).
+- **Node · Rust · Java** — 목록을 지나는 열의 집계(`items.qty`, 전에는 그 집계만 빠졌다). 줄인 열(`items.qty:sum`)과 목록 안의 목록에 거는 관계 필터도 400 이다. 이 셋은 아직 Python 만 된다.
+
+### 결과가 달라지는 것
+
+- **지운 행과 숨겨야 할 행이 더는 나가지 않는다(Python).** 두 단계 아래의 삭제 열이나 틀리게 적은 삭제 열 이름은 로그만 남기고 지운 줄을 내보냈다. 검색할 열을 적지 않은 `from_selectable` 표는 검색어를 무시하고 모든 행을 주었다.
+- **볼 열이 없는 검색은 네 서버 모두 0건이다.** Rust 는 `global_search` 를 부르지 않으면 드러낸 글자 열을 모두 찾는다.
+- **줄로 묶거나 줄의 값을 더해도 주문은 한 번만 센다(Python).** 의자 줄이 1번 주문(금액 1)에 하나, 2번 주문(금액 2)에 둘이면 의자 그룹의 금액은 5 가 아니라 3, 건수는 3 이 아니라 2 다. 주문마다 한 번을 고르는 만큼 줄의 열로 묶는 요청이 느려졌다. 주문 3만 건 · 줄 6만 개로 재면 주문의 금액까지 물을 때 묶기 19 → 57 ms, 피벗 40 → 84 ms(SQLite), 11 → 38 ms, 20 → 60 ms(PostgreSQL)다. 건수와 줄의 값만 물으면 묶기 18 → 26 ms(SQLite), 10 → 27 ms(PostgreSQL)이고 피벗은 거의 같다.
+- 하나만 이어진 관계의 수량 필터가 Node · Java 에서도 된다. 품목이 아예 없는 줄은 `lines.item.name` 이 빈 줄로 찾는다(Python). 열에 맞지 않는 값으로 그룹을 펼치면 네 서버 모두 0건이다.
+- 네 서버가 받는 날짜와 숫자의 꼴, SQLite 의 정각(`2025-01-02T10:00:00`), 글자 열과 참거짓의 비교가 같아졌다.
+- 겹칠 수 있는 열로 이은 관계가 있는 표의 건수가 행 수와 같다. DB 의 이름이 필드 이름과 다른 열도 거르고 정렬하고 더한다(Python).
+
+### 더한 것
+
+- **`Records`(Python)** — 한 건을 읽고 등록 · 수정 · 삭제 · 복원한다. 하위 목록은 몇 층이든 기본 키로 맞추고, 먼저 고친 사람이 있으면 409 다. **입력 모델에 적은 칸은 모두 클라이언트가 쓸 수 있고 `create` 는 `where` 를 보지 않는다.** [안내](demo-site/docs/guides/backend-python-api.md)
+- **`lines.qty:sum` 같은 줄인 열과 목록 안의 목록에 거는 관계 필터(Python)** — 화면의 `reduce` 열과 짝이다. 줄의 외래 키에 인덱스를 단다. 없으면 PostgreSQL 에서 3만 건을 정렬하는 데 1분을 넘긴다.
+- `narrow(Fields)` 로 라우트 하나에서만 요청을 줄인다. `Secret` 열은 요청이 이름 댈 수 없고 서버 코드의 `unlock=[…]` 만 연다.
+- 공통 시험이 445건에서 665건이 됐고, 그중 476건을 클라이언트 모드도 본다. 새 백엔드는 표 넷(`period_rows` · `shipments` · `shipment_lines` · `shipment_parts`)을 더 선언한다.
+- `servers/<언어>/examples/connect/` 에 DB 와 연결 방법마다 그대로 도는 파일이 있다. 데모의 '서버 코드' 탭이 같은 파일을 보인다.
+
 ## 1.2.0 (2026-12-24) — 휴대폰 화면 · 그룹 합계의 표기 · 리뷰에서 찾은 고침
 
 **손대야 하는 것이 있다.** 앞의 여덟은 앱의 코드나 서버가 걸릴 수 있고, 뒤는 보이는 것이나 부르는 때가 달라진다.
@@ -91,7 +243,7 @@ Python 은 태그 `server-v0.102.0` 으로 받는다. 계약 번호는 그대로
 
 **깨지는 변경이 있다.** 옛 이름을 남기는 감싸개는 없고, 옛 호출을 고쳐 주는 codemod 와 아래 옛 → 새 표를 함께 낸다.
 공개 이름은 진입점마다 `tests/api/*.txt` 에 적혀 있고, 늘거나 바뀌면 시험(`tests/api/api-surface.test.ts`)이 막는다.
-옛 이름이 무엇으로 바뀌었는지는 아래 [표 선언 — 옛 → 새](#표-선언--옛--새). codemod(`scripts/codemod/kokotable-props.mjs`)는 이 저장소를 1.0 태그로 받아 `--dry` 로 먼저 돌린다.
+옛 이름이 무엇으로 바뀌었는지는 아래 [표 선언 — 옛 → 새](#표-선언--옛--새). codemod(`scripts/codemod/kokotable-props.mjs`)는 이 저장소를 태그 `v1.2.0` 으로 받아 `--dry` 로 먼저 돌린다. 그 뒤의 판에는 없다.
 앱이 `extend` 팩이나 자기 함수(`useAppColumnHelper()` 등)로 만든 열 헬퍼의 `ColumnIs*` 는 고치지 않고 알린다 — 앱 팩의 메서드에는 앱 기본값(코드 경로 · 연산자 · 폭)이 들어 있어 옛 프리셋으로 알고 바꾸면 조용히 잃는다. 12월 중간판(`row: { … }` · `initial.pagination` · `tableOptions`)을 쓰던 앱은 `flatten-options` 바꿈이 1.0 이름으로 편다.
 
 ### 표 선언 — 옛 → 새
@@ -218,7 +370,7 @@ Python 은 태그 `server-v0.102.0` 으로 받는다. 계약 번호는 그대로
 - **칸이 보이는 법은 열의 `cell` 묶음 하나다**(docs/cell-definition.md): `format: { decimals, currency, unit }`(숫자 열만) · `chip` · `placeholder` ·
   `ellipsis` · `link` · `tooltip` · `render`, 고치는 법은 `edit`. 옛 자리는 없어졌다 — 숫자 열 맨 위 `decimals` · `currency` · `endAdornment`(→ `unit`) ·
   `editable` · `onCommit`, `ColumnIsLink`(→ `cell.link`), `ColumnIsCustom`(→ `h.display`), `setSizing({ ellipsis })`, 팩 세터 `setNumberFormat` · `setLink`.
-- codemod `scripts/codemod/kokotable-props.mjs` 는 npm 패키지에 없다 — 이 저장소를 1.0 태그로 받아 돌린다.
+- codemod `scripts/codemod/kokotable-props.mjs` 는 npm 패키지에 없다 — 이 저장소를 태그 `v1.2.0` 으로 받아 돌린다.
 - `kokotable/legacy` 를 없앴다 — 옛 빌더 변환기(`createLegacyColumnHelper` · `LegacyColumnBuilder`), 옛 URL 포맷 폴백(`legacyUrlFallback` ·
   `decodeLegacyTableParams` · `normalizeLegacySearchState`), 옛 MRT 모양 변환(`toLegacyColumnDefs` …). 옛 `tp=`·`filter=` 링크를 읽어야 하는 앱은
   `urlSync.fallback` 에 자기 디코더를 끼운다(docs/guides/presets-url.md 3.4). 공개 이름 목록 `tests/api/*.txt` 는 맨 윗줄에 `# <진입점> 1.0` 을 단다.

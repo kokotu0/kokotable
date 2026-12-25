@@ -115,7 +115,7 @@ export interface HeaderRules<T extends RowData = any> {
 
 /**
  * 헤더 정의 하나 — 헤더 셀 내용 전체(`render`)나 일부 자리(`slots`)를 바꾸고 정렬·고정 같은 규칙(`rules`)을 정한다.
- * Provider `headers[]` 에 넣거나 컬럼 `setHeader({ label, def })` 로 건다. `when` 이 참인 첫 정의가 이긴다.
+ * Provider `headers[]` 에 넣거나 열의 `header: { label, def }` 로 건다. `when` 이 참인 첫 정의가 이긴다.
  */
 export interface HeaderDef<T extends RowData = any> {
   /** 헤더 정의를 구분하는 ID. */
@@ -133,7 +133,7 @@ export interface HeaderDef<T extends RowData = any> {
   when?: (ctx: HeaderContext<T>) => boolean;
 }
 
-/** 코어 헤더 슬라이스의 `header`(`setHeader({ label, def })`) 를 정의 타입으로 좁힌 것 — `headerDefOf` 로 읽는다 */
+/** 코어 헤더 슬라이스의 `header`(열의 `header: { label, def }`) 를 정의 타입으로 좁힌 것 — `headerDefOf` 로 읽는다 */
 export interface HeaderDefMeta<T extends RowData = any> {
   /** 헤더 정의 id(Provider `headers[]` 또는 내장 `default`·`compact`) 또는 정의 객체 */
   header?: string | HeaderDef<T>;

@@ -2,15 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { columnPin, columnVisibility, flattenColumnDefs, isNeverVisible } from "../columns/read";
 import { isOptionsLoading, startOptionsLoad, subscribeOptionsLoad } from "../columns/options";
 import {
-  getCoreRowModel, useReactTable,
+  useReactTable,
   type ColumnDef, type ColumnPinningState, type OnChangeFn, type RowData, type SortingState,
   type TableState, type VisibilityState,
 } from "@tanstack/react-table";
 import type { DataTable, DataTableOptions } from "../types/table";
 import type { TableColumnDefs } from "../types/column";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { mergeDeclaredTree } from "../columns/declaredTree";
 import { rememberSelectedRows } from "../adapters/sources";
+import { getLazyRowModel } from "../rows/rowModel";
 import { TABLE_LOCALE_META } from "../tableLocale";
 import { useAppDefaults } from "../options/appDefaults";
 import { useSameList } from "../options/instance";
@@ -124,7 +125,7 @@ export function useDataTable<T extends RowData>(
   const baseVisibility = useMemo(() => defaultVisibility(columns), [columns]);
   const forced = useMemo(() => neverVisibleColumns(columns), [columns]);
   // 정의의 표시 기본값 — 첫 상태이자 `table.resetColumnVisibility()` 가 돌아갈 자리(`initialState`).
-  // 여기 넣지 않으면 reset 이 `{}`(전부 보임)로 가서 `setVisibility({ column: "hidden" })` 이 되살아난다
+  // 여기 넣지 않으면 reset 이 `{}`(전부 보임)로 가서 `hidden: true` 인 열이 되살아난다
   const givenInitialVisibility = tableOptions?.initialState?.columnVisibility;
   const initialVisibility = useMemo(
     (): VisibilityState => ({ ...baseVisibility, ...givenInitialVisibility, ...forced }),
@@ -178,7 +179,7 @@ export function useDataTable<T extends RowData>(
 
   const table = useReactTable<T>({
     data: data.rows,
-    getCoreRowModel: getCoreRowModel(),
+    getCoreRowModel: getLazyRowModel<T>(),
     // 그룹핑·확장은 `useGrouping` 이 따로 계산한다. TanStack 의 grouped/expanded
     // row model 을 등록하면 쓰지도 않는 auto-reset 기계장치만 딸려온다 —
     // 필요하면 호출부가 `tableOptions` 로 직접 넣는다.

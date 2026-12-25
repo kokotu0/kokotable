@@ -4,8 +4,8 @@
  */
 import { createHash } from "node:crypto";
 import { aggregations, defineAggregation } from "../src/grouping/aggregate";
-import { deriveOperators } from "../src/columnFilters/deriveOperators";
-import { resolveCascadeOptions } from "../src/columnFilters/cascade";
+import { deriveOperators } from "../src/filters/deriveOperators";
+import { resolveCascadeOptions } from "../src/filters/cascade";
 import { runClientQuery } from "../src/client/runClientQuery";
 import { groupRows, flattenGroups, allGroupPaths } from "../src/grouping/groupRows";
 import { runClientPivot, transposePivot, type PivotSpec } from "../src/pivot/runClientPivot";

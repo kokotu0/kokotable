@@ -49,7 +49,6 @@ export default defineConfig({
       { find: /^kokotable\/engine$/, replacement: pkg("core/src/engine.ts") },
       { find: /^kokotable\/renderers\/core$/, replacement: pkg("renderers/core/index.tsx") },
       { find: /^kokotable$/, replacement: pkg("core/src/index.ts") },
-      { find: /^@koko-table\/core$/, replacement: pkg("core/src/index.ts") },
     ],
   },
   server: { fs: { allow: [path.resolve(root, "..")] } },

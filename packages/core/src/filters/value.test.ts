@@ -5,7 +5,7 @@ import { LIST_OPERATORS, OPERATORS_BY_VARIANT } from "./operators";
 import { matchRelation, type RelationFilterValue } from "./relation";
 import { matchLinear, type LinearFilterValue } from "./linear";
 import { relationKind, relationTreeKind } from "./kinds/relation";
-import { toRequestFilters } from "../columnFilters/request";
+import { toRequestFilters } from "./request";
 
 describe("number — 백엔드 NumberFilter 대응", () => {
   it("toNumber 는 실패 시 원본을 유지한다", () => {

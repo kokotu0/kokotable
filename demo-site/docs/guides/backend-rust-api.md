@@ -1,12 +1,12 @@
 # Rust 백엔드 API
 
-`koko-table-server-rs` 크레이트가 공개하는 함수와 타입의 목록입니다. 메서드의 인자와 기본값을 찾거나, 하려는 일에 맞는 함수를 고를 때 씁니다. 설치와 첫 연결은 [Rust 백엔드](backend-rust.md)에 있습니다.
+`kokotable-server` 크레이트가 공개하는 함수와 타입의 목록입니다. 메서드의 인자와 기본값을 찾거나, 하려는 일에 맞는 함수를 고를 때 씁니다. 설치와 첫 연결은 [Rust 백엔드](backend-rust.md)에 있습니다.
 
 ```rust
-use koko_table_server::{ColumnType, Db, Table, TableRequest, run_table_request};
+use kokotable_server::{ColumnType, Db, Table, TableRequest, run_table_request};
 ```
 
-따로 적지 않은 이름은 모두 `koko_table_server`에서 불러옵니다.
+따로 적지 않은 이름은 모두 `kokotable_server`에서 불러옵니다.
 
 ## 무엇을 호출할지 고르기
 
@@ -39,6 +39,8 @@ use koko_table_server::{ColumnType, Db, Table, TableRequest, run_table_request};
 | `run_table_request_with_sql(db: &Db, table: &Table, request: &TableRequest)` | `(TableResponse, Vec<String>)`. 실행한 SQL이 함께 나옵니다. |
 | `run_pivot(db: &Db, table: &Table, spec: &PivotSpec, source: Option<&SourceRequest>)` | `PivotLongResult`. `source`가 `None`이면 전체 행을 집계합니다. |
 
+`TableRequest`로 읽을 때는 모르는 필드가 버려집니다. 직접 만든 주소에서는 읽기 전에 [`axum::validate_keys(&body)`](backend-rust.md#다른-웹-프레임워크)를 호출하세요. axum 라우터는 저절로 확인합니다.
+
 ### 실행한 SQL 보기
 
 ```rust
@@ -55,7 +57,7 @@ SQL에는 값이 채워져 있습니다. 개발할 때 확인하는 용도로만
 SQLite에 시각이 `2026-01-31 09:00:00.000000`처럼 소수점 여섯 자리까지 저장되어 있을 때 씁니다. Python의 SQLAlchemy가 만든 파일이 이런 형식입니다. 이 옵션이 없으면 시각을 똑같이 비교하는 필터(`equals`)가 행을 찾지 못합니다. axum 라우터에는 이 옵션이 없으므로 주소를 직접 만드세요.
 
 ```rust
-use koko_table_server::TableQueryOptions;
+use kokotable_server::TableQueryOptions;
 
 let options = TableQueryOptions { sqlite_datetime_micros: true };   // 기본값은 false
 let (response, _sql) = options.run_with_sql(&db, &orders(), &request).await?;
@@ -93,7 +95,7 @@ let pivot = options.run_pivot(&db, &orders(), &spec, None).await?;
 | `relation(relation)` | 연결된 테이블 |
 | `filter_relation(relation)` | 필터에만 쓰는 `one_to_many` 관계 |
 | `soft_delete(column)` | 삭제 표시 열. 먼저 선언한 열이어야 합니다. |
-| `global_search(columns)` | 전역 검색에서 찾을 열. **생략하면 검색어를 적용하지 않습니다.** |
+| `global_search(columns)` | 전역 검색에서 찾을 열. 생략하면 공개한 텍스트 열을 모두 찾습니다. 먼저 선언한 열과 관계만 적을 수 있습니다. |
 | `aggregation(id, applies, compute)` | [직접 만든 집계](backend-rust.md#직접-만든-집계) |
 | `limits(limits)` | [요청 상한](backend-rust.md#요청-상한) |
 | `find_column(name)` · `exposed_column(name)` | 선언한 열 찾기. `exposed_column`은 숨긴 열을 빼고 찾습니다. |
@@ -126,7 +128,7 @@ let pivot = options.run_pivot(&db, &orders(), &spec, None).await?;
 
 ## axum 기능
 
-`features = ["axum"]`을 켜면 `koko_table_server::axum`을 쓸 수 있습니다.
+`features = ["axum"]`을 켜면 `kokotable_server::axum`을 쓸 수 있습니다.
 
 | 이름 | 뜻 |
 |---|---|

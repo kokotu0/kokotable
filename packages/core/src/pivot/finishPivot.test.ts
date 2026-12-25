@@ -1,10 +1,9 @@
-import { createColumnHelper } from "../columns/helper";
 import { defineColumns } from "../columns/defineColumns";
 import { planChart } from "./chart";
 import { expect, it } from "vitest";
 import { runClientPivot, type PivotShowAs, type PivotSpec } from "./runClientPivot";
-import { serverPivotResultFromLong } from "../server/serverPivot";
-import { toServerSpec } from "../server/usePivot";
+import { serverPivotResultFromLong } from "./serverPivot";
+import { toServerSpec } from "./usePivot";
 
 const data = [
   { g: "a", r: "1", c: "x", v: 2 },
@@ -12,7 +11,7 @@ const data = [
   { g: "a", r: "2", c: "y", v: 4 },
   { g: "b", r: "3", c: "x", v: 8 },
 ];
-const columns = [createColumnHelper<typeof data[number]>().number({ key: "v", header: "값", cell: { format: { unit: "원" } } }).build()];
+const columns = defineColumns<typeof data[number]>([{ type: "number", key: "v", header: "값", cell: { format: { unit: "원" } } }]);
 const server = (spec: PivotSpec) => serverPivotResultFromLong({
   dimensions: ["g", "r", "c"].map(source => ({ source, label: source, values: [] })),
   values_meta: [],
@@ -163,11 +162,10 @@ it("열 묶음과 말단 열마다 합계로 상위와 하위를 고른다", () 
 });
 
 it("선택지 라벨로 두 모드의 행을 정렬하고 열을 거르며, 선택지에 없으면 서버 라벨을 쓴다", () => {
-  const helper = createColumnHelper<typeof data[number]>();
-  const labels = [
-    helper.text({ key: "g", header: "그룹", options: [{ value: "a", label: "Zulu" }, { value: "b", label: "Alpha" }] }).build(),
-    helper.text({ key: "c", header: "채널", options: [{ value: "x", label: "온라인" }] }).build(),
-  ];
+  const labels = defineColumns<typeof data[number]>([
+    { type: "text", key: "g", header: "그룹", options: [{ value: "a", label: "Zulu" }, { value: "b", label: "Alpha" }] },
+    { type: "text", key: "c", header: "채널", options: [{ value: "x", label: "온라인" }] },
+  ]);
   const spec: PivotSpec = {
     ...base, axes: [[{ source: "g" }], [{ source: "c", filter: { text: "온" } }]],
     rowSort: { direction: "asc" },

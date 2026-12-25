@@ -60,7 +60,7 @@
 설치 예제는 해당 문서 버전에 맞는 명령 한 개로 시작합니다.
 
 ```bash
-npm i kokotable@1.2.0 @tanstack/react-table@8
+npm i kokotable@1.3.0 @tanstack/react-table@8
 ```
 
 - 셸에는 `bash`, 타입 선언에는 `ts`, JSX가 있으면 `tsx`를 씁니다. 파일을 만들 때는 첫 줄에 `// src/OrdersPage.tsx`처럼 경로를 주석으로 둡니다. 복사할 코드에 프롬프트, 줄 번호, 설명용 출력은 넣지 마세요.

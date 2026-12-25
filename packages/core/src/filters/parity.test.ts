@@ -4,8 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { TableColumnDefs } from "../types/column";
-import { createColumnHelper } from "../columns/helper";
-import { buildColumns } from "../columns/ColumnBuilder";
+import { defineColumns } from "../columns/defineColumns";
 import { runClientQuery } from "../client/runClientQuery";
 import { isVirtualColumn, resolveDataKind } from "./registry";
 import { matchList, EMPTY_FILTER_VALUE, toListFilterValue } from "./list";
@@ -24,11 +23,9 @@ interface Row {
   items?: Array<{ item_idx: number; quantity: number }>;
 }
 
-const helper = createColumnHelper<Row>();
-
 describe("결함 1 — resolveDataKind 는 filter.variant 의 가상 경로를 dataType 보다 먼저 본다", () => {
   it("relation 열 (meta.dataType = text) → relation", () => {
-    const column = helper.relation({ key: "items", header: "품목", innerColumns: [] }).build();
+    const column = defineColumns<Row>([{ type: "relation", key: "items", header: "품목", fields: [] }])[0]!;
     expect(column.meta?.dataType).toBe("text");
     expect(resolveDataKind(column)).toBe("relation");
   });
@@ -39,9 +36,9 @@ describe("결함 1 — resolveDataKind 는 filter.variant 의 가상 경로를 d
   });
 
   it("linear 는 가상 열로 판정된다 (전역검색 제외 근거)", () => {
-    const linear = helper.linear({ key: "linear", header: "구성", config: {} }).build();
+    const linear = defineColumns<Row>([{ type: "linear", id: "linear", header: "구성", value: (row) => row.items, config: {} }])[0]!;
     expect(isVirtualColumn(linear)).toBe(true);
-    expect(isVirtualColumn(helper.text({ key: "name", header: "이름" }).build())).toBe(false);
+    expect(isVirtualColumn(defineColumns<Row>([{ type: "text", key: "name", header: "이름" }])[0]!)).toBe(false);
   });
 
   it("dataType 우선 규칙은 나머지에서 그대로다", () => {

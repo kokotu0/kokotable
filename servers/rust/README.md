@@ -1,9 +1,9 @@
-# koko-table-server-rs
+# kokotable-server
 
 kokotable의 서버 모드가 보내는 `TableRequest`를 SQL로 바꿔 실행하는 Rust 백엔드입니다. SeaQuery로 SQL을 만들고 sqlx로 SQLite와 PostgreSQL에서 실행합니다. 처음 쓴다면 [Rust 백엔드 안내서](../../demo-site/docs/guides/backend-rust.md)부터 읽으세요.
 
 - 웹 프레임워크에 의존하지 않습니다. `run_table_request(&db, &table, &request)`와 `run_pivot(...)`이 `Result<_, TableError>`를 돌려줍니다. axum 라우터는 기능 플래그 `axum`을 켜면 쓸 수 있습니다.
-- Python 서버(`servers/python/`)와 같은 요청에 같은 결과를 돌려줍니다. `cargo test`가 [공통 시험 묶음](../../tests/conformance/README.md)의 서버 사례 444건을 SQLite와 PostgreSQL에서 확인합니다.
+- Python 서버(`servers/python/`)와 같은 요청에 같은 결과를 돌려줍니다. `cargo test`가 [공통 시험 묶음](../../tests/conformance/README.md)의 서버 사례 665건을 SQLite와 PostgreSQL에서 확인합니다.
 - 프런트엔드와는 계약 스키마([`contract/table-request.schema.json`](../../contract/table-request.schema.json))만 함께 씁니다.
 
 <a id="들이기"></a>
@@ -14,7 +14,7 @@ kokotable의 서버 모드가 보내는 `TableRequest`를 SQL로 바꿔 실행�
 
 ```toml
 [dependencies]
-koko-table-server-rs = { path = "kokotable/servers/rust", features = ["axum"] }
+kokotable-server = { path = "kokotable/servers/rust", features = ["axum"] }
 axum = "0.8"
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
@@ -25,20 +25,20 @@ Rust 1.94 이상(stable, edition 2024)이 필요합니다. sea-query 1.0, sqlx 0
 ## 연결
 
 ```rust
-use koko_table_server::Db;
+use kokotable_server::Db;
 
 let db = Db::connect("postgresql://app@127.0.0.1/app").await?;   // PostgreSQL
 let db = Db::connect("sqlite://app.db").await?;                   // SQLite 파일
 ```
 
-앱에 있는 풀을 넘겨도 됩니다(`Db::from(pg_pool)`). **SQLite 풀은 `koko_table_server::sqlite_pool_options()`로 만드세요.** `fuzzy` 필터와 전역 검색에 필요한 `regexp_replace`가 SQLite에 없어, 이 옵션이 연결마다 등록합니다. 연결을 직접 열었다면 `register_sqlite_functions(&mut conn)`을 호출합니다.
+앱에 있는 풀을 넘겨도 됩니다(`Db::from(pg_pool)`). **SQLite 풀은 `kokotable_server::sqlite_pool_options()`로 만드세요.** `fuzzy` 필터와 전역 검색에 필요한 `regexp_replace`가 SQLite에 없어, 이 옵션이 연결마다 등록합니다. 연결을 직접 열었다면 `register_sqlite_functions(&mut conn)`을 호출합니다.
 
 ## 표 선언
 
 조회할 수 있는 열은 서버 코드에 적은 열뿐입니다. 적지 않은 열이나 `hidden_column`을 필터 · 정렬 · 그룹 · 집계 · 식 열 · 피벗에 쓰면 400입니다.
 
 ```rust
-use koko_table_server::{ColumnType, Relation, Table};
+use kokotable_server::{ColumnType, Relation, Table};
 
 let orders = Table::new("orders")                       // 기본 키는 idx (바꾸려면 .primary_key("id"))
     .column("idx", ColumnType::Integer)
@@ -66,7 +66,7 @@ let orders = Table::new("orders")                       // 기본 키는 idx (�
             .soft_delete("deleted"),                     // 삭제된 자식은 필터와 응답에서 모두 빠짐
     )
     .soft_delete("deleted")                              // 참인 행은 목록 · 건수 · 그룹 · 집계 · 피벗에서 빠짐
-    .global_search(["order_no", "status", "customer.name"]);  // 전역 검색에서 찾을 열. 적지 않으면 검색하지 않음
+    .global_search(["order_no", "status", "customer.name"]);  // 전역 검색에서 찾을 열. 적지 않으면 공개한 텍스트 열 모두
 
 let items = Table::new("order_items")
     .column("idx", ColumnType::Integer)
@@ -91,15 +91,19 @@ let items = Table::new("order_items")
 ## 웹 프레임워크 없이
 
 ```rust
-use koko_table_server::{TableRequest, run_table_request, run_pivot, PivotBody};
+use kokotable_server::{TableRequest, axum::validate_keys, run_table_request, run_pivot, PivotBody};
 
-let request: TableRequest = serde_json::from_slice(&body)?;
+let body: serde_json::Value = serde_json::from_slice(&bytes)?;
+validate_keys(&body)?;                                  // 모르는 칸에 400. 기능 플래그 axum 에 들어 있다
+let request: TableRequest = serde_json::from_value(body)?;
 match run_table_request(&db, &orders, &request).await {
     Ok(response) => /* 200 serde_json::to_vec(&response) */,
     Err(error) => /* error.status(400 · 422 · 500), {"detail": error.detail} */,
 }
 
-let pivot: PivotBody = serde_json::from_slice(&body)?;
+let body: serde_json::Value = serde_json::from_slice(&pivot_bytes)?;
+validate_keys(&body["request"])?;
+let pivot: PivotBody = serde_json::from_value(body)?;
 let result = run_pivot(&db, &orders, &pivot.spec, pivot.request.as_ref()).await?;
 ```
 
@@ -108,7 +112,7 @@ let result = run_pivot(&db, &orders, &pivot.spec, pivot.request.as_ref()).await?
 ## axum
 
 ```rust
-use koko_table_server::{Db, axum::router};
+use kokotable_server::{Db, axum::router};
 
 let app = axum::Router::new().nest("/api/tables", router(db, [orders, items]));
 let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await?;
@@ -168,7 +172,7 @@ axum::serve(listener, app).await?;
 - 텍스트: `contains` 같은 연산자는 대소문자를 구분하지 않고, `%`와 `_`는 글자 그대로 찾습니다. `fuzzy`와 전역 검색은 공백을 무시합니다. 값에 `∨` · `∧` · `¬`가 있으면 논리식으로 읽습니다(잘못되면 400 `<열>: 텍스트 논리식이 올바르지 않습니다 — <이유>`).
 - 날짜: 시각을 적지 않은 값은 그날 전체입니다. 시간대를 바꾸지 않습니다.
 - 그룹과 집계: 그 단계에서 묶은 열은 집계하지 않습니다. `count_true`는 참이 없으면 0입니다. 모르는 집계 함수는 오류 없이 결과에서 빠집니다.
-- 1:N 관계의 열: 필터에 맞는 자식이 여럿이어도 부모는 한 번만 나옵니다. 정렬이나 식 열에 쓰면 네 백엔드 모두 400입니다. 그룹에 쓰면 Rust · Node · Java는 400이고, Python은 자식마다 한 줄로 계산합니다.
+- 1:N 관계의 열: 필터에 맞는 자식이 여럿이어도 부모는 한 번만 나옵니다. 정렬이나 식 열에 쓰면 네 백엔드 모두 400입니다. 그룹에 쓰면 Rust · Node · Java는 400이고, Python은 자식의 값으로 묶고 부모는 그룹마다 한 번만 셉니다.
 
 - 관계 조건(`hasAny` · `hasAll`): 한 조건 묶음의 조건은 같은 자식 한 행이 모두 만족해야 합니다.
 - 선형 필터에는 관계에 선언한 숫자 열을 씁니다.
@@ -184,7 +188,7 @@ cd servers/rust
 cargo run --features axum --example demo_shop -- --db "$DB" --port 8767
 ```
 
-`--port 0`이면 빈 포트를 골라 `listening http://127.0.0.1:<포트>`로 출력합니다. 이 컴퓨터에서만 접속할 수 있습니다. 주소는 `GET /health`, `GET /schema`, `GET /lookups/{regions,categories,customers,products}`, `POST /{orders,order_items,customers,products}/query`, `GET /{같은 표}/all`입니다. `/query`의 응답에는 실행한 SQL이 `meta.debug.sql`로 들어 있고, `/schema`는 예제의 Rust 모델과 표 선언을 보여 줍니다.
+`--port 0`이면 빈 포트를 골라 `listening http://127.0.0.1:<포트>`로 출력합니다. 이 컴퓨터에서만 접속할 수 있습니다. 주소는 `GET /health`, `GET /schema`, `GET /lookups/{regions,categories,customers,products}`, `POST /{orders,order_items,customers,products}/query`, `GET /{같은 표}/all`입니다. `/query`의 응답에는 실행한 SQL이 `meta.debug.sql`로 들어 있고, `/schema`는 ER 도식, 건수와 앞 다섯 행을 돌려줍니다.
 
 ## 공통 시험 묶음 돌리기
 

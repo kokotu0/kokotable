@@ -1,20 +1,18 @@
 // 집계 함수 선택은 상세 설정 뒤(톱니 버튼 팝오버)와 헤더 메뉴 "집계" 항목에만 있다
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch, type AggregationSpec } from "kokotable/engine";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
 import { contentSource } from "kokotable/engine";
 import { useState } from "react";
 import { TableContent } from "#kit";
 import { GroupingSettingsButton } from "#kit";
 
 interface Row { idx: number; region: string; amount: number }
-const h = createColumnHelper<Row>();
-const columns = buildColumns<Row>([
-  h.number({ agg: false, cell: { chip: true }, filter: { operators: ["inArray", "equals"], defaultOperator: "inArray" }, key: "idx", header: "참조번호", visibility: { column: "visible" } }),
-  h.text({ key: "region", header: "지역", options: [{ label: "서울", value: "서울" }] }),
-  h.number({ key: "amount", header: "금액" }).setAgg({ aggregations: ["sum"] }),
+const columns = defineColumns<Row>([
+  { type: "number", agg: false, cell: { chip: true }, filter: { operators: ["inArray", "equals"], defaultOperator: "inArray" }, key: "idx", header: "참조번호" },
+  { type: "text", key: "region", header: "지역", options: [{ label: "서울", value: "서울" }] },
+  { type: "number", key: "amount", header: "금액", agg: "sum" },
 ]);
 const rows: Row[] = [{ idx: 1, region: "서울", amount: 10 }, { idx: 2, region: "부산", amount: 20 }];
 

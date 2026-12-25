@@ -78,7 +78,7 @@ export const ScreenInstanceContext = createContext<KokoTableInstance<RowData> | 
 export function useTableRoot<T extends RowData = RowData>(): KokoTableInstance<T> {
   const table = useOptionalTableRoot<T>();
   if (!table) {
-    throw new Error("[koko-table] useTableRoot(): <TableRoot> 이나 <KokoTable> 안에서만 쓸 수 있습니다 — 밖이면 useKokoTable 이 준 표를 직접 넘기세요.");
+    throw new Error("[kokotable] useTableRoot(): <TableRoot> 이나 <KokoTable> 안에서만 쓸 수 있습니다 — 밖이면 useKokoTable 이 준 표를 직접 넘기세요.");
   }
   return table;
 }

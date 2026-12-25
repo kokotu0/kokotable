@@ -265,7 +265,7 @@ export const tableMemoryStore: TableMemoryStore = createTableMemoryStore();
 
 /** `useTableMemory` 의 옵션 — 표 key·TanStack 표·기억할 항목·저장 지연 등을 받는다. */
 export interface UseTableMemoryOptions<T extends RowData> {
-  /** 표 key — `defineTable({ key })`. 같은 key 는 같은 기억을 쓴다 */
+  /** 표 key — `useKokoTable({ key })`. 같은 key 는 같은 기억을 쓴다 */
   key: string;
   /** 표 상태와 행·열 API를 제공하는 TanStack Table 인스턴스. */
   table: Table<T>;
@@ -537,7 +537,7 @@ export function useTableMemory<T extends RowData>(options: UseTableMemoryOptions
   }, [serialized, key, store, debounceMs]);
   useEffect(() => () => pending.current?.(), []);
 
-  // `reset*(true)` 는 빈 상태(`{}`)라 `setVisibility({ column: "hidden" })` 기본 숨김이 전부 살아났다.
+  // `reset*(true)` 는 빈 상태(`{}`)라 `hidden: true` 인 열이 전부 보였다.
   // 인자 없는 reset 은 `initialState` 로 — `useDataTable` 이 정의의 표시 기본값을 거기 싣는다
   const clear = () => {
     pending.current = null;

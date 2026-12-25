@@ -1,0 +1,431 @@
+"""
+ColumnFilterMixin - 컬럼 필터링 관련 메서드
+
+QueryBuilder에서 컬럼별 필터를 추가하고 적용하는 기능을 담당합니다.
+Linear 필터의 특별 처리, 타입별 필터 디스패치를 포함합니다.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from typing import TYPE_CHECKING, Any, cast
+
+from kokotable_server.errors import HTTPException
+from kokotable_server.query.scope import PathInfo, primary_key, reduced, relationship_property
+from sqlalchemy import ColumnElement, and_, not_, or_
+
+from ...request import (
+    FILTER_OPERATOR,
+    LIST_OPERATORS,
+    BooleanOperator,
+    ColumnFilter,
+    DateOperator,
+    FilterFns,
+    FilterStage,
+    LinearOperator,
+    ListOperator,
+    NumberOperator,
+    RelationOperator,
+    TableRequest,
+    TextLogicError,
+    TextOperator,
+)
+from .coerce import _DECIMAL_TEXT
+from .list import EMPTY_FILTER_VALUE
+
+#: 한 칸이 여러 컬럼을 보는 필터의 경로 구분자 — `sender_name|primary_contact|address`.
+#: 컬럼명·관계 경로에 쓸 수 없는 글자라 기존 경로와 섞이지 않는다.
+ANY_OF_SEPARATOR = "|"
+
+if TYPE_CHECKING:
+    from ..builder import QueryBuilder
+
+
+def _text_logic_rejection(path: str, error: TextLogicError) -> HTTPException:
+    """텍스트 논리식 문법 위반의 400 — "해석할 수 없는 컬럼 경로" 가 아니다. 경로는 맞고 **값**이 틀렸다.
+
+    문구는 프론트 클라이언트 모드의 `FilterValueError` 와 같다 (`{경로}: 텍스트 논리식이 올바르지 않습니다 — {사유}`).
+    """
+    return HTTPException(status_code=400, detail=f"{path}: 텍스트 논리식이 올바르지 않습니다 — {error}")
+
+
+#: 크기 비교의 이름은 열 필터(`…OrEqualTo`)와 관계 조건(`…OrEqual`)이 다르다
+_SIZE_OPERATORS = ("lessThan", "greaterThan")
+
+
+def reject_size_operator(path: str, column_type: str, operator: str) -> None:
+    """크기 비교는 숫자와 날짜 열에서만 뜻이 있다. 다른 열이면 경로는 맞으므로 그 말 없이 까닭만 적은 400 이다."""
+    if operator.startswith(_SIZE_OPERATORS) and column_type not in ("number", "date"):
+        raise HTTPException(status_code=400, detail=f"{path}: 크기 비교({operator})는 숫자 · 날짜 열에만 쓸 수 있다")
+
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
+
+
+def _coerce_enum_filter_value(column: Any, value: Any) -> Any:
+    """Enum 컬럼 필터 값을 '저장형'으로 정규화한다.
+
+    응답과 필터가 비대칭이라 생기는 함정을 막는다 — API 는 Enum 필드를 **값**으로
+    직렬화하지만(OrderStatus.DONE → '완료'), SQLAlchemy Enum 컬럼은 기본적으로
+    **이름**을 저장한다('DONE'). 그래서 응답에서 받은 값을 그대로 필터에 넣으면
+    한 건도 매칭되지 않고 조용히 빈 결과가 나온다.
+
+    저장 규약은 컬럼마다 다를 수 있으므로(values_callable 로 값을 저장하기도 한다)
+    실제 허용 라벨(column.type.enums)을 기준으로 판단한다. 이미 저장형이면 그대로 두고,
+    반대편 표기면 저장형으로 바꾸고, 어느 쪽도 아니면 손대지 않는다.
+    """
+    col_type = getattr(column, "type", None)
+    enum_class = getattr(col_type, "enum_class", None)
+    labels = set(getattr(col_type, "enums", None) or ())
+    if enum_class is None or not labels:
+        return value
+
+    def convert(v: Any) -> Any:
+        if not isinstance(v, str) or v in labels:
+            return v
+        for member in enum_class:
+            if member.value == v and member.name in labels:
+                return member.name
+            if member.name == v and member.value in labels:
+                return member.value
+        return v
+
+    if isinstance(value, (list, tuple, set)):
+        return type(value)(convert(v) for v in value)
+    return convert(value)
+
+
+#: ListFilter 가 "NULL/빈 값" 으로 따로 해석하는 sentinel — enum 멤버가 아니어도 정상이다.
+_ENUM_SENTINELS = {"", "EMPTY"}
+
+#: 값 **전체**를 enum 과 맞대는 연산자. 부분일치(contains/fuzzy/startsWith 등)는 조각이
+#: 정상 입력이라 검사 대상이 아니다.
+_ENUM_WHOLE_VALUE_OPERATORS = frozenset(LIST_OPERATORS) | {"equals", "notEquals"}
+
+
+def _reject_unknown_enum_value(column: Any, filter_fn: Any, value: Any) -> None:
+    """enum 컬럼에 어느 표기로도 안 읽히는 값이 오면 ValueError — 400 으로 떨어뜨린다.
+
+    `_coerce_enum_filter_value` 가 저장형으로 바꾸고 **남은 것**이 대상이다. 리스트
+    연산자는 캐스팅 없이 `IN` 으로 내려가므로 psycopg2 가 InvalidTextRepresentation 을
+    던지고 500 이 된다. 숫자 컬럼의 `_reject_uncastable_value` 와 같은 이유다.
+
+    부분일치 연산자는 보지 않는다 — 넓히려다 정상 요청을 막는 쪽이 더 나쁘다.
+    """
+    col_type = getattr(column, "type", None)
+    enum_class = getattr(col_type, "enum_class", None)
+    labels = set(getattr(col_type, "enums", None) or ())
+    if enum_class is None or not labels or filter_fn not in _ENUM_WHOLE_VALUE_OPERATORS:
+        return
+
+    def check(v: Any) -> None:
+        # 비-str(enum 멤버·정수 enum)은 SQLAlchemy 가 그대로 바인딩한다.
+        if not isinstance(v, str) or v in labels or v in _ENUM_SENTINELS:
+            return
+        allowed = [str(member.value) for member in enum_class]
+        shown = ", ".join(allowed[:10]) + (" …" if len(allowed) > 10 else "")
+        raise ValueError(f"'{v}' 는 {enum_class.__name__} 의 값이 아니다 (가능: {shown})")
+
+    if isinstance(value, (list, tuple, set)):
+        for v in value:
+            check(v)
+    elif isinstance(value, dict):
+        return  # relation/linear 값 — 각자 검증 경로가 있다
+    else:
+        check(value)
+
+
+def _reject_non_scalar_value(value: Any) -> None:
+    """스칼라 연산자(텍스트·숫자·날짜·목록)의 값은 스칼라이거나 스칼라의 목록이다.
+
+    dict 나 중첩 목록이 그대로 바인딩되면 드라이버가 터져 500 이었다 (`Error binding
+    parameter`). 관계·선형 필터의 dict 값은 이 검사 앞에서 각자 처리된다.
+    """
+    items = value if isinstance(value, list) else [value]
+    if isinstance(value, dict) or any(isinstance(item, (dict, list, tuple, set)) for item in items):
+        raise ValueError("필터 값 형식이 올바르지 않다 (스칼라 또는 스칼라 목록이어야 한다)")
+
+
+def _reject_uncastable_value(column: Any, filter_fn: Any, value: Any) -> None:
+    """숫자 컬럼에 캐스팅 불가능한 값이 오면 ValueError — 400 으로 떨어뜨린다.
+
+    이 검사가 없으면 DB 까지 내려가 psycopg2 가 InvalidTextRepresentation 을 던지고,
+    잡히지 않은 채 500 이 된다.
+
+    **틀린 요청은 서버 오류가 아니다.** 미해석 컬럼 경로를 400 으로 돌려주기로 한 것과
+    같은 이유다 — 보낸 쪽이 고쳐야 하는 문제이고, 500 은 그 사실을 감춘다.
+
+    숫자 컬럼만 본다. 날짜·문자열은 관대한 파싱 경로가 따로 있고, enum 은 위의
+    `_coerce_enum_filter_value` 가 맡는다. 넓히려다 정상 요청을 막는 쪽이 더 나쁘다.
+    """
+    if filter_fn == "isEmpty":
+        return  # 값과 견주지 않는다 — JSON false 만 방향을 뒤집는다
+    col_type = getattr(column, "type", None)
+    if col_type is None or getattr(col_type, "enum_class", None) is not None:
+        return
+    try:
+        python_type = col_type.python_type
+    except (NotImplementedError, AttributeError):
+        return
+    if python_type not in (int, float):
+        return
+
+    def check(v: Any) -> None:
+        if v is None or isinstance(v, (int, float, bool)):
+            return
+        if isinstance(v, str):
+            text = v.strip()
+            # 목록 연산자의 "(비어 있음)" 선택지 — 숫자로 바꾸지 않는다 (ListFilter 가 NULL 로 푼다)
+            if text == "" or (v == "EMPTY" and filter_fn in LIST_OPERATORS):
+                return
+            # 'NaN' · 'Infinity' · '1_500' 은 float 이 읽지만 숫자 칸의 값이 아니다
+            if not _DECIMAL_TEXT.fullmatch(text) or not math.isfinite(float(text)):
+                raise ValueError(f"숫자 컬럼에 '{v}' 를 넣을 수 없다 (코드 컬럼이면 라벨이 아니라 idx 를 보내야 한다)")
+            return
+        raise ValueError(f"숫자 컬럼에 넣을 수 없는 값 타입: {type(v).__name__}")
+
+    if isinstance(value, (list, tuple, set)):
+        for v in value:
+            check(v)
+    elif isinstance(value, dict):
+        return  # relation/linear 값 — 각자 검증 경로가 있다
+    else:
+        check(value)
+
+
+# 값을 읽지 않는 연산자 — 프론트 `VALUELESS_OPERATORS` 와 같다
+FILTER_VALUELESS_OPERATORS = ("empty", "notEmpty", "isEmpty", "hasChild", "hasNotChild")
+
+
+def _is_unset_filter_value(value: Any) -> bool:
+    """필터 값이 비었나 — None · "" · 빈 칸(None · "")뿐인 배열. 프론트 `isUnsetFilterValue` 와 같다."""
+    if value is None or value == "":
+        return True
+    if isinstance(value, list):
+        return not any(item is not None and item != "" for item in value)
+    return False
+
+
+class ColumnFilterMixin:
+    """컬럼 필터 관련 메서드"""
+
+    def apply_column_filter(self: "QueryBuilder") -> "QueryBuilder":
+        for batch in (self.request, *self.request.filterStages):
+            self._collect_filters(batch, batch.columnFilters)
+        return self
+
+    def _collect_filters(self: "QueryBuilder", batch: TableRequest | FilterStage, filters: list[ColumnFilter]) -> None:
+        # 요청 객체의 사전을 직접 수정한 경우에도 연산자를 확인한다.
+        for operator in batch.columnFilterFns.values():
+            FILTER_OPERATOR.validate_python(operator)
+        for column_filter in filters:
+            filter_fn = batch.columnFilterFns.get(column_filter.id)
+            if filter_fn is None:
+                logger.debug(f"  ✗ 필터 함수 찾을 수 없음: {column_filter.id} - fuzzy 적용")
+                filter_fn = "fuzzy"
+            value = column_filter.value
+            # "_ALL_SELECTED" sentinel: 전체 선택 시 필터 skip.
+            # 프론트 select 필터의 "전체" 옵션 값이다(`packages/table/types/table.ts` 의
+            # ALL_FILTER_VALUE) — MRT 가 "전체"를 표현할 빈 값을 못 써서 보내는 UI 사정이다.
+            if value == "_ALL_SELECTED" or (isinstance(value, list) and "_ALL_SELECTED" in value):
+                continue
+            # 값 없음: 필터를 걸지 않는다. **위와 성격이 다르다** — 저건 UI sentinel 이고
+            # 이건 "조건이 없다"다.
+            #
+            # 안 거르면 None 이 타입·연산자별로 셋으로 갈린다(2026-08-11 실측):
+            #   텍스트 contains/fuzzy/startsWith → LIKE '%%' (필터가 없는 것처럼 전량)
+            #   숫자·날짜 equals → IS NULL (0건에 가깝다)
+            #   enum inArray / 숫자 greaterThan → TypeError·ArgumentError 로 500
+            # 한 값이 세 뜻이 되므로 optional 파라미터를 그대로 실은 호출부가 조용히 틀린다.
+            #
+            # "NULL 인 행을 찾는다"는 여기로 오지 않는다 — `EMPTY` sentinel 이 그 몫이다
+            # (`filters/test_list_filter.py`). 그래서 날것 None 에 남는 뜻은 하나뿐이다.
+            # 값을 읽지 않는 연산자(empty · hasChild …)는 값이 비어도 건다 — 값은 `true` 로 본다.
+            # 그 밖은 값이 비면(None · "" · [] · 빈 칸뿐인 배열) 조건 없음 — 클라이언트 모드
+            # (`isUnsetFilterValue`)와 같은 규칙. "" 를 걸면 `contains ""` 가 NULL 행만 떨군다.
+            if filter_fn in FILTER_VALUELESS_OPERATORS:
+                if value is None:
+                    value = True
+            elif _is_unset_filter_value(value):
+                continue
+            condition = self._filter_condition(column_filter.id, filter_fn, value)
+            if condition is not None:
+                self.conditions.append(condition)
+
+    def _ensure_filters(self: "QueryBuilder"):  # pyright: ignore[reportGeneralTypeIssues]
+        """Filter 인스턴스 lazy 초기화"""
+        if hasattr(self, "_filters_ready"):
+            return
+        from kokotable_server.query.filters import (
+            BooleanFilter,
+            DateFilter,
+            LinearFilter,
+            ListFilter,
+            NumberFilter,
+            RelationFilter,
+            TextFilter,
+        )
+
+        self._text_filter = TextFilter()
+        self._number_filter = NumberFilter()
+        self._date_filter = DateFilter()
+        self._boolean_filter = BooleanFilter()
+        self._list_filter = ListFilter()
+        self._relation_filter = RelationFilter(self.model)
+        self._linear_filter = LinearFilter(self.model)
+        self._filters_ready = True
+
+    def _filter_condition(self: "QueryBuilder", path: str, filter_fn: FilterFns, value: Any) -> ColumnElement | None:
+        """필터 하나의 조건 — 걸 것이 없으면 None. 해석하지 못한 경로는 `invalid_paths` 에 남는다(→ 400).
+
+        경로는 **해석 전에** `authorize_path` 를 지난다 — 선형·관계 필터가 값 안에 실어 오는 경로까지.
+        """
+        self._ensure_filters()
+        # custom 은 앱이 화면에서 직접 거르는 칸이다 — 서버는 조건을 걸지 않고 값도 보지 않는다(여러 열 id 포함)
+        if filter_fn == "custom":
+            return None
+        # 한 칸이 여러 컬럼을 보는 필터 — id 에 `|` 로 경로를 잇는다 (`sender_name|address`).
+        # 컬럼명에 쓰일 수 없는 글자라 기존 경로와 섞이지 않는다.
+        is_linear = self._linear_filter.supports_operator(filter_fn)
+        # 선형결합 필터는 관계를 값에서 읽는다 — id 는 이름일 뿐이라 가르지 않는다
+        if ANY_OF_SEPARATOR in path and not is_linear:
+            paths = [part.strip() for part in path.split(ANY_OF_SEPARATOR) if part.strip()]
+            if len(paths) > 1:
+                return self._any_of_condition(paths, filter_fn, value)
+        if not is_linear:
+            self._authorize(path, "columnFilters")
+        elif isinstance(value, dict):
+            for linear_path in self._linear_filter.referenced_paths(value, filter_fn):
+                self._authorize(linear_path, "columnFilters")
+        try:
+            # 선형결합 필터는 값 안에 관계를 적는다 — 열 id 는 가상 경로라 해석하지 않는다
+            if is_linear:
+                return self._linear_filter.apply(None, cast(LinearOperator, filter_fn), value, live=self._live_criteria)
+
+            path_info = self.column_inspector.analyze_path(path)
+            if path_info.column_type == "relation":
+                return self._relation_condition(path, filter_fn, value)
+            reject_size_operator(path, path_info.column_type, filter_fn)
+            if path_info.crosses_to_many:
+                return self._scalar_path_condition(path_info, filter_fn, value)
+
+            column = self._column(path)
+
+            # 값이 컬럼 타입에 들어갈 수 있는지 — 못 들어가면 400 (DB 까지 보내지 않는다)
+            _reject_uncastable_value(column, filter_fn, value)
+            # Enum 컬럼은 응답 직렬화형(값)과 저장형(이름)이 달라 그대로 비교하면 0건이 된다.
+            value = _coerce_enum_filter_value(column, value)
+            # 그러고도 안 읽히는 값은 DB 로 보내지 않는다 (IN 으로 내려가면 500 이 된다).
+            _reject_unknown_enum_value(column, filter_fn, value)
+            _reject_non_scalar_value(value)
+            return self._scalar_condition(column, path_info.column_type, filter_fn, value)
+
+        except TextLogicError as e:
+            raise _text_logic_rejection(path, e) from e
+
+        except ValueError as e:
+            self.invalid_paths.append(f"{path}: {e}")
+            return None
+
+    def _relation_condition(self: "QueryBuilder", path: str, filter_fn: FilterFns, value: Any) -> ColumnElement:
+        if not self._relation_filter.supports_operator(filter_fn):
+            # 관계 자체에 스칼라 연산자(contains 등)를 걸면 관계 속성이 CAST 로 내려가 500 이었다
+            raise ValueError(
+                f"관계 경로에는 관계 연산자(hasAny/hasAll/hasChild/hasNotChild)만 쓸 수 있다 ({filter_fn})"
+            )
+        # 조건의 column 은 관계 대상 기준 경로다 — `items` + `sku` = `items.sku`
+        # hasChild · hasNotChild 는 값을 읽지 않으니 검사할 이름도 없다
+        if filter_fn not in FILTER_VALUELESS_OPERATORS:
+            for condition in self._relation_filter.conditions(value):
+                inner = f"{path}.{condition.column}"
+                self._authorize(inner, "columnFilters")
+                if condition.value is not None and str(condition.operator).startswith(_SIZE_OPERATORS):
+                    reject_size_operator(inner, self.column_inspector.analyze_path(inner).column_type, condition.operator)
+        hops, model = [], self.model
+        for name in path.split("."):
+            hops.append(relationship_property(model, name))
+            model = hops[-1].mapper.class_
+        return self._relation_filter.apply(hops, cast(RelationOperator, filter_fn), value, live=self._live_criteria)
+
+    def _scalar_condition(
+        self: "QueryBuilder",
+        column,
+        column_type: str,
+        filter_fn: FilterFns,
+        value: Any,  # pyright: ignore[reportGeneralTypeIssues]
+    ):
+        """스칼라 계열(숫자·날짜·불린·리스트·텍스트) 필터의 조건."""
+        if filter_fn == "isEmpty":
+            # 타입과 상관없이 NULL 인가 — 값 false 는 "비어 있지 않음" (빈 글자 · 공백은 값이다)
+            return column.isnot(None) if value is False else column.is_(None)
+        if column_type == "number" and self._number_filter.supports_operator(filter_fn):
+            return self._number_filter.apply(column, cast(NumberOperator, filter_fn), value)
+        if column_type == "date" and self._date_filter.supports_operator(filter_fn):
+            return self._date_filter.apply(column, cast(DateOperator, filter_fn), value)
+        if column_type == "boolean" and self._boolean_filter.supports_operator(filter_fn):
+            return self._boolean_filter.apply(column, cast(BooleanOperator, filter_fn), value)
+        if column_type == "boolean" and filter_fn == "notEquals":
+            # 글자 비교로 떨어지면 저장 꼴(1 · true)과 견줘 값이 있는 행이 모두 남았다 — NULL 은 어느 쪽에도 걸리지 않는다
+            return not_(self._boolean_filter.apply(column, "equals", value))
+        if self._list_filter.supports_operator(filter_fn):
+            return self._list_filter.apply(column, cast(ListOperator, filter_fn), value)
+        if self._text_filter.supports_operator(filter_fn):
+            return self._text_filter.apply(column, cast(TextOperator, filter_fn), value)
+        # 전부 미해당이면 텍스트 fuzzy 로 떨어뜨린다 (구 동작 유지)
+        return self._text_filter.apply(column, cast(TextOperator, "fuzzy"), value)
+
+    def _scalar_path_condition(self: "QueryBuilder", info: PathInfo, filter_fn: FilterFns, value: Any):
+        def condition(column):
+            _reject_non_scalar_value(value)
+            coerced = _coerce_enum_filter_value(column, value)
+            _reject_unknown_enum_value(column, filter_fn, coerced)
+            _reject_uncastable_value(column, filter_fn, coerced)
+            return self._scalar_condition(column, info.column_type, filter_fn, coerced)
+
+        if info.crosses_to_many:
+            exists = self._to_many_exists_condition(
+                info.path,
+                lambda col: [condition(col)],
+                expanded=tuple(path for path in (*self.request.grouping, *self._expanded_paths) if not reduced(path)),
+                finds_empty=filter_fn in ("isEmpty", "empty") or EMPTY_FILTER_VALUE in (value if isinstance(value, list) else [value]),
+            )
+            if exists is not None:
+                return exists
+        column = self._column(info.path)
+        joined = [path for path in self._lists() if info.crosses_to_many and info.path.startswith(f"{path}.")]
+        if joined and self.joins[joined[-1]].isouter:
+            # 줄이 없는 주문의 빈 줄은 값이 빈 줄이 아니다
+            return and_(primary_key(self.joins[joined[-1]].alias)[0].is_not(None), condition(column))
+        return condition(column)
+
+    def _any_of_condition(
+        self: "QueryBuilder",
+        paths: list[str],
+        filter_fn: FilterFns,
+        value: Any,  # pyright: ignore[reportGeneralTypeIssues]
+    ) -> ColumnElement | None:
+        """한 칸이 여러 컬럼을 본다 — 같은 조건을 각 경로에 걸어 OR 로 묶는다.
+
+        화면의 한 칸이 여러 값을 **함께 보여줄 때**(발송처 = 업체명·연락처·주소) 그 칸의
+        검색도 셋 다 봐야 한다. 경로 하나짜리 필터를 여러 개 보내면 AND 라 뜻이 달라진다.
+
+        경로 하나라도 해석되지 않으면 `invalid_paths` 에 쌓여 400 이다(단일 경로와 같은 규약) —
+        조용히 일부만 걸리면 "걸렀다고 믿고 전량을 보는" 그 사고가 다시 난다.
+        """
+        for path in paths:
+            self._authorize(path, "columnFilters")
+        conditions = []
+        for path in paths:
+            try:
+                path_info = self.column_inspector.analyze_path(path)
+                if path_info.column_type == "relation":
+                    raise ValueError("관계 경로는 여러 컬럼 필터(`a|b`)에 쓸 수 없다")
+                reject_size_operator(path, path_info.column_type, filter_fn)
+                conditions.append(self._scalar_path_condition(path_info, filter_fn, value))
+            except TextLogicError as e:
+                raise _text_logic_rejection(path, e) from e
+            except ValueError as e:
+                self.invalid_paths.append(f"{path}: {str(e)}")
+        return or_(*conditions) if conditions else None

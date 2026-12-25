@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { parseArgs, promisify } from "node:util";
 import { gzip } from "node:zlib";
@@ -46,8 +45,6 @@ async function schemaPayload(db: Kysely<any>) {
     entities.push("    }");
   }
   return {
-    modelsSource: readFileSync(new URL("./models.ts", import.meta.url), "utf8"),
-    tableQuerySource: readFileSync(new URL("./tablequery.ts", import.meta.url), "utf8"),
     erDiagram: ["erDiagram", ...edges, ...entities].join("\n"),
     counts,
     samples,
@@ -183,7 +180,7 @@ export async function main() {
   try {
     const server = await listen(app, Number(values.port));
     const { address, port } = server.address() as AddressInfo;
-    console.log(`koko-table demo shop (Node) ready: http://${address}:${port}`);
+    console.log(`kokotable demo shop (Node) ready: http://${address}:${port}`);
     const stop = () => server.close();
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);

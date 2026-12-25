@@ -19,10 +19,9 @@ import { matchColumnFilter, resolveDataKind } from "../registry";
 import { createFilterKindStore, defineFilterKind, filterKinds, filterSpec, isFilterKind, resolveFilterKind } from "../kind";
 import { describeFilter, DEFAULT_DESCRIBE_LABELS } from "../describe";
 import { decodeFilterValues, encodeFilterValues } from "../codec";
-import { deriveOperators, resolveOperatorOptions, resolveVariant } from "../../columnFilters/deriveOperators";
-import { createColumnHelper } from "../../columns/helper";
+import { deriveOperators, resolveOperatorOptions, resolveVariant } from "../deriveOperators";
+import { defineColumns } from "../../columns/defineColumns";
 import { cascade } from "../../columns/props";
-import { buildColumns } from "../../columns/ColumnBuilder";
 import {
   BUILTIN_FILTER_KINDS, booleanKind, cascadeKind, dateKind, enumKind, linearKind,
   numberKind, periodKind, relationKind, textKind,
@@ -172,7 +171,7 @@ describe("serialize / isEmpty / describe / codec", () => {
     expect(describeFilter(enumKind, "inArray", ["a", "b", "c", "d", "e", "f", "g"])).toBe("a, b, c, d, e 외 2개");
     expect(describeFilter(booleanKind, "equals", "true")).toBe("예");
     expect(describeFilter(relationKind, "hasChild", true)).toBe("-");
-    expect(describeFilter(relationKind, "hasAny", { groups: [{ conditions: [{ column: "name", operator: "equals", value: "볼트" }] }] }, { relationColumns: [{ key: "name", label: "품목명" }] })).toBe("품목명: 볼트");
+    expect(describeFilter(relationKind, "hasAny", { groups: [{ conditions: [{ column: "name", operator: "equals", value: "볼트" }] }] }, { relationColumns: [{ key: "name", header: "품목명" }] })).toBe("품목명: 볼트");
     expect(describeFilter(linearKind, "linearContains", { relation: "items", mode: "contains", terms: [{ target_idx: 1, target_name: "볼트", quantity: 2 }], match_all: true })).toBe("볼트 ≥2 (모두 충족)");
     // kind 가 없거나 연산자가 kind 에 없으면 일반 규칙
     expect(describeFilter(undefined, "between", ["2025-01-01", "2025-02-01"])).toBe("2025-01-01 ~ 2025-02-01");
@@ -189,10 +188,9 @@ describe("serialize / isEmpty / describe / codec", () => {
   });
 
   it("encodeFilterValues/decodeFilterValues — codec 있는 컬럼만, 바뀐 것이 없으면 같은 참조", () => {
-    const helper = createColumnHelper<{ ordered_at: string; name: string }>();
-    const columns = buildColumns([
-      helper.date({ key: "ordered_at", header: "주문일" }),
-      helper.text({ key: "name", header: "이름" }),
+    const columns = defineColumns<{ ordered_at: string; name: string }>([
+      { type: "date", key: "ordered_at", header: "주문일" },
+      { type: "text", key: "name", header: "이름" },
     ]);
     const filters = [{ id: "ordered_at", value: ["2025-01-01T15:00:00.000Z", "2025-01-31"] }, { id: "name", value: "x" }];
     const encoded = encodeFilterValues(columns, filters);
@@ -207,17 +205,16 @@ describe("serialize / isEmpty / describe / codec", () => {
 
 describe("컬럼 연결 — kind 가 있으면 kind 가, 없으면 variant 경로가", () => {
   interface Row { name: string; amount: number; status: string; tags: string[] }
-  const helper = createColumnHelper<Row>();
 
   it("helper 프리셋은 내장 kind 를 filter.kind 에 넣는다 (dogfooding)", () => {
-    const [text, num, en, rel, lin, casc] = [
-      helper.text({ key: "name", header: "이름" }).build(),
-      helper.number({ key: "amount", header: "금액" }).build(),
-      helper.text({ key: "status", header: "상태", options: [], filter: { variant: "multiSelect" } }).build(),
-      helper.relation({ key: "tags", header: "태그", innerColumns: [] }).build(),
-      helper.linear({ key: "tags", header: "구성", config: {} }).build(),
-      helper.text({ key: "status", header: "분류", options: cascade<string>({ levels: ["a", "b"], items: [] }) }).build(),
-    ];
+    const [text, num, en, rel, lin, casc] = defineColumns<Row>([
+      { type: "text", key: "name", header: "이름" },
+      { type: "number", key: "amount", header: "금액" },
+      { type: "text", key: "status", header: "상태", options: [], filter: { variant: "multiSelect" } },
+      { type: "relation", key: "tags", header: "태그", fields: [] },
+      { type: "linear", key: "tags", header: "구성", config: {} },
+      { type: "text", key: "status", header: "분류", options: cascade<string>({ levels: ["a", "b"], items: [] }) },
+    ]);
     expect(resolveFilterKind(text)).toBe(textKind);
     expect(resolveFilterKind(num)).toBe(numberKind);
     expect(resolveFilterKind(en)).toBe(enumKind);
@@ -268,11 +265,11 @@ describe("컬럼 연결 — kind 가 있으면 kind 가, 없으면 variant 경�
   });
 
   it("deriveOperators — 명시 목록 첫 항목 > kind 기본 연산자, cascade 레벨 펼침 유지", () => {
-    const columns: TableColumnDefs<Row> = [
+    const columns: TableColumnDefs<Row> = defineColumns<Row>([
       { id: "name", header: "이름", filter: { kind: textKind } },
       { id: "status", header: "상태", filter: { kind: enumKind, operators: ["notInArray", "inArray"] } },
-      helper.text({ key: "tags", header: "분류", options: cascade<string>({ levels: ["l1", "l2"], items: [] }) }).build(),
-    ];
+      { type: "text", key: "tags", header: "분류", options: cascade<string>({ levels: ["l1", "l2"], items: [] }) },
+    ]);
     expect(deriveOperators(columns)).toEqual({ name: "fuzzy", status: "notInArray", tags: "inArray", l1: "inArray", l2: "inArray" });
   });
 

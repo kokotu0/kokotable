@@ -1,4 +1,4 @@
-// 공통 시험 묶음이 다루지 않는 것 — 선언 오류, 서버 스코프(where), soft delete 끄기, 관계 hasAny · hasAll,
+// 공통 시험 묶음 밖의 것 — 선언 오류, 서버 스코프(where), soft delete 끄기, 관계 hasAny · hasAll,
 // 상대 기간(inPeriod), 피벗의 행 축 쪽 · 정렬, 계약 밖의 키. 같은 씨앗 SQLite 위에서 본다.
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -45,11 +45,41 @@ describe("defineTable", () => {
   });
 });
 
+describe("집계", () => {
+  it("관계를 지나는 열 · 관계 이름은 400 — 묶지 않은 요청도 같다", async () => {
+    for (const column of ["items.qty", "items", "customer.name", "customer"]) {
+      for (const grouping of [["status"], []]) {
+        expect(await detailOf(runTableRequest(seeded.db, orders, { grouping, aggregation: { [column]: ["count"] } }))).toBe(`집계할 수 없는 열 — '${column}'`);
+      }
+    }
+  });
+});
+
+describe("전역 검색", () => {
+  const numbers = { idx: { type: "integer" as const }, amount: { type: "integer" as const } };
+  it("찾을 글자 열이 없는 표는 검색어가 있으면 0건", async () => {
+    const table = defineTable({ name: "orders", columns: numbers });
+    expect(ids(await runTableRequest(seeded.db, table, { globalFilter: "zzz" }))).toEqual([]);
+    expect(ids(await runTableRequest(seeded.db, table, { pagination: page }))).toHaveLength(16);
+  });
+  it("검색 칸을 빈 목록으로 적어도 0건", async () => {
+    const table = defineTable({ name: "orders", columns: { ...numbers, name: { type: "text" } }, globalSearch: [] });
+    expect(ids(await runTableRequest(seeded.db, table, { globalFilter: "김" }))).toEqual([]);
+  });
+});
+
 describe("runTableRequest 선택", () => {
   it("where 는 목록과 총 건수에 함께 걸린다", async () => {
     const body = await runTableRequest(seeded.db, orders, { sorting: [{ id: "idx" }], pagination: page }, { where: (col) => sql`${col("customer_idx")} = ${1}` });
     expect(ids(body)).toEqual([1, 4, 10]);
     expect(body.meta.total_count).toBe(3);
+  });
+  it("where 가 조건을 주지 못하면 모든 행이 아니라 오류다", async () => {
+    // 조건을 만드는 함수가 return 을 빠뜨린 자리 — 옵션이 undefined 거나 콜백이 undefined 를 준다
+    for (const where of [undefined, null, () => undefined] as never[]) {
+      await expect(runTableRequest(seeded.db, orders, {}, { where })).rejects.toThrow(/where 가 조건을 돌려주지 않았습니다/);
+      await expect(runPivot(seeded.db, orders, { spec: { axes: [[{ source: "status" }], []], values: [{ agg: "COUNT", source: "idx" }] } }, { where })).rejects.toThrow(/where 가 조건을/);
+    }
   });
   it("여덟 단계의 필터에도 where 조건을 유지한다", async () => {
     const stage = { columnFilters: [{ id: "idx", value: 5 }], columnFilterFns: { idx: "greaterThan" } };
@@ -112,6 +142,18 @@ describe("관계 필터", () => {
     const value = { groups: [{ conditions: [{ column: "deleted", operator: "equals", value: true }] }] };
     const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }));
     expect(detail).toBe("columnFilters: 허용되지 않은 컬럼 경로 — 'items.deleted'");
+  });
+  it("조건의 값이 null 이면 400 — 빈 칸은 isNull 로 찾는다", async () => {
+    for (const operator of ["equals", "notEquals", "greaterThan", "contains", "notContains"]) {
+      const value = { groups: [{ conditions: [{ column: "sku", operator, value: null }] }] };
+      const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }));
+      expect(detail).toContain("items: 비교 값이 비어 있다");
+    }
+  });
+  it("글자 칸의 크기 비교는 400 — 경로는 맞으므로 '해석할 수 없는 컬럼 경로' 라고 하지 않는다", async () => {
+    const value = { groups: [{ conditions: [{ column: "sku", operator: "greaterThan", value: true }] }] };
+    const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "items", value }], columnFilterFns: { items: "hasAny" } }));
+    expect(detail).toBe("items.sku: 크기 비교(greaterThan)는 숫자 · 날짜 열에만 쓸 수 있다");
   });
   it("조건의 연산자가 글자가 아니면 400", async () => {
     for (const operator of [{ toString: 1 }, ["equals"]]) {
@@ -207,6 +249,21 @@ describe("상대 기간", () => {
       { now },
     );
     expect(ids(body)).toEqual([3, 6, 8, 11, 13]);
+  });
+  it("0시가 없는 서머타임 날도 하루는 0시에 시작한다", async () => {
+    const { db, close } = await openSqlite();
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Sao_Paulo";
+    try {
+      await sql`UPDATE orders SET created_at = '2017-10-15 00:30:00' WHERE idx = 1`.execute(db);
+      const now = () => new Date(2017, 9, 15, 12);
+      const body = await runTableRequest(db, orders, { columnFilters: [{ id: "created_at", value: "today" }], columnFilterFns: { created_at: "inPeriod" } }, { now });
+      expect(ids(body)).toEqual([1]);
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+      await close();
+    }
   });
   it("모르는 토큰은 400", async () => {
     const detail = await detailOf(runTableRequest(seeded.db, orders, { columnFilters: [{ id: "created_at", value: "someday" }], columnFilterFns: { created_at: "inPeriod" } }));

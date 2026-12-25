@@ -1,4 +1,4 @@
-import type { ColumnFilterEntry } from "./columnFilters/filter";
+import type { ColumnFilterEntry } from "./filters/filter";
 import type { FilterOperator } from "./filters/operators";
 import type { GroupExpansionRequest, GroupsResult } from "./grouping/contract";
 import type { GroupingTransforms } from "./grouping/transforms";
@@ -15,7 +15,7 @@ export type { GroupExpansionRequest, GroupNode, GroupPathItem, GroupsResult } fr
  * 프론트는 백엔드 코드를 직접 쓰지 않는다. 서버 모드를 켰을 때 wire 계약
  * (`TableRequest`/`TableResponse`)으로만 호환을 보증하며, 그 계약은 이 패키지에 실린
  * `contract/table-request.schema.json`(백엔드 pydantic `TableRequest` 에서 생성, `kokotable/contract/table-request.schema.json`) 이다.
- * 백엔드 패키지 `koko-table-server` 의 `CONTRACT_VERSION` 과 같은 값이어야 하고,
+ * 백엔드 패키지 `kokotable-server` 의 `CONTRACT_VERSION` 과 같은 값이어야 하고,
  * 계약이 바뀌는 릴리스에서만 minor 를 올린다.
  */
 export const CONTRACT_VERSION = "0.102.0";
@@ -71,7 +71,7 @@ export interface TableRequest {
 }
 
 /**
- * 서버 응답 봉투 — 백엔드 `StandardResponse` 의 `data`·`meta`·`groups`.
+ * 서버 응답 봉투 — 백엔드 `TableResponse` 의 `data`·`meta`·`groups`.
  *
  * 그룹 노드 조회(`grouping` 있고 `groupExpansion.path` 깊이 < `grouping` 깊이)면
  * `data` 는 비고 `groups.nodes` 가 차며 `meta.total_count` 는 **그 레벨의 전체 그룹 수**다.

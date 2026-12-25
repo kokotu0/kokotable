@@ -32,6 +32,11 @@ export function loadCases() {
   return out;
 }
 
+/** `without` 의 기능이 필요한 케이스를 그 기능이 없는 서버의 기대(400)로 바꾼다 — 답하지 못하면 거절해야 한다. */
+export function withoutFeatures(cases, without) {
+  return cases.map((c) => (without.includes(c.needs) ? { ...c, expect: { error: { status: 400 } } } : c));
+}
+
 export function loadTables() {
   return readJson(path.join(CONFORMANCE_DIR, "seed/tables.json")).tables;
 }
@@ -142,6 +147,7 @@ export function compareCase(c, actual, primaryKey = "idx") {
     if (actual.error.status !== expect.error.status) problems.push(`오류 상태: 기대 ${expect.error.status} · 받음 ${actual.error.status}`);
     const detail = String(actual.error.detail ?? "");
     const { detailPrefix, detailContains } = expect.error;
+    if (expect.error.detail !== undefined && detail !== expect.error.detail) problems.push(`오류 문구: 기대 ${show(expect.error.detail)} · 받음 ${show(detail)}`);
     if (detailPrefix !== undefined && !detail.startsWith(detailPrefix)) problems.push(`오류 문구: 기대 앞부분 ${show(detailPrefix)} · 받음 ${show(detail)}`);
     if (detailContains !== undefined && !detail.includes(detailContains)) problems.push(`오류 문구: 기대 포함 ${show(detailContains)} · 받음 ${show(detail)}`);
     return problems;

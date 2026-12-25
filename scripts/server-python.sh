@@ -16,10 +16,10 @@ else
   py=python3
 fi
 
-if ! "$py" -c 'import sys, pathlib, koko_table_server
-sys.exit(pathlib.Path(koko_table_server.__file__).resolve() != pathlib.Path(sys.argv[1]).resolve())' \
-    "$here/servers/python/src/__init__.py" >/dev/null 2>&1; then
-  echo "이 저장소의 koko_table_server 개발용 설치를 찾지 못했다 (python: $py)." >&2
+if ! "$py" -c 'import sys, pathlib, kokotable_server
+sys.exit(pathlib.Path(kokotable_server.__file__).resolve() != pathlib.Path(sys.argv[1]).resolve())' \
+    "$here/servers/python/src/kokotable_server/__init__.py" >/dev/null 2>&1; then
+  echo "이 저장소의 kokotable_server 개발용 설치를 찾지 못했다 (python: $py)." >&2
   echo "  servers/python/ 환경을 만든다:" >&2
   echo "    cd servers/python && uv venv --python 3.13 .venv && uv pip install -e '.[dev]' --python .venv/bin/python" >&2
   echo "  다른 인터프리터를 쓰려면 KOKO_SERVER_PYTHON 을 준다." >&2

@@ -1,7 +1,7 @@
 // invalidateTables — 저장 뒤 같은 key 의 서버 표를 어디서든 다시 받게 한다. 클라이언트 표 · 언마운트한 표는 대상이 아니다
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { defineColumns } from "@koko-table/core";
+import { defineColumns } from "kokotable";
 import { useKokoTable } from "../options/useKokoTable";
 import { invalidateTables } from "./invalidate";
 

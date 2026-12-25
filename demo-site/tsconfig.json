@@ -27,9 +27,6 @@
       "kokotable/table/virtual": [
         "./packages/table-virtual.ts"
       ],
-      "@koko-table/core": [
-        "./packages/core/src/index.ts"
-      ],
       "@/components/kokotable/export-buttons": [
         "./packages/renderers/core/src/view/exporters/ExportButtons.tsx"
       ],

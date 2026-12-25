@@ -3,13 +3,13 @@ import type { ColumnSortState, SortEntry, SortSource, ToggleSortOptions } from "
 import type { AnySortSource, DataTable } from "../types/table";
 import type { TableSearch } from "../state/search";
 import { flattenColumnDefs } from "../columns/read";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 
 /**
  * 정렬 계약 — 검색 상태에서.
  *
  * 토글 순환은 TanStack 기본과 같다: 해제 -> 오름차순 -> 내림차순 -> 해제.
- * 컬럼이 `setSort({ descFirst: true })` 면 그 컬럼만 **내림차순부터** 돈다
+ * 컬럼이 `sort: { descFirst: true }` 면 그 컬럼만 **내림차순부터** 돈다
  * (해제 -> 내림 -> 오름 -> 해제). 선언하지 않은 컬럼은 지금 그대로다.
  * `multi` 를 주면 기존 정렬을 유지한 채 뒤에 붙이고, 이미 정렬 중인 열은 제자리에서 바꾼다.
  *
@@ -25,7 +25,7 @@ export function sortSource<T extends RowData>(search: TableSearch<T>, { multi = 
     return { desc: current()[index]!.desc, index };
   };
 
-  /** 첫 클릭 방향 — 컬럼 `sortDescFirst`(`setSort({ descFirst })`). 미선언이면 오름차순 */
+  /** 첫 클릭 방향 — 컬럼 `sortDescFirst`(열의 `sort: { descFirst }`). 미선언이면 오름차순 */
   const firstDesc = (columnId: string): boolean => {
     const column = flattenColumnDefs(search.columns).find((c) => columnKey(c) === columnId);
     return (column as { sortDescFirst?: boolean } | undefined)?.sortDescFirst === true;

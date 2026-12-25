@@ -9,11 +9,12 @@ from pathlib import Path
 from typing import Dict, Iterator, List
 
 import pytest
+import sqlmodel
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel
 
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 from .models import Article, Order, OrderItem, OrderStatus, Setting  # noqa: F401 - registers tables
 
@@ -47,6 +48,12 @@ def load_request_cases(directory: Path) -> Dict[str, dict]:
         payload = json.loads(path.read_text(encoding="utf-8"))
         cases[payload.get("case", path.stem)] = payload["request"]
     return cases
+
+
+#: SQLModel 0.0.45 부터 `datetime` 열이 UTC 로 저장되고 `NaiveDatetime` 열을 만들 수 있다 — 그 뜻을 묻는 시험에 단다
+needs_utc_datetime = pytest.mark.skipif(
+    tuple(map(int, sqlmodel.__version__.split("."))) < (0, 0, 45), reason="SQLModel 0.0.45 부터 datetime 열이 UTC 다"
+)
 
 
 @pytest.fixture(scope="session")

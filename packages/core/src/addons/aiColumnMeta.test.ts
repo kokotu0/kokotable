@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildColumns } from "../columns/ColumnBuilder";
+import { defineColumns } from "../columns/defineColumns";
 import { cascade } from "../columns/props";
-import { createColumnHelper } from "../columns/helper";
 import type { TableColumnDefs } from "../types/column";
 import { extractColumnMeta } from "./aiColumnMeta";
 
@@ -20,36 +19,35 @@ interface Row extends Record<string, unknown> {
 }
 
 function columns(): TableColumnDefs<Row> {
-  const h = createColumnHelper<Row>();
-  return buildColumns([
-    h.text({ key: "name", header: "품명" }),
-    h.number({ key: "qty", header: "수량" }),
-    h.date({ key: "created_at", header: "생성일" }),
-    h.text({
-      key: "status", header: "상태",
+  return defineColumns<Row>([
+    { type: "text", key: "name", header: "품명" },
+    { type: "number", key: "qty", header: "수량" },
+    { type: "date", key: "created_at", header: "생성일" },
+    {
+      type: "text", key: "status", header: "상태",
       options: [{ label: "대기", value: "WAIT" }, { label: "완료", value: "DONE" }],
-    }),
-    h.text({
-      key: "tags", header: "태그",
+    },
+    {
+      type: "text", key: "tags", header: "태그",
       options: [{ label: "A", value: "a" }, { label: "B", value: "b" }],
       filter: { variant: "multiSelect" },
-    }),
-    h.text({
-      key: "channel_type", header: "채널유형", filter: { variant: "multiSelect" },
+    },
+    {
+      type: "text", key: "channel_type", header: "채널유형", filter: { variant: "multiSelect" },
       options: [{ value: 10, label: "온라인" }, { value: 11, label: "오프라인" }],
-    }),
-    h.relation({
-      key: "details", header: "상세",
-      innerColumns: [
-        { key: "quantity", label: "수량", type: "number" },
-        { key: "product_name", label: "상품명", type: "string" },
-        { key: "shipped_at", label: "출고일", type: "date" },
+    },
+    {
+      type: "relation", key: "details", header: "상세",
+      fields: [
+        { key: "quantity", header: "수량", type: "number" },
+        { key: "product_name", header: "상품명", type: "text" },
+        { key: "shipped_at", header: "출고일", type: "date" as never },
       ],
-    }),
-    h.text({ key: "category", header: "분류", options: cascade({ levels: ["cat_l", "cat_m"], items: [] }) }),
-    h.boolean({ key: "active", header: "활성" }),
+    },
+    { type: "text", key: "category", header: "분류", options: cascade({ levels: ["cat_l", "cat_m"], items: [] }) },
+    { type: "boolean", key: "active", header: "활성" },
     // 값 보관 전용 — AI 컨텍스트에 올라가면 안 된다
-    h.text({ key: "ghost", header: "", visibility: { column: "never" } }),
+    { type: "text", key: "ghost", header: "", hidden: "always", filter: false },
     // 합성 display 컬럼 — 값이 없다
     { id: "koko-select", header: "" },
   ]);
@@ -106,7 +104,7 @@ describe("extractColumnMeta — koko 컬럼에서 AI 계약 직접 추출", () =
       inner: [
         { key: "quantity", header: "수량", type: "number" },
         { key: "product_name", header: "상품명", type: "text" },
-        { key: "shipped_at", header: "출고일", type: "date" },
+        { key: "shipped_at", header: "출고일", type: "date" as never },
       ],
     });
   });
@@ -115,9 +113,8 @@ describe("extractColumnMeta — koko 컬럼에서 AI 계약 직접 추출", () =
     expect(byKey.cat_l).toEqual({ key: "cat_l", header: "분류:cat_l", type: "multiSelect" });
     expect(byKey.cat_m).toEqual({ key: "cat_m", header: "분류:cat_m", type: "multiSelect" });
     // 1.0 의 cascade 는 단계마다 늘 inArray 라 equals 단계는 손으로 쓴 정의로만 생긴다 — 추출 규칙은 그대로 본다
-    const h = createColumnHelper<Row>();
-    const [built] = buildColumns([
-      h.text({ key: "category", header: "분류", options: cascade({ levels: ["cat_l"], items: [] }) }),
+    const [built] = defineColumns<Row>([
+      { type: "text", key: "category", header: "분류", options: cascade({ levels: ["cat_l"], items: [] }) },
     ]);
     const single = extractColumnMeta([{
       ...built!,
@@ -131,12 +128,11 @@ describe("extractColumnMeta — koko 컬럼에서 AI 계약 직접 추출", () =
   });
 
   it("select 인데 true/false 두 옵션이면 boolean 으로 본다 (기존 fromVariant 규칙)", () => {
-    const h = createColumnHelper<Row>();
-    const cols = buildColumns([
-      h.text({
-        key: "active", header: "활성",
+    const cols = defineColumns<Row>([
+      {
+        type: "text", key: "active", header: "활성",
         options: [{ label: "예", value: true }, { label: "아니오", value: false }],
-      }),
+      },
     ]);
     expect(extractColumnMeta(cols)[0]?.type).toBe("boolean");
   });
@@ -152,16 +148,14 @@ describe("extractColumnMeta — koko 컬럼에서 AI 계약 직접 추출", () =
 
 // 평탄 순회라 그룹 안 컬럼이 AI 검색 컨텍스트에 안 올라갔다
 describe("extractColumnMeta — 다단 헤더", () => {
-  const h = createColumnHelper<{ idx: number; code: string; qty: number; price: number }>();
-
   it("중첩 columns 안의 컬럼도 돌려준다", () => {
-    const columns = buildColumns([
-      h.text({ key: "code", header: "품목코드" }),
+    const columns = defineColumns<{ idx: number; code: string; qty: number; price: number }>([
+      { type: "text", key: "code", header: "품목코드" },
       {
         header: "수량·단가",
         columns: [
-          h.number({ key: "qty", header: "수량" }),
-          h.number({ key: "price", header: "단가" }),
+          { type: "number", key: "qty", header: "수량" },
+          { type: "number", key: "price", header: "단가" },
         ],
       },
     ]);

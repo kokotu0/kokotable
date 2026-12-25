@@ -8,9 +8,10 @@ npm install --prefix "$work" --no-audit --no-fund playwright@1.66.0
 "$work/node_modules/.bin/playwright" install chromium
 export NODE_PATH="$work/node_modules"
 copy=$work/copy
-mkdir -p "$copy/servers/java" "$copy/servers/rust" "$copy/packages"
+mkdir -p "$copy/servers/java" "$copy/servers/rust"
 cp -r scripts package.json contract "$copy/"
-cp -r packages/core "$copy/packages/"
+mkdir -p "$copy/demo-site/public"
+cp -r demo-site/public/real-data "$copy/demo-site/public/"
 mkdir "$copy/servers/node"
 cp -r servers/node/{src,examples,node_modules,package.json,tsconfig.json} "$copy/servers/node/"
 cp -r servers/java/target "$copy/servers/java/"
@@ -31,7 +32,7 @@ with ExitStack() as services, socket.socket() as listener:
     for engine, command in {
         "node": ["node", "--import", "tsx", "examples/demo-shop.ts"],
         "rust": ["./demo_shop"],
-        "java": ["java", "-cp", "target/classes:target/dependency/*", "koko.examples.demo_shop.Main"],
+        "java": ["java", "-cp", "target/classes:target/dependency/*", "examples.demo_shop.Main"],
     }.items():
         os.environ[f"VITE_DEMO_{engine.upper()}_API"] = services.enter_context(
             runtime["shop_backend"](command, db, f"{sys.argv[2]}/servers/{engine}")

@@ -13,13 +13,15 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import BaseModel, NaiveDatetime
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Field, Session, SQLModel
+from sqlmodel import Field, Session, SQLModel, select
 
-from koko_table_server import HTTPException, PivotSpec, TableQuery, TableRequest, response_to_json
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server import HTTPException, PivotSpec, TableQuery, TableRequest, response_to_json
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
+from .conftest import needs_utc_datetime
+from .fields import fields
 from .models import Order, OrderStatus, Trip, TripStop
 
 
@@ -33,13 +35,9 @@ class OrderOut(BaseModel):
     region: Optional[str] = None
 
 
-# 응답 모델에 없는 컬럼(날짜·soft delete)으로도 집계·그룹·필터를 거는 테스트들이라
-# 그 경로를 명시적으로 연다 — 기본값은 응답 모델의 필드뿐이다 (tests/test_path_policy.py).
-ORDERS = TableQuery(
-    Order,
-    OrderOut,
-    extra_paths=["created_at", "deleted"],
-)
+ORDERS = TableQuery(select(Order), response=OrderOut)
+# 관계 필터를 보는 표 — 연결된 표의 열은 요청 모델에 적어야 이름 댈 수 있다
+WITH_ITEMS = TableQuery(select(Order), request=fields(Order, "*", "items.*"))
 
 
 def request(**payload: Any) -> TableRequest:
@@ -48,6 +46,11 @@ def request(**payload: Any) -> TableRequest:
 
 def idxs(response) -> List[int]:
     return [row.idx for row in response.data]
+
+
+def cells(response, name: str) -> dict:
+    """{idx: 클라이언트가 받는 값}"""
+    return {row["idx"]: row[name] for row in response_to_json(response)["data"]}
 
 
 def roots(response, **kw) -> dict:
@@ -227,7 +230,7 @@ def two_matching_children() -> Session:
 
 def test_global_filter_over_a_to_many_path_does_not_inflate(two_matching_children: Session) -> None:
     """자식 둘이 걸려도 부모는 한 번 — 목록도 count 도."""
-    table = TableQuery(Order, OrderOut, global_filter_columns=["items.sku"], extra_paths=["items.sku"])
+    table = TableQuery(select(Order), response=OrderOut, search=["items.sku"])
     response = table.run(
         two_matching_children,
         request(globalFilter="AA", globalfilterFns="contains", pagination={"pageIndex": 0, "pageSize": 10}),
@@ -240,13 +243,39 @@ def test_global_filter_over_a_to_one_path_still_joins(session: Session) -> None:
     """N:1 은 부모를 복제하지 않으니 그대로 JOIN 이다 — EXISTS 전환은 1:N 에만 걸린다."""
     from .models import OrderItem
 
-    items = TableQuery(
-        OrderItem, deleted_column=None, global_filter_columns=["order.region"], extra_paths=["order.region"]
-    )
+    items = TableQuery(select(OrderItem), search=["order.region"])
     response = items.run(
         session, request(globalFilter="부산", globalfilterFns="contains", pagination={"pageIndex": 0, "pageSize": 10})
     )
     assert response.meta.total_count == 1  # 김영희 주문의 자식 하나
+
+
+def by_region() -> TableQuery:
+    orders = func.count(Order.idx).label("orders")
+    return TableQuery(select(Order.region, orders).group_by(Order.region))
+
+
+@pytest.mark.parametrize("word, expected", [("서울", ["서울"]), ("zzz", [])])
+def test_global_filter_reads_the_columns_of_a_select(session: Session, word, expected) -> None:
+    """subquery 의 열은 속성이 아니라 `.c` 에 있다 — 검색어가 무시되고 모든 행이 나왔다."""
+    response = by_region().run(session, request(globalFilter=word))
+    assert [row.region for row in response.data] == expected
+    assert response.meta.total_count == len(expected)
+
+
+def test_global_filter_with_nothing_to_search_finds_nothing(session: Session) -> None:
+    counts = TableQuery(select(func.count(Order.idx).label("orders")))
+    assert counts.run(session, request(globalFilter="서울")).data == []  # 글자 열이 없다
+    assert TableQuery(select(Order), search=[]).run(session, request(globalFilter="서울")).data == []
+    for names in ([], ["nope"]):
+        response = by_region().run(session, request(globalFilter="서울", globalFilterFields=names))
+        assert (response.data, response.meta.total_count, response.meta.globalFilterFields) == ([], 0, [])
+
+
+def test_global_filter_that_matches_no_enum_value_finds_nothing(session: Session) -> None:
+    fields = {"globalFilterFields": ["status"]}
+    assert idxs(ORDERS.run(session, request(globalFilter="대기", **fields))) == [3]
+    assert ORDERS.run(session, request(globalFilter="zzz", **fields)).data == []
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -256,7 +285,7 @@ def test_global_filter_over_a_to_one_path_still_joins(session: Session) -> None:
 
 
 def test_period_tokens_read_the_injected_clock() -> None:
-    from koko_table_server.query.filters import date as period
+    from kokotable_server.query.filters import date as period
 
     try:
         period.set_now(lambda: datetime(2026, 3, 15, 4, 0))
@@ -269,7 +298,7 @@ def test_period_tokens_read_the_injected_clock() -> None:
 
 
 def test_period_clock_resets_to_the_process_clock() -> None:
-    from koko_table_server.query.filters import date as period
+    from kokotable_server.query.filters import date as period
 
     period.set_now(lambda: datetime(2000, 1, 1))
     period.set_now(None)
@@ -278,7 +307,7 @@ def test_period_clock_resets_to_the_process_clock() -> None:
 
 def test_explicit_now_still_wins_over_the_clock() -> None:
     """`resolve_period(token, now=...)` 는 주입된 시계보다 세다 — 테스트·배치용."""
-    from koko_table_server.query.filters import date as period
+    from kokotable_server.query.filters import date as period
 
     try:
         period.set_now(lambda: datetime(2026, 3, 15))
@@ -304,7 +333,7 @@ class Visit(SQLModel, table=True):
     aware: Optional[datetime] = None
 
 
-VISITS = TableQuery(Visit)
+VISITS = TableQuery(select(Visit))
 SEOUL = ZoneInfo("Asia/Seoul")
 
 
@@ -339,7 +368,7 @@ def visits() -> Session:
     ],
 )
 def test_date_filters_on_a_datetime_column(visits: Session, monkeypatch, column, operator, value, expected) -> None:
-    monkeypatch.setattr("koko_table_server.query.filters.date._now", lambda: datetime(2026, 2, 10))
+    monkeypatch.setattr("kokotable_server.query.filters.date._now", lambda: datetime(2026, 2, 10))
     response = VISITS.run(
         visits,
         request(
@@ -354,7 +383,7 @@ def test_date_filters_on_a_datetime_column(visits: Session, monkeypatch, column,
 @contextmanager
 def frozen(monkeypatch, process_zone: str, instant: datetime, clock: Optional[ZoneInfo] = None):
     """서버의 시간대와 지금을 고정한다. `clock` 은 `set_now()` 로 넘긴 시계의 시간대다."""
-    from koko_table_server.query.filters import date as period
+    from kokotable_server.query.filters import date as period
 
     class Frozen(datetime):
         @classmethod
@@ -391,6 +420,7 @@ def test_today_on_a_datetime_column_starts_at_local_midnight(
         assert in_period(visits, column, "today") == [12, 13]
 
 
+@needs_utc_datetime
 def test_a_period_across_a_clock_change_uses_the_offset_of_each_boundary(visits: Session, monkeypatch) -> None:
     """런던의 11월은 UTC 와 같지만 10월 1일 자정은 서머타임이라 UTC 로 9월 30일 23시다."""
     instants = [(9, 30, 22, 30), (9, 30, 23, 30), (10, 31, 23, 30), (11, 1, 0, 30)]
@@ -410,6 +440,7 @@ def test_a_number_is_not_a_date(visits: Session, column, value) -> None:
     assert exc.value.status_code == 400
 
 
+@needs_utc_datetime
 @pytest.mark.parametrize("value", ["0001-01-01T00:30:00+09:00", "9999-12-31T23:00:00-08:00"])
 def test_an_instant_outside_the_utc_range_is_400(visits: Session, value) -> None:
     by_filter = request(columnFilters=[{"id": "aware", "value": value}], columnFilterFns={"aware": "equals"})
@@ -454,7 +485,7 @@ def test_groups_and_formulas_on_a_datetime_column(visits: Session, column) -> No
             pagination={"pageIndex": 0, "pageSize": 10},
         ),
     )
-    assert {row.idx: row.v for row in days.data} == {1: 31, 2: 1, 3: 1, 4: 2, 5: None}
+    assert cells(days, "v") == {1: 31, 2: 1, 3: 1, 4: 2, 5: None}
 
 
 class VisitPart(SQLModel, table=True):
@@ -471,14 +502,14 @@ def test_formula_value_is_the_sql_value_with_a_composite_key(visits: Session) ->
     """보이는 값이 거르는 값과 같다 — 기본 키가 둘이어도 SQL 이 계산한 값을 읽는다."""
     visits.add_all([VisitPart(visit=1, part=1), VisitPart(visit=1, part=2, at=datetime(2026, 2, 1, tzinfo=timezone.utc))])
     visits.commit()
-    rows = TableQuery(VisitPart).run(
+    rows = TableQuery(select(VisitPart)).run(
         visits,
         request(
             virtualColumns={"v": {"expr": "EXTRACT('day', {at})", "type": "number"}},
             sorting=[{"id": "part", "desc": False}],
         ),
     )
-    assert [(row.part, row.v) for row in rows.data] == [(1, None), (2, 1)]
+    assert [(row["part"], row["v"]) for row in response_to_json(rows)["data"]] == [(1, None), (2, 1)]
 
 
 class VisitDraft(SQLModel, table=True):
@@ -495,8 +526,8 @@ def test_formula_value_of_a_row_with_a_partly_empty_key(visits: Session) -> None
     """키로 다시 읽을 수 없는 행은 파이썬이 계산한다 — 빈칸으로 두지 않는다. SQL 이 NULL 이라 한 값은 NULL 이다."""
     visits.connection().exec_driver_sql("INSERT INTO kts_visit_draft VALUES (1, NULL, 4), (2, 1, 8), (3, 1, 0)")
     share = {"v": {"expr": "8 / {amount}", "type": "number"}}
-    rows = TableQuery(VisitDraft).run(visits, request(virtualColumns=share, sorting=[{"id": "visit", "desc": False}]))
-    assert [row.v for row in rows.data] == [2, 1, None]
+    rows = TableQuery(select(VisitDraft)).run(visits, request(virtualColumns=share, sorting=[{"id": "visit", "desc": False}]))
+    assert [row["v"] for row in response_to_json(rows)["data"]] == [2, 1, None]
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -524,23 +555,25 @@ def odd_names(session: Session) -> Session:
 
 @pytest.mark.parametrize("name, value", [("t", "가"), ("keys", "나")])
 def test_a_column_may_be_named_like_a_row_attribute(odd_names: Session, name, value) -> None:
-    table = TableQuery(OddName)
+    table = TableQuery(select(OddName))
     nodes = table.run(odd_names, request(grouping=[name])).groups.nodes
     assert [(node.group_value, node.count) for node in nodes] == [(value, 2)]
     spec = {"axes": [[{"source": name}], []], "values": [{"agg": "SUM", "source": "amount"}]}
     facts = table.pivot(odd_names, PivotSpec.model_validate(spec)).facts
     assert [(fact.dim_values, fact.values["amount@@SUM"]) for fact in facts] == [({name: value}, 3)]
+    copied = TableQuery(select(OddName.idx, OddName.t, OddName.keys, OddName.amount))
+    assert copied.run(odd_names, request(globalFilter=value)).meta.total_count == 2
 
 
 def test_a_pivot_alias_may_look_like_a_value_key(odd_names: Session) -> None:
     axis = {"source": "t", "alias": "amount@@SUM"}
     spec = {"axes": [[axis], []], "values": [{"agg": "SUM", "source": "amount"}], "sort": {"value": "amount"}, "subtotals": True}
-    facts = TableQuery(OddName).pivot(odd_names, PivotSpec.model_validate(spec)).facts
+    facts = TableQuery(select(OddName)).pivot(odd_names, PivotSpec.model_validate(spec)).facts
     assert [(fact.dim_values, fact.values["amount@@SUM"]) for fact in facts] == [({"amount@@SUM": "가"}, 3), ({}, 3)]
 
 
 def test_a_group_or_pivot_value_beyond_64_bits_matches_nothing(odd_names: Session) -> None:
-    table = TableQuery(OddName)
+    table = TableQuery(select(OddName))
     path = {"path": [{"key": "amount", "value": 2**63}], "offset": 0, "limit": 10}
     assert table.run(odd_names, request(grouping=["amount"], groupExpansion=path)).data == []
     banded = request(grouping=["amount"], groupingTransforms={"amount": "range_10k"}, groupExpansion=path)
@@ -564,31 +597,29 @@ def test_a_text_child_compared_with_a_number_beyond_64_bits_matches_nothing(sess
         "columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [condition]}]}}],
         "columnFilterFns": {"items": "hasAny"},
     }
-    assert TableQuery(Order, extra_paths=["items.sku"]).run(session, request(**filters)).data == []
+    assert WITH_ITEMS.run(session, request(**filters)).data == []
 
 
 def test_a_formula_number_that_is_not_finite_is_400(session: Session) -> None:
     """무한대는 JSON 에 실을 수 없어 응답을 만들다 500 이었다."""
     formula = lambda expr: request(virtualColumns={"v": {"expr": expr, "type": "number"}})  # noqa: E731
     with pytest.raises(HTTPException) as error:
-        TableQuery(Order).run(session, formula("9" * 309))
+        ORDERS.run(session, formula("9" * 309))
     assert error.value.status_code == 400
-    assert TableQuery(Order).run(session, formula("9" * 308)).data[0].v == 1e308
+    assert cells(ORDERS.run(session, formula("9" * 308)), "v")[1] == 1e308
     # 셈하다 넘친 값은 빈 칸이다
-    assert TableQuery(Order).run(session, formula("9" * 200 + " * " + "9" * 200)).data[0].v is None
+    assert cells(ORDERS.run(session, formula("9" * 200 + " * " + "9" * 200)), "v")[1] is None
 
 
-@pytest.mark.parametrize("column, value", [("quantity", None), ("quantity", ""), ("sku", None)])
 @pytest.mark.parametrize("operator", ["greaterThan", "lessThan", "greaterThanOrEqual", "lessThanOrEqual"])
-def test_an_empty_relation_value_has_no_order(session: Session, column, value, operator) -> None:
-    """빈 값보다 크거나 작은 자식은 없다 — Node · Java 와 같다."""
-    condition = {"column": column, "operator": operator, "value": value}
+def test_an_empty_relation_value_has_no_order(session: Session, operator) -> None:
+    """숫자 칸의 빈 글자보다 크거나 작은 자식은 없다 — 다른 서버와 같다. null 은 400 이다(공통 시험)."""
+    condition = {"column": "quantity", "operator": operator, "value": ""}
     filters = {
         "columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [condition]}]}}],
         "columnFilterFns": {"items": "hasAny"},
     }
-    table = TableQuery(Order, extra_paths=["items.sku", "items.quantity"])
-    assert table.run(session, request(**filters)).data == []
+    assert WITH_ITEMS.run(session, request(**filters)).data == []
 
 
 @pytest.mark.parametrize(
@@ -600,7 +631,6 @@ def test_an_empty_relation_value_has_no_order(session: Session, column, value, o
         ("day", "greaterThanOrEqual", "2026-02-01T12:00:00", [2]),
         ("day", "equals", "2026-02-01T00:00:00", [1]),
         # 빈 칸은 isNull 로 찾는다 — 빈 값과 같은 칸은 없다
-        ("day", "equals", None, []),
         ("weight", "equals", "", []),
         ("weight", "isNull", True, [3]),
     ],
@@ -624,17 +654,81 @@ def test_a_relation_condition_reads_the_child_cell(column, operator, value, expe
             ]
         )
         db.commit()
-        table = TableQuery(Trip, extra_paths=["stops.day", "stops.weight"])
+        table = TableQuery(select(Trip), request=fields(Trip, "*", "stops.*"))
         assert idxs(table.run(db, request(**filters))) == expected
 
 
-@pytest.mark.parametrize("value, expected", [(True, []), (False, [1, 2, 4])])
-def test_a_boolean_child_value_has_an_order(session: Session, value, expected) -> None:
-    condition = {"column": "deleted", "operator": "greaterThanOrEqual", "value": value}
+SHAPE, GROUP, CONDITION = "groups 목록이 있는 객체여야 합니다", "conditions 목록 필요", "관계 필터 조건 형식"
+
+
+@pytest.mark.parametrize("operator", ["hasAny", "hasAll"])
+@pytest.mark.parametrize(
+    "value, detail",
+    [
+        ([{"conditions": []}], SHAPE),
+        ("nope", SHAPE),
+        (5, SHAPE),
+        (True, SHAPE),
+        ({}, SHAPE),
+        ({"conditions": []}, SHAPE),
+        ({"group": []}, SHAPE),
+        ({"groups": None}, SHAPE),
+        ({"groups": 1}, SHAPE),
+        ({"groups": [{}]}, GROUP),
+        ({"groups": [1]}, GROUP),
+        ({"groups": [{"conditions": {}}]}, GROUP),
+        ({"groups": [{"conditions": [1]}]}, CONDITION),
+        ({"groups": [{"conditions": [{"operator": "equals", "value": "A"}]}]}, CONDITION),
+        ({"groups": [{"conditions": [{"column": "sku", "value": "A"}]}]}, CONDITION),
+        ({"groups": [{"conditions": [{"column": "sku", "operator": "equals"}]}]}, CONDITION),
+    ],
+)
+def test_a_relation_value_of_the_wrong_shape_is_400(session: Session, operator, value, detail) -> None:
+    """조건이 없는 값으로 읽혀 자식이 있는 모든 행이 나왔다."""
+    filters = {"columnFilters": [{"id": "items", "value": value}], "columnFilterFns": {"items": operator}}
+    with pytest.raises(HTTPException) as error:
+        WITH_ITEMS.run(session, request(**filters))
+    assert error.value.status_code == 400
+    assert detail in error.value.detail
+
+
+@pytest.mark.parametrize("operator", ["hasAny", "hasAll"])
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ({"groups": []}, [1, 2, 4]),  # 화면의 빈 값 - 자식이 있는 행
+        ({"groups": [{"conditions": []}]}, [1, 2, 4]),
+        (None, [1, 2, 3, 4, 5]),  # 값이 비면 필터가 없다
+        ("", [1, 2, 3, 4, 5]),
+        ([], [1, 2, 3, 4, 5]),
+    ],
+)
+def test_an_empty_relation_value(session: Session, operator, value, expected) -> None:
+    filters = {"columnFilters": [{"id": "items", "value": value}], "columnFilterFns": {"items": operator}}
+    response = WITH_ITEMS.run(session, request(**filters))
+    assert sorted(idxs(response)) == expected
+
+
+@pytest.mark.parametrize("operator, expected", [("hasChild", [1, 2, 4]), ("hasNotChild", [3, 5])])
+@pytest.mark.parametrize(
+    "value",
+    [True, None, {}, {"groups": None}, {"groups": [{}]}, {"groups": [{"conditions": [{"column": "nope"}]}]}],
+)
+def test_has_child_does_not_read_its_value(session: Session, operator, value, expected) -> None:
+    filters = {"columnFilters": [{"id": "items", "value": value}], "columnFilterFns": {"items": operator}}
+    response = WITH_ITEMS.run(session, request(**filters))
+    assert sorted(idxs(response)) == expected
+
+
+@pytest.mark.parametrize("column", ["deleted", "sku"])
+def test_a_child_that_is_no_number_or_date_has_no_size(session: Session, column) -> None:
+    """앞에 붙던 '해석할 수 없는 컬럼 경로' 가 없다. 경로는 맞다."""
+    condition = {"column": column, "operator": "greaterThanOrEqual", "value": True}
     filters = {
         "columnFilters": [{"id": "items", "value": {"groups": [{"conditions": [condition]}]}}],
         "columnFilterFns": {"items": "hasAny"},
-        "sorting": [{"id": "idx", "desc": False}],
     }
-    table = TableQuery(Order, extra_paths=["items.deleted"])
-    assert idxs(table.run(session, request(**filters))) == expected
+    with pytest.raises(HTTPException) as error:
+        WITH_ITEMS.run(session, request(**filters))
+    assert error.value.status_code == 400
+    assert error.value.detail == f"items.{column}: 크기 비교(greaterThanOrEqual)는 숫자 · 날짜 열에만 쓸 수 있다"

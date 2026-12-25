@@ -16,6 +16,8 @@ import { toAppCode } from "./appCode";
 import "./appearance.css";
 import "./frame.css";
 import { Code, ModelPanel, RequestPanel, ResponsePanel, SqlPanel, UrlPanel } from "./panels";
+import { serverCode } from "../../serverFiles";
+import { ServerCodePanel } from "./serverCode";
 import { cachedResult, createRecorder, useLive, useRecords, type LiveState, type Recorder, type RequestRecord } from "./recorder";
 import { ExampleFrame, carryOf, type ExampleFrameValue } from "./table";
 import { EXAMPLE_NAMES, hasExample, loadExample, loadExampleSource, type ExampleModule } from "./registry";
@@ -85,12 +87,16 @@ function ShopExample({ name }: { name: string }) {
   return <ExampleBlock name={name} mod={loaded.mod} source={loaded.source} />;
 }
 
-type Tab = "code" | "request" | "sql" | "response" | "model" | "url";
+/** 표에서 고치는 예제 — 서버 코드 탭이 저장하는 코드도 보인다 */
+const EDITS = /\bon(?:Commit|Save|Create|Delete)\b/;
+
+type Tab = "code" | "request" | "sql" | "response" | "model" | "server" | "url";
 const TABS: Array<[Tab, string]> = [
   ["request", "요청"],
   ["sql", "SQL"],
   ["response", "응답"],
   ["model", "데이터 모델"],
+  ["server", "서버 코드"],
   ["url", "URL"],
   ["code", "예제 파일 원본"],
 ];
@@ -193,7 +199,8 @@ function ExampleBlock({ name, mod, source }: { name: string; mod: ExampleModule;
   // 서버 없이 올린 사이트에서도 서버 모드 전용 예제를 눌러 볼 수 있게 브라우저가 대신 답한다(recorder)
   const simulated = STATIC_SITE && !modes.includes("client") && !meta.backendOnly;
   const mode = meta.local ? "client" : simulated ? "server" : siteMode;
-  const { backend, renderer, density, spacing, striped, lines, searchMode, batchSize } = useDemoSettings();
+  const settings = useDemoSettings();
+  const { backend, renderer, density, spacing, striped, lines, searchMode, batchSize } = settings;
   const api = DEMO_APIS[backend];
   const supported = modes.includes(mode) && (meta.local || !!api);
   const [panelSide, setPanelSide] = useState<ExampleMode>("server");
@@ -246,7 +253,7 @@ function ExampleBlock({ name, mod, source }: { name: string; mod: ExampleModule;
   const all = useAllRows(meta.resource, !meta.local && supported && clientActive && live);
   // URL 탭은 정의에 urlSync 가 있는 예제에만
   const hasUrl = Boolean(useLive(recorders[side])?.url);
-  const tabs = TABS.filter(([t]) => (t !== "url" || hasUrl) && !(meta.local && (t === "model" || t === "sql")));
+  const tabs = TABS.filter(([t]) => (t !== "url" || hasUrl) && (t !== "server" || serverCode(settings).available) && !(meta.local && (t === "model" || t === "server" || t === "sql")));
   const tab = view === "app" ? (app ? view : "live") : tabs.some(([t]) => t === view) ? view : "live";
   const pick = (m: ExampleMode) => ({ seq: picked[m], onPick: (seq: number) => setPicked((p) => ({ ...p, [m]: p[m] === seq ? null : seq })) });
   // 렌더 중에 앞 표의 조건을 집는다 — 새 표가 처음부터 그 조건으로 뜨게(효과에서 하면 빈 조건으로 한 번 뜬다)
@@ -376,7 +383,7 @@ function ExampleBlock({ name, mod, source }: { name: string; mod: ExampleModule;
                 <Tabs.List aria-label="예제 들여다보기">
                   {tabs.map(([t, label]) => <Tabs.Trigger key={t} value={t}>{label}</Tabs.Trigger>)}
                 </Tabs.List>
-                {compare && tab !== "model" && (!narrow || tab !== "live") && (
+                {compare && tab !== "model" && tab !== "server" && (!narrow || tab !== "live") && (
                   <span className="ex-side-pick">
                     {modes.map((m) => (
                       <button key={m} type="button" aria-pressed={panelSide === m} className={panelSide === m ? "on" : ""} onClick={() => setPanelSide(m)}>
@@ -403,6 +410,7 @@ function ExampleBlock({ name, mod, source }: { name: string; mod: ExampleModule;
                     {t === "sql" && <SqlPanel recorder={recorders[side]} mode={side} picked={pick(side)} />}
                     {t === "response" && <ResponsePanel recorder={recorders[side]} mode={side} resource={meta.resource} clientState={all.value} picked={pick(side)} />}
                     {t === "model" && <ModelPanel resource={meta.resource} />}
+                    {t === "server" && <ServerCodePanel resource={meta.resource} edits={EDITS.test(source)} />}
                     {t === "url" && <UrlPanel recorder={recorders[side]} />}
                   </Tabs.Content>
                 ))}

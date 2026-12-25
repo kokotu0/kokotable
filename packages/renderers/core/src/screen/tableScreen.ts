@@ -383,9 +383,14 @@ export function useTableScreen<T extends RowData>(options: UseTableScreenOptions
   const applyRef = useRef(applyDisplayColumns);
   applyRef.current = applyDisplayColumns;
   const columnsTransform = useMemo((): TableColumnsTransform<T> => {
+    // 같은 열에는 같은 배열을 돌려준다 — 아래에서 먼저 건넨 열과 등록 뒤의 열이 같아야 칸을 다시 그리지 않는다
+    let last: { base: TableColumnDefs<T>; columns: TableColumnDefs<T> } | undefined;
     return (base) => {
-      const displayOptions = displayColumnOptionsFrom(definitionRef.current.row, () => definitionRef.current.row, editButtons);
-      return applyRef.current(virtualDefs.length ? [...base, ...virtualDefs] : base, displayOptions);
+      if (last?.base !== base) {
+        const displayOptions = displayColumnOptionsFrom(definitionRef.current.row, () => definitionRef.current.row, editButtons);
+        last = { base, columns: applyRef.current(virtualDefs.length ? [...base, ...virtualDefs] : base, displayOptions) };
+      }
+      return last.columns;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [virtualDefs, rKey]);
@@ -401,16 +406,23 @@ export function useTableScreen<T extends RowData>(options: UseTableScreenOptions
   // 오른쪽 클릭 메뉴의 작업은 메뉴를 열 때 만들므로 고정한 함수가 최신 정의를 읽는다
   const getRowActionItems = useCallback(() => resolveRowActions(definitionRef.current.row?.actions)?.items, []);
 
-  const { setTableColumns } = bundle;
+  const { setTableColumns, tableColumns } = bundle;
+  // 등록은 그린 뒤에야 할 수 있다(표는 부모의 것이다). 이번 렌더가 곧 등록할 열로 그리게 먼저 건네지 않으면 모든 칸을 두 번 그린다.
+  // 묶음 선언(`tableOptions.columns`)을 합친 표의 열은 코어만 만들 수 있어 등록을 기다린다
+  const registeredTransform = useRef<TableColumnsTransform<T>>(undefined);
+  if (registeredTransform.current !== columnsTransform && table.options.columns === tableColumns) {
+    const columns = columnsTransform(definition.columns);
+    if (columns !== tableColumns) table.setOptions((prev) => ({ ...prev, columns }));
+  }
   useLayoutEffect(() => {
+    registeredTransform.current = columnsTransform;
     setTableColumns(columnsTransform);
   }, [setTableColumns, columnsTransform]);
 
   // ── 사용자 설정 기억 (컬럼 폭·순서·표시·고정·페이지 크기·그룹 컬럼 배치) ──
-  // 최상위 `remember` 가 정식 자리고 `features.remember` 는 과도기 호환 — 둘 다 있으면 최상위가 이긴다.
   // `false` 를 명시한 것과 아예 안 준 것을 구분해야 하므로 `??` 로 고른다.
-  // 셋 다 없으면 앱 기본(`<KokoProvider defaults={{ remember }}>`) — 표 71곳에 같은 줄을 적지 않게
-  const remember = definition.remember ?? features.remember ?? appDefaults.remember;
+  // 표가 주지 않으면 앱 기본(`<KokoProvider defaults={{ remember }}>`) — 표 71곳에 같은 줄을 적지 않게
+  const remember = definition.remember ?? appDefaults.remember;
   const rememberInclude = typeof remember === "object" ? remember.include : undefined;
   const rememberOn = !!remember;
   // 꺼진 기능의 설정은 기억에서 읽지도 쓰지도 않는다 — 끈 도구로 바꿀 수 없는 상태가 기억으로 되살아나지 않게
@@ -498,7 +510,7 @@ export function useTableScreen<T extends RowData>(options: UseTableScreenOptions
     if (!partial || !isDevelopment() || typeof console === "undefined" || partialRowsWarned.has(definition.key)) return;
     partialRowsWarned.add(definition.key);
     console.warn(
-      `[koko-table] "${definition.key}": features.page 가 꺼진 표인데 조건에 맞는 ${data.total}건 가운데 ${shown}건만 받았습니다 — ` +
+      `[kokotable] "${definition.key}": features.page 가 꺼진 표인데 조건에 맞는 ${data.total}건 가운데 ${shown}건만 받았습니다 — ` +
         "서버의 쪽 크기 상한에 걸린 것입니다. 상한을 올리거나 쪽 나누기를 켜세요.",
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps

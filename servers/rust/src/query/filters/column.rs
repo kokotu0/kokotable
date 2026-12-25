@@ -31,9 +31,25 @@ impl Ctx<'_> {
             let truthy = Value::Bool(true);
             let value = if valueless && filter.value.is_null() { &truthy } else { &filter.value };
             // 선형결합 필터는 관계를 값의 `relation` 에서 읽는다 — 필터 id 는 화면의 칸 이름일 뿐이다
-            let path = match value.get("relation").and_then(Value::as_str) {
-                Some(relation) if op.starts_with("linear") => relation,
-                _ => filter.id.as_str(),
+            let path = if op.starts_with("linear") {
+                let relation = value.get("relation").and_then(Value::as_str).filter(|name| !name.is_empty());
+                let (Some(relation), Some(terms)) = (relation, value.get("terms").and_then(Value::as_array)) else {
+                    return Err(TableError::bad_request("선형결합 필터에는 relation 과 terms 가 필요하다"));
+                };
+                let known = ["exact", "contains", "exists"];
+                if value.get("mode").is_some_and(|mode| !mode.as_str().is_some_and(|mode| known.contains(&mode)))
+                    || value.get("match_all").is_some_and(|all| !all.is_boolean())
+                {
+                    return Err(TableError::bad_request(
+                        "선형결합 필터의 mode 는 exact · contains · exists, match_all 은 참거짓이어야 한다",
+                    ));
+                }
+                if terms.is_empty() {
+                    continue;
+                }
+                relation
+            } else {
+                filter.id.as_str()
             };
             if path.contains(ANY_OF) {
                 let parts: Vec<&str> = path.split(ANY_OF).map(str::trim).filter(|p| !p.is_empty()).collect();
@@ -59,7 +75,7 @@ impl Ctx<'_> {
         };
         let result = match target {
             Target::Relation(relation) => self.relation_condition(relation, op, value),
-            Target::Scalar(scalar) => self.scalar_condition(&scalar, op, value),
+            Target::Scalar(scalar) => self.scalar_condition(path, &scalar, op, value),
         };
         self.settle(path, result)
     }
@@ -71,7 +87,7 @@ impl Ctx<'_> {
         let mut conditions = Vec::new();
         for path in paths {
             let result = match self.resolve(path) {
-                Some(Target::Scalar(scalar)) => self.scalar_condition(&scalar, op, value),
+                Some(Target::Scalar(scalar)) => self.scalar_condition(path, &scalar, op, value),
                 Some(Target::Relation(_)) => {
                     Err(FilterError::Invalid("관계 경로는 여러 컬럼 필터(`a|b`)에 쓸 수 없다".into()))
                 }
@@ -98,8 +114,19 @@ impl Ctx<'_> {
         }
     }
 
-    fn scalar_condition(&self, scalar: &Scalar, op: &str, value: &Value) -> Result<Expr, FilterError> {
+    fn scalar_condition(&self, path: &str, scalar: &Scalar, op: &str, value: &Value) -> Result<Expr, FilterError> {
         let kind = scalar.kind;
+        reject_size_operator(path, kind, op).map_err(FilterError::Fatal)?;
+        let non_scalar = match value {
+            Value::Object(_) => true,
+            Value::Array(items) => items.iter().any(|item| item.is_array() || item.is_object()),
+            _ => false,
+        };
+        if non_scalar {
+            return Err(FilterError::Invalid(
+                "필터 값 형식이 올바르지 않다 (스칼라 또는 스칼라 목록이어야 한다)".into(),
+            ));
+        }
         if op == "isEmpty" {
             // 모든 타입에서 NULL 만 빈 칸이다(빈 글자 · 공백은 값). `false` 는 반대
             let column = scalar.expr.clone();
@@ -130,16 +157,6 @@ impl Ctx<'_> {
                     }
                 }
             }
-        }
-        let non_scalar = match value {
-            Value::Object(_) => true,
-            Value::Array(items) => items.iter().any(|item| item.is_array() || item.is_object()),
-            _ => false,
-        };
-        if non_scalar {
-            return Err(FilterError::Invalid(
-                "필터 값 형식이 올바르지 않다 (스칼라 또는 스칼라 목록이어야 한다)".into(),
-            ));
         }
         let condition = if kind.is_numeric() && NUMBER_OPERATORS.contains(&op) {
             self.number_condition(scalar, op, value)?

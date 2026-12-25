@@ -1,7 +1,7 @@
 """시작하기가 가리키는 가장 작은 백엔드(`examples/app.py`)가 그대로 돈다.
 
 문서의 첫 길이 썩지 않게 — 앱을 띄워 프론트가 보내는 모양의 요청을 보내고, 시작하기의 `Order` 타입과
-같은 모양이 오는지, 응답 모델 밖의 경로는 400 인지 본다.
+같은 모양이 오는지, 요청 모델 밖의 경로는 400 인지 본다.
 """
 
 from __future__ import annotations
@@ -16,12 +16,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 @pytest.fixture(scope="module")
 def client() -> TestClient:
-    from importlib import import_module
+    from examples.app import app
 
-    from examples import app as minimal
-
-    assert import_module("examples.minimal.app") is minimal
-    return TestClient(minimal.app)
+    return TestClient(app)
 
 
 def query(client: TestClient, body: dict) -> dict:
@@ -75,7 +72,7 @@ def test_global_search_and_grouping(client: TestClient) -> None:
     assert sum(node["count"] for node in nodes) == 200
 
 
-def test_path_outside_the_response_model_is_400(client: TestClient) -> None:
+def test_path_outside_the_request_model_is_400(client: TestClient) -> None:
     res = client.post(
         "/api/orders/query",
         json={"sorting": [{"id": "customer_idx", "desc": False}], "pagination": {"pageIndex": 0, "pageSize": 5}},
@@ -83,33 +80,7 @@ def test_path_outside_the_response_model_is_400(client: TestClient) -> None:
     assert res.status_code == 400
 
 
-def test_strict_route_from_getting_started_rejects_unknown_keys() -> None:
-    """서버에 연결하기 3절의 '모르는 요청 키를 400 으로' 경로 — 문서의 코드 그대로."""
-    from fastapi import Body, Depends, FastAPI, HTTPException
-    from pydantic import ValidationError
-    from sqlmodel import Session
-
-    from examples.app import Order, OrderRow, get_session
-    from koko_table_server import TableQuery, TableRequest
-    from koko_table_server.contract import validate_strict
-
-    DEBUG = True
-    app = FastAPI()
-    orders = TableQuery(Order, OrderRow)
-
-    @app.post("/api/orders/query")
-    def query_orders(body: dict = Body(...), session: Session = Depends(get_session)):
-        try:
-            if DEBUG:
-                validate_strict(body)
-            request = TableRequest.model_validate(body)
-        except ValidationError as e:
-            raise HTTPException(400, e.errors(include_url=False, include_context=False))
-        return orders.run(session, request)
-
-    strict = TestClient(app)
-    ok = strict.post("/api/orders/query", json={"pagination": {"pageIndex": 0, "pageSize": 2}})
-    assert ok.status_code == 200, ok.text
-    assert ok.json()["meta"]["total_count"] == 200 and len(ok.json()["data"]) == 2
-    typo = strict.post("/api/orders/query", json={"paginaton": {"pageIndex": 0, "pageSize": 2}})
-    assert typo.status_code == 400
+def test_a_misspelled_key_is_400(client: TestClient) -> None:
+    res = client.post("/api/orders/query", json={"paginaton": {"pageIndex": 0, "pageSize": 2}})
+    assert res.status_code == 400
+    assert "paginaton" in res.json()["detail"]

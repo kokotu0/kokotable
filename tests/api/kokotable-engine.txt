@@ -4,7 +4,6 @@ AGG_LABELS
 AGG_SHORT_LABELS
 ALL_FILTER_VALUE
 AggFnKey
-AggProp
 AggRenderFn
 AggRenderMeta
 AggRenderValues
@@ -32,7 +31,6 @@ BUILTIN_FILTER_KINDS
 BUILTIN_KIND_BY_VARIANT
 BooleanFilterValue
 BooleanOperator
-BooleanProps
 BucketLabel
 BuiltinAggFnKey
 BuiltinFilterKindMap
@@ -55,19 +53,15 @@ CheckedFilterSpec
 ClientQueryOptions
 ClientQueryResult
 ColumnAggregation
-ColumnDataKind
 ColumnDataType
 ColumnDescription
 ColumnFilterEntry
-ColumnKey
 ColumnMeta
 ColumnMetaSource
-ColumnProps
 ColumnSortState
 ColumnTransform
 ColumnVisibility
 CompositeComponent
-CompositeProps
 ContentSource
 ContentStatus
 CoreMeta
@@ -90,12 +84,10 @@ DateFilterMeta
 DateFilterMode
 DateFilterValue
 DateOperator
-DateProps
 DependentFilterMeta
 DependentFilterSlice
 DescribeFilterValueOptions
 DescribeOptions
-DisplayProps
 EMPTY_FILTER_VALUE
 ENUM_AGG_KEYS
 ENUM_OPERATORS
@@ -135,7 +127,6 @@ FilterKindStore
 FilterKindValue
 FilterLayout
 FilterOperatorDef
-FilterProps
 FilterRender
 FilterSource
 FilterSpec
@@ -145,7 +136,6 @@ FilterSpecOf
 FilterSpecOfId
 FilterStage
 FilterValueError
-FilterVisibility
 FlatItem
 FlattenOptions
 FooterPage
@@ -166,7 +156,6 @@ HeaderDefRef
 HeaderMeta
 HeaderProp
 ISO_DATETIME
-KindFilterProps
 KokoAppContext
 KokoAppContextValue
 KokoTableAppDefaults
@@ -180,7 +169,6 @@ LinearFilterValue
 LinearMeta
 LinearOperator
 LinearOperatorName
-LinearProps
 LinearQuantityOp
 LinearTargetOption
 LinkMeta
@@ -197,7 +185,6 @@ NumberBound
 NumberFilterValue
 NumberFormat
 NumberOperator
-NumberProps
 OFFERED_OPERATORS
 OPERATORS_BY_VARIANT
 OP_SYMBOLS
@@ -244,13 +231,11 @@ RelationCondition
 RelationConditionGroup
 RelationConditionOperator
 RelationFilterValue
-RelationInnerColumn
 RelationInnerOption
 RelationKindValue
 RelationMeta
 RelationOperator
 RelationOperatorName
-RelationProps
 RelationTreeLevels
 RowValueReader
 SERVER_AGG_KEYS
@@ -285,7 +270,6 @@ TextFilterValue
 TextLogicError
 TextLogicTerm
 TextOperator
-TextProps
 ToggleSortOptions
 TransformedValue
 UnregisteredFilterSpec
@@ -300,7 +284,6 @@ VALUELESS_OPERATORS
 ValueOfKey
 ValuelessOperator
 VirtualColumnSpec
-VisibilitySpec
 WireRequestOptions
 aggRenderOf
 aggregateRows
@@ -312,7 +295,6 @@ aggregationOf
 aggregations
 allGroupPaths
 applyColumnFilters
-applyColumnProps
 applyGlobalFilter
 applyGroupingTransform
 applyPagination
@@ -406,7 +388,6 @@ groupingTransformsFor
 hasLogicGlyph
 hasSelectOptions
 headerMetaOf
-inferFilterVariant
 inferVariant
 isBlank
 isBuiltinAggregation
@@ -514,10 +495,6 @@ serializeFilterValue
 serverAggregationKeys
 serverPivotResult
 serverPivotResultFromLong
-setAggRender
-setLinearConfig
-setLinearEditor
-setRelationColumns
 sortExpandsToOf
 sortSource
 sortSourceFromTable

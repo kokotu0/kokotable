@@ -4,7 +4,7 @@ import type { SearchState, TableSearch } from "./search";
 import type { TableColumnDefs } from "../types/column";
 import type { ColumnFilterEntry } from "../contract";
 import { sanitizeSearchState, type SanitizeSearchStateOptions } from "./sanitizeSearchState";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { flattenColumnDefs } from "../columns/read";
 import { decodeFilterValues, encodeFilterValues, filterKindMap } from "../filters/codec";
 

@@ -6,11 +6,11 @@ import pytest
 from pydantic import BaseModel
 from sqlalchemy import event
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Field, Relationship, Session, SQLModel, create_engine
+from sqlmodel import Field, Relationship, Session, SQLModel, create_engine, select
 
-from koko_table_server import TableQuery, TableRequest
-from koko_table_server.pivot import PivotSpec
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server import TableQuery, TableRequest, response_to_json
+from kokotable_server.pivot import PivotSpec
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 
 class Buyer(SQLModel, table=True):
@@ -82,7 +82,7 @@ class WithCount(PurchaseOut):
     line_count: int
 
 
-PURCHASES = TableQuery(Purchase, PurchaseOut)
+PURCHASES = TableQuery(select(Purchase), response=PurchaseOut)
 
 
 @pytest.fixture
@@ -151,28 +151,21 @@ def test_filter_and_search_together_share_one_join(db: Session) -> None:
     assert ids(response) == [1]
 
 
-def test_unpaginated_builder_counts_and_executes(db: Session) -> None:
-    builder = PURCHASES.builder(db, TableRequest(), paginate=False)
-    assert builder.count(db) == 4
-    assert len(builder.execute(db).rows) == 4
-    # 페이지로 자른 뒤에도 건수는 전체다
-    paged = PURCHASES.builder(db, TableRequest.model_validate({"pagination": {"pageIndex": 0, "pageSize": 1}}))
-    assert (len(paged.execute(db).rows), paged.count(db)) == (1, 4)
-
-
-def test_condition_added_after_builder_is_applied_everywhere(db: Session) -> None:
+def test_select_without_a_page_gives_every_row(db: Session) -> None:
     request = TableRequest.model_validate({"pagination": {"pageIndex": 0, "pageSize": 1}})
-    builder = PURCHASES.builder(db, request).add_column_filter("amount", "greaterThan", 10)
-    assert builder.count(db) == 3
-    assert [row.idx for row in builder.execute_query(db)] == [4]
-    unpaged = PURCHASES.builder(db, paginate=False).add_column_filter("buyer_idx", "equals", 1)
-    assert [row.idx for row in db.exec(unpaged.build()).all()] == [1]
+    assert len(db.exec(PURCHASES.select(request)).all()) == 1
+    assert len(db.exec(PURCHASES.select(request, paginate=False)).all()) == 4
+    assert PURCHASES.run(db, request).meta.total_count == 4  # 쪽으로 자른 뒤에도 건수는 전체다
 
 
-def test_condition_added_after_group_query_is_an_error(db: Session) -> None:
+def test_where_is_applied_to_rows_count_and_groups(db: Session) -> None:
+    request = TableRequest.model_validate({"pagination": {"pageIndex": 0, "pageSize": 1}})
+    response = PURCHASES.run(db, request, where=Purchase.amount > 10)
+    assert (response.meta.total_count, ids(response)) == (3, [4])
+    assert [row.idx for row in db.exec(PURCHASES.select(paginate=False, where=Purchase.buyer_idx == 1))] == [1]
     grouped = TableRequest.model_validate({"grouping": ["buyer.name"], "groupExpansion": {"path": [], "offset": 0, "limit": 5}})
-    with pytest.raises(RuntimeError, match="where"):
-        PURCHASES.builder(db, grouped).add_column_filter("amount", "greaterThan", 10)
+    nodes = PURCHASES.run(db, grouped, where=Purchase.amount > 10).groups.nodes
+    assert [(node.group_value, node.count) for node in nodes] == [("나래", 1), (None, 2)]
 
 
 def loaded_tables(db: Session, table: TableQuery) -> List[str]:
@@ -190,10 +183,11 @@ def loaded_tables(db: Session, table: TableQuery) -> List[str]:
 
 def test_only_children_in_the_response_are_read(db: Session) -> None:
     assert loaded_tables(db, PURCHASES) == []
-    assert loaded_tables(db, TableQuery(Purchase, WithLines)) == ["kts_purchase_line"]
-    assert run(db, TableQuery(Purchase, WithLines), sorting=[{"id": "idx", "desc": False}]).data[0].lines == [LineOut(sku="A")]
+    with_lines = TableQuery(select(Purchase), response=WithLines)
+    assert loaded_tables(db, with_lines) == ["kts_purchase_line"]
+    assert response_to_json(run(db, with_lines, sorting=[{"id": "idx", "desc": False}]))["data"][0]["lines"] == [{"sku": "A"}]
     # 모델 속성이 자식을 읽는 응답은 무엇을 쓸지 몰라 전부 한 번에 읽는다 — 행마다 읽지 않는다
-    assert loaded_tables(db, TableQuery(Purchase, WithCount)) == ["kts_purchase_line", "kts_purchase_note"]
+    assert loaded_tables(db, TableQuery(select(Purchase), response=WithCount)) == ["kts_purchase_line", "kts_purchase_note"]
 
 
 def test_pivot_value_label_comes_from_meta(db: Session) -> None:

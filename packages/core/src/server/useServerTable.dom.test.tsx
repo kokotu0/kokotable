@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import { configureTableDefaults } from "../defaults";
-import { useTableFromDefinition } from "../definition/useDefinition";
-import { defineTable } from "../definition/types";
-import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
+import { useClientTable } from "../definition/useDefinition";
+import { tableOptions } from "../definition/types";
+import type { TableColumnDefs, TableRequest, TableResponse } from "kokotable";
 import type { TableQueryFn } from "../types/data";
 import { groupRows, runClientQuery } from "kokotable/engine";
+import { useKokoTable } from "../options/useKokoTable";
 import { useServerTable } from "./useServerTable";
 
 interface Row {
@@ -17,14 +17,13 @@ interface Row {
   vc_1?: number;
 }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.number({ key: "idx", header: "번호" }),
-  helper.text({
-    key: "status", header: "상태",
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "number", key: "idx", header: "번호" },
+  {
+    type: "text", key: "status", header: "상태",
     options: [{ label: "완료", value: "S3" }, { label: "대기", value: "S1" }],
-  }),
-  helper.number({ key: "amount", header: "금액" }).setAgg({ aggregations: ["sum"] }),
+  },
+  { type: "number", key: "amount", header: "금액", agg: "sum" },
 ]);
 
 const ALL: Row[] = [
@@ -79,7 +78,7 @@ function fakeServer(log: TableRequest[]): TableQueryFn<Row> {
 describe("useServerTable — 서버 모드 조립", () => {
   it("정의의 queryFn 으로 조회하고 2·3층에 응답이 실린다. 클라이언트 훅은 서버 정의를 거부한다", async () => {
     const log: TableRequest[] = [];
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "srv",
       columns,
       server: { queryFn: fakeServer(log), queryKey: ["v1"] },
@@ -109,12 +108,12 @@ describe("useServerTable — 서버 모드 조립", () => {
     await waitFor(() => expect(result.current.data.rows.map((r) => r.idx)).toEqual([3, 4]));
     expect(log).toHaveLength(2);
 
-    expect(() => renderHook(() => useTableFromDefinition(definition))).toThrow(/useKokoTable 에 getRows 를 주면/);
+    expect(() => renderHook(() => useClientTable(definition))).toThrow(/useKokoTable 에 getRows 를 주면/);
   });
 
   it("그룹핑: 최상위 groupExpansion(path []) 으로 노드를 먼저 받고 펼칠 때 경로 groupExpansion 으로 하위를 받는다 (aggregation 포함)", async () => {
     const log: TableRequest[] = [];
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "grp",
       columns,
       server: { queryFn: fakeServer(log) },
@@ -165,7 +164,7 @@ describe("useServerTable — 서버 모드 조립", () => {
 
   it("그룹을 50개 넘게 모두 펼쳐도 같은 요청을 되풀이하지 않는다", async () => {
     const seen: string[] = [];
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "many-groups",
       columns,
       server: { queryFn: async (request) => {
@@ -189,7 +188,7 @@ describe("useServerTable — 서버 모드 조립", () => {
 
   it("가상 열: 요청에 virtualColumns 가 실리고 응답 값이 행에 들어온다", async () => {
     const log: TableRequest[] = [];
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "vc",
       columns,
       server: { queryFn: fakeServer(log) },
@@ -213,7 +212,7 @@ describe("useServerTable — 서버 모드 조립", () => {
       ...response,
       data: response.data.map((row) => ({ ...row, amount: row.amount + 1 })),
     }));
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "tr",
       columns,
       server: { queryFn: fakeServer(log), transformResponse: transform, keepPreviousData: false },
@@ -245,7 +244,7 @@ describe("useServerTable — 서버 모드 조립", () => {
       const result = runClientQuery(ALL, columns, request);
       return { data: result.rows, meta: { total_count: result.total } };
     });
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "err",
       columns,
       server: { queryFn },
@@ -271,7 +270,7 @@ describe("useServerTable — 서버 모드 조립", () => {
 describe("그룹 배치 크기 우선순위", () => {
   afterEach(() => { configureTableDefaults({ groupBatchSize: 100 }); });
 
-  const defn = (batchSize?: number) => defineTable<Row>({
+  const defn = (batchSize?: number) => tableOptions<Row>({
     key: "batch", columns,
     server: { queryFn: async () => ({ data: [], meta: { total_count: 0 } }) },
     grouping: { enabled: true, ...(batchSize ? { batchSize } : {}) },
@@ -298,7 +297,7 @@ describe("그룹 배치 크기 우선순위", () => {
 
 // URL·프리셋에서 되살아난 페이지가 총 건수를 넘으면 빈 표가 떴다
 describe("되살아난 페이지가 총 건수를 넘으면 마지막 페이지로", () => {
-  const defn = (pageIndex: number, total: number) => defineTable<Row>({
+  const defn = (pageIndex: number, total: number) => tableOptions<Row>({
     key: `clamp-${pageIndex}-${total}`, columns,
     server: {
       queryFn: async (): Promise<TableResponse<Row>> => ({ data: [], meta: { total_count: total } }),
@@ -325,7 +324,7 @@ describe("되살아난 페이지가 총 건수를 넘으면 마지막 페이지�
   });
 
   it("받는 중에는 옛 총 건수로 옮기지 않는다 — 13건이던 조건에서 35건인 조건의 4페이지로 가도 그대로다", async () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       ...defn(0, 13), key: "clamp-loading",
       server: { queryFn: async (request) => ({ data: [], meta: { total_count: request.globalFilter ? 13 : 35 } }) },
       initial: { globalFilter: "가", pagination: { pageIndex: 0, pageSize: 10 } },
@@ -339,7 +338,7 @@ describe("되살아난 페이지가 총 건수를 넘으면 마지막 페이지�
 
   it("받지 못했을 때도 옛 총 건수로 옮기지 않는다 — 오류를 보이고, 다시 시도하면 고른 페이지를 받는다", async () => {
     let broken = true;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       ...defn(0, 13), key: "clamp-error",
       server: { queryFn: async (request) => {
         if (!request.globalFilter && broken) throw new Error("끊김");
@@ -363,7 +362,7 @@ describe("처음 펼침(initialExpandDepth)과 조건 변경", () => {
     const log: string[] = [];
     const waiting: Array<() => void> = [];
     let hold = midLoad;
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "expand-after-filter", columns, row: { id: (row) => String(row.idx) },
       grouping: { enabled: true, initial: ["status"], initialExpandDepth: 1 },
       server: { queryFn: async (request) => {
@@ -400,7 +399,7 @@ describe("하위 펼치기와 조건 변경", () => {
     const log: string[] = [];
     const hold = new Map<string, (error?: Error) => void>();
     const held = new Set<string>();
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "scope-after-filter", columns: [...columns, { id: "part", accessorKey: "part", header: "부", enableGrouping: true }] as typeof columns,
       row: { id: (row) => String(row.idx) },
       grouping: { enabled: true, initial: ["status", "part"], initialExpandDepth: 1 },
@@ -481,7 +480,7 @@ describe("전체 행 내보내기(fetchAllRows) 취소", () => {
     return { exports, queryFn };
   }
 
-  const defn = (queryFn: TableQueryFn<Row>) => defineTable<Row>({
+  const defn = (queryFn: TableQueryFn<Row>) => tableOptions<Row>({
     key: "export-abort", columns, server: { queryFn }, row: { id: (row) => String(row.idx) },
   });
 
@@ -544,5 +543,145 @@ describe("전체 행 내보내기(fetchAllRows) 취소", () => {
     void result.current.fetchAllRows().catch(() => undefined);
     await waitFor(() => expect(exports).toHaveLength(2));
     expect(exports[0]!.signal.aborted).toBe(false);
+  });
+});
+
+describe("전체 행 내보내기(fetchAllRows) — 행이 많으면 50,000건씩 나눠 받는다", () => {
+  const MANY: Row[] = Array.from({ length: 120_000 }, (_, i) => ({ idx: i + 1, status: "S1", amount: i }));
+
+  /** `rowsAt(몇 번째 내보내기 요청, 요청)` 이 그때의 자료를 준다 — 받는 사이 바뀌는 자료를 흉내 낸다 */
+  async function exportFrom(
+    rowsAt: (call: number, request: TableRequest) => Row[],
+    options: { id?: (row: Row, index: number) => string; total?: (rows: Row[]) => number | null; cap?: number; grouping?: string[] } = {},
+  ) {
+    const log: TableRequest[] = [];
+    let exporting = false;
+    const queryFn: TableQueryFn<Row> = async (request) => {
+      if (request.grouping?.length) return { data: [], meta: { total_count: 1 }, groups: { nodes: [] } };
+      if (exporting) log.push(request);
+      const { pageIndex, pageSize } = request.pagination!;
+      if (options.cap && pageSize > options.cap && pageSize < 999999) throw new Error("400");
+      const rows = exporting ? rowsAt(log.length, request) : MANY;
+      return {
+        data: rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize),
+        meta: { total_count: options.total ? options.total(rows) : rows.length },
+      };
+    };
+    const { result } = renderHook(() => useServerTable<Row>(tableOptions<Row>({
+      key: "export-blocks", columns, server: { queryFn },
+      row: { id: options.id ?? ((row) => String(row.idx)) },
+      ...(options.grouping && { grouping: { enabled: true, initial: options.grouping } }),
+    })));
+    await waitFor(() => expect(result.current.data.isInitialLoading).toBe(false));
+    exporting = true;
+    const rows = await result.current.fetchAllRows();
+    return { ids: rows.map((row) => row.idx), pages: log.map((request) => [request.pagination!.pageIndex, request.pagination!.pageSize]) };
+  }
+  const ids = (rows: Row[]) => rows.map((row) => row.idx);
+  const BLOCKS = [[0, 50_000], [1, 49_999], [2, 49_998]];
+  const WHOLE = [0, 999999];
+
+  it("차례로 받아 같은 순서로 잇는다", async () => {
+    expect(await exportFrom(() => MANY)).toEqual({ ids: ids(MANY), pages: BLOCKS });
+  });
+
+  it("묶은 표는 건수가 그룹 수라 늘 나눠 받는다", async () => {
+    expect(await exportFrom(() => MANY, { grouping: ["status"] })).toEqual({ ids: ids(MANY), pages: BLOCKS });
+  });
+
+  it.each([
+    ["앞에 행이 끼면", [{ idx: 0, status: "S1", amount: 0 }, ...MANY]],
+    ["앞 행이 지워지면", MANY.slice(1)],
+    ["앞 행이 지워지면서 끝에 하나가 더해져 건수가 같으면", [...MANY.slice(1), { idx: 120_001, status: "S1", amount: 0 }]],
+    ["건수는 같고 뒤의 행이 앞으로 옮겨 오면", [MANY[110_000]!, ...MANY.filter((_, i) => i !== 110_000)]],
+  ])("받는 사이 %s 빠지거나 겹치지 않게 한 번에 다시 받는다", async (_name, after) => {
+    const { ids: got, pages } = await exportFrom((call) => (call === 1 ? MANY : after));
+    expect(got).toEqual(ids(after));
+    expect(pages).toEqual([[0, 50_000], [1, 49_999], WHOLE]);
+  });
+
+  it("순번이 행 id 면 겹침을 알 수 없어 한 번에 받는다", async () => {
+    expect(await exportFrom(() => MANY, { id: (_row, index) => String(index) })).toEqual({ ids: ids(MANY), pages: [[0, 50_000], WHOLE] });
+  });
+
+  it("50,000건은 거절하고 전체(999999)만 따로 받는 서버에서도 전처럼 받는다", async () => {
+    expect(await exportFrom(() => MANY, { cap: 1000 })).toEqual({ ids: ids(MANY), pages: [[0, 50_000], WHOLE] });
+  });
+
+  it("건수를 모르는 서버에는 전처럼 한 번에 묻는다", async () => {
+    expect(await exportFrom(() => MANY, { total: () => null })).toEqual({ ids: ids(MANY), pages: [WHOLE] });
+  });
+
+  it("나눠 받다가 실패하면 그 오류를 그대로 낸다", async () => {
+    await expect(exportFrom((call) => { if (call > 1) throw new Error("504"); return MANY; })).rejects.toThrow("504");
+  });
+
+  const failure = (status: number) => Object.assign(new Error(String(status)), { status });
+
+  it("첫 요청이 과부하 · 로그인 오류로 실패하면 더 큰 요청을 보내지 않고 그 오류를 낸다", async () => {
+    let asked = 0;
+    await expect(exportFrom(() => { asked += 1; throw failure(503); })).rejects.toThrow("503");
+    expect(asked).toBe(1);
+  });
+
+  it("서버가 뒤의 쪽 크기만 거절해도 한 번에 받는다", async () => {
+    const { ids: got, pages } = await exportFrom((_call, request) => { if (request.pagination!.pageSize === 49_999) throw failure(400); return MANY; });
+    expect(got).toEqual(ids(MANY));
+    expect(pages).toEqual([[0, 50_000], [1, 49_999], WHOLE]);
+  });
+
+  /** 첫 묶음을 손으로 풀 때까지 붙잡는다. signal 은 보지 않는다 */
+  function held(from: Row[]) {
+    const asked: number[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const getRows = async (request: TableRequest) => {
+      const { pageIndex, pageSize } = request.pagination!;
+      if (pageSize > 1000) { asked.push(pageIndex); if (pageIndex === 0) await gate; }
+      return { rows: from.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize), total: from.length };
+    };
+    return { asked, release, getRows };
+  }
+  const open = (getRows: ReturnType<typeof held>["getRows"], options: object = {}) => renderHook(
+    (props: { getRows: typeof getRows }) => useKokoTable<Row>({ key: "export-held", columns, rowId: (row) => String(row.idx), ...options, ...props }), { initialProps: { getRows } });
+
+  it("받는 사이 화면이 사라지면 signal 을 넘기지 않는 앱에서도 나머지를 묻지 않는다", async () => {
+    const { asked, release, getRows } = held(MANY);
+    const { result, unmount } = open(getRows);
+    await waitFor(() => expect(result.current.total).toBe(MANY.length));
+    const outcome = result.current.fetchAll().then(() => "resolved", (error: Error) => error.name);
+    unmount();
+    release();
+    expect([await outcome, asked]).toEqual(["AbortError", [0]]);
+  });
+
+  it("앞의 내보내기는 새 것이 시작돼도 signal 을 넘기지 않으면 끝까지 받는다", async () => {
+    const { release, getRows } = held(MANY);
+    const { result } = open(getRows);
+    await waitFor(() => expect(result.current.total).toBe(MANY.length));
+    const both = [result.current.fetchAll(), result.current.fetchAll()];
+    release();
+    expect((await Promise.all(both)).map((rows) => rows.length)).toEqual([MANY.length, MANY.length]);
+  });
+
+  it("받는 사이 getRows 가 다른 자료의 함수로 바뀌어도 시작한 함수로 끝까지 받는다", async () => {
+    const first = held(MANY);
+    const second = held(MANY.map((row) => ({ ...row, status: "S2" })));
+    const { result, rerender } = open(first.getRows);
+    await waitFor(() => expect(result.current.total).toBe(MANY.length));
+    const all = result.current.fetchAll();
+    rerender({ getRows: second.getRows });
+    first.release();
+    expect(new Set((await all).map((row) => row.status))).toEqual(new Set(["S1"]));
+    expect([first.asked, second.asked]).toEqual([[0, 1, 2], []]);
+  });
+
+  it("행 id 함수를 지운 표(`getRowId: undefined`)는 전처럼 한 번에 받는다", async () => {
+    const { asked, release, getRows } = held(MANY);
+    release();
+    const { result } = open(getRows, { rowId: undefined, tanstack: { getRowId: undefined } });
+    await waitFor(() => expect(result.current.total).toBe(MANY.length));
+    expect((await result.current.fetchAll()).length).toBe(MANY.length);
+    expect(asked).toEqual([0]);
   });
 });

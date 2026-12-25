@@ -1,21 +1,19 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { buildColumns } from "../../../../core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../../core/src/columns/helper";
-import { defineTable } from "../../../../core/src/definition/types";
+import { defineColumns } from "../../../../core/src/columns/defineColumns";
+import { tableOptions } from "../../../../core/src/definition/types";
 import { useClientTable } from "../../../../core/src/definition/useDefinition";
 import { useTableInstance } from "kokotable/engine";
 import { HtmlTable, RendererProvider } from "kokotable/renderers/core";
 
 type Order = { product: string; status: string };
-const helper = createColumnHelper<Order>();
 const open = vi.fn();
 const commit = vi.fn();
-const definition = defineTable<Order>({
+const definition = tableOptions<Order>({
   key: "orders", search: { mode: "button" },
-  columns: buildColumns<Order>([
-    helper.text({ key: "product", header: "상품" }).setEdit(true),
-    helper.text({ key: "status", header: "상태" }),
+  columns: defineColumns<Order>([
+    { type: "text", key: "product", header: "상품", edit: true },
+    { type: "text", key: "status", header: "상태" },
   ]),
   row: {
     id: row => row.product, select: true, detail: { render: row => row.product + " 상세" },
@@ -92,12 +90,12 @@ it("머리와 본문을 함께 고정하고 숨긴 열을 기본값으로 복구
 });
 
 it("열 메뉴를 끈 표에는 메뉴 단추가 없다", () => {
-  render(<Orders source={defineTable<Order>({ ...definition, features: { columnMenu: false } })} />);
+  render(<Orders source={tableOptions<Order>({ ...definition, features: { columnMenu: false } })} />);
   expect(screen.queryByLabelText("상품 메뉴")).toBeNull();
 });
 
 it("한글을 조합하는 도중에는 검색과 셀 편집을 확정하지 않는다", async () => {
-  const auto = defineTable<Order>({ ...definition, search: { mode: "auto" } });
+  const auto = tableOptions<Order>({ ...definition, search: { mode: "auto" } });
   render(<Orders source={auto} />);
   const text = screen.getByRole("textbox", { name: "상태" });
   fireEvent.compositionStart(text);
@@ -117,7 +115,7 @@ it("한글을 조합하는 도중에는 검색과 셀 편집을 확정하지 않
 });
 
 it("그룹을 펼치면 그 안에 속한 주문만 보인다", () => {
-  const grouped = defineTable<Order>({ ...definition, grouping: { enabled: true, initial: ["status"] } });
+  const grouped = tableOptions<Order>({ ...definition, grouping: { enabled: true, initial: ["status"] } });
   function Groups() { return <HtmlTable table={useTableInstance(useClientTable(grouped))} />; }
   const { container } = render(<Groups />);
   const toggle = container.querySelector(".koko-group-row button")!;

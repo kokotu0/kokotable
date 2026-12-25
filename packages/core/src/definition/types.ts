@@ -16,7 +16,7 @@ import type { AggregationSpec } from "../grouping/aggregate";
 import type { UrlSync } from "../state/useUrlSync";
 import type { SearchHistory } from "../state/useSearchHistory";
 import type { TableEdit, TableEmbed } from "../options/types";
-import { columnKey } from "../columnFilters/deriveOperators";
+import { columnKey } from "../filters/deriveOperators";
 import { flattenColumnDefs } from "../columns/read";
 
 /**
@@ -33,7 +33,7 @@ export interface TableDefinition<T extends RowData> {
   /** 화면 식별자 — 서버 캐시 키 접두·URL·프리셋 저장 키의 기준 */
   key: string;
   /**
-   * 열 빌더를 buildColumns로 만든 열 정의. 필터·정렬·그룹·셀 표시가 같은 정의를 읽는다.
+   * `defineColumns` 로 만든 열 정의. 필터·정렬·그룹·셀 표시가 같은 정의를 읽는다.
    */
   columns: TableColumnDefs<T>;
   /**
@@ -70,11 +70,6 @@ export interface TableDefinition<T extends RowData> {
    */
   search?: { mode?: SearchMode; debounceMs?: number; alwaysSendAggregation?: boolean };
   /**
-   * @deprecated 현재 동작함. `search.debounceMs` 를 쓰세요. 둘 다 있으면 search.debounceMs가 우선합니다.
-   * @default search.debounceMs → auto는 앱 debounceMs (내장 300), button 즉시조회는 0
-   */
-  debounceMs?: number;
-  /**
    * 클라이언트 모드 전역검색 대상 경로. 미지정이면 선언된 텍스트 계열 컬럼 전부
    * @default 선언된 텍스트 계열 열 경로
    */
@@ -105,8 +100,7 @@ export interface TableDefinition<T extends RowData> {
    * 프리셋(검색 조건 저장)과는 별개다. `include` 로 항목을 고른다.
    *
    * `urlSync` 옆에 있는 이유: 이건 **상태를 어디에 남기나** 축이지 렌더 기능 토글이 아니다.
-   * `features.remember` 는 과도기 호환으로 계속 받지만, **둘 다 있으면 이쪽이 이긴다.**
-   * @default features.remember → 앱 remember → 없음
+   * @default 앱 remember → 없음
    */
   remember?: TableRememberOption;
   /**
@@ -356,7 +350,7 @@ export interface TableRowDefinition<T extends RowData> {
   /**
    * 행 id. 선택·펼침 상태와 편집 중인 행의 키다.
    * 없으면 `tableOptions.getRowId` → 앱 기본 `<KokoProvider defaults={{ rowId }}>` → 행 자료의 `id` 칸(글자·숫자) → 쪽 안 순번.
-   * 순번이 되면 선택·펼침·행 편집을 켠 표는 한 번 경고하고, 쪽을 넘길 때 선택과 저장하지 않은 행 편집을 버린다.
+   * 순번이 되면 선택·펼침·편집을 켠 표는 한 번 경고하고, 쪽을 넘길 때 선택과 저장하지 않은 편집을 버린다. 편집은 그 줄의 내용이 바뀌어도 버린다.
    */
   id?: (row: T, index: number) => string;
   /** 행 선택 열 + 선택 바. `true` 면 기본값 */
@@ -446,12 +440,6 @@ export interface TableFeatures<T extends RowData> {
    */
   globalFilter?: boolean;
   /**
-   * @deprecated 현재 동작함. 정의 **최상위** `remember` 를 쓰세요 (`urlSync` 옆). 여기도 계속 동작하지만,
-   * 둘 다 있으면 최상위가 이깁니다. `features` 는 렌더 기능 토글이고 이건 지속성 축입니다.
-   * @default 앱 remember → 없음
-   */
-  remember?: TableRememberOption;
-  /**
    * 툴바 오른쪽 "적용 조건" 버튼(필터 상태 모달)
    * @default false
    */
@@ -487,10 +475,10 @@ export function resolveDefinitionMode<T extends RowData>(definition: TableDefini
  */
 export function validateTableDefinition<T extends RowData>(definition: TableDefinition<T>): void {
   if (!definition.key || typeof definition.key !== "string") {
-    throw new Error("[koko-table] 표 옵션: `key` 는 비어 있지 않은 문자열이어야 합니다.");
+    throw new Error("[kokotable] 표 옵션: `key` 는 비어 있지 않은 문자열이어야 합니다.");
   }
   if (!Array.isArray(definition.columns)) {
-    throw new Error(`[koko-table] 표 옵션("${definition.key}"): \`columns\` 배열이 필요합니다.`);
+    throw new Error(`[kokotable] 표 옵션("${definition.key}"): \`columns\` 배열이 필요합니다.`);
   }
 
   const seen = new Set<string>();
@@ -499,7 +487,7 @@ export function validateTableDefinition<T extends RowData>(definition: TableDefi
     const id = columnKey(column);
     if (!id) continue;
     if (seen.has(id)) {
-      throw new Error(`[koko-table] 표 옵션("${definition.key}"): 컬럼 id "${id}" 가 중복됩니다.`);
+      throw new Error(`[kokotable] 표 옵션("${definition.key}"): 컬럼 id "${id}" 가 중복됩니다.`);
     }
     seen.add(id);
   }
@@ -507,12 +495,12 @@ export function validateTableDefinition<T extends RowData>(definition: TableDefi
   const mode = resolveDefinitionMode(definition);
   if (mode === "server" && typeof definition.server?.queryFn !== "function") {
     throw new Error(
-      `[koko-table] 표 옵션("${definition.key}"): 서버 모드는 \`server.queryFn\` 이 필요합니다.`,
+      `[kokotable] 표 옵션("${definition.key}"): 서버 모드는 \`server.queryFn\` 이 필요합니다.`,
     );
   }
   if (mode === "client" && definition.server) {
     throw new Error(
-      `[koko-table] 표 옵션("${definition.key}"): mode "client" 인데 \`server\` 가 있습니다 — 하나만 두세요.`,
+      `[kokotable] 표 옵션("${definition.key}"): mode "client" 인데 \`server\` 가 있습니다 — 하나만 두세요.`,
     );
   }
 }
@@ -530,9 +518,6 @@ export function tableOptions<T extends RowData>(options: TableDefinition<T>): Ta
   validateTableDefinition(options);
   return options;
 }
-
-/** 옮기는 동안만 — 저장소 예제를 `tableOptions` · `useKokoTable` 로 옮기면 지운다 */
-export const defineTable = tableOptions;
 
 // ── 조립 결과 ──
 
@@ -605,6 +590,7 @@ export interface TableBundle<T extends RowData> {
   /**
    * 현재 조건의 **전체 행**(페이지 무시). 내보내기용 — 클라이언트 모드는 필터·정렬 결과,
    * 서버 모드는 첫 쪽·쪽 크기 `PAGE_SIZE_ALL`(999999)로, 묶음·집계를 빼고 한 번 더 조회한 응답이다.
+   * 50,000건이 넘거나 묶은 표면 50,000건씩 차례로 받아 잇고, 받는 사이 자료가 바뀌면 한 번에 다시 받는다.
    * 서버가 알려 준 전체 건수보다 적게 오면 오류를 던진다.
    */
   fetchAllRows: () => Promise<T[]>;

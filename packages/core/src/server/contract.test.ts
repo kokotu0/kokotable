@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * 오프라인 계약 검증 — koko-table 이 실제로 만드는 요청들을 JSON 으로 덤프하고,
- * `@koko-table/core` 에 실린 백엔드 계약 스키마 `contract/table-request.schema.json`
+ * 오프라인 계약 검증 — kokotable 이 실제로 만드는 요청들을 JSON 으로 덤프하고,
+ * `kokotable` 에 실린 백엔드 계약 스키마 `contract/table-request.schema.json`
  * (백엔드 pydantic `TableRequest` 에 extra=forbid 를 씌워 생성, `scripts/contract/export-schema.py`)
  * 으로 검증한다. 모르는 최상위 키(구 `groupHeaderOnly` 등)는 실패다.
  *
@@ -13,10 +13,9 @@ import Ajv2020 from "ajv/dist/2020";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
-import { defineTable } from "../definition/types";
-import type { TableColumnDefs, TableRequest, TableResponse } from "@koko-table/core";
+import { defineColumns } from "../columns/defineColumns";
+import { tableOptions } from "../definition/types";
+import type { TableColumnDefs, TableRequest, TableResponse } from "kokotable";
 import { useTableSearch } from "kokotable/engine";
 import { useServerTableData } from "./useServerTableData";
 import { useServerGrouping } from "./useServerGrouping";
@@ -33,16 +32,15 @@ interface Row {
   planned_process_date?: string; created_at?: string; items?: unknown[];
 }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.number({ key: "idx", header: "번호" }),
-  helper.text({ key: "name", header: "이름" }),
-  helper.text({ key: "status", header: "상태", options: [{ label: "완료", value: "완료" }, { label: "대기", value: "대기" }] }),
-  helper.number({ key: "amount", header: "금액" }).setAgg({ aggregations: ["sum"] }),
-  helper.text({ key: "region", header: "지역" }),
-  helper.date({ key: "created_at", header: "생성일" }),
-  helper.relation({ key: "items", header: "품목", innerColumns: [{ key: "name", label: "품목명" }] }),
-  helper.date({ key: "planned", header: "예정일", sort: { expandsTo: ["planned_process_date"] } }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "number", key: "idx", header: "번호" },
+  { type: "text", key: "name", header: "이름" },
+  { type: "text", key: "status", header: "상태", options: [{ label: "완료", value: "완료" }, { label: "대기", value: "대기" }] },
+  { type: "number", key: "amount", header: "금액", agg: "sum" },
+  { type: "text", key: "region", header: "지역" },
+  { type: "date", key: "created_at", header: "생성일" },
+  { type: "relation", key: "items", header: "품목", fields: [{ key: "name", header: "품목명" }] },
+  { type: "date", id: "planned", header: "예정일", value: (row) => row.planned_process_date, sort: { expandsTo: ["planned_process_date"] } },
 ]);
 
 type Validator = (json: unknown) => { ok: true } | { ok: false; error: string };
@@ -167,7 +165,7 @@ async function captureRequests(): Promise<Captured[]> {
     result.current.search.apply();
   });
 
-  // 피벗 요청의 소스 부분 — `PivotBuilder` 가 받는 `filter` 는 TableRequest(SourceRequest 부분)다
+  // 피벗 요청의 소스 부분 — 본문의 `filter` 는 TableRequest(SourceRequest 부분)다
   const source = result.current.search.request;
   captured.push({
     name: "15-pivot-source-filter",
@@ -192,10 +190,10 @@ async function captureRequests(): Promise<Captured[]> {
   return captured;
 }
 
-/** 정의 훅(`useServerTable`) 경로 — 최상위 그룹 조회와 fetchAllRows(pagination 없음) */
+/** 정의 훅(`useServerTable`) 경로 — 최상위 그룹 조회와 묶은 표의 fetchAllRows(나눠 받는 첫 요청) */
 async function captureDefinitionRequests(): Promise<Captured[]> {
   const log: TableRequest[] = [];
-  const definition = defineTable<Row>({
+  const definition = tableOptions<Row>({
     key: "contract-def",
     columns,
     server: {
@@ -264,7 +262,7 @@ describe("백엔드 TableRequest 계약 (JSON Schema 검증)", () => {
     expect(byName["12-virtual-columns"]!.groupExpansion).toBeUndefined();
     expect(byName["13-pageSize-0"]!.pagination).toEqual({ pageIndex: 0, pageSize: 0 });
     expect(byName["16-definition-grouping-roots"]!.groupExpansion).toEqual({ path: [], offset: 50, limit: 50 });
-    expect(byName["17-definition-fetchAllRows"]!.pagination).toEqual({ pageIndex: 0, pageSize: 999999 });
+    expect(byName["17-definition-fetchAllRows"]!.pagination).toEqual({ pageIndex: 0, pageSize: 50000 });
     expect(byName["18-number-filter"]!.columnFilters).toContainEqual({ id: "amount", value: 10 });
     expect(byName["18-number-filter"]!.columnFilterFns?.amount).toBe("greaterThanOrEqualTo");
 

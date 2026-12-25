@@ -1,7 +1,7 @@
 //! 그룹 묶는 단위 — 연속 값(날짜 · 숫자)을 구간으로 묶는 SQL 식.
 //!
 //! 요청 `groupingTransforms` 의 값이다. 그룹 값은 변환한 값으로 나가고, 같은 값으로 경로를 펼친다.
-//! 클라이언트 엔진(`packages/core/src/grouping/transforms.ts`)과 네 백엔드가 같은 값을 낸다:
+//! 클라이언트 엔진과 네 백엔드가 같은 값을 낸다:
 //!
 //! - `date` → `'YYYY-MM-DD'` 글자 · `year_month` → 연*100+월(202611) · `year_quarter` → 연*10+분기(20264)
 //! - `hour` · `minute` · `second` → 시각 글자의 앞 13 · 16 · 19자, 'T' 는 공백으로(시각 열만)

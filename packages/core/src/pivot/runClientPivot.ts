@@ -564,7 +564,7 @@ function buildColumnAxis<T>(
 }
 
 /**
- * 클라이언트 피벗 — 백엔드 `PivotBuilder` 와 같은 계약으로 계산한다.
+ * 클라이언트 피벗 — 백엔드의 피벗과 같은 계약으로 계산한다.
  *
  * 두 축은 **동등**하다. 행/열 전환은 `axes` 를 뒤집으면 되고 별도 경로가 없다.
  *
@@ -584,7 +584,7 @@ export function runClientPivot<T extends RowData>(
     rows = rows.filter((row) => match.every(({ axis, value }) => samePivotValue(readAxis(row, axis.source, axis.transform ?? "none").value, value, axis.transform)));
   }
   const [rowSpecs, colSpecs] = spec.axes;
-  if (spec.values.length === 0) throw new Error("[koko-table] pivot: values 는 최소 1개 필요합니다");
+  if (spec.values.length === 0) throw new Error("[kokotable] pivot: values 는 최소 1개 필요합니다");
 
   const maxPivotValues = spec.maxPivotValues ?? 50;
   const having = spec.having?.filter(c => c.valueKey === undefined) ?? [];

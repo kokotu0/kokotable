@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { expandPivotSpec, transposePivot, pivotSpecAtDepth, runClientPivot, type PivotSpec } from "./runClientPivot";
-import { toServerSpec } from "../server/usePivot";
-import { serverPivotResultFromLong } from "../server/serverPivot";
+import { toServerSpec } from "./usePivot";
+import { serverPivotResultFromLong } from "./serverPivot";
 
 const rows = [
   { region: "서울", store: "강남", customer: "a", amount: 10 },

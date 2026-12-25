@@ -10,7 +10,7 @@ import { DEFAULT_LABELS, EN_LABELS, KokoHeadlessProvider, niceTicks, pivotChartC
 import {
   KokoProvider, PivotChart, PivotTable, PivotView, planChart, useKokoTable, usePivot, type PivotViewProps,
 } from "kokotable/table";
-import type { ServerPivotLongResponse } from "../../../../core/src/server/serverPivot";
+import type { ServerPivotLongResponse } from "../../../../core/src/pivot/serverPivot";
 import { pick, selectedLabel } from "../../../../../tests/renderers/__tests__/selectMenu";
 
 afterEach(cleanup);

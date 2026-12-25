@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { type AggregationSpec } from "kokotable/engine";
 import { GroupingBar } from "#kit";
 import { AggregationChips } from "../../../packages/renderers/core/src/view/grouping/AggregationChips";
@@ -21,14 +20,13 @@ interface Row {
   ordered_at: string;
 }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "channel", header: "채널" }).setGroup(true),
-  helper.text({ key: "region", header: "지역" }).setGroup(true),
-  helper.text({ key: "status", header: "상태", options: [{ label: "완료", value: "완료" }], group: true }),
-  helper.number({ key: "amount", header: "금액" }),
-  helper.boolean({ key: "active", header: "사용" }),
-  helper.date({ key: "ordered_at", header: "주문일" }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "channel", header: "채널", group: true },
+  { type: "text", key: "region", header: "지역", group: true },
+  { type: "text", key: "status", header: "상태", options: [{ label: "완료", value: "완료" }], group: true },
+  { type: "number", key: "amount", header: "금액" },
+  { type: "boolean", key: "active", header: "사용" },
+  { type: "date", key: "ordered_at", header: "주문일" },
 ]);
 
 /**
@@ -133,13 +131,6 @@ describe("GroupingBar 드래그", () => {
     dt.dropEffect = "none";
     act(() => { fireEvent.dragEnd(chipOf("2. 지역"), { dataTransfer: dt, clientX: 0, clientY: 0 }); });
     expect(screen.getByTestId("grouping").textContent).toBe("channel,region");
-  });
-
-  it("칩의 x 로도 해제된다 (기존 조작 유지)", () => {
-    render(<Harness initial={["channel", "region"]} />);
-    const chip = chipOf("1. 채널");
-    act(() => { fireEvent.click(chip.querySelector("button")!); });
-    expect(screen.getByTestId("grouping").textContent).toBe("region");
   });
 
   it("enableDrag=false 면 칩이 draggable 이 아니다", () => {

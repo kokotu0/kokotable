@@ -2,14 +2,11 @@
  * 타입 레벨 검증 — 설계 조건이 실제로 성립하는지 컴파일러로 확인한다.
  * 런타임 코드가 아니다 (일부 훅은 declare). dist 에 포함되지 않는다.
  */
-import type { TableColumnDefs, PresetStore, TablePreset, Path } from "../src";
-import type { FilterField, TableColumnDef, ColumnMeta, HeaderProp, AnyFilterSource, AnyContentSource, AnyPaginationSource, AnySortSource, AggRenderFn, FilterKindValue, FilterKindOperator, FilterSpecOf, FilterSpecOfId, FilterKind, ColumnKey, ValueOfKey } from "../src/engine";
-import type { ColumnBuilder } from "../src/columns/props";
-import { cascade, customOf, usePresets, createMemoryPresetStore, defineFilterKind, type TableRowContext as RowCtx } from "../src";
+import type { KokoColumnInput, TableColumnDefs, PresetStore, TablePreset, Path } from "../src";
+import type { FilterField, TableColumnDef, ColumnMeta, HeaderProp, AnyFilterSource, AnyContentSource, AnyPaginationSource, AnySortSource, AggRenderFn, FilterKindValue, FilterKindOperator, FilterSpecOf, FilterSpecOfId, FilterKind, ValueOfKey } from "../src/engine";
+import { cascade, customOf, defineColumns, usePresets, createMemoryPresetStore, defineFilterKind, type TableRowContext as RowCtx } from "../src";
 import { useTableSearch, useTableData, useDataTable, useUrlSync, filterSpec, numberKind, textKind, dateKind, enumKind } from "../src/engine";
-import { buildColumns } from "../src/columns/ColumnBuilder";
-import { createColumnHelper } from "../src/columns/helper";
-import { defineTable as defineRowTable } from "../src/definition/types";
+import { tableOptions as defineRowTable } from "../src/definition/types";
 import { deriveOperators, columnMetaOf, paginationSource, contentSource } from "../src/engine";
 
 interface SalesRow {
@@ -64,7 +61,7 @@ const columns: TableColumnDefs<SalesRow> = [
       variant: "custom",
       operators: ["inArray", "notInArray"],
       defaultOperator: "inArray",
-      applyOnChange: true,
+      apply: "instant",
       // table 도 column 인스턴스도 받지 않는다 — 어디서든 같은 코드로 그려진다
       render: (field: FilterField<string[]>) => (
         <StatusPicker value={field.value} onChange={field.onChange} />
@@ -128,48 +125,35 @@ function TableScreen() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 조건 5 — ColumnHelper 를 확장해도 타입이 따라오는가
+// 조건 5 — 되풀이하는 열은 객체를 돌려주는 함수로 — 타입이 따라오는가
 // ─────────────────────────────────────────────────────────────
-const helper = createColumnHelper<SalesRow>()
-  .extend((self) => ({
-    money: (p: { key: string; header: HeaderProp }) =>
-      self.number({ ...p, cell: { format: { currency: "KRW", decimals: 0 } } }),
-  }))
-  .extend((self) => ({
-    // 확장 위에 또 확장 — 앞 단계 확장분도 self 로 보인다
-    netAmount: (p: { key: string; header: HeaderProp }) => self.money(p),
-  }));
+const money = (p: { key: "amount"; header: HeaderProp }) =>
+  ({ type: "number", ...p, cell: { format: { currency: "KRW", decimals: 0 } } }) satisfies KokoColumnInput<SalesRow>;
 
-const _built = [
-  helper.money({ key: "amount", header: "금액" }).build(),
-  helper.netAmount({ key: "amount", header: "순금액" }).build(),
-  helper.text({ key: "customer_name", header: "거래처", cell: { link: { to: (p) => `/customer/${p.rowIndex}` } } }).build(),
-];
-
-// ─────────────────────────────────────────────────────────────
-// 조건 7 — 헬퍼 열의 셀 값 타입 추론 (key 리터럴 → T[K], 점 경로 → unknown)
-// ─────────────────────────────────────────────────────────────
-declare function valueOf<V>(builder: ColumnBuilder<SalesRow, V>): V;
-
-const amountBuilder = helper.number({ key: "amount", header: "금액" });
-const _amountValue: number = valueOf(amountBuilder);
-const _statusValue: string = valueOf(helper.text({ key: "status", header: "상태" }));
-// setCell 의 value 도 셀 값 타입으로 온다
-amountBuilder.setCell(({ value, row }) => `${value.toFixed(0)} / ${row.customer_name}`);
-// 점 경로·keyof 가 아닌 키는 unknown
-const _dotValue: unknown = valueOf(helper.text({ key: "customer.name", header: "거래처명" }));
-// 확장 열(key: string)은 K = string 이라 unknown
-const _moneyValue: unknown = valueOf(helper.money({ key: "amount", header: "금액" }));
-// @ts-expect-error — number 컬럼은 string 빌더가 아니다
-const _wrong: ColumnBuilder<SalesRow, string> = amountBuilder;
-
-// 추론된 컬럼은 여전히 `TableColumnDef<T>` 파라미터·`TableColumnDefs<T>` 배열에 그대로 들어간다 (비파괴)
-declare function takesAnyColumn(column: TableColumnDef<SalesRow>): void;
-takesAnyColumn(amountBuilder.build());
-const _mixed: TableColumnDefs<SalesRow> = buildColumns<SalesRow>([
-  amountBuilder,
-  helper.text({ key: "status", header: "상태" }),
+const _built = defineColumns<SalesRow>([
+  money({ key: "amount", header: "금액" }),
+  // 앞의 것을 펴서 칸을 더한다
+  { ...money({ key: "amount", header: "순금액" }), total: "sum" as const },
+  { type: "text", key: "customer_name", header: "거래처", cell: { link: { to: (p) => `/customer/${p.rowIndex}` } } },
 ]);
+// @ts-expect-error — 함수의 인자도 검사한다
+money({ key: "status", header: "상태" });
+
+// ─────────────────────────────────────────────────────────────
+// 조건 7 — 열의 셀 값 타입 추론 (key 리터럴 → T[K])
+// ─────────────────────────────────────────────────────────────
+const _mixed: TableColumnDefs<SalesRow> = defineColumns<SalesRow>([
+  { type: "number", key: "amount", header: "금액", cell: ({ value, row }) => `${value.toFixed(0)} / ${row.customer_name}` },
+  { type: "text", key: "status", header: "상태", cell: ({ value }) => value.trim() },
+]);
+// @ts-expect-error — number 열의 값은 문자열이 아니다
+defineColumns<SalesRow>([{ type: "number", key: "amount", header: "금액", cell: ({ value }) => value.trim() }]);
+// @ts-expect-error — 행에 없는 키
+defineColumns<SalesRow>([{ type: "text", key: "customer.name", header: "거래처명" }]);
+
+// 만든 열은 `TableColumnDef<T>` 파라미터에도 그대로 들어간다
+declare function takesAnyColumn(column: TableColumnDef<SalesRow>): void;
+takesAnyColumn(_mixed[0]!);
 
 // ─────────────────────────────────────────────────────────────
 // 조건 8 — ColumnMeta 확장 슬롯 · 헤더 규칙 · aggRender 규약
@@ -197,17 +181,15 @@ const _plainMeta: ColumnMeta | undefined = columnMetaOf(_appColumn);
 const _aggRender: AggRenderFn = ({ value, columnId, allAggregates }) =>
   `${columnId}: ${String(value)} / ${Object.keys(allAggregates).length}`;
 
-const _withRule = helper
-  .text({ key: "customer_name", header: "거래처" })
-  .setHeader({ label: "거래처", tooltip: "거래처 정식 명칭" }).setAlign({ cell: "left", header: "center" })
-  .setCustom({})
-  .build();
+const _withRule = defineColumns<SalesRow>([
+  { type: "text", key: "customer_name", header: { label: "거래처", tooltip: "거래처 정식 명칭" }, align: { cell: "left", header: "center" }, custom: {} },
+]);
 
 // ─────────────────────────────────────────────────────────────
 // 조건 9 — 검색 debounce 옵션 · 프리셋 저장소 계약
 // ─────────────────────────────────────────────────────────────
 const debouncedColumns: TableColumnDefs<SalesRow> = [
-  { id: "customer_name", header: "거래처", filter: { applyOnChange: true, debounceMs: 300 } },
+  { id: "customer_name", header: "거래처", filter: { apply: "instant", debounceMs: 300 } },
 ];
 
 declare const presetStore: PresetStore;
@@ -307,7 +289,7 @@ const kindColumns: TableColumnDefs<SalesRow> = [
   { id: "customer_name", header: "거래처", filter: { variant: "text", defaultOperator: "startsWithh" } },
 ];
 
-// 등록되지 않은 kind 객체 — 인라인은 kind 만, 연산자·기본값은 filterSpec()/setFilter({ kind }) 로
+// 등록되지 않은 kind 객체 — 인라인은 kind 만, 연산자·기본값은 filterSpec() 으로
 const unregisteredColumns: TableColumnDefs<SalesRow> = [
   { id: "customer_name", header: "위치", filter: { kind: pointKind, hidden: false } },
   { id: "customer_name", header: "위치", filter: filterSpec(pointKind, { defaultOperator: "near", defaultValue: { x: 1, y: 2 } }) },
@@ -349,26 +331,17 @@ const _independent: TableColumnDef<SalesRow, number> = {
   filter: { kind: "money", defaultValue: { amount: [1, null], currency: "KRW" } },
 };
 
-// ColumnBuilder.setFilter({ kind }) — 등록 여부와 무관하게 제네릭 자리에서 좁혀진다
-const _moneyBuilt = helper
-  .number({ key: "amount", header: "금액" })
-  .setFilter({ kind: moneyKind, defaultOperator: "gte", defaultValue: { amount: [1, null], currency: "KRW" } })
-  .build();
-helper.number({ key: "amount", header: "금액" })
-  // @ts-expect-error — money kind 에 fuzzy 는 없다
-  .setFilter({ kind: moneyKind, defaultOperator: "fuzzy" });
-
 // kind 의 타입 파라미터 — Id·값·연산자
 const _kindShape: FilterKind<"money", MoneyValue, "between" | "gte"> = moneyKind;
 
 export {
   kindColumns, unregisteredColumns, registeredMoney, _moneyKindValue, _moneyOp, _badNumberValue, _badNumberOp,
-  _badMoneySpec, _badMoneyValue, _badPointSpec, _moneySpecById, _moneySpec, _independent, _moneyBuilt, _kindShape,
+  _badMoneySpec, _badMoneyValue, _badPointSpec, _moneySpecById, _moneySpec, _independent, _kindShape,
 };
 
 export {
   CardScreen, TableScreen, PresetScreen, _built, _operators,
-  _amountValue, _statusValue, _dotValue, _moneyValue, _wrong, _mixed,
+  _mixed,
   _appColumn, _badAppColumn, _readBack, _plainMeta, _aggRender, _withRule, _minimalStore,
 };
 
@@ -403,11 +376,6 @@ interface OrderItemRow {
   const intoDate: Keys = "made_at.getTime";
   void intoArray; void intoDate;
 
-  // 행에 없는 문자열도 통과한다 — 표시 전용 열(서버가 접어 보내는 기간 잎)
-  const display: ColumnKey<OrderItemRow> = "2026-09-19__views";
-  const dynamic: ColumnKey<OrderItemRow> = `${"2026-09-19"}__views`;
-  void display; void dynamic;
-
   // 값 타입이 점 경로로도 풀린다
   const a: ValueOfKey<OrderItemRow, "qty"> = null;
   const b: ValueOfKey<OrderItemRow, "customer.id"> = 3;
@@ -415,14 +383,11 @@ interface OrderItemRow {
   const d: ValueOfKey<OrderItemRow, "2026-09-19__views"> = undefined as unknown;
   void a; void b; void c; void d;
 
-  // 헬퍼 프리셋이 그 값 타입을 그대로 추론한다
-  const h = createColumnHelper<OrderItemRow>();
-  const built = h.number({ key: "customer.id", header: "고객" }).build();
-  const probe: TableColumnDef<OrderItemRow, number> = built;
-  void probe;
+  // 열의 셀 값도 같은 타입으로 온다
+  void defineColumns<OrderItemRow>([{ type: "number", key: "customer.id", header: "고객", cell: ({ value }) => value.toFixed(0) }]);
 
-  // 행에 없는 키로도 컬럼을 만들 수 있다 (기존 코드 무변경)
-  void h.text({ key: "2026-09-19__views", header: "조회수", cell: () => null }).build();
+  // 행에 없는 이름의 열은 id 와 value 로 만든다
+  void defineColumns<OrderItemRow>([{ type: "text", id: "2026-09-19__views", header: "조회수", value: () => null, cell: () => null }]);
 }
 
 // ─────────────────────────────────────────────────────────────

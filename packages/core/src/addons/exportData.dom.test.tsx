@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { buildColumns } from "../columns/ColumnBuilder";
-import { createColumnHelper } from "../columns/helper";
+import { defineColumns } from "../columns/defineColumns";
 import type { TableColumnDefs } from "../types/column";
 import { useTableSearch } from "../state/useTableSearch";
 import { useTableData } from "../hooks/useTableData";
@@ -15,13 +14,12 @@ interface Row extends Record<string, unknown> {
 }
 
 function columns(): TableColumnDefs<Row> {
-  const h = createColumnHelper<Row>();
-  return buildColumns([
+  return defineColumns<Row>([
     { id: "koko-select", header: "", cell: () => null },
-    h.number({ key: "idx", header: "번호" }),
-    h.text({ key: "name", header: "품명" }),
-    h.text({ key: "supplier.name", header: "공급처" }),
-    h.text({ key: "memo", header: "메모" }).setVisibility({ column: "hidden" }),
+    { type: "number", key: "idx", header: "번호" },
+    { type: "text", key: "name", header: "품명" },
+    { type: "text", key: "supplier.name", header: "공급처" },
+    { type: "text", key: "memo", header: "메모", hidden: true },
     { id: "mrt-row-actions", header: "액션", cell: () => null },
   ]);
 }

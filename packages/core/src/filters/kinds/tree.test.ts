@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { cascadeTreeKind, joinCascadePath, splitCascadePaths } from "./cascade";
 import { expandRelationTrees, relationTreeKind, relationTreeLevels } from "./relation";
-import { toRequestFilters } from "../../columnFilters/request";
+import { toRequestFilters } from "../request";
 
 const LEVELS = ["customer.region", "customer.city"];
 const path = (...segments: string[]) => joinCascadePath(segments);

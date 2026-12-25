@@ -1,5 +1,5 @@
-use koko_table_server::ColumnType::{Enum, Integer, Text};
-use koko_table_server::{PAGE_SIZE_ALL, Relation, Table, TableLimits, TableQueryOptions};
+use kokotable_server::ColumnType::{Enum, Integer, Text};
+use kokotable_server::{PAGE_SIZE_ALL, Relation, Table, TableLimits, TableQueryOptions};
 
 use super::models;
 
@@ -18,7 +18,7 @@ fn product(path: &str) -> Relation {
 
 fn orders() -> Table {
     models::orders()
-        .aggregation("p90", koko_table_server::ColumnType::is_numeric, percentile::p90)
+        .aggregation("p90", kokotable_server::ColumnType::is_numeric, percentile::p90)
         .relation(
             Relation::many_to_one("customer", "customers", "customer_idx", "idx")
                 .column("idx", Integer)

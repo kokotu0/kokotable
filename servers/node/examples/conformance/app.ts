@@ -1,4 +1,4 @@
-// Express 5 에 koko-table-server-node 를 꽂는 본보기 — 공통 시험 묶음의 HTTP 실행기(tests/conformance/conformance.mjs)가 이 앱을 시험한다.
+// Express 5 에 kokotable-server 를 꽂는 본보기 — 공통 시험 묶음의 HTTP 실행기(tests/conformance/conformance.mjs)가 이 앱을 시험한다.
 //
 //   npx tsx examples/express.ts --port 8791                       # 씨앗을 넣은 SQLite(메모리)
 //   npx tsx examples/express.ts --port 8791 --pg postgresql://…   # 씨앗을 넣은 Postgres(새 스키마)
@@ -15,7 +15,7 @@ import { listen, onError } from "../http.js";
 
 export { listen };
 
-const clock = { now: () => new Date("2026-02-15T12:00:00") };
+export const clock = { now: () => new Date("2026-02-15T12:00:00") };
 
 export function createApp(db: Kysely<any>, tables: Record<string, KokoTableOptions> = TABLES) {
   const app = express();
@@ -49,7 +49,7 @@ export async function main() {
   const seeded = pgUrl ? await openPostgres(pgUrl, `conformance_node_http_${process.pid}`) : await openSqlite();
   const server = await listen(createApp(seeded.db), port);
   const address = server.address();
-  console.log(`koko-table-server-node (${seeded.dialect}) http://127.0.0.1:${typeof address === "object" && address ? address.port : port}`);
+  console.log(`kokotable-server (${seeded.dialect}) http://127.0.0.1:${typeof address === "object" && address ? address.port : port}`);
   const stop = () => {
     server.close();
     void seeded.close().finally(() => process.exit(0));

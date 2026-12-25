@@ -6,7 +6,7 @@ import type { TableColumnDefs } from "../../../../core/src/types/column";
 import type { AnySortSource } from "../../../../core/src/types/table";
 import type { SortSource } from "../../../../core/src/types/sources";
 import { toSortSource } from "../../../../core/src/adapters/sources";
-import { columnKey } from "../../../../core/src/columnFilters/deriveOperators";
+import { columnKey } from "../../../../core/src/filters/deriveOperators";
 import { useTableLabels } from "../provider";
 
 /** 정렬 후보 열 하나 — id 와 보일 이름. */

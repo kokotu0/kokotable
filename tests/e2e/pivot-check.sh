@@ -26,7 +26,7 @@ with ExitStack() as services, socket.socket() as listener:
     for lang, command in {
         "node": ["node", "--import", "tsx", "examples/demo-shop.ts"],
         "rust": ["target/debug/examples/demo_shop"],
-        "java": ["java", "-cp", "target/classes:target/dependency/*", "koko.examples.demo_shop.Main"],
+        "java": ["java", "-cp", "target/classes:target/dependency/*", "examples.demo_shop.Main"],
     }.items():
         os.environ[f"VITE_DEMO_{lang.upper()}_API"] = services.enter_context(
             runtime["shop_backend"](command, DB_PATH, f"servers/{lang}")

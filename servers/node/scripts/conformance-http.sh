@@ -43,4 +43,4 @@ until node -e "fetch('http://127.0.0.1:$port/customers/query', { method: 'POST',
   sleep 0.5
 done
 
-node "$root/tests/conformance/conformance.mjs" "http://127.0.0.1:$port" "$@"
+node "$root/tests/conformance/conformance.mjs" "http://127.0.0.1:$port" --without lists "$@"

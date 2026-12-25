@@ -4,7 +4,7 @@
 
 프리셋은 표의 필터, 정렬, 열 배치에 이름을 붙여 저장한 것입니다. 서버에 저장하면 다른 기기에서도 쓰고 팀원과 공유할 수 있습니다. 이때는 앱에서 저장 API를 만들고, 그 API를 호출하는 저장소(`PresetStore`)를 표에 연결합니다.
 
-`koko-table-server`를 비롯한 koko 백엔드에는 프리셋 API가 없습니다. 브라우저에만 저장해도 된다면 이 글 대신 [프리셋](../../guides/presets-url.md)의 `createLocalStoragePresetStore`를 쓰세요. 서버가 필요 없습니다.
+`kokotable-server`를 비롯한 koko 백엔드에는 프리셋 API가 없습니다. 브라우저에만 저장해도 된다면 이 글 대신 [프리셋](../../guides/presets-url.md)의 `createLocalStoragePresetStore`를 쓰세요. 서버가 필요 없습니다.
 
 ## 저장소 만들기
 

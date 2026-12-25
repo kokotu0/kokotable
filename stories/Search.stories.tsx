@@ -236,7 +236,7 @@ function ColumnDebounceScreen() {
 }
 
 /** 컬럼 단위 예외 — button 모드에서 특정 컬럼만 `filter.apply: "instant"`(+`debounceMs`). 표 전체가 자동이면 `apply: "instant"` 를 쓴다 */
-export const 컬럼_예외_applyOnChange: Story = {
+export const 컬럼_예외_즉시_조회: Story = {
   render: () => <ColumnDebounceScreen />,
   parameters: {
     docs: { description: { story: "filter.apply instant 텍스트 컬럼에 debounceMs 300 을 주면 타이핑이 멈춘 뒤 한 번만 조회된다. 조회 횟수와 적용 대기(unapplied)를 표시한다." } },

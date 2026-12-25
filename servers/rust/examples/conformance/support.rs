@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use koko_table_server::{ColumnType, Db, Dialect, Relation, Table};
+use kokotable_server::{ColumnType, Db, Dialect, Relation, Table};
 use sea_query::{Alias, Query, Value as SqlValue};
 use serde_json::Value;
 
@@ -96,6 +96,47 @@ pub fn tables() -> Vec<Table> {
             .column("score", ColumnType::Integer)
             .column("amount", ColumnType::Number)
             .global_search(["name", "region"]),
+        Table::new("period_rows")
+            .column("idx", ColumnType::Integer)
+            .column("name", ColumnType::Text)
+            .column("created_at", ColumnType::DateTime)
+            .global_search(["name"]),
+        Table::new("shipments")
+            .column("idx", ColumnType::Integer)
+            .column("no", ColumnType::Text)
+            .enum_column("status", ["대기", "완료"])
+            .column("amount", ColumnType::Integer)
+            .relation(
+                Relation::one_to_many("lines", "shipment_lines", "idx", "shipment_idx")
+                    .column("idx", ColumnType::Integer)
+                    .column("product", ColumnType::Text)
+                    .column("qty", ColumnType::Integer)
+                    .soft_delete("deleted"),
+            )
+            .global_search(["no", "status"]),
+        Table::new("shipment_lines")
+            .column("idx", ColumnType::Integer)
+            .column("shipment_idx", ColumnType::Integer)
+            .column("product", ColumnType::Text)
+            .column("qty", ColumnType::Integer)
+            .hidden_column("deleted", ColumnType::Boolean)
+            .relation(
+                Relation::one_to_many("parts", "shipment_parts", "idx", "line_idx")
+                    .column("idx", ColumnType::Integer)
+                    .column("part", ColumnType::Text)
+                    .column("qty", ColumnType::Integer)
+                    .soft_delete("deleted"),
+            )
+            .soft_delete("deleted")
+            .global_search(["product"]),
+        Table::new("shipment_parts")
+            .column("idx", ColumnType::Integer)
+            .column("line_idx", ColumnType::Integer)
+            .column("part", ColumnType::Text)
+            .column("qty", ColumnType::Integer)
+            .hidden_column("deleted", ColumnType::Boolean)
+            .soft_delete("deleted")
+            .global_search(["part"]),
     ];
     for table in &mut tables {
         table.period_date = chrono::NaiveDate::from_ymd_opt(2026, 2, 15);

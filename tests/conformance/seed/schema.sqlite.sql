@@ -56,3 +56,32 @@ CREATE TABLE percentile_rows (
   name TEXT NOT NULL,
   amount INTEGER
 );
+
+CREATE TABLE period_rows (
+  idx INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE shipments (
+  idx INTEGER PRIMARY KEY,
+  no TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('대기', '완료')),
+  amount INTEGER NOT NULL
+);
+
+CREATE TABLE shipment_lines (
+  idx INTEGER PRIMARY KEY,
+  shipment_idx INTEGER NOT NULL REFERENCES shipments (idx),
+  product TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
+);
+
+CREATE TABLE shipment_parts (
+  idx INTEGER PRIMARY KEY,
+  line_idx INTEGER NOT NULL REFERENCES shipment_lines (idx),
+  part TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
+);

@@ -3,7 +3,9 @@
 #[path = "../examples/conformance/support.rs"]
 mod support;
 
-use koko_table_server::{ColumnType, Db, PivotBody, Relation, Table, TableRequest, run_pivot, run_table_request};
+use kokotable_server::{
+    ColumnType, Db, PivotBody, Relation, Table, TableRequest, run_pivot, run_table_request, run_table_request_with_sql,
+};
 use serde_json::json;
 
 async fn seeded() -> Db {
@@ -165,7 +167,7 @@ async fn unknown_relation_operator_is_a_bad_request() {
 
 #[test]
 fn duplicate_and_builtin_aggregation_names_are_rejected() {
-    use koko_table_server::{ColumnType, Table};
+    use kokotable_server::{ColumnType, Table};
     let table = Table::new("test").aggregation("p90", ColumnType::is_numeric, support::percentile::p90);
     for name in ["p90", "sum", "", "bad__id", "1abc"] {
         assert!(
@@ -179,7 +181,7 @@ fn duplicate_and_builtin_aggregation_names_are_rejected() {
 
 #[tokio::test]
 async fn group_registration_is_local_and_preserves_column_permissions_and_types() {
-    use koko_table_server::ColumnType;
+    use kokotable_server::ColumnType;
     let db = seeded().await;
     let table = support::tables().into_iter().find(|t| t.name == "orders").unwrap();
     let other = table.clone().aggregation("double", ColumnType::is_numeric, |values| json!(values.len() * 2));
@@ -308,4 +310,180 @@ async fn children_of_many_parents_come_in_primary_key_order() {
         assert_eq!(rows.len(), 33000);
         assert!(rows.iter().all(|row| row["items"][0]["sku"] == "b" && row["items"][1]["sku"] == "a"));
     }
+}
+
+/// 1:N 의 `local_key` 가 기본 키가 아니면 여러 부모가 같은 자식을 갖는다 — 모두에게 실린다.
+#[tokio::test]
+async fn parents_with_the_same_key_all_carry_the_children() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    for sql in [
+        "CREATE TABLE visits (idx INTEGER PRIMARY KEY, room INTEGER)",
+        "CREATE TABLE beds (idx INTEGER PRIMARY KEY, room INTEGER)",
+        "INSERT INTO visits VALUES (1, 7), (2, 7), (3, 8), (4, NULL)",
+        "INSERT INTO beds VALUES (1, 7), (2, 7), (3, 8)",
+    ] {
+        db.execute(sql).await.unwrap();
+    }
+    let beds = || Relation::one_to_many("beds", "beds", "room", "room").column("idx", ColumnType::Integer);
+    let table =
+        Table::new("visits").column("idx", ColumnType::Integer).column("room", ColumnType::Integer).relation(beds());
+    for page_size in [10, 999_999] {
+        let request: TableRequest = serde_json::from_value(json!({
+            "sorting": [{ "id": "idx" }],
+            "pagination": { "pageIndex": 0, "pageSize": page_size }
+        }))
+        .unwrap();
+        let response = serde_json::to_value(run_table_request(&db, &table, &request).await.unwrap()).unwrap();
+        let beds: Vec<_> = response["data"].as_array().unwrap().iter().map(|row| row["beds"].clone()).collect();
+        assert_eq!(
+            beds,
+            [
+                json!([{ "idx": 1 }, { "idx": 2 }]),
+                json!([{ "idx": 1 }, { "idx": 2 }]),
+                json!([{ "idx": 3 }]),
+                json!([])
+            ]
+        );
+    }
+    // 같은 관계를 두 번 적어도 자식이 비지 않는다
+    let request = json!({ "columnFilters": [{ "id": "idx", "value": 3 }], "columnFilterFns": { "idx": "equals" } });
+    let request = serde_json::from_value(request).unwrap();
+    let response = run_table_request(&db, &table.relation(beds()), &request).await.unwrap();
+    assert_eq!(response.data[0]["beds"], json!([{ "idx": 3 }]));
+}
+
+/// 조건과 정렬이 N:1 을 보지 않으면 쪽을 자른 뒤에 붙인다. 볼 때는 먼저 붙인다. 동점의 차례는 둘 다 기본 키 내림차순이다.
+#[tokio::test]
+async fn the_page_is_cut_before_unused_relations_are_joined() {
+    let db = seeded().await;
+    let orders = support::tables().into_iter().find(|t| t.name == "orders").unwrap();
+    for (sort, cut_first) in [("status", true), ("vc", true), ("customer.name", false), ("vc_customer", false)] {
+        let mut request = json!({
+            "sorting": [{ "id": sort }],
+            "virtualColumns": { "vc": { "expr": "{amount} / 4", "type": "number" } },
+            "pagination": { "pageIndex": 0, "pageSize": 999_999 }
+        });
+        if sort == "vc_customer" {
+            request["virtualColumns"] = json!({ "vc_customer": { "expr": "{customer.name}", "type": "string" } });
+        }
+        let whole = run_table_request(&db, &orders, &serde_json::from_value(request.clone()).unwrap()).await.unwrap();
+        let mut rows = Vec::new();
+        for index in 0..5 {
+            request["pagination"] = json!({ "pageIndex": index, "pageSize": 3 });
+            let parsed = serde_json::from_value(request.clone()).unwrap();
+            let (page, sql) = run_table_request_with_sql(&db, &orders, &parsed).await.unwrap();
+            rows.extend(page.data);
+            let list = &sql[1];
+            assert_eq!(list.contains(r#""orders"."idx" IN (SELECT"#), cut_first, "{list}");
+        }
+        assert_eq!(rows, whole.data, "{sort}");
+    }
+}
+
+/// 쪽을 먼저 자르는 쿼리도 `true` 라는 열을 읽고, 식 정렬이 묶는 값을 늘려 SQLite 의 끝(32,766개)을 넘지 않는다.
+#[tokio::test]
+async fn a_page_cut_first_reads_any_column_and_binds_no_more_values() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    for sql in [
+        "CREATE TABLE owners (idx INTEGER PRIMARY KEY, name TEXT)",
+        "CREATE TABLE votes (idx INTEGER PRIMARY KEY, \"true\" INTEGER, owner_idx INTEGER)",
+        "INSERT INTO owners VALUES (1, 'a')",
+        "INSERT INTO votes VALUES (1, 5, 1), (2, 6, 1), (3, 7, NULL)",
+    ] {
+        db.execute(sql).await.unwrap();
+    }
+    let votes = Table::new("votes")
+        .column("idx", ColumnType::Integer)
+        .column("true", ColumnType::Integer)
+        .column("owner_idx", ColumnType::Integer)
+        .relation(Relation::many_to_one("owner", "owners", "owner_idx", "idx").column("name", ColumnType::Text));
+    let many: Vec<u32> = (1..=10_000).collect();
+    let terms: Vec<String> = (1..=10).map(|i| format!("v{i}")).collect();
+    let columns = ["idx", "true", "owner_idx"];
+    let request = json!({
+        "columnFilters": columns.map(|id| json!({ "id": id, "value": many })),
+        "columnFilterFns": { "idx": "inArray", "true": "inArray", "owner_idx": "inArray" },
+        "virtualColumns": terms.iter().enumerate().map(|(i, v)| {
+            (v.clone(), json!({ "expr": format!("{{true}}{}", format!("+{i}").repeat(99)), "type": "number" }))
+        }).collect::<serde_json::Map<_, _>>(),
+        "sorting": terms.iter().map(|v| json!({ "id": v })).collect::<Vec<_>>(),
+        "pagination": { "pageIndex": 0, "pageSize": 50 }
+    });
+    let response = run_table_request(&db, &votes, &serde_json::from_value(request).unwrap()).await.unwrap();
+    let rows: Vec<_> = response.data.iter().map(|row| (&row["true"], &row["owner"]["name"])).collect();
+    assert_eq!(rows, [(&json!(5), &json!("a")), (&json!(6), &json!("a"))]);
+}
+
+#[tokio::test]
+async fn search_covers_text_columns_when_none_is_declared() {
+    let db = seeded().await;
+    let request: TableRequest = serde_json::from_value(json!({ "globalFilter": "김" })).unwrap();
+    let base = || Table::new("customers").column("idx", ColumnType::Integer);
+    let found = run_table_request(&db, &base().column("name", ColumnType::Text), &request).await.unwrap();
+    assert_eq!(found.meta.total_count, 1);
+    // 볼 칸이 없으면 모든 행이 아니라 0건이다
+    let hidden = base().hidden_column("name", ColumnType::Text);
+    let empty = base().column("name", ColumnType::Text).global_search(Vec::<String>::new());
+    for table in [base(), hidden, empty] {
+        assert_eq!(run_table_request(&db, &table, &request).await.unwrap().meta.total_count, 0);
+    }
+}
+
+#[test]
+fn undeclared_search_column_is_a_declaration_error() {
+    let customers =
+        || Table::new("customers").column("idx", ColumnType::Integer).hidden_column("note", ColumnType::Text);
+    for path in ["nope", "note", "customer.name"] {
+        assert!(std::panic::catch_unwind(|| customers().global_search([path])).is_err(), "{path}");
+    }
+}
+
+#[tokio::test]
+async fn null_in_a_relation_condition_is_rejected() {
+    let db = seeded().await;
+    let tables = support::tables();
+    let orders = tables.iter().find(|t| t.name == "orders").unwrap();
+    let request = |condition: serde_json::Value| -> TableRequest {
+        serde_json::from_value(json!({
+            "columnFilters": [{ "id": "items", "value": { "groups": [{ "conditions": [condition] }] } }],
+            "columnFilterFns": { "items": "hasAny" }
+        }))
+        .unwrap()
+    };
+    for operator in ["equals", "notEquals", "greaterThan", "contains", "notContains"] {
+        let condition = json!({ "column": "sku", "operator": operator, "value": null });
+        let error = run_table_request(&db, orders, &request(condition)).await.unwrap_err();
+        assert_eq!(error.status, 400);
+        assert!(error.detail.contains("items: 비교 값이 비어 있다"), "{}", error.detail);
+    }
+    let hidden = request(json!({ "column": "deleted", "operator": "equals", "value": 1 }));
+    let error = run_table_request(&db, orders, &hidden).await.unwrap_err();
+    assert_eq!(error.detail, "columnFilters: 허용되지 않은 컬럼 경로 — 'items.deleted'");
+    // 숫자 칸의 빈 글자는 다른 서버처럼 0건이다
+    let blank = request(json!({ "column": "qty", "operator": "notEquals", "value": "" }));
+    assert_eq!(run_table_request(&db, orders, &blank).await.unwrap().meta.total_count, 0);
+}
+
+#[tokio::test]
+async fn aggregation_through_a_relation_is_rejected() {
+    let db = seeded().await;
+    let tables = support::tables();
+    let orders = tables.iter().find(|t| t.name == "orders").unwrap();
+    for column in ["items.qty", "items", "customer.name", "customer"] {
+        for grouping in [json!(["status"]), json!([])] {
+            let request: TableRequest =
+                serde_json::from_value(json!({ "grouping": grouping, "aggregation": { column: ["count"] } })).unwrap();
+            let error = run_table_request(&db, orders, &request).await.unwrap_err();
+            assert_eq!((error.status, error.detail), (400, format!("집계할 수 없는 열 — '{column}'")));
+        }
+    }
+}
+
+#[test]
+fn a_group_path_item_needs_a_value() {
+    let read = |item: serde_json::Value| {
+        serde_json::from_value::<TableRequest>(json!({ "grouping": ["status"], "groupExpansion": { "path": [item] } }))
+    };
+    assert!(read(json!({ "key": "status" })).is_err());
+    assert!(read(json!({ "key": "status", "value": null })).is_ok());
 }

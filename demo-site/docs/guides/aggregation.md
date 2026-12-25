@@ -149,14 +149,15 @@ const p90 = defineAggregation({
 서버 모드에서는 계산을 서버가 합니다. 위 함수에 `server: true`를 더하고, 서버에도 같은 이름으로 함수를 등록하세요. 브라우저는 함수의 이름만 보냅니다.
 
 ```py
-from koko_table_server import GroupAggregation, TableQuery
+from kokotable_server import GroupAggregation, TableQuery
+from sqlmodel import select
 
 def percentile90(values):
     numbers = sorted(v for v in values if v is not None)
     return numbers[len(numbers) * 9 // 10] if numbers else None
 
 p90 = GroupAggregation(id="p90", types={"number"}, compute=percentile90)
-orders = TableQuery(Order, OrderRow, aggregations=[p90])
+orders = TableQuery(select(Order), request=OrderRow, response=OrderRow, aggregations=[p90])
 ```
 
 - Node는 표 정의에 `aggregations: [p90]`, Rust는 `Table::new("orders").aggregation("p90", ColumnType::is_numeric, p90)`으로 등록합니다.

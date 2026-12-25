@@ -45,12 +45,12 @@ fn add_relation(select: &mut SelectStatement, hints: &mut Vec<Hint>, relation: &
     present
 }
 
-fn relation_value(row: &[Value], start: usize, relation: &Relation) -> Value {
+fn relation_value(row: &mut [Value], start: usize, relation: &Relation) -> Value {
     if row[start].is_null() {
         return Value::Null;
     }
     Value::Object(
-        relation.columns.iter().enumerate().map(|(i, (name, _))| (name.clone(), row[start + i + 1].clone())).collect(),
+        relation.columns.iter().enumerate().map(|(i, (name, _))| (name.clone(), row[start + i + 1].take())).collect(),
     )
 }
 
@@ -65,7 +65,7 @@ pub(crate) async fn fetch_rows(
     let table = ctx.table;
     let many_to_one: Vec<&str> =
         table.root_relations().filter(|r| r.kind == RelationKind::ManyToOne).map(|r| r.name.as_str()).collect();
-    let mut select = with_conditions(ctx.select_from(&many_to_one), conditions);
+    let mut select = ctx.select_from(&many_to_one);
     let mut hints: Vec<Hint> = Vec::new();
     let mut slots: Vec<(usize, Slot)> = Vec::new();
     for column in table.columns.iter().filter(|c| c.exposed) {
@@ -100,24 +100,47 @@ pub(crate) async fn fetch_rows(
         };
         extras.push((alias.clone(), vc.expr.clone(), hint));
     }
+    let mut named: Vec<(Expr, Expr)> = Vec::new();
     for (name, expr, hint) in extras {
+        named.push((expr.clone(), Expr::col(Alias::new(format!("c{}", hints.len())))));
         let index = add(&mut select, &mut hints, expr, hint);
         slots.push((index, Slot::Plain(name)));
     }
-    for (expr, desc) in order {
-        select.order_by_expr_with_nulls(expr.clone(), if *desc { Order::Desc } else { Order::Asc }, NullOrdering::Last);
-    }
-    if let Some(limit) = limit {
-        select.limit(limit).offset(offset);
+    let sort = |select: &mut SelectStatement, order: &[(Expr, bool)]| {
+        for (expr, desc) in order {
+            let order = if *desc { Order::Desc } else { Order::Asc };
+            select.order_by_expr_with_nulls(expr.clone(), order, NullOrdering::Last);
+        }
+    };
+    if let Some(limit) = limit
+        && !many_to_one.is_empty()
+        && ctx.joins.is_empty()
+    {
+        // 조건 · 정렬 · 식 열이 N:1 을 보지 않으면 쪽의 기본 키부터 고르고 그 행에만 붙인다. 정렬하는 동안 키만 들고 있어 뒤쪽 쪽도 싸다.
+        let mut page = with_conditions(ctx.select_from(&[]), conditions);
+        page.expr(ctx.root(&table.primary_key)).limit(limit).offset(offset);
+        sort(&mut page, order);
+        select.and_where(ctx.root(&table.primary_key).in_subquery(page));
+        // 식 열은 고른 이름으로 정렬한다 — 식을 한 번 더 쓰면 묶는 값이 SQLite 의 끝(32,766개)을 넘을 수 있다
+        let by_name = |(expr, desc): &(Expr, bool)| {
+            (named.iter().find(|(e, _)| e == expr).map_or(expr, |(_, name)| name).clone(), *desc)
+        };
+        sort(&mut select, &order.iter().map(by_name).collect::<Vec<_>>());
+    } else {
+        select = with_conditions(select, conditions);
+        sort(&mut select, order);
+        if let Some(limit) = limit {
+            select.limit(limit).offset(offset);
+        }
     }
     let rows = db.fetch(&select, &hints).await?;
 
     // 1:N 자식 목록 — 살아 있는 자식만, 부모마다 한 번이 아니라 관계마다 한 번 읽는다
-    let mut children: IndexMap<String, IndexMap<String, Vec<Value>>> = IndexMap::new();
+    let mut children: IndexMap<usize, IndexMap<String, (Vec<Value>, usize)>> = IndexMap::new();
     for (_, slot) in &slots {
         let Slot::OneToMany { relation: name, key } = slot else { continue };
         let relation = table.find_relation(name).expect("선언된 관계");
-        let mut grouped: IndexMap<String, Vec<Value>> = IndexMap::new();
+        let mut grouped: IndexMap<String, (Vec<Value>, usize)> = IndexMap::new();
         if !rows.is_empty() {
             let key_kind = table.find_column(&relation.local_key).map(|c| c.kind).unwrap_or(ColumnType::Integer);
             let mut child = ctx.child_select(relation);
@@ -149,39 +172,48 @@ pub(crate) async fn fetch_rows(
                 bound.chunks(KEY_BATCH).map(with_keys).collect()
             };
             for batch in batches {
-                for row in db.fetch(&batch, &child_hints).await? {
+                for mut row in db.fetch(&batch, &child_hints).await? {
                     let mut item = Map::new();
                     for (i, (name, _)) in relation.columns.iter().enumerate() {
-                        item.insert(name.clone(), row[i + 1].clone());
+                        item.insert(name.clone(), row[i + 1].take());
                     }
                     for (field, start, target) in &nested {
-                        item.insert((*field).into(), relation_value(&row, *start, target));
+                        item.insert((*field).into(), relation_value(&mut row, *start, target));
                     }
-                    grouped.entry(row[0].to_string()).or_default().push(Value::Object(item));
+                    grouped.entry(row[0].to_string()).or_default().0.push(Value::Object(item));
                 }
             }
         }
-        children.insert(name.clone(), grouped);
+        // 키가 같은 부모는 자식을 함께 쓴다 — 마지막 부모만 옮겨 받도록 남은 부모 수를 센다
+        for row in &rows {
+            if let Some((_, parents)) = grouped.get_mut(&row[*key].to_string()) {
+                *parents += 1;
+            }
+        }
+        children.insert(*key, grouped);
     }
 
     Ok(rows
         .into_iter()
-        .map(|row| {
+        .map(|mut row| {
             let mut out = Map::new();
             for (index, slot) in &slots {
                 match slot {
                     Slot::Column(name) | Slot::Plain(name) => {
-                        out.insert(name.clone(), row[*index].clone());
+                        out.insert(name.clone(), row[*index].take());
                     }
                     Slot::ManyToOne(relation) => {
-                        out.insert(relation.name.clone(), relation_value(&row, *index, relation));
+                        out.insert(relation.name.clone(), relation_value(&mut row, *index, relation));
                     }
                     Slot::OneToMany { relation, key } => {
-                        let items = children
-                            .get(relation)
-                            .and_then(|grouped| grouped.get(&row[*key].to_string()))
-                            .cloned()
-                            .unwrap_or_default();
+                        let items = match children[key].get_mut(&row[*key].to_string()) {
+                            Some((items, 1)) => std::mem::take(items),
+                            Some((items, parents)) => {
+                                *parents -= 1;
+                                items.clone()
+                            }
+                            None => Vec::new(),
+                        };
                         out.insert(relation.clone(), Value::Array(items));
                     }
                 }

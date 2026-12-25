@@ -3,14 +3,14 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "koko-table-server"
-version = "0.102.0"
-description = "Server-side table query engine for koko-table: TableRequest -> SQLAlchemy/SQLModel -> TableResponse"
+name = "kokotable-server"
+version = "0.103.0"
+description = "Server-side table query engine for kokotable: TableRequest -> SQLAlchemy/SQLModel -> TableResponse"
 dynamic = ["readme"]
 license = { file = "LICENSE" }
 requires-python = ">=3.12"
 authors = [{ name = "kokotu0" }]
-keywords = ["koko-table", "sqlmodel", "sqlalchemy", "fastapi", "table", "query-builder", "pivot"]
+keywords = ["kokotable", "sqlmodel", "sqlalchemy", "fastapi", "table", "query-builder", "pivot"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
@@ -22,7 +22,9 @@ classifiers = [
   "Topic :: Database",
 ]
 dependencies = [
-  "pydantic>=2.10",
+  # 2.10.0 에서는 기본값을 함수로 정한 열이 있는 행을 만들지 못한다
+  "pydantic>=2.10.1",
+  # 0.0.45 부터 datetime 열이 UTC 로 저장된다. 그 판으로 올리는 때는 앱이 정한다
   "sqlmodel>=0.0.22",
   "sqlalchemy>=2.0.36",
 ]
@@ -48,16 +50,8 @@ dev = [
 Homepage = "https://github.com/kokotu0/kokotable/tree/master/servers/python"
 Frontend = "https://github.com/kokotu0/kokotable"
 
-# Hatchling은 개발용 설치에서 소스 경로의 첫 부분을 다른 이름으로 바꾸지 못한다.
-[tool.setuptools]
-package-dir = { koko_table_server = "src" }
-packages = [
-  "koko_table_server",
-  "koko_table_server.query",
-  "koko_table_server.query.filters",
-  "koko_table_server.query.grouping",
-  "koko_table_server.pivot",
-]
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -77,5 +71,4 @@ select = ["E4", "E7", "E9", "F"]
 ignore = ["E711", "E712", "E731", "E741"]
 
 [tool.ruff.lint.per-file-ignores]
-"src/__init__.py" = ["F401"]
-"src/*/__init__.py" = ["F401"]
+"src/**/__init__.py" = ["F401"]

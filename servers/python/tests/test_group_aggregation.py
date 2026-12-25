@@ -1,16 +1,16 @@
 """표마다 등록한 그룹 집계의 범위와 요청 경계를 검사한다."""
 
 import pytest
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from examples.conformance.app import Order, OrderRow, PercentileRow, load_seed, sqlite_engine
 from examples.demo_shop.aggregations import p90, percentile90
-from koko_table_server import GroupAggregation, HTTPException, TableQuery, TableRequest
+from kokotable_server import GroupAggregation, HTTPException, TableQuery, TableRequest
 
 
 def test_registration():
     with pytest.raises(ValueError, match="겹칩니다"):
-        TableQuery(PercentileRow, aggregations=[p90, p90])
+        TableQuery(select(PercentileRow), aggregations=[p90, p90])
     with pytest.raises(ValueError, match="내장"):
         GroupAggregation("sum", {"number"}, percentile90)
     with pytest.raises(ValueError, match="열 타입"):
@@ -20,8 +20,8 @@ def test_registration():
 
 
 def test_scoped_custom_aggregation():
-    custom = TableQuery(PercentileRow, aggregations=[p90])
-    plain = TableQuery(PercentileRow)
+    custom = TableQuery(select(PercentileRow), aggregations=[p90])
+    plain = TableQuery(select(PercentileRow))
     request = TableRequest.model_validate(
         {
             "grouping": ["name"],
@@ -37,7 +37,7 @@ def test_scoped_custom_aggregation():
             assert custom.run(session, request, where=PercentileRow.amount <= 4).groups.nodes[0].aggregates == {
                 "amount": {"p90": 4, "sum": 9}
             }
-            orders = TableQuery(Order, OrderRow, aggregations=[p90])
+            orders = TableQuery(select(Order), request=OrderRow, response=OrderRow, aggregations=[p90])
             with pytest.raises(HTTPException) as error:
                 orders.run(session, TableRequest(grouping=["status"], aggregation={"customer_idx": ["p90"]}))
             assert error.value.status_code == 400

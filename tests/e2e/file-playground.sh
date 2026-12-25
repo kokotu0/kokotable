@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export SITE_BASE=/koko-table/
+export SITE_BASE=/kokotable/
 port=${PORT:-4478}
 export BASE="http://127.0.0.1:$port${SITE_BASE}" KITS="${KITS:-mui,shadcn,tailwind,mantine}"
 tools=$(mktemp -d)

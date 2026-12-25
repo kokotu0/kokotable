@@ -2,9 +2,9 @@ import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../types/column";
 import type { TableRequest } from "../contract";
 import type { MatchContext } from "../filters/registry";
-import { applyGlobalFilter } from "../globalFilter/applyGlobalFilter";
-import { isValidFilterStages } from "../columnFilters/filterStages";
-import { applyColumnFilters, FilterValueError } from "../columnFilters/applyColumnFilters";
+import { applyGlobalFilter } from "../filters/applyGlobalFilter";
+import { isValidFilterStages } from "../filters/filterStages";
+import { applyColumnFilters, FilterValueError } from "../filters/applyColumnFilters";
 import { applySorting } from "../sorting/applySorting";
 import { createQueryReader } from "./rowValue";
 import { applyFormulaColumns } from "../formulaColumns/evaluate";
@@ -68,7 +68,7 @@ export function filterAndSortRows<T extends RowData>(
 }
 
 /**
- * 클라이언트 모드의 전체 파이프라인 — 서버 QueryBuilder 와 같은 순서로 적용한다.
+ * 클라이언트 모드의 전체 파이프라인 — 서버와 같은 순서로 적용한다.
  * (기존 필터 → 명시한 단계 → 정렬 → 페이지)
  * 서버가 400 을 내는 필터 값이면 `FilterValueError`(`status` 400)를 던진다.
  *

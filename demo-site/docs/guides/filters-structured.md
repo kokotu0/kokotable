@@ -6,6 +6,7 @@
 |---|---|
 | 상품명에 ‘이어폰’이 들어가고 수량이 5개를 넘는 품목이 있는 주문 | [관계 필터](#관계-필터) `type: "relation"` |
 | 상품 A를 3개 이상, 상품 B를 1개 이상 담은 주문 | [선형 필터](#선형-필터) `type: "linear"` |
+| 품목의 수량을 모두 더해 10개를 넘는 주문 | [합계 열](computed-columns.md#목록의-값을-하나로-줄이기--reduce) `reduce: "sum"` |
 | VIP 고객의 주문처럼, 연결된 대상이 하나일 때 | [보통 열](#연결된-대상이-하나일-때) `key: "customer.grade"` |
 | 예정 기간이나 실제 기간에 어떤 날짜가 들어가는 주문 | [직접 만든 필터](#직접-만드는-필터) |
 
@@ -69,8 +70,10 @@ const columns = defineColumns<Order>([
 | `header` | 조건 창에 보일 이름 |
 | `type` | 값의 종류. 아래 표에서 고를 수 있는 비교 방법을 정합니다. |
 | `operators` | 비교 방법을 직접 정할 때. 첫 항목이 처음 값입니다. |
-| `options` | `select`와 `tree`의 선택지. `tree`에는 `{ value, label, parent }`로 위 단계의 값을 함께 적습니다. `tree`에서만 `load(함수)`도 쓸 수 있고, 조건 창을 열 때 한 번 받습니다. |
+| `options` | `select`와 `tree`의 선택지. `tree`에는 `{ value, label, parent }`로 위 단계의 값을 함께 적습니다. 둘 다 `load(함수)`로 받을 수 있고, 조건 창을 열 때 한 번 호출합니다. |
 | `levels` | `tree`에서 위에서 아래로 이어지는 필드. 예: `["product.category", "product.name"]`. 이때 `key`는 다른 항목과 겹치지 않는 이름이면 됩니다. |
+
+`key`와 `levels`의 오타는 TypeScript가 찾아 줍니다. `fields`를 변수로 빼 두려면 쓸 필드를 타입에 적으세요. 예: `const fields: RelationField<"product.name" | "quantity">[] = […]`
 
 <a id="필드별-연산자-지정하기"></a>
 
@@ -83,6 +86,41 @@ const columns = defineColumns<Order>([
 | `tree` | `equals`. 분류를 펼쳐 상품을 고르는 것처럼 단계별로 고릅니다. |
 | `isNull` | `isNull` · `isNotNull`. 값이 있는지만 봅니다. |
 | 생략 | 위의 비교 방법을 모두 고를 수 있고, 처음 값은 `equals`입니다. |
+
+<a id="목록-안의-목록"></a>
+
+### 목록 안의 목록에 조건 걸기
+
+품목마다 부품이 여러 개라면 `key`에 `items.parts`처럼 안쪽 목록을 적습니다. ‘다리이면서 8개를 넘는 부품이 있는 주문’을 찾는 필터입니다.
+
+```tsx check
+import { defineColumns } from "kokotable";
+
+type Order = { order_no: string; items: { product: string; parts: { name: string; quantity: number }[] }[] };
+
+export const columns = defineColumns<Order>([
+  { type: "text", key: "order_no", header: "주문번호" },
+  {
+    type: "relation", key: "items.parts", header: "부품", hidden: "always",
+    fields: [
+      { key: "name", header: "부품명", type: "text" },
+      { key: "quantity", header: "수량", type: "number" },
+    ],
+  },
+]);
+```
+
+**같은 부품이 두 조건을 모두 만족해야 하면 필터를 `items.parts`에 걸어야 합니다.** `items`에 걸고 `fields`에 `parts.name`과 `parts.quantity`를 적으면, 한 품목 안의 서로 다른 부품이 조건을 하나씩 만족해도 나옵니다.
+
+| 한 품목의 부품 | `items.parts`에 건 필터 | `items`에 건 필터 |
+|---|---|---|
+| 다리 9개 | 나옴 | 나옴 |
+| 다리 4개, 상판 9개 | 나오지 않음 | 나옴 |
+
+- `hasNotChild`는 어느 품목에도 부품이 없는 주문을 찾습니다.
+- 서버 모드에서는 **Python 서버만** 지원합니다. Node, Rust, Java 서버는 400을 돌려줍니다.
+- 안쪽 목록을 찾는 조건은 행이 많으면 느려집니다. 부품에서 품목을, 품목에서 주문을 가리키는 열(외래 키)에 인덱스를 만드세요. 주문 3만 건에 조건 묶음 다섯 개를 모두 만족하게 걸었을 때, SQLite에서 인덱스가 없으면 141초, 있으면 0.07초였습니다.
+- `key`는 세 단계까지 적습니다. 더 깊은 목록은 `key` 대신 `id`에 경로를 적고 `hidden: "always"`를 줍니다.
 
 <a id="요청에서-비교-연산자-이름-확인하기"></a>
 
@@ -122,6 +160,7 @@ const columns = defineColumns<Order>([
 - 클라이언트 모드에서는 행에 자식 목록이 들어 있어야 합니다.
 - 자식이 없는 행은 ‘하나라도’와 ‘모두’에 맞지 않습니다.
 - 자식의 필드에 값이 없으면 `isNull`과 `isNotNull` 말고는 어떤 비교에도 맞지 않습니다.
+- 서버 모드에서 비교할 값으로 `null`을 보내면 400입니다. 빈 값은 `isNull`로 찾으세요.
 - `contains`는 대소문자를 무시합니다. `equals`는 두 값이 숫자로 읽히면 숫자로 비교합니다.
 - 표에는 보이지 않고 필터에만 쓰려면 `key` 대신 `id`를 적고 `hidden: "always"`를 주세요.
 
@@ -214,7 +253,8 @@ const columns = defineColumns<Order>([
 - 수량은 자식 하나씩 비교하고 합치지 않습니다. 같은 상품이 1개와 2개로 나뉘어 있으면 ‘3개 이상’에 맞지 않습니다.
 - 항목을 여러 개 적으면 ‘모든 항목 충족’(`match_all`)이 켜졌을 때는 모두, 꺼졌을 때는 하나만 맞아도 됩니다.
 - ‘정확히’는 `quantity_op`와 `match_all`을 쓰지 않습니다. 적은 항목이 모두 같은 수량으로 있고 다른 항목이 없어야 합니다.
-- 값을 직접 만들 때는 `relation`을 꼭 넣고, `mode`를 연산자와 맞추세요. 어긋나면 두 모드의 결과가 달라집니다([클라이언트 / 서버 의미 일치](../client-server-parity.md#여전히-다를-수-있는-지점)).
+- 값을 직접 만들 때는 `relation`을 꼭 넣으세요. `match_all`에는 `true`나 `false`만, `mode`에는 `contains`, `exists`, `exact`만 적습니다. 다른 값을 보내면 서버가 400을 돌려줍니다.
+- `mode`는 연산자와 맞추세요. 어긋나면 두 모드의 결과가 달라집니다([클라이언트 / 서버 의미 일치](../client-server-parity.md#여전히-다를-수-있는-지점)).
 
 <a id="직접-만드는-판정--발주일-필터"></a>
 

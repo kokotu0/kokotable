@@ -180,10 +180,6 @@ export const readOrders: DemoRead<OrderRow> = (request, ctx) => {
  * - GET  `${DEMO_API}/lookups/…`         DemoLookups — 선택지 · 종속 필터 항목(`_shared/lookup.ts` 의 `lookup()`)
  */
 export interface DemoSchema {
-  /** 선택한 백엔드의 모델 선언 */
-  modelsSource: string;
-  /** 선택한 백엔드의 쿼리 선언 */
-  tableQuerySource: string;
   /** mermaid erDiagram */
   erDiagram: string;
   /** 표마다 행 수 */

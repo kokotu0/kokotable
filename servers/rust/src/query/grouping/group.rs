@@ -15,6 +15,8 @@ use indexmap::IndexMap;
 use sea_query::{Alias, Expr, ExprTrait, NullOrdering, Order, Query};
 use serde_json::Value;
 
+const RELATION_KEY: &str = "관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다";
+
 pub(crate) struct Level<'a> {
     pub(crate) key: String,
     scalar: Scalar<'a>,
@@ -73,6 +75,10 @@ pub(crate) fn plan_grouping<'a>(
     request: &TableRequest,
 ) -> Result<Option<GroupPlan<'a>>, TableError> {
     if request.grouping.is_empty() {
+        // 모르는 척하면 그룹 하나를 물은 자리에 모든 행이 나간다
+        if request.group_expansion.as_ref().is_some_and(|expansion| !expansion.path.is_empty()) {
+            return Err(TableError::bad_request("groupExpansion.path: 묶지 않은 요청에는 펼칠 그룹이 없다"));
+        }
         return Ok(None);
     }
     let transforms = request.grouping_transforms.as_ref();
@@ -84,9 +90,6 @@ pub(crate) fn plan_grouping<'a>(
     // 묶는 단위가 있으면 그 단위의 값으로 묶고 펼친다 — group_value 도 변환한 값이다
     let mut levels = Vec::new();
     for path in &request.grouping {
-        if path.trim().is_empty() {
-            continue;
-        }
         // 그룹 축은 group_value 로 값이 그대로 나간다 — 해석 전에 허용 검사
         ctx.authorize(path, "grouping")?;
         // 1:N 경로는 Node와 같이 400이다. Python만 자식마다 펼쳐 묶는다.
@@ -95,13 +98,12 @@ pub(crate) fn plan_grouping<'a>(
             Some(Target::Scalar(_)) => ctx.invalid.push(format!(
                 "grouping 경로 오류 - {path}: 1:N 관계의 열로는 묶을 수 없다 — 부모 행이 자식 수만큼 겹친다"
             )),
-            // 관계 자체(값 열이 아님)에는 묶는 단위를 씌울 수 없다 — 조용히 평평한 행을 내지 않는다
             Some(Target::Relation(_)) if transforms.is_some_and(|map| map.contains_key(path)) => {
                 return Err(TableError::bad_request(format!(
                     "groupingTransforms: 열 타입에 맞지 않는 단위 — '{path}'"
                 )));
             }
-            _ => {}
+            _ => ctx.invalid.push(format!("grouping 경로 오류 - {path}: {RELATION_KEY}")),
         }
     }
     if levels.is_empty() {
@@ -127,7 +129,11 @@ pub(crate) fn plan_grouping<'a>(
                 item.key
             )));
         }
-        let Some(Target::Scalar(scalar)) = ctx.resolve(&item.key) else { continue };
+        let Some(Target::Scalar(scalar)) = ctx.resolve(&item.key) else {
+            // 건너뛰면 펼치지 않은 그룹의 행까지 나간다
+            ctx.invalid.push(format!("{}: {RELATION_KEY}", item.key));
+            continue;
+        };
         if scalar.child.is_some() {
             return Err(TableError::bad_request("groupExpansion.path: 1:N 관계의 열로는 묶을 수 없다"));
         }
@@ -154,7 +160,7 @@ pub(crate) async fn group_nodes(
     let mut agg_ctx = Ctx::new(ctx.table, ctx.dialect);
     agg_ctx.vcs = ctx.vcs.clone();
     for (key, functions) in request.aggregation.iter().flat_map(|map| map.iter()) {
-        if key == path || key.contains('.') || is_skipped_aggregation_key(ctx.table, key) {
+        if key == path || is_skipped_aggregation_key(ctx.table, key) {
             continue;
         }
         let Some(Target::Scalar(target)) = agg_ctx.resolve(key) else { continue };

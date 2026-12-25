@@ -7,7 +7,7 @@ export interface ConformanceExpect {
   rows?: Array<Record<string, unknown>>;
   groups?: Array<{ path?: Array<{key: string; value: unknown}>; value: unknown; count: number; aggregates?: Record<string, Record<string, unknown>> }>;
   pivot?: Array<{ dims: Record<string, unknown>; values: Record<string, number> }>;
-  error?: { status: number; detailPrefix?: string; detailContains?: string };
+  error?: { status: number; detail?: string; detailPrefix?: string; detailContains?: string };
   /** 응답 `meta.globalFilterFields`(집합) — 전역 검색이 실제로 본 열 */
   globalFilterFields?: string[];
 }
@@ -20,6 +20,8 @@ export interface ConformanceCase {
   request: Record<string, unknown>;
   requestRef?: string;
   note?: string;
+  /** 이 기능이 없는 서버는 기대값 대신 400 이어야 한다 */
+  needs?: "lists";
   pivot?: Record<string, unknown>;
   knownClientGap?: string;
   expect: ConformanceExpect;
@@ -69,6 +71,8 @@ export function loadTables(): Record<string, TableDecl>;
 export function loadRows(): Record<string, Array<Record<string, unknown>>>;
 export function isOrdered(c: ConformanceCase): boolean;
 export function sameValue(expected: unknown, actual: unknown): boolean;
+/** `without` 의 기능이 필요한 케이스를 그 기능이 없는 서버의 기대(400)로 바꾼다. */
+export function withoutFeatures(cases: ConformanceCase[], without: string[]): ConformanceCase[];
 export function compareCase(c: ConformanceCase, actual: ActualResult, primaryKey?: string): string[];
 export function fromTableResponse(body: unknown, primaryKey?: string): ActualResult;
 export function fromPivotResponse(body: unknown): ActualResult;

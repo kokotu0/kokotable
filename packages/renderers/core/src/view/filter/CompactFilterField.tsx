@@ -7,6 +7,7 @@ import { useRef } from "react";
 import type { FilterField } from "kokotable/engine";
 import { useCompactFilter, useRenderer } from "kokotable/renderers/core";
 import { useSlotClass } from "../kit";
+import { useFilterInputClass } from "./filterInputClass";
 import { PlusIcon, SlidersIcon, XIcon } from "../icons";
 import { FilterInput, resolveFilterChip } from "./FilterInput";
 
@@ -22,7 +23,7 @@ export const CompactFilterField = replaceable("CompactFilterField", function Com
   const summary = compact.isActive && chip ? chip(field.value, field.operator) : compact.summary;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const onOpenChange = (open: boolean) => (open ? compact.open(triggerRef.current) : compact.close());
-  const slot = useSlotClass("filterInput", { columnId: field.id });
+  const slot = useFilterInputClass({ columnId: field.id });
   const popoverSlot = useSlotClass("filterPopover", { columnId: field.id });
   const name = typeof field.header === "string" ? field.header : field.id;
 

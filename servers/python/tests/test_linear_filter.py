@@ -8,14 +8,15 @@ Seed items (idx, order_idx, sku): (1, 1, A) (2, 1, B) (3, 2, A) (4, 4, C) (5, 5,
 from __future__ import annotations
 
 import pytest
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from koko_table_server import HTTPException, TableQuery, TableRequest
-from koko_table_server.query.filters.linear import DEFAULT_TARGET_FK, LinearFilter
+from kokotable_server import HTTPException, TableQuery, TableRequest
+from kokotable_server.query.filters.linear import DEFAULT_TARGET_FK, LinearFilter
 
+from .fields import fields
 from .models import Order
 
-ORDERS = TableQuery(Order, extra_paths=["items.idx", "items.sku", "items.quantity"])
+ORDERS = TableQuery(select(Order), request=fields(Order, "*", "items.idx", "items.sku", "items.quantity"))
 
 
 def value(**extra):
@@ -60,3 +61,24 @@ def test_a_number_beyond_64_bits_is_400(session: Session, field: str, number: in
     with pytest.raises(HTTPException) as error:
         ORDERS.run(session, request)
     assert error.value.status_code == 400
+
+
+@pytest.mark.parametrize("operator", ["linearExists", "linearContains", "linearExact"])
+@pytest.mark.parametrize("relation", [{}, {"relation": None}, {"relation": ""}, {"relation": 3}])
+@pytest.mark.parametrize("terms", [[{"target_idx": 3}], []])
+def test_a_value_without_a_relation_is_400(session: Session, operator: str, relation: dict, terms: list) -> None:
+    """어느 관계인지 모르는 조건은 걸 수 없다 — 모든 행이 나왔다."""
+    request = TableRequest.model_validate(
+        {"columnFilterFns": {"items": operator}, "columnFilters": [{"id": "items", "value": {**relation, "terms": terms}}]}
+    )
+    with pytest.raises(HTTPException) as error:
+        ORDERS.run(session, request)
+    assert error.value.status_code == 400
+    assert "선형결합 필터에는 relation 과 terms 가 필요하다" in error.value.detail
+
+
+def test_no_terms_is_no_condition(session: Session) -> None:
+    request = TableRequest.model_validate(
+        {"columnFilterFns": {"items": "linearContains"}, "columnFilters": [{"id": "items", "value": value(terms=[])}]}
+    )
+    assert len(ORDERS.run(session, request).data) == 5

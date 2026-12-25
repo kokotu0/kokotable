@@ -208,6 +208,46 @@
       }
     },
     {
+      "case": "equals [EMPTY, true] — 순서가 달라도 둘 중 하나",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": [
+              "EMPTY",
+              "true"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          13,
+          12,
+          10,
+          9,
+          7,
+          6,
+          4,
+          3,
+          1
+        ],
+        "rowCount": 9
+      }
+    },
+    {
       "case": "참거짓 열의 between 은 거짓 0 · 참 1 로 견준다",
       "table": "orders",
       "modes": [
@@ -398,6 +438,159 @@
         ],
         "rowCount": 5
       }
+    },
+    {
+      "case": "참거짓 글자의 공백 · 대문자",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": " TRUE "
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          4,
+          6,
+          9,
+          10,
+          13
+        ],
+        "rowCount": 6
+      }
+    },
+    {
+      "case": "참거짓 0",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": 0
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          2,
+          5,
+          8,
+          11,
+          14
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "case": "참거짓 목록과 빈 칸",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "paid",
+            "value": [
+              true,
+              "EMPTY"
+            ]
+          }
+        ],
+        "columnFilterFns": {
+          "paid": "equals"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          3,
+          4,
+          6,
+          7,
+          9,
+          10,
+          12,
+          13
+        ],
+        "rowCount": 9
+      }
+    },
+    {
+      "case": "참거짓 칸에 크기 비교는 400",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "paid", "value": false}], "columnFilterFns": {"paid": "greaterThan"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detail": "paid: 크기 비교(greaterThan)는 숫자 · 날짜 열에만 쓸 수 있다"}}
+    },
+    {
+      "case": "in — 참거짓 칸",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "paid", "value": [true]}], "columnFilterFns": {"paid": "in"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 4, 6, 9, 10, 13], "rowCount": 6}
+    },
+    {
+      "case": "notIn — 값 없는 칸은 남지 않는다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "paid", "value": [true]}], "columnFilterFns": {"paid": "notIn"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 5, 8, 11, 14], "rowCount": 5}
+    },
+    {
+      "case": "inArrayFilter — 참거짓 칸의 값과 EMPTY",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "paid", "value": ["false", "EMPTY"]}], "columnFilterFns": {"paid": "inArrayFilter"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [2, 3, 5, 7, 8, 11, 12, 14], "rowCount": 8}
     }
   ]
 }

@@ -2,12 +2,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState, type ComponentType } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
-import { defineTable } from "../../../packages/core/src/definition/types";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
+import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useGrouping, useTableSearch, type ContentSource } from "kokotable/engine";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource, paginationSource, runClientPivot } from "kokotable/engine";
 import { FilterArea, KokoProvider, Pagination, PivotTable, TableContent, type KokoTableSlotProps, type PaginationProps as PaginationProps, type TableContentProps } from "#kit";
 import { KOKO_SLOT_CLASSES, KOKO_STATE_CLASSES } from "kokotable/renderers/core";
@@ -16,7 +15,7 @@ import { combineSlotValues, mergeSlotProps, resolveSlotValue } from "../../../pa
 import { expandColumn } from "../../../packages/renderers/core/src/view/columns/displayColumns";
 import { VirtualPivotTable } from "#kit/virtual";
 import { renderers } from "../../unit/rendererKits";
-import { helper, makeColumns, makeRows, rows, useScreen, type Row } from "./fixture";
+import { makeColumns, makeRows, rows, useScreen, type Row } from "./fixture";
 
 // 키트 기본값을 보는 시험은 첫 키트의 렌더러로 감싸 그린다
 const { kit, renderer: kitRenderer } = renderers[0]!;
@@ -139,9 +138,9 @@ describe("표 본체의 자리 — class 와 스타일이 닿는다", () => {
 
   it("footerCell", () => {
     function Harness() {
-      const columns = useMemo(() => buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }).setProps({ footer: "합계" }),
-        helper.number({ key: "amount", header: "금액" }),
+      const columns = useMemo(() => defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처", props: { footer: "합계" } },
+        { type: "number", key: "amount", header: "금액" },
       ]), []);
       const { table, data } = useScreen({ columns });
       return (
@@ -306,8 +305,8 @@ describe("표 본체의 자리 — class 와 스타일이 닿는다", () => {
 
   it("TableScreen 이 slotProps 를 표 본체에 넘긴다", () => {
     function Screen() {
-      const definition = useMemo(() => defineTable<Row>({ key: "slot-screen", columns: makeColumns(), data: rows }), []);
-      return <KokoTableScreen bundle={useTableFromDefinition(definition)} slotProps={{ row: { className: "from-screen" } }} />;
+      const definition = useMemo(() => tableOptions<Row>({ key: "slot-screen", columns: makeColumns(), data: rows }), []);
+      return <KokoTableScreen bundle={useClientTable(definition)} slotProps={{ row: { className: "from-screen" } }} />;
     }
     render(<Screen />);
     expect(bodyRows().length).toBeGreaterThan(0);
@@ -375,10 +374,10 @@ describe("둘레의 자리 — KokoTableScreen 이 모든 자리에 넘긴다", 
 
   // 묶기 막대는 묶음이 있을 때만 보인다 — 막대 자리를 보는 시험만 처음 묶기를 준다
   function Screen({ slotProps, grouped = false }: { slotProps: KokoTableSlotProps<Row>; grouped?: boolean }) {
-    const definition = useMemo(() => defineTable<Row>({
+    const definition = useMemo(() => tableOptions<Row>({
       key: "slot-surround", columns: makeColumns(), data: rows, grouping: { enabled: true, ...(grouped ? { initial: ["channel"] } : {}) },
     }), [grouped]);
-    return <KokoTableScreen bundle={useTableFromDefinition(definition)} title="주문" slotProps={slotProps} />;
+    return <KokoTableScreen bundle={useClientTable(definition)} title="주문" slotProps={slotProps} />;
   }
 
   it("slotProps 없이도 둘레의 자리마다 koko-<자리> class 가 붙는다", () => {
@@ -478,10 +477,10 @@ describe("둘레의 자리 — KokoTableScreen 이 모든 자리에 넘긴다", 
 
   it("paginationProps.style 위에 자리 pagination 이 얹히고, 같은 속성이면 자리 값이 이긴다", () => {
     function Paged() {
-      const definition = useMemo(() => defineTable<Row>({ key: "slot-pagination-style", columns: makeColumns(), data: rows }), []);
+      const definition = useMemo(() => tableOptions<Row>({ key: "slot-pagination-style", columns: makeColumns(), data: rows }), []);
       return (
         <KokoTableScreen
-          bundle={useTableFromDefinition(definition)}
+          bundle={useClientTable(definition)}
           paginationProps={{ style: { backgroundColor: RED, color: RED } }}
           slotProps={{ pagination: { style: { backgroundColor: PINK } } }}
         />
@@ -495,10 +494,10 @@ describe("둘레의 자리 — KokoTableScreen 이 모든 자리에 넘긴다", 
 
   it("contentProps·paginationProps 의 slotProps 는 화면의 slotProps 를 갈아 끼우지 않고 그 위에 얹힌다", () => {
     function Layered() {
-      const definition = useMemo(() => defineTable<Row>({ key: "slot-layered", columns: makeColumns(), data: rows }), []);
+      const definition = useMemo(() => tableOptions<Row>({ key: "slot-layered", columns: makeColumns(), data: rows }), []);
       return (
         <KokoTableScreen
-          bundle={useTableFromDefinition(definition)}
+          bundle={useClientTable(definition)}
           slotProps={{ row: { className: "screen-row" }, pagination: { className: "screen-pagination" } }}
           contentProps={{ slotProps: { row: { className: "content-row" } } }}
           paginationProps={{ slotProps: { pagination: { className: "own-pagination" } } }}
@@ -520,10 +519,10 @@ describe("둘레의 자리 — KokoTableScreen 이 모든 자리에 넘긴다", 
       return <div data-testid="own-pagination"><Default {...props} /></div>;
     }
     function Swapped() {
-      const definition = useMemo(() => defineTable<Row>({ key: "slot-swapped", columns: makeColumns(), data: rows }), []);
+      const definition = useMemo(() => tableOptions<Row>({ key: "slot-swapped", columns: makeColumns(), data: rows }), []);
       return (
         <KokoTableScreen
-          bundle={useTableFromDefinition(definition)}
+          bundle={useClientTable(definition)}
           components={{ Pagination: OwnPagination as never }}
           slotProps={{ pagination: { className: "my-pagination" } }}
         />
@@ -538,8 +537,8 @@ describe("둘레의 자리 — KokoTableScreen 이 모든 자리에 넘긴다", 
 
 describe("Provider defaults.filterInput — 필터 입력 모양 기본값", () => {
   function Screen({ slotProps }: { slotProps?: KokoTableSlotProps<Row> }) {
-    const definition = useMemo(() => defineTable<Row>({ key: "filter-input-defaults", columns: makeColumns(), data: rows }), []);
-    return <KokoTableScreen bundle={useTableFromDefinition(definition)} slotProps={slotProps} />;
+    const definition = useMemo(() => tableOptions<Row>({ key: "filter-input-defaults", columns: makeColumns(), data: rows }), []);
+    return <KokoTableScreen bundle={useClientTable(definition)} slotProps={slotProps} />;
   }
   const filterInputs = () => {
     const inputs = Array.from(document.querySelectorAll(`.${KOKO_SLOT_CLASSES.filterInput}`)) as HTMLElement[];
@@ -605,10 +604,9 @@ describe("Provider defaults.filterInput — 필터 입력 모양 기본값", () 
 });
 
 describe("filterPopover — 요약 필터의 팝오버", () => {
-  const h = createColumnHelper<{ idx: number; planned_process_date: string }>();
   function Area({ slotProps }: { slotProps?: KokoTableSlotProps }) {
     const columns = useMemo(() => {
-      return buildColumns([h.date({ key: "planned_process_date", header: "예정일", filter: { layout: "compact" } })]);
+      return defineColumns<{ idx: number; planned_process_date: string }>([{ type: "date", key: "planned_process_date", header: "예정일", filter: { layout: "compact" } }]);
     }, []);
     const search = useTableSearch({ columns });
     return <FilterArea source={search} direction="grid" slotProps={slotProps} />;
@@ -675,8 +673,8 @@ describe("KokoTableProvider slotProps — 앱 전체 값", () => {
     const onRow = vi.fn();
     const onPagination = vi.fn();
     function Screen() {
-      const definition = useMemo(() => defineTable<Row>({ key: "slot-provider-once", columns: makeColumns(), data: rows }), []);
-      return <KokoTableScreen bundle={useTableFromDefinition(definition)} />;
+      const definition = useMemo(() => tableOptions<Row>({ key: "slot-provider-once", columns: makeColumns(), data: rows }), []);
+      return <KokoTableScreen bundle={useClientTable(definition)} />;
     }
     render(
       <KokoProvider slotProps={{ row: { onClick: onRow }, pagination: { onClick: onPagination }, filterInput: { className: "app-input" } }}>
@@ -758,9 +756,9 @@ describe("combineSlotValues — 두 겹 합치기", () => {
 });
 
 describe("상태 class — koko-selected · koko-editing · koko-error · koko-pinned", () => {
-  const editableColumns = () => buildColumns<Row>([
-    helper.text({ key: "customer", header: "거래처" }).setEdit(true),
-    helper.number({ key: "amount", header: "금액" }).setEdit(true),
+  const editableColumns = () => defineColumns<Row>([
+    { type: "text", key: "customer", header: "거래처", edit: true },
+    { type: "number", key: "amount", header: "금액", edit: true },
   ]);
 
   it("상수 이름이 정한 그대로다", () => {
@@ -891,10 +889,10 @@ describe("피벗 표의 자리 — headerCell · row · cell · totalRow", () =>
 
 describe("밀도가 표 밖까지 — 필터 구역·페이지네이션 여백", () => {
   function Screen({ density }: { density?: "compact" | "comfortable" | "spacious" }) {
-    const definition = useMemo(() => defineTable<Row>({
+    const definition = useMemo(() => tableOptions<Row>({
       key: `surround-density-${density ?? "none"}`, columns: makeColumns(), data: rows,
     }), [density]);
-    return <KokoTableScreen bundle={useTableFromDefinition(definition)} title="주문" density={density} />;
+    return <KokoTableScreen bundle={useClientTable(definition)} title="주문" density={density} />;
   }
   const filterBox = () => document.querySelector(`.${KOKO_SLOT_CLASSES.filter}`) as HTMLElement;
   const paginationBox = () => document.querySelector(`.${KOKO_SLOT_CLASSES.pagination}`) as HTMLElement;
@@ -979,10 +977,9 @@ describe("자리마다 — 앞에서 보지 않은 함수 꼴 값과 style 가 �
 
   // 판의 색·폭은 jsdom 이 규칙 순서로만 이기게 해서 볼 수 없다 — 뿌리(Modal)에 같은 class 로 합쳐지는 z-index 로 style 가 닿았는지 본다
   it("filterPopover 의 style 가 팝오버 뿌리에 닿는다", () => {
-    const h = createColumnHelper<{ idx: number; planned_process_date: string }>();
     function Area() {
       const columns = useMemo(() => {
-        return buildColumns([h.date({ key: "planned_process_date", header: "예정일", filter: { layout: "compact" } })]);
+        return defineColumns<{ idx: number; planned_process_date: string }>([{ type: "date", key: "planned_process_date", header: "예정일", filter: { layout: "compact" } }]);
       }, []);
       const search = useTableSearch({ columns });
       return <FilterArea source={search} direction="grid" slotProps={{ filterPopover: { style: { zIndex: 1999 } } }} />;
@@ -995,10 +992,10 @@ describe("자리마다 — 앞에서 보지 않은 함수 꼴 값과 style 가 �
 
   it("contextMenu · columnMenu 의 style 가 메뉴 뿌리에 닿는다", () => {
     function Screen() {
-      const definition = useMemo(() => defineTable<Row>({ key: "slot-menu-style", columns: makeColumns(), data: rows }), []);
+      const definition = useMemo(() => tableOptions<Row>({ key: "slot-menu-style", columns: makeColumns(), data: rows }), []);
       return (
         <KokoTableScreen
-          bundle={useTableFromDefinition(definition)}
+          bundle={useClientTable(definition)}
           slotProps={{ contextMenu: { style: { zIndex: 1998 } }, columnMenu: { style: { zIndex: 1997 } } }}
         />
       );

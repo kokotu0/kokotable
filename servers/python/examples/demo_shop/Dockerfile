@@ -1,5 +1,5 @@
 # 문서 놀이터의 데모 백엔드 — Cloud Run 이미지. 빌드 맥락은 저장소 루트다.
-#   docker build -f servers/python/examples/demo_shop/Dockerfile -t koko-table-demo .      # 저장소 맨 위에서
+#   docker build -f servers/python/examples/demo_shop/Dockerfile -t kokotable-demo .      # 저장소 맨 위에서
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

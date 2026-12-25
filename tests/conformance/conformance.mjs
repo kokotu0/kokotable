@@ -3,16 +3,17 @@
 //
 //   npm run conformance -- http://127.0.0.1:8790             # 서버 케이스 전부
 //   npm run conformance -- http://127.0.0.1:8790 --area text  # 영역 하나(케이스 파일 이름)
+//   npm run conformance -- http://127.0.0.1:8790 --without lists  # 목록 기능이 없는 백엔드 — needs: "lists" 케이스는 400 이어야 한다
 //
 // 약속(tests/conformance/README.md 'HTTP'): POST {base}/{table}/query 에 TableRequest → TableResponse,
 // POST {base}/{table}/pivot 에 {request, spec} → PivotLongResult, 잘못된 요청은 400 {detail}.
 // 하나라도 다르면 무엇이 어떻게 다른지 적고 1 로 끝난다.
 import { writeFileSync } from "node:fs";
-import { compareCase, fromPivotResponse, fromTableResponse, loadCases, loadTables } from "./compare.mjs";
+import { compareCase, fromPivotResponse, fromTableResponse, loadCases, loadTables, withoutFeatures } from "./compare.mjs";
 
 function usage(message) {
   if (message) console.error(message);
-  console.error("쓰는 법: npm run conformance -- <백엔드 주소> [--area <영역>] [--case <이름 일부>]");
+  console.error("쓰는 법: npm run conformance -- <백엔드 주소> [--area <영역>] [--case <이름 일부>] [--without lists]");
   process.exit(2);
 }
 
@@ -29,7 +30,9 @@ const only = option("--case");
 const output = option("--responses");
 const responses = [];
 const tables = loadTables();
-const cases = loadCases().filter((c) => c.modes.includes("server") && (!area || c.area === area) && (!only || c.case.includes(only)));
+const without = option("--without")?.split(",") ?? [];
+if (without.some((name) => name !== "lists")) usage(`모르는 기능: ${without.join(",")}`);
+const cases = withoutFeatures(loadCases(), without).filter((c) => c.modes.includes("server") && (!area || c.area === area) && (!only || c.case.includes(only)));
 if (cases.length === 0) usage("고른 케이스가 없다");
 
 async function post(url, body) {

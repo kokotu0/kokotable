@@ -16,9 +16,9 @@ from typing import Optional
 import pytest
 from pydantic import BaseModel
 from sqlalchemy import event
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from koko_table_server import (
+from kokotable_server import (
     AggFunc,
     ColumnSpec,
     GroupPaginationSpec,
@@ -29,7 +29,7 @@ from koko_table_server import (
     TableRequest,
     ValueSpec,
 )
-from koko_table_server.pivot import Fact, PivotBuilder
+from kokotable_server.pivot import Fact, PivotBuilder
 
 from .models import Order, OrderStatus
 
@@ -44,7 +44,7 @@ class OrderOut(BaseModel):
     region: Optional[str] = None
 
 
-ORDERS = TableQuery(Order, OrderOut)
+ORDERS = TableQuery(select(Order), response=OrderOut)
 
 
 def spec(**kw) -> PivotSpec:
@@ -191,7 +191,7 @@ class OrderDatedOut(OrderOut):
 
 def test_year_month_and_year_quarter_axes(session: Session) -> None:
     """연*100+월 · 연*10+분기 — 해를 넘는 달이 섞이지 않고, 값 순서가 곧 시간 순서다."""
-    result = TableQuery(Order, OrderDatedOut).pivot(
+    result = TableQuery(select(Order), response=OrderDatedOut).pivot(
         session,
         PivotSpec(
             axes=(
@@ -309,7 +309,7 @@ def by_created_at(value) -> PivotSpec:
 
 def test_the_sort_column_value_is_read_as_the_column_type(session: Session) -> None:
     """응답의 시각 글자를 그대로 되보내도 그 열로 정렬한다 — PostgreSQL 은 글자와 시각을 견주지 못해 500 이었다."""
-    dated = TableQuery(Order, OrderOut, extra_paths=["created_at"])
+    dated = TableQuery(select(Order), response=OrderOut)
     assert set(row_values(dated.pivot(session, by_created_at("2026-01-20T09:00:00")))) == {"부산"}
     with pytest.raises(HTTPException) as error:
         dated.pivot(session, by_created_at("abc"))
@@ -320,7 +320,7 @@ def test_the_sort_column_value_is_read_as_the_column_type(session: Session) -> N
 @pytest.mark.parametrize("value", ["2026-01-10T09:00:00", "2026-01-10 09:00:00"])
 def test_rows_follow_the_sort_column_value_with_or_without_pages(session: Session, value, paged) -> None:
     """쪽을 나누지 않으면 시각을 글자로 견줘 'T' 로 적은 값(응답이 준 꼴)이 아무 칸과도 맞지 않았다."""
-    dated = TableQuery(Order, OrderOut, extra_paths=["created_at"])
+    dated = TableQuery(select(Order), response=OrderOut)
     pivot = by_created_at(value)
     pivot.group_pagination = GroupPaginationSpec(enabled=paged, page_size=10)
     assert row_values(dated.pivot(session, pivot))[0] == "서울"
@@ -330,7 +330,7 @@ def test_a_wrong_sort_column_value_is_400_without_pages_too(session: Session) ->
     pivot = by_created_at("abc")
     pivot.group_pagination = None
     with pytest.raises(HTTPException) as error:
-        TableQuery(Order, OrderOut, extra_paths=["created_at"]).pivot(session, pivot)
+        TableQuery(select(Order), response=OrderOut).pivot(session, pivot)
     assert error.value.status_code == 400
 
 
@@ -344,9 +344,8 @@ def test_the_sort_column_is_on_the_column_axis_even_if_a_row_has_its_name(sessio
     assert [fact.values["amount@@SUM"] for fact in ORDERS.pivot(session, pivot).facts] == [800]
 
 
-@pytest.mark.parametrize("run", ["execute", "execute_long"])
-def test_the_builder_rejects_a_page_beyond_the_cap_before_any_query(run) -> None:
+def test_the_builder_rejects_a_page_beyond_the_cap_before_any_query() -> None:
     pivot = spec(group_pagination=GroupPaginationSpec(enabled=True, page=2**63 - 1, page_size=10))
     with pytest.raises(HTTPException) as error:
-        getattr(PivotBuilder(None).from_model(Order).pivot(pivot), run)()
+        PivotBuilder(None).from_query(select(Order)).pivot(pivot).execute_long()
     assert error.value.status_code == 400

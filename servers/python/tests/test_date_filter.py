@@ -7,11 +7,11 @@ DB 없이 SQL 표현식 문자열로 검증한다 — 경계는 "어떤 비교�
 from datetime import date, datetime
 
 import pytest
-from koko_table_server.errors import HTTPException
+from kokotable_server.errors import HTTPException
 from sqlalchemy import Column, DateTime, Integer, MetaData, Table
 
-from koko_table_server.query.filters.date import DateFilter
-from koko_table_server.query.filters.date import PERIODS, resolve_period
+from kokotable_server.query.filters.date import DateFilter
+from kokotable_server.query.filters.date import PERIODS, resolve_period
 
 _t = Table("t", MetaData(), Column("idx", Integer), Column("d", DateTime))
 COL = _t.c.d
@@ -169,7 +169,7 @@ class TestBetweenShapeMismatch:
 
 
 class TestDateObjects:
-    """서버 코드의 `add_column_filter(path, op, date(...))` — 객체도 같은 값을 적은 글자와 같은 조건이다."""
+    """서버 코드가 만든 요청의 값 — 날짜 객체도 같은 값을 적은 글자와 같은 조건이다."""
 
     @pytest.mark.parametrize("value", [date(2025, 1, 31), datetime(2025, 1, 31), datetime(2025, 1, 31, 18, 30)])
     @pytest.mark.parametrize(

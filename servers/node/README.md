@@ -1,14 +1,14 @@
-# koko-table-server-node
+# kokotable-server
 
 kokotable의 서버 모드(`useKokoTable({ getRows })`)가 보내는 `TableRequest`를 SQL로 바꿔 `TableResponse`를 돌려주는 **Node 백엔드**입니다. 쿼리는 [Kysely](https://kysely.dev)로 만들고 SQLite(better-sqlite3)와 PostgreSQL(pg)에서 실행합니다. 처음 쓴다면 [Node 백엔드 안내서](../../demo-site/docs/guides/backend-node.md)부터 읽으세요.
 
-웹 프레임워크에 의존하지 않습니다. `runTableRequest`는 본문을 받아 결과 객체를 돌려주고, Express는 `examples/`에서만 씁니다. 기준 구현인 Python 서버와 결과가 같은지는 [공통 시험 묶음](#공통-시험-묶음-돌리기) 444건으로 확인합니다.
+웹 프레임워크에 의존하지 않습니다. `runTableRequest`는 본문을 받아 결과 객체를 돌려주고, Express는 `examples/`에서만 씁니다. 기준 구현인 Python 서버와 결과가 같은지는 [공통 시험 묶음](#공통-시험-묶음-돌리기) 665건으로 확인합니다.
 
 | 저장소 폴더 | 내용 |
 |---|---|
-| `servers/python/` | Python 백엔드 `koko-table-server`(SQLAlchemy, 기준 구현) |
-| `servers/node/` | 이 패키지 — Node 백엔드 `koko-table-server-node`(Kysely) |
-| `servers/rust/` | Rust 백엔드 `koko-table-server-rs`(SeaQuery) |
+| `servers/python/` | Python 백엔드 `kokotable-server`(SQLAlchemy, 기준 구현) |
+| `servers/node/` | 이 패키지 — Node 백엔드 `kokotable-server`(Kysely) |
+| `servers/rust/` | Rust 백엔드 `kokotable-server`(SeaQuery) |
 | `servers/java/` | Java 백엔드(JDBC) |
 
 ## 설치
@@ -19,17 +19,17 @@ kokotable의 서버 모드(`useKokoTable({ getRows })`)가 보내는 `TableReque
 # 앱 폴더에서 실행
 git clone https://github.com/kokotu0/kokotable.git
 (cd kokotable/servers/node && npm ci && npm pack)
-npm install ./kokotable/servers/node/koko-table-server-node-0.1.0.tgz kysely@0.29 better-sqlite3   # Postgres면 better-sqlite3 대신 pg@8
+npm install ./kokotable/servers/node/kokotable-server-0.103.0.tgz kysely@0.29 better-sqlite3   # Postgres면 better-sqlite3 대신 pg@8
 ```
 
 Node 24 이상, ESM입니다. `kysely`와 드라이버(`better-sqlite3` · `pg`)는 앱에 설치한 버전을 씁니다(peer).
 
 ## 표 선언
 
-조회할 수 있는 열은 **서버 코드에** 적습니다(Python의 `TableQuery(model, response_model)`과 같습니다). 화면의 열 정의에 열을 하나 더해도 숨겨야 할 열이 나가지 않습니다.
+조회할 수 있는 열은 **서버 코드에** 적습니다(Python의 `TableQuery`에 적는 `request` 모델과 같습니다). 화면의 열 정의에 열을 하나 더해도 숨겨야 할 열이 나가지 않습니다.
 
 ```ts
-import { defineTable } from "koko-table-server-node";
+import { defineTable } from "kokotable-server";
 
 export const customers = defineTable({
   name: "customers",
@@ -97,7 +97,7 @@ export const orders = defineTable({
 ```ts
 import Database from "better-sqlite3";
 import { Kysely, SqliteDialect } from "kysely";
-import { registerSqliteFunctions, runTableRequest, runPivot, TableQueryError } from "koko-table-server-node";
+import { registerSqliteFunctions, runTableRequest, runPivot, TableQueryError } from "kokotable-server";
 
 // SQLite에는 regexp_replace가 없어 연결마다 등록합니다(fuzzy 필터와 전역 검색에 필요)
 const database = registerSqliteFunctions(new Database("app.db"));
@@ -148,7 +148,7 @@ app.use((error, _req, res, _next) => {
 app.listen(8791, "127.0.0.1");
 ```
 
-바로 실행할 수 있는 예제는 `examples/express.ts`입니다. 공통 시험용 데이터로 여섯 표를 엽니다: `npx tsx examples/express.ts --port 8791` (Postgres면 `--pg postgresql://…`).
+바로 실행할 수 있는 예제는 `examples/express.ts`입니다. 공통 시험용 데이터로 열 표를 엽니다: `npx tsx examples/express.ts --port 8791` (Postgres면 `--pg postgresql://…`).
 
 ## 문서 사이트의 쇼핑몰 데모
 
@@ -162,7 +162,7 @@ npx tsx examples/demo-shop.ts --db "$DB" --port 8766
 
 Node 서버는 이 파일을 읽기 전용으로 엽니다. 파일이 없으면 새로 만들지 않고 멈춥니다. `127.0.0.1`에서만 열리고, 브라우저 요청도 이 컴퓨터의 주소에서 온 것만 받습니다. `--port 0`을 주면 빈 포트를 골라 실제 주소를 출력합니다.
 
-`orders`, `customers`, `products`, `order_items` 각각에 `POST /<표>/query`와 `GET /<표>/all`을 엽니다. 응답의 `meta.debug.sql`은 SQLite가 실제로 실행한 문장입니다. `GET /schema`는 표 선언의 TypeScript 소스, ER 도식, 건수와 앞 다섯 행을 돌려줍니다. `GET /health`와 `GET /lookups/{regions,categories,products,customers}`도 있습니다.
+`orders`, `customers`, `products`, `order_items` 각각에 `POST /<표>/query`와 `GET /<표>/all`을 엽니다. 응답의 `meta.debug.sql`은 SQLite가 실제로 실행한 문장입니다. `GET /schema`는 ER 도식, 건수와 앞 다섯 행을 돌려줍니다. `GET /health`와 `GET /lookups/{regions,categories,products,customers}`도 있습니다.
 
 ## 요청과 응답
 
@@ -208,10 +208,6 @@ Node 서버는 이 파일을 읽기 전용으로 엽니다. 파일이 없으면 
 
 요청 본문은 계약 스키마(`contract/table-request.schema.json`, 빌드할 때 포함)로 먼저 검사합니다. 모르는 키도 400입니다. 필터 연산자와 값의 뜻(NULL, 날짜 경계, 텍스트 논리식 등)은 [`tests/conformance/README.md`](../../tests/conformance/README.md)에 있습니다.
 
-## 코어 규칙을 패키지에 넣는 법
-
-연산자 표, 텍스트 논리식(`∨ ∧ ¬`), 값 읽기, 상대 기간, 검색어 정규화는 프런트엔드 코어의 파일(`packages/core/src/filters/`와 `utils/{compare,getValue}.ts`)을 그대로 씁니다. npm의 `kokotable`은 React가 필수라 의존하지 않습니다. `src/query/filters/common.ts`만 코어 파일을 상대 경로로 가져오고, `npm run build`(tsup)가 그 파일들과 계약 스키마를 `dist/index.js`에 넣습니다. `tests/bundle.test.ts`는 결과 파일에 React · @tanstack · @mui가 들어가지 않는지 확인합니다.
-
 ## 공통 시험 묶음 돌리기
 
 ```bash
@@ -232,7 +228,8 @@ sh tests/conformance/conformance-pg.sh -- sh servers/node/scripts/conformance-ht
 
 | 경우 | Node | Python |
 |---|---|---|
-| 계약에 없는 최상위 키 | 400 | 무시 |
-| 1:N 관계의 열로 그룹이나 피벗을 요청 | 400 | 자식 행마다 한 줄로 계산(부모 행이 겹침) |
+| 1:N 관계의 열로 그룹이나 피벗을 요청 | 400 | 자식의 값으로 묶고 부모는 그룹마다 한 번만 셈 |
+| 목록을 줄인 열(`items.qty:sum`), 목록 안의 목록(`items.parts`)에 거는 필터 | 400 | 지원 |
+| 사용자별 조건(`where`)을 빠뜨렸을 때 | 모든 행을 조회 | 라우터에서는 오류 |
 | 조회할 수 있는 관계 | `customer.name`과 `items.product.name`까지 | 세 단계까지 |
-| 선형 필터(`linear*`)의 대상 | 1:N 관계의 자식 열 | 자식에 연결된 열까지 |
+| 선형 필터(`linear*`)의 대상 | 연결된 행에 바로 있는 열 | 그 행에 연결된 열까지 |

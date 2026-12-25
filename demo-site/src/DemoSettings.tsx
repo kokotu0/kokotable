@@ -1,9 +1,10 @@
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  installed, configuredBackends, setSiteMode, BACKEND_LABEL, DEMO_APIS, DEMO_BATCH_SIZES, GROUPED_MODE_LABEL, RENDERER_LABEL, SEARCH_MODE_LABEL, THEME_LABEL,
+  installed, configuredBackends, setSiteMode, BACKEND_LABEL, DEMO_APIS, DEMO_BATCH_SIZES, CODE_CONNECT_LABEL, CODE_DB_LABEL, CODE_SCOPE_LABEL, GROUPED_MODE_LABEL, RENDERER_LABEL, SEARCH_MODE_LABEL, THEME_LABEL,
   demoShareUrl, SERVER_GUIDE, STATIC_SITE, resetDemoSettings, updateDemoSettings, useDemoSettings, useSiteMode,
 } from "./siteMode";
 import { docHref } from "./links";
+import { serverCode } from "./serverFiles";
 import { choosePalette, PALETTES, useSiteTheme, type PaletteKey } from "./theme";
 
 // 설정 창을 열 때만 미리보기와 예시 주문을 불러온다.
@@ -22,6 +23,9 @@ const densities = [["compact", "촘촘"], ["comfortable", "보통"], ["spacious"
 const spacings = [["tight", "좁게"], ["normal", "보통"], ["wide", "넓게"]] as const;
 // 여백을 고르지 않으면 밀도가 정한 좌우 여백(8 · 12 · 16px)이라 그 단계가 체크된다
 const SPACING_OF = { compact: "tight", comfortable: "normal", spacious: "wide" } as const;
+const codeDbs = (["sqlite", "postgres"] as const).map((key) => [key, CODE_DB_LABEL[key]] as const);
+const codeConnects = (["router", "route"] as const).map((key) => [key, CODE_CONNECT_LABEL[key]] as const);
+const codeScopes = (["open", "scoped"] as const).map((key) => [key, CODE_SCOPE_LABEL[key]] as const);
 const lineOptions = [["kit", "가로"], ["grid", "가로 · 세로"], ["none", "없음"]] as const;
 
 function SettingChoices<T extends string | number>({ name, label, value, options, onChange, disabled, hint }: {
@@ -100,7 +104,9 @@ function SettingsFoot() {
 }
 
 export function DemoSettings() {
-  const { backend, renderer, density, spacing, striped, lines, theme, searchMode, batchSize, groupedMode } = useDemoSettings();
+  const settings = useDemoSettings();
+  const { backend, renderer, density, spacing, striped, lines, theme, searchMode, batchSize, groupedMode } = settings;
+  const code = serverCode(settings);
   const palette = useSiteTheme().key;
   const mode = useSiteMode();
   const [open, setOpen] = useState(false);
@@ -180,6 +186,28 @@ export function DemoSettings() {
             name="demo-renderer" label="렌더러" options={renderers} value={renderer}
             onChange={(renderer) => updateDemoSettings({ renderer })}
           />
+          {code.available && <section className="demo-settings-code" aria-labelledby="demo-code-title">
+            <h3 id="demo-code-title">서버 코드</h3>
+            <p>예제의 ‘서버 코드’ 탭에 보일 코드를 고릅니다. 표에 나오는 데이터는 바뀌지 않습니다.</p>
+            {STATIC_SITE && <SettingChoices
+              name="demo-code-server" label="서버 언어" options={backends} value={code.server}
+              onChange={(codeServer) => updateDemoSettings({ codeServer })}
+            />}
+            <SettingChoices
+              name="demo-code-db" label="데이터베이스" options={codeDbs} value={code.db}
+              onChange={(codeDb) => updateDemoSettings({ codeDb })}
+            />
+            <SettingChoices
+              name="demo-code-connect" label="연결 방법" options={codeConnects} value={code.connect}
+              disabled={(key) => key === "router" && !!code.noRouter} hint={code.noRouter}
+              onChange={(codeConnect) => updateDemoSettings({ codeConnect })}
+            />
+            <SettingChoices
+              name="demo-code-scope" label="권한 조건" options={codeScopes} value={code.scope}
+              disabled={(key) => key === "scoped" && !!code.noScope} hint={code.noScope ?? "있음을 고르면 요청한 사람의 주문만 주는 코드가 보입니다."}
+              onChange={(codeScope) => updateDemoSettings({ codeScope })}
+            />
+          </section>}
           <SettingChoices
             name="demo-search" label="필터 적용" options={searchModes} value={searchMode}
             hint="자동으로 바꾸면 입력 중인 조건도 적용합니다. 검색 버튼을 고르면 검색을 누를 때 적용합니다."

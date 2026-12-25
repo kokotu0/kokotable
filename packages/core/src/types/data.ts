@@ -1,5 +1,5 @@
 import type { RowData } from "@tanstack/react-table";
-import type { SelectionSource } from "../columnFilters/filter";
+import type { SelectionSource } from "../filters/filter";
 import type { GroupsResult, TableRequest, TableResponse, TableResponseMeta } from "../contract";
 
 /**

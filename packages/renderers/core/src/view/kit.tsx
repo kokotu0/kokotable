@@ -4,8 +4,6 @@ import { cn } from "../elements/controls";
 // CLI와 npm의 shadcn 화면은 같은 Radix 선택 목록을 사용한다.
 import { createContext, useImperativeHandle, useMemo, useContext, useEffect, useRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { KOKO_TABLE_SLOTS, RendererProvider, useRenderer, useStableProps, type KokoSlot, type RendererState } from "kokotable/renderers/core";
-import { useTableSlots as useSlotOverrides } from "./slots";
-import { useTableDefaults } from "kokotable/renderers/core";
 import { Select } from "radix-ui";
 import { CheckIcon, ChevronDownIcon, LoaderIcon } from "./icons";
 
@@ -36,10 +34,6 @@ function mergeClassNames(a: KokoClassNames, b: KokoClassNames): KokoClassNames {
  * 앱 class 가 뒤라 `cn`(tailwind-merge) 이 같은 속성을 앱 쪽으로 정리한다.
  */
 export function useSlotClass(slot: KokoSlot | KokoExtraSlot, state?: RendererState, pivot = false) {
-  const defaults = useTableDefaults().filterInput;
-  const overrides = useSlotOverrides()?.filterInput;
-  const variant = slot === "filterInput" ? overrides?.variant ?? defaults?.variant ?? "outlined" : undefined;
-  const size = slot === "filterInput" ? overrides?.size ?? defaults?.size ?? "small" : undefined;
   const extra = useContext(KokoClassNamesContext)[slot];
   const renderer = useRenderer();
   const name = KOKO_TABLE_SLOTS.find((key) => key === slot);
@@ -47,17 +41,9 @@ export function useSlotClass(slot: KokoSlot | KokoExtraSlot, state?: RendererSta
   // 스크롤마다 이 함수가 바뀌면 화면에 남은 행과 칸까지 모두 다시 그리게 된다.
   return useMemo(() => Object.assign(
     (hookClassName: string | undefined, ...base: Array<string | false | null | undefined>) =>
-      cn(hookClassName, ...base,
-        // 모양은 글자 칸(input)과 입력칸처럼 보이는 선택 단추(.koko-field)에 함께 건다 — 한 필터 줄에 밑줄 칸과 상자 칸이 섞이지 않게.
-        // MUI 선택 상자는 테두리를 안쪽 fieldset 이 그리므로 그것도 같이 깎는다
-        variant === "outlined" && "koko-outlined [&_:is(input,.koko-field)]:border [&_:is(input,.koko-field)]:rounded-md",
-        variant === "filled" && "koko-filled [&_:is(input,.koko-field)]:bg-muted",
-        variant === "standard" && "koko-standard [&_:is(input,.koko-field,.koko-field>fieldset)]:border-x-0 [&_:is(input,.koko-field,.koko-field>fieldset)]:border-t-0 [&_:is(input,.koko-field,.koko-field>fieldset)]:rounded-none",
-        size === "medium" && "koko-medium [&_input]:h-10",
-        size === "small" && "koko-small [&_input]:h-8",
-        common.className, extra),
+      cn(hookClassName, ...base, common.className, extra),
     { style: common.style },
-  ), [extra, common.className, common.style, variant, size]);
+  ), [extra, common.className, common.style]);
 }
 
 export interface SingleSelectProps {

@@ -1,0 +1,285 @@
+package io.kokotable.server;
+
+import com.fasterxml.jackson.databind.*;
+import java.sql.*;
+import java.time.LocalDateTime;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class TableQueryTest {
+    private final ObjectMapper json = new ObjectMapper();
+    private final Table orders = Table.builder("orders").column("idx","integer")
+        .hidden("tenant","integer").column("amount","integer").column("name","text")
+        .column("created","datetime").hidden("deleted","boolean").softDelete("deleted").build();
+    private final Options options = new Options(LocalDateTime.now(),20,false,Map.of("tenant",2),new ArrayList<>());
+    private Connection db;
+
+    @BeforeEach void setup() throws SQLException {
+        db = DriverManager.getConnection("jdbc:sqlite::memory:");
+        try (var stmt = db.createStatement()) {
+            stmt.execute("CREATE TABLE orders(idx INTEGER,tenant INTEGER,amount INTEGER,name TEXT,created TEXT,deleted BOOLEAN)");
+            stmt.execute("INSERT INTO orders VALUES(1,2,10,'a','2026-02-10 01:00:00',0),(2,2,50,'a',NULL,1),(3,3,100,'b',NULL,0)");
+        }
+    }
+    @AfterEach void close() throws SQLException { db.close(); }
+
+    private JsonNode run(String request) throws Exception {
+        return json.valueToTree(TableQuery.run(db,orders,json.readTree(request),options));
+    }
+
+    @Test void directBuilderRejectsUnsupportedOperators() throws Exception {
+        for (String operator : List.of("topPercent", "bottomPercent", "unknownOperator")) {
+            var batch = json.readTree("""
+                {"columnFilters":[{"id":"amount","value":10}],"columnFilterFns":{"amount":"%s"}}
+                """.formatted(operator));
+            var stages = json.createObjectNode();
+            stages.putArray("filterStages").add(batch);
+            for (var request : List.of(batch, stages)) {
+                var error = assertThrows(IllegalArgumentException.class,
+                    () -> io.kokotable.server.query.Builder.run(db, orders, request, options));
+                assertEquals("지원하지 않는 필터 연산자입니다", error.getMessage());
+            }
+        }
+    }
+
+    @Test void integerAverageUsesCommonRealWithoutConvertingMoneyOrLargeIntegers() {
+        var avg = new java.math.BigDecimal("2333.3333333333333333");
+        assertEquals(2333.3333333333335, io.kokotable.server.query.Scope.average(avg, "integer"));
+        assertSame(avg, io.kokotable.server.query.Scope.average(avg, "number"));
+        for (String text : List.of("9007199254740993", "9007199254740993.5", "1000000000000000.3750", "7.0000")) {
+            var exact = new java.math.BigDecimal(text);
+            assertSame(exact, io.kokotable.server.query.Scope.average(exact, "integer"));
+        }
+    }
+
+    @Test void scopeAppliesToFiltersGroupingAndPivot() throws Exception {
+        var rows = run("""
+            {"columnFilters":[{"id":"amount","value":10}],"columnFilterFns":{"amount":"greaterThanOrEqualTo"}}
+            """);
+        assertEquals(1,rows.at("/meta/total_count").asInt());
+        assertEquals(1,rows.at("/data/0/idx").asInt());
+        assertFalse(rows.at("/data/0").has("tenant"));
+        var groups = run("""
+            {"grouping":["name"],"aggregation":{"amount":["sum"]}}
+            """);
+        assertEquals(10,groups.at("/groups/nodes/0/aggregates/amount/sum").asInt());
+        var body = json.readTree("""
+            {"spec":{"axes":[[{"source":"name"}],[{"source":"idx"}]],"values":[{"source":"amount","agg":"SUM"}]}}
+            """);
+        JsonNode pivot = json.valueToTree(TableQuery.pivot(db,orders,body,options));
+        assertEquals(1,pivot.get("total_source_rows").asInt());
+        assertEquals(10,pivot.at("/facts/0/values/amount@@SUM").asInt());
+    }
+
+    @Test void pivotWithTooManyLinesIsRejectedBeforeReadingThemAll() throws Exception {
+        try (var stmt = db.createStatement()) {
+            stmt.execute("WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i<100000) "
+                + "INSERT INTO orders SELECT i,2,i,'a',NULL,0 FROM n");
+        }
+        var axis = "[" + String.join(",", Collections.nCopies(5, "{\"source\":\"idx\"}")) + "]";
+        var body = json.readTree("{\"spec\":{\"axes\":[" + axis + "," + axis + "],\"subtotals\":true,"
+            + "\"values\":[{\"source\":\"amount\",\"agg\":\"SUM\",\"aggs\":[\"SUM\"]}]}}");
+        var error = assertThrows(IllegalArgumentException.class, () -> TableQuery.pivot(db,orders,body,options));
+        assertTrue(error.getMessage().contains("최대 454545줄"), error.getMessage());
+    }
+
+    @Test void pivotYearMonthAndYearQuarterCarryTheYear() throws Exception {
+        var body = json.readTree("""
+            {"spec":{"axes":[[{"source":"created","transform":"year_month"}],[{"source":"created","transform":"year_quarter"}]],
+             "values":[{"source":"amount","agg":"SUM"}]}}
+            """);
+        JsonNode pivot = json.valueToTree(TableQuery.pivot(db,orders,body,options));
+        assertEquals(202602,pivot.at("/facts/0/dim_values/created_year_month").asLong());
+        assertEquals(20261,pivot.at("/facts/0/dim_values/created_year_quarter").asLong());
+        assertEquals("2026년 2월",pivot.at("/dimensions/0/values/0/label").asText());
+        assertEquals("2026년 1분기",pivot.at("/dimensions/1/values/0/label").asText());
+    }
+
+    @Test void pivotSubtotalsRecountEachVertexFromSourceRows() throws Exception {
+        try (var stmt = db.createStatement()) {
+            stmt.execute("INSERT INTO orders VALUES(4,2,10,'a',NULL,0),(5,2,20,'c',NULL,0)");
+        }
+        var body = json.readTree("""
+            {"spec":{"axes":[[{"source":"name"}],[{"source":"idx"}]],
+             "values":[{"source":"amount","agg":"COUNT_DISTINCT","aggs":["COUNT_DISTINCT"]}],"subtotals":true}}
+            """);
+        JsonNode facts = json.valueToTree(TableQuery.pivot(db,orders,body,options)).get("facts");
+        // 맨 아래 칸 셋(a/1 · a/4 · c/5) 뒤에 (1,0) 행 합계 → (0,1) 열 합계 → (0,0) 총계
+        assertEquals(3 + 2 + 3 + 1, facts.size());
+        assertFalse(facts.get(0).has("rolled_up"));
+        var row = facts.get(3);
+        assertEquals("{\"name\":\"a\"}", row.get("dim_values").toString());
+        assertEquals(1, row.at("/values/amount@@COUNT_DISTINCT").asInt());  // 칸 둘을 더하면 2
+        assertEquals("[\"idx\"]", row.get("rolled_up").toString());
+        var grand = facts.get(facts.size() - 1);
+        assertEquals("{}", grand.get("dim_values").toString());
+        assertEquals(2, grand.at("/values/amount@@COUNT_DISTINCT").asInt());  // 칸 셋을 더하면 3
+        assertEquals("[\"name\",\"idx\"]", grand.get("rolled_up").toString());
+        var bad = json.readTree("""
+            {"spec":{"axes":[[{"source":"name"}],[{"source":"idx"}]],"values":[{"source":"amount","agg":"SUM"}],"subtotals":1}}
+            """);
+        assertThrows(IllegalArgumentException.class, () -> TableQuery.pivot(db, orders, bad, options));
+    }
+
+    @Test void textFilterListsAreLiteral() throws Exception {
+        var rows = run("""
+            {"columnFilters":[{"id":"name","value":["zzq"]}],"columnFilterFns":{"name":"contains"}}
+            """);
+        assertEquals(0, rows.at("/meta/total_count").asInt());
+        try (var stmt = db.prepareStatement("UPDATE orders SET name = ? WHERE idx = 1")) {
+            stmt.setString(1, "['a∨b']");
+            stmt.executeUpdate();
+        }
+        var literal = run("""
+            {"columnFilters":[{"id":"name","value":["a∨b"]}],"columnFilterFns":{"name":"equals"}}
+            """);
+        assertEquals(1, literal.at("/meta/total_count").asInt());
+    }
+
+    @Test void searchWithoutSearchableColumnsFindsNothing() throws Exception {
+        var numbers = Table.builder("orders").column("idx","integer").column("amount","integer");
+        var emptyList = Table.builder("orders").column("idx","integer").column("name","text").globalSearch();
+        for (var table : List.of(numbers.build(), emptyList.build())) {
+            JsonNode rows = json.valueToTree(TableQuery.run(db, table, json.readTree("{\"globalFilter\":\"zzz\"}"), new Options()));
+            assertEquals(0, rows.at("/meta/total_count").asInt());
+        }
+    }
+
+    @Test void searchPathsAreCheckedWhenTheTableIsDeclared() {
+        for (String path : List.of("nope", "tenant", "customer.name")) {
+            var table = Table.builder("orders").column("idx","integer").hidden("tenant","integer").globalSearch(path);
+            assertTrue(assertThrows(IllegalArgumentException.class, table::build).getMessage().contains(path));
+        }
+    }
+
+    @Test void nullInRelationConditionIsRejected() throws Exception {
+        var lines = Table.builder("lines").column("idx","integer").column("order_idx","integer").column("sku","text").build();
+        var table = Table.builder("orders").column("idx","integer").relation("items",true,lines,"idx","order_idx","sku").build();
+        for (String operator : List.of("equals", "notEquals", "greaterThan", "contains", "notContains")) {
+            var request = json.readTree("""
+                {"columnFilters":[{"id":"items","value":{"groups":[{"conditions":[{"column":"sku","operator":"%s","value":null}]}]}}],
+                 "columnFilterFns":{"items":"hasAny"}}
+                """.formatted(operator));
+            var error = assertThrows(IllegalArgumentException.class, () -> TableQuery.run(db, table, request, new Options()));
+            assertTrue(error.getMessage().contains("비교 값이 비어 있다"), error.getMessage());
+        }
+    }
+
+    @Test void aggregationThroughRelationIsRejected() throws Exception {
+        var other = Table.builder("lines").column("idx","integer").column("order_idx","integer").build();
+        var table = Table.builder("orders").column("idx","integer").column("name","text")
+            .relation("items",true,other,"idx","order_idx","idx").relation("owner",false,other,"idx","idx","idx").build();
+        for (String column : List.of("items.idx", "items", "owner.idx", "owner")) {
+            for (String grouping : List.of("[\"name\"]", "[]")) {
+                var request = json.readTree("{\"grouping\":" + grouping + ",\"aggregation\":{\"" + column + "\":[\"count\"]}}");
+                var error = assertThrows(IllegalArgumentException.class, () -> TableQuery.run(db, table, request, new Options()));
+                assertEquals("집계할 수 없는 열 — '" + column + "'", error.getMessage());
+            }
+        }
+    }
+
+    @Test void groupPathOnChildColumnIsRejected() throws Exception {
+        var items = Table.builder("items").column("idx","integer").column("order_idx","integer").column("sku","text").build();
+        var parent = Table.builder("orders").column("idx","integer").column("name","text")
+            .relation("items",true,items,"idx","order_idx","sku").build();
+        var request = json.readTree("""
+            {"grouping":["name","idx"],"groupExpansion":{"path":[{"key":"items.sku","value":"A"}],"offset":0,"limit":10}}
+            """);
+        var error = assertThrows(IllegalArgumentException.class,
+            () -> TableQuery.run(db, parent, request, new Options(LocalDateTime.now(), 20, false, Map.of())));
+        assertEquals("groupExpansion.path: 1:N 관계의 열로는 묶을 수 없다", error.getMessage());
+    }
+
+    @Test void fuzzyIgnoresWideSpacesInTheCellToo() throws Exception {
+        try (var stmt = db.prepareStatement("UPDATE orders SET name = ? WHERE idx = 1")) {
+            stmt.setString(1, "하늘\u2003주\u00A0문\uFEFF서");
+            stmt.executeUpdate();
+        }
+        var rows = run("""
+            {"columnFilters":[{"id":"name","value":"늘 주문서"}],"columnFilterFns":{"name":"fuzzy"}}
+            """);
+        assertEquals(1, rows.at("/meta/total_count").asInt());
+    }
+
+    @Test void independentRequestLimits() throws Exception {
+        var limits = new Options(options.now(), 20, false, options.scope(), options.statements(), 30, 1, 2);
+        Request.validate(json.readTree("""
+            {"groupExpansion":{"limit":30},"globalFilter":"😀😀","columnFilters":[{"id":"name","value":["a"]}]}
+            """), limits, false);
+        for (String request : List.of(
+                "{\"groupExpansion\":{\"limit\":31}}",
+                "{\"pagination\":{\"pageSize\":21}}",
+                "{\"globalFilter\":\"😀😀a\"}",
+                "{\"virtualColumns\":{\"label\":{\"expr\":\"idx\"}}}",
+                "{\"columnFilters\":[{\"id\":\"name\",\"value\":[\"a\",\"b\"]}]}",
+                "{\"filterStages\":[{\"columnFilters\":[{\"id\":\"name\",\"value\":\"abc\"}]}]}")) {
+            assertThrows(IllegalArgumentException.class, () -> Request.validate(json.readTree(request), limits, false), request);
+        }
+        var body = json.readTree("""
+            {"request":{"columnFilters":[{"id":"name","value":["a","b"]}]},
+             "spec":{"axes":[[{"source":"name"}],[{"source":"idx"}]],"values":[{"source":"amount","agg":"SUM"}]}}
+            """);
+        assertThrows(IllegalArgumentException.class, () -> TableQuery.pivot(db, orders, body, limits));
+        assertTrue(options.statements().isEmpty());
+    }
+
+    // PostgreSQL 은 이런 글자를 날짜로 바꾸다 500 이었다
+    @Test void unreadableDatesAreRejectedBeforeTheDatabase() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> run(
+            "{\"columnFilters\":[{\"id\":\"created\",\"value\":\"0000-01-01\"}],\"columnFilterFns\":{\"created\":\"equals\"}}"));
+        var body = json.readTree("""
+            {"spec":{"axes":[[{"source":"name"}],[{"source":"created"}]],"values":[{"source":"amount","agg":"SUM"}],
+             "sort":{"value":"amount","column":{"created":"abc"}}}}
+            """);
+        assertThrows(IllegalArgumentException.class, () -> TableQuery.pivot(db, orders, body, options));
+    }
+
+    @Test void scopeWithoutValueIsRejectedByName() {
+        var scope = new HashMap<String,Object>();
+        scope.put("tenant", null);
+        var none = assertThrows(NullPointerException.class, () -> new Options(LocalDateTime.now(), null, false, null));
+        assertTrue(none.getMessage().contains("모든 행"), none.getMessage());
+        var error = assertThrows(IllegalArgumentException.class, () -> new Options(LocalDateTime.now(), null, false, scope));
+        assertTrue(error.getMessage().contains("tenant"));
+    }
+
+    @Test void valuesAreBound() throws Exception {
+        var rows = run("""
+            {"virtualColumns":{"label":{"expr":"@0@' OR 1=1 {name}","type":"string"},
+              "month":{"expr":"EXTRACT('month', DATE_TRUNC('month',created))"},
+              "zero":{"expr":"amount / 0"}}}
+            """);
+        assertEquals("@0@' OR 1=1 a",rows.at("/data/0/label").asText());
+        assertTrue(rows.at("/data/0/zero").isNull());
+        assertEquals(2,rows.at("/data/0/month").asInt());
+        assertTrue(options.statements().stream().noneMatch(sql -> sql.contains("OR 1=1")));
+    }
+
+    @Test void unknownKeyIsNamedWithItsPlace() throws Exception {
+        for (var entry : Map.of(
+                "{\"a.b\":1}", "/ must NOT have additional properties ('a.b')",
+                "{\"wher\":1,\"columnFilterFns\":{\"name\":\"nope\"}}", "/ must NOT have additional properties ('wher')",
+                "{\"wher\":1,\"pagination\":{\"pageSize\":-1}}", "/ must NOT have additional properties ('wher')",
+                "{\"filterStages\":[{\"columnFilters\":[{\"id\":\"name\",\"value\":\"a\",\"op\":1}]}]}",
+                "/filterStages/0/columnFilters/0 must NOT have additional properties ('op')").entrySet()) {
+            var error = assertThrows(IllegalArgumentException.class, () -> run(entry.getKey()));
+            assertEquals("request: 계약(table-request.schema.json)에 맞지 않는다 — " + entry.getValue(), error.getMessage());
+        }
+    }
+
+    @Test void rejectBeforeSql() {
+        for (String invalid : List.of(
+            "{\"unknown\":true}", "{\"pagination\":{\"pageSize\":21}}",
+            "{\"groupExpansion\":{\"limit\":21}}", "{\"sorting\":[{\"id\":\"idx; DROP TABLE orders\"}]}",
+            "{\"virtualColumns\":{\"x\":{\"expr\":\"{tenant}\"}}}",
+            "{\"virtualColumns\":{\"x\":{\"expr\":\"idx + 1; SELECT tenant\"}}}",
+            "{\"filterStages\":[{\"columnFilters\":[{\"id\":\"idx\",\"value\":1},{\"id\":\"idx\",\"value\":1}]}]}",
+            "{\"globalFilter\":\"" + "a".repeat(1001) + "\"}"))
+            assertThrows(IllegalArgumentException.class, () -> run(invalid),invalid);
+        assertTrue(options.statements().isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> Table.builder("orders; --"));
+        assertThrows(IllegalArgumentException.class, () -> Table.builder("parent").column("idx","integer")
+            .relation("orders",true,orders,"idx","tenant","tenant").build());
+    }
+}

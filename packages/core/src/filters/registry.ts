@@ -3,14 +3,15 @@ import type { TableColumnDef } from "../types/column";
 import type { FilterOperator } from "./operators";
 import {
   BOOLEAN_OPERATORS, DATE_OPERATORS, LINEAR_OPERATORS, LIST_OPERATORS,
-  NUMBER_OPERATORS, RELATION_OPERATORS, TEXT_OPERATORS, isRetiredOperator,
+  NUMBER_OPERATORS, RELATION_OPERATORS, TEXT_OPERATORS, isRetiredOperator, isSizeOperator,
 } from "./operators";
-import { resolveVariant } from "../columnFilters/deriveOperators";
+import { resolveVariant } from "./deriveOperators";
 import { getValue, isPathAccessor } from "../utils/getValue";
+import { warnOnce } from "../utils/warnOnce";
 import { matchText } from "./text";
 import { matchIsEmpty, matchNumber } from "./number";
 import { matchDate } from "./date";
-import { matchBooleanFilter, matchList, matchListBetween } from "./list";
+import { matchBooleanFilter, matchList, matchListBetween, readListItem, toListFilterValue } from "./list";
 import { matchRelation, type RelationOperatorName } from "./relation";
 import { matchLinear, type LinearOperatorName } from "./linear";
 import { resolveFilterKind } from "./kind";
@@ -63,7 +64,7 @@ export function resolveDataKind<T extends RowData>(column?: TableColumnDef<T>): 
   if (kindDataKind) return kindDataKind;
 
   // `filter.variant` 가 가상 경로(관계·선형)면 dataType 보다 먼저 판정한다.
-  // `ColumnBuilder` 는 dataType 을 항상 채우기 때문에(`ColumnIsRelation` 도 "text"),
+  // `defineColumns` 는 dataType 을 항상 채우기 때문에(`ColumnIsRelation` 도 "text"),
   // dataType 을 먼저 보면 관계 필터가 텍스트 fuzzy 폴백으로 떨어져 hasChild 가
   // 0건, hasAny/hasAll 이 조건을 무시하는 결함이 있었다.
   if (column?.filter?.variant === "relation") return "relation";
@@ -95,7 +96,7 @@ export interface MatchContext {
 /**
  * 컬럼 필터 하나를 행에 적용한다.
  *
- * 분기 순서는 백엔드 `_apply_filter_by_type` 을 그대로 따른다 —
+ * 분기 순서는 네 백엔드와 같다 —
  * 순서가 어긋나면 같은 요청이 client/server 에서 다른 결과를 낸다.
  * (예: `between` 은 숫자·날짜·리스트 셋 다 지원하므로 컬럼 종류가 먼저 결정돼야 한다)
  *
@@ -149,6 +150,15 @@ export function matchColumnFilter<T extends RowData>(
     return matchDate(cellValue, filterValue, operator, ctx.now);
   }
 
+  // 5'. 크기 비교 — 고르기 필터를 단 숫자 열도 서버처럼 선언한 종류로 견준다. 종류를 모르거나 글자면 맞는 행이 없다
+  if (isSizeOperator(operator)) {
+    const type = column?.meta?.dataType;
+    if (type === "number") return matchNumber(cellValue, filterValue, operator);
+    if (type === "date" || type === "datetime") return matchDate(cellValue, filterValue, operator, ctx.now);
+    warnOnce(`"${columnId}" 열에 크기 비교(${operator})를 걸었지만 숫자나 날짜 열이 아니라 맞는 행이 없습니다. 열에 type: "number" 나 "date" 를 적으세요.`);
+    return false;
+  }
+
   // 6. Boolean — 백엔드는 equals 만 지원한다
   if (dataKind === "boolean" && has(BOOLEAN_OPERATORS, operator)) {
     return matchBooleanFilter(cellValue, filterValue);
@@ -160,15 +170,9 @@ export function matchColumnFilter<T extends RowData>(
 
   // 7. List (컬럼 종류와 무관)
   if (has(LIST_OPERATORS, operator)) {
-    switch (operator) {
-      case "between":
-        return matchListBetween(cellValue, filterValue);
-      case "notIn":
-      case "notInArray":
-        return matchList(cellValue, filterValue, true);
-      default:
-        return matchList(cellValue, filterValue, false);
-    }
+    if (operator === "between") return matchListBetween(cellValue, filterValue);
+    const wanted = toListFilterValue(filterValue).map((item) => readListItem(item, dataKind));
+    return matchList(readListItem(cellValue, dataKind), wanted, operator === "notIn" || operator === "notInArray");
   }
 
   // 8. Text

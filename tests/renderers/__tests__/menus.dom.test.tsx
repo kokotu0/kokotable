@@ -1,16 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useMemo } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
-import { defineTable } from "../../../packages/core/src/definition/types";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { tableOptions } from "../../../packages/core/src/definition/types";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { columnMetaOf, contentSource, sortSource } from "kokotable/engine";
 import { KokoProvider, TableContent, type ColumnMenuItemDef, type RowMenuItemDef } from "#kit";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
-import { createRegistry, resolveMenuDefs, type MenuItemDef } from "kokotable/renderers/core";
+import { createRegistry, defineRenderer, htmlRenderer, resolveMenuDefs, type MenuItemDef } from "kokotable/renderers/core";
 import { headlessColumnMenuRegistry as columnMenuRegistry } from "../../../packages/renderers/core/src/menus/columnMenu";
 import { headlessRowMenuRegistry as rowMenuRegistry } from "../../../packages/renderers/core/src/menus/rowMenu";
 import { makeColumns, rows, useScreen, type Row } from "./fixture";
@@ -146,6 +145,59 @@ describe("컬럼 메뉴 — 기본 세트와 Provider menus.column", () => {
   });
 });
 
+// 열 메뉴를 열마다, 그릴 때마다 만들던 비용을 없앤 뒤에도 열고 닫는 동작은 그대로여야 한다
+describe("컬럼 메뉴 — 열기 전에는 만들지 않는다", () => {
+  const menuButton = (columnId: string) => th(columnId).querySelector<HTMLElement>(".koko-column-menu-button")!;
+
+  it("다시 그려도 열지 않은 열의 항목은 묻지 않고, 연 열만 만들어 둔다", () => {
+    const asked = vi.fn();
+    const items = ({ column, defaultItems }: { column: { id: string }; defaultItems: never[] }) => { asked(column.id); return defaultItems; };
+    const view = render(<Table columnMenuItems={items as never} />);
+    view.rerender(<Table columnMenuItems={items as never} />);
+    expect(asked).not.toHaveBeenCalled();
+    openColumnMenu("amount");
+    expect(menuNames()).toContain("오름차순 정렬");
+    closeMenu();
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(new Set(asked.mock.calls.flat())).toEqual(new Set(["amount"]));
+  });
+
+  it("키보드로 처음 열어도 첫 항목에 초점이 가고, 닫으면 단추로 돌아온다", () => {
+    const onFocusCapture = vi.fn();
+    render(<Table headerCellProps={() => ({ onFocusCapture })} />);
+    const button = menuButton("amount");
+    act(() => { button.focus(); });
+    expect(onFocusCapture).toHaveBeenCalled();
+    // 브라우저는 단추에서 Enter 를 누르면 keydown 뒤에 click 을 낸다
+    act(() => { fireEvent.keyDown(button, { key: "Enter" }); });
+    act(() => { fireEvent.click(button); });
+    expect(document.activeElement).toBe(screen.getAllByRole("menuitem")[0]);
+    vi.useFakeTimers();
+    closeMenu();
+    act(() => { vi.runAllTimers(); });
+    vi.useRealTimers();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("머리 칸을 앱이 그려 초점 처리기를 넘기지 않아도 키보드로 처음 열 때 첫 항목에 초점이 간다", () => {
+    const HeaderCell = ({ onFocusCapture: _dropped, ...props }: React.ComponentPropsWithRef<"th">) => <th {...props} />;
+    const renderer = defineRenderer(htmlRenderer, { parts: { HeaderCell } });
+    render(<KokoProvider renderer={renderer}><Table /></KokoProvider>);
+    const button = menuButton("amount");
+    act(() => { button.focus(); });
+    act(() => { fireEvent.keyDown(button, { key: "Enter" }); });
+    act(() => { fireEvent.click(button); });
+    expect(document.activeElement).toBe(screen.getAllByRole("menuitem")[0]);
+  });
+
+  it("자리(`slotProps.headerCell`)로 준 초점 처리기도 불린다", () => {
+    const onFocusCapture = vi.fn();
+    render(<Table slotProps={{ headerCell: { onFocusCapture } as never }} />);
+    act(() => { menuButton("amount").focus(); });
+    expect(onFocusCapture).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("행 메뉴 — 기본 세트와 copy", () => {
   const writeText = vi.fn(() => Promise.resolve());
   beforeEach(() => { Object.assign(navigator, { clipboard: { writeText } }); writeText.mockClear(); });
@@ -169,11 +221,10 @@ describe("행 메뉴 — 기본 세트와 copy", () => {
 
   it("Provider menus.row 로 사용자 항목을 더하고, 그룹 행에는 expand/collapse/expandToDepth 가 뜬다", () => {
     interface GRow { idx: number; channel: string; region: string; amount: number }
-    const h = createColumnHelper<GRow>();
-    const cols: TableColumnDefs<GRow> = buildColumns<GRow>([
-      h.text({ key: "channel", header: "채널" }),
-      h.text({ key: "region", header: "지역" }),
-      h.number({ key: "amount", header: "금액" }),
+    const cols: TableColumnDefs<GRow> = defineColumns<GRow>([
+      { type: "text", key: "channel", header: "채널" },
+      { type: "text", key: "region", header: "지역" },
+      { type: "number", key: "amount", header: "금액" },
     ]);
     const data: GRow[] = [
       { idx: 1, channel: "A", region: "서울", amount: 1 },
@@ -233,13 +284,13 @@ describe("행 메뉴 — 기본 세트와 copy", () => {
  */
 describe("TableScreen — 열 머리 메뉴의 그룹 기준", () => {
   function Screen({ grouping }: { grouping: boolean }) {
-    const definition = useMemo(() => defineTable<Row>({
+    const definition = useMemo(() => tableOptions<Row>({
       key: `menu-grouping-${grouping}`,
       columns: makeColumns(),
       data: rows,
       ...(grouping ? { grouping: { enabled: true } } : {}),
     }), [grouping]);
-    return <KokoTableScreen bundle={useTableFromDefinition(definition)} />;
+    return <KokoTableScreen bundle={useClientTable(definition)} />;
   }
 
   it("그룹핑을 켠 표면 메뉴에 '그룹 기준에 추가' 가 있다", () => {

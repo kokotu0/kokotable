@@ -1,8 +1,7 @@
 // 헤더를 끌어 다른 헤더 위에 놓으면 컬럼 순서가 바뀐다 — 라이브러리 없이 HTML5 DnD
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, sortSource } from "kokotable/engine";
 import { TableContent } from "#kit";
@@ -12,11 +11,10 @@ import { canDropColumn, canMoveColumn, moveColumn, moveColumnTo, pinColumnGroup,
 import { KokoProvider } from "#kit";
 
 interface Row { idx: number; a: string; b: string; c: string }
-const h = createColumnHelper<Row>();
-const base = buildColumns<Row>([
-  h.text({ key: "a", header: "가" }),
-  h.text({ key: "b", header: "나" }),
-  h.text({ key: "c", header: "다" }),
+const base = defineColumns<Row>([
+  { type: "text", key: "a", header: "가" },
+  { type: "text", key: "b", header: "나" },
+  { type: "text", key: "c", header: "다" },
 ]);
 const rows: Row[] = [{ idx: 1, a: "1", b: "2", c: "3" }];
 
@@ -150,13 +148,13 @@ describe("moveColumnTo / canDropColumn", () => {
 // columnOrder.ts 가 leaf 평탄 배열만 봐서 컬럼 그룹을 몰랐다. 그룹 A 의 열을 그룹 B 사이로
 // 끌면 TanStack 이 같은 그룹 헤더를 placeholder 로 두 번 그려 헤더가 `A | B | A` 로 쪼개진다.
 describe("컬럼 그룹(다단 헤더) 순서·고정", () => {
-  const grpA = buildColumns<Row>([
-    h.text({ key: "a", header: "가" }),
-    h.text({ key: "b", header: "나" }),
+  const grpA = defineColumns<Row>([
+    { type: "text", key: "a", header: "가" },
+    { type: "text", key: "b", header: "나" },
   ]);
-  const grpB = buildColumns<Row>([
-    h.text({ key: "c", header: "다" }),
-    h.text({ key: "idx", header: "라" }),
+  const grpB = defineColumns<Row>([
+    { type: "text", key: "c", header: "다" },
+    { type: "text", key: "idx", header: "라" },
   ]);
   const leaves = [...grpA, ...grpB];
   const grouped = [
@@ -269,11 +267,11 @@ describe("컬럼 그룹(다단 헤더) 순서·고정", () => {
 // 그룹 헤더 우클릭 메뉴(그룹 숨기기·고정)도 같이 들어왔다.
 // 열 고정이 표시 열·행 상태·다단 헤더를 몰랐다.
 describe("열 고정 — 표시 열 자동 고정 · 묶음 칸 sticky", () => {
-  const grp = buildColumns<Row>([
-    h.text({ key: "a", header: "가" }),
-    h.text({ key: "b", header: "나" }),
+  const grp = defineColumns<Row>([
+    { type: "text", key: "a", header: "가" },
+    { type: "text", key: "b", header: "나" },
   ]);
-  const rest = buildColumns<Row>([h.text({ key: "c", header: "다" })]);
+  const rest = defineColumns<Row>([{ type: "text", key: "c", header: "다" }]);
   const leaves = [...grp, ...rest];
   const declared = [{ id: "grp", header: "묶음", columns: grp }, ...rest] as unknown as typeof leaves;
 
@@ -374,11 +372,11 @@ describe("열 고정 — 표시 열 자동 고정 · 묶음 칸 sticky", () => {
 });
 
 describe("다단 헤더 배치 — 경계선 · placeholder 병합 · 손잡이 한 막대", () => {
-  const grp = buildColumns<Row>([
-    h.text({ key: "a", header: "가" }),
-    h.text({ key: "b", header: "나" }),
+  const grp = defineColumns<Row>([
+    { type: "text", key: "a", header: "가" },
+    { type: "text", key: "b", header: "나" },
   ]);
-  const loose = buildColumns<Row>([h.text({ key: "c", header: "다" })]);
+  const loose = defineColumns<Row>([{ type: "text", key: "c", header: "다" }]);
   const leaves = [...grp, ...loose];
   const declared = [
     { id: "grp", header: "묶음", columns: grp },
@@ -558,11 +556,11 @@ describe("다단 헤더 배치 — 경계선 · placeholder 병합 · 손잡이 
  * 체크박스와 행 액션이 없다" 로 나타난다 — 저장소 사용자가 스토리에서 잡았다.
  */
 describe("묶음 선언이 표시 전용 열을 밀어내지 않는다", () => {
-  const grp = buildColumns<Row>([
-    h.text({ key: "a", header: "가" }),
-    h.text({ key: "b", header: "나" }),
+  const grp = defineColumns<Row>([
+    { type: "text", key: "a", header: "가" },
+    { type: "text", key: "b", header: "나" },
   ]);
-  const loose = buildColumns<Row>([h.text({ key: "c", header: "다" })]);
+  const loose = defineColumns<Row>([{ type: "text", key: "c", header: "다" }]);
   const leaves = [...grp, ...loose];
   const declared = [{ id: "grp", header: "묶음", columns: grp }, ...loose] as unknown as typeof leaves;
 
@@ -618,11 +616,11 @@ describe("묶음 선언이 표시 전용 열을 밀어내지 않는다", () => {
  * 본문 셀과 머리는 반영하기 때문이다. 저장소 사용자가 묶음 머리에서 품목을 고정하다 잡았다.
  */
 describe("colgroup 은 그려지는 순서를 따른다 — 고정이 걸렸을 때", () => {
-  const g1 = buildColumns<Row>([
-    h.text({ key: "a", header: "가", size: 100 }),
-    h.text({ key: "b", header: "나", size: 200 }),
+  const g1 = defineColumns<Row>([
+    { type: "text", key: "a", header: "가", size: 100 },
+    { type: "text", key: "b", header: "나", size: 200 },
   ]);
-  const g2 = buildColumns<Row>([h.text({ key: "c", header: "다", size: 300 })]);
+  const g2 = defineColumns<Row>([{ type: "text", key: "c", header: "다", size: 300 }]);
   const leaves = [...g1, ...g2];
   const declared = [
     { id: "g1", header: "묶음1", columns: g1 },
@@ -710,13 +708,13 @@ describe("폭 조절 손잡이를 잡아도 컬럼 순서 드래그는 시작되
 // 드롭 가능 여부를 놓을 때가 아니라 **끄는 동안** 판정한다.
 // 놓을 수 없는 자리에서도 안내선이 뜨고 손을 뗀 뒤에야 거부를 알던 것을 고친 것.
 describe("드롭 판정 시점 · 상위를 끌 때 하위 칸", () => {
-  const grpA = buildColumns<Row>([
-    h.text({ key: "a", header: "가" }),
-    h.text({ key: "b", header: "나" }),
+  const grpA = defineColumns<Row>([
+    { type: "text", key: "a", header: "가" },
+    { type: "text", key: "b", header: "나" },
   ]);
-  const grpB = buildColumns<Row>([
-    h.text({ key: "c", header: "다" }),
-    h.text({ key: "idx", header: "라" }),
+  const grpB = defineColumns<Row>([
+    { type: "text", key: "c", header: "다" },
+    { type: "text", key: "idx", header: "라" },
   ]);
   const leaves = [...grpA, ...grpB];
   const grouped = [
@@ -836,15 +834,15 @@ describe("드롭 판정 시점 · 상위를 끌 때 하위 칸", () => {
 });
 
 describe("다단 헤더 선언 — 필터·그룹 헤더 메뉴", () => {
-  const leavesA = buildColumns<Row>([h.text({ key: "a", header: "가" })]);
-  const leavesB = buildColumns<Row>([
-    h.text({ key: "b", header: "나" }),
-    h.text({ key: "c", header: "다" }),
+  const leavesA = defineColumns<Row>([{ type: "text", key: "a", header: "가" }]);
+  const leavesB = defineColumns<Row>([
+    { type: "text", key: "b", header: "나" },
+    { type: "text", key: "c", header: "다" },
   ]);
-  /** 중첩 선언 — 그룹 안에 빌더를 그대로 넣는다 */
-  const grouped = buildColumns<Row>([
+  /** 중첩 선언 — 그룹 안에 열을 그대로 적는다 */
+  const grouped = defineColumns<Row>([
     ...leavesA,
-    { header: "묶음B", id: "grpB", columns: [h.text({ key: "b", header: "나" }), h.text({ key: "c", header: "다" })] },
+    { header: "묶음B", id: "grpB", columns: [{ type: "text", key: "b", header: "나" }, { type: "text", key: "c", header: "다" }] },
   ]);
 
   let api: ReturnType<typeof useDataTable<Row>> | undefined;

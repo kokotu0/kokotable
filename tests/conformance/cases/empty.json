@@ -478,6 +478,13 @@
         ],
         "rowCount": 1
       }
+    },
+    {
+      "case": "글자 필터의 빈 칸뿐인 배열도 건너뛴다",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "name", "value": ["", null]}], "columnFilterFns": {"name": "contains"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "rowCount": 14}
     }
   ]
 }

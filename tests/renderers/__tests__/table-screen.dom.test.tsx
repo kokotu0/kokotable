@@ -1,20 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, type ReactNode } from "react";
-import { defineTable, type TableDefinition } from "../../../packages/core/src/definition/types";
-import { useTableFromDefinition } from "../../../packages/core/src/definition/useDefinition";
+import { tableOptions, type TableDefinition } from "../../../packages/core/src/definition/types";
+import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { type TableBundle } from "kokotable/engine";
 import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
 import { ROW_SELECT_COLUMN_ID, ROW_NUMBER_COLUMN_ID, ROW_ACTIONS_COLUMN_ID, ROW_EXPAND_COLUMN_ID } from "kokotable/renderers/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { helper, makeColumns, rows, type Row } from "./fixture";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
+import { makeColumns, rows, type Row } from "./fixture";
 
 const columns = makeColumns();
 
 function Screen({
   definition, ...props
 }: { definition: TableDefinition<Row> } & Omit<Parameters<typeof KokoTableScreen<Row>>[0], "bundle">) {
-  const bundle = useTableFromDefinition(definition);
+  const bundle = useClientTable(definition);
   return <KokoTableScreen bundle={bundle} {...props} />;
 }
 
@@ -22,7 +22,7 @@ function Screen({
 function Capture({ definition, onBundle, ...props }: {
   definition: TableDefinition<Row>; onBundle: (bundle: TableBundle<Row>) => void;
 } & Omit<Parameters<typeof KokoTableScreen<Row>>[0], "bundle">) {
-  const bundle = useTableFromDefinition(definition);
+  const bundle = useClientTable(definition);
   onBundle(bundle);
   return <KokoTableScreen bundle={bundle} {...props} />;
 }
@@ -30,7 +30,7 @@ function Capture({ definition, onBundle, ...props }: {
 describe("TableScreen — 정의 한 장으로 화면", () => {
   it("row 대로 표시 전용 열(번호·선택·액션)이 3층에 등록되고 그려진다", () => {
     const onAction = vi.fn();
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "feat", columns, data: rows,
       row: {
         id: (row) => String(row.idx),
@@ -64,7 +64,7 @@ describe("TableScreen — 정의 한 장으로 화면", () => {
   });
 
   it("components 가 구역 하나씩을 바꾼다 — FilterArea · SearchBar · Pagination · EmptyState · TableContent(Default 로 감싸기)", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "regions", columns, data: rows,
       initial: { columnFilters: [{ id: "customer", value: "없는거래처" }] },
     });
@@ -88,7 +88,7 @@ describe("TableScreen — 정의 한 장으로 화면", () => {
     expect(screen.getByTestId("my-empty")).toBeTruthy();
     expect(screen.queryByText("표시할 데이터가 없습니다")).toBeNull();
 
-    const plain = defineTable<Row>({ key: "regions-wrap", columns, data: rows });
+    const plain = tableOptions<Row>({ key: "regions-wrap", columns, data: rows });
     rerender(
       <Screen
         definition={plain}
@@ -106,7 +106,7 @@ describe("TableScreen — 정의 한 장으로 화면", () => {
   });
 
   it("layout=side 는 사이드 패널(제목 '검색 조건')로, top 은 필터 Paper 로 그린다", () => {
-    const definition = defineTable<Row>({ key: "layout", columns, data: rows });
+    const definition = tableOptions<Row>({ key: "layout", columns, data: rows });
     const { rerender } = render(<Screen definition={definition} layout="side" />);
     expect(screen.getByText("검색 조건")).toBeTruthy();
     // 사이드 패널 안에 필터 구역(검색 버튼)과 표가 함께 있다
@@ -125,7 +125,7 @@ describe("TableScreen — 정의 한 장으로 화면", () => {
 
   it("row.select: 행을 고르면 선택 액션바가 뜨고 select.actions 가 선택 행을 받는다", () => {
     const onExport = vi.fn();
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "sel", columns, data: rows,
       row: {
         id: (row) => String(row.idx),
@@ -157,7 +157,7 @@ describe("TableScreen — 정의 한 장으로 화면", () => {
   });
 
   it("row.detail 이 확장 열을 켜고, 토글하면 패널이 그려진다", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "detail", columns, data: rows,
       row: {
         id: (row) => String(row.idx),
@@ -189,11 +189,11 @@ describe("TableScreen — 인라인 정의", () => {
     const registered: number[] = [];
     function Inline() {
       // 행 작업 그리기를 인라인 함수로 — 참조가 매번 바뀐다
-      const definition = useMemo(() => defineTable<Row>({
+      const definition = useMemo(() => tableOptions<Row>({
         key: "inline", columns, data: rows,
         row: { numbers: true, select: true, actions: { render: () => <span>act</span> } },
       }), []);
-      const bundle = useTableFromDefinition(definition);
+      const bundle = useClientTable(definition);
       registered.push(bundle.tableColumns.length);
       return <KokoTableScreen bundle={bundle} />;
     }
@@ -209,15 +209,15 @@ describe("TableScreen — 인라인 정의", () => {
     let renders = 0;
     function Inline({ suffix }: { suffix: string }) {
       renders += 1;
-      const inlineColumns = buildColumns<Row>([
-        helper.text({ key: "customer", header: "거래처" }).setCell(({ value }) => `${String(value)}${suffix}`),
-        helper.number({ key: "amount", header: "금액" }),
+      const inlineColumns = defineColumns<Row>([
+        { type: "text", key: "customer", header: "거래처", cell: ({ value }) => `${String(value)}${suffix}` },
+        { type: "number", key: "amount", header: "금액" },
       ]);
-      const definition = defineTable<Row>({
+      const definition = tableOptions<Row>({
         key: "inline-columns", columns: inlineColumns, data: rows,
         row: { id: (row) => String(row.idx), numbers: true, select: true },
       });
-      const bundle = useTableFromDefinition(definition);
+      const bundle = useClientTable(definition);
       return <KokoTableScreen bundle={bundle} />;
     }
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -237,7 +237,7 @@ describe("TableScreen — 인라인 정의", () => {
 
 describe("TableScreen — 레이아웃 옵션 전달", () => {
   it("layoutProps.toolbarPlacement=aboveContent 면 툴바(전역검색)가 필터 아래·표 바로 위로 간다", () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: "toolbar-place", columns, data: rows,
     });
     const top = render(<Screen definition={definition} title="판매" searchPlacement="toolbar" />);

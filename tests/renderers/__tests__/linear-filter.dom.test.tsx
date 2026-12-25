@@ -2,15 +2,13 @@
 // 대상은 searchFn 으로 검색해서 고른다 — 화면에 idx 를 보이지 않고, 값에는 idx 가 실린다.
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../packages/core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../packages/core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch, type LinearEditorMeta } from "kokotable/engine";
 import { FilterArea } from "#kit";
 import { KokoProvider } from "#kit";
 
-interface Row { idx: number; customer: string }
-const h = createColumnHelper<Row>();
+interface Row { idx: number; customer: string; items?: unknown[] }
 
 const ITEMS = [
   { idx: 11, name: "철제 책장", code: "BK001" },
@@ -18,13 +16,13 @@ const ITEMS = [
 ];
 
 function makeColumns(editor?: LinearEditorMeta): TableColumnDefs<Row> {
-  return buildColumns<Row>([
-    h.text({ key: "customer", header: "거래처" }),
-    h.linear({
-      key: "items", header: "구성 아이템",
+  return defineColumns<Row>([
+    { type: "text", key: "customer", header: "거래처" },
+    {
+      type: "linear", key: "items", header: "구성 아이템",
       config: { relation: "composition.items", target_fk: "item_idx", quantity_field: "quantity" },
       editor,
-    }),
+    },
   ]);
 }
 

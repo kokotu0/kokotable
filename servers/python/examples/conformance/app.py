@@ -1,9 +1,9 @@
-"""공통 시험 묶음(tests/conformance/)의 Python 기준 백엔드 — 씨앗 DB 위에 표 여섯을 TableQuery 로 연다.
+"""공통 시험 묶음(tests/conformance/)의 Python 기준 백엔드 — 씨앗 DB 위에 표 열을 TableQuery 로 연다.
 
     python -m examples.conformance.app --port 8790                 # servers/python/ 에서, SQLite 임시 파일
     python -m examples.conformance.app --port 8790 --url postgresql+psycopg://...
 
-- POST /{table}/query  TableRequest → TableResponse (koko_table_server.fastapi 의 라우터 그대로)
+- POST /{table}/query  TableRequest → TableResponse (kokotable_server.fastapi 의 라우터 그대로)
 - POST /{table}/pivot  {"request": SourceRequest, "spec": PivotSpec} → PivotLongResult
 - 잘못된 요청은 400 {"detail": "..."}
 
@@ -25,11 +25,11 @@ from pydantic import BaseModel, computed_field
 from sqlalchemy import Boolean, Column, Date, DateTime, Engine, create_engine, text
 from sqlalchemy.dialects import sqlite
 from sqlalchemy.orm import registry
-from sqlmodel import Field, Relationship, Session, SQLModel
+from sqlmodel import Relationship, Session, SQLModel, select
 
-from koko_table_server import PivotSpec, TableQuery
+from kokotable_server import ALL_ROWS, Field, PivotSpec, TableQuery
 from examples.demo_shop.aggregations import p90
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 REPO_ROOT = Path(os.environ.get("KOKO_FRONTEND_ROOT") or Path(__file__).resolve().parents[4])
 CONFORMANCE = REPO_ROOT / "tests/conformance"
@@ -79,7 +79,7 @@ class Order(ConformanceTable, table=True):
     planned_process_date: Optional[datetime] = _datetime(nullable=True)
     customer_idx: int = Field(foreign_key="customers.idx")
     secret: str
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
 
     customer: Customer = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
     items: List["OrderItem"] = Relationship(back_populates="order")
@@ -93,7 +93,7 @@ class OrderItem(ConformanceTable, table=True):
     sku: str
     unit_price: int
     qty: int
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
 
     order: Optional[Order] = Relationship(back_populates="items")
 
@@ -122,6 +122,47 @@ class StageRow(ConformanceTable, table=True):
     region: Optional[str] = None
     score: Optional[int] = None
     amount: Optional[float] = None
+
+
+class PeriodRow(ConformanceTable, table=True):
+    __tablename__ = "period_rows"
+
+    idx: int = Field(primary_key=True)
+    name: str
+    created_at: datetime = _datetime(nullable=False)
+
+
+class Shipment(ConformanceTable, table=True):
+    __tablename__ = "shipments"
+
+    idx: int = Field(primary_key=True)
+    no: str
+    status: str
+    amount: int
+
+    lines: List["ShipmentLine"] = Relationship()
+
+
+class ShipmentLine(ConformanceTable, table=True):
+    __tablename__ = "shipment_lines"
+
+    idx: int = Field(primary_key=True)
+    shipment_idx: int = Field(foreign_key="shipments.idx")
+    product: str
+    qty: int
+    deleted: bool = Field(default=False, deleted=True)
+
+    parts: List["ShipmentPart"] = Relationship()
+
+
+class ShipmentPart(ConformanceTable, table=True):
+    __tablename__ = "shipment_parts"
+
+    idx: int = Field(primary_key=True)
+    line_idx: int = Field(foreign_key="shipment_lines.idx")
+    part: str
+    qty: int
+    deleted: bool = Field(default=False, deleted=True)
 
 
 # ── 응답 모양 = 클라이언트가 이름 댈 수 있는 경계 (tables.json 의 exposed · relations.columns) ──
@@ -191,22 +232,79 @@ class StageRowOut(BaseModel):
     amount: Optional[float] = None
 
 
+class PeriodRowOut(SQLModel):
+    idx: int
+    name: str
+    created_at: datetime
+
+
+class ShipmentPartRef(SQLModel):
+    idx: int
+    part: str
+    qty: int
+
+
+class ShipmentLineRef(SQLModel):
+    idx: int
+    product: str
+    qty: int
+    parts: List[ShipmentPartRef]
+
+
+class ShipmentRow(SQLModel):
+    idx: int
+    no: str
+    status: str
+    amount: int
+    lines: List[ShipmentLineRef]
+
+
+class ShipmentLineRow(ShipmentLineRef):
+    shipment_idx: int
+
+
+class ShipmentPartRow(ShipmentPartRef):
+    line_idx: int
+
+
 # ── 서버 표 선언 (tables.json 과 같은 뜻) ──────────────────────────────
 
 TABLES: Dict[str, TableQuery] = {
-    "customers": TableQuery(Customer, CustomerRow, global_filter_columns=["name", "grade", "region"]),
-    "orders": TableQuery(
-        Order,
-        OrderRow,
-        aggregations=[p90],
-        # 클라이언트 실행기와 같은 칸을 찾게 적는다 — 자동 탐색에 맡기면 N:1 대상의 글자 칸까지 훑어 답이 갈린다
-        global_filter_columns=["order_no", "name", "status", "region", "memo", "customer.name"],
-        relationship_deleted_columns={"items": "deleted"},
+    "customers": TableQuery(
+        select(Customer), request=CustomerRow, response=CustomerRow, search=["name", "grade", "region"]
     ),
-    "order_items": TableQuery(OrderItem, OrderItemRow, global_filter_columns=["sku"]),
-    "parity_rows": TableQuery(ParityRow, ParityRowOut, global_filter_columns=["name"]),
-    "percentile_rows": TableQuery(PercentileRow, ParityRowOut, global_filter_columns=["name"], aggregations=[p90]),
-    "stage_rows": TableQuery(StageRow, StageRowOut, global_filter_columns=["name", "region"]),
+    "orders": TableQuery(
+        select(Order),
+        request=OrderRow,
+        response=OrderRow,
+        # 클라이언트 실행기와 같은 칸을 찾게 적는다 — 자동 탐색에 맡기면 N:1 대상의 글자 칸까지 훑어 답이 갈린다
+        search=["order_no", "name", "status", "region", "memo", "customer.name"],
+        aggregations=[p90],
+    ),
+    "order_items": TableQuery(
+        select(OrderItem), request=OrderItemRow, response=OrderItemRow, search=["sku"]
+    ),
+    "parity_rows": TableQuery(
+        select(ParityRow), request=ParityRowOut, response=ParityRowOut, search=["name"]
+    ),
+    "percentile_rows": TableQuery(
+        select(PercentileRow), request=ParityRowOut, response=ParityRowOut, search=["name"], aggregations=[p90]
+    ),
+    "stage_rows": TableQuery(
+        select(StageRow), request=StageRowOut, response=StageRowOut, search=["name", "region"]
+    ),
+    "period_rows": TableQuery(
+        select(PeriodRow), request=PeriodRowOut, response=PeriodRowOut, search=["name"]
+    ),
+    "shipments": TableQuery(
+        select(Shipment), request=ShipmentRow, response=ShipmentRow, search=["no", "status"]
+    ),
+    "shipment_lines": TableQuery(
+        select(ShipmentLine), request=ShipmentLineRow, response=ShipmentLineRow, search=["product"]
+    ),
+    "shipment_parts": TableQuery(
+        select(ShipmentPart), request=ShipmentPartRow, response=ShipmentPartRow, search=["part"]
+    ),
 }
 
 
@@ -298,7 +396,7 @@ def create_app(engine: Engine):
     from fastapi.exceptions import RequestValidationError
     from fastapi.exception_handlers import request_validation_exception_handler
 
-    from koko_table_server.fastapi import SourceBody, table_query_router
+    from kokotable_server.fastapi import SourceBody, table_query_router
 
     class PivotBody(BaseModel):
         request: Optional[SourceBody] = None
@@ -318,7 +416,7 @@ def create_app(engine: Engine):
 
         return pivot
 
-    app = FastAPI(title="koko-table conformance (Python)")
+    app = FastAPI(title="kokotable conformance (Python)")
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
         # whole.mjs 가 네 서버의 상태를 글자까지 견주려고 422 를 400 으로 바꾼다 — 라우터의 답이 아니다
@@ -349,14 +447,14 @@ def create_app(engine: Engine):
 
     tables = json.loads((CONFORMANCE / "seed/tables.json").read_text(encoding="utf-8"))["tables"]
     for name, table in TABLES.items():
-        app.include_router(table_query_router(table.model, get_session, table=table, prefix=f"/{name}", allow_get=False))
+        app.include_router(table_query_router(table, get_session, scope=ALL_ROWS, prefix=f"/{name}", allow_get=False))
         app.post(f"/{name}/pivot")(pivot_route(name, table))
     return app
 
 
 def main() -> None:
     import uvicorn
-    from koko_table_server.query.filters.date import set_now
+    from kokotable_server.query.filters.date import set_now
 
     set_now(lambda: datetime(2026, 2, 15, 12))
 

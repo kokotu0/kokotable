@@ -1,6 +1,6 @@
 //! 요청 → SQL 조각. 경로 허용 · 경로 해석(조인) · 가상 열 · 필터 · 전역 검색.
 //!
-//! 뜻은 Python 서버(`servers/python/src/query`)를 따른다. 다른 점은 하나 — 1:N 경로(`items.sku`)를
+//! 뜻은 Python 서버(`servers/python/src/kokotable_server/query`)를 따른다. 다른 점은 하나 — 1:N 경로(`items.sku`)를
 //! 조인이 아니라 EXISTS 로 푼다. 조인은 자식 수만큼 부모 행을 불려 목록과 총 건수가 함께 부푼다.
 
 pub(crate) mod builder;

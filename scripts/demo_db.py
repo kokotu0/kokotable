@@ -10,7 +10,6 @@ from __future__ import annotations
 import os
 import random
 import runpy
-import shutil
 import sqlite3
 import sys
 from contextlib import closing
@@ -22,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 # 기존 DB 이름의 지문이다. 데이터나 스키마를 바꾸면 새 판을 부여한다.
 DATA_VERSION = "real-data-5"
 DB_NAME = f"demo-{DATA_VERSION}.db"
-LEGACY_DB = ROOT / "servers/python/examples/demo_shop/data/demo-83ef4f6da176.db"
 
 SEED = 20261210
 CUSTOMERS = 2_000
@@ -343,10 +341,7 @@ def build_database(path: Path | None = None) -> Path:
     with NamedTemporaryFile(dir=path.parent, suffix=".building", delete=False) as tmp:
         staging = Path(tmp.name)
     try:
-        if path == default and path.name == LEGACY_DB.name and LEGACY_DB.is_file() and not LEGACY_DB.is_symlink():
-            shutil.copyfile(LEGACY_DB, staging)
-        else:
-            _generate(staging)
+        _generate(staging)
         # 같은 디렉터리에 완성한 파일을 먼저 연결한 프로세스 하나만 성공한다.
         try:
             os.link(staging, path)

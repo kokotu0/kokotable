@@ -55,7 +55,7 @@ export function replaceable<C, N extends string = string>(
     // Root 밖 + prop 없음은 안쪽에서 undefined 를 읽다 깨지기 전에 뜻이 분명한 말로 멈춘다(그룹핑을 안 켠 Root 의 GroupingBar 도)
     if (required?.length && required.every((key) => (merged as Record<string, unknown>)[key] === undefined)) {
       const want = required.map((key) => `\`${key}\``).join(" 나 ");
-      throw new Error(`[koko-table] <${name} />: ${want} 가 없습니다 — <TableRoot> 안에 두거나 ${want} 를 넘기세요.`);
+      throw new Error(`[kokotable] <${name} />: ${want} 가 없습니다 — <TableRoot> 안에 두거나 ${want} 를 넘기세요.`);
     }
     if (region && part) {
       // 렌더러(`defineRenderer` 의 parts)에서 바꿨든 앱 `components` 에서 바꿨든 바꾼 부품은 기본 부품을 받는다.
@@ -89,7 +89,7 @@ function warnInlineRegion(name: string, ref: { current: unknown }, part: (props:
   if (!isDevelopment() || typeof console === "undefined" || inlineRegionWarned.has(name)) return;
   inlineRegionWarned.add(name);
   console.warn(
-    `[koko-table] components.${name}: 렌더마다 본문이 다른 새 함수가 와서 구역을 다시 마운트합니다(입력 · 펼침 상태를 잃습니다) — ` +
+    `[kokotable] components.${name}: 렌더마다 본문이 다른 새 함수가 와서 구역을 다시 마운트합니다(입력 · 펼침 상태를 잃습니다) — ` +
       "부품은 컴포넌트 밖에서 정의하거나 useMemo 로 고정하세요.",
   );
 }

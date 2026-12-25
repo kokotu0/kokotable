@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import type { TableColumnDefs } from "../types/column";
-import { defineTable } from "../definition/types";
+import { tableOptions } from "../definition/types";
 import { useTableSearch } from "./useTableSearch";
 import { useClientTable } from "../definition/useDefinition";
 import { decodeUrlSearchState, encodeUrlSearchState, readUrlSearchState, useUrlSync } from "./useUrlSync";
@@ -53,7 +53,7 @@ const encodeRaw = (json: string) => {
 let seq = 0;
 function mount(options: { urlSync?: true | { fallback?: UrlSearchStateFallback; sanitize?: { maxPageSize?: number; allowAll?: boolean } } } = {}) {
   // 그룹을 켠 정의 — 끈 정의는 링크의 그룹을 받지 않는다(실으면 서버가 그룹 노드만 돌려 표가 빈다)
-  const definition = defineTable<Row>({
+  const definition = tableOptions<Row>({
     key: `url-safety-${seq++}`, columns, data: rows, urlSync: options.urlSync ?? true, grouping: { enabled: true },
   });
   return renderHook(() => useClientTable(definition));
@@ -246,7 +246,7 @@ describe("정의가 직접 쓴 initial 은 믿는다 (0.100.0 회귀)", () => {
   // 앱이 건 범위 조건(컬럼으로 선언하지 않은 warehouse_idx)과 "전체 행" 이 새로고침·뒤로가기에서 살아야 한다.
   // 링크로 정의가 하는 일 이상을 시킬 수는 없다 — 선언도 initial 에도 없는 id 는 여전히 버린다.
   const mountWithInitial = () => {
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: `url-trusted-${seq++}`, columns, data: rows, urlSync: true,
       initial: {
         columnFilters: [{ id: "warehouse_idx", value: 3 }],
@@ -284,7 +284,7 @@ describe("정의가 직접 쓴 initial 은 믿는다 (0.100.0 회귀)", () => {
 
   it("정의의 initialOperators 도 믿는다 — 뒤로/앞으로에서 선언 안 된 조건의 연산자가 빠지면 서버 기본 연산자로 넓어진다", () => {
     window.history.replaceState(null, "", "/");
-    const definition = defineTable<Row>({
+    const definition = tableOptions<Row>({
       key: `url-trusted-${seq++}`, columns, data: rows, urlSync: true,
       initial: { columnFilters: [{ id: "warehouse_idx", value: 3 }] },
       initialOperators: { warehouse_idx: "equals" },
@@ -430,7 +430,7 @@ describe("필터 값의 모양이 틀린 공유 링크", () => {
   ];
   const mountOrders = (state: object) => {
     window.history.replaceState(null, "", `/?tp=${encodeRaw(JSON.stringify(state))}`);
-    const definition = defineTable<Order>({ key: `url-shape-${seq++}`, columns: orderColumns, data: orders, urlSync: true });
+    const definition = tableOptions<Order>({ key: `url-shape-${seq++}`, columns: orderColumns, data: orders, urlSync: true });
     return renderHook(() => useClientTable(definition)).result.current;
   };
   const condition = { column: "sku", operator: "equals", value: "A" };
@@ -474,7 +474,7 @@ describe("필터 값의 모양이 틀린 공유 링크", () => {
     const bad = { columnFilters: [name, { id: "items", value: { groups: [null] } }] };
     const open = (items: TableColumnDefs<Order>[number] | undefined, extra: object = {}) => {
       window.history.replaceState(null, "", `/?tp=${encodeRaw(JSON.stringify(bad))}`);
-      const definition = defineTable<Order>({
+      const definition = tableOptions<Order>({
         key: `url-operator-${seq++}`, columns: items ? [orderColumns[0]!, items] : [orderColumns[0]!], data: orders, urlSync: true, ...extra,
       });
       return renderHook(() => useClientTable(definition)).result.current.search.params.columnFilters;
@@ -517,7 +517,7 @@ describe("열의 처음 값(filter.defaultValue)과 주소", () => {
     ...columns.slice(1),
   ];
   const mountDefaulted = (cols: TableColumnDefs<Row> = defaulted, extra: object = {}) => {
-    const definition = defineTable<Row>({ key: `url-default-${seq++}`, columns: cols, data: rows, urlSync: true, ...extra });
+    const definition = tableOptions<Row>({ key: `url-default-${seq++}`, columns: cols, data: rows, urlSync: true, ...extra });
     return renderHook(() => useClientTable(definition));
   };
   const open = (state: object) => window.history.replaceState(null, "", `/?tp=${encodeRaw(JSON.stringify(state))}`);

@@ -17,8 +17,13 @@ export function prepareScope(db: Kysely<any>, table: KokoTableOptions, request: 
   const scope = new Scope(db, table, options);
   scope.registerVirtuals(request.virtualColumns);
   // 집계 키도 클라이언트 경로다 — 숨긴 열을 집계로 읽는 통로를 닫는다
-  for (const key of Object.keys(request.aggregation ?? {})) if (!AGGREGATION_SKIPPED.has(key)) scope.authorize(key, "aggregation");
-  applyGlobalFilter(scope, request.globalFilter, request.globalFilterFields);
+  for (const key of Object.keys(request.aggregation ?? {})) {
+    if (AGGREGATION_SKIPPED.has(key)) continue;
+    scope.authorize(key, "aggregation");
+    // 빼고 답하면 합계가 없는 까닭을 알 수 없다 — 관계를 지나는 집계는 아직 하지 않는다
+    if (key.includes(".") || Object.hasOwn(table.relations, key)) throw badRequest(`집계할 수 없는 열 — '${key}'`);
+  }
+  applyGlobalFilter(scope, request.globalFilter, request.globalfilterFns, request.globalFilterFields);
   applyColumnFilters(scope, request.columnFilters, request.columnFilterFns);
   for (const stage of request.filterStages ?? []) {
     applyColumnFilters(scope, stage.columnFilters, stage.columnFilterFns ?? {});
@@ -39,6 +44,8 @@ export async function runTableRequest(db: Kysely<any>, table: KokoTableOptions, 
   if (body === undefined || body === null) throw badRequest("요청 본문은 JSON 이어야 한다");
   assertContract(body, "request");
   const request = normalizeRequest(body);
+  // 모르는 척하면 그룹 하나를 물은 자리에 모든 행이 나간다
+  if (!request.grouping.length && request.groupExpansion?.path.length) throw badRequest("groupExpansion.path: 묶지 않은 요청에는 펼칠 그룹이 없다");
   const scope = prepareScope(db, table, request, options);
 
   const labels = groupLabels(scope, request.grouping, request.groupingTransforms);

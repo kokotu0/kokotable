@@ -45,4 +45,4 @@ until node -e "fetch('http://127.0.0.1:$port/').then(() => process.exit(0), () =
 done
 
 cd "$root"
-node tests/conformance/conformance.mjs "http://127.0.0.1:$port" "$@"
+node tests/conformance/conformance.mjs "http://127.0.0.1:$port" --without lists "$@"

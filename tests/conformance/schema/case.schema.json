@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/kokotu0/kokotable/tests/conformance/schema/case.schema.json",
-  "title": "koko-table conformance case file",
+  "title": "kokotable conformance case file",
   "description": "tests/conformance/cases/*.json 한 파일의 모양. 규칙은 tests/conformance/README.md.",
   "type": "object",
   "required": ["description", "cases"],
@@ -18,7 +18,7 @@
       "additionalProperties": false,
       "properties": {
         "case": { "type": "string", "minLength": 1, "description": "케이스 이름(한국어). 파일 안에서 겹치지 않는다" },
-        "table": { "enum": ["customers", "orders", "order_items", "parity_rows", "stage_rows", "percentile_rows"] },
+        "table": { "enum": ["customers", "orders", "order_items", "parity_rows", "stage_rows", "percentile_rows", "period_rows", "shipments", "shipment_lines", "shipment_parts"] },
         "modes": {
           "type": "array",
           "minItems": 1,
@@ -27,6 +27,10 @@
           "description": "이 케이스를 돌리는 실행기. server 는 pytest · HTTP 실행기, client 는 vitest(클라이언트 모드 엔진)"
         },
         "note": { "type": "string" },
+        "needs": {
+          "enum": ["lists"],
+          "description": "서버가 이 기능을 가져야 답할 수 있는 케이스. 없는 서버는 기대값 대신 400 이어야 한다 — 조용히 다른 답을 내지 않는지 본다"
+        },
         "knownClientGap": {
           "type": "string",
           "description": "문서에 적힌 두 모드 차이 — 기대값은 서버 답이고, 클라이언트 실행기는 답이 '다른지' 를 본다(차이가 사라지면 빨간불)"
@@ -133,10 +137,11 @@
           "additionalProperties": false,
           "properties": {
             "status": { "const": 400 },
+            "detail": { "type": "string", "minLength": 1 },
             "detailPrefix": { "type": "string", "minLength": 1 },
             "detailContains": { "type": "string", "minLength": 1 }
           },
-          "oneOf": [{ "required": ["detailPrefix"] }, { "required": ["detailContains"] }]
+          "oneOf": [{ "required": ["detail"] }, { "required": ["detailPrefix"] }, { "required": ["detailContains"] }]
         }
       }
     }

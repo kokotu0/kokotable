@@ -84,7 +84,7 @@ export interface KokoTableDefaults {
   /**
    * 본문 셀이 내용을 자를지 (기본 `"visible"`). 폭을 바꿀 수 있는 열의 글은 이 값과 무관하게 말줄임한다.
    * `"hidden"` 이면 폭을 좁혀도 진척 막대·긴 칩이 옆 열을 침범하지 않는다.
-   * 컬럼 `setSizing({ ellipsis })` 는 이 값과 무관하게 그 컬럼만 말줄임한다.
+   * 열의 `cell: { ellipsis }` 는 이 값과 무관하게 그 컬럼만 말줄임한다.
    * @default "visible"
    */
   cellOverflow: "visible" | "hidden";
@@ -110,7 +110,7 @@ export interface KokoTableDefaults {
    */
   debounceMs: number;
   /**
-   * 표 전체 셀 정렬 기본값 (컬럼 `setAlign` 이 우선). 기본 center
+   * 표 전체 셀 정렬 기본값 (컬럼 `align` 이 우선). 기본 center
    * @default "center"
    */
   cellAlign: CellAlign;

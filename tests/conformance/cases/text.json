@@ -921,6 +921,732 @@
           "detailPrefix": "name: 텍스트 논리식이 올바르지 않습니다 — "
         }
       }
+    },
+    {
+      "case": "논리식 항의 양끝 공백 U+FEFF",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "﻿김치﻿∨깍두기"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          9,
+          10,
+          11
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "논리식 항의 양끝 공백 U+0085",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치∨깍두기"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          9,
+          10,
+          11
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "논리식 항의 양끝 공백 U+001C",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "\u001c김치\u001f∨깍두기"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          9,
+          10,
+          11
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "논리식 항의 양끝 공백 U+3000",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "　김치　∨깍두기"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          9,
+          10,
+          11
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "case": "논리식 — ¬¬ 는 400",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "¬¬김치"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "name: 텍스트 논리식이 올바르지 않습니다 — 항 중간에는 논리 글리프를 쓸 수 없다 — '¬' 는 항 선두에만 온다 (항: '¬김치')"
+        }
+      }
+    },
+    {
+      "case": "논리식 — ¬ 만 있으면 400",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "¬"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "error": {
+          "status": 400,
+          "detailPrefix": "name: 텍스트 논리식이 올바르지 않습니다 — '¬' 뒤에 검색어가 없다"
+        }
+      }
+    },
+    {
+      "case": "논리식 — ¬ 뒤의 공백은 지운다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "¬ 김치"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "contains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          7,
+          8,
+          11,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 11
+      }
+    },
+    {
+      "case": "논리식을 equals 로",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치찌개 주문∨깍두기 주문"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "equals"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          11
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "논리식을 notContains 로",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치찌개 주문∧깍두기 주문"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "notContains"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          7,
+          8,
+          9,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 11
+      }
+    },
+    {
+      "case": "논리식을 notEquals 로",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치찌개 주문∧깍두기 주문"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "notEquals"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          7,
+          8,
+          9,
+          12,
+          13,
+          14
+        ],
+        "rowCount": 11
+      }
+    },
+    {
+      "case": "논리식을 startsWith 로",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치찌개 주문∨깍두기 주문"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "startsWith"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          11
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "논리식을 endsWith 로",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치찌개 주문∨깍두기 주문"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "endsWith"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          11
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "논리식을 fuzzy 로",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김치찌개 주문∨깍두기 주문"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "fuzzy"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          10,
+          11
+        ],
+        "rowCount": 2
+      }
+    },
+    {
+      "case": "공백만인 fuzzy 는 글자 그대로 찾는다",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "  "
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "fuzzy"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          7
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "case": "글자 칸에 크기 비교 greaterThan 은 400",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "name",
+            "value": "김철수"
+          }
+        ],
+        "columnFilterFns": {
+          "name": "greaterThan"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {"error": {"status": 400, "detailContains": "크기 비교(greaterThan)는 숫자 · 날짜 열에만 쓸 수 있다"}}
+    },
+    {
+      "case": "empty 에 false — 비지 않은 것",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": false
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "empty"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          3,
+          4,
+          5,
+          6,
+          8,
+          11,
+          12,
+          13
+        ],
+        "rowCount": 9
+      }
+    },
+    {
+      "case": "empty 에 글자 false",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": "false"
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "empty"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          3,
+          4,
+          5,
+          6,
+          8,
+          11,
+          12,
+          13
+        ],
+        "rowCount": 9
+      }
+    },
+    {
+      "case": "notEmpty",
+      "table": "orders",
+      "modes": [
+        "client",
+        "server"
+      ],
+      "request": {
+        "columnFilters": [
+          {
+            "id": "memo",
+            "value": true
+          }
+        ],
+        "columnFilterFns": {
+          "memo": "notEmpty"
+        },
+        "sorting": [
+          {
+            "id": "idx",
+            "desc": false
+          }
+        ],
+        "pagination": {
+          "pageIndex": 0,
+          "pageSize": 100
+        }
+      },
+      "expect": {
+        "ids": [
+          1,
+          3,
+          4,
+          5,
+          6,
+          8,
+          11,
+          12,
+          13
+        ],
+        "rowCount": 9
+      }
+    },
+    {
+      "case": "글자 칸에 크기 비교 greaterThanOrEqualTo 은 400",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "name", "value": "김철수"}], "columnFilterFns": {"name": "greaterThanOrEqualTo"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detail": "name: 크기 비교(greaterThanOrEqualTo)는 숫자 · 날짜 열에만 쓸 수 있다"}}
+    },
+    {
+      "case": "글자 칸에 크기 비교 lessThan 은 400",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "name", "value": "김철수"}], "columnFilterFns": {"name": "lessThan"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detail": "name: 크기 비교(lessThan)는 숫자 · 날짜 열에만 쓸 수 있다"}}
+    },
+    {
+      "case": "글자 칸에 크기 비교 lessThanOrEqualTo 은 400",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "name", "value": "김철수"}], "columnFilterFns": {"name": "lessThanOrEqualTo"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detail": "name: 크기 비교(lessThanOrEqualTo)는 숫자 · 날짜 열에만 쓸 수 있다"}}
+    },
+    {
+      "case": "고르기 칸에 크기 비교는 400",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "status", "value": "완료"}], "columnFilterFns": {"status": "greaterThan"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detail": "status: 크기 비교(greaterThan)는 숫자 · 날짜 열에만 쓸 수 있다"}}
+    },
+    {
+      "case": "여러 열을 함께 보는 크기 비교에 글자 칸이 끼면 400",
+      "table": "orders",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "amount|name", "value": "3"}], "columnFilterFns": {"amount|name": "greaterThan"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detail": "name: 크기 비교(greaterThan)는 숫자 · 날짜 열에만 쓸 수 있다"}}
     }
   ]
 }

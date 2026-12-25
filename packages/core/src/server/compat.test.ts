@@ -15,7 +15,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../index";
 import { decodeUrlSearchState, encodeUrlSearchState, extractPresetState, presetToSearchInitial } from "../engine";
-import { defineTable, type TableBundle } from "../definition/types";
+import { tableOptions, type TableBundle } from "../definition/types";
 import { useClientTable } from "../definition/useDefinition";
 import { toWireRequest } from "./wire";
 import { advancedColumns, groupColumns, partsColumns, salesColumns } from "./__fixtures__/columns";
@@ -150,7 +150,7 @@ function captureSet(set: ColumnSet): SetCapture {
 
   for (const scenario of set.scenarios) {
     const columns = set.columns();
-    const definition = defineTable<any>({ key: `compat-${set.name}`, columns, data: [] });
+    const definition = tableOptions<any>({ key: `compat-${set.name}`, columns, data: [] });
     const { result, unmount } = renderHook(() => useClientTable(definition));
     if (scenario.name === "initial") {
       leafColumnIds = result.current.tanstack.getAllLeafColumns().map((c) => c.id);

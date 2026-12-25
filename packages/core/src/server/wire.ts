@@ -36,7 +36,7 @@ function serverAggregation(
 }
 
 /**
- * 서버에 실제로 보내는 본문 — 백엔드 `servers/python/src/request.py` 의 `TableRequest` 모양으로 맞춘다.
+ * 서버에 실제로 보내는 본문 — 백엔드 `servers/python/src/kokotable_server/request.py` 의 `TableRequest` 모양으로 맞춘다.
  *
  * 다음 규칙으로 요청을 만든다:
  * - `grouping` 이 있으면 최상위에 `groupExpansion: { path: [], offset: pageIndex*pageSize, limit: pageSize }`
@@ -129,7 +129,7 @@ export function toTableResponse<T>(result: GetRowsResult<T>): TableResponse<T> {
     if (given.total === 0) return { data: [], meta: { total_count: 0 }, ...(given.groups === null && { groups: { nodes: [] } }) };
   }
   throw new TypeError(
-    "[koko-table] getRows 의 결과를 읽을 수 없습니다 — { rows, total } · { groups, total } · { data, meta } 가운데 하나를 돌려주고, " +
+    "[kokotable] getRows 의 결과를 읽을 수 없습니다 — { rows, total } · { groups, total } · { data, meta } 가운데 하나를 돌려주고, " +
       "서버가 실패를 알리면 오류를 던지세요.",
   );
 }

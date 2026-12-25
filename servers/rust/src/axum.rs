@@ -84,6 +84,7 @@ fn query_body(payload: JsonBody) -> Result<TableRequest, TableError> {
         }
     }
     validate_sorting(&body)?;
+    validate_keys(&body)?;
     serde_json::from_value(body).map_err(|err| {
         let message = err.to_string();
         if message == crate::request::INVALID_OPERATOR || message.starts_with("groupingTransforms:") {
@@ -121,6 +122,59 @@ pub fn validate_sorting(body: &Value) -> Result<(), TableError> {
     Ok(())
 }
 
+/// 계약에 없는 칸이면 400. 읽을 때는 모르는 칸이 버려지므로, 별도 조회 라우트에서는 읽기 전에 부른다.
+/// 피벗 본문에서는 `request` 를 넘긴다.
+pub fn validate_keys(body: &Value) -> Result<(), TableError> {
+    fn known(path: &str, value: &Value, keys: &[&str]) -> Result<(), TableError> {
+        let rule = if value.is_array() {
+            "must be object".to_string() // serde 는 이름 없는 목록도 차례대로 칸에 넣는다
+        } else {
+            let mut names = value.as_object().into_iter().flat_map(|object| object.keys());
+            let Some(key) = names.find(|key| !keys.contains(&key.as_str())) else { return Ok(()) };
+            format!("must NOT have additional properties ('{key}')")
+        };
+        Err(TableError::bad_request(format!("request: 계약(table-request.schema.json)에 맞지 않는다 — {path} {rule}")))
+    }
+    fn each(path: &str, value: &Value, keys: &[&str]) -> Result<(), TableError> {
+        let mut items = value.as_array().into_iter().flatten().enumerate();
+        items.try_for_each(|(index, item)| known(&format!("{path}/{index}"), item, keys))
+    }
+    const FILTER: [&str; 2] = ["id", "value"];
+
+    known(
+        "/",
+        body,
+        &[
+            "columnFilterFns",
+            "columnFilters",
+            "filterStages",
+            "globalFilter",
+            "globalfilterFns",
+            "globalFilterFields",
+            "virtualColumns",
+            "pagination",
+            "sorting",
+            "grouping",
+            "groupExpansion",
+            "aggregation",
+            "groupingTransforms",
+        ],
+    )?;
+    known("/pagination", &body["pagination"], &["pageIndex", "pageSize"])?;
+    known("/groupExpansion", &body["groupExpansion"], &["path", "offset", "limit"])?;
+    each("/groupExpansion/path", &body["groupExpansion"]["path"], &["key", "value"])?;
+    each("/sorting", &body["sorting"], &["id", "desc", "key"])?;
+    each("/columnFilters", &body["columnFilters"], &FILTER)?;
+    each("/filterStages", &body["filterStages"], &["columnFilters", "columnFilterFns"])?;
+    for (index, stage) in body["filterStages"].as_array().into_iter().flatten().enumerate() {
+        each(&format!("/filterStages/{index}/columnFilters"), &stage["columnFilters"], &FILTER)?;
+    }
+    for (name, column) in body["virtualColumns"].as_object().into_iter().flatten() {
+        known(&format!("/virtualColumns/{name}"), column, &["expr", "type"])?;
+    }
+    Ok(())
+}
+
 async fn query(
     State(state): State<Arc<Tables>>,
     Path(name): Path<String>,
@@ -137,7 +191,9 @@ async fn pivot(
     payload: JsonBody,
 ) -> Result<Response, TableError> {
     let table = find(&state, &name)?;
-    let body = payload.0.map_err(|_| TableError::bad_request(crate::pivot::INVALID_SPEC))?;
+    let body = payload.0.ok().filter(Value::is_object);
+    let body = body.ok_or_else(|| TableError::bad_request(crate::pivot::INVALID_SPEC))?;
+    validate_keys(&body["request"])?;
     let payload: PivotBody = serde_json::from_value(body).map_err(|err| {
         TableError::bad_request(if err.to_string() == crate::request::INVALID_OPERATOR {
             crate::request::INVALID_OPERATOR
@@ -151,8 +207,8 @@ async fn pivot(
 /// 표 여럿을 `POST /{table}/query` · `POST /{table}/pivot` 으로 연다.
 ///
 /// ```no_run
-/// # async fn demo(db: koko_table_server::Db, orders: koko_table_server::Table) {
-/// let app = axum::Router::new().nest("/api", koko_table_server::axum::router(db, [orders]));
+/// # async fn demo(db: kokotable_server::Db, orders: kokotable_server::Table) {
+/// let app = axum::Router::new().nest("/api", kokotable_server::axum::router(db, [orders]));
 /// let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await.unwrap();
 /// axum::serve(listener, app).await.unwrap();
 /// # }
@@ -166,4 +222,78 @@ where
         .route("/{table}/query", post(query))
         .route("/{table}/pivot", post(pivot))
         .with_state(Arc::new(Tables { db, tables }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::axum::body::{Body, to_bytes};
+    use tower::ServiceExt;
+
+    #[test]
+    fn 계약의_칸은_모두_받고_모르는_칸은_400() {
+        let schema: Value =
+            serde_json::from_str(include_str!("../../../contract/table-request.schema.json")).expect("계약 스키마");
+        let keys = |object: &Value| object["properties"].as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        let filled = |object: &Value| Value::Object(keys(object).into_iter().map(|key| (key, Value::Null)).collect());
+        let defs = &schema["$defs"];
+        let mut group = filled(&defs["StrictGroupExpansion"]);
+        group["path"] = json!([filled(&defs["StrictGroupPathItem"])]);
+        let mut stage = filled(&defs["FilterStage"]);
+        stage["columnFilters"] = json!([filled(&defs["ColumnFilter"])]);
+        let mut body = filled(&schema);
+        body["pagination"] = filled(&defs["Pagination"]);
+        body["groupExpansion"] = group;
+        body["sorting"] = json!([filled(&defs["Sorting"])]);
+        body["columnFilters"] = json!([filled(&defs["ColumnFilter"])]);
+        body["filterStages"] = json!([stage]);
+        body["virtualColumns"] = json!({ "v": filled(&defs["StrictVirtualColumnDef"]) });
+        validate_keys(&body).unwrap();
+
+        for path in [
+            "",
+            "/pagination",
+            "/groupExpansion",
+            "/groupExpansion/path/0",
+            "/sorting/0",
+            "/columnFilters/0",
+            "/filterStages/0",
+            "/filterStages/0/columnFilters/0",
+            "/virtualColumns/v",
+        ] {
+            let mut wrong = body.clone();
+            wrong.pointer_mut(path).unwrap()["oops"] = json!(1);
+            let error = validate_keys(&wrong).unwrap_err();
+            assert_eq!(error.status, 400);
+            let shown = if path.is_empty() { "/" } else { path };
+            assert!(
+                error.detail.ends_with(&format!("— {shown} must NOT have additional properties ('oops')")),
+                "{}",
+                error.detail
+            );
+            *wrong.pointer_mut(path).unwrap() = json!(["idx", 1]);
+            let error = validate_keys(&wrong).unwrap_err();
+            assert!(error.detail.ends_with(&format!("— {shown} must be object")), "{}", error.detail);
+        }
+    }
+
+    #[tokio::test]
+    async fn 라우터도_모르는_칸을_400_으로_거절한다() {
+        let db = Db::connect("sqlite::memory:").await.unwrap();
+        let app = router(db, [Table::new("orders").column("idx", crate::ColumnType::Integer)]);
+        let spec = json!({ "axes": [[], []], "values": [{ "agg": "COUNT", "source": "idx" }] });
+        for (path, body) in [
+            ("/orders/query", json!({ "reducedColumns": {} })),
+            ("/orders/pivot", json!({ "request": { "reducedColumns": {} }, "spec": spec })),
+            ("/orders/pivot", json!([{ "reducedColumns": {} }, spec])),
+        ] {
+            let request =
+                Request::post(path).header(CONTENT_TYPE, "application/json").body(Body::from(body.to_string()));
+            let response = app.clone().oneshot(request.unwrap()).await.unwrap();
+            assert_eq!(response.status(), 400, "{path}");
+            let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            let named = String::from_utf8_lossy(&bytes).contains("reducedColumns");
+            assert_eq!(named, body.is_object(), "{path}");
+        }
+    }
 }

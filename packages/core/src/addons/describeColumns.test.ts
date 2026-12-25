@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { createColumnHelper } from "../columns/helper";
-import { buildColumns } from "../columns/ColumnBuilder";
+import { defineColumns } from "../columns/defineColumns";
 import { describeColumns } from "./describeColumns";
 
 interface Row { idx: number; name: string; amount: number; status: string | null; items: unknown[] }
 
-const h = createColumnHelper<Row>();
-const columns = buildColumns<Row>([
-  h.text({ key: "name", header: "이름" }),
-  h.number({ key: "amount", header: "금액" }),
-  h.text({ key: "status", header: "상태", options: [{ label: "완료", value: "완료" }] }),
-  h.relation({ key: "items", header: "품목", innerColumns: [{ key: "name", label: "품명", type: "text" }] }),
-  h.number({ key: "idx", header: "IDX" }).setVisibility({ column: "never" }),
+const columns = defineColumns<Row>([
+  { type: "text", key: "name", header: "이름" },
+  { type: "number", key: "amount", header: "금액" },
+  { type: "text", key: "status", header: "상태", options: [{ label: "완료", value: "완료" }] },
+  { type: "relation", key: "items", header: "품목", fields: [{ key: "name", header: "품명", type: "text" }] },
+  { type: "number", key: "idx", header: "IDX", hidden: "always", filter: false },
 ]);
 
 describe("describeColumns — 열 요약", () => {
@@ -29,7 +27,7 @@ describe("describeColumns — 열 요약", () => {
     expect(byId.status.variant).toBe("select");
     expect(byId.status.selectOptions?.map((o) => o.value)).toEqual(["_ALL_SELECTED", "완료"]);
     expect(byId.items).toMatchObject({ variant: "relation", defaultOperator: "hasAny" });
-    expect(byId.items.relationColumns).toEqual([{ key: "name", label: "품명", type: "text" }]);
+    expect(byId.items.relationColumns).toEqual([{ key: "name", header: "품명", type: "text" }]);
   });
 
   it("never 컬럼은 포함되되 visibility 로 표시된다", () => {

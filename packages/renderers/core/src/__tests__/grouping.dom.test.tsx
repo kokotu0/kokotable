@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../../core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../../core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../../core/src/columns/defineColumns";
 import { useGrouping, type AggregationSpec, type ExpandState } from "kokotable/engine";
 import { runClientPivot } from "../../../../core/src/pivot/runClientPivot";
 import {
@@ -22,12 +21,11 @@ interface Row {
   amount: number;
 }
 
-const helper = createColumnHelper<Row>();
-const columns: TableColumnDefs<Row> = buildColumns<Row>([
-  helper.text({ key: "channel", header: "채널" }).setGroup(true),
-  helper.text({ key: "region", header: "지역" }).setGroup(true),
-  helper.text({ key: "memo", header: "메모" }),
-  helper.number({ key: "amount", header: "금액" }),
+const columns: TableColumnDefs<Row> = defineColumns<Row>([
+  { type: "text", key: "channel", header: "채널", group: true },
+  { type: "text", key: "region", header: "지역", group: true },
+  { type: "text", key: "memo", header: "메모" },
+  { type: "number", key: "amount", header: "금액" },
 ]);
 
 const data: Row[] = [

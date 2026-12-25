@@ -7,10 +7,11 @@ NULL 행은 EMPTY로 찾는다. 데이터베이스 없이 WHERE 절을 검사한
 from __future__ import annotations
 
 import pytest
+from sqlmodel import select
 
-from koko_table_server.errors import HTTPException
-from koko_table_server.query.builder import QueryBuilder
-from koko_table_server.request import ColumnFilter, FilterFns, Pagination, TableRequest
+from kokotable_server import TableQuery
+from kokotable_server.errors import HTTPException
+from kokotable_server.request import ColumnFilter, FilterFns, Pagination, TableRequest
 
 from .models import Order
 
@@ -23,8 +24,7 @@ def _where(model, column: str, filter_fn: FilterFns, value) -> str:
         sorting=[],
         globalFilter="",
     )
-    builder = QueryBuilder(model, request=request).apply_table_request()
-    sql = str(builder.query.compile(compile_kwargs={"literal_binds": True}))
+    sql = str(TableQuery(select(model)).select(request).compile(compile_kwargs={"literal_binds": True}))
     if "WHERE" not in sql:
         return ""
     where = sql.split("WHERE")[1].split("ORDER BY")[0]

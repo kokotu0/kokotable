@@ -1,6 +1,6 @@
-# Java 백엔드 (`koko-table-server-java`)
+# Java 백엔드 (`kokotable-server`)
 
-`koko-table-server-java`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Java 패키지입니다. Java 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. JDBC 연결만 있으면 되고 웹 프레임워크는 가리지 않습니다.
+`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Java 패키지입니다. Java 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. JDBC 연결만 있으면 되고 웹 프레임워크는 가리지 않습니다.
 
 요청이 어떤 SQL이 되는지는 [백엔드 모듈이 하는 일](backend-modules.md)에, 클래스와 메서드의 전체 목록은 [Java 백엔드 API](backend-java-api.md)에 있습니다.
 
@@ -23,8 +23,8 @@ mvn install
 ```xml
 <dependency>
   <groupId>io.kokotable</groupId>
-  <artifactId>koko-table-server-java</artifactId>
-  <version>0.1.0</version>
+  <artifactId>kokotable-server</artifactId>
+  <version>0.103.0</version>
 </dependency>
 ```
 
@@ -38,7 +38,7 @@ mvn install
 
 ```java
 // Tables.java
-import koko.Table;
+import io.kokotable.server.Table;
 
 final class Tables {
     static final Table customers = Table.builder("customers")    // 데이터베이스의 테이블 이름
@@ -113,8 +113,8 @@ import java.net.InetSocketAddress;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Map;
-import koko.Options;
-import koko.TableQuery;
+import io.kokotable.server.Options;
+import io.kokotable.server.TableQuery;
 
 public class Server {
     static final ObjectMapper json = new ObjectMapper();
@@ -154,6 +154,8 @@ public class Server {
 - 연결을 열고 닫는 일은 앱이 맡습니다. 표 선언은 한 번 만들어 계속 쓸 수 있습니다.
 - [피벗](pivot-server.md) 주소는 `TableQuery.pivot(db, Tables.orders, body, options)`으로 만듭니다.
 
+그대로 실행할 수 있는 연결 코드는 저장소의 [`examples/connect`](../../../servers/java/examples/connect/)에 있습니다. SQLite와 PostgreSQL 연결, 조회 주소, 로그인한 고객의 주문만 주는 주소가 파일 하나씩입니다.
+
 React 화면을 이 주소에 연결하는 방법은 [서버에 연결하기](server-quickstart.md)에 있습니다.
 
 <a id="5-요청과-응답"></a>
@@ -164,7 +166,7 @@ React 화면을 이 주소에 연결하는 방법은 [서버에 연결하기](se
 데이터베이스가 없어도 저장소의 예제 서버로 응답을 볼 수 있습니다. 메모리 SQLite에 주문 16건을 넣고 시작합니다. 이 서버의 주소에는 `/api`가 없습니다. `servers/java`에서 실행하세요.
 
 ```bash
-java -cp 'target/classes:target/dependency/*' koko.examples.conformance.Main --port 8794
+java -cp 'target/classes:target/dependency/*' examples.conformance.Main --port 8794
 ```
 
 <a id="51-목록--필터--정렬--쪽"></a>
@@ -201,7 +203,7 @@ var options = new Options(LocalDateTime.now(), 500, false, Map.of("customer_idx"
 var result = TableQuery.run(db, Tables.orders, body, options);
 ```
 
-- `scope`는 열의 값이 같은지만 비교합니다. 숨긴 열도 쓸 수 있습니다. 여러 개를 넣으면 모두 만족하는 행만 남습니다.
+- `scope`는 열의 값이 같은지만 비교합니다. 숨긴 열도 쓸 수 있습니다. 여러 개를 넣으면 모두 만족하는 행만 남습니다. 빈 `Map.of()`는 모든 행을 뜻하고, `scope`나 그 안의 값이 `null`이면 오류입니다.
 - 피벗에도 같은 `Options`를 넘기세요. 빠뜨리면 다른 사용자의 데이터가 집계에 들어갑니다.
 - 조건은 주문에만 적용됩니다. 연결된 고객이나 품목은 다시 검사하지 않습니다.
 
@@ -210,7 +212,7 @@ var result = TableQuery.run(db, Tables.orders, body, options);
 | 순서 | 이름 | 뜻 | 기본값 |
 |---|---|---|---|
 | 1 | `now` | "최근 7일" 같은 기간의 기준 시각 | 현재 시각 |
-| 2 | `maxPageSize` | `pageSize`의 상한. 정하면 전체 행 조회도 거절합니다. | `null`(없음) |
+| 2 | `maxPageSize` | `pageSize`의 상한. 정하면 전체 행 조회(`pageSize: 999999`)도 거절합니다. | `null`(없음) |
 | 3 | `loadDeleted` | `true`면 삭제된 행도 조회 | `false` |
 | 4 | `scope` | 서버가 추가하는 행 조건 | 없음 |
 | 5 | `statements` | 실행한 SQL을 받을 목록. 디버깅할 때 씁니다. | `null` |
@@ -252,8 +254,9 @@ var result = TableQuery.run(db, Tables.orders, body, options);
 같은 요청에는 같은 결과를 돌려줍니다. 다음 경우만 다릅니다.
 
 - 사용자별 조건은 열의 값이 같은지만 비교합니다. Python과 Node에서는 SQL 조건을 자유롭게 쓸 수 있습니다.
-- 계약에 없는 최상위 키를 받으면 400을 돌려줍니다. Node도 같고, Python과 Rust는 무시합니다.
-- 1:N 관계의 열로 그룹이나 피벗을 요청하면 400입니다. Node와 Rust도 같고, Python은 자식 행마다 한 줄로 계산합니다.
+- 사용자별 조건을 빠뜨려도 알려 주지 않고 모든 행을 조회합니다. Node도 같고, Python의 라우터는 조건을 적지 않으면 오류가 납니다.
+- 1:N 관계의 열로 그룹이나 피벗을 요청하면 400입니다. Node와 Rust도 같고, Python은 [자식의 값으로 묶고 부모는 그룹마다 한 번만 셉니다](grouping.md#품목의-열로-묶을-때).
+- 목록을 [`reduce`](computed-columns.md#목록의-값을-하나로-줄이기--reduce)로 줄인 열과 [목록 안의 목록](filters-structured.md#목록-안의-목록에-조건-걸기)에 거는 필터는 400입니다. Python만 지원합니다.
 
 <a id="4-http-연결"></a>
 <a id="쇼핑몰-서버-실행하기"></a>
@@ -265,7 +268,7 @@ var result = TableQuery.run(db, Tables.orders, body, options);
 
 ```bash
 python3 ../../scripts/demo_db.py shop.db
-java -cp 'target/classes:target/dependency/*' koko.examples.demo_shop.Main --db shop.db --port 8768
+java -cp 'target/classes:target/dependency/*' examples.demo_shop.Main --db shop.db --port 8768
 ```
 
 서버는 파일을 읽기 전용으로 열고 이 컴퓨터에서만 접속을 받습니다. 사이트가 다른 주소를 쓰게 하려면 사이트를 실행하기 전에 `VITE_DEMO_JAVA_API`를 지정하세요. 응답의 `meta.debug`는 SQL을 보여 주려고 이 데모에만 넣은 값입니다.

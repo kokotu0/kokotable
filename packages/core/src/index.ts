@@ -23,12 +23,13 @@ export type { TableMore } from "./pagination/infinite";
 
 // ── 열 ──
 export {
-  defineColumns, type ColumnType, type KokoColumn, type KokoColumnGroup, type KokoColumnInput, type RelationField,
+  defineColumns, type KokoColumn, type KokoColumnGroup, type KokoColumnInput, type RelationField,
 } from "./columns/defineColumns";
-export { cascade, load, type CellProp, type LoadedOptions, type OptionItem } from "./columns/props";
+export {
+  cascade, load, type CellProp, type ColumnType, type EditSpecInput, type LoadedOptions, type OptionItem, type SortSpec,
+} from "./columns/props";
 export { customOf, type ColumnCustom } from "./columns/read";
 export type { CellRenderProps } from "./columns/cellDecor";
-export type { EditSpecInput, SortSpec } from "./columns/ColumnBuilder";
 export type { Path, TableColumnDefs } from "./types/column";
 export type { FilterOperator, FilterVariant } from "./filters/operators";
 
@@ -53,10 +54,10 @@ export {
   createLocalStoragePresetStore, createMemoryPresetStore, type PresetStore, type TablePreset,
 } from "./addons/presetStore";
 export { describeColumns } from "./addons/describeColumns";
-export { safeLinkHref } from "./columns/presets/link";
+export { safeLinkHref } from "./columns/link";
 
 // ── 피벗 ──
-export { usePivot, type PivotServerFn, type PivotState, type PivotStep, type UsePivotOptions } from "./server/usePivot";
+export { usePivot, type PivotServerFn, type PivotState, type PivotStep, type UsePivotOptions } from "./pivot/usePivot";
 export { planChart, type PivotChartMark, type PivotChartOptions, type PivotChartPlan } from "./pivot/chart";
 export type {
   PivotAggFunc, PivotAxisNode, PivotColumnSpec, PivotDepth, PivotPath, PivotResult, PivotRowNode, PivotSpec, PivotValueSpec,
@@ -64,4 +65,4 @@ export type {
 export type { PivotShowAs, PivotValueFormat } from "./pivot/runClientPivot";
 export type { PivotValueFilter, PivotSort, PivotColumnRef } from "./pivot/runClientPivot";
 export { orderPivotColumns, pivotColumnRef, pivotColumnRefs, sanitizePivotAnalysis, withPivotColumnOrder } from "./pivot/analysis";
-export { usePagedPivot, type PivotPage, type PivotAction, type PagedPivotOptions } from "./server/usePagedPivot";
+export { usePagedPivot, type PivotPage, type PivotAction, type PagedPivotOptions } from "./pivot/usePagedPivot";

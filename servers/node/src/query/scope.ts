@@ -21,6 +21,7 @@ export interface RunOptions {
   /**
    * 서버 스코프 조건(테넌트 · 권한) — 목록 · 총 건수 · 그룹 · 집계 · 피벗 소스 전부에 그리고로 걸린다.
    * `(col) => sql\`${col("tenant_idx")} = ${user.tenantIdx}\``
+   * 적었는데 조건이 없으면(undefined) 모든 행이 아니라 TypeError 다.
    */
   where?: (column: ColumnRef) => Expression<SqlBool>;
   /** 참이면 soft delete 된 행(부모 · 자식)까지 읽는다. */
@@ -67,7 +68,7 @@ export function tableFieldSql(table: KokoTableOptions, alias: string, name: stri
 
 /**
  * 요청 하나의 조립 상태 — 경로 허용 · 해석 · 필요한 조인 · 가상 열 · 쌓인 조건.
- * Python `QueryBuilder` 의 경로 쪽(`authorize_path` · `PathResolver` · `_join_aliases` · `invalid_paths`)과 같은 일을 한다.
+ * Python `QueryBuilder` 의 경로 쪽(`authorize_path` · `PathResolver` · `invalid_paths`)과 같은 일을 한다.
  */
 export class Scope {
   readonly dialect: Dialect;
@@ -89,7 +90,11 @@ export class Scope {
     readonly options: RunOptions,
   ) {
     this.dialect = DIALECTS[options.dialect ?? detectDialect(db)];
-    if (options.where) this.serverConditions.push(sql<SqlBool>`(${options.where((column) => ref(ROOT, column))})`);
+    if ("where" in options) {
+      const condition = options.where?.((column) => ref(ROOT, column));
+      if (!condition) throw new TypeError("where 가 조건을 돌려주지 않았습니다. 조건을 만드는 함수가 return 하는지 확인합니다. 모든 행을 보여 줄 때는 where 를 적지 않습니다");
+      this.serverConditions.push(sql<SqlBool>`(${condition})`);
+    }
     if (table.softDelete && !options.loadDeleted) {
       this.serverConditions.push(sql<SqlBool>`${ref(ROOT, table.softDelete)} = ${this.dialect.falseLiteral}`);
     }

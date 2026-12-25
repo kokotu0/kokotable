@@ -17,19 +17,19 @@ Python, Node, Rust, Java 모듈은 같은 순서로 일하고 같은 형식으�
 
 ## 모듈이 할 일과 앱이 할 일
 
-모듈은 조회만 합니다. 요청을 처리하면서 실행하는 SQL은 모두 `SELECT`입니다.
+표의 요청을 처리하면서 실행하는 SQL은 모두 `SELECT`입니다.
 
 | 일 | 모듈 | 앱 |
 |---|---|---|
 | 필터, 검색, 정렬, 페이지, 그룹, 집계, 피벗 | SQL로 처리합니다. | 할 일이 없습니다. |
 | 조회를 허용할 열 | 허용하지 않은 열을 쓰면 400을 돌려줍니다. | 표를 선언할 때 정합니다. |
 | 요청 크기 상한 | 넘으면 400을 돌려줍니다. | `pageSize`의 상한을 정합니다. 기본값은 제한 없음입니다. |
-| 삭제 표시가 있는 행 | 조회에서 뺍니다. | 삭제 표시 열을 선언합니다. Python은 `deleted` 열을 자동으로 찾습니다. |
+| 삭제 표시가 있는 행 | 조회에서 뺍니다. | 삭제 표시 열을 선언합니다. Python은 모델의 열에 [표시](../server/README.md#삭제된-행)합니다. |
 | 로그인 확인 | 하지 않습니다. | 모듈을 호출하기 전에 합니다. |
-| 사용자마다 볼 수 있는 행 | 받은 조건을 적용합니다. **Rust에는 이 기능이 없습니다.** | 로그인 정보로 조건을 만들어 넘깁니다. |
+| 사용자마다 볼 수 있는 행 | 받은 조건을 적용합니다. **Rust에는 이 기능이 없습니다.** | 로그인 정보로 조건을 만들어 넘깁니다. Python은 라우터의 `scope`를 적지 않으면 오류가 나고, **Node와 Java는 빠뜨려도 알려 주지 않습니다.** |
 | 데이터베이스 연결, 트랜잭션 | 받은 연결로 SQL을 실행합니다. | 열고 닫습니다. |
 | 테이블, 인덱스 | 만들지 않습니다. | 만들고 관리합니다. |
-| 저장, 수정, 삭제 | 하지 않습니다. | 주소를 따로 만듭니다. |
+| 저장, 수정, 삭제 | Python에는 한 건을 저장하는 [`Records`](backend-python-api.md#한-건-읽기와-저장)가 있습니다. 다른 언어는 하지 않습니다. | 주소를 만듭니다. |
 | HTTP 주소 | Python은 FastAPI, Rust는 axum용 라우터를 제공합니다. | Node와 Java는 직접 만듭니다. |
 
 > **사용자마다 볼 수 있는 행이 다르면 조건을 꼭 넘기세요.** 모듈은 누가 요청했는지 모릅니다. 조건을 빠뜨리면 모든 사용자의 행이 조회됩니다.
@@ -105,7 +105,7 @@ order by "r"."idx"
 ```
 
 - 빈 값(`NULL`)은 오름차순과 내림차순 모두 맨 뒤에 놓습니다.
-- 정렬 뒤에는 항상 기본 키 내림차순이 붙습니다. 금액이 같은 주문이 페이지마다 다른 순서로 나오지 않게 합니다. Python은 모델에 `idx` 열이 있을 때만 붙입니다.
+- 정렬 뒤에는 항상 기본 키 내림차순이 붙습니다. 금액이 같은 주문이 페이지마다 다른 순서로 나오지 않게 합니다.
 - `__koko_key_`로 시작하는 값은 고객과 품목을 주문에 붙일 때만 씁니다. 응답에는 없습니다.
 - 건수와 행은 따로 실행한 쿼리입니다. 그 사이에 데이터가 바뀌면 건수와 행이 어긋날 수 있습니다.
 
@@ -117,7 +117,7 @@ order by "r"."idx"
 EXISTS (SELECT 1 FROM "order_items" AS "c_items" WHERE "c_items"."order_idx" = "t"."idx" AND "c_items"."deleted" = 0 AND CAST("c_items"."sku" AS VARCHAR) = ?)
 ```
 
-품목 열로는 정렬할 수 없습니다. 주문 하나에 값이 여러 개이기 때문입니다. 요청하면 400입니다.
+품목 열로는 정렬할 수 없습니다. 주문 하나에 값이 여러 개이기 때문입니다. 요청하면 400입니다. Python에서는 합계나 최댓값으로 [줄인 열](computed-columns.md#목록의-값을-하나로-줄이기--reduce)로 정렬할 수 있습니다.
 
 ### 언어마다 다른 점
 
@@ -125,8 +125,7 @@ SQL의 모양은 언어마다 조금씩 다릅니다. 연결된 행을 읽는 �
 
 | 언어 | 고객처럼 하나만 연결된 행 | 품목처럼 여러 개 연결된 행 |
 |---|---|---|
-| Python | 모델의 `lazy` 설정을 따릅니다. **기본값이면 고객마다 쿼리를 하나씩 실행합니다**([해결 방법](backend-python-api.md#연결된-행을-읽는-쿼리-줄이기)). | 응답 모델에 있는 관계마다 쿼리를 하나 실행합니다. 500건이 넘으면 500건씩 나눕니다. |
-| Node · Java | 관계마다 쿼리를 하나 실행합니다. 500건이 넘으면 500건씩 나눕니다. | 왼쪽과 같습니다. |
+| Python · Node · Java | 관계마다 쿼리를 하나 실행합니다. 500건이 넘으면 500건씩 나눕니다. | 왼쪽과 같습니다. |
 | Rust | 행을 읽는 쿼리에서 `LEFT JOIN`으로 함께 읽습니다. | 관계마다 쿼리를 하나 실행합니다. 500건이 넘으면 500건씩 나눕니다. |
 
 고객 이름처럼 연결된 열로 정렬하거나 묶어도 고객이 없는 주문은 빠지지 않습니다. 정렬하면 맨 뒤에 오고, 묶으면 빈 값 그룹에 들어갑니다. 네 언어가 모두 같습니다.
@@ -203,34 +202,35 @@ order by 1 ASC NULLS LAST, 2 ASC NULLS LAST
 | 하고 싶은 일 | Python | Node | Rust | Java |
 |---|---|---|---|---|
 | 행과 건수, 그룹 | `run` | `runTableRequest` | `run_table_request` | `TableQuery.run` |
-| 행만 | `rows` | 응답의 `data` | 응답의 `data` | 응답의 `data` |
+| 행만 | 응답의 `data` | 응답의 `data` | 응답의 `data` | 응답의 `data` |
 | 건수만 | `pageSize: 0` | `pageSize: 0` | `pageSize: 0` | `pageSize: 0` |
 | 전체 행 | `pageSize: 999999` | `pageSize: 999999` | `pageSize: 999999` | `pageSize: 999999` |
 | 피벗 | `pivot` | `runPivot` | `run_pivot` | `TableQuery.pivot` |
-| 실행하지 않은 쿼리 | `builder` | 없음 | 없음 | 없음 |
+| 실행하지 않은 쿼리 | `select` | 없음 | 없음 | 없음 |
 | 실행한 SQL 보기 | SQLAlchemy의 `echo` | Kysely의 `log` | `run_table_request_with_sql` | `Options`의 `statements` |
-| 계산 열 추가 | 응답 모델의 `computed_field` | `computed` | `computed` | `computed` |
+| 계산 열 추가 | `computed_field`나 `select`의 `label` | `computed` | `computed` | `computed` |
 | 집계 함수 추가 | `aggregations` | `aggregations` | `aggregation` | `aggregation` |
 | 필터 연산자 추가 | 없음 | 없음 | 없음 | 없음 |
+
+**`TableQuery`는 언어마다 하는 일이 다릅니다.** Python에서는 표를 적은 선언입니다. `TableQuery(select(Order), …)`로 한 번 만들고 요청마다 `orders.run(…)`을 부릅니다. Java에서는 실행하는 쪽입니다. 표는 `Table`로 적고 `TableQuery.run(…)`에 넘깁니다. Node와 Rust에는 이 이름이 없고 함수에 표를 넘깁니다. 이름을 맞추면 한쪽 앱의 코드가 모두 바뀌고 얻는 것은 적어서 그대로 두었습니다.
 
 이름마다 뜻과 기본값은 [Python API](backend-python-api.md) · [Node API](backend-node-api.md) · [Rust API](backend-rust-api.md) · [Java API](backend-java-api.md)에 있습니다.
 
 ### 필터만 가져다 내 쿼리에 쓰기
 
-Python에서만 할 수 있습니다. `builder`는 요청의 조건을 적용한 쿼리를 실행하지 않고 돌려줍니다. 아래는 표에서 고른 조건에 맞는 주문의 금액 합계를 구하는 주소입니다. `app`, `orders`, `get_session`은 [Python 백엔드](../server/README.md)에서 만든 것입니다.
+Python에서만 할 수 있습니다. 표의 `select` 메서드는 요청의 조건을 적용한 쿼리를 실행하지 않고 돌려줍니다. 아래는 표에서 고른 조건에 맞는 주문의 금액 합계를 구하는 주소입니다. `app`, `orders`, `get_session`은 [Python 백엔드](../server/README.md)에서 만든 것입니다.
 
 ```python
 from fastapi import Depends
-from koko_table_server.fastapi import QueryBody
 from sqlmodel import Session, func, select
 
 @app.post("/api/orders/total")
-def total_amount(request: QueryBody, session: Session = Depends(get_session)):
-    matched = orders.builder(session, request, paginate=False).subquery()   # 페이지로 자르지 않습니다
+def total_amount(request: orders.request, session: Session = Depends(get_session)):
+    matched = orders.select(request, paginate=False).subquery()   # 페이지로 자르지 않습니다
     return {"total": session.exec(select(func.sum(matched.c.amount))).one()}
 ```
 
-사용자마다 볼 수 있는 행이 다르면 `builder`에도 `where=`를 넘기세요.
+사용자마다 볼 수 있는 행이 다르면 `select`에도 `where=`를 넘기세요.
 
 Node, Rust, Java는 필터를 적용한 쿼리를 따로 꺼내 주지 않습니다. 대신 다음 방법을 씁니다.
 
@@ -253,7 +253,7 @@ Node, Rust, Java는 필터를 적용한 쿼리를 따로 꺼내 주지 않습니
 | 숫자 비교, 목록에서 고르기 | `amount >= ?` · `status IN (…)` | 그 열 |
 | 날짜 범위 | `ordered_at >= ? AND ordered_at < ?` | 그 열. Java는 SQLite에서 이 인덱스를 쓰지 못합니다. |
 | 텍스트 `equals` | `CAST(status AS VARCHAR) = ?` | PostgreSQL은 그 열. SQLite에서는 Rust만 이 인덱스를 씁니다. |
-| 품목으로 필터하기, 품목 읽기 | `order_items.order_idx = …` | `order_items(order_idx)` |
+| 품목으로 필터하기, 품목 읽기 | `order_items.order_idx = …` | `order_items(order_idx)`. 품목 안의 목록도 부모를 가리키는 열에 만듭니다. |
 | 금액 내림차순 정렬 | `ORDER BY amount DESC NULLS LAST, idx DESC` | PostgreSQL은 `orders(amount DESC NULLS LAST, idx DESC)`, SQLite는 `orders(amount)` |
 
 PostgreSQL의 보통 인덱스 `orders(amount)`는 내림차순 정렬에 쓰이지 않습니다. 빈 값을 맨 뒤에 놓는 순서가 인덱스의 순서와 다르기 때문입니다. 오름차순에는 보통 인덱스로 충분합니다.
@@ -273,11 +273,11 @@ PostgreSQL의 보통 인덱스 `orders(amount)`는 내림차순 정렬에 쓰이
 
 ## 소스에서 찾기
 
-동작을 소스에서 확인할 때 봅니다. 네 모듈은 `servers/{python,node,rust,java}/src` 아래의 폴더와 파일 이름이 거의 같습니다. Java의 파일 이름은 `number.java`만 빼고 대문자로 시작합니다.
+동작을 소스에서 확인할 때 봅니다. 네 모듈은 `servers/{python,node,rust,java}/src` 아래의 폴더와 파일 이름이 거의 같습니다. Python은 `src/kokotable_server/`, Java는 `src/io/kokotable/server/`에서 시작하고, Java의 파일 이름은 대문자로 시작합니다.
 
 | 하는 일 | 폴더나 파일 |
 |---|---|
-| 요청 형식, 크기 검사 | `request`(Python의 엄격 검증은 `contract`), `limits` |
+| 요청 형식, 크기 검사 | `request`, `limits` |
 | 허용한 열과 서버 조건 | `query/scope` |
 | 식 열 | `query/expression` |
 | 전역 검색, 열 필터, 단계별 필터 | `query/filters/` |

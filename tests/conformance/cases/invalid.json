@@ -1078,6 +1078,97 @@
       "modes": ["server"],
       "request": {"columnFilters": [{"id": "amount", "value": [1500, " "]}], "columnFilterFns": {"amount": "notIn"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
       "expect": {"error": {"status": 400, "detailContains": "숫자 컬럼에 ' ' 를 넣을 수 없다"}}
+    },
+    {
+      "case": "1:N 관계 이름으로 묶으면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["items"], "groupExpansion": {"path": [], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "items: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다"}}
+    },
+    {
+      "case": "N:1 관계 이름으로 묶으면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["customer"], "groupExpansion": {"path": [], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "customer: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다"}}
+    },
+    {
+      "case": "관계 이름으로 그룹을 펼치면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "groupExpansion": {"path": [{"key": "customer", "value": 1}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "customer: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다"}}
+    },
+    {
+      "case": "1:N 관계 이름으로 그룹을 펼치면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "groupExpansion": {"path": [{"key": "items", "value": null}], "offset": 0, "limit": 50}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "items: 관계 자체로는 그룹할 수 없다 — 관계 대상의 컬럼을 고른다"}}
+    },
+    {
+      "case": "N:1 관계의 열을 집계 키로 쓰면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "aggregation": {"customer.name": ["count"]}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "집계할 수 없는 열 — 'customer.name'"}}
+    },
+    {
+      "case": "묶지 않아도 N:1 관계의 열을 집계 키로 쓰면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": [], "aggregation": {"customer.name": ["count"]}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "집계할 수 없는 열 — 'customer.name'"}}
+    },
+    {
+      "case": "N:1 관계 이름을 집계 키로 쓰면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "aggregation": {"customer": ["count"]}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "집계할 수 없는 열 — 'customer'"}}
+    },
+    {
+      "case": "1:N 관계 이름을 집계 키로 쓰면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status"], "aggregation": {"items": ["count"]}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "집계할 수 없는 열 — 'items'"}}
+    },
+    {
+      "case": "계약에 없는 칸이 있으면 400 — 문구에 자리와 칸의 이름이 있다",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"paginaton": {"pageIndex": 0, "pageSize": 5}},
+      "expect": {"error": {"status": 400, "detail": "request: 계약(table-request.schema.json)에 맞지 않는다 — / must NOT have additional properties ('paginaton')"}}
+    },
+    {
+      "case": "isEmpty 의 값이 객체면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"columnFilters": [{"id": "amount", "value": {"a": 1}}], "columnFilterFns": {"amount": "isEmpty"}, "sorting": [{"id": "idx", "desc": false}], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailContains": "필터 값 형식이 올바르지 않다"}}
+    },
+    {
+      "case": "묶지 않은 요청에 펼칠 경로가 있으면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"groupExpansion": {"path": [{"key": "status", "value": "완료"}], "offset": 0, "limit": 100}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detail": "groupExpansion.path: 묶지 않은 요청에는 펼칠 그룹이 없다"}}
+    },
+    {
+      "case": "묶는 열의 이름이 빈 글자면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": [""], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "grouping: "}}
+    },
+    {
+      "case": "묶는 열의 이름이 공백이면 400",
+      "table": "orders",
+      "modes": ["server"],
+      "request": {"grouping": ["status", " "], "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"error": {"status": 400, "detailPrefix": "grouping: 허용되지 않은 컬럼 경로 — ' '"}}
     }
   ]
 }

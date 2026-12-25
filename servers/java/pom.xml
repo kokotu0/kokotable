@@ -1,8 +1,8 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.kokotable</groupId>
-  <artifactId>koko-table-server-java</artifactId>
-  <version>0.1.0</version>
+  <artifactId>kokotable-server</artifactId>
+  <version>0.103.0</version>
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -30,7 +30,7 @@
     <testSourceDirectory>tests</testSourceDirectory>
     <resources>
       <resource><directory>../../contract</directory><includes><include>table-request.schema.json</include></includes></resource>
-      <resource><directory>examples</directory><includes><include>demo_shop/*.java</include></includes></resource>
+      <resource><directory>../..</directory><includes><include>package.json</include></includes></resource>
       <resource><directory>../../scripts/real-data</directory><includes><include>tables.json</include></includes></resource>
     </resources>
     <plugins>
@@ -40,7 +40,10 @@
       </plugin>
       <plugin><artifactId>maven-resources-plugin</artifactId><version>3.3.1</version></plugin>
       <plugin><artifactId>maven-surefire-plugin</artifactId><version>3.5.4</version></plugin>
-      <plugin><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version></plugin>
+      <plugin>
+        <artifactId>maven-jar-plugin</artifactId><version>3.4.2</version>
+        <configuration><excludes><exclude>examples/**</exclude><exclude>package.json</exclude><exclude>tables.json</exclude></excludes></configuration>
+      </plugin>
       <plugin>
         <artifactId>maven-dependency-plugin</artifactId><version>3.9.0</version>
         <executions><execution>

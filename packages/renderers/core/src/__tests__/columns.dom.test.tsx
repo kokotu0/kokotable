@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Header, Row as TanRow, Table } from "@tanstack/react-table";
-import { type TableColumnDefs } from "@koko-table/core";
-import { buildColumns } from "../../../../core/src/columns/ColumnBuilder";
-import { createColumnHelper } from "../../../../core/src/columns/helper";
+import { type TableColumnDefs } from "kokotable";
+import { defineColumns } from "../../../../core/src/columns/defineColumns";
 import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
 import { sortSource } from "kokotable/engine";
 import type { SortSource } from "../../../../core/src/types/sources";
@@ -24,12 +23,11 @@ interface Row {
   memo: string;
 }
 
-const helper = createColumnHelper<Row>();
 function makeColumns(): TableColumnDefs<Row> {
-  return buildColumns<Row>([
-    helper.text({ key: "customer", header: "거래처" }).setGroup(true),
-    helper.number({ key: "amount", header: "금액" }),
-    helper.text({ key: "memo", header: "메모" }),
+  return defineColumns<Row>([
+    { type: "text", key: "customer", header: "거래처", group: true },
+    { type: "number", key: "amount", header: "금액" },
+    { type: "text", key: "memo", header: "메모" },
   ]);
 }
 

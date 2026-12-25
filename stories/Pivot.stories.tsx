@@ -359,7 +359,7 @@ export const NULL_라벨: Story = {
 };
 
 /**
- * 백엔드 `PivotBuilder` 응답 모양의 고정 예시. 서버는 **평평한 행**(축 값 + `채널|1월` 피벗 키)과
+ * 서버의 피벗 응답 모양의 고정 예시. 서버는 **평평한 행**(축 값 + `채널|1월` 피벗 키)과
  * 열 메타 트리를 준다.
  */
 const SERVER_RESPONSE: ServerPivotResponse = {
@@ -454,7 +454,7 @@ function longFact(channel: string, region: string | null, month: number, amounts
 }
 
 /**
- * `koko-table-server` 의 `TableQuery.pivot` 이 주는 long 형식(`PivotLongResult`) 고정 예시.
+ * `kokotable-server` 의 `TableQuery.pivot` 이 주는 long 형식(`PivotLongResult`) 고정 예시.
  * 축 값 조합마다 fact 하나이고, 행/열 구분이 없다. fact 순서는 일부러 섞어 두었다.
  */
 const LONG_RESPONSE: ServerPivotLongResponse = {

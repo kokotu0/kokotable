@@ -1,6 +1,6 @@
 # 공통 시험 묶음 (conformance)
 
-`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`koko-table-server`) · Node · Rust · Java 서버가 444건을, 클라이언트 모드 엔진이 그중 344건을 검사합니다. 클라이언트는 `knownClientGap` 1건(해석할 수 없는 날짜)에 한해 서버 기대값과 **다른지** 봅니다.
+`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`kokotable-server`) · Node · Rust · Java 서버가 665건을, 클라이언트 모드 엔진이 그중 476건을 검사합니다. 목록 기능(`needs: "lists"`)이 없는 Node · Rust · Java 는 그 29건에 400 으로 답하면 통과합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
 
 계약(요청 모양)은 [`contract/table-request.schema.json`](../../contract/table-request.schema.json) 이고, 이 묶음은 그 계약의 **뜻**을 못 박습니다. 두 모드가 어디까지 같은지는 [클라이언트 / 서버 의미 일치](../../demo-site/docs/client-server-parity.md), 백엔드 배포 쪽은 [백엔드 고르기와 계약](../../demo-site/docs/backend-contract.md) 에 있습니다.
 
@@ -64,7 +64,7 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 
 | 파일 | 무엇 |
 |---|---|
-| `seed/schema.sqlite.sql` · `seed/schema.postgres.sql` | 씨앗 테이블 여섯(같은 테이블 · 같은 열, 방언만 다름) |
+| `seed/schema.sqlite.sql` · `seed/schema.postgres.sql` | 씨앗 테이블 열(같은 테이블 · 같은 열, 방언만 다름) |
 | `seed/rows.json` | 씨앗 행 — 테이블 이름 → 행 배열 |
 | `seed/tables.json` | 서버 표 선언 — 백엔드마다 이것을 자기 코드로 옮긴다. 클라이언트 실행기도 이 파일로 열 정의를 만든다 |
 | `cases/*.json` | 케이스 — 영역마다 한 파일(파일 이름이 영역) |
@@ -84,7 +84,7 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 
 ## 씨앗
 
-테이블 여섯입니다. 열 종류는 `seed/tables.json` 의 `type` 이고, 저장 꼴은 방언마다 아래와 같습니다. **SQLite 는 날짜 · 시각을 글자로 견주므로 모든 백엔드가 같은 꼴로 넣고, 같은 꼴로 값을 묶어(bind) 견줘야 합니다.**
+테이블 열입니다. 열 종류는 `seed/tables.json` 의 `type` 이고, 저장 꼴은 방언마다 아래와 같습니다. **SQLite 는 날짜 · 시각을 글자로 견주므로 모든 백엔드가 같은 꼴로 넣고, 같은 꼴로 값을 묶어(bind) 견줘야 합니다.**
 
 | `type` | SQLite | PostgreSQL | rows.json |
 |---|---|---|---|
@@ -97,12 +97,12 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 
 - 시각은 **시간대 없는 벽시계 값(Asia/Seoul)** 입니다. 넣을 때도 꺼낼 때도 시간대를 옮기지 않습니다. `2026-01-31 23:59:59` 는 1월이고 `2025-12-31 23:30:00` 은 12월입니다(UTC 로 옮기면 틀립니다).
 - 글자 순서는 코드 포인트 순(SQLite `BINARY`, Postgres `COLLATE "C"`)입니다 — DB 를 만든 로캘에 매이지 않게. 영문이 한글 앞입니다. 대소문자만 다른 글자의 순서는 클라이언트 모드(소문자로 견줌)와 다를 수 있어(문서에 적힌 차이) 케이스가 다루지 않습니다.
-- SQLite 에는 `regexp_replace(text, pattern, replacement, flags)` 가 없어 백엔드가 연결마다 등록합니다(공백을 지우는 `fuzzy` · 전역 검색이 씁니다. Python 은 `koko_table_server.sqlite_compat`). 다른 방법으로 같은 뜻을 내도 됩니다.
-- 행: 고객 5 · 주문 16(그중 soft delete 2) · 품목 15(그중 soft delete 1) · 예전 케이스 파일의 행(`parity_rows` 6 · `stage_rows` 12) · 사용자 집계용 `percentile_rows` 12. NULL · 동점 · 한글 · 대소문자 섞인 영문 · `%` · `_` · 빈 글자 · 공백만 · 달을 넘는 시각 · 자정 경계가 들어 있습니다.
+- SQLite 에는 `regexp_replace(text, pattern, replacement, flags)` 가 없어 백엔드가 연결마다 등록합니다(공백을 지우는 `fuzzy` · 전역 검색이 씁니다. Python 은 `kokotable_server.sqlite_compat`). 다른 방법으로 같은 뜻을 내도 됩니다.
+- 행: 고객 5 · 주문 16(그중 soft delete 2) · 품목 15(그중 soft delete 1) · 예전 케이스 파일의 행(`parity_rows` 6 · `stage_rows` 12) · 사용자 집계용 `percentile_rows` 12 · 상대 기간의 경계(지금 2026-02-15 12:00)마다 1초 전과 그 시각을 둔 `period_rows` 30 · 목록 안의 목록을 보는 출고 4 · 줄 6(그중 soft delete 1) · 부품 8(그중 soft delete 2). NULL · 동점 · 한글 · 대소문자 섞인 영문 · `%` · `_` · 빈 글자 · 공백만 · 달을 넘는 시각 · 자정 경계가 들어 있습니다.
 
 ## 서버 표 선언
 
-백엔드는 프론트 열 정의를 믿지 않고 **서버 코드에** 어느 테이블의 어느 열을 열지 적습니다(Python 은 `TableQuery(model, response_model, …)`, 예: `servers/python/examples/conformance/app.py` 의 `TABLES`). 이 묶음이 기대하는 선언은 `seed/tables.json` 과 같습니다.
+백엔드는 프론트 열 정의를 믿지 않고 **서버 코드에** 어느 테이블의 어느 열을 열지 적습니다(Python 은 `TableQuery(select(Order), request=OrderRow, response=OrderRow, …)`, 예: `servers/python/examples/conformance/app.py` 의 `TABLES`). 이 묶음이 기대하는 선언은 `seed/tables.json` 과 같습니다.
 
 | 표 | 연 열 | 관계 | soft delete | 계산 필드 | 전역 검색 칸 |
 |---|---|---|---|---|---|
@@ -112,10 +112,15 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 | `percentile_rows` | `idx` · `name` text · `amount` integer? | — | 없음 | — | `name` |
 | `parity_rows` | `idx` · `name` text? · `amount` integer? | — | 없음 | — | `name` |
 | `stage_rows` | `idx` · `name` text · `region` text? · `score` integer? · `amount` number? | — | 없음 | — | `name` `region` |
+| `period_rows` | `idx` · `name` text · `created_at` datetime | — | 없음 | — | `name` |
+| `shipments` | `idx` · `no` text · `status` enum(`대기` `완료`) · `amount` integer | `lines` 1:N → `shipment_lines` (`idx` = `shipment_idx`, 열 `idx` `product` `qty`, 자식 soft delete `deleted`) | 없음 | — | `no` `status` |
+| `shipment_lines` | `idx` · `shipment_idx` integer · `product` text · `qty` integer | `parts` 1:N → `shipment_parts` (`idx` = `line_idx`, 열 `idx` `part` `qty`, 자식 soft delete `deleted`) | `deleted` | — | `product` |
+| `shipment_parts` | `idx` · `line_idx` integer · `part` text · `qty` integer | — | `deleted` | — | `part` |
 
 (`?` 는 NULL 을 허용.) 숨긴 열 — `orders.customer_idx` · `orders.secret` · `deleted` — 은 DB 에는 있지만 응답에 싣지 않고, 요청이 그 열을 필터 · 정렬 · 묶기 · 집계 · 가상 열 식 · 피벗 축에 쓰면 400 입니다. 관계에 적지 않은 자식 열(`items.deleted`)도 400 입니다.
 
-- **1:N 경로**: `items.sku` 같은 열로 일반 필터를 걸면 일치하는 자식이 여럿이어도 부모는 한 번만 남습니다. 부모마다 값이 여럿일 수 있어 정렬 · 가상 열 식에 쓰면 네 백엔드 모두 400 입니다. 묶기는 Python 이 자식마다 한 줄로 펼치고 Node · Rust · Java 는 400 입니다.
+- **1:N 경로**: `items.sku` 같은 열로 일반 필터를 걸면 일치하는 자식이 여럿이어도 부모는 한 번만 남습니다. 부모마다 값이 여럿일 수 있어 정렬 · 가상 열 식에 쓰면 네 백엔드 모두 400 입니다. 묶기는 Python 만 받고 Node · Rust · Java 는 400 입니다.
+- **목록 기능**(`needs: "lists"`): 목록의 값을 행마다 하나로 줄인 열(`lines.qty:sum` · `max` · `min` · `count`), 목록의 열로 묶기, 목록 안의 목록(`lines.parts`)에 거는 조건입니다. 줄로 묶어도 출고의 건수와 금액은 출고마다 한 번만 셉니다. 지금은 Python 과 클라이언트 모드가 답합니다. 없는 서버는 조용히 다른 답을 내지 않고 400 이어야 합니다.
 - **soft delete**: `deleted` 가 참인 행은 목록 · 총 건수 · 그룹 · 집계 · 피벗에서 기본으로 빠집니다. 1:N 경로(`items.*` 필터, `hasChild`)와 응답의 자식 목록도 지운 자식을 세지 않습니다. 부모가 지워진 품목 자체는 `order_items` 에 남습니다.
 - **계산 필드**: DB 에 없는 열을 서버가 식으로 계산해 응답 행에 싣고, 필터 · 정렬 · 묶기 · 집계에 같은 값으로 씁니다.
 - **전역 검색 칸**: 적은 칸만 찾습니다. 자동으로 다른 칸을 더하면 클라이언트 모드와 답이 갈립니다.
@@ -167,6 +172,7 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 | `pivot` | 있으면 피벗 케이스 — `request` 는 소스 필터(SourceRequest), 이 값이 `spec` |
 | `expect` | 아래 '비교' |
 | `knownClientGap` | 문서에 적힌 두 모드 차이. 기대값은 서버 답이고, 클라이언트 실행기는 답이 **다른지**를 본다(같아지면 빨간불 — 표시를 걷을 때) |
+| `needs` | `"lists"` 면 목록 기능이 있어야 답하는 케이스. 그 기능이 없는 서버의 실행기는 `expect` 대신 상태 400 을 기대한다(HTTP 실행기는 `--without lists`, Node · Rust 는 실행기 안에 적혀 있다). 서버가 기능을 갖추면 그 표시만 걷는다 |
 | `note` | 사람이 읽는 덧말 |
 
 ## 비교
@@ -178,11 +184,11 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 | `rows` | `idx` 로 행을 찾아 적힌 칸만(계산 필드 · 가상 열 값) |
 | `groups` | `groups.nodes` 를 순서대로: `group_value` · `count` · `aggregates`(있으면 열 이름까지 같아야 한다 — 묶은 열을 집계하지 않는다는 규칙이 여기서 걸린다) |
 | `pivot` | `facts` 를 집합으로: `dim_values` 가 같은 칸끼리, `values` 는 적힌 키만. 칸 수도 같아야 한다. `ordered: true` 면 행 축 값이 처음 나온 차례까지 |
-| `error` | 상태 `400` 과 `detail` 의 앞부분(`detailPrefix`) 또는 포함 글(`detailContains` — 앞에 서버의 표 선언 이름이 붙는 문구) |
+| `error` | 상태 `400` 과 `detail` 의 전체(`detail`), 앞부분(`detailPrefix`) 또는 포함 글(`detailContains` — 앞에 서버의 표 선언 이름이 붙는 문구) |
 
 - 숫자는 상대 오차 1e-9 까지 같다고 봅니다(AVG 같은 실수 집계). 정수 `1500` 과 실수 `1500.0` 은 같습니다. 참 · 거짓은 숫자 `1` · `0` 과 다릅니다.
 - 오류 케이스는 클라이언트 · pytest 실행기가 **행이 없는 표**에서도 한 번 더 돌려 같은 오류인지 봅니다 — 400 은 요청만 보고 냅니다.
-- vitest 실행기는 폐지된 분위 묶기 요청이 계약 스키마에서 거절되고 나머지 요청 본문이 스키마를 따르는지, 케이스 파일이 `case.schema.json` 을 따르는지도 봅니다.
+- vitest 실행기는 폐지된 분위 묶기 요청과 모르는 칸이 있는 요청이 계약 스키마에서 거절되고 나머지 요청 본문이 스키마를 따르는지, 케이스 파일이 `case.schema.json` 을 따르는지도 봅니다.
 
 ## 케이스가 못 박는 뜻(요약)
 
@@ -193,18 +199,20 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 - **NULL**: 비교 · 범위 · `notEquals` · `notContains` · `notIn` 에 걸리지 않는다(SQL 3값 논리). 정렬에서는 방향과 상관없이 맨 뒤, 그룹에서도 맨 뒤.
 - **텍스트**: `contains` · `startsWith` · `endsWith` · `notContains` 는 대소문자 무시, `equals` · `notEquals` 는 글자 그대로. `%` · `_` 는 와일드카드가 아니라 글자. `fuzzy` 와 전역 검색은 칸과 검색어 양쪽 공백을 다 지우고 대소문자 무시 부분 일치. `empty` 는 NULL · 빈 글자 · 공백만.
 - **텍스트 논리식**: 글리프 `∨`(U+2228) · `∧`(U+2227) · `¬`(U+00AC)가 든 값만. 한 값에 `∨` 와 `∧` 를 섞으면, 빈 항, `¬` 뒤가 비면, 항 중간의 글리프, 21항 이상이면 400 `"<열>: 텍스트 논리식이 올바르지 않습니다 — <사유>"`. `¬` 항은 NULL 칸을 살리지 않는다.
-- **숫자 범위**: `between` 열림 · `betweenInclusive` 닫힘 · `outsideRange` 는 닫힌 범위의 여집합(경계값은 밖이 아님). 한쪽 경계만 주면 열림도 포함 비교(`>= lo`, `<= hi`), `outsideRange` 는 `< lo` · `> hi`. 두 경계가 다 비면 조건 없음.
-- **날짜**: 시각 표기(`T` · 공백 · `:`)가 없는 값은 그 날 전체 — `equals` 는 `[그 날, 다음 날)`, `lessThanOrEqualTo` · `betweenInclusive` 상한은 다음 날 00:00 미만, `greaterThan` 은 다음 날 00:00 이상, 열린 `between` 은 양끝 날을 통째로 뺀다. DATE 열도 같은 규칙. 해석할 수 없는 값은 400 `날짜 필터 값을 해석할 수 없습니다`.
+- **숫자 범위**: `between` 열림 · `betweenInclusive` 닫힘 · `outsideRange` 는 닫힌 범위의 여집합(경계값은 밖이 아님). 한쪽 경계만 주면 열림도 포함 비교(`>= lo`, `<= hi`), `outsideRange` 는 `< lo` · `> hi`. 두 경계가 다 비면 조건 없음. 숫자 글자는 앞뒤 공백을 지운 십진수(`1500` · `-0.5` · `1e3`)만 받고 `1_500` · `1,500` · 전각 숫자는 400.
+- **날짜**: 시각 표기(`T` · 공백 · `:`)가 없는 값은 그 날 전체 — `equals` 는 `[그 날, 다음 날)`, `lessThanOrEqualTo` · `betweenInclusive` 상한은 다음 날 00:00 미만, `greaterThan` 은 다음 날 00:00 이상, 열린 `between` 은 양끝 날을 통째로 뺀다. DATE 열도 같은 규칙. 받는 꼴은 `YYYY-MM-DD` 와 그 뒤에 `T`(또는 공백 하나) · 시각 · 시차(`Z` · `+09` · `+09:00`)를 붙인 것이고, 앞뒤 공백이나 `20260115` 처럼 해석할 수 없는 값은 400 `날짜 필터 값을 해석할 수 없습니다`.
 - **목록**: 스칼라 값은 한 칸 목록. `EMPTY` 는 NULL · 빈 글자. 참 · 거짓 `equals` 는 `true` · `false` · `"true"` · `"false"` · `"EMPTY"` 와 그 배열(또는), 그 밖의 값은 400.
+- **수량 필터**(`linear*`): `match_all` 은 참거짓, `mode` 는 `exact` · `contains` · `exists` 만 받고 `null` 도 400. 적지 않으면 모두 만족 · `contains`. `target_fk` · `quantity_field` 의 빈 글자는 400. N:1 관계에 걸면 이어진 그 행 하나를 본다. id 는 이름일 뿐이라 `a|b` 여도 가르지 않는다.
 - **열 id `a|b`**: 두 경로 중 하나라도 맞으면 남긴다. 오류 문구의 열 이름은 그 경로.
 - **그룹 · 집계**: 그룹 값 오름차순(그 그룹 열에 내림차순 정렬이 걸려 있으면 내림), NULL 그룹은 뒤. 집계 함수는 `sum avg min max count count_distinct count_true` — `count` 는 NULL 을 세지 않고, `count_true` 는 참이 없으면 0. 그 단계에서 묶은 열과 `idx` · `deleted` 는 집계하지 않고, 윗 단계에서 묶은 열은 집계한다. 서버가 모르는 함수는 400 이 아니라 뺀다.
 - **차례**: 정렬이 없거나 동점이면 기본 키 내림차순(목록 · 그룹 말단 행).
+- **묶는 열**: 이름이 빈 글자면 400. 묶지 않은 요청에 `groupExpansion.path` 가 있으면 400.
 - **쪽**: `pageSize: 0` 은 0건, `999999`(PAGE_SIZE_ALL) 이상은 전부, 넘은 쪽은 빈 쪽 — `total_count` 는 늘 쪽 앞의 건수.
 
 ## 새 백엔드를 시험하는 법
 
 1. 씨앗 DB 를 만든다: `seed/schema.<방언>.sql` 을 돌리고 `seed/rows.json` 을 위 저장 꼴로 넣는다.
-2. 위 '서버 표 선언' 여섯 표를 열고 `orders`와 `percentile_rows`에 위 p90을 등록한다. 'HTTP 약속' 의 두 경로로 127.0.0.1 에 띄운다.
+2. 위 '서버 표 선언' 열 표를 열고 `orders`와 `percentile_rows`에 위 p90을 등록한다. 상대 기간(`inPeriod`)의 지금 시각을 2026-02-15 12:00 으로 고정하고 'HTTP 약속' 의 두 경로로 127.0.0.1 에 띄운다.
 3. `npm run conformance -- http://127.0.0.1:<포트>` — 다르면 케이스마다 무엇이 어떻게 다른지와 보낸 요청을 적고 1 로 끝난다. `--area text` · `--case 서울` 로 좁힐 수 있다.
 4. Postgres: `sh tests/conformance/conformance-pg.sh -- <백엔드를 띄우고 3 을 돌리는 명령>` — `KOKO_CONFORMANCE_PG_URL=postgresql://postgres@127.0.0.1:<포트>/koko_conformance`(빈 DB)을 받아 씨앗을 넣는다. Python 의 본보기는 `sh tests/conformance/conformance-pg.sh -- sh servers/python/scripts/conformance-http.sh`.
 
@@ -212,4 +220,4 @@ HTTP 실행기(`npm run conformance -- http://127.0.0.1:<포트>`)는 씨앗을 
 
 - 요청은 계약 스키마를 따르고, 기대값은 Python 서버를 기준으로 적습니다. 두 모드가 함께 쓰는 케이스에서 클라이언트 답이 다르면 고치거나 보고하고, 문서([의미 일치](../../demo-site/docs/client-server-parity.md) '여전히 다를 수 있는 지점')에 적힌 차이일 때만 `knownClientGap` 을 붙입니다.
 - 순서를 견주려면 정렬을 끝까지 정합니다(마지막에 `idx`). 동점 · 정렬 없음의 기본 차례(기본 키 내림차순)를 보는 케이스만 일부러 빼고 `ordered` 를 씁니다.
-- 고정 사례에 없는 것: `inPeriod`(지금 시각에 매여 씨앗으로 못 박지 못함), 관계 `hasAll`, 피벗 HAVING · 행 축 쪽. `tests/contract/requests/negative/` 는 계약 스키마(`extra="forbid"`) 단계의 거절이라 이 묶음이 아니라 `npm run contract:check` · `servers/python/tests/test_contract_requests.py` 가 봅니다(실행 중인 서버에서 모르는 키를 Python · Rust 는 무시하고 Node · Java 는 400 으로 거절합니다).
+- 고정 사례에 없는 것: 피벗 HAVING · 행 축 쪽. `tests/contract/requests/negative/` 는 계약 스키마(`extra="forbid"`) 단계의 거절이라 이 묶음이 아니라 `npm run contract:check` · `servers/python/tests/test_contract_requests.py` 가 봅니다(실행 중인 서버에서 모르는 키를 Python 은 무시하고 Node · Rust · Java 는 400 으로 거절합니다).

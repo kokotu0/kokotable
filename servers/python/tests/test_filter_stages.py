@@ -8,10 +8,10 @@ import pytest
 from pydantic import BaseModel
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Field, Session, SQLModel
+from sqlmodel import Field, Session, SQLModel, select
 
-from koko_table_server import QueryBuilder, TableQuery, TableRequest
-from koko_table_server.sqlite_compat import register_sqlite_functions
+from kokotable_server import TableQuery, TableRequest
+from kokotable_server.sqlite_compat import register_sqlite_functions
 
 from examples.conformance.app import seed_rows
 
@@ -38,7 +38,7 @@ class StageOut(BaseModel):
     amount: Optional[float] = None
 
 
-ROWS = TableQuery(StageRow, StageOut)
+ROWS = TableQuery(select(StageRow), response=StageOut)
 
 
 @pytest.fixture(scope="module")
@@ -107,17 +107,11 @@ def test_unsupported_operator(path: str, operator: str) -> None:
 
 
 @pytest.mark.parametrize("operator", ["topPercent", "bottomPercent", "unknownOperator"])
-def test_builder_rejects_operator_before_mutation(operator: Any) -> None:
-    builder = QueryBuilder(StageRow).add_column_filter("amount", "equals", 10)
-    before = builder.request.model_copy(deep=True)
+def test_operator_put_in_after_validation_is_rejected(operator: Any) -> None:
+    request = TableRequest.model_validate({"columnFilters": [{"id": "amount", "value": 10}]})
+    request.columnFilterFns["amount"] = operator
     with pytest.raises(ValueError):
-        builder.add_column_filter("amount", operator, 10)
-    with pytest.raises(ValueError):
-        builder.set_global_filter("10", operator)
-    assert builder.request == before
-    builder.request.columnFilterFns["amount"] = operator
-    with pytest.raises(ValueError):
-        builder.apply_column_filter()
+        ROWS.select(request)
 
 
 def test_stage_scope_and_count(stage_session: Session) -> None:

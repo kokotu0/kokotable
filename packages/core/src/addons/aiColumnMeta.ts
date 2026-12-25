@@ -5,9 +5,9 @@
 import type { RowData } from "@tanstack/react-table";
 import { columnDataType, flattenColumnDefs, isFilterHidden, isNeverVisible, selectOptionsOf } from "../columns/read";
 import type { SelectOption, TableColumnDef, TableColumnDefs } from "../types/column";
-import { columnKey, resolveVariant } from "../columnFilters/deriveOperators";
-import { relationColumnsOf } from "../columns/presets/relation";
-import { cascadeLevelsOf } from "../columns/presets/cascade";
+import { columnKey, resolveVariant } from "../filters/deriveOperators";
+import { relationColumnsOf } from "../columns/relation";
+import { cascadeLevelsOf } from "../columns/cascade";
 import { ALL_FILTER_VALUE, EMPTY_FILTER_VALUE } from "../filters/list";
 
 // ─────────────────────────────────────────────────────────────
@@ -148,7 +148,7 @@ export function extractColumnMeta<T extends RowData>(
   for (const column of flattenColumnDefs(columns)) {
     const key = columnKey(column);
     if (!key || !isDataColumnDef(column, key)) continue;
-    // never 라도 필터가 남아 있으면(setVisibility({ column: "never", filter: "visible" })) AI 가 조건을 걸 수 있다 — 필터도 없는 never 만 뺀다
+    // never 라도 필터가 남아 있으면(`hidden: "always"`) AI 가 조건을 걸 수 있다 — 필터도 없는 never 만 뺀다
     if (isNeverVisible(column) && isFilterHidden(column)) continue;
 
     const cascadeLevels = cascadeLevelsOf(column);
@@ -170,7 +170,7 @@ export function extractColumnMeta<T extends RowData>(
     if (relationColumns?.length) {
       const inner: AiInnerColumnMeta[] = relationColumns.map((c) => ({
         key: c.key,
-        header: c.label,
+        header: c.header,
         type: innerType(c.type),
       }));
       result.push({ key, header, type: "relation", inner });

@@ -1,4 +1,4 @@
-package koko.examples.demo_shop;
+package examples.demo_shop;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -9,11 +9,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
-import koko.Options;
-import koko.Table;
-import koko.TableQuery;
-import koko.examples.Http;
-import static koko.examples.Http.JSON;
+import io.kokotable.server.Options;
+import io.kokotable.server.Table;
+import io.kokotable.server.TableQuery;
+import examples.Http;
+import static examples.Http.JSON;
 
 public final class Main {
     private static final int ALL = 999_999;
@@ -52,11 +52,15 @@ public final class Main {
         var db = DriverManager.getConnection("jdbc:sqlite:" + file.toUri().toASCIIString() + "?mode=ro");
         try {
             var schema = Schema.describe(db);
+            String contract;
+            try (var in = Main.class.getResourceAsStream("/package.json")) {
+                contract = JSON.readTree(in).at("/koko/contractVersion").asText();
+            }
             Http.listen(db, Integer.parseInt(options.getOrDefault("--port", "8768")), (exchange, body) -> {
                 var uri = exchange.getRequestURI();
                 String method = exchange.getRequestMethod();
                 if (method.equals("GET")) {
-                    if (uri.getPath().equals("/health")) return Map.of("ok", true, "contractVersion", "0.98.0");
+                    if (uri.getPath().equals("/health")) return Map.of("ok", true, "contractVersion", contract);
                     if (uri.getPath().equals("/schema")) return schema;
                     if (uri.getPath().startsWith("/lookups/")) {
                         Object result = Lookups.get(db, uri);

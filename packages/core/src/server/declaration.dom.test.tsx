@@ -3,15 +3,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, isValidElement, type ReactNode } from "react";
-import { conditions, defineColumns, invalidateTables, load, type KokoTableInstance, type PivotSpec, type TableConditions, type TableRequest, type TableResponse } from "@koko-table/core";
+import { conditions, defineColumns, invalidateTables, load, type KokoTableInstance, type PivotSpec, type TableConditions, type TableRequest, type TableResponse } from "kokotable";
 import { KokoAppContext, type FlatItem, type KokoAppContextValue } from "kokotable/engine";
 import { decodePivotView, encodePivotView, runClientPivot, runClientQuery } from "kokotable/engine";
 import { useKokoTable } from "../options/useKokoTable";
-import { usePivot } from "./usePivot";
+import { usePivot } from "../pivot/usePivot";
 import { bundleOf } from "../options/instance";
 import { toDefinition } from "../options/normalize";
 import { notifyRowEdited } from "../client/rowEdits";
-import type { ServerPivotLongResponse } from "./serverPivot";
+import type { ServerPivotLongResponse } from "../pivot/serverPivot";
 
 interface Row { idx: number; kind: string; name: string; amount: number }
 

@@ -386,6 +386,200 @@ describe("행 id 가 순번인 표의 row 방식 저장", () => {
   });
 });
 
+describe("행 id 가 순번인 표의 칸마다 저장", () => {
+  interface Memo { code: string; name: string; memo: string; due: string; at: number; big?: bigint }
+  const memoColumns = defineColumns<Memo>([
+    { type: "text", key: "code", header: "코드" },
+    { type: "text", key: "name", header: "품명", edit: true },
+    { type: "text", key: "memo", header: "메모", edit: true },
+    { type: "date", key: "due", header: "납기", edit: true },
+  ]);
+  const memoRow = (code: string, over: Partial<Memo> = {}): Memo => ({ code, name: `품명 ${code}`, memo: "", due: "", at: 0, ...over });
+  const old = () => [memoRow("c0"), memoRow("c1")];
+  type Edit = NonNullable<KokoTableOptions<Memo>["edit"]>;
+
+  function MemoTable({ rows, edit }: { rows: Memo[]; edit: Edit }) {
+    const table = useKokoTable<Memo>({ rows, columns: memoColumns, edit });
+    return <KokoTable table={table} />;
+  }
+  /** 첫 줄의 칸 */
+  const cell = (columnId: string) => document.querySelector<HTMLElement>(`[data-row-id="0"] [data-column-id="${columnId}"]`)!;
+  const input = (columnId: string) => cell(columnId).querySelector("input");
+  const type = (columnId: string, text: string) => fireEvent.change(input(columnId)!, { target: { value: text } });
+  /** 확정한 것을 `[코드, 열, 값]` 으로 모으는 표 */
+  const setup = (edit: Edit, rows = old()) => {
+    const saved: unknown[] = [];
+    const all: Edit = { ...edit, onCommit: (value, row, columnId) => { saved.push([row.code, columnId, value]); } };
+    const view = render(<MemoTable rows={rows} edit={all} />);
+    if (edit.mode === "row") fireEvent.doubleClick(cell("code"));
+    return { saved, refetch: (rows: Memo[]) => view.rerender(<MemoTable rows={rows} edit={all} />) };
+  };
+  const ways: Array<[string, Edit]> = [["칸 편집", {}], ["늘 떠 있는 입력", { activate: "always" }], ["줄 편집", { mode: "row" }]];
+  const open = (edit: Edit, columnId: string) => { if (!input(columnId)) fireEvent.doubleClick(cell(columnId)); expect(input(columnId), JSON.stringify(edit)).toBeTruthy(); };
+
+  describe.each(ways)("%s", (_way, edit) => {
+    it.each([["memo", "치던 글"], ["due", "2026-01-02"]])("그 자리에 다른 기록이 오면 %s 칸에 치던 글을 그 기록에 저장하지 않는다", (columnId, text) => {
+      const { saved, refetch } = setup(edit);
+      open(edit, columnId);
+      type(columnId, text);
+      refetch([memoRow("new"), ...old()]);
+      expect(cell("code").textContent).toBe("new");
+      expect(input(columnId)?.value ?? "").toBe("");
+      expect(!!input(columnId)).toBe(edit.activate === "always");
+      if (input(columnId)) fireEvent.blur(input(columnId)!);
+      expect(saved).toEqual([]);
+    });
+
+    it("같은 기록이 다시 오거나 앞 칸의 저장이 자료에 돌아와도 치던 글을 지킨다", () => {
+      const { saved, refetch } = setup(edit);
+      open(edit, "name");
+      type("name", "새 품명");
+      fireEvent.blur(input("name")!);
+      open(edit, "memo");
+      type("memo", "치던 글");
+      refetch(old());
+      // 앱이 먼저 고쳐 보이고, 이어서 서버가 고친 시각과 함께 돌려준다
+      refetch([memoRow("c0", { name: "새 품명" }), memoRow("c1")]);
+      refetch([memoRow("c0", { name: "새 품명", at: 1 }), memoRow("c1")]);
+      expect(input("memo")!.value).toBe("치던 글");
+      fireEvent.blur(input("memo")!);
+      expect(saved).toEqual([["c0", "name", "새 품명"], ["c0", "memo", "치던 글"]]);
+    });
+
+    it.each([
+      ["끼어들어도", [memoRow("new"), memoRow("c0", { name: "새 품명", at: 1 }), memoRow("c1")]],
+      ["지워진 자리로 올라와도", [memoRow("c1")]],
+    ])("앞 칸을 저장한 뒤에 다른 기록이 %s 가려낸다", (_when, rows) => {
+      const { saved, refetch } = setup(edit);
+      open(edit, "name");
+      type("name", "새 품명");
+      fireEvent.blur(input("name")!);
+      open(edit, "memo");
+      type("memo", "치던 글");
+      refetch(rows);
+      expect(input("memo")?.value ?? "").toBe("");
+      if (input("memo")) fireEvent.blur(input("memo")!);
+      expect(saved).toEqual([["c0", "name", "새 품명"]]);
+    });
+
+    /** 첫 줄의 품명을 저장하고 메모를 치는 중 */
+    const saveNameThenType = (name: string, rows?: Memo[]) => {
+      const view = setup(edit, rows);
+      open(edit, "name");
+      type("name", name);
+      fireEvent.blur(input("name")!);
+      open(edit, "memo");
+      type("memo", "치던 글");
+      return view;
+    };
+
+    it.each([["memo", "치던 글"], ["due", "2026-01-02"]])("목록이 잠깐 비었다가 다른 기록이 와도 %s 칸에 치던 글을 넘기지 않는다", (columnId, text) => {
+      const { saved, refetch } = setup(edit);
+      open(edit, columnId);
+      type(columnId, text);
+      refetch([]);
+      refetch([memoRow("new"), ...old()]);
+      expect(input(columnId)?.value ?? "").toBe("");
+      // 다른 칸을 열면 남은 글이 확정된다 — 남아 있지 않아야 한다
+      fireEvent.doubleClick(document.querySelector('[data-row-id="1"] [data-column-id="name"]')!);
+      if (input(columnId)) fireEvent.blur(input(columnId)!);
+      expect(saved).toEqual([]);
+    });
+
+    it("목록이 잠깐 비었다가 같은 기록이 오면 치던 글을 지킨다", () => {
+      const { refetch } = setup(edit);
+      open(edit, "memo");
+      type("memo", "치던 글");
+      refetch([]);
+      refetch(old());
+      expect(input("memo")!.value).toBe("치던 글");
+    });
+
+    it.each([
+      ["고친 기록이 지워지고 다음 줄이 올라오면", [memoRow("c1", { name: "공통" })]],
+      ["새 기록이 끼어들고 고친 기록은 시각까지 바뀌었으면", [memoRow("new", { name: "공통" }), memoRow("c0", { name: "공통", at: 1 }), memoRow("c1", { name: "공통" })]],
+      ["마지막 줄이던 기록이 지워지고 다음 쪽의 기록이 오면", [memoRow("next", { name: "공통" })], [memoRow("c0")]],
+    ])("저장한 값이 다른 기록에도 있을 때 %s 그 기록에 저장하지 않는다", (_when, rows, first = [memoRow("c0"), memoRow("c1", { name: "공통" })]) => {
+      const { saved, refetch } = saveNameThenType("공통", first);
+      refetch(rows);
+      expect(input("memo")?.value ?? "").toBe("");
+      if (input("memo")) fireEvent.blur(input("memo")!);
+      expect(saved).toEqual([["c0", "name", "공통"]]);
+    });
+
+    it("저장한 값을 서버가 다듬어 돌려줘도 치던 글을 지킨다", () => {
+      const { saved, refetch } = saveNameThenType("새 품명 ");
+      refetch([memoRow("c0", { name: "새 품명" }), memoRow("c1")]);
+      fireEvent.blur(input("memo")!);
+      expect(saved.at(-1)).toEqual(["c0", "memo", "치던 글"]);
+    });
+
+    it("행에 BigInt 가 있어도 같은 기록이면 치던 글을 지킨다", () => {
+      const rows = (name?: string) => [memoRow("c0", { big: 1n, ...(name ? { name } : {}) }), memoRow("c1", { big: 2n })];
+      const { refetch } = saveNameThenType("새 품명", rows());
+      refetch(rows());
+      refetch(rows("새 품명"));
+      expect(input("memo")!.value).toBe("치던 글");
+    });
+  });
+
+  // 나머지 기록은 같은 객체로 온다 — 행 모델이 행 객체를 미루거나 다시 써도 그 자리의 기록으로 가린다
+  describe.each(ways)("세 줄 가운데 가운뎃줄을 치는 중 — %s", (_way, edit) => {
+    const [a, b, c] = [memoRow("a"), memoRow("b"), memoRow("c")] as const;
+    it.each<[string, Memo[], unknown[]]>([
+      ["맨 위에 새 기록이 끼면 버린다", [memoRow("new"), a, b, c], []],
+      ["그 자리의 기록만 다른 것으로 바뀌면 버린다", [a, memoRow("other"), c], []],
+      ["다른 자리의 기록만 바뀌면 제 기록에 저장한다", [a, b, memoRow("c", { name: "새 품명" })], [["b", "memo", "치던 글"]]],
+    ])("%s", (_when, next, expected) => {
+      const saved: unknown[] = [];
+      const all: Edit = { ...edit, onCommit: (value, row, columnId) => { saved.push([row.code, columnId, value]); } };
+      const at = (columnId: string) => document.querySelector<HTMLElement>(`[data-row-id="1"] [data-column-id="${columnId}"]`)!;
+      const memo = () => at("memo").querySelector("input");
+      const view = render(<MemoTable rows={[a, b, c]} edit={all} />);
+      if (!memo()) fireEvent.doubleClick(at("memo"));
+      fireEvent.change(memo()!, { target: { value: "치던 글" } });
+      view.rerender(<MemoTable rows={next} edit={all} />);
+      expect(at("code").textContent).toBe(next[1]!.code);
+      expect(memo()?.value ?? "").toBe(expected.length > 0 ? "치던 글" : "");
+      if (memo()) fireEvent.blur(memo()!);
+      expect(saved).toEqual(expected);
+    });
+  });
+
+  it("앞 기록에 저장한 값은 그 자리에 온 다른 기록의 줄 편집에 이어지지 않는다", () => {
+    const onSave = vi.fn();
+    const one = (code: string, name: string) => [memoRow(code, { name }), memoRow("z")];
+    const view = render(<MemoTable rows={one("a", "가")} edit={{ mode: "row", actions: true, onCommit: () => {} }} />);
+    const start = (columnId: string, text: string) => {
+      fireEvent.click(button(cell("code").closest("tr")!, "수정"));
+      type(columnId, text);
+      fireEvent.blur(input(columnId)!);
+    };
+    start("name", "공통");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    view.rerender(<MemoTable rows={one("b", "나")} edit={{ mode: "row", onSave }} />);
+    start("memo", "나의 메모");
+    view.rerender(<MemoTable rows={one("c", "공통")} edit={{ mode: "row", onSave }} />);
+    for (const save of screen.queryAllByRole("button", { name: "저장" })) fireEvent.click(save);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("콜백 없는 표에서 정렬된 열을 고쳐 줄이 밀리면, 치던 글을 밀려온 기록에 쓰지 않는다", () => {
+    const rows = [memoRow("a", { name: "가" }), memoRow("b", { name: "나" }), memoRow("c", { name: "다" })];
+    function Sorted() {
+      const table = useKokoTable<Memo>({ rows, columns: memoColumns, edit: { activate: "always" }, initial: { sort: "name" } });
+      return <KokoTable table={table} />;
+    }
+    render(<Sorted />);
+    const at = (row: number, columnId: string) => document.querySelector<HTMLInputElement>(`[data-row-id="${row}"] [data-column-id="${columnId}"] input`)!;
+    fireEvent.change(at(0, "name"), { target: { value: "하" } });
+    // 다른 칸에 치기 시작하면 남아 있던 품명이 확정되고 줄이 다시 정렬된다
+    fireEvent.change(at(1, "memo"), { target: { value: "나의 메모" } });
+    fireEvent.blur(at(1, "memo"));
+    expect(rows.map((row) => [row.name, row.memo])).toEqual([["하", ""], ["나", ""], ["다", ""]]);
+  });
+});
+
 describe("기본 편집 창", () => {
   it("modal 방식의 '수정' 은 열 선언으로 만든 창을 연다 — 라벨마다 입력 하나", () => {
     render(<Table edit={{ mode: "modal", onSave: () => {} }} />);

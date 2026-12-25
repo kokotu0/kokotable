@@ -1,4 +1,4 @@
-package koko.examples;
+package examples;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -87,7 +87,7 @@ public final class Http {
         }
     }
 
-    private static void respond(HttpExchange exchange, Handler handler) throws IOException {
+    public static void respond(HttpExchange exchange, Handler handler) throws IOException {
         try (exchange) {
             cors(exchange);
             if (exchange.getRequestMethod().equals("OPTIONS")) {

@@ -4,15 +4,15 @@ from typing import List, Optional
 
 import pytest
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlmodel import Field, Relationship, Session, SQLModel
+from sqlmodel import Relationship, Session, SQLModel, select
 
-from koko_table_server.pivot.types import PivotSpec
-from koko_table_server.query import QueryBuilder
-from koko_table_server.query.scope import ColumnInspector
-from koko_table_server.request import ColumnFilter, Sorting, TableRequest
-from koko_table_server.table import TableQuery
+from kokotable_server import Field
+from kokotable_server.pivot.types import PivotSpec
+from kokotable_server.query.scope import ColumnInspector
+from kokotable_server.request import ColumnFilter, Sorting, TableRequest
+from kokotable_server.table import TableQuery
 
 
 class _HPChild(SQLModel, table=True):
@@ -22,7 +22,7 @@ class _HPChild(SQLModel, table=True):
     parent_idx: int = Field(foreign_key="test_hp_parent.idx")
     unit_price: float = 0
     quantity: int = 0
-    deleted: bool = False
+    deleted: bool = Field(default=False, deleted=True)
 
     parent: "_HPParent" = Relationship(back_populates="children")
 
@@ -103,7 +103,10 @@ class TestTier1Detection:
         assert "children_count" in inspector._hybrid_properties
 
 
-class TestQueryBuilderSortAndFilter:
+PARENTS = TableQuery(select(_HPParent), response=_HPParentResponse)
+
+
+class TestSortAndFilter:
     def test_sort_by_children_sum(self, session: Session, parent_with_children: _HPParent):
         other = _HPParent(name="p2")
         session.add(other)
@@ -112,11 +115,7 @@ class TestQueryBuilderSortAndFilter:
         session.flush()
 
         request = TableRequest(sorting=[Sorting(id="children_sum", desc=True)])
-        qb = QueryBuilder(
-            _HPParent, request=request, session=session, deleted_column=None
-        ).apply_table_request()
-        result = qb.execute(session)
-        idxs = [row.idx for row in result.rows]
+        idxs = [row.idx for row in PARENTS.run(session, request).data]
         assert idxs.index(parent_with_children.idx) < idxs.index(other.idx)
 
     def test_filter_by_children_sum(self, session: Session, parent_with_children: _HPParent):
@@ -124,11 +123,7 @@ class TestQueryBuilderSortAndFilter:
             columnFilters=[ColumnFilter(id="children_sum", value=3000)],
             columnFilterFns={"children_sum": "greaterThanOrEqualTo"},
         )
-        qb = QueryBuilder(
-            _HPParent, request=request, session=session, deleted_column=None
-        ).apply_table_request()
-        result = qb.execute(session)
-        idxs = {row.idx for row in result.rows}
+        idxs = {row.idx for row in PARENTS.run(session, request).data}
         assert parent_with_children.idx in idxs
 
     def test_sql_expression_excludes_deleted_children(self, session: Session, parent_with_children: _HPParent):
@@ -151,9 +146,7 @@ class TestPivotBuilder:
     def test_hybrid_property_pivots_via_table_query(
         self, session: Session, parent_with_children: _HPParent
     ):
-        # children_sum 은 응답 모델(_HPParentResponse)에 없다 — 피벗 값으로 쓰려면 경계를 연다
-        table = TableQuery(_HPParent, _HPParentResponse, deleted_column=None, extra_paths=["children_sum"])
-        result = table.pivot(session, self._spec())
+        result = PARENTS.pivot(session, self._spec())
         fact = next(f for f in result.facts if f.dim_values["idx"] == parent_with_children.idx)
         assert fact.values["children_sum@@SUM"] == parent_with_children.children_sum
 
@@ -161,10 +154,9 @@ class TestPivotBuilder:
         self, session: Session, parent_with_children: _HPParent
     ):
         """점 없는 물리 컬럼(name)은 여전히 조용히 건너뛴다 — 라벨 충돌 없이 그대로 축으로 쓰인다."""
-        table = TableQuery(_HPParent, _HPParentResponse, deleted_column=None)
         spec = PivotSpec(
             axes=[[{"source": "name"}], [{"source": "idx"}]],
             values=[{"agg": "COUNT", "source": "idx"}],
         )
-        result = table.pivot(session, spec)
+        result = PARENTS.pivot(session, spec)
         assert result.facts
