@@ -108,14 +108,14 @@ def datetime_param(column: Any, value: datetime) -> datetime:
 
 
 class _Moment(TypeDecorator):
-    """열과 같은 꼴로 묶는 시각. SQLite 에는 같은 시각이 `…:00` 으로도 `…:00.000000` 으로도 들어 있어 짧은 글자나 긴 글자(`last`)로 묶는다."""
+    """열과 같은 꼴로 묶는 시각. SQLite 에는 같은 시각이 `…:00` 으로도 `…:00.000000` 으로도 들어 있어 소수를 적어도 `digits` 자리로 묶는다."""
 
     impl = DateTime
     cache_ok = True
 
-    def __init__(self, own: Any, last: bool) -> None:
+    def __init__(self, own: Any, digits: int) -> None:
         super().__init__()
-        self.own, self.last = own, last
+        self.own, self.digits = own, digits
 
     def load_dialect_impl(self, dialect: Any) -> Any:
         return (self.own.impl if isinstance(self.own, TypeDecorator) else self.own).dialect_impl(dialect)
@@ -131,27 +131,25 @@ class _Moment(TypeDecorator):
             if not found:  # 앱이 저장 꼴을 따로 정한 열
                 return text
             second, fraction = found[1], found[2] or ""
-            if self.last:
-                return f"{second}.{fraction.ljust(6, '0')}"
-            return f"{second}.{fraction.rstrip('0')}".rstrip(".")
+            return f"{second}.{fraction.rstrip('0').ljust(self.digits, '0')}".rstrip(".")
 
         return spelled
 
 
-def spellings(column: Any, value: datetime) -> tuple[Any, Any]:
-    """같은 시각의 가장 작은 글자와 가장 큰 글자. SQLite 가 아니면 둘이 같은 값이다."""
+def spellings(column: Any, value: datetime) -> list[Any]:
+    """같은 시각을 적는 글자들. 가장 작은 것부터 가장 큰 것까지다. SQLite 가 아니면 모두 같은 값이다."""
     own = getattr(column, "type", None)
     # UTC 열은 시간대 없는 값을 거부한다 — DB 의 벽시계(SQLite 는 UTC, PostgreSQL 은 세션 시간대)로 견줘 날짜 묶기와 같은 날로 본다
     if python_type(column) is not datetime or (isinstance(own, UTC_DATETIME) and value.tzinfo is None):
         own = DateTime()
-    return literal(value, _Moment(own, False)), literal(value, _Moment(own, True))
+    return [literal(value, _Moment(own, digits)) for digits in range(7)]
 
 
 def compare(column: Any, op: Callable[[Any, Any], Any], value: Any) -> Any:
     """`op(column, value)` — 시각은 저장된 글자가 달라도 같은 시각이면 같다. 열에 함수를 씌우지 않아 인덱스를 그대로 쓴다."""
     if not isinstance(value, datetime):
         return op(column, value)
-    first, last = spellings(column, value)
+    first, *_, last = spellings(column, value)
     if op is eq:
         return and_(column >= first, column <= last)
     if op is ne:

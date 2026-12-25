@@ -388,10 +388,10 @@ def test_date_filters_on_a_datetime_column(visits: Session, monkeypatch, column,
     assert sorted(idxs(response)) == expected
 
 
-@pytest.mark.parametrize("stored", ["09:30:00.5", "09:30:00.500", "09:30:00.500000"])
+@pytest.mark.parametrize("stored", ["09:30:00.5", "09:30:00.50", "09:30:00.500", "09:30:00.500000"])
 def test_a_fraction_of_a_second_is_one_instant_however_it_is_written(visits: Session, stored) -> None:
     visits.exec(text(f"UPDATE kts_visit SET naive = '2026-02-01 {stored}' WHERE idx = 3"))
-    for operator, expected in (("equals", [3]), ("lessThan", [1, 2]), ("greaterThan", [4]), ("notEquals", [1, 2, 4])):
+    for operator, expected in (("equals", [3]), ("lessThan", [1, 2]), ("greaterThan", [4]), ("notEquals", [1, 2, 4]), ("inArray", [3]), ("notInArray", [1, 2, 4])):
         asked = request(columnFilters=[{"id": "naive", "value": "2026-02-01T09:30:00.5"}], columnFilterFns={"naive": operator})
         assert sorted(idxs(VISITS.run(visits, asked))) == expected
 
