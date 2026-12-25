@@ -193,13 +193,13 @@ describe("칸 오류의 접근 이름", () => {
 });
 
 describe("브라우저가 읽지 못한 글", () => {
-  function Harness({ onCommit }: { onCommit: (value: unknown) => void }) {
+  function Harness({ onCommit, activate }: { onCommit: (value: unknown) => void; activate?: "always" }) {
     const columns = useMemo(() => defineColumns<Row>([
       { type: "number", key: "amount", header: "금액", edit: true },
       { type: "date", key: "ordered_at", header: "주문일", edit: true },
     ]), []);
     const { table, data } = useScreen({ columns, data: makeRows(1) });
-    return <TableContent table={table} content={contentSource(data)} editing={{ mode: "cell", onCommit }} />;
+    return <TableContent table={table} content={contentSource(data)} editing={{ mode: "cell", activate, onCommit }} />;
   }
 
   /** 브라우저는 숫자 칸의 `1-2` 와 덜 채운 날짜를 빈 글자로 넘기고 badInput 으로만 알린다 — jsdom 에는 그런 글을 칠 수 없다 */
@@ -249,6 +249,49 @@ describe("브라우저가 읽지 못한 글", () => {
     empty(input, badInput);
     fireEvent.blur(input);
     expect(onCommit.mock.calls.map(([value]) => value)).toEqual(saved);
+  });
+
+  it.each([
+    ["숫자", "값 입력", "100", "7"],
+    ["날짜", "날짜 입력", "2025-01-05", "2025-02-06"],
+  ])("늘 떠 있는 %s 칸은 벗어나면 확정한 값을 다시 보인다 — 화면과 저장되는 값이 갈리지 않게", (_kind, label, shown, saved) => {
+    const onCommit = vi.fn();
+    render(<Harness onCommit={onCommit} activate="always" />);
+    const input = screen.getByLabelText<HTMLInputElement>(label);
+    const leave = () => { empty(input, true); act(() => input.blur()); };
+    act(() => input.focus());
+    empty(input, true);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect([input.value, input.getAttribute("aria-invalid")]).toEqual(["", "true"]);
+    leave();
+    expect([input.value, input.getAttribute("aria-invalid")]).toEqual([shown, null]);
+    expect(onCommit).not.toHaveBeenCalled();
+    // 앱이 값을 돌려주지 않아도 마지막에 확정한 값이다
+    act(() => input.focus());
+    empty(input, false);
+    fireEvent.change(input, { target: { value: saved } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    leave();
+    expect(input.value).toBe(saved);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([["8", "8"], [null, ""]])("늘 떠 있는 칸의 값이 밖에서 %s 로 바뀌면 읽지 못한 글과 알림이 남지 않는다", (next, shown) => {
+    function Editor({ value }: { value: unknown }) {
+      const input = useEditInput({ spec: { kind: "number" } as EditSpec<Row>, value, row: makeRows(1)[0]!, onCommit: () => {}, persistent: true });
+      return <input type="number" value={input.local} aria-invalid={input.invalid} onChange={(e) => input.setLocal(e.target.value)} onKeyDown={input.onKeyDown} onBlur={input.commit} />;
+    }
+    const { rerender } = render(<Editor value={12} />);
+    const input = screen.getByRole<HTMLInputElement>("spinbutton");
+    const write = vi.spyOn(input, "value", "set");
+    act(() => input.focus());
+    empty(input, true);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    write.mockClear();
+    rerender(<Editor value={next} />);
+    expect(write).toHaveBeenCalledWith(shown);
+    expect(input.getAttribute("aria-invalid")).toBe("false");
   });
 
   it("덜 채운 날짜만 알리고, 비어 있던 시각은 알리지 않는다", () => {

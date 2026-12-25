@@ -56,7 +56,8 @@ export const EditFormDialog = replaceable("EditFormDialog", function EditFormDia
                   row={(row?.original ?? {}) as T}
                   onCommit={field.setValue}
                   onCancel={noop}
-                  persistent
+                  // 읽지 못한 글을 되돌리지 않고 남긴다 — 저장을 폼이 막고 그 칸을 알린다
+                  persistent={false}
                   autoFocus={false}
                   cancelOnClickAway={false}
                   className="h-9 w-full"

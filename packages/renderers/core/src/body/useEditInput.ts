@@ -173,6 +173,7 @@ export interface UseEditInputReturn {
   /**
    * 글자 · 숫자 확정 — 숫자 칸은 빈 글자면 `null`, 숫자가 아니면 원래 값. 고친 것이 없으면 하지 않는다.
    * 입력의 `onBlur` 에 그대로 단다 — 브라우저가 숫자로 읽지 못한 글(`1-2`)은 값이 빈 글자로 오므로, 이벤트의 입력을 보고 가려 확정하지 않는다.
+   * 그 글은 고치게 남겨 두고, 늘 떠 있는 입력(`persistent`)을 벗어났을 때만 마지막에 확정한 값으로 되돌린다.
    */
   commit: (event?: SyntheticEvent) => void;
   /** 브라우저가 읽지 못한 글이 남아 확정하지 않았나 — 입력의 `aria-invalid` 에 단다. */
@@ -203,17 +204,21 @@ export function useEditInput<T>({
   const [local, setLocal] = useState(() => startText(draft, initial));
   // 값이 밖에서 바뀌면 따라간다 — 렌더 중에 맞춘다. effect 로 하면 늦게 돈 effect 가 그 사이 친 글자를 옛 값으로 덮는다
   const [seen, setSeen] = useState(initial);
+  const [invalid, setInvalid] = useState(false);
   /** 마지막으로 확정한 글 — 값을 모으기만 하고 되돌려 주지 않는 앱에는 원래 값으로 되돌린 것도 알려야 한다 */
   const committed = useRef(initial);
   if (wasDropped() || seen !== initial) {
     setSeen(initial);
     setLocal(initial);
+    setInvalid(false);
     committed.current = initial;
   }
   const isNumber = spec.kind === "number";
-  const [invalid, setInvalid] = useState(false);
   /** 글을 치고 있는 입력 — `commit()` 을 이벤트 없이 부르는 편집기에서도 읽지 못한 글을 가린다 */
   const typing = useRef<EventTarget>(undefined);
+
+  // 읽지 못한 글은 local 이 빈 글자라, 새 값도 비었으면 다시 그려도 화면에 남는다
+  useEffect(() => { if (isUnreadable(typing.current)) typing.current.value = initial; }, [initial]);
 
   const finish = (text: string) => {
     keep(undefined);
@@ -233,9 +238,14 @@ export function useEditInput<T>({
   }, [local, initial]);
   const commit = (event?: SyntheticEvent) => {
     // 지운 것으로 보고 null 을 저장하면 원래 값이 사라진다 — 친 글을 남겨 두고 고치게 한다
-    const unreadable = isUnreadable(event?.target ?? typing.current);
-    setInvalid(unreadable);
-    if (unreadable) return;
+    const target = event?.target ?? typing.current;
+    if (isUnreadable(target)) {
+      // 늘 떠 있는 입력은 닫히지 않아, 남겨 두면 화면의 글과 저장되는 값이 갈린다
+      const revert = persistent && !target.matches(":focus");
+      if (revert) { target.value = committed.current; setLocal(committed.current); }
+      return setInvalid(!revert);
+    }
+    setInvalid(false);
     // 칸을 열었다 그냥 나가면 고친 것이 없다 — 확정하면 빈 칸(null)이 "" 로 바뀌고 저장 요청이 나간다
     if (local === committed.current) {
       if (local === initial && cancelOnClickAway && !persistent) onCancel?.();
@@ -321,7 +331,7 @@ export interface UseDateEditInputReturn {
   setDate: (next: string) => void;
   /** 시각 글을 바꾼다. */
   setTime: (next: string) => void;
-  /** 확정 — 바뀌지 않았으면 (늘 입력이 아닐 때) 취소, 같은 글을 두 번 확정하지 않는다. 덜 채운 날짜 · 시각이 남았으면 하지 않는다. */
+  /** 확정 — 바뀌지 않았으면 (늘 입력이 아닐 때) 취소, 같은 글을 두 번 확정하지 않는다. 덜 채운 날짜 · 시각이 남았으면 하지 않고, 늘 떠 있는 입력을 벗어났으면 확정한 값으로 되돌린다. */
   commit: (nextDate?: string, nextTime?: string) => void;
   /** 날짜를 덜 채워 확정하지 않았나 — 날짜 입력의 `aria-invalid` 에 단다. */
   invalidDate: boolean;
@@ -356,10 +366,18 @@ export function useDateEditInput({
   const committed = useRef<string | null>(null);
   // 값이 밖에서 바뀌면 따라간다 — 렌더 중에 맞춘다(위 useEditInput 과 같은 까닭)
   const [seen, setSeen] = useState(initialKey);
+  const [invalid, setInvalid] = useState({ date: false, time: false });
+  const unreadable = () => Array.from(boxRef.current?.querySelectorAll("input") ?? []).filter(isUnreadable);
+  /** 읽지 못한 입력의 글을 화면에서 바꾼다 — 글 상태가 이미 빈 글자라 다시 그려도 남는 것이 있다 */
+  const rewrite = (day: string, clock: string) => {
+    for (const input of unreadable()) input.value = input.type === "time" ? clock : day;
+  };
   if (wasDropped() || seen !== initialKey) {
     setSeen(initialKey);
-    setDate(initial.date); setTime(initial.time); committed.current = null;
+    setDate(initial.date); setTime(initial.time); setInvalid({ date: false, time: false }); committed.current = null;
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => rewrite(initial.date, initial.time), [initialKey]);
   useEffect(() => {
     // 치던 입력(시각)의 초점을 첫 입력이 빼앗지 않는다
     if (!autoFocus || boxRef.current?.contains(document.activeElement)) return;
@@ -368,12 +386,15 @@ export function useDateEditInput({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoFocus]);
 
-  const [invalid, setInvalid] = useState({ date: false, time: false });
-  const unreadable = () => Array.from(boxRef.current?.querySelectorAll("input") ?? []).filter(isUnreadable);
-
   const commit = (nextDate = date, nextTime = time) => {
     // 덜 채운 날짜를 지운 것으로 보지 않는다(위 useEditInput 과 같은 까닭)
     const incomplete = unreadable();
+    if (incomplete.length > 0 && persistent && !boxRef.current!.querySelector(":focus")) {
+      const [day = "", clock = ""] = committed.current?.split(" ") ?? [initial.date, initial.time];
+      rewrite(day, clock);
+      setDate(day); setTime(clock); setInvalid({ date: false, time: false });
+      return;
+    }
     setInvalid({ date: incomplete.some((input) => input.type !== "time"), time: incomplete.some((input) => input.type === "time") });
     if (incomplete.length > 0) return;
     const stamp = `${nextDate} ${withTime ? nextTime : ""}`;
@@ -415,7 +436,7 @@ export function useDateEditInput({
       else if (event.key === "Escape") {
         event.preventDefault();
         setDate(initial.date); setTime(initial.time); keep(undefined); setInvalid({ date: false, time: false });
-        for (const input of unreadable()) input.value = "";
+        rewrite("", "");
         onCancel?.();
       }
     },
