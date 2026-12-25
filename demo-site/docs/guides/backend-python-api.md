@@ -91,6 +91,7 @@ customer_sales = TableQuery(
 
 - `where=`는 묶기 **전의** 주문에 적용됩니다. `customer_sales.run(session, request, where=Order.tenant_idx == 7)`은 7번 회사의 주문만 더합니다.
 - **합칠 행이 있는 테이블(`Order`)의 열부터 적으세요.** 삭제 표시는 맨 앞에 적은 모델과, 그 모델에 목록으로 연결된 모델에만 적용됩니다. 그 밖에 `join`한 테이블의 삭제된 행은 `select`의 `where`에서 직접 빼세요.
+- 목록을 `outerjoin`하면 삭제된 줄은 합계에서 빠지고, 줄이 하나도 남지 않은 주문도 그대로 나옵니다.
 - `idx` 열이 없으면 기본 정렬이 없습니다. 페이지마다 순서가 바뀌지 않도록 `label("idx")`를 넣으세요.
 - `union`의 결과에는 `where=`를 넘길 수 없습니다. `select(union.subquery())`로 감싸세요.
 - `select(Order.__table__)`처럼 테이블을 직접 고르면 모델의 표시가 적용되지 않습니다. 삭제된 행이 나오고 `Secret` 열도 열립니다.

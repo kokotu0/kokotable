@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any, Callable, Iterable, Iterator, List, Optional
 
-from sqlalchemy import Boolean, Column, Join, inspect
+from sqlalchemy import Boolean, Column, Join, and_, inspect, literal
 from sqlalchemy.orm import ONETOMANY, RelationshipProperty, Session, selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm.collections import collection_adapter
@@ -207,18 +207,32 @@ def hide_deleted(clause: Any, node: Node, shown: Callable[[type], bool] = lambda
         if child.deleted and not shown(child.model)
     }
 
-    def tables(source: Any) -> list:
-        if isinstance(source, Join):  # LEFT 조인의 오른쪽은 그대로 둔다. WHERE 로 거르면 왼쪽 행까지 사라진다
-            return tables(source.left) + ([] if source.isouter else tables(source.right))
-        return [source]
+    def narrowed(source: Any) -> tuple[Any, list]:
+        """(조건을 건 FROM, WHERE 에 걸 조건). LEFT 조인의 오른쪽은 ON 에 건다. WHERE 로 거르면 왼쪽 행까지 사라진다."""
+        if isinstance(source, Join):
+            left, above = narrowed(source.left)
+            right, beside = narrowed(source.right)
+            on = and_(source.onclause, *beside) if source.isouter and beside else source.onclause
+            if left is not source.left or right is not source.right or on is not source.onclause:
+                source = Join(left, right, on, isouter=source.isouter, full=source.full)
+            return source, above if source.isouter else above + beside
+        table = source
+        while isinstance(table, AliasedReturnsRows):
+            table = table.element
+        if table not in marks:
+            return source, []
+        return source, [is_live(source.corresponding_column(marks[table]), marks[table].nullable)]
 
     def visit(inner: Any) -> None:
-        for source in [table for start in inner.get_final_froms() for table in tables(start)]:
-            table = source
-            while isinstance(table, AliasedReturnsRows):
-                table = table.element
-            if table in marks:
-                inner._where_criteria += (is_live(source.corresponding_column(marks[table]), marks[table].nullable),)
+        # 모델을 빼고 물어야 SQLAlchemy 가 미리 읽으려고 더하는 조인(`joinedload`)이 앱의 조인에 섞이지 않는다
+        before = inner.with_only_columns(literal(1), maintain_column_froms=True).get_final_froms()
+        after = [narrowed(source) for source in before]
+        if any(source is not old for (source, _), old in zip(after, before)):
+            # 고친 FROM 이 적힌 조인을 모두 담는다. `with_only_columns` 가 기억해 둔 조인까지 비워야 두 번 잇지 않는다
+            inner._from_obj = tuple(source for source, _ in after)
+            inner._setup_joins = inner._memoized_select_entities = ()
+        for _, conditions in after:
+            inner._where_criteria += tuple(conditions)
 
     # 별칭 · FROM 의 서브쿼리는 그대로 둔다. 사본을 만들면 앱의 다른 조건 · 정렬이 가리키는 것과 달라진다
     kept = [element for element in visitors.iterate(clause) if isinstance(element, AliasedReturnsRows)]

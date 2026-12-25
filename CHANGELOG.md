@@ -12,6 +12,7 @@
 ## 다음 서버 판 (아직 내지 않음) — 네 백엔드 함께
 
 - **Python 의 `Records` 는 SQLite 에서 삭제 표시가 없는 행을 지울 때 번호를 다시 쓰지 않는 테이블을 요구한다.** SQLite 는 지운 번호를 새 행에 다시 줘서, 지운 줄을 고치려던 늦은 요청이 새 줄을 고쳤다. 모델에 `__table_args__ = {"sqlite_autoincrement": True}` 를 적고 테이블을 다시 만들거나 삭제 표시를 단다. 적지 않으면 지울 때 `ValueError` 다. PostgreSQL 과 UUID · 직접 정하는 번호는 그대로다. [안내](demo-site/docs/guides/backend-python-api.md#줄을-저장하는-규칙)
+- **Python 에서 열만 고른 `select` 가 목록을 `outerjoin` 하면 지운 줄이 합계에 들어가지 않는다.** 전에는 `join` 만 지운 줄을 뺐다. 줄이 남지 않은 행은 그대로 나온다.
 
 ## 1.3.0 (2026-12-25) — 열의 타입 검사 · 목록을 하나로 줄인 열 · 옛 이름 정리
 
