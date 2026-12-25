@@ -297,6 +297,13 @@
       "expect": {"ids": [1, 4], "rowCount": 2}
     },
     {
+      "case": "N:1 관계 조건 empty 에 0 — false 와 같다",
+      "table": "shipments",
+      "modes": ["client", "server"],
+      "request": {"columnFilters": [{"id": "customer", "value": {"groups": [{"conditions": [{"column": "region", "operator": "empty", "value": 0}]}]}}], "columnFilterFns": {"customer": "hasAny"}, "pagination": {"pageIndex": 0, "pageSize": 100}},
+      "expect": {"ids": [1, 4], "rowCount": 2}
+    },
+    {
       "case": "N:1 관계 조건 notEmpty — 값이 있는 고객만 남는다",
       "table": "shipments",
       "modes": ["client", "server"],

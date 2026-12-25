@@ -1,5 +1,4 @@
 import { normalizeSearchText } from "../utils/compare";
-import { isBlank } from "../utils/getValue";
 
 /**
  * 텍스트 논리식 — `배추 ∨ ¬김치` 처럼 글리프로 항을 잇는다.
@@ -185,20 +184,15 @@ export function matchTextTerm(cellValue: unknown, term: string, operator: string
 }
 
 /**
- * `empty` 판정 — 백엔드는 NULL, 빈 문자열, 공백만 셋 다 "비어 있음"으로 본다.
- * 값이 false(문자열 "false"/"False"/"0" 포함)면 방향이 뒤집힌다.
+ * `empty` 판정 — 백엔드는 NULL, 빈 문자열, 빈칸(스페이스)만 셋 다 "비어 있음"으로 본다. 탭 · 줄바꿈은 SQL 의 `trim` 처럼 글자다.
+ * 값이 거짓(`false` · `0` 과 글자 "false" · "False" · "0")이면 방향이 뒤집힌다.
  *
  * @param cellValue - 조건과 비교할 셀 값.
  * @param filterValue - 필터 입력으로 받은 조건 값.
  */
 export function matchTextEmpty(cellValue: unknown, filterValue: unknown): boolean {
-  const wantEmpty = !(
-    filterValue === false ||
-    filterValue === "false" ||
-    filterValue === "False" ||
-    filterValue === "0"
-  );
-  const empty = isBlank(cellValue);
+  const wantEmpty = !["false", "False", "0"].includes(String(filterValue));
+  const empty = cellValue === null || cellValue === undefined || /^ *$/.test(String(cellValue));
   return wantEmpty ? empty : !empty;
 }
 

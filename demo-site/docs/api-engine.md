@@ -7447,8 +7447,8 @@ function matchText(cellValue: unknown, filterValue: unknown, operator: string): 
 
 함수 · `packages/core/src/filters/text.ts`
 
-`empty` 판정 — 백엔드는 NULL, 빈 문자열, 공백만 셋 다 "비어 있음"으로 본다.
-값이 false(문자열 "false"/"False"/"0" 포함)면 방향이 뒤집힌다.
+`empty` 판정 — 백엔드는 NULL, 빈 문자열, 빈칸(스페이스)만 셋 다 "비어 있음"으로 본다. 탭 · 줄바꿈은 SQL 의 `trim` 처럼 글자다.
+값이 거짓(`false` · `0` 과 글자 "false" · "False" · "0")이면 방향이 뒤집힌다.
 
 ```ts
 function matchTextEmpty(cellValue: unknown, filterValue: unknown): boolean

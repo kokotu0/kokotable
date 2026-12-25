@@ -598,7 +598,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`matchRange`](api-engine.md#matchrange) | 함수 | 범위 필터 — `between`(열림) / `betweenInclusive`(닫힘) / `outsideRange`. |  |
 | [`matchRelation`](api-engine.md#matchrelation) | 함수 | 관계 필터 — 그룹 내 조건은 AND, 그룹 간은 연산자에 따라 OR(`hasAny`) / AND(`hasAll`). |  |
 | [`matchText`](api-engine.md#matchtext) | 함수 | 텍스트 필터 전체 — 논리식이면 항별로 매칭 후 결합한다. |  |
-| [`matchTextEmpty`](api-engine.md#matchtextempty) | 함수 | `empty` 판정 — 백엔드는 NULL, 빈 문자열, 공백만 셋 다 |  |
+| [`matchTextEmpty`](api-engine.md#matchtextempty) | 함수 | `empty` 판정 — 백엔드는 NULL, 빈 문자열, 빈칸(스페이스)만 셋 다 |  |
 | [`matchTextTerm`](api-engine.md#matchtextterm) | 함수 | 항 하나의 매칭 — 백엔드 `TextFilter._apply_term` 과 의미를 맞춘다. |  |
 | [`mergeOperators`](api-engine.md#mergeoperators) | 함수 | 파생 → 초기 오버라이드 → 사용자 변경분 순으로 겹친다. |  |
 | [`newPresetId`](api-engine.md#newpresetid) | 함수 | 새 프리셋 id 를 만든다 |  |

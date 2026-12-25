@@ -11,6 +11,7 @@
 - **`reduce: "sum"` 이 오차 없이 더한다.** `"0.10" + "0.20" - "0.30"` 이 0 이고, 2^53 을 넘는 `bigint` 와 글자 숫자도 적힌 자리를 지킨다. 필드가 글자나 `bigint` 면 number 로 나타낼 수 없는 합계는 글자로 오므로, 그런 열의 `cell` · `render` 가 받는 `value` 의 타입이 `number | string` 이 된다. 필드가 `number` 뿐이면 그대로 `number` 다. [안내](demo-site/docs/guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)
 - **깨짐: 그룹과 합계 줄의 합계 · 최소 · 최대가 적힌 자리를 지키고, number 로 나타낼 수 없으면 글자로 온다.** `"9007199254740993"` 과 `"-9007199254740992"` 의 합계가 0 이 아니라 1 이고, 칸 · 그룹 줄 · 합계 줄 · 내보내기의 글자도 끝자리까지 같다. `pageTotal` 의 답과 `footerTotal` 의 `format` 이 받는 값의 타입이 `number | string` 이 된다. 평균과 피벗은 전처럼 number 로 셈한다. [안내](demo-site/docs/guides/aggregation.md)
 - **관계 조건에 `startsWith` · `endsWith` · `empty` · `notEmpty` 를 쓸 수 있고, 링크와 프리셋에도 남는다.** 전에는 이 조건이 담긴 관계 필터를 링크 · 프리셋에서 읽을 때 말없이 버려 행이 더 많이 보였다. 글자 필드의 조건 창에도 넷이 나온다. 넷 중 일부만 보이려면 `operators` 를 적는다. 서버도 다음 판이어야 한다. [안내](demo-site/docs/guides/filters-structured.md#필드별-연산자-지정하기)
+- **클라이언트 모드의 `empty` 가 서버와 같은 행을 찾는다.** 값이 숫자 `0` 이면 `false` 처럼 값이 있는 행을 찾고, 탭이나 줄바꿈만 든 칸은 비어 있지 않은 것으로 본다. 전에는 두 모드의 답이 달랐다. [안내](demo-site/docs/guides/filters-text.md)
 
 ## 다음 서버 판 (아직 내지 않음) — 네 백엔드 함께
 

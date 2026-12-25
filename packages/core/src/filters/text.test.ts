@@ -7,6 +7,9 @@ describe("empty", () => {
   it('문자열 "false"/"0" 도 뒤집기로 읽는다 (백엔드와 동일)', () => {
     expect(matchText("x", "false", "empty")).toBe(true);
     expect(matchText("x", "0", "empty")).toBe(true);
+    expect([matchText("x", 0, "empty"), matchText(null, 0, "empty")]).toEqual([true, false]);
+    // 서버의 `trim` 은 빈칸만 지운다
+    expect(["  ", "\t", "\n"].map((cell) => matchText(cell, true, "empty"))).toEqual([true, false, false]);
   });
 });
 
