@@ -101,5 +101,7 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
   }
   const anyChild = scope.exists(relation);
   if (exists.length === 0) return anyChild;
-  return operator === "hasAll" ? and([anyChild, ...exists]) : or(exists);
+  if (operator === "hasAll") return and([anyChild, ...exists]);
+  // 하나만 연결된 행은 LEFT JOIN 이라, 연결된 행이 없어도 빈 값 조건에 맞는다
+  return relation.kind === "oneToMany" ? or(exists) : and([anyChild, or(exists)]);
 }

@@ -66,7 +66,8 @@ CREATE TABLE shipments (
   idx INTEGER PRIMARY KEY,
   no TEXT COLLATE "C" NOT NULL,
   status TEXT COLLATE "C" NOT NULL CHECK (status IN ('대기', '완료')),
-  amount INTEGER NOT NULL
+  amount INTEGER NOT NULL,
+  customer_idx INTEGER REFERENCES customers (idx)
 );
 
 CREATE TABLE shipment_lines (

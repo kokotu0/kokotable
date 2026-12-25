@@ -67,7 +67,8 @@ CREATE TABLE shipments (
   idx INTEGER PRIMARY KEY,
   no TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('대기', '완료')),
-  amount INTEGER NOT NULL
+  amount INTEGER NOT NULL,
+  customer_idx INTEGER REFERENCES customers (idx)
 );
 
 CREATE TABLE shipment_lines (

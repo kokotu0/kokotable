@@ -139,8 +139,10 @@ const shipments = defineTable({
     no: { type: "text" },
     status: { type: "enum", values: ["대기", "완료"] },
     amount: { type: "integer" },
+    customer_idx: { type: "integer", nullable: true, hidden: true },
   },
   relations: {
+    customer: { kind: "manyToOne", table: customers, localKey: "customer_idx", remoteKey: "idx", columns: ["idx", "name", "grade", "region"] },
     lines: { kind: "oneToMany", table: shipmentLines, localKey: "idx", remoteKey: "shipment_idx", columns: ["idx", "product", "qty"], softDelete: "deleted" },
   },
   globalSearch: ["no", "status"],

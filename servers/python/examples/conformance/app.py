@@ -139,7 +139,9 @@ class Shipment(ConformanceTable, table=True):
     no: str
     status: str
     amount: int
+    customer_idx: Optional[int] = Field(default=None, foreign_key="customers.idx")
 
+    customer: Optional[Customer] = Relationship()
     lines: List["ShipmentLine"] = Relationship()
 
 
@@ -256,6 +258,7 @@ class ShipmentRow(SQLModel):
     no: str
     status: str
     amount: int
+    customer: Optional[CustomerRow] = None
     lines: List[ShipmentLineRef]
 
 

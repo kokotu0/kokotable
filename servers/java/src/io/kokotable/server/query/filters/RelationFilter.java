@@ -32,8 +32,9 @@ final class RelationFilter {
             groups.add(relation.many() ? s.exists(relation, sql) : sql);
         }
         if (groups.isEmpty()) return any;
-        if (op.equals("hasAll")) groups.add(any);
-        return Common.join(groups, op.equals("hasAll"));
+        String matched = Common.join(groups, op.equals("hasAll"));
+        // 하나만 연결된 행은 LEFT JOIN 이라, 연결된 행이 없어도 빈 값 조건에 맞는다
+        return op.equals("hasAll") || !relation.many() ? Common.join(List.of(any, matched), true) : matched;
     }
 
     private static String compare(Scope s, String path, String op, JsonNode v) {

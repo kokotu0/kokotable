@@ -110,9 +110,14 @@
         "idx": { "type": "integer" },
         "no": { "type": "text" },
         "status": { "type": "enum", "values": ["대기", "완료"] },
-        "amount": { "type": "integer" }
+        "amount": { "type": "integer" },
+        "customer_idx": { "type": "integer", "exposed": false }
       },
       "relations": {
+        "customer": {
+          "kind": "manyToOne", "table": "customers", "localKey": "customer_idx", "remoteKey": "idx",
+          "columns": ["idx", "name", "grade", "region"]
+        },
         "lines": {
           "kind": "oneToMany", "table": "shipment_lines", "localKey": "idx", "remoteKey": "shipment_idx",
           "columns": ["idx", "product", "qty"], "softDelete": "deleted"
