@@ -22,11 +22,18 @@
 
 ## 예제 실행하기
 
-저장소의 [`edit_app.py`](../../../servers/python/examples/edit_app.py)는 주문을 저장하는 완성된 서버입니다. `servers/python`에서 실행합니다.
+저장소의 [`edit_app.py`](../../../servers/python/examples/edit_app.py)는 주문을 저장하는 완성된 서버입니다. Python 3.12 이상이 필요합니다. 빈 폴더에서 저장소를 내려받아 설치하고 실행합니다.
 
 ```bash
+git clone https://github.com/kokotu0/kokotable.git
+cd kokotable/servers/python
+python3 -m venv .venv
+. .venv/bin/activate
+pip install ".[fastapi]" uvicorn
 python -m uvicorn examples.edit_app:app --port 8000
 ```
+
+이 글의 `Field(version=True)`는 `server-v0.103.0`에 없습니다. 다음 판이 나올 때까지 내 앱에도 내려받은 저장소의 `servers/python`을 설치하세요.
 
 다른 터미널에서 주문을 등록하고 읽습니다. 등록하면 번호 `1`이 돌아옵니다.
 
@@ -241,6 +248,7 @@ def restore_order(idx: int, session: Db, where=Depends(mine)) -> int:
 - **읽고 쓰는 주소에 모두 넘기세요.** 빠뜨리면 다른 회사의 주문까지 열립니다. 빠뜨린 것을 `Records`가 알려 주지는 못합니다.
 - 조건에 맞지 않는 주문은 404 `찾을 수 없습니다`입니다. 없는 주문과 문구가 같아 그런 주문이 있는지 드러나지 않습니다.
 - `create`, `patch`, `update`는 **저장한 뒤의 값도** 이 조건에 맞는지 봅니다. 벗어나면 403입니다. 입력 모델에 실수로 `tenant_idx`를 적어도 주문을 남의 회사로 옮길 수 없습니다.
+- **`where`는 주문만 봅니다.** 줄의 칸이나 `customer_idx` 같은 외래 키가 남의 회사 자료를 가리키는지는 앱이 [업무 규칙](#업무-규칙-더하기)에서 확인하세요.
 - 등록할 때 서버가 정하는 값은 위의 `create_order`처럼 `tenant_idx=tenant`로 넘깁니다. 입력 모델에 같은 칸이 있어도 이 값이 들어갑니다.
 - 저장하면서 바뀌는 값으로는 거르지 마세요. `where=Order.status == "대기"`를 넘기면 상태를 ‘완료’로 바꾸는 저장이 403이 됩니다. 그런 확인은 [업무 규칙](#업무-규칙-더하기)에 적습니다.
 
@@ -255,6 +263,7 @@ def restore_order(idx: int, session: Db, where=Depends(mine)) -> int:
 - `patch`, `delete`, `restore`는 `version`을 보냈을 때만 견줍니다. 셀 하나를 고치는 저장은 보내지 않는 편이 낫습니다([이유](editing.md#서버에-저장하기)).
 - **`update`에는 꼭 보내야 합니다.** 안 보낸 칸을 비우고 빠진 줄을 지우므로, 낡은 화면에서 보내면 남이 넣은 것까지 사라집니다.
 - 줄만 고쳐도 주문의 `version`이 오릅니다. 줄의 모델에도 `version=True`를 달면 그 줄의 번호도 함께 오릅니다.
+- 주문에 `version`이 있으면 줄도 주문을 거쳐 저장하세요. `Records(OrderLine)`으로 줄만 저장하면 주문의 `version`이 오르지 않아, 주문을 열어 둔 사람이 409 없이 덮어씁니다.
 - 저장을 시작해 `commit`할 때까지 그 주문을 잠급니다. SQLite는 데이터베이스 전체를 잠그므로 여러 사람이 함께 고치는 앱에는 PostgreSQL을 쓰세요.
 
 ## 줄을 저장하는 규칙
