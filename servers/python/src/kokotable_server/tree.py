@@ -8,12 +8,12 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any, Callable, Iterable, Iterator, List, Optional, Union
 
-from sqlalchemy import Boolean, Column, Integer, Join, Select, and_, inspect, literal
+from sqlalchemy import Boolean, Column, Integer, Join, Select, SelectBase, TableClause, and_, inspect, literal
 from sqlalchemy.orm import ONETOMANY, RelationshipProperty, Session, selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm.collections import collection_adapter
 from sqlalchemy.sql import ClauseElement, operators, visitors
-from sqlalchemy.sql.elements import BinaryExpression, BooleanClauseList, ColumnClause, Grouping
+from sqlalchemy.sql.elements import BooleanClauseList, ColumnClause, Grouping, _anonymous_label
 from sqlalchemy.sql.selectable import AliasedReturnsRows, FromGrouping, Lateral, TableValuedAlias
 
 from kokotable_server.marks import Deleted, Mark, Version, marked
@@ -47,53 +47,93 @@ def as_conditions(where: Any) -> List[Any]:
 
 
 def _name(table: Any) -> str:
-    while isinstance(table, AliasedReturnsRows):  # `aliased(Customer)` 의 이름은 SQL 을 만들 때 정해진다
-        table = table.element
-    return str(getattr(table, "name", None) or "서브쿼리")
+    """오류에 적을 이름. 이름 없는 별칭은 SQL 을 만들 때 정해지므로 원래 테이블로 적는다."""
+    name = getattr(table, "name", None)
+    if name and not isinstance(name, _anonymous_label):
+        return str(name)
+    inner = getattr(table, "element", None)
+    return f"{_name(inner)} 의 별칭" if isinstance(inner, (TableClause, AliasedReturnsRows)) else "서브쿼리"
 
 
-def only_tied(statement: Select) -> Select:
-    """조건이 표와 이어지지 않은 테이블을 보면 ValueError.
+def _tie(condition: Any, tied: set) -> set:
+    """조건이 맞는 행이면 `tied` 와 함께 묶이는 테이블까지. 두 테이블을 함께 읽는 조건이 둘을 잇는다."""
+    while isinstance(condition, Grouping):
+        condition = condition.element
+    if isinstance(condition, BooleanClauseList):
+        if condition.operator is operators.or_:  # 어느 쪽이 맞을지 모르므로 모든 갈래가 이어야 한다
+            return set.intersection(*(_tie(part, tied) for part in condition.clauses))
+        return _tie_all(condition.clauses, tied)
+    if getattr(condition, "operator", None) in (operators.ne, operators.inv):
+        return tied  # "내 것이 아닌 것" 은 잇는 조건이 아니다
+    tables = set(condition._from_objects)
+    return tied | tables if tables & tied else tied
+
+
+def _tie_all(conditions: Iterable[Any], tied: set) -> set:
+    size = 0
+    while size != len(tied):
+        size = len(tied)
+        for condition in conditions:
+            tied = _tie(condition, tied)
+    return tied
+
+
+def _selects(clause: Any) -> Iterator[SelectBase]:
+    """바로 안쪽의 select. 더 안쪽은 그 select 를 볼 때 본다."""
+    for child in clause.get_children():
+        if isinstance(child, SelectBase):
+            yield child
+        else:
+            yield from _selects(child)
+
+
+def only_tied(statement: SelectBase, outer: frozenset = frozenset()) -> None:
+    """조건이 이어지지 않은 테이블을 보면 ValueError. 안쪽 select 도 본다.
 
     `select(Order).where(Customer.name == "김하늘")` 은 `FROM order, customer` 가 된다. 그런 고객이 하나라도 있으면 조건이 늘 맞아
     행 범위가 말없이 풀린다. 조인했거나, 조건에서 `Order.customer_idx == Customer.idx` 처럼 이었으면 그대로 쓴다.
+
+    shortcut: 실수를 잡는 그물이지 증명이 아니다. `text()`, 바깥과 잇지 않은 `exists()`(앱 전체의 스위치일 수 있다),
+    함수나 `case` 안에 넣은 OR 는 그냥 지나간다. 이런 꼴로 범위가 풀린 일이 또 나오면 넓힌다.
     """
-    pulled = {table for condition in statement._where_criteria for table in condition._from_objects}
-    if not pulled:
-        return statement
+    if not isinstance(statement, Select):
+        for inner in _selects(statement):
+            only_tied(inner, outer)
+        return
+    where = statement._where_criteria
+    pulled = {table for condition in where for table in condition._from_objects}
     bare = statement._generate()
     bare._where_criteria = ()
-    tied = {table for source in bare.get_final_froms() for table in source._from_objects}
-    if pulled <= tied:
-        return statement
-
-    links: list[set] = []
-
-    def link(condition: Any) -> None:
-        if isinstance(condition, BooleanClauseList) and condition.operator is operators.and_:
-            for part in condition.clauses:
-                link(part.element if isinstance(part, Grouping) else part)
-        # OR 안의 비교는 안 맞아도 행이 나오므로 이은 것으로 치지 않는다
-        elif isinstance(condition, BinaryExpression) and operators.is_comparison(condition.operator):
-            links.extend(
-                {one, other} for one in condition.left._from_objects for other in condition.right._from_objects
+    chosen = {table for source in bare.get_final_froms() for table in source._from_objects}
+    if not pulled <= chosen | outer:
+        # `json_each(Order.tags)` 처럼 다른 테이블의 열을 읽어 만든 행은 그 테이블과 이어져 있다
+        made = [table for table in pulled if isinstance(table, (Lateral, TableValuedAlias))]
+        links = [*where, *(_Made(table) for table in made)]
+        tied = _tie_all(links, chosen | outer)
+        if not chosen and not (pulled - outer) & tied:  # FROM 을 조건이 정하는 select — 그 테이블들끼리만 이으면 된다
+            tied = _tie_all(links, tied | {min(pulled - outer, key=_name)})
+        if loose := pulled - tied:
+            raise ValueError(
+                f"조건이 이어지지 않은 테이블을 봅니다 — {', '.join(sorted(map(_name, loose)))}. "
+                "행마다 맞춰 보지 않으므로 볼 수 없어야 할 행이 나가거나 같은 행이 여러 번 나갈 수 있습니다. "
+                "관계로 적거나(Order.customer.has(Customer.name == ...)) 두 테이블을 잇는 조건"
+                "(Order.customer_idx == Customer.idx)을 함께 적습니다"
             )
+    for condition in where:
+        for inner in _selects(condition):
+            only_tied(inner, outer | chosen | pulled)
+    for table in chosen | pulled:
+        if isinstance(table, AliasedReturnsRows):
+            for inner in _selects(table):
+                only_tied(inner, outer | chosen | pulled if isinstance(table, Lateral) else frozenset())
 
-    for condition in statement._where_criteria:
-        link(condition)
-    for table in pulled:
-        if isinstance(table, (Lateral, TableValuedAlias)):  # `json_each(Order.tags)` 처럼 표의 열을 읽어 만든 행
-            read = [item.table for item in visitors.iterate(table.element) if isinstance(item, ColumnClause)]
-            links.extend({table, source} for source in read if source is not None)
-    while reached := [pair for pair in links if pair & tied and not pair <= tied]:
-        tied = tied.union(*reached)
-    if loose := pulled - tied:
-        names = ", ".join(sorted(map(_name, loose)))
-        raise ValueError(
-            f"조건이 표와 이어지지 않은 테이블을 봅니다 — {names}. 그대로 실행하면 조건과 상관없이 모든 행이 나갑니다. "
-            "관계로 적거나(Order.customer.has(Customer.name == ...)) select 에서 join 합니다"
-        )
-    return statement
+
+class _Made:
+    """함수나 LATERAL 이 만든 행과, 그것이 읽는 테이블"""
+
+    def __init__(self, table: Any) -> None:
+        read = (item.table for item in visitors.iterate(table.element) if isinstance(item, ColumnClause))
+        self._from_objects = [table, *(source for source in read if source is not None)]
 
 
 def shows_deleted(with_deleted: Union[bool, Iterable[type]]) -> Callable[[type], bool]:

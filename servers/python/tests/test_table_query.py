@@ -5,7 +5,7 @@ from typing import Annotated, Any, Iterator, List, Optional
 
 import pytest
 from pydantic import model_validator
-from sqlalchemy import ForeignKey, and_, event, func, or_, union_all
+from sqlalchemy import ForeignKey, and_, event, exists, func, or_, union_all
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import aliased, joinedload, registry, selectinload
 from sqlalchemy.pool import StaticPool
@@ -631,6 +631,12 @@ BY_STATUS = PivotSpec.model_validate(
 )
 
 
+def below_garam() -> Any:
+    """부서 트리처럼 자기 자신을 다시 읽는 CTE"""
+    top = select(Buyer.idx).where(Buyer.name == "가람").cte("below", recursive=True)
+    return top.union(select(Buyer.idx).where(Buyer.idx == top.c.idx))
+
+
 def tied_by_hand() -> Any:
     own = aliased(Buyer)
     return [Order.buyer_idx == own.idx, own.name == "가람"]
@@ -643,6 +649,15 @@ def tied_by_hand() -> Any:
         lambda: Order.buyer_idx.in_(select(Buyer.idx).where(Buyer.name == "가람")),
         lambda: [Order.buyer_idx == Buyer.idx, Buyer.name == "가람"],
         lambda: and_(Buyer.name == "가람", Order.buyer_idx == Buyer.idx),
+        lambda: or_(
+            and_(Order.buyer_idx == Buyer.idx, Buyer.name == "가람"), and_(Order.buyer_idx == Buyer.idx, Buyer.name == "없음")
+        ),
+        lambda: [func.instr(Order.buyer_idx, Buyer.idx) == 1, Buyer.name == "가람"],
+        lambda: Order.order_no + Buyer.name == "A가람",
+        lambda: [Order.buyer_idx.op("=")(Buyer.idx), Buyer.name == "가람"],
+        lambda: exists().where(Buyer.idx == Order.buyer_idx, Buyer.name == "가람"),
+        lambda: Order.lines.any(Line.parts.any(Part.code == "다리")),
+        lambda: Order.buyer_idx.in_(select(below_garam().c.idx)),
         tied_by_hand,
     ],
 )
@@ -665,6 +680,13 @@ def test_a_scope_on_a_tied_table_narrows_every_answer(db: Session, scope: Any) -
         lambda: aliased(Buyer).name == "가람",
         lambda: or_(Order.buyer_idx == Buyer.idx, Order.status == "완료"),
         lambda: [Buyer.idx == Line.idx, Buyer.name == "가람"],
+        lambda: [Order.buyer_idx != Buyer.idx, Buyer.name == "가람"],
+        lambda: ~or_(Order.status == "대기", Buyer.name == "나래"),
+        lambda: Order.lines.any(Buyer.name == "가람"),
+        lambda: Order.lines.any(Line.parts.any(Buyer.name == "가람")),
+        lambda: or_(Order.status == "대기", Order.lines.any(Buyer.name == "가람")),
+        lambda: Order.idx.in_(select(Order.idx).where(Buyer.name == "가람")),
+        lambda: exists().where(Line.order_idx == Order.idx, Buyer.name == "가람"),
     ],
 )
 def test_a_scope_on_a_loose_table_is_an_error_not_every_row(db: Session, scope: Any) -> None:
@@ -689,18 +711,39 @@ def test_a_scope_on_a_loose_table_is_an_error_not_every_row(db: Session, scope: 
         lambda: records.delete(db, 2, where=scope()),
         lambda: records.restore(db, 3, where=scope()),
     ):
-        with pytest.raises(ValueError, match="이어지지 않은 테이블을 봅니다 — buyer"):
+        with pytest.raises(ValueError, match="이어지지 않은 테이블을 봅니다 — .*buyer"):
             run()
     assert nos(ORDERS.run(db)) == ["B", "A"]
 
 
 def test_a_loose_table_in_the_select_is_an_error_when_declared(db: Session) -> None:
-    for statement in (select(Order), select(Order.order_no)):
+    loose = select(Order.order_no).where(Buyer.name == "가람")
+    for statement in (
+        select(Order).where(Buyer.name == "가람"),
+        loose,
+        select(loose.subquery()),
+        union_all(select(Order.order_no), loose),
+    ):
         with pytest.raises(ValueError, match="buyer"):
-            TableQuery(statement.where(Buyer.name == "가람"))
+            TableQuery(statement)
+    with pytest.raises(ValueError, match="order 의 별칭"):
+        ORDERS.select(where=aliased(Order).status == "완료")
     joined = TableQuery(select(Order).join(Order.buyer).where(Buyer.name == "가람"))
     assert nos(joined.run(db)) == ["A"]
     assert nos(TableQuery(select(Order).join(Order.buyer)).run(db, where=Buyer.name == "가람")) == ["A"]
+
+
+def test_a_select_whose_tables_come_only_from_its_where_still_works(db: Session) -> None:
+    counted = select(func.count().label("n"))
+    assert rows(TableQuery(counted.where(Order.amount == 10)).run(db)) == [{"n": 1}]
+    assert rows(TableQuery(counted.where(Order.amount > 5, Order.buyer_idx == Buyer.idx)).run(db)) == [{"n": 2}]
+
+
+def test_a_switch_that_reads_no_order_is_the_apps_own_choice(db: Session) -> None:
+    """`exists()` 를 주문과 잇지 않으면 모두 보이거나 하나도 안 보인다. 관리자 확인처럼 일부러 그렇게 쓰므로 막지 않는다."""
+    admin = lambda name: exists().where(Buyer.idx == 1, Buyer.name == name)
+    assert nos(ORDERS.run(db, where=or_(Order.amount > 10, admin("가람")))) == ["B", "A"]
+    assert nos(ORDERS.run(db, where=or_(Order.amount > 10, admin("나래")))) == ["B"]
 
 
 def test_a_scope_may_read_rows_made_from_the_tables_own_column(db: Session) -> None:
