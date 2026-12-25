@@ -230,7 +230,7 @@ def restore_order(idx: int, session: Db, where=Depends(mine)) -> int:
     return key
 ```
 
-- **`commit`은 앱이 합니다.** 오류가 나면 `rollback`하세요. 위의 `get_session`처럼 요청마다 세션을 닫으면 저절로 됩니다.
+- **`commit`은 앱이 합니다.** 거절된 쓰기는 하나도 남지 않으므로, 오류를 잡고 `commit`해도 그 앞에 앱이 한 일만 저장됩니다.
 - 쓰는 메서드는 번호만 돌려줍니다. 저장한 결과가 필요하면 `get`으로 다시 읽으세요.
 - 예제의 `x-tenant` 헤더는 로그인을 대신한 것입니다. 실제 앱에서는 로그인한 사용자에게서 회사 번호를 얻으세요.
 
@@ -255,7 +255,7 @@ def restore_order(idx: int, session: Db, where=Depends(mine)) -> int:
 - `patch`, `delete`, `restore`는 `version`을 보냈을 때만 견줍니다. 셀 하나를 고치는 저장은 보내지 않는 편이 낫습니다([이유](editing.md#서버에-저장하기)).
 - **`update`에는 꼭 보내야 합니다.** 안 보낸 칸을 비우고 빠진 줄을 지우므로, 낡은 화면에서 보내면 남이 넣은 것까지 사라집니다.
 - 줄만 고쳐도 주문의 `version`이 오릅니다. 줄의 모델에도 `version=True`를 달면 그 줄의 번호도 함께 오릅니다.
-- 저장하는 동안 그 주문을 잠급니다. SQLite에는 행을 잠그는 기능이 없으니 여러 사람이 함께 고치는 앱에는 PostgreSQL을 쓰세요.
+- 저장을 시작해 `commit`할 때까지 그 주문을 잠급니다. SQLite는 데이터베이스 전체를 잠그므로 여러 사람이 함께 고치는 앱에는 PostgreSQL을 쓰세요.
 
 ## 줄을 저장하는 규칙
 

@@ -4,14 +4,15 @@
     key = records.patch(session, 7, data, where=Order.tenant_idx == 1, version=3)
     session.commit()
 
-commit 은 앱이 한다. 오류가 나면 rollback 한다. 먼저 옮긴 칸이 세션에 남아 있다. 쓰기는 번호만 돌려주고, 다시 읽을 때는 `get` 을 쓴다.
+commit 은 앱이 한다. 거절한 쓰기는 DB 에도 세션에도 남지 않는다. 쓰기는 번호만 돌려주고, 다시 읽을 때는 `get` 을 쓴다.
 입력 모델에 적은 칸은 모두 클라이언트가 쓸 수 있다. 서버가 정하는 칸은 `create(session, data, tenant_idx=1)` 처럼 따로 넘긴다.
 `where` 는 고칠 행을 찾을 때도, 저장한 뒤에도 맞아야 한다. 저장해서 범위를 벗어나는 값은 403 이다.
 """
 
+from contextlib import contextmanager
 from copy import copy
 from types import UnionType
-from typing import Any, Callable, Collection, Generic, NoReturn, Optional, Sequence, TypeVar, Union, get_args, get_origin
+from typing import Any, Callable, Collection, Generic, Iterator, NoReturn, Optional, Sequence, TypeVar, Union, get_args, get_origin
 
 from pydantic import BaseModel, create_model
 from sqlalchemy import Column, inspect, null
@@ -52,10 +53,11 @@ class Records(Generic[M]):
                 raise TypeError(f"{self.model.__name__}.{name}: 넣을 수 있는 열이 아닙니다. 있는 것: {', '.join(columns)}")
             # None 이면 SQLAlchemy 가 안 보낸 칸으로 보고 기본값을 넣는다
             setattr(row, name, null() if value is None and _by_default(columns[name]) else value)
-        self._fill(session, self.root, row, data, whole=True, new=True, fixed=values)
-        session.add(row)
-        _ask(session.flush)
-        return self._kept(session, row, conditions)
+        with _all_or_nothing(session, self.model):
+            self._fill(session, self.root, row, data, whole=True, new=True, fixed=values)
+            session.add(row)
+            _ask(session.flush)
+            return self._kept(session, row, conditions)
 
     def update(
         self, session: Session, key: Any, data: BaseModel, *, where: Any = ALL_ROWS, version: Optional[int] = None
@@ -76,17 +78,19 @@ class Records(Generic[M]):
 
     def delete(self, session: Session, key: Any, *, where: Any = ALL_ROWS, version: Optional[int] = None) -> None:
         """표시가 있으면 이 행에만 표시하고 줄은 그대로 둔다. 표시가 없으면 정말로 지운다."""
-        row = self._open(session, key, as_conditions(where), version)
-        _remove(session, self.root, row)
-        _ask(session.flush)
+        with _all_or_nothing(session, self.model):
+            row = self._open(session, key, as_conditions(where), version)
+            _remove(session, self.root, row)
+            _ask(session.flush)
 
     def restore(self, session: Session, key: Any, *, where: Any = ALL_ROWS, version: Optional[int] = None) -> Any:
         if not self.root.deleted:
             raise ValueError(f"{self.model.__name__}: Deleted 표시가 없어 되돌릴 수 없습니다")
-        row = self._open(session, key, as_conditions(where), version, gone=True)
-        setattr(row, self.root.deleted, False)
-        _ask(session.flush)
-        return self._key(row)
+        with _all_or_nothing(session, self.model):
+            row = self._open(session, key, as_conditions(where), version, gone=True)
+            setattr(row, self.root.deleted, False)
+            _ask(session.flush)
+            return self._key(row)
 
     def _key(self, row: M) -> Any:
         key = tuple(getattr(row, name) for name in self.root.key)
@@ -138,11 +142,12 @@ class Records(Generic[M]):
         self, session: Session, key: Any, data: BaseModel, where: Any, version: Optional[int], *, whole: bool
     ) -> Any:
         conditions = as_conditions(where)
-        row = self._open(session, key, conditions, version, options=_named(self.root, [data]))
-        with session.no_autoflush:  # 덜 채운 행이 먼저 나가면 DB 의 거절이 409 로 바뀌지 않는다
-            self._fill(session, self.root, row, data, whole=whole, new=False)
-        _ask(session.flush)
-        return self._kept(session, row, conditions)
+        with _all_or_nothing(session, self.model):
+            row = self._open(session, key, conditions, version, options=_named(self.root, [data]))
+            with session.no_autoflush:  # 덜 채운 행이 먼저 나가면 DB 의 거절이 409 로 바뀌지 않는다
+                self._fill(session, self.root, row, data, whole=whole, new=False)
+            _ask(session.flush)
+            return self._kept(session, row, conditions)
 
     def _fill(
         self,
@@ -253,6 +258,17 @@ class Records(Generic[M]):
 
 def _bad(message: str, status: int = 400) -> NoReturn:
     raise HTTPException(status_code=status, detail=message)
+
+
+@contextmanager
+def _all_or_nothing(session: Session, model: type) -> Iterator[None]:
+    """거절하면 이 안에서 바꾼 것을 DB 와 세션에서 함께 되돌린다. 앱이 오류를 잡고 commit 해도 남지 않는다."""
+    connection = session.connection({"mapper": model})
+    if connection.dialect.name == "sqlite" and not connection.connection.driver_connection.in_transaction:
+        # 파이썬의 SQLite 드라이버는 SAVEPOINT 앞에 BEGIN 을 보내지 않는다. 그대로면 세이브포인트를 닫을 때 저장이 확정된다
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+    with _ask(session.begin_nested):
+        yield
 
 
 def _ask(work: Callable[[], T]) -> T:

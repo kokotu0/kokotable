@@ -220,7 +220,11 @@ class Database:
     def __init__(self, engine: Any) -> None:
         self.engine = engine
         self.sql: List[str] = []
-        event.listen(engine, "before_cursor_execute", lambda *args: self.sql.append(args[2]))
+        event.listen(engine, "before_cursor_execute", self.keep)
+
+    def keep(self, *args: Any) -> None:
+        if not args[2].startswith(("BEGIN", "SAVEPOINT", "RELEASE", "ROLLBACK")):
+            self.sql.append(args[2])
 
     def do(self, work: Callable[[Session], Any]) -> Any:
         with Session(self.engine) as session:
@@ -506,6 +510,51 @@ def test_create_takes_the_values_the_server_decides(db: Database) -> None:
     for name in ("nope", "version", "deleted", "lines"):
         with pytest.raises(TypeError, match=f"Order.{name}"):
             db.do(lambda s: orders.create(s, OrderIn(order_no="E"), **{name: 1}))
+
+
+def test_a_refused_write_leaves_nothing_even_if_the_app_commits(db: Database) -> None:
+    moved = create_model("Moved", __base__=OrderIn, tenant=(int, 1))
+    full = {"order_no": "Z", "tenant": 2, "lines": [{"idx": 1, "product": "의자", "qty": 9}, {"product": "새 줄"}]}
+    mine = {"where": Order.tenant == 1}
+    writes = [
+        (403, lambda s: orders.patch(s, 1, partial(moved).model_validate(full), **mine)),
+        (403, lambda s: orders.update(s, 1, moved.model_validate(full), version=1, **mine)),
+        (403, lambda s: orders.create(s, moved(order_no="Z", tenant=2, lines=[{"product": "새 줄"}]), **mine)),
+        (409, lambda s: orders.patch(s, 1, OrderPatch(order_no="B", lines=[{"idx": 1, "qty": 9}, {"product": "새 줄"}]))),
+        (409, lambda s: orders.create(s, OrderIn(order_no="B", lines=[{"product": "새 줄"}]))),
+        (400, lambda s: orders.patch(s, 1, OrderPatch(buyer="을", lines=[{"idx": 1, "qty": 9}, {"idx": 99, "qty": 1}]))),
+    ]
+
+    def stored() -> tuple:
+        rows = lambda s: [tuple(row) for model in (Order, Line, Part) for row in s.execute(select(*model.__table__.c))]
+        return db.do(rows)
+
+    before = stored()
+    for status, write in writes:
+        with Session(db.engine) as session:
+            row = orders.get(session, 1)
+            with pytest.raises(HTTPException) as caught:
+                write(session)
+            assert caught.value.status_code == status
+            assert not session.new and not session.dirty
+            assert (row.order_no, row.tenant, row.version, [(x.idx, x.qty) for x in row.lines]) == ("A", 1, 1, [(1, 1), (2, 7)])
+            session.commit()
+        assert stored() == before
+    with Session(db.engine) as session:  # 거절하기 전에 앱이 한 일은 남고, 이어서 저장할 수 있다
+        session.add(Customer(name="앞"))
+        with pytest.raises(HTTPException):
+            orders.patch(session, 1, OrderPatch(order_no="B"))
+        orders.patch(session, 1, OrderPatch(buyer="병"), version=1)
+        session.commit()
+    assert db.do(lambda s: (s.exec(select(Customer.name)).all(), orders.get(s, 1).buyer)) == (["앞"], "병")
+
+
+def test_a_write_is_not_final_until_the_app_commits(db: Database) -> None:
+    with Session(db.engine) as session:
+        orders.create(session, OrderIn(order_no="C"))
+        orders.patch(session, 1, OrderPatch(buyer="을"))
+        session.rollback()
+    assert db.do(lambda s: [(row.order_no, row.buyer) for row in s.exec(select(Order).order_by(Order.idx))]) == [("A", None), ("B", None)]
 
 
 # ── 삭제와 복원 ──
