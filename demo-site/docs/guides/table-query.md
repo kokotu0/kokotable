@@ -1,0 +1,145 @@
+# TableQuery
+
+`TableQuery`(테이블쿼리)는 화면의 표 하나에 데이터를 어디까지 열어 줄지 적은 선언입니다. 어디에서 읽을지, 어떤 열로 거르고 정렬해도 되는지, 어떤 필드를 내보낼지를 정합니다. 서버에 표를 하나 만들 때마다 `TableQuery`를 하나 씁니다.
+
+`TableQuery`가 요청을 처리하는 과정의 어디쯤인지는 [서버가 하는 일](server-concepts.md)에 있습니다. 이 글의 예는 [서버에 연결하기](server-quickstart.md)의 `app.py`에 이어집니다.
+
+## 세 가지를 적습니다
+
+```python
+orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
+```
+
+| 부분 | 질문 | 이 예에서는 |
+|---|---|---|
+| `select(Order)` | 어디에서 읽나? | 주문 테이블 |
+| `request=OrderRow` | 어떤 열로 거르고, 정렬하고, 묶어도 되나? | `OrderRow`에 있는 열 |
+| `response=OrderRow` | 어떤 필드를 내보내나? | `OrderRow`에 있는 필드 |
+
+`Order`와 `OrderRow`는 역할이 다릅니다. `Order`는 **데이터베이스 테이블**입니다. `OrderRow`는 **열과 필드의 목록**으로 쓰는 모델입니다. 화면에 필요한 것만 적습니다.
+
+```python
+class OrderRow(SQLModel):
+    idx: int
+    order_no: str
+    status: str
+    amount: Optional[int]
+    ordered_at: datetime
+    customer: CustomerRef      # 연결된 고객. CustomerRef에는 idx, name, grade가 있습니다
+```
+
+연결된 고객의 열은 점으로 이어 부릅니다. `customer: CustomerRef`가 있으므로 화면은 `customer.grade`로 거를 수 있습니다. 테이블에는 있지만 `OrderRow`에 없는 `customer_idx`는 쓸 수 없습니다.
+
+> **`request`에 적는 것은 요청의 모양이 아닙니다.** 요청(JSON)의 모양은 모든 표가 같고, 앱이 정하지 않습니다. `request`에는 그 요청에 이름이 나와도 되는 **열의 목록**을 적습니다.
+
+## 거를 수 있는 열과 보이는 열을 다르게 하기
+
+두 모델을 다르게 적으면 열마다 네 가지 중 하나가 됩니다.
+
+| `request`에 | `response`에 | 화면에서는 | 예 |
+|---|---|---|---|
+| 있음 | 있음 | 보이고, 거르고 정렬할 수 있습니다. | 상태 |
+| 있음 | 없음 | 행에는 나오지 않지만 거르고, 정렬하고, 묶을 수 있습니다. | 주문일로 거르기만 하는 표 |
+| 없음 | 있음 | 보이지만 거르거나 정렬할 수 없습니다. | 금액은 보여만 주는 표 |
+| 없음 | 없음 | 있는지도 알 수 없습니다. | 고객 번호, 원가 |
+
+> **`request`에만 적은 열은 비밀이 아닙니다.** 그 열로 그룹을 묶거나 피벗을 만들면 값이 그대로 나옵니다. 알려지면 안 되는 열은 `request`와 `response` 모두에서 빼세요.
+
+아래는 주문일로는 거르기만 하고, 금액은 보여 주기만 하는 표입니다. `app.py` 끝에 붙이면 주소가 하나 더 생깁니다.
+
+```python
+class OrderSearch(SQLModel):        # 거르고 정렬해도 되는 열
+    idx: int
+    order_no: str
+    status: str
+    ordered_at: datetime
+
+
+class OrderSummary(SQLModel):       # 내보내는 필드
+    idx: int
+    order_no: str
+    status: str
+    amount: Optional[int]
+
+
+summaries = TableQuery(select(Order), request=OrderSearch, response=OrderSummary)
+app.include_router(table_query_router(summaries, get_session, scope=ALL_ROWS, prefix="/api/summaries"))   # 누구에게나 모든 행
+```
+
+주문일이 11월 7일 이후인 주문을 요청합니다.
+
+```bash
+curl -s localhost:8000/api/summaries/query -H 'content-type: application/json' -d '{"columnFilters": [{"id": "ordered_at", "value": "2026-11-07"}], "columnFilterFns": {"ordered_at": "greaterThanOrEqualTo"}, "sorting": [{"id": "ordered_at", "desc": true}]}'
+```
+
+두 건이 맞습니다. 주문일로 골랐지만 응답에는 주문일이 없습니다. 아래는 응답에서 필요한 부분만 옮긴 것입니다.
+
+```json
+{
+  "data": [
+    { "idx": 30, "order_no": "ORD-0030", "status": "완료", "amount": 300000 },
+    { "idx": 29, "order_no": "ORD-0029", "status": "진행", "amount": 290000 }
+  ],
+  "meta": { "total_count": 2 }
+}
+```
+
+이번에는 금액으로 정렬해 봅니다. 응답에 보이는 열이지만 거절합니다.
+
+```bash
+curl -s localhost:8000/api/summaries/query -H 'content-type: application/json' -d '{"sorting": [{"id": "amount", "desc": true}]}'
+```
+
+```json
+{ "detail": "sorting: 허용되지 않은 컬럼 경로 — 'amount'" }
+```
+
+상태 코드는 400입니다. 테이블에 없는 이름을 적어도 같은 문구가 나옵니다. 그래서 숨긴 열이 실제로 있는지 드러나지 않습니다.
+
+### 둘 다 적으세요
+
+`request`와 `response`는 생략할 수 있습니다. 생략하면 막히는 것이 아니라 **열립니다.**
+
+- `response`를 생략하면 테이블의 열이 모두 나갑니다.
+- `request`를 생략하면 응답에서 뺀 열로도 거르고 정렬할 수 있습니다. 값은 보이지 않아도, “원가가 5,000원보다 큰가”를 되풀이해 물으면 알아낼 수 있습니다.
+
+어떤 표에서도 이름이 나오면 안 되는 열은 테이블 모델에 [`secret=True`](../server/README.md#모델에-표시하기)를 적어 두세요. `request`에 실수로 넣어도 닫혀 있습니다. `response`에 넣으면 값이 나가므로 거기에는 적지 마세요.
+
+## 같은 테이블로 표를 여러 개 만들기
+
+선언은 테이블이 아니라 **화면의 표**마다 하나입니다. 같은 주문 테이블이라도 고객 화면과 관리자 화면에서 열어 줄 것이 다르면 두 개를 만듭니다.
+
+늘 걸려 있어야 하는 조건은 `select`에 적습니다. 아래 표에는 취소한 주문이 나오지 않습니다. 화면에서 상태를 취소로 골라도 결과는 0건입니다.
+
+```python
+active_orders = TableQuery(
+    select(Order).where(Order.status != "취소"),
+    request=OrderRow, response=OrderRow,
+)
+```
+
+`select`에 적는 조건은 **누가 요청해도 같은 것**입니다. 로그인한 사람에 따라 달라지는 조건은 [행 범위](row-scope.md)로 넘깁니다.
+
+## 선언으로 할 수 있는 일
+
+한 번 선언한 표에는 메서드가 세 개 있습니다. 셋 다 요청에서는 `request`에 적은 열만 받습니다. `response`는 `run`이 돌려주는 행에만 적용됩니다.
+
+| 메서드 | 돌려주는 것 | 쓰는 때 |
+|---|---|---|
+| `orders.run(session, request)` | 한 페이지의 행과 전체 건수. 그룹으로 묶었으면 그룹 | 표의 조회 주소 |
+| `orders.pivot(session, spec, request)` | 두 기준으로 나눈 집계 | [피벗 주소](pivot-server.md) |
+| `orders.select(request)` | 조건이 들어간, 아직 실행하지 않은 `SELECT` | [합계나 파일을 직접 만들 때](backend-python-api.md#조건만-적용한-select-받기) |
+
+`table_query_router`는 `orders.run`을 부르는 주소를 만들어 주는 함수입니다. 라우터를 쓰면 `run`을 직접 부를 일은 없습니다.
+
+## 헷갈리기 쉬운 것
+
+- **요청마다 만들지 않습니다.** 앱을 시작할 때 한 번 만들어 계속 씁니다. 테이블에 없는 열을 적는 실수도 그때 오류로 드러납니다. 다만 `response`에서 기본값이 있는 필드는 검사하지 않습니다.
+- **데이터베이스 테이블을 만들지 않습니다.** 테이블과 인덱스는 앱이 관리합니다.
+- **저장하지 않습니다.** 등록과 수정은 [`Records`](records.md)가 합니다.
+- **누가 요청했는지 모릅니다.** 사람마다 다른 행은 [행 범위](row-scope.md)로 정합니다.
+- **화면의 열 정의와 따로입니다.** 화면에 열을 더해도 서버의 `response`에 없으면 값이 오지 않습니다. 반대로 `response`에 있는 필드는 화면에 열이 없어도 브라우저까지 옵니다.
+
+전역 검색에서 찾을 열, 요청 크기의 상한, 직접 만든 집계 같은 나머지 옵션은 [Python 백엔드](../server/README.md#2-표-선언)에 있습니다.
+
+다음: [행 범위](row-scope.md)

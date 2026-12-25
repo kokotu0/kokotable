@@ -101,6 +101,7 @@ export default function App() {
 - [집계](llms/guides/aggregation.md): 소계와 합계 줄
 - [피벗](llms/guides/pivot.md): 행 축 × 열 축, 측정값, 별도 서버 응답
 - [서버 모드](llms/guides/server-mode.md): 요청과 응답 연결
+- [서버가 하는 일](llms/guides/server-concepts.md): TableQuery, 행 범위, Records, 피벗을 언제 쓰나
 - [백엔드 계약](llms/backend-contract.md): TableRequest와 TableResponse
 - [기본 HTML 표](llms/code/headless/html.md): 입력기와 스타일 교체
 - [행 강조](llms/code/styling/rows.md): 취소 주문과 VIP 고객에 공통 스타일 적용

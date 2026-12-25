@@ -1,4 +1,4 @@
-# 백엔드 고르기와 계약
+# koko 백엔드와 계약
 
 koko 백엔드는 표가 보낸 조회 조건을 SQL로 바꾸고 결과를 돌려주는 서버 패키지입니다. 서버 모드(`getRows`)를 쓰기로 했다면 이 글에서 패키지를 쓸지, 요청을 직접 처리할지 정하세요. 뒤쪽에는 두 방법이 함께 따르는 요청·응답 형식이 있습니다.
 
@@ -16,7 +16,7 @@ koko 백엔드는 표가 보낸 조회 조건을 SQL로 바꾸고 결과를 돌�
 
 koko 백엔드는 Python 패키지 [`kokotable-server`](server/README.md)입니다. SQLModel이나 SQLAlchemy 모델로 표를 선언하고, SQLite와 PostgreSQL을 지원합니다. HTTP 연결은 [FastAPI](server/examples/minimal/README.md) 예제와 [GraphQL](graphql.md) 예제가 있습니다.
 
-요청이 어떤 SQL이 되는지, 앱이 직접 할 일은 무엇인지는 [백엔드 모듈이 하는 일](guides/backend-modules.md)에 있습니다. 함수와 기본값은 [Python 백엔드 API](guides/backend-python-api.md)에서 찾으세요. 아직 PyPI에는 올리지 않아 GitHub에서 설치합니다.
+요청이 어떤 SQL이 되는지, 앱이 직접 할 일은 무엇인지는 [요청이 SQL이 되는 과정](guides/backend-modules.md)에 있습니다. 함수와 기본값은 [Python 백엔드 API](guides/backend-python-api.md)에서 찾으세요. 아직 PyPI에는 올리지 않아 GitHub에서 설치합니다.
 
 표의 검색 조건과 화면 설정을 저장하는 [프리셋 API](server/docs/preset-api.md)는 이 패키지에 들어 있지 않습니다.
 
@@ -61,7 +61,9 @@ koko 백엔드는 Python 패키지 [`kokotable-server`](server/README.md)입니�
 
 그룹으로 묶은 표는 행 대신 그룹을 받습니다. 이때 `data`는 비고 `groups.nodes`에 그룹마다 값, 건수, 집계가 들어갑니다. `meta.total_count`는 그 단계의 그룹 수입니다. 마지막 단계의 그룹을 펼치면 다시 행을 받습니다. 응답 예와 필드별 설명은 [서버 모드](guides/server-mode.md#koko-응답--tableresponse)에 있습니다.
 
-### 모든 백엔드에 공통인 규칙
+<a id="모든-백엔드에-공통인-규칙"></a>
+
+### 서버가 지키는 규칙
 
 - 서버가 공개하기로 선언한 열만 조회할 수 있습니다. 그 밖의 열로 필터나 정렬을 요청하면 400을 돌려줍니다.
 - `pagination`을 빼면 첫 페이지 10건만 돌려줍니다. 전체 행은 `pageSize: 999999`(`PAGE_SIZE_ALL`)로 요청합니다.

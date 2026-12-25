@@ -132,7 +132,7 @@ orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
 app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefix="/api/orders"))   # POST /api/orders/query
 ```
 
-`request`에 있는 필드로만 거르고 정렬할 수 있고, 그 밖의 필드를 요청하면 400으로 응답합니다. `response`에 있는 필드만 나갑니다. 사용자마다 볼 수 있는 행이 다르면 `ALL_ROWS` 대신 조건을 만드는 함수를 `scope`에 넘기세요. 서버까지 처음부터 따라 하려면 [서버에 연결하기](demo-site/docs/guides/server-quickstart.md)를, 서버를 직접 만든다면 [백엔드 고르기와 계약](demo-site/docs/backend-contract.md)을 보세요.
+`request`에 있는 필드로만 거르고 정렬할 수 있고, 그 밖의 필드를 요청하면 400으로 응답합니다. `response`에 있는 필드만 나갑니다. 사용자마다 볼 수 있는 행이 다르면 `ALL_ROWS` 대신 조건을 만드는 함수를 `scope`에 넘기세요. 서버까지 처음부터 따라 하려면 [서버에 연결하기](demo-site/docs/guides/server-quickstart.md)를, 서버를 직접 만든다면 [koko 백엔드와 계약](demo-site/docs/backend-contract.md)을 보세요.
 
 ## 문서
 
@@ -149,7 +149,7 @@ app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefi
 | 요약하기 | [그룹 · 집계 · 피벗 고르기](demo-site/docs/guides/grouping-pivot.md) · [그룹핑](demo-site/docs/guides/grouping.md) · [피벗](demo-site/docs/guides/pivot.md) |
 | 고치고 저장하기 | [편집](demo-site/docs/guides/editing.md) · [내보내기](demo-site/docs/guides/export.md) · [프리셋 · URL · 기억](demo-site/docs/guides/presets-url.md) |
 | 화면 바꾸기 | [화면 고르기](demo-site/docs/guides/screens.md) · [테마](demo-site/docs/theming.md) · [덮어쓰기와 확장](demo-site/docs/customization.md) |
-| 백엔드 만들기 | [Python](demo-site/docs/server/README.md) · [GraphQL](demo-site/docs/graphql.md) |
+| 백엔드 만들기 | [서버가 하는 일](demo-site/docs/guides/server-concepts.md) · [Python](demo-site/docs/server/README.md) · [GraphQL](demo-site/docs/graphql.md) |
 | 문제가 생겼을 때 | [문제 해결](demo-site/docs/troubleshooting.md) |
 | 이름과 옵션 찾기 | [API 목록](demo-site/docs/api.md) |
 

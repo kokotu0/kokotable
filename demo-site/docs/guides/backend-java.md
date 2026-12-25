@@ -2,7 +2,7 @@
 
 `kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Java 패키지입니다. Java 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. JDBC 연결만 있으면 되고 웹 프레임워크는 가리지 않습니다.
 
-요청이 어떤 SQL이 되는지는 [백엔드 모듈이 하는 일](backend-modules.md)에, 클래스와 메서드의 전체 목록은 [Java 백엔드 API](backend-java-api.md)에 있습니다.
+요청이 어떤 SQL이 되는지는 [요청이 SQL이 되는 과정](backend-modules.md)에, 클래스와 메서드의 전체 목록은 [Java 백엔드 API](backend-java-api.md)에 있습니다.
 
 <!-- example: backends/same-request -->
 

@@ -67,7 +67,10 @@ export type CascadeOptions<V = unknown, P = V> = {
   | { readonly dependsOn: string; readonly levels?: undefined; readonly tree?: undefined }
 );
 
-/** 열의 `options` 칸 — 고정 목록, `load(fn)`, `cascade(...)` */
+/**
+ * 열의 `options` 칸 — 고정 목록, `load(fn)`, `cascade(...)`
+ * @see demo-site/docs/column-definition.md#선택지
+ */
 export type Options<V = unknown> = OptionList<V> | LoadedOptions<OptionItem<V>> | CascadeOptions<V, any>;
 
 /**

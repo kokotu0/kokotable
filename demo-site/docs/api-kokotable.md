@@ -416,7 +416,7 @@ interface KokoTableInstance<T extends RowData>
 
 ### `KokoTableOptions`
 
-타입 · `packages/core/src/options/types.ts` · 안내: [Mantine 화면 › API Reference](guides/mantine.md#api-reference)
+타입 · `packages/core/src/options/types.ts` · 안내: [클라이언트 · 서버 고르기 › 같은 선언, 두 모드](guides/data-modes.md#같은-선언-두-모드)
 
 `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지.
 

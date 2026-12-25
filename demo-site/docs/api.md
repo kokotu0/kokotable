@@ -67,7 +67,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`KokoColumnGroup`](api-kokotable.md#kokocolumngroup) | 타입 | 여러 열을 머리글 하나 아래 묶는다(다단 머리글) |  |
 | [`KokoColumnInput`](api-kokotable.md#kokocolumninput) | 타입 | `defineColumns` 배열의 한 칸 — 열, 열 묶음, 또는 직접 쓴 TanStack 열 정의 |  |
 | [`KokoTableInstance`](api-kokotable.md#kokotableinstance) | 타입 | `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기) |
-| [`KokoTableOptions`](api-kokotable.md#kokotableoptions) | 타입 | `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지. | [Mantine 화면 › API Reference](guides/mantine.md#api-reference) |
+| [`KokoTableOptions`](api-kokotable.md#kokotableoptions) | 타입 | `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지. | [클라이언트 · 서버 고르기 › 같은 선언, 두 모드](guides/data-modes.md#같은-선언-두-모드) |
 | [`LoadedOptions`](api-kokotable.md#loadedoptions) | 타입 | `load(fn)` 의 결과 — 표가 처음 그려질 때 한 번 부르고 그 표가 살아 있는 동안 결과를 쓴다. |  |
 | [`OptionItem`](api-kokotable.md#optionitem) | 타입 | 선택지 하나 — `value` 는 그 열의 값 타입을 따른다. |  |
 | [`PAGE_SIZE_ALL`](api-kokotable.md#page_size_all) | 값 | "전체" 페이지 크기 — 서버가 페이지네이션을 사실상 끄는 값 | [페이지 · 가상화 › 한 페이지에 전체 보기](guides/pagination-virtualization.md#한-페이지에-전체-보기) |
@@ -354,7 +354,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`OptionLabels`](api-engine.md#optionlabels) | 타입 | 코어가 열 정의에 써넣는 선택지 문구 — 렌더러 문구 꾸러미(`KokoProvider labels`)가 덮어쓴다 |  |
 | [`OptionList`](api-engine.md#optionlist) | 타입 | 고정 선택지 목록 — `OptionItem` 의 읽기 전용 배열. |  |
 | [`OptionValue`](api-engine.md#optionvalue) | 타입 | 열 값 타입 → 선택지 값 타입. |  |
-| [`Options`](api-engine.md#options) | 타입 | 열의 `options` 칸 — 고정 목록, `load(fn)`, `cascade(...)` | [프리셋 · URL · 기억 › 다른 사이트에 표 넣기 — embed](guides/presets-url.md#다른-사이트에-표-넣기--embed) |
+| [`Options`](api-engine.md#options) | 타입 | 열의 `options` 칸 — 고정 목록, `load(fn)`, `cascade(...)` | [열 정의 › 선택지](column-definition.md#선택지) |
 | [`OptionsMeta`](api-engine.md#optionsmeta) | 타입 | `ColumnMeta` 슬라이스 |  |
 | [`PERIODS`](api-engine.md#periods) | 값 | 상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/kokotable_server/query/filt… | [날짜 필터 › 오늘 기준 기간으로 찾기 — inPeriod](guides/filters-date.md#오늘-기준-기간으로-찾기--inperiod) |
 | [`PERIOD_TOKENS`](api-engine.md#period_tokens) | 값 | 필터 목록에 늘 나오는 상대 기간 토큰 — 라이브러리가 정한 것만 있다. |  |
@@ -751,7 +751,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`KokoTableInstance`](api-table-props.md#kokotableinstance) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 이 돌려주는 표 — `<KokoTable table={table} />` 에 넘긴다 | [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기) |
 | [`KokoTableJsonOptions`](api-table-props.md#kokotablejsonoptions) | 타입 | 직렬화 꼴의 표 옵션 — `useKokoTable` 옵션의 JSON 부분. |  |
 | [`KokoTableLabelsInput`](api-table-props.md#kokotablelabelsinput) | 타입 | Provider 에 넘기는 부분 덮어쓰기 |  |
-| [`KokoTableOptions`](api-table-props.md#kokotableoptions) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지. | [Mantine 화면 › API Reference](guides/mantine.md#api-reference) |
+| [`KokoTableOptions`](api-table-props.md#kokotableoptions) | 타입 | `kokotable`과 같은 선언입니다. `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지. | [클라이언트 · 서버 고르기 › 같은 선언, 두 모드](guides/data-modes.md#같은-선언-두-모드) |
 | [`KokoTableProps`](api-table-props.md#kokotableprops) | 타입 | `KokoTable` 의 props — `useKokoTable` 로 만든 표(`table`)나 직렬화 꼴(`options`) 가운데 하나와 화면 옵션 · 꾸밈. | [KokoTable props › props](guides/table-screen.md#props) |
 | [`KokoTableSlotProps`](api-table-props.md#kokotableslotprops) | 타입 | 전체 표 또는 부품의 각 자리에 덧붙일 속성. |  |
 | [`LoadingFallbackProps`](api-table-props.md#loadingfallbackprops) | 타입 | 첫 조회에서 그릴 행 수와 현재 열 배치 — 받는 동안 본문 자리에 그린다(`ErrorFallback` 과 짝). |  |

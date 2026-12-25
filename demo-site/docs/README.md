@@ -63,6 +63,6 @@ KokoTable에서는 **조건을 한 번만 정의합니다.** 프런트엔드에�
 | 하려는 일 | 읽을 문서 |
 |---|---|
 | 처음 써 보기 | [시작하기](getting-started.md) → [내 데이터로 표 만들기](examples/own-data.md) → [기능 둘러보기](features.md) → [핵심 개념](concepts.md) |
-| 서버에 연결하기 | [클라이언트 · 서버 고르기](guides/data-modes.md) → [서버에 연결하기](guides/server-quickstart.md) → [백엔드 고르기와 계약](backend-contract.md) → [클라이언트 / 서버 의미 일치](client-server-parity.md) |
+| 서버에 연결하기 | [클라이언트 · 서버 고르기](guides/data-modes.md) → [서버에 연결하기](guides/server-quickstart.md) → [koko 백엔드와 계약](backend-contract.md) → [클라이언트 / 서버 의미 일치](client-server-parity.md) |
 | 화면 키트 고르기 | [화면 고르기](guides/screens.md) → 고른 키트의 글 → [테마](theming.md) → [덮어쓰기와 확장](customization.md) |
 | 이름과 옵션 찾기 | 문서 찾기(<kbd>/</kbd>) → [API 목록](api.md) |

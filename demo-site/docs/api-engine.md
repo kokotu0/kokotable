@@ -2964,7 +2964,7 @@ type OptionValue<V> = unknown extends V
 
 ### `Options`
 
-타입 · `packages/core/src/columns/props.ts` · 안내: [프리셋 · URL · 기억 › 다른 사이트에 표 넣기 — embed](guides/presets-url.md#다른-사이트에-표-넣기--embed)
+타입 · `packages/core/src/columns/props.ts` · 안내: [열 정의 › 선택지](column-definition.md#선택지)
 
 열의 `options` 칸 — 고정 목록, `load(fn)`, `cascade(...)`
 

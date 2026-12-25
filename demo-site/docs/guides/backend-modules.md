@@ -1,6 +1,6 @@
-# 백엔드 모듈이 하는 일
+# 요청이 SQL이 되는 과정
 
-백엔드 모듈은 표가 보낸 조회 조건(JSON)을 SQL로 바꿔 실행하고, 결과를 JSON으로 돌려주는 서버 라이브러리입니다. 어떤 SQL이 실행되는지, 내 서버가 직접 할 일은 무엇인지 알고 싶을 때 이 글을 읽으세요.
+`kokotable-server`는 표가 보낸 조회 조건(JSON)을 SQL로 바꿔 실행하고, 결과를 JSON으로 돌려줍니다. 어떤 SQL이 실행되는지, 내 서버가 직접 할 일은 무엇인지 알고 싶을 때 이 글을 읽으세요. `TableQuery`나 행 범위가 처음이라면 [서버가 하는 일](server-concepts.md)부터 읽으세요.
 
 앱이 하는 일은 함수 하나를 호출하는 것입니다.
 
@@ -56,7 +56,7 @@ response = orders.run(session, request)
 
 ## 목록 요청의 SQL
 
-아래 SQL은 SQLite에서 실행해 얻은 것입니다. 줄을 나누고, 주문의 열 목록은 `…`로 줄였습니다. 주문마다 고객이 한 명, 품목이 여러 개 연결되어 있습니다. 앱은 회사 번호가 7인 주문만 보도록 조건을 넘겼고, 모델의 `deleted` 열에 삭제 표시를 달았습니다.
+아래 SQL은 SQLite에서 실행해 얻은 것입니다. 줄을 나누고, 주문의 열 목록은 `…`로 줄였습니다. 자동으로 붙는 이름 `anon_1`과 `count_1`은 뺐습니다. 주문마다 고객이 한 명, 품목이 여러 개 연결되어 있습니다. 앱은 회사 번호가 7인 주문만 보도록 조건을 넘겼고, 모델의 `deleted` 열에 삭제 표시를 달았습니다.
 
 완료되거나 진행 중인 주문에서 금액이 10만 원 이상인 것을 큰 순서로 정렬합니다. 그중 다섯 건씩 나눈 두 번째 페이지를 요청합니다.
 
@@ -171,14 +171,18 @@ LIMIT ? OFFSET ?
 같은 조건에서 고객을 행으로, 상태를 열로 놓고 금액 합계를 구합니다. 행과 열의 기준을 한 번에 묶고, 조건에 맞는 전체 건수를 한 번 더 구합니다.
 
 ```sql
-SELECT "customer.name" AS d0, status AS d1, coalesce(sum(amount), 0) AS "amount@@SUM"
-FROM (SELECT …, customers.name AS "customer.name"
-      FROM orders LEFT OUTER JOIN customers ON customers.idx = orders.customer_idx
-      WHERE orders.tenant_idx = ? AND orders.deleted = 0 AND orders.status IN (?, ?) AND orders.amount >= ?)
-GROUP BY "customer.name", status
+WITH source AS (
+  SELECT …, "customer.name"
+  FROM (SELECT …, alias_0.name AS "customer.name"
+        FROM orders LEFT OUTER JOIN customers AS alias_0 ON alias_0.idx = orders.customer_idx
+        WHERE orders.tenant_idx = ? AND orders.deleted = 0 AND orders.status IN (?, ?) AND orders.amount >= ?)
+)
+SELECT source."customer.name" AS d0, source.status AS d1, coalesce(sum(source.amount), ?) AS "amount@@SUM"
+FROM source
+GROUP BY source."customer.name", source.status
 ORDER BY d0 ASC NULLS LAST, d1 ASC NULLS LAST
 LIMIT ? OFFSET ?
--- 값: 7, 완료, 진행, 100000, 1666667, 0
+-- 값: 7, 완료, 진행, 100000, 0, 1666667, 0
 ```
 
 `LIMIT`은 페이지가 아니라 [응답 크기의 상한](../server/README.md#limits)입니다.

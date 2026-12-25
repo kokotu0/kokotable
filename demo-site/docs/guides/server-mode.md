@@ -62,7 +62,7 @@ const table = useKokoTable({ getRows: fetchOrders, columns });
 - `inArray`처럼 목록을 받는 연산자의 값은 하나여도 배열입니다. `empty`처럼 값이 필요 없는 연산자의 값은 `true`입니다.
 - 지금 요청은 `table.request`로 읽을 수 있습니다.
 
-요청 스키마와 버전, 서버가 지켜야 할 규칙은 [백엔드 고르기와 계약](../backend-contract.md)에 있습니다.
+요청 스키마와 버전, 서버가 지켜야 할 규칙은 [koko 백엔드와 계약](../backend-contract.md)에 있습니다.
 
 <a id="응답-필드-확인하기"></a>
 

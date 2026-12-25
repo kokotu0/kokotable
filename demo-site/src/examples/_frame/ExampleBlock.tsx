@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { pivotParamKey, type SearchState } from "kokotable/engine";
 import { KokoHeadlessProvider } from "kokotable/renderers/core";
 import type { DemoResource, ExampleMode, ExampleControlValues, ExampleProps } from "../_shared/contract";
-import { BACKEND_LABEL, DEMO_APIS, RENDERER_LABEL, SITE_MODE_LABEL as MODE_LABEL, SERVER_GUIDE, STATIC_SITE, exampleResetHint, resetExampleSettings, setSiteMode, useDemoSettings, useSiteMode } from "../../siteMode";
+import { BACKEND_LABEL, configuredBackends, DEMO_APIS, RENDERER_LABEL, SITE_MODE_LABEL as MODE_LABEL, SERVER_GUIDE, STATIC_SITE, exampleResetHint, resetExampleSettings, setSiteMode, useDemoSettings, useSiteMode } from "../../siteMode";
 import { ControlBar, effectiveControls, initialControls, remountKeyOf } from "./controls";
 import { formatBytes, formatMs, formatReceived, isWakeError, useAllRows } from "./api";
 import { toAppCode } from "./appCode";
@@ -279,7 +279,7 @@ function ExampleBlock({ name, mod, source }: { name: string; mod: ExampleModule;
   const content = !supported ? (
     <div className="exf-details" role="status">
       <strong>{meta.title}</strong>
-      {!api && <p>{BACKEND_LABEL[backend]} 데모 서버 주소가 설정되지 않았습니다. 데모 설정에서 연결할 서버를 고르세요.</p>}
+      {!api && <p>{BACKEND_LABEL[backend]} 데모 서버 주소가 설정되지 않았습니다. {configuredBackends.length > 1 ? "데모 설정에서 연결할 서버를 고르세요." : "데모 서버를 켜고 주소를 확인하세요."}</p>}
       {!modes.includes(mode) && (
         <p>
           {meta.title} 예제는 {modes[0] === "server" ? "서버의 요청·응답을 사용하므로" : "전체 행을 브라우저에서 처리하므로"} {MODE_LABEL[modes[0]!]}에서만 실행됩니다.{" "}

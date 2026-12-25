@@ -2,9 +2,9 @@
 
 `kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQLAlchemy 쿼리로 바꾸는 Python 패키지입니다. SQLModel이나 SQLAlchemy 모델이 있는 서버에 붙여 씁니다. 필터, 정렬, 페이지, 그룹, 집계, 피벗을 데이터베이스에서 처리합니다. 한 건을 읽고 저장하는 일은 [`Records`](../guides/records.md)가 합니다.
 
-먼저 동작하는 서버를 보고 싶다면 [가장 작은 백엔드](examples/minimal/README.md)를 실행하세요. React 표와 연결하는 과정은 [서버에 연결하기](../guides/server-quickstart.md)에 있습니다.
+`TableQuery`, `request`, `scope` 같은 이름이 처음이라면 [서버가 하는 일](../guides/server-concepts.md)부터 읽으세요. 먼저 동작하는 서버를 보고 싶다면 [가장 작은 백엔드](examples/minimal/README.md)를 실행하세요. React 표와 연결하는 과정은 [서버에 연결하기](../guides/server-quickstart.md)에 있습니다.
 
-요청이 어떤 SQL이 되는지는 [백엔드 모듈이 하는 일](../guides/backend-modules.md)에, 클래스와 함수의 전체 목록은 [Python 백엔드 API](../guides/backend-python-api.md)에 있습니다.
+요청이 어떤 SQL이 되는지는 [요청이 SQL이 되는 과정](../guides/backend-modules.md)에, 클래스와 함수의 전체 목록은 [Python 백엔드 API](../guides/backend-python-api.md)에 있습니다.
 
 <a id="install"></a>
 

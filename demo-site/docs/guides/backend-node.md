@@ -2,7 +2,7 @@
 
 `kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQL로 바꾸는 Node 패키지입니다. Express 같은 Node 서버에서 SQLite나 PostgreSQL의 데이터를 서버 모드 표로 보여 줄 때 씁니다. SQL은 [Kysely](https://kysely.dev)로 만듭니다.
 
-요청이 어떤 SQL이 되는지는 [백엔드 모듈이 하는 일](backend-modules.md)에, 함수와 타입의 전체 목록은 [Node 백엔드 API](backend-node-api.md)에 있습니다.
+요청이 어떤 SQL이 되는지는 [요청이 SQL이 되는 과정](backend-modules.md)에, 함수와 타입의 전체 목록은 [Node 백엔드 API](backend-node-api.md)에 있습니다.
 
 <!-- example: backends/same-request -->
 

@@ -229,6 +229,7 @@ export interface TableSettings<T extends RowData> {
  * ```tsx
  * const table = useKokoTable({ getRows: fetchOrders, columns, initial: { pageSize: 50, sort: "-ordered_at" } });
  * ```
+ * @see demo-site/docs/guides/data-modes.md#같은-선언-두-모드
  */
 export type KokoTableOptions<T extends RowData> = TableSource<T> & TableSettings<T>;
 

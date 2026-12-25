@@ -86,7 +86,7 @@ export function CopyDemo() {
           {api ? <div className="app-code">
             <CodeBlock key={mode + renderer + backend} code={singleApp(readAppFile, mode, renderer, api)} language="tsx" label="App.tsx"
               note={<>{RENDERER_LABEL[renderer]} · {!STATIC_SITE && <>{BACKEND_LABEL[backend]} · </>}{mode === "server" ? "서버 모드" : "클라이언트 모드"}</>} />
-          </div> : <p className="muted">{BACKEND_LABEL[backend]} 데모 서버 주소가 없습니다. 데모 설정에서 다른 서버를 고르세요.</p>}
+          </div> : <p className="muted">{BACKEND_LABEL[backend]} 데모 서버 주소가 없습니다. {configuredBackends.length > 1 ? "데모 설정에서 다른 서버를 고르세요." : "데모 서버를 켜고 주소를 확인하세요."}</p>}
         </div>
       </div>
     </section>

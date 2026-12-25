@@ -1,6 +1,6 @@
 # 서버에 연결하기
 
-[시작하기](../getting-started.md)에서 만든 주문 표를 서버에 연결합니다. 끝까지 따라 하면 표가 서버에서 주문을 한 페이지씩 받아 옵니다. 아직 서버 모드로 정하지 않았다면 [클라이언트 · 서버 고르기](data-modes.md)를 먼저 읽으세요.
+[시작하기](../getting-started.md)에서 만든 주문 표를 서버에 연결합니다. 끝까지 따라 하면 표가 서버에서 주문을 한 페이지씩 받아 옵니다. 아직 서버 모드로 정하지 않았다면 [클라이언트 · 서버 고르기](data-modes.md)를, 서버 쪽 이름이 처음이라면 [서버가 하는 일](server-concepts.md)을 먼저 읽으세요.
 
 순서는 이렇습니다.
 
@@ -278,7 +278,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allo
 
 <a id="요청의-오타-검사하기"></a>
 
-검색할 열, 삭제 표시가 있는 행, 요청 크기 상한은 [Python 백엔드](../server/README.md)에서 정합니다. 철자가 틀린 요청 필드는 [400으로 알려 줍니다](../backend-contract.md#개발-중-엄격-검증--모르는-키를-400-으로). 주문을 등록하고 고치는 주소는 [한 건 읽기와 저장](records.md)에, GraphQL 연결은 [GraphQL로 붙이기](../graphql.md)에 있습니다.
+열과 행을 정하는 방법은 [TableQuery](table-query.md)와 [행 범위](row-scope.md)에서 더 자세히 설명합니다. 검색할 열, 삭제 표시가 있는 행, 요청 크기 상한은 [Python 백엔드](../server/README.md)에서 정합니다. 철자가 틀린 요청 필드는 [400으로 알려 줍니다](../backend-contract.md#개발-중-엄격-검증--모르는-키를-400-으로). 주문을 등록하고 고치는 주소는 [한 건 읽기와 저장](records.md)에, GraphQL 연결은 [GraphQL로 붙이기](../graphql.md)에 있습니다.
 
 <!-- /backend-setup -->
 

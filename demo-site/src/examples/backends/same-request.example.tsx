@@ -3,7 +3,7 @@ import { KokoTable, useKokoTable } from "kokotable/table";
 import type { ExampleProps, ExampleMeta, ExampleControl, OrderRow } from "../_shared/contract";
 
 export const meta: ExampleMeta = {
-  title: "어느 백엔드든 같은 요청 본문 — TableRequest",
+  title: "표가 서버로 보내는 요청 — TableRequest",
   try: "'고객별 묶기'를 켜세요. 요청에 grouping이 더해지고, 응답이 주문 대신 고객별 그룹으로 바뀝니다.",
   modes: ["server"],
   backendOnly: true,

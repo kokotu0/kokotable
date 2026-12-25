@@ -119,3 +119,95 @@ def test_pivot_guide_backend_runs_on_the_getting_started_app() -> None:
         timeout=120,
     )
     assert res.returncode == 0, failure(res.stderr)
+
+
+#: 개념 글마다 코드를 모두 이어 붙인 뒤 더 확인할 것 — 글이 함수로만 적고 부르지 않는 것
+CONCEPT_CHECKS = {
+    "server-concepts": """
+        from kokotable_server import TableRequest
+
+        done = {"columnFilters": [{"id": "status", "value": "완료"}], "columnFilterFns": {"status": "equals"}}
+        request = TableRequest.model_validate(done)
+        assert TableRequest.model_validate(shown[0]).pagination.pageSize == 2
+        assert first_page(request).meta.total_count == 8
+        assert total_amount(request) == sum(i * 10000 for i in range(1, 31) if i % 4 == 2)
+        assert sales_by_grade(request).total_source_rows == 8
+        with Session(engine) as session:
+            assert len(session.exec(find_orders("완료", 200000, True)).all()) == 3
+            assert len(session.exec(select(Order).where(orders_of(2))).all()) == 10
+            change_status(session, 1, StatusIn(status="완료"))
+        assert first_page(request).meta.total_count == 9
+        # select 에는 행 범위도 response 도 들어가지 않는다
+        narrow = TableQuery(select(Order), request=OrderRow, response=StatusIn)
+        assert "customer_idx" in narrow.select(None).subquery().c
+    """,
+    "table-query": """
+        with Session(engine) as session:
+            assert active_orders.run(session).meta.total_count == 23
+        missing = client.post("/api/summaries/query", json={"sorting": [{"id": "nope", "desc": True}]}).json()
+        assert missing["detail"].replace("nope", "amount") == shown[-1]["detail"]
+        # request 에만 있는 열도 묶으면 값이 나온다
+        by_date = {"grouping": ["ordered_at"], "groupExpansion": {"path": [], "offset": 0, "limit": 1}}
+        assert client.post("/api/summaries/query", json=by_date).json()["groups"]["nodes"][0]["group_value"]
+        opened = TableQuery(select(Order))
+        with Session(engine) as session:
+            assert "customer_idx" in response_to_json(opened.run(session))["data"][0]
+    """,
+    "row-scope": """
+        spec = {"axes": [[{"source": "status"}], []], "values": [{"source": "amount", "agg": "SUM"}]}
+        pivot = client.post("/api/orders/pivot", json={"spec": spec}, headers={"x-customer": "2"})
+        assert pivot.json()["total_source_rows"] == 10, pivot.text
+        assert visible_orders(0) is ALL_ROWS
+        assert client.post("/api/orders/query", json={}).status_code == 422
+        try:
+            table_query_router(orders, get_session)
+            raise AssertionError("scope 없이 라우터가 만들어졌다")
+        except TypeError:
+            pass
+        broken = FastAPI()
+        broken.include_router(table_query_router(orders, get_session, scope=lambda: None))
+        assert TestClient(broken, raise_server_exceptions=False).post("/query", json={}).status_code == 500
+    """,
+}
+
+
+@needs_utc_datetime
+@pytest.mark.parametrize("name", CONCEPT_CHECKS)
+def test_concept_pages_run_on_the_quickstart_app(name: str) -> None:
+    """서버 이해하기의 글은 `app.py` 에 이어진다 — 코드가 돌고, curl 의 답이 글에 적힌 것과 같은지 본다."""
+    page = (ROOT / "demo-site/docs/guides" / f"{name}.md").read_text(encoding="utf-8")
+    app = app_block()
+    if name == "row-scope":  # 글이 지우라고 한 줄
+        app = app[: app.rindex("app.include_router(")]
+    blocks = "\n".join(re.findall(r"^```python\n(.*?)^```", page, re.S | re.M))
+    calls = re.findall(r"^```bash\n(curl .*?)^```\n(?:(?!```).)*?^```json\n(.*?)^```", page, re.S | re.M)
+    shown = re.findall(r"^```json\n(.*?)^```", page, re.S | re.M)
+    check = textwrap.dedent("""
+        import json, re
+        from fastapi.testclient import TestClient
+        from kokotable_server import response_to_json
+
+        client = TestClient(app)
+
+        def same(expected, actual):
+            # 글은 응답에서 필요한 필드만 옮긴다. 목록의 길이는 같아야 한다
+            if isinstance(expected, dict):
+                return all(key in actual and same(value, actual[key]) for key, value in expected.items())
+            if isinstance(expected, list):
+                return len(expected) == len(actual) and all(map(same, expected, actual))
+            return expected == actual
+
+        for command, answer in calls:
+            path = re.search(r"localhost:8000(\\S+)", command)[1]
+            headers = dict(h.split(": ") for h in re.findall(r"-H '(.*?)'", command))
+            got = client.post(path, content=re.search(r"-d '(.*)'", command)[1].encode(), headers=headers).json()
+            assert same(json.loads(answer), got), got
+        shown = [json.loads(text) for text in shown]
+    """)
+    source = "\n".join(
+        [app, blocks, f"calls = {calls!r}\nshown = {shown!r}", check, textwrap.dedent(CONCEPT_CHECKS[name])]
+    )
+    res = subprocess.run([sys.executable, "-c", source], cwd=SERVER, capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, failure(res.stderr)
+    if name != "server-concepts":
+        assert len(calls) == 2
