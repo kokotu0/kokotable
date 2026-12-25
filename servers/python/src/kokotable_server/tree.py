@@ -13,7 +13,7 @@ from sqlalchemy.orm import ONETOMANY, RelationshipProperty, Session, selectinloa
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm.collections import collection_adapter
 from sqlalchemy.sql import ClauseElement, visitors
-from sqlalchemy.sql.selectable import AliasedReturnsRows
+from sqlalchemy.sql.selectable import AliasedReturnsRows, FromGrouping
 
 from kokotable_server.marks import Deleted, Mark, Version, marked
 
@@ -238,6 +238,9 @@ def hide_deleted(clause: Any, node: Node, shown: Callable[[type], bool] = lambda
             if left is not source.left or right is not source.right or on is not source.onclause:
                 source = Join(left, right, on, isouter=source.isouter, full=source.full)
             return source, above if source.isouter else above + beside
+        if isinstance(source, FromGrouping):  # `A LEFT JOIN (B JOIN C)` 의 괄호
+            inner, conditions = narrowed(source.element)
+            return source if inner is source.element else inner.self_group(), conditions
         table = source
         while isinstance(table, AliasedReturnsRows):
             table = table.element

@@ -642,6 +642,16 @@ def test_an_outer_join_adds_only_the_lines_that_are_not_deleted(db: Session) -> 
         assert shown["빈 주문"] == 99
 
 
+def test_a_join_inside_an_outer_join_leaves_deleted_lines_out(db: Session) -> None:
+    db.add(Order(order_no="빈 주문", status="완료", lines=[Line(product="책상", deleted=True, parts=[Part(code="남은 부품")])]))
+    db.flush()
+    order, line, part = Order.__table__, Line.__table__, Part.__table__
+    counted = select(Order.order_no, func.count(Part.idx).label("parts")).group_by(Order.order_no)
+    for below in (line.join(part), line.outerjoin(part)):
+        table = TableQuery(counted.select_from(order.outerjoin(below, line.c.order_idx == order.c.idx)))
+        assert {row["order_no"]: row["parts"] for row in rows(table.run(db))} == {"A": 1, "B": 0, "빈 주문": 0}
+
+
 def test_a_union_takes_no_scope_until_it_is_wrapped(db: Session) -> None:
     both = union_all(
         select(Order.order_no, Order.amount).where(Order.amount < 20),
