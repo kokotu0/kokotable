@@ -22,7 +22,7 @@ orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
 class OrderRow(SQLModel):
     idx: int
     order_no: str
-    status: str
+    status: Literal["대기", "진행", "완료", "취소"]
     amount: Optional[int]
     ordered_at: datetime
     customer: CustomerRef      # 연결된 고객. CustomerRef에는 idx, name, grade가 있습니다
