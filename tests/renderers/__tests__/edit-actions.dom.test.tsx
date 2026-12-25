@@ -221,6 +221,33 @@ describe("row 방식 저장 · 취소", () => {
     }
   });
 
+  it("고치던 칸을 남이 먼저 바꿨으면 '저장' 이 고치기 시작한 행을 넘기고, 다른 칸만 바뀌었거나 제 저장이 돌아온 것이면 새 행을 넘긴다", async () => {
+    type Versioned = Row & { version: number };
+    const at = (version: number, over: Partial<Row> = {}) => [{ ...makeRows()[0]!, ...over, version }];
+    const finish: Array<[() => void, (error: Error) => void]> = [];
+    const onSave = vi.fn((_patch: Partial<Row>, _row: Row) => new Promise<void>((...done) => { finish.push(done); }));
+    const edit = { mode: "row", onSave } as const;
+    const view = render(<Table edit={edit} rows={at(1)} />);
+    const refetch = (rows: Versioned[]) => view.rerender(<Table edit={edit} rows={rows} />);
+    const save = () => {
+      fireEvent.click(screen.getByRole("button", { name: "저장" }));
+      return [onSave.mock.lastCall![0], (onSave.mock.lastCall![1] as Versioned).version];
+    };
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    type("사과", "풋사과");
+    refetch(at(2, { qty: 4 }));
+    expect(save()).toEqual([{ name: "풋사과" }, 2]);
+    // 기다리는 동안 더 고치고, 제 저장이 돌아온다
+    type("4", "9");
+    refetch(at(3, { qty: 4, name: "풋사과" }));
+    await act(async () => { finish[0]![0](); });
+    expect(save()).toEqual([{ qty: 9 }, 3]);
+    // 남이 수량을 먼저 바꿔 거절됐다 — 다시 눌러도 남의 값을 덮지 않는다
+    refetch(at(4, { qty: 5, name: "풋사과" }));
+    await act(async () => { finish[1]![1](new Error("다른 사람이 먼저 고쳤습니다")); });
+    expect(save()).toEqual([{ qty: 9 }, 3]);
+  });
+
   it("앞 행의 저장이 먼저 끝나도 뒤 행의 저장은 잠긴 채다 — 같은 값을 두 번 보내지 않는다", async () => {
     const finish: Array<() => void> = [];
     const onSave = vi.fn(() => new Promise<void>((done) => { finish.push(done); }));

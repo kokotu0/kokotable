@@ -387,6 +387,11 @@ export function useTableEditing<T extends RowData>({
   const draftRef = useRef<ReadonlyMap<string, unknown>>(EMPTY_CELL_STATE);
   /** 마지막 '저장' 이 넘긴 값 — 자료가 아직 옛 값이어도 거기서 되돌린 것을 고친 것으로 본다 */
   const sentRef = useRef<ReadonlyMap<string, unknown>>(EMPTY_CELL_STATE);
+  /**
+   * 고치기 시작한 기록 — '저장' 이 이 행을 넘긴다. 다시 조회해도 고치던 칸이 그대로면 새 행으로 옮기고, 남이 그 칸을 바꿨으면
+   * 앞의 것에 머문다(옛 `version` 이 나가 서버가 409 로 막는다). `acked` — 막 저장한 값이 자료에 돌아올 차례다
+   */
+  const baseRef = useRef<{ row: Row<T>; acked: boolean } | undefined>(undefined);
   /** 저장을 기다리는 행 — 앞 행의 저장이 끝나기 전에 다른 행도 저장할 수 있다. 같은 틱의 두 번 누름도 막게 ref 로도 든다 */
   const savingRef = useRef<ReadonlyMap<string, true>>(EMPTY_CELL_STATE);
   const [savingRows, setSavingRows] = useState(savingRef.current);
@@ -394,15 +399,25 @@ export function useTableEditing<T extends RowData>({
   const [rowErrors, setRowErrors] = useState<ReadonlyMap<string, string>>(EMPTY_CELL_STATE);
   const setDrafts = (next: ReadonlyMap<string, unknown>) => {
     draftRef.current = next;
+    if (next.size === 0) baseRef.current = undefined;
     setDraftCells(next);
+  };
+  /** 고치던 칸이 그대로거나 제 저장이 돌아온 것이면 지금 행에서 이어 고친다. 저장을 기다리는 동안은 남의 것인지 알 수 없어 미룬다 */
+  const rebase = () => {
+    const base = baseRef.current;
+    const row = base && table.getCoreRowModel().rowsById[base.row.id];
+    if (!base || !row || savingRef.current.has(row.id)) return;
+    const same = [...draftRef.current.keys()].every((key) => {
+      const columnId = key.slice(key.indexOf("\u0000") + 1);
+      return sameField(cellValueOf(base.row, columnId), cellValueOf(row, columnId));
+    });
+    if (same || base.acked) baseRef.current = { row, acked: base.acked && same };
   };
   // 편집 행이 바뀌면(닫힘 · 다른 행) 모은 값은 버린다
   useEffect(() => {
     sentRef.current = EMPTY_CELL_STATE;
     typed.clear();
-    if (draftRef.current.size === 0) return;
-    draftRef.current = EMPTY_CELL_STATE;
-    setDraftCells(EMPTY_CELL_STATE);
+    if (draftRef.current.size > 0) setDrafts(EMPTY_CELL_STATE);
   }, [editingRowId, typed]);
   const rowButtons = useMemo(
     () => (on ? rowButtonsOf(editing_) : undefined),
@@ -447,6 +462,7 @@ export function useTableEditing<T extends RowData>({
     const key = cellStateKey(row.id, columnId);
     // row 방식 + onSave — 칸마다 확정하지 않고 바뀐 값만 모은다('저장' 때 넘긴다)
     if (editing?.mode === "row" && latest.current?.onSave && editingRowRef.current === row.id) {
+      baseRef.current ??= { row, acked: false };
       setDrafts(withKey(draftRef.current, key, changed(row, columnId, value) ? value : undefined));
       return;
     }
@@ -545,6 +561,7 @@ export function useTableEditing<T extends RowData>({
     }
     const editingRow = editingRowId === null ? undefined : rowsById[editingRowId];
     if (editingRow) remember(editingRow);
+    rebase();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingRowId, tableData]);
 
@@ -561,7 +578,7 @@ export function useTableEditing<T extends RowData>({
     if (changes.length === 0) return closeRow();
     setRowErrors((prev) => withKey(prev, row.id, undefined));
     const saved = draftRef.current;
-    const result = onSave(patchOf<T>(changes), row.original);
+    const result = onSave(patchOf<T>(changes), (baseRef.current?.row ?? row).original);
     if (!isPromiseLike(result)) return closeRow();
     setSaving(row.id, true);
     sentRef.current = saved;
@@ -579,11 +596,15 @@ export function useTableEditing<T extends RowData>({
       () => {
         settle();
         // 기다리는 동안 다른 행을 열었거나 더 고쳤으면 닫지 않는다 — 닫으면 그 값이 사라진다
-        if (draftRef.current === saved && !typed) closeRow();
+        if (draftRef.current === saved && !typed) return closeRow();
+        if (baseRef.current?.row.id !== row.id) return;
+        baseRef.current.acked = true;
+        rebase();
       },
       (error: unknown) => {
         settle();
         if (sentRef.current === saved) sentRef.current = EMPTY_CELL_STATE;
+        rebase();
         setRowErrors((prev) => withKey(prev, row.id, errorMessageOf(error, commitFailedLabel)));
       },
     );
