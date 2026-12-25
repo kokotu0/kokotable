@@ -107,10 +107,10 @@ function child(table: TableInfo, id: string): Arb {
   const columns = table.columns.filter((c) => c.id.startsWith(id + "."));
   const condition = pick(columns).chain((col) => {
     const column = col.id.slice(id.length + 1);
-    const extra = col.type === "text" ? ["contains", "notContains"]
+    const extra = col.type === "text" ? ["contains", "notContains", "startsWith", "endsWith", "empty", "notEmpty"]
       : ["lessThan", "greaterThan", "lessThanOrEqual", "greaterThanOrEqual"];
     return fc.tuple(pick(["equals", "notEquals", "isNull", ...extra]), pick(col.values), fc.boolean())
-      .map(([operator, v, flag]) => ({ column, operator, value: operator === "isNull" ? flag : v }));
+      .map(([operator, v, flag]) => ({ column, operator, value: ["isNull", "empty", "notEmpty"].includes(operator) ? flag : v }));
   });
   const group = fc.record({ conditions: fc.array(condition, { minLength: 1, maxLength: 3 }) });
   const nested = fc.record({ relation: fc.constant(id), groups: fc.array(group, { minLength: 1, maxLength: 3 }) });

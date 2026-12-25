@@ -3381,7 +3381,7 @@ const RELATION_OPERATORS: readonly ["hasAny", "hasAll", "hasChild", "hasNotChild
 하위 컬럼 타입별 조건 연산자 — **첫 번째가 기본값**이다.
 
 ```ts
-const RELATION_OPERATORS_BY_TYPE: { readonly text: readonly ["contains", "notContains", "equals", "notEquals"]; readonly number: readonly ["equals", "notEquals", "greaterThan", "lessThan", "greaterThanOrEqualTo", "lessThanOrEqualTo"]; readonly boolean: readonly [...]; readonly select: readonly [...]; readonly tree: readonly [...]; readonly isNull: r...
+const RELATION_OPERATORS_BY_TYPE: { readonly text: readonly ["contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "empty", "notEmpty"]; readonly number: readonly ["equals", "notEquals", "greaterThan", "lessThan", "greaterThanOrEqualTo", "lessThanOrEqualTo"]; readonly boolean: readonly [...]; readonly select: readonly [...]; re...
 ```
 
 ### `ReadUrlSearchStateOptions`
@@ -3485,7 +3485,7 @@ interface RelationCondition
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `column` | `string` | 해당 없음 (필수) | 자식 행의 컬럼 경로 (`"item.name"` 등) |
-| `operator` | `\| "equals" \| "notEquals" \| "contains" \| "notContains" \| "greaterThan" \| "lessThan" \| "greaterThanOrEqualTo" \| "lessThanOrEqualTo" \| "greaterThanOrEqual" \| "lessThanOrEqual" \| "isNull" \| "isNotNull"` | 해당 없음 (필수) | 하위 필드 값에 적용할 비교 연산자 — 크기 비교는 열 필터와 같은 `greaterThanOrEqualTo` · `lessThanOrEqualTo` 다. 계약 이름 `greaterThanOrEqual` · `lessThanOrEqual` 도 받는다(요청에는 늘 계약 이름으로 실린다). |
+| `operator` | `\| "equals" \| "notEquals" \| "contains" \| "notContains" \| "startsWith" \| "endsWith" \| "empty" \| "notEmpty" \| "greaterThan" \| "lessThan" \| "greaterThanOrEqualTo" \| "lessThanOrEqualTo" \| "greaterThanOrEqual" \| "lessThanOrEqual" \| "isNull" \| "isNotNull"` | 해당 없음 (필수) | 하위 필드 값에 적용할 비교 연산자 — 크기 비교는 열 필터와 같은 `greaterThanOrEqualTo` · `lessThanOrEqualTo` 다. 계약 이름 `greaterThanOrEqual` · `lessThanOrEqual` 도 받는다(요청에는 늘 계약 이름으로 실린다). |
 | `value` | `string \| number \| boolean \| Array<string \| number>` | 해당 없음 (필수) | 비교에 사용할 값 또는 값 목록. |
 
 ### `RelationConditionGroup`
@@ -8071,7 +8071,7 @@ function relationColumnsOf(column: ColumnMetaSource): readonly RelationField[] |
 함수 · `packages/core/src/columns/relation.ts`
 
 하위 컬럼·연산자에 맞는 기본값 —
-text `""` · number `0` · boolean `true` · select 첫 선택지 · isNull 계열 `true`.
+text `""` · number `0` · boolean `true` · select 첫 선택지 · 값을 안 쓰는 연산자 `true`.
 
 ```ts
 function relationConditionDefaultValue(column?: RelationField, operator?: RelationConditionOperator): RelationCondition["value"]

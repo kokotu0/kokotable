@@ -30,7 +30,7 @@ impl Ctx<'_> {
         if value.is_array() || value.is_object() {
             return Err(FilterError::Invalid("관계 필터 조건의 값은 목록이나 객체일 수 없습니다".into()));
         }
-        if value.is_null() && condition.operator != "isNull" {
+        if value.is_null() && !matches!(condition.operator.as_str(), "isNull" | "empty" | "notEmpty") {
             return Err(FilterError::Invalid("비교 값이 비어 있다".into()));
         }
         reject_size_operator(&path, kind, &condition.operator).map_err(FilterError::Fatal)?;
@@ -46,11 +46,9 @@ impl Ctx<'_> {
             "lessThan" => expr.lt(bound()?),
             "greaterThanOrEqual" => expr.gte(bound()?),
             "lessThanOrEqual" => expr.lte(bound()?),
-            "contains" | "notContains" => {
-                // 글자 필터 contains 와 같이 대소문자를 가리지 않는다
-                let needle = escape_like(&py_str(value).to_lowercase());
-                let condition_expr = like(lower(self.cast_text(expr, kind)), format!("%{needle}%"));
-                if condition.operator == "contains" { condition_expr } else { condition_expr.not() }
+            // 글자 열의 필터와 같다 — 숫자 칸도 글자로 보고 대소문자를 가리지 않는다
+            op @ ("contains" | "notContains" | "startsWith" | "endsWith" | "empty" | "notEmpty") => {
+                self.text_term(&Scalar { expr, kind, child: None }, op, &py_str(value))
             }
             op => return Err(FilterError::Invalid(format!("Unsupported operator: {op}"))),
         })

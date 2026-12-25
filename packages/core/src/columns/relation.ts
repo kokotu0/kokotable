@@ -26,7 +26,7 @@ export interface RelationInnerOption {
 
 /** 조건 연산자 전체 — `type` 을 모르는 하위 컬럼이 받는 목록 */
 export const RELATION_CONDITION_OPERATORS: readonly RelationConditionOperator[] = [
-  "equals", "notEquals", "contains", "notContains",
+  "equals", "notEquals", "contains", "notContains", "startsWith", "endsWith", "empty", "notEmpty",
   "greaterThan", "greaterThanOrEqualTo", "lessThan", "lessThanOrEqualTo",
   "isNull", "isNotNull",
 ];
@@ -36,7 +36,7 @@ export const RELATION_CONDITION_OPERATORS: readonly RelationConditionOperator[] 
  *
  */
 export const RELATION_OPERATORS_BY_TYPE = {
-  text: ["contains", "notContains", "equals", "notEquals"],
+  text: ["contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "empty", "notEmpty"],
   number: ["equals", "notEquals", "greaterThan", "lessThan", "greaterThanOrEqualTo", "lessThanOrEqualTo"],
   boolean: ["equals", "notEquals"],
   select: ["equals"],
@@ -57,7 +57,7 @@ export function relationConditionOperators(column?: RelationField): readonly Rel
 
 /** 값을 안 쓰는 조건 연산자 — 값 입력을 그리지 않는다 */
 export function isValuelessConditionOperator(operator: RelationConditionOperator): boolean {
-  return operator === "isNull" || operator === "isNotNull";
+  return operator === "isNull" || operator === "isNotNull" || operator === "empty" || operator === "notEmpty";
 }
 
 /** 하위 컬럼의 선택지 — `load(fn)` 이면 받은 목록이고, 아직 못 받았으면 비어 있다 */
@@ -69,7 +69,7 @@ export function relationOptionsOf(column?: RelationField): readonly RelationInne
 
 /**
  * 하위 컬럼·연산자에 맞는 기본값 —
- * text `""` · number `0` · boolean `true` · select 첫 선택지 · isNull 계열 `true`.
+ * text `""` · number `0` · boolean `true` · select 첫 선택지 · 값을 안 쓰는 연산자 `true`.
  */
 export function relationConditionDefaultValue(
   column?: RelationField,

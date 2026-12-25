@@ -694,12 +694,14 @@ def test_relation_condition_reads_a_missing_row_as_empty(db: Session) -> None:
     db.commit()
     table = TableQuery(select(SecUser), request=fields(SecUser, "posts.summary.text"))
 
-    def authors(empty: bool) -> List[int]:
-        groups = {"groups": [{"conditions": [{"column": "summary.text", "operator": "isNull", "value": empty}]}]}
+    def authors(operator: str, value: bool) -> List[int]:
+        groups = {"groups": [{"conditions": [{"column": "summary.text", "operator": operator, "value": value}]}]}
         return idxs(table.run(db, flt("posts", groups, "hasAny")))
 
-    assert authors(True) == [2]
-    assert authors(False) == [1]
+    for operator in ("isNull", "empty"):
+        assert authors(operator, True) == [2]
+        assert authors(operator, False) == [1]
+    assert authors("notEmpty", True) == [1]
 
 
 def test_grouping_through_a_to_many_relation_skips_deleted_children(db: Session) -> None:

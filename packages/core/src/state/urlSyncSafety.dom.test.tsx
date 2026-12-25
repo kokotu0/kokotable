@@ -8,6 +8,7 @@ import { decodeUrlSearchState, encodeUrlSearchState, readUrlSearchState, useUrlS
 import type { UrlSearchStateFallback } from "./useUrlSync";
 import { PAGE_SIZE_ALL } from "../defaults";
 import { defineFilterKind, filterSpec } from "../filters/kind";
+import { RELATION_CONDITION_OPERATORS } from "../columns/relation";
 
 /** 앱이 끼우는 옛 포맷 디코더의 보기 — `filter=` 에 base64(encodeURIComponent(JSON)) 로 실린 검색 상태 */
 const oldFormatFallback: UrlSearchStateFallback = {
@@ -498,6 +499,11 @@ describe("필터 값의 모양이 틀린 공유 링크", () => {
     ]) {
       expect(() => mountOrders({ columnFilters })).not.toThrow();
     }
+  });
+
+  it.each(RELATION_CONDITION_OPERATORS)("관계 조건의 연산자 %s 는 링크에서 사라지지 않는다", (operator) => {
+    const columnFilters = [{ id: "items", value: { groups: [{ conditions: [{ ...condition, operator }] }] } }];
+    expect(mountOrders({ columnFilters, columnFilterFns: { items: "hasAny" } }).search.params.columnFilters).toEqual(columnFilters);
   });
 
   it("바른 관계 · 자식 유무 · 수량 조건은 그대로 연다", () => {

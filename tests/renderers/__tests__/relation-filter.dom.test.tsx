@@ -118,7 +118,7 @@ describe("관계 조건 — 하위 컬럼 타입별 연산자·기본값", () =>
     fillText("샤워");
     expect(draft()).toContain('"operator":"contains"');
     const stringOps = await operators();
-    expect(stringOps).toEqual(["포함", "미포함", "같음", "다름"]);
+    expect(stringOps).toEqual(["포함", "미포함", "같음", "다름", "시작", "끝", "비어 있음", "비어 있지 않음"]);
 
     // 하위 컬럼을 숫자로 바꾸면 연산자·값이 그 타입의 기본으로 초기화된다
     await pick("하위 컬럼", "단가");
@@ -169,7 +169,7 @@ describe("관계 조건 — 하위 컬럼 타입별 연산자·기본값", () =>
     await pick("하위 컬럼", "구필드");
     fillText("샤워");
     expect(draft()).toContain('"operator":"equals"');
-    expect(await operators()).toHaveLength(10);
+    expect(await operators()).toHaveLength(14);
   });
 });
 

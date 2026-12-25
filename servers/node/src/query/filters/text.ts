@@ -56,7 +56,8 @@ export function fuzzyCondition(dialect: Dialect, expr: RawBuilder<unknown>, need
   return dialect.ilike(noSpaceLower(dialect, expr), `%${escapeLike(needle)}%`) as RawBuilder<SqlBool>;
 }
 
-function textTerm(dialect: Dialect, expr: RawBuilder<unknown>, operator: string, text: string): RawBuilder<SqlBool> {
+/** 검색어 하나의 조건 — 관계 조건도 쓴다. */
+export function textTerm(dialect: Dialect, expr: RawBuilder<unknown>, operator: string, text: string): RawBuilder<SqlBool> {
   const columnText = dialect.castText(expr);
   if (operator === "equals") return sql<SqlBool>`${columnText} = ${text}`;
   if (operator === "notEquals") return sql<SqlBool>`${columnText} <> ${text}`;

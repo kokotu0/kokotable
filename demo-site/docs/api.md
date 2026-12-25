@@ -630,7 +630,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`readUrlSearchState`](api-engine.md#readurlsearchstate) | 함수 | URL 에서 검색 조건을 읽는다 |  |
 | [`reconcileColumnOrder`](api-engine.md#reconcilecolumnorder) | 함수 | 저장된 columnOrder 를 현재 컬럼 정의와 맞춘다. |  |
 | [`relationColumnsOf`](api-engine.md#relationcolumnsof) | 함수 | 관계 하위 컬럼 읽기 — 없으면 `undefined` |  |
-| [`relationConditionDefaultValue`](api-engine.md#relationconditiondefaultvalue) | 함수 | 하위 컬럼·연산자에 맞는 기본값 — text `""` · number `0` · boolean `true` · select 첫 선택지 · isNull 계열 `true`. |  |
+| [`relationConditionDefaultValue`](api-engine.md#relationconditiondefaultvalue) | 함수 | 하위 컬럼·연산자에 맞는 기본값 — text `""` · number `0` · boolean `true` · select 첫 선택지 · 값을 안 쓰는 연산자 `true`. |  |
 | [`relationConditionOperators`](api-engine.md#relationconditionoperators) | 함수 | 이 하위 컬럼에 보일 연산자 — 컬럼 `operators` > `type` 표 > 전체 |  |
 | [`relationKind`](api-engine.md#relationkind) | 값 | 내장 관계(1:N) 필터 kind — 자식 행 조건 묶음(`hasAny`·`hasAll`)과 자식 유무(`hasChild`·`hasNotChild`)를 판정하고, 기본 연산자는 `hasAny` 다. |  |
 | [`relationTreeKind`](api-engine.md#relationtreekind) | 함수 | 나무 하위 컬럼이 있는 관계 열의 kind — 판정 · 요청 · 문구 모두 `expandRelationTrees` 를 거친 값으로 한다(클라이언트 · 서버가 같다). |  |
