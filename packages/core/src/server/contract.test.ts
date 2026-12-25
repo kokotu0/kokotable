@@ -5,7 +5,7 @@
  * (백엔드 pydantic `TableRequest` 에 extra=forbid 를 씌워 생성, `scripts/contract/export-schema.py`)
  * 으로 검증한다. 모르는 최상위 키(구 `groupHeaderOnly` 등)는 실패다.
  *
- * 덤프 위치는 `CONTRACT_OUT_DIR`, 기본 `tests/contract/requests/` (live-check.sh 가 읽는다).
+ * 덤프 위치는 `CONTRACT_OUT_DIR`, 기본 `tests/contract/requests/`.
  */
 import { describe, expect, it } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";

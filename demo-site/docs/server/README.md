@@ -461,7 +461,7 @@ uv pip install -e ".[dev,fastapi]" --python .venv/bin/python
 | 명령 | 하는 일 |
 |---|---|
 | `npm run server:test` · `npm run server:lint` | Python 시험 · 코드 검사 |
-| `npm run contract:verify` | 프런트엔드가 만든 요청을 스키마, Pydantic, SQLite로 차례로 확인 |
+| `npm run contract:verify` | 프런트엔드가 만든 요청이 스키마에 맞는지, 스키마가 Pydantic 모델과 같은지 확인 |
 | `npm run demo:server` | 문서 사이트의 예제가 쓰는 쇼핑몰 서버. 8765번 포트, 주문 30,000건 |
 
 요청 형식을 바꾸는 방법과 네 백엔드의 결과를 비교하는 방법은 [공통 시험 묶음](../guides/conformance.md)에 있습니다.

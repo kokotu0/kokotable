@@ -85,11 +85,10 @@ export const myRenderer = defineRenderer(htmlRenderer, {
 - **기본값(`defaults`)**. `density`는 `"compact"` · `"comfortable"` · `"spacious"`(`DensityLevel`) 외에 숫자 묶음 `DensityValues`(`{ cellPx, cellPy, size, filterGap, filterPadding, toolbarGap, toolbarRowGap, paginationPy }`, 칸 여백은 8px 단위, `filterPadding`은 수 또는 CSS 문자열)도 받습니다. `filterInput.variant`는 필터 입력칸의 기본 모양입니다. 앱의 `defaults`가 키마다 덮습니다.
 - **색**. 부품에서 `kokotable/theme.css`의 CSS 변수(`--primary`, `--border` …)를 쓰면 앱 팔레트를 따라갑니다. 표 부품 여섯 개는 [nativeTable](src/elements/table.tsx)에 `{ header, row, footer }` 클래스를 넘겨 재사용할 수 있습니다.
 - **합치기**. `defineRenderer(base, extra)`는 부품은 이름마다 바꾸고, 모양은 자리마다 이어 붙이고, 기본값은 키마다 덮습니다.
-- **확인**. [별도 앱 시험](../../../tests/optional-renderers/minimal.mjs)은 첫 예제만 넣은 렌더러와 일부를 교체한 렌더러로 표를 띄워 봅니다.
 
 ## 공통 부품을 그대로 쓰거나 교체하기
 
-[RendererParts](src/renderer.tsx)에 전체 이름이 있습니다. 렌더러의 `parts`에 바꿀 부품만 넣습니다. 편집기에서 각 키를 선택하면 원본과 같은 props가 보입니다. [교체 예시](../../../tests/optional-renderers/minimal.mjs)는 검색 입력·행 선택·툴바·빈 화면·아이콘을 바꿉니다. [스타일 자리](src/slots.ts)는 표와 피벗에 클래스와 스타일을 적용할 때 쓰는 별도 목록입니다.
+[RendererParts](src/renderer.tsx)에 전체 이름이 있습니다. 렌더러의 `parts`에 바꿀 부품만 넣습니다. 편집기에서 각 키를 선택하면 원본과 같은 props가 보입니다. [스타일 자리](src/slots.ts)는 표와 피벗에 클래스와 스타일을 적용할 때 쓰는 별도 목록입니다.
 
 [숫자 목록 입력칸](src/view/filter/inputs/NumberFilterInput.tsx)의 `<input>`과 [달력](src/view/filter/inputs/DateInput.tsx)의 날짜 `<button>`은 기본 부품 `Input`과 `Button`을 바꿔도 그대로입니다. 구조나 동작을 바꾸려면 각각 `NumberFilterInput`, `MonthCalendar`를 교체하세요. [기본 대화상자](src/elements/controls.tsx)의 포털·배경·닫기 단추도 개별 키가 없으므로 `DialogContent`에서 함께 구현합니다.
 

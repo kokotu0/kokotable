@@ -259,4 +259,4 @@ tests/conformance/
 1. Python의 `servers/python/src/kokotable_server/request.py`에서 `TableRequest`를 고칩니다. 이 모델이 [계약 스키마](../backend-contract.md#계약-스키마)의 원본입니다.
 2. 계약 번호를 세 곳에서 함께 올립니다. `servers/python/src/kokotable_server/contract.py`와 `packages/core/src/contract.ts`의 `CONTRACT_VERSION`, `package.json`의 `koko.contractVersion`입니다.
 3. `npm run contract:schema`로 스키마 파일을 다시 만듭니다.
-4. `npm run contract:verify`로 프런트엔드가 만든 요청이 스키마, Pydantic, SQLite를 차례로 통과하는지 확인합니다.
+4. `npm run contract:verify`로 프런트엔드가 만든 요청이 스키마에 맞는지, 스키마가 Pydantic 모델과 같은지 확인하고, `npm run server:test`로 Python 서버가 그 요청에 답하는지 확인합니다.

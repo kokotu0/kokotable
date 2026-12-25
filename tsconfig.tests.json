@@ -14,7 +14,6 @@
     "tests/conformance/random/**/*"
   ],
   "exclude": [
-    "packages/core/src/server/contract.test.ts",
-    "packages/core/src/server/live.test.ts"
+    "packages/core/src/server/contract.test.ts"
   ]
 }

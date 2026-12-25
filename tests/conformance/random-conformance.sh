@@ -5,6 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 source tests/conformance/prepare-conformance.sh
 if [[ ${1:-} == --whole ]]; then
-  (cd servers/java && mvn -q -B package && node tests/layout.mjs)
+  (cd servers/java && mvn -q -B package)
 fi
 exec sh tests/conformance/conformance-pg.sh -- bash tests/conformance/random-conformance-backends.sh "$@"
