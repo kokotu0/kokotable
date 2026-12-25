@@ -455,6 +455,18 @@ describe("useKokoTable — 말하듯 적는 처음 상태와 나눠진 조작", 
     expect(result.current.selection.ids).toEqual(["11"]);
   });
 
+  it("보이는 행 배열이 그대로여도 exists 의 답이 바뀌면 없어진 행을 뺀다", () => {
+    const shown = ALL.slice(0, 1);
+    const { result, rerender } = renderHook(({ rows, all }) => useKokoTable<Row>({
+      rows, columns, select: { exists: (id) => all.includes(id) },
+    }), { initialProps: { rows: ALL, all: ["11", "12"] } });
+    act(() => result.current.selection.set(["11", "12"]));
+    rerender({ rows: shown, all: ["11", "12"] });
+    expect(result.current.selection.ids).toEqual(["11", "12"]);
+    rerender({ rows: shown, all: ["11"] });
+    expect(result.current.selection.ids).toEqual(["11"]);
+  });
+
   it("선택을 잠시 끈 동안 비운 자료로는 선택을 풀지 않고, 다시 켰을 때 없어진 행만 뺀다", () => {
     const { result, rerender } = renderHook(({ rows, on }) => useKokoTable<Row>({
       rows, columns, select: on, tanstack: { enableSorting: true },

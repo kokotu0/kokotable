@@ -353,19 +353,20 @@ function useDeselectRemoved<T extends RowData>(table: DataTable<T>, definition: 
   const selectable = !!(definition.row?.select || own?.enableRowSelection || own?.state?.rowSelection || own?.initialState?.rowSelection);
   /** 마지막으로 본 자료와 그때 매긴 id — 앱의 `rowId` 는 지금 자료만 알 수 있어 앞 자료에는 다시 부르지 않는다 */
   const last = useRef<{ data: T[]; ids: ReadonlySet<string> | undefined }>(undefined);
+  const select = definition.row?.select;
+  const exists = typeof select === "object" ? select.exists : undefined;
   useEffect(() => {
-    if (!selectable || !settled || !data || last.current?.data === data) return;
-    const select = definition.row?.select;
-    const exists = typeof select === "object" ? select.exists : undefined;
+    if (!selectable || !settled || !data) return;
     const before = last.current?.ids;
-    const now = allRowIds(table, data);
+    // 접어 둔 행만 없어지면 `data` 는 그대로고 `exists` 의 답만 바뀐다
+    const now = last.current?.data === data ? before : allRowIds(table, data);
     last.current = { data, ids: now };
     if (!before || !now) return;
     const isRemoved = (id: string) => !now.has(id) && (exists ? !exists(id) : before.has(id));
     if (!selectedIdsOf(table.getState().rowSelection ?? {}).some(isRemoved)) return;
     table.setRowSelection((prev) => selectionStateOf(selectedIdsOf(prev).filter((id) => !isRemoved(id))));
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- 자료가 바뀔 때만 본다
-  }, [table, data, settled, selectable]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 자료나 `exists` 가 바뀔 때만 본다
+  }, [table, data, settled, selectable, exists]);
 }
 
 /** `useDefinitionTable` 의 입력이다 — 표 정의와, 이미 만든 검색 상태·데이터를 함께 넘긴다. */
