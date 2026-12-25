@@ -275,6 +275,17 @@ def _remove(session: Session, node: Node, row: Any) -> None:
 
 def _refuse_if_used(session: Session, row: Any) -> None:
     """cascade 를 적지 않은 목록에 행이 남아 있으면 거절한다. SQLAlchemy 는 그 행들의 외래 키를 말없이 비운다."""
+    table = inspect(type(row)).local_table
+    # SQLite 는 지운 마지막 번호를 다음 새 행에 다시 준다. 앞 행을 고치려던 늦은 요청이 새 행을 고친다
+    if (
+        table.autoincrement_column is not None
+        and not table.dialect_options["sqlite"]["autoincrement"]
+        and session.get_bind(type(row)).dialect.name == "sqlite"
+    ):
+        raise ValueError(
+            f"{type(row).__name__}: SQLite 는 지운 번호를 새 행에 다시 줍니다. 모델에 "
+            '__table_args__ = {"sqlite_autoincrement": True} 를 적고 테이블을 다시 만들거나, Deleted 표시를 답니다'
+        )
     for link in inspect(type(row)).relationships:
         if link.direction is not ONETOMANY or link.viewonly or link.passive_deletes:
             continue

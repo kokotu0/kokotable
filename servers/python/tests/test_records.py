@@ -23,6 +23,8 @@ pytestmark = pytest.mark.filterwarnings("error::sqlalchemy.exc.SAWarning")
 class Base(SQLModel, registry=registry()):
     """이 파일의 테이블만 담는 등록부"""
 
+    __table_args__ = {"sqlite_autoincrement": True}
+
 
 # ── 세 층. 주문 · 줄은 표시를 달고, 구성은 표시가 없어 정말로 지운다 ──
 class Customer(Base, table=True):
@@ -609,6 +611,35 @@ def test_declaration_errors() -> None:
     for name in ("nope", "order_no", "lines"):
         with pytest.raises(ValueError, match=f"Order.{name}"):
             Records(Order, version=name)
+
+
+def test_sqlite_never_gives_a_removed_number_to_a_new_line() -> None:
+    def replaced(options: dict) -> list:
+        class Own(SQLModel, registry=registry()):
+            __table_args__ = options
+
+        class Sheet(Own, table=True):
+            idx: Optional[int] = Field(default=None, primary_key=True)
+            cells: List["Cell"] = Relationship()
+
+        class Cell(Own, table=True):
+            idx: Optional[int] = Field(default=None, primary_key=True)
+            sheet_idx: Optional[int] = Field(default=None, foreign_key="sheet.idx")
+            name: str
+
+        CellIn = create_model("CellIn", __base__=SQLModel, idx=(Optional[int], None), name=(str, ...))
+        SheetIn = create_model("SheetIn", __base__=SQLModel, cells=(List[CellIn], []))
+        engine = create_engine("sqlite://", poolclass=StaticPool)
+        Own.metadata.create_all(engine)
+        with Session(engine) as session:
+            records = Records(Sheet)
+            key = records.create(session, SheetIn(cells=[{"name": "A"}, {"name": "B"}]))
+            records.update(session, key, SheetIn(cells=[{"idx": 1, "name": "A"}, {"name": "C"}]))
+            return [(cell.idx, cell.name) for cell in records.get(session, key).cells]
+
+    with pytest.raises(ValueError, match="Cell: .*sqlite_autoincrement"):
+        replaced({})
+    assert replaced({"sqlite_autoincrement": True}) == [(1, "A"), (3, "C")]
 
 
 def test_input_models_that_do_not_fit(db: Database) -> None:
