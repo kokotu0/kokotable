@@ -177,7 +177,7 @@ export function DemoSettings() {
             hint="강조색 · 바탕 · 선을 문서와 네 화면 키트에 함께 적용합니다."
             onChange={choosePalette}
           />
-          {!STATIC_SITE && <SettingChoices
+          {!STATIC_SITE && backends.length > 1 && <SettingChoices
             name="demo-backend" label="백엔드" options={backends} value={backend}
             disabled={(key) => !DEMO_APIS[key]} hint={backendHint}
             onChange={(backend) => updateDemoSettings({ backend })}
@@ -189,7 +189,7 @@ export function DemoSettings() {
           {code.available && <section className="demo-settings-code" aria-labelledby="demo-code-title">
             <h3 id="demo-code-title">서버 코드</h3>
             <p>예제의 ‘서버 코드’ 탭에 보일 코드를 고릅니다. 표에 나오는 데이터는 바뀌지 않습니다.</p>
-            {STATIC_SITE && <SettingChoices
+            {STATIC_SITE && backends.length > 1 && <SettingChoices
               name="demo-code-server" label="서버 언어" options={backends} value={code.server}
               onChange={(codeServer) => updateDemoSettings({ codeServer })}
             />}

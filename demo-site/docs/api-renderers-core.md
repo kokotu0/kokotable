@@ -2839,7 +2839,7 @@ type VirtualColumnInput = Omit<VirtualColumn, "slotKey">;
 
 ### `VirtualColumnType`
 
-타입 · `packages/core/src/formulaColumns/expression.ts` · 안내: [Rust 백엔드 API › 요청과 응답 타입](guides/backend-rust-api.md#요청과-응답-타입)
+타입 · `packages/core/src/formulaColumns/expression.ts`
 
 식 열 수식 문법 — 토큰화·검증 (평가는 `formulaColumns/evaluate.ts`).
 

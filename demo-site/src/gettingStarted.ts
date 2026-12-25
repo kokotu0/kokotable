@@ -69,9 +69,7 @@ export function installDoc(raw: string) {
 export function serverQuickstart(raw: string) {
   const backends = configuredBackends.map(key => `[${BACKEND_LABEL[key]}](../${BACKEND_GUIDE[key]}.md)`).join(" · ");
   const text = kitCode(raw);
-  if (defaultBackend === "python") {
-    return text.replace(/^다른 언어로 만드는 방법은 .*$/m, `백엔드별로 더 자세한 설치 방법은 각 안내서에 있습니다. ${backends}`);
-  }
+  if (defaultBackend === "python") return text;
   return text.replace(/"\/api\/orders\/query"|\/api\/orders\/query/g, value => value.startsWith('"') ? JSON.stringify(ordersEndpoint) : ordersEndpoint)
     .replace(/<!-- backend-setup -->[\s\S]*?<!-- \/backend-setup -->/, () => `## 백엔드 — ${BACKEND_LABEL[defaultBackend]}
 

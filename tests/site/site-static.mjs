@@ -88,8 +88,12 @@ try {
     await expect(page.locator(".ex").getByRole("link", { name: "켜는 법" })).toHaveCount(0);
     await expect(page.locator(".ex").getByRole("table").first()).toBeVisible(slow);
   });
-  // 서버가 꼭 필요한 예제(네 서버의 응답을 견준다)는 어디서 볼 수 있는지 알린다
+  // 보이지 않는 서버의 옛 주소는 Python 글로 온다. 서버가 꼭 필요한 예제는 어디서 볼 수 있는지 알린다
+  await open("#/docs/guides/backend-node-api", async (page) => {
+    await expect(page.getByRole("heading", { name: "Python 백엔드 API", level: 1 })).toBeVisible(slow);
+  });
   await open("#/docs/guides/backend-node", async (page) => {
+    await expect(page.getByRole("heading", { name: "Python 백엔드", level: 1 })).toBeVisible(slow);
     await expect(page.locator(".ex").first()).toBeAttached(slow);
     await scrollThrough(page);
     await page.locator(".ex").getByRole("link", { name: "켜는 법" }).first().click();

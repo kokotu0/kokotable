@@ -164,7 +164,7 @@ def query_orders(request: orders.request, session: Session = Depends(get_session
 
 > **사용자마다 볼 수 있는 행이 다르면 `run`에 [`where=`](#사용자별-행-범위)를 꼭 넘기세요.** 라우터와 달리 `run`은 빠뜨린 것을 알려 주지 못합니다. 빠뜨리면 모든 사용자의 행이 조회됩니다.
 
-그대로 실행할 수 있는 연결 코드는 저장소의 [`examples/connect`](../../../servers/python/examples/connect/)에 있습니다. 라우터와 직접 만든 주소, 저마다 로그인한 고객의 주문만 주는 것, SQLite와 PostgreSQL 연결이 파일 하나씩입니다. 고객 번호를 담은 `X-Customer` 헤더가 없으면 이 예시는 422로 답합니다. 같은 Node와 Java 예시는 401입니다.
+그대로 실행할 수 있는 연결 코드는 저장소의 [`examples/connect`](../../../servers/python/examples/connect/)에 있습니다. 라우터와 직접 만든 주소, 저마다 로그인한 고객의 주문만 주는 것, SQLite와 PostgreSQL 연결이 파일 하나씩입니다. 고객 번호를 담은 `X-Customer` 헤더가 없으면 이 예시는 422로 답합니다.
 
 ### 한 주소에서만 다르게 하기
 
@@ -428,15 +428,6 @@ gc.set_threshold(50_000, 10, 10)  # 첫 값의 기본은 파이썬 3.13에서 2,
 
 이 설정은 프로세스 전체에 걸리므로 패키지가 대신 바꾸지 않습니다. 응답을 만들 때의 최대 메모리는 같았지만, 50행짜리 요청을 1,500번 받는 동안의 최대 메모리는 58MB에서 66MB로 늘었습니다. 한 페이지씩만 보내는 앱에는 필요하지 않습니다. `gc.freeze()`는 차이가 없었습니다.
 
-## 7. 다른 백엔드와 다른 점
-
-조회 결과는 네 백엔드가 같습니다. 선언과 범위에서 다음이 다릅니다.
-
-- 조회할 열을 `request` 모델로 적습니다. Node, Rust, Java는 표에 열을 하나씩 선언합니다.
-- 라우터에 `scope`를 꼭 적어야 합니다. Node와 Java에서는 빠뜨려도 알려 주지 않습니다. Rust에는 행을 제한하는 기능이 없습니다.
-- 품목처럼 여러 개 연결된 행의 열로 그룹과 피벗을 만들 수 있습니다. 이때도 주문의 금액은 [주문마다 한 번만](../guides/grouping.md#품목의-열로-묶을-때) 더합니다.
-- `items.quantity:sum`처럼 [목록을 하나의 값으로 줄인 열](../guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)로 거르고 정렬할 수 있습니다. 다른 세 서버는 400을 돌려줍니다.
-
 <a id="development"></a>
 <a id="8-검증"></a>
 <a id="demo-backends"></a>
@@ -465,7 +456,7 @@ uv pip install -e ".[dev,fastapi]" --python .venv/bin/python
 | `npm run contract:verify` | 프런트엔드가 만든 요청이 스키마에 맞는지, 스키마가 Pydantic 모델과 같은지 확인 |
 | `npm run demo:server` | 문서 사이트의 예제가 쓰는 쇼핑몰 서버. 8765번 포트, 주문 30,000건 |
 
-요청 형식을 바꾸는 방법과 네 백엔드의 결과를 비교하는 방법은 [공통 시험 묶음](../guides/conformance.md)에 있습니다.
+요청 형식을 바꾸는 방법과 서버와 브라우저의 결과를 비교하는 방법은 [공통 시험 묶음](../guides/conformance.md)에 있습니다.
 
 <a id="license"></a>
 

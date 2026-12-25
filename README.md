@@ -5,7 +5,7 @@
 **열을 한 번 정의하면 브라우저에서도 서버에서도 같은 결과가 나오는 React 표**
 
 필터 · 정렬 · 그룹핑 · 피벗 · 편집 · 내보내기<br/>
-화면: MUI · shadcn/ui · Tailwind CSS · Mantine · 기본 HTML &nbsp;|&nbsp; 백엔드: Python · Node · Rust · Java
+화면: MUI · shadcn/ui · Tailwind CSS · Mantine · 기본 HTML &nbsp;|&nbsp; 백엔드: Python
 
 [![ci](https://github.com/kokotu0/kokotable/actions/workflows/ci.yml/badge.svg)](https://github.com/kokotu0/kokotable/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-64748b)](LICENSE)
@@ -25,7 +25,7 @@
 - **두 방식의 결과가 같습니다.** 필터와 정렬의 규칙을 맞추고 [공통 시험](demo-site/docs/guides/conformance.md)으로 확인합니다. 예외는 [클라이언트 / 서버 의미 일치](demo-site/docs/client-server-parity.md)에 있습니다.
 - **앱에서 쓰던 UI 라이브러리로 그립니다.** `<KokoProvider renderer={muiRenderer}>`처럼 한 번만 고르면 됩니다. 버튼 하나만 바꾸거나 [기본 HTML](demo-site/docs/guides/headless.md)로 직접 그릴 수도 있습니다.
 - **요약하고 분석합니다.** [그룹핑](demo-site/docs/guides/grouping.md), [집계](demo-site/docs/guides/aggregation.md), [피벗](demo-site/docs/guides/pivot.md)을 화면에서 바로 쓸 수 있습니다.
-- **서버 요청의 형식이 공개되어 있습니다.** 준비된 백엔드 네 가지를 쓰거나, [JSON Schema](demo-site/docs/backend-contract.md)에 맞춰 직접 만들 수 있습니다.
+- **서버 요청의 형식이 공개되어 있습니다.** 준비된 Python 백엔드를 쓰거나, [JSON Schema](demo-site/docs/backend-contract.md)에 맞춰 직접 만들 수 있습니다.
 
 기능을 예제로 보려면 [기능 둘러보기](demo-site/docs/features.md)로 가세요.
 
@@ -132,7 +132,7 @@ orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
 app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefix="/api/orders"))   # POST /api/orders/query
 ```
 
-`request`에 있는 필드로만 거르고 정렬할 수 있고, 그 밖의 필드를 요청하면 400으로 응답합니다. `response`에 있는 필드만 나갑니다. 사용자마다 볼 수 있는 행이 다르면 `ALL_ROWS` 대신 조건을 만드는 함수를 `scope`에 넘기세요. 서버까지 처음부터 따라 하려면 [서버에 연결하기](demo-site/docs/guides/server-quickstart.md)를, 다른 언어를 쓴다면 [백엔드 고르기와 계약](demo-site/docs/backend-contract.md)을 보세요.
+`request`에 있는 필드로만 거르고 정렬할 수 있고, 그 밖의 필드를 요청하면 400으로 응답합니다. `response`에 있는 필드만 나갑니다. 사용자마다 볼 수 있는 행이 다르면 `ALL_ROWS` 대신 조건을 만드는 함수를 `scope`에 넘기세요. 서버까지 처음부터 따라 하려면 [서버에 연결하기](demo-site/docs/guides/server-quickstart.md)를, 서버를 직접 만든다면 [백엔드 고르기와 계약](demo-site/docs/backend-contract.md)을 보세요.
 
 ## 문서
 
@@ -149,7 +149,7 @@ app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefi
 | 요약하기 | [그룹 · 집계 · 피벗 고르기](demo-site/docs/guides/grouping-pivot.md) · [그룹핑](demo-site/docs/guides/grouping.md) · [피벗](demo-site/docs/guides/pivot.md) |
 | 고치고 저장하기 | [편집](demo-site/docs/guides/editing.md) · [내보내기](demo-site/docs/guides/export.md) · [프리셋 · URL · 기억](demo-site/docs/guides/presets-url.md) |
 | 화면 바꾸기 | [화면 고르기](demo-site/docs/guides/screens.md) · [테마](demo-site/docs/theming.md) · [덮어쓰기와 확장](demo-site/docs/customization.md) |
-| 백엔드 만들기 | [Python](demo-site/docs/server/README.md) · [Node](demo-site/docs/guides/backend-node.md) · [Rust](demo-site/docs/guides/backend-rust.md) · [Java](demo-site/docs/guides/backend-java.md) · [GraphQL](demo-site/docs/graphql.md) |
+| 백엔드 만들기 | [Python](demo-site/docs/server/README.md) · [GraphQL](demo-site/docs/graphql.md) |
 | 문제가 생겼을 때 | [문제 해결](demo-site/docs/troubleshooting.md) |
 | 이름과 옵션 찾기 | [API 목록](demo-site/docs/api.md) |
 
@@ -165,10 +165,7 @@ packages/registry/shadcn/  → shadcn 레지스트리       npx shadcn add 로 �
 contract/                  → JSON Schema             프런트엔드와 백엔드가 공유하는 요청 형식
 tests/                     → 공통 시험               api · conformance · consumer · contract · perf · scripts · site · table
 tests/conformance/         → 결과 비교               같은 데이터로 서버 676건, 클라이언트 487건 검사
-servers/python/            → kokotable-server        Python 백엔드 (기준 구현, TableRequest → SQLAlchemy → TableResponse)
-servers/node/              → kokotable-server        Node 백엔드 (Kysely, SQLite · Postgres)
-servers/rust/              → kokotable-server        Rust 백엔드 (SeaQuery + sqlx, SQLite · Postgres, axum)
-servers/java/              → Java 백엔드             같은 계약을 Java 로 (SQLite · Postgres)
+servers/python/            → kokotable-server        Python 백엔드 (TableRequest → SQLAlchemy → TableResponse)
 stories/                   → Storybook               기능별 화면
 demo-site/                 → GitHub Pages            랜딩 + 문서 + 라이브 데모
 demo-site/vendor/          → @hq/library-docs        문서 사이트 전용 설치 파일
@@ -191,24 +188,15 @@ npm run site:build        # site-dist/ (+ storybook) — GitHub Pages 산출물
 npm run release:check     # 배포 전 관문
 ```
 
-### 문서 데모의 서버 선택
+<a id="문서-데모의-서버-선택"></a>
 
-네 데모 서버는 저장소 루트의 `.demo-data/demo-<지문>.db`를 함께 읽습니다. 필요한 서버만 골라 저장소 루트에서 각각 실행하세요. `DEMO_DATA_DIR`을 지정했다면 모든 터미널에 같은 절대 경로를 사용하세요.
+### 문서 데모의 서버
 
-Python은 [데모 의존성](demo-site/docs/server/README.md#development)을 설치한 뒤 `npm run demo:server`로 `127.0.0.1:8765`를 띄웁니다. Node와 Rust는 아래 명령으로 DB를 준비합니다. [Java 데모](demo-site/docs/guides/backend-java.md#4-http-연결)는 같은 DB 경로를 `--db`에 전달해 8768 포트에서 실행합니다. DB 생성에는 `python3` 표준 라이브러리만 필요합니다.
+[데모 의존성](demo-site/docs/server/README.md#development)을 설치한 뒤 `npm run demo:server`로 `127.0.0.1:8765`를 띄웁니다. 데이터는 저장소 루트의 `.demo-data/demo-<지문>.db`에 처음 한 번 만들고, 폴더는 `DEMO_DATA_DIR`로 바꿉니다.
 
-```bash
-DB=$(node scripts/demo-db.mjs)
-npm --prefix servers/node ci
-node --import ./servers/node/node_modules/tsx/dist/loader.mjs servers/node/examples/demo-shop.ts --db "$DB" --port 8766
-# Rust를 실행할 별도 터미널에서
-DB=$(node scripts/demo-db.mjs)
-cargo run --manifest-path servers/rust/Cargo.toml --features axum --example demo_shop -- --db "$DB" --port 8767
-```
+`npm run site:dev`로 사이트를 연 뒤 상단 데모 설정에서 데이터 모드 · 렌더러를 고릅니다. 주문 예제의 서버 모드는 조건을 적용할 때마다 `POST /orders/query`를 보냅니다. 클라이언트 모드는 `GET /orders/all`로 받은 행을 같은 서버를 쓰는 주문 예제끼리 공유합니다. [데모 설정](demo-site/docs/features.md#예제-쓰는-법)에서 테마와 표 모양을 바꾸고 설정 링크를 복사할 수 있습니다.
 
-`npm run site:dev`로 사이트를 연 뒤 상단 데모 설정에서 데이터 모드 · 백엔드 · 렌더러를 고릅니다. 주문 예제의 서버 모드는 조건을 적용할 때마다 `POST /orders/query`를 보냅니다. 클라이언트 모드는 `GET /orders/all`로 받은 행을 같은 서버를 쓰는 주문 예제끼리 공유합니다. [데모 설정](demo-site/docs/features.md#예제-쓰는-법)에서 테마와 표 모양을 바꾸고 설정 링크를 복사할 수 있습니다.
-
-로컬 사이트는 소스가 있는 서버에 기본 주소를 부여합니다. `VITE_DEMO_API`, `VITE_DEMO_NODE_API`, `VITE_DEMO_RUST_API`, `VITE_DEMO_JAVA_API`에 주소를 지정하면 소스가 없어도 연결하고, 빈 문자열을 지정하면 해당 서버를 끕니다. 첫 접속이나 사용할 수 없는 서버의 링크에서는 Python, Node, Rust, Java 순으로 주소가 있는 첫 서버를 선택합니다. 공개 사이트는 서버 없이 `VITE_DEMO_STATIC=1`로 빌드합니다. 조회 응답을 파일로 함께 올리고 클라이언트 모드만 엽니다. 공통 시험용 HTTP 서버와는 데이터와 스키마가 다릅니다.
+다른 주소의 데모 서버를 쓰려면 `VITE_DEMO_API`에 적습니다. 빈 문자열을 지정하면 서버를 끕니다. 공개 사이트는 서버 없이 `VITE_DEMO_STATIC=1`로 빌드합니다. 조회 응답을 파일로 함께 올리고 클라이언트 모드만 엽니다. 공통 시험용 HTTP 서버와는 데이터와 스키마가 다릅니다.
 
 
 ## 라이선스

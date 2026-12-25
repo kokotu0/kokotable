@@ -1,7 +1,10 @@
 import { demoKits } from "../scripts/renderers.mjs";
 import { existsSync } from "node:fs";
 
-export const servers = ["python", "node", "rust", "java"].filter(name =>
+// 문서 사이트에 보이는 서버. 여기에 "node", "rust", "java" 를 더하면 그 안내서 · API · 고르는 칸 · 서버 코드가 다시 나온다.
+// 공통 글에서 언어를 견주던 문장과 표는 따로 지웠다 — 이 목록을 줄인 커밋에 있다.
+const shown = ["python"];
+export const servers = shown.filter(name =>
   existsSync(new URL(`../servers/${name}/src/`, import.meta.url))
 );
 

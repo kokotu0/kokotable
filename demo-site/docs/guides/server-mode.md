@@ -224,7 +224,7 @@ const table = useKokoTable({
 
 ## 직접 만든 서버에서 그룹 돌려주기
 
-koko 백엔드([Python](../server/README.md) · [Node](backend-node.md) · [Rust](backend-rust.md) · [Java](backend-java.md))는 요청을 보고 그룹을 줄지 행을 줄지 스스로 정합니다. 직접 만든 API라면 조회 함수에서 `path`의 길이로 나누세요. 아래는 상태 하나로만 묶는 예입니다.
+[koko 백엔드](../server/README.md)는 요청을 보고 그룹을 줄지 행을 줄지 스스로 정합니다. 직접 만든 API라면 조회 함수에서 `path`의 길이로 나누세요. 아래는 상태 하나로만 묶는 예입니다.
 
 ```ts check
 import type { GetRows, TableRequest } from "kokotable";

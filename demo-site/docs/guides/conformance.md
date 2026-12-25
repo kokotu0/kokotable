@@ -1,6 +1,6 @@
 # 공통 시험 묶음 (conformance)
 
-공통 시험 묶음은 네 백엔드와 브라우저가 같은 요청에 같은 결과를 내는지 확인하는 시험입니다. 조회 규칙을 바꾸는 기여자와, 요청을 처리하는 서버를 직접 만드는 사람이 씁니다. 제공하는 백엔드를 그대로 쓴다면 읽지 않아도 됩니다.
+공통 시험 묶음은 서버와 브라우저가 같은 요청에 같은 결과를 내는지 확인하는 시험입니다. 조회 규칙을 바꾸는 기여자와, 요청을 처리하는 서버를 직접 만드는 사람이 씁니다. 제공하는 백엔드를 그대로 쓴다면 읽지 않아도 됩니다.
 
 <a id="같은-요청의-결과를-어떻게-확인하나요"></a>
 <a id="비교-방식-고르기"></a>
@@ -20,15 +20,10 @@
 
 고정 사례는 모두 676건입니다. 서버는 676건을 모두, 브라우저는 그중 487건을 검사합니다. 나머지 189건은 숨긴 열이나 삭제 표시처럼 서버에만 있는 규칙입니다.
 
-676건 가운데 29건은 [목록을 줄인 열](computed-columns.md#목록의-값을-하나로-줄이기--reduce)처럼 Python 서버에만 있는 기능을 씁니다. Node, Rust, Java 서버는 이 요청에 400으로 답하면 통과합니다.
-
 | 구현 | 실행하는 곳 | HTTP로도 실행 |
 |---|---|---|
 | 브라우저(클라이언트 모드) | `packages/core/src/conformance.test.ts` | |
 | [Python](../server/README.md) | `servers/python/tests/test_conformance.py` | ✓ |
-| [Node](backend-node.md) | `servers/node/tests/` | ✓ |
-| [Rust](backend-rust.md) | `servers/rust/tests/conformance.rs` | ✓ |
-| [Java](backend-java.md) | `servers/java/scripts/check.sh` | HTTP로만 |
 
 <a id="3-아무-백엔드에-돌리기--http"></a>
 <a id="결과-확인하기"></a>
@@ -44,7 +39,7 @@ npm run conformance -- http://127.0.0.1:8791 --case 동점       # 이름에 "�
 npm run conformance -- http://127.0.0.1:8791 --without lists   # 목록 기능이 없는 서버. 그 사례에는 400을 기대
 ```
 
-모두 통과하면 마지막 줄에 통과한 건수가 나오고 종료 코드는 0입니다. 시험 데이터를 넣은 서버를 띄우는 일까지 한 번에 하려면 `servers/python`, `servers/node`, `servers/rust`의 `scripts/conformance-http.sh`를 실행하세요.
+모두 통과하면 마지막 줄에 통과한 건수가 나오고 종료 코드는 0입니다. 시험 데이터를 넣은 서버를 띄우는 일까지 한 번에 하려면 `servers/python/scripts/conformance-http.sh`를 실행하세요.
 
 <a id="임시-postgresql에서-확인하기"></a>
 
@@ -55,11 +50,9 @@ npm run conformance -- http://127.0.0.1:8791 --without lists   # 목록 기능�
 ```bash
 sh tests/conformance/conformance-pg.sh                                                     # Python 시험(저장과 연결 예시까지)
 sh tests/conformance/conformance-pg.sh -- sh servers/python/scripts/conformance-http.sh    # Python 서버에 HTTP로
-sh tests/conformance/conformance-pg.sh -- sh servers/node/scripts/conformance-http.sh      # Node 서버에 HTTP로
-sh tests/conformance/conformance-pg.sh -- sh servers/rust/scripts/conformance-http.sh      # Rust 서버에 HTTP로
 ```
 
-CI에서는 `conformance`(Python), `server-node`, `server-rust`, `server-java` 작업이 이 시험을 실행합니다.
+CI에서는 `conformance` 작업이 이 시험을 실행합니다.
 
 <a id="4-실패를-읽는-법"></a>
 
@@ -163,14 +156,7 @@ CI에서는 `conformance`(Python), `server-node`, `server-rust`, `server-java` �
 - 오류 사례는 행이 없는 표에서도 한 번 더 실행합니다. 400은 데이터와 상관없이 요청만 보고 돌려줘야 합니다.
 - 브라우저의 결과가 다르면 먼저 고치세요. `knownClientGap`은 [두 모드의 차이](../client-server-parity.md)에 적힌 경우에만 붙입니다. 지금은 해석할 수 없는 날짜와 모르는 기간 이름, 두 건입니다.
 
-추가한 뒤에는 `npm test`로 파일 형식과 브라우저를, 백엔드마다 아래 명령으로 서버를 확인합니다.
-
-| 백엔드 | 명령 |
-|---|---|
-| Python | `npm run server:test` |
-| Node | `servers/node`에서 `npx vitest run` |
-| Rust | `servers/rust`에서 `cargo test` |
-| Java | `servers/java`에서 `mvn package && sh scripts/check.sh` |
+추가한 뒤에는 `npm test`로 파일 형식과 브라우저를, `npm run server:test`로 서버를 확인합니다.
 
 <a id="주문-예제의-요청-복사하기"></a>
 
@@ -186,7 +172,7 @@ CI에서는 `conformance`(Python), `server-node`, `server-rust`, `server-java` �
 
 ## 무작위 비교
 
-열과 연산자를 섞어 만든 요청을 Python, Node, Rust 서버와 브라우저에 보내 결과를 비교합니다. Java는 고정 사례로만 확인합니다. Linux에서 저장소 루트를 열고 실행하세요. 준비물은 [시험 묶음 README](../../../tests/conformance/README.md#무작위-비교)에 있습니다.
+열과 연산자를 섞어 만든 요청을 서버와 브라우저에 보내 결과를 비교합니다. Linux에서 저장소 루트를 열고 실행하세요. 준비물은 [시험 묶음 README](../../../tests/conformance/README.md#무작위-비교)에 있습니다.
 
 <a id="그룹별-주문과-집계-비교하기"></a>
 <a id="피벗에서-월별지역별-금액-비교하기"></a>

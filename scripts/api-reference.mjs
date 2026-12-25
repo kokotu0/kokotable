@@ -54,7 +54,7 @@ const GUIDE_ORDER = [
   /^guides\/(shadcn|headless)$/,
 ];
 // 다른 패키지(Node · Rust · Java 백엔드)의 이름을 다루는 글도 뺀다 — 서버의 `defineTable` · `Pagination` 이 kokotable 의 같은 이름을 가로채지 않게
-const GUIDE_SKIP = /^(api|api-.*|README|guides\/backend-(node|rust|java)|guides\/conformance)$/;
+const GUIDE_SKIP = /^(api|api-.*|README|guides\/backend-(node|rust|java)(-api)?|guides\/conformance)$/;
 
 function stripFences(text) {
   return text.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, (block) => block.replace(/^#/gm, " #"));

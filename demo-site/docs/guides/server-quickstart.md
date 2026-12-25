@@ -105,8 +105,6 @@ createRoot(document.getElementById("root")!).render(
 
 이 요청을 받아 데이터베이스를 조회하는 서버를 만듭니다. `kokotable-server` 패키지가 요청을 SQL로 바꿔 주므로, 테이블과 조회 주소만 정하면 됩니다. Python 3.12 이상이 필요합니다.
 
-다른 언어로 만드는 방법은 [Node](backend-node.md), [Rust](backend-rust.md), [Java](backend-java.md) 안내서에 있습니다.
-
 <a id="서버-패키지-설치하기"></a>
 
 ### 1. 설치하기

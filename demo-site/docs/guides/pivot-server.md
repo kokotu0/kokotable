@@ -72,14 +72,6 @@ export function OrdersPivot({ table }: { table: KokoTableInstance<{ status: stri
 }
 ```
 
-다른 백엔드에서는 1번을 이렇게 바꿉니다.
-
-| 백엔드 | 피벗을 계산하는 것 |
-|---|---|
-| [Node](backend-node.md) | `runPivot(db, table, body, options)`을 호출하는 주소를 만듭니다. |
-| [Rust](backend-rust.md) | axum 라우터가 `/{표 이름}/pivot` 주소를 함께 엽니다. |
-| [Java](backend-java.md) | `TableQuery.pivot(db, table, body, options)`을 호출하는 주소를 만듭니다. |
-
 <a id="정렬과-비율이-계산되는-곳-확인하기"></a>
 <a id="서버에-보내는-설정-구분하기"></a>
 

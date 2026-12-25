@@ -14,18 +14,9 @@ koko 백엔드는 표가 보낸 조회 조건을 SQL로 바꾸고 결과를 돌�
 
 ## 백엔드 선택
 
-네 백엔드는 올바른 요청에 같은 결과를 돌려줍니다. 다른 점은 언어별 글에 적었습니다. 지금 서버에서 쓰는 언어로 고르면 됩니다.
+koko 백엔드는 Python 패키지 [`kokotable-server`](server/README.md)입니다. SQLModel이나 SQLAlchemy 모델로 표를 선언하고, SQLite와 PostgreSQL을 지원합니다. HTTP 연결은 [FastAPI](server/examples/minimal/README.md) 예제와 [GraphQL](graphql.md) 예제가 있습니다.
 
-| 언어 | 패키지 | 데이터베이스 연결 | HTTP 연결 예제 |
-|---|---|---|---|
-| [Python](server/README.md) | `kokotable-server` | SQLModel · SQLAlchemy | [FastAPI](server/examples/minimal/README.md) · [GraphQL](graphql.md) |
-| [Node](guides/backend-node.md) | `kokotable-server` | Kysely | Express |
-| [Rust](guides/backend-rust.md) | `kokotable-server` | SeaQuery · sqlx | axum |
-| [Java](guides/backend-java.md) | `kokotable-server` | JDBC | JDK HTTP 서버 |
-
-요청이 어떤 SQL이 되는지, 앱이 직접 할 일은 무엇인지는 [백엔드 모듈이 하는 일](guides/backend-modules.md)에 있습니다. 함수와 기본값은 언어별 API([Python](guides/backend-python-api.md) · [Node](guides/backend-node-api.md) · [Rust](guides/backend-rust-api.md) · [Java](guides/backend-java-api.md))에서 찾으세요.
-
-네 서버 모두 SQLite와 PostgreSQL을 지원합니다. 아직 패키지 저장소(PyPI · npm · crates.io · Maven Central)에는 올리지 않아 소스에서 설치합니다. 방법은 언어별 글에 있습니다.
+요청이 어떤 SQL이 되는지, 앱이 직접 할 일은 무엇인지는 [백엔드 모듈이 하는 일](guides/backend-modules.md)에 있습니다. 함수와 기본값은 [Python 백엔드 API](guides/backend-python-api.md)에서 찾으세요. 아직 PyPI에는 올리지 않아 GitHub에서 설치합니다.
 
 표의 검색 조건과 화면 설정을 저장하는 [프리셋 API](server/docs/preset-api.md)는 이 패키지에 들어 있지 않습니다.
 
@@ -74,7 +65,7 @@ koko 백엔드는 표가 보낸 조회 조건을 SQL로 바꾸고 결과를 돌�
 
 - 서버가 공개하기로 선언한 열만 조회할 수 있습니다. 그 밖의 열로 필터나 정렬을 요청하면 400을 돌려줍니다.
 - `pagination`을 빼면 첫 페이지 10건만 돌려줍니다. 전체 행은 `pageSize: 999999`(`PAGE_SIZE_ALL`)로 요청합니다.
-- 정렬이 없거나 정렬 값이 같은 행은 기본 키(`idx`) 내림차순으로 놓습니다. Python은 모델에 `idx` 열이 있을 때만 그렇습니다.
+- 정렬이 없거나 정렬 값이 같은 행은 기본 키(`idx`) 내림차순으로 놓습니다. 모델에 `idx` 열이 없으면 기본 순서도 없습니다.
 - 요청이 너무 크면 400을 돌려줍니다. 기본 상한은 다음과 같습니다.
 
 | 대상 | 기본 상한 |
@@ -84,7 +75,7 @@ koko 백엔드는 표가 보낸 조회 조건을 SQL로 바꾸고 결과를 돌�
 | `sorting` · `grouping` | 20개 · 10개. 펼칠 그룹의 경로(`groupExpansion.path`)도 10단계까지입니다. |
 | 관계 필터(연결된 테이블의 값으로 거르기) | 조건 그룹 20개, 그룹마다 조건 50개 |
 | [선형 필터](guides/filters-structured.md#선형-필터)(항목과 수량으로 거르기) | 필터마다 항목 100개 |
-| 연결된 행을 찾는 조건(`items.sku`처럼 점으로 이은 필터, 관계 필터, 선형 필터) | 요청 하나에 30개. 필터마다 하나로 세고, `hasAll`의 조건 그룹과 모두 맞아야 하는 선형 필터의 항목은 하나씩 더 셉니다. Python은 `items.parts`처럼 목록 안의 목록을 찾으면 단계마다 하나로 셉니다. |
+| 연결된 행을 찾는 조건(`items.sku`처럼 점으로 이은 필터, 관계 필터, 선형 필터) | 요청 하나에 30개. 필터마다 하나로 세고, `hasAll`의 조건 그룹과 모두 맞아야 하는 선형 필터의 항목은 하나씩 더 셉니다. `items.parts`처럼 목록 안의 목록을 찾으면 단계마다 하나로 셉니다. |
 | 필터 값에 든 목록 | 목록 하나에 10,000개, 요청 하나의 목록을 모두 더해 30,000개. `name\|memo`처럼 여러 열을 함께 보는 필터의 목록은 열마다 한 번씩 셉니다. |
 | 필터 문자열 · 검색어 · [식 열](guides/formula-columns.md)(사용자가 만든 열)의 수식 | 1,000자 |
 | 식 열 | 100개 |
@@ -94,7 +85,7 @@ koko 백엔드는 표가 보낸 조회 조건을 SQL로 바꾸고 결과를 돌�
 | 피벗 응답의 크기 | 5,000,000칸. 소계까지 더한 줄 수 × (행과 열의 단계 수 + 값마다의 집계 수)로 셉니다. 예를 들어 행과 열이 5단계씩이고 집계가 하나면 454,545줄까지입니다. |
 | `pageSize` | 없음. 공개 API라면 서버에서 정하세요. |
 
-목록과 글자의 길이 상한은 모든 언어에서 바꿀 수 있습니다. 나머지 개수 상한은 Python에서만 바꿀 수 있습니다. `aggs`의 6개는 Python에서도 바꿀 수 없습니다. 바꾸는 방법은 언어별 글에 있습니다.
+상한은 [`TableLimits`](server/README.md#limits)로 바꿉니다. `aggs`의 6개만 바꿀 수 없습니다.
 
 상한 안의 요청도 오래 걸릴 수 있습니다. 행이 많을 때뿐 아니라, 연결된 행을 찾는 조건이 많으면 행이 적어도 몇 초가 걸립니다. 공개 API라면 데이터베이스에 SQL 제한 시간도 정하세요. PostgreSQL에서는 `ALTER ROLE 계정 SET statement_timeout = '10s'`를 실행하면 그 계정의 새 연결부터 적용됩니다. 시간을 넘긴 SQL은 데이터베이스가 중단하고, 그 요청은 실패합니다.
 
@@ -132,7 +123,7 @@ export const fetchOrders: GetRows<Order> = async (request, { signal }) => {
 
 필드의 뜻과 그룹 응답은 [서버 모드](guides/server-mode.md#요청--tablerequest)에, 기능을 끄는 옵션은 [화면 옵션](guides/table-screen.md)에 있습니다. 피벗은 별도 함수 `getPivot`으로 연결합니다([서버 피벗](guides/pivot-server.md)). 클라이언트 모드와 결과를 맞추려면 [두 모드의 차이](client-server-parity.md)도 확인하세요.
 
-Go처럼 koko 백엔드가 없는 언어로 필터, 그룹, 피벗까지 모두 구현한다면, 결과가 맞는지 [공통 시험 묶음](guides/conformance.md#5-새-백엔드가-통과하는-길)으로 검사할 수 있습니다.
+Python이 아닌 언어로 필터, 그룹, 피벗까지 모두 구현한다면, 결과가 맞는지 [공통 시험 묶음](guides/conformance.md#5-새-백엔드가-통과하는-길)으로 검사할 수 있습니다.
 
 ## 계약 스키마
 
@@ -140,13 +131,11 @@ Go처럼 koko 백엔드가 없는 언어로 필터, 그룹, 피벗까지 모두 
 
 <a id="개발-중-엄격-검증--모르는-키를-400-으로"></a>
 
-스키마에 없는 필드가 있으면 네 백엔드 모두 400을 돌려줍니다. `columnFilter`처럼 철자가 틀리거나 `pagination.pagesize`처럼 안쪽 이름이 틀려도 같습니다. 틀린 필드를 무시하면 필터가 빠진 결과가 나가기 때문입니다.
+스키마에 없는 필드가 있으면 koko 백엔드는 400을 돌려줍니다. `columnFilter`처럼 철자가 틀리거나 `pagination.pagesize`처럼 안쪽 이름이 틀려도 같습니다. 틀린 필드를 무시하면 필터가 빠진 결과가 나가기 때문입니다.
 
 ```json
 { "detail": "request: 계약(table-request.schema.json)에 맞지 않는다 — / must NOT have additional properties ('columnFilter')" }
 ```
-
-Rust에서 라우터를 쓰지 않고 본문을 직접 읽는다면 `axum::validate_keys`를 먼저 호출해야 합니다([Rust 백엔드](guides/backend-rust.md#다른-웹-프레임워크)).
 
 ### 목록을 줄인 열
 
@@ -161,7 +150,6 @@ Rust에서 라우터를 쓰지 않고 본문을 직접 읽는다면 `axum::valid
 ```
 
 - 서버는 `items.quantity`를 조회할 수 있을 때만 계산합니다. 값이 없으면 `sum`과 `count`는 0, `max`와 `min`은 `null`입니다.
-- **Python만 처리합니다.** Node, Rust, Java는 400을 돌려줍니다.
 - 이름만 다르고 요청의 형식은 같으므로 계약 번호는 그대로입니다.
 
 ### 단계별 필터
@@ -181,17 +169,14 @@ Rust에서 라우터를 쓰지 않고 본문을 직접 읽는다면 `axum::valid
 
 ## 버전 — 릴리스 번호와 계약 번호
 
-1.4.0부터 프런트엔드와 네 백엔드를 같은 릴리스 번호로 함께 냅니다. 번호가 다른 것끼리 함께 쓸 수 있는지는 **계약 번호**로 확인합니다. 두 쪽의 계약 번호가 같아야 합니다.
+1.4.0부터 프런트엔드와 백엔드를 같은 릴리스 번호로 함께 냅니다. 번호가 다른 것끼리 함께 쓸 수 있는지는 **계약 번호**로 확인합니다. 두 쪽의 계약 번호가 같아야 합니다.
 
 | 패키지 | 릴리스 번호 | 계약 번호 |
 |---|---|---|
 | `kokotable` | `1.4.0` | `0.102.0` |
-| [Python](server/README.md) | `1.4.0` | `0.102.0` |
-| [Node](guides/backend-node.md) | `1.4.0` | `0.102.0` |
-| [Rust](guides/backend-rust.md) | `1.4.0` | `0.102.0` |
-| [Java](guides/backend-java.md) | `1.4.0` | `0.102.0` |
+| [`kokotable-server`](server/README.md) | `1.4.0` | `0.102.0` |
 
-코드에서는 `kokotable`과 `kokotable_server`(Python)의 `CONTRACT_VERSION`으로 확인합니다. 다른 세 패키지는 계약 번호를 내보내지 않으므로 위 표에서 확인하세요.
+코드에서는 `kokotable`과 `kokotable_server`의 `CONTRACT_VERSION`으로 확인합니다.
 
 <a id="양방향-검증--npm-run-contractverify"></a>
 

@@ -907,7 +907,7 @@ interface ColumnSortState
 
 ### `ColumnTransform`
 
-타입 · `packages/core/src/pivot/transforms.ts` · 안내: [Node 백엔드 API › 타입](guides/backend-node-api.md#타입)
+타입 · `packages/core/src/pivot/transforms.ts` · 안내: [Python 백엔드 API › 피벗](guides/backend-python-api.md#피벗)
 
 피벗 축 변환 — 백엔드와 값·라벨을 맞춘다.
 변환된 **값**이 같은 그룹으로 묶이므로, 값이 어긋나면 축이 쪼개진다.
@@ -2242,7 +2242,7 @@ interface GroupExpansionRequest
 
 ### `GroupNode`
 
-타입 · `packages/core/src/contract.ts` · 안내: [Node 백엔드 API › 타입](guides/backend-node-api.md#타입)
+타입 · `packages/core/src/contract.ts` · 안내: [Python 백엔드 API › 응답](guides/backend-python-api.md#응답)
 
 백엔드 `GroupNode` 와 1:1 — 한 레벨의 그룹 하나
 
@@ -2358,7 +2358,7 @@ interface GroupingResult<T extends RowData>
 
 ### `GroupingTransform`
 
-타입 · `packages/core/src/grouping/transforms.ts` · 안내: [Rust 백엔드 API › 요청과 응답 타입](guides/backend-rust-api.md#요청과-응답-타입)
+타입 · `packages/core/src/grouping/transforms.ts`
 
 그룹 값을 묶는 단위 — 날짜는 일 · 월 · 분기 · 연, 금액은 만 · 10만 · 100만 · 1천만 · 1억 구간이나 직접 정한 구간(`range:5000`).
 날짜 단위 이름에 `year_` 가 붙는 것은 해를 담은 달력 구간(2026년 11월)이라서다. 피벗 축 변환의 `month` · `quarter` 는
@@ -2401,7 +2401,7 @@ interface GroupsResult
 
 ### `HavingOperator`
 
-타입 · `packages/core/src/pivot/runClientPivot.ts` · 안내: [Rust 백엔드 API › 피벗 타입](guides/backend-rust-api.md#피벗-타입)
+타입 · `packages/core/src/pivot/runClientPivot.ts`
 
 HAVING 조건의 비교 연산자 — 같음 · 다름 · 초과 · 이상 · 미만 · 이하.
 
@@ -2964,7 +2964,7 @@ type OptionValue<V> = unknown extends V
 
 ### `Options`
 
-타입 · `packages/core/src/columns/props.ts` · 안내: [Java 백엔드 API › Options](guides/backend-java-api.md#options)
+타입 · `packages/core/src/columns/props.ts` · 안내: [프리셋 · URL · 기억 › 다른 사이트에 표 넣기 — embed](guides/presets-url.md#다른-사이트에-표-넣기--embed)
 
 열의 `options` 칸 — 고정 목록, `load(fn)`, `cascade(...)`
 
@@ -4654,7 +4654,7 @@ function aggregationOf(column: ColumnMetaSource): ColumnAggregation
 
 ### `aggregations`
 
-값 · `packages/core/src/grouping/aggregate.ts` · 안내: [집계와 합계 줄 › 서버 모드에서 쓰기](guides/aggregation.md#서버-모드에서-쓰기)
+값 · `packages/core/src/grouping/aggregate.ts` · 안내: [집계와 합계 줄 › 직접 만든 함수로 집계하기 — defineAggregation](guides/aggregation.md#직접-만든-함수로-집계하기--defineaggregation)
 
 전역 기본 레지스트리. 내장 세트가 들어 있고, `aggregations.register(def)` 로 앱 전체에 추가한다.
 화면 단위로 바꾸려면 `aggregations.with({ add: [...] })` 결과를 `groupRows`/`useGrouping`/칩에 넘긴다
@@ -7159,7 +7159,7 @@ function looseEquals(a: unknown, b: unknown): boolean
 
 컬럼 필터 하나를 행에 적용한다.
 
-분기 순서는 네 백엔드와 같다 —
+분기 순서는 서버와 같다 —
 순서가 어긋나면 같은 요청이 client/server 에서 다른 결과를 낸다.
 (예: `between` 은 숫자·날짜·리스트 셋 다 지원하므로 컬럼 종류가 먼저 결정돼야 한다)
 

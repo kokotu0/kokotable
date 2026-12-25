@@ -1,5 +1,5 @@
 import {
-  availableBackends, BACKEND_LABEL, configuredBackends, defaultBackend, defaultRenderer,
+  BACKEND_LABEL, configuredBackends, defaultBackend, defaultRenderer,
   installed, RENDERER_LABEL, SERVER_GUIDE, STATIC_SITE, type Backend, type Renderer,
 } from "./siteMode";
 import { readRouteHash } from "./links";
@@ -9,6 +9,7 @@ const kits = Object.keys(RENDERER_LABEL) as Renderer[];
 const backends = Object.keys(BACKEND_LABEL) as Backend[];
 const label = (kit: Renderer) => kit === "shadcn" ? "shadcn/ui" : RENDERER_LABEL[kit];
 const serverGuide = (server: Backend) => server === "python" ? "server/README" : "guides/backend-" + server;
+const serverApi = (server: Backend) => "guides/backend-" + server + "-api";
 const absentKits = kits.filter(kit => !installed.includes(kit));
 const absentServers = backends.filter(server => !configuredBackends.includes(server));
 
@@ -25,6 +26,9 @@ export function sourceSlug(slug: string) {
 
 export function availableSlug(slug: string) {
   if (absentKits.some(kit => slug === "guides/" + kit)) return "guides/" + defaultRenderer;
+  if (absentServers.some(server => slug === serverApi(server))) {
+    return configuredBackends.length ? serverApi(defaultBackend) : "backend-contract";
+  }
   if (absentServers.some(server => slug === serverGuide(server)) ||
       (slug.startsWith("server/") && absentServers.includes("python"))) {
     return configuredBackends.length ? serverGuide(defaultBackend) : "backend-contract";
@@ -83,28 +87,11 @@ export function availableMarkdown(slug: string, raw: string) {
       line => `${line} 서버 모드는 [내 컴퓨터에서 켜면](${guide}) 볼 수 있습니다.`);
   }
   if (slug === "features" && STATIC_SITE) {
-    raw = raw.replace("서버 · Python · MUI", "클라이언트 · " + label(defaultRenderer)).replace(/^\| \*\*백엔드\*\* .*\n/m, "");
+    raw = raw.replace("서버 · Python · MUI", "클라이언트 · " + label(defaultRenderer));
   }
   if (slug === "features") {
     raw = raw.replace("Python · MUI", BACKEND_LABEL[defaultBackend] + " · " + label(defaultRenderer))
-      .replace("Python · Node · Rust · Java", availableBackends.map(server => BACKEND_LABEL[server]).join(" · ") || "연결 없음")
       .replace("`mui`, `shadcn`, `tailwind`, `mantine`", installed.map(kit => "`" + kit + "`").join(", "));
-  }
-  if (absentServers.length) {
-    for (const server of absentServers) {
-      const name = BACKEND_LABEL[server];
-      if (slug === "backend-contract") {
-        raw = raw.replace(new RegExp("^\\| \\[" + name + "\\].*\\n", "gm"), "");
-      }
-      raw = raw.replace(`[${name} 백엔드](${server === "python" ? "../server/README" : "backend-" + server}.md) · `, "");
-    }
-    if (slug === "backend-contract") {
-      if (absentServers.includes("python")) {
-        raw = raw.replace(/^표의 검색 조건과 화면 설정을 저장하는 .*$/m, "");
-      }
-      raw = raw.replace(/^네 백엔드는 같은 요청에 .*$/m, "표에서 사용할 서버를 골라 설치하세요.")
-        .replace("네 서버 모두 SQLite", "SQLite");
-    }
   }
   if (slug === "guides/pivot-server" && defaultBackend !== "python") {
     const endpoint = ordersEndpoint.replace(/\/query$/, "/pivot");
@@ -142,6 +129,6 @@ export function availableMarkdown(slug: string, raw: string) {
 }
 
 // 비교 설명에 있는 이름이 설치된 키트의 사용법보다 먼저 검색되지 않게 한다.
-const unavailable = [...absentKits, ...absentServers].join("|");
+const unavailable = absentKits.join("|");
 const hiddenNames = unavailable && new RegExp("\\b(?:" + unavailable + ")\\b", "gi");
 export const searchTextOf = (text: string) => hiddenNames ? text.replace(hiddenNames, "") : text;

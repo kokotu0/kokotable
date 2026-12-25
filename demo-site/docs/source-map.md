@@ -11,7 +11,7 @@ kokotable의 소스를 읽거나 고칠 때 어느 폴더를 열어야 하는지
 | `packages/renderers/core/src` | 화면을 만드는 훅과 렌더러 계약. 기본 HTML 컴포넌트는 `html/`, 화면의 문구는 `labels.ts`에 있습니다. |
 | `packages/renderers/{mui,shadcn,tailwind,mantine}/src` | 키트마다 다른 컴포넌트와 렌더러 객체(`renderer.tsx`) |
 | `packages/registry/shadcn` | shadcn CLI로 앱에 복사하는 컴포넌트 |
-| `servers/{python,node,rust,java}/src` | [백엔드](backend-contract.md). 네 폴더의 구성이 같습니다. 필터는 `query/filters`, 그룹은 `query/grouping`, 피벗은 `pivot`에 있습니다. |
+| `servers/python/src/kokotable_server` | [백엔드](backend-contract.md). 필터는 `query/filters`, 그룹은 `query/grouping`, 피벗은 `pivot`에 있습니다. |
 | `contract` | 프런트엔드와 백엔드가 함께 쓰는 요청 스키마 |
 | `demo-site` | 이 문서 사이트와 예제 |
 

@@ -161,7 +161,6 @@ p90 = GroupAggregation(id="p90", types={"number"}, compute=percentile90)
 orders = TableQuery(select(Order), request=OrderRow, response=OrderRow, aggregations=[p90])
 ```
 
-- Node는 표 정의에 `aggregations: [p90]`, Rust는 `Table::new("orders").aggregation("p90", ColumnType::is_numeric, p90)`으로 등록합니다.
 - 이름은 영문자로 시작해야 하고 위 표의 이름과 겹치면 안 됩니다.
 - 그룹의 값을 모두 읽어서 계산하므로 그룹이 크면 메모리를 많이 씁니다.
 - 직접 만든 함수는 그룹 줄에서만 쓸 수 있습니다. [피벗](pivot.md#행--열--값-정하기--pivotspec)과 `total`에는 쓸 수 없습니다.

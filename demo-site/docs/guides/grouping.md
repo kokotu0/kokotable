@@ -138,7 +138,7 @@ if (!table.group.expand.isExpanded(path)) table.group.expand.toggle(path);
 
 ## 품목의 열로 묶을 때
 
-주문 하나에 품목이 여러 개인데 품목의 상품명(`items.product`)으로 묶는 경우입니다. **서버 모드에서 Python 서버만 지원합니다.**
+주문 하나에 품목이 여러 개인데 품목의 상품명(`items.product`)으로 묶는 경우입니다. **서버 모드에서만 됩니다.**
 
 | 주문 | 금액 | 품목 |
 |---|---|---|

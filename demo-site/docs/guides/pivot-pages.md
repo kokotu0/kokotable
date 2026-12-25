@@ -87,7 +87,7 @@ return <PivotView pivot={pivot} spec={spec} fields={fields} />;
 - 열 합계(`colTotals`)와 총계(`grandTotal`)를 꼭 넣으세요. 현재 페이지가 아니라 전체 데이터에서 계산한 값이어야 합니다. 빠지면 오류 화면이 나옵니다.
 - `getAll`의 그룹 수가 `groupCount`와 다르거나 빠진 열이 있으면 파일을 만들지 않습니다.
 
-koko 백엔드(Python, Node, Rust, Java)의 피벗 응답은 이 형식이 아니므로 여기에 바로 연결할 수 없습니다. 이 백엔드에는 [`usePivot`의 `getPivot`](pivot-server.md)을 연결하세요. 결과를 한 번에 받습니다.
+koko 백엔드의 피벗 응답은 이 형식이 아니므로 여기에 바로 연결할 수 없습니다. 이 백엔드에는 [`usePivot`의 `getPivot`](pivot-server.md)을 연결하세요. 결과를 한 번에 받습니다.
 
 ## 전체 결과를 파일로 저장하기
 

@@ -140,7 +140,7 @@ interface ColumnCustom
 
 ### `ColumnType`
 
-타입 · `packages/core/src/columns/props.ts` · 안내: [집계와 합계 줄 › 서버 모드에서 쓰기](guides/aggregation.md#서버-모드에서-쓰기)
+타입 · `packages/core/src/columns/props.ts`
 
 열 종류 — 값을 읽는 일곱과 그리기만 하는 `display`
 
@@ -416,7 +416,7 @@ interface KokoTableInstance<T extends RowData>
 
 ### `KokoTableOptions`
 
-타입 · `packages/core/src/options/types.ts` · 안내: [Node 백엔드 API › runTableRequest](guides/backend-node-api.md#runtablerequest)
+타입 · `packages/core/src/options/types.ts` · 안내: [Mantine 화면 › API Reference](guides/mantine.md#api-reference)
 
 `useKokoTable` 의 옵션 — 자료 자리(`rows` · `getRows` 중 하나)와 나머지.
 
@@ -625,7 +625,7 @@ type PivotColumnRef = Record<string, string | number | boolean | null>;
 
 ### `PivotColumnSpec`
 
-타입 · `packages/core/src/pivot/runClientPivot.ts` · 안내: [Node 백엔드 API › 타입](guides/backend-node-api.md#타입)
+타입 · `packages/core/src/pivot/runClientPivot.ts`
 
 피벗 축의 한 단계 — 원본 컬럼(`source`)과 값 변환(`transform`, 기본 `"none"`), 키 이름(`alias`)을 정한다.
 
@@ -790,7 +790,7 @@ interface PivotSort
 
 ### `PivotSpec`
 
-타입 · `packages/core/src/pivot/runClientPivot.ts` · 안내: [Node 백엔드 API › 피벗 설정 — PivotSpec](guides/backend-node-api.md#피벗-설정--pivotspec)
+타입 · `packages/core/src/pivot/runClientPivot.ts` · 안내: [피벗 › 행 · 열 · 값 정하기 — PivotSpec](guides/pivot.md#행--열--값-정하기--pivotspec)
 
 피벗 명세 — 두 축(`axes`) · 값(`values`) · HAVING · 열 상한을 담고, 공통 서버 요청에는 지원하는 항목만 담는다.
 
@@ -901,7 +901,7 @@ interface PivotValueFormat extends NumberFormat
 
 ### `PivotValueSpec`
 
-타입 · `packages/core/src/pivot/runClientPivot.ts` · 안내: [Node 백엔드 API › 타입](guides/backend-node-api.md#타입)
+타입 · `packages/core/src/pivot/runClientPivot.ts`
 
 피벗 셀에 넣을 값 하나 — `source` 컬럼에 집계 함수 `agg` 를 적용하고, 값 키는 `alias` 나 `source_AGG` 다.
 
