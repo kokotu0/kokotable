@@ -43,15 +43,6 @@ export function initialCollapsedKeys(rows: PivotRowNode[], mode: PivotCollapseMo
   return out;
 }
 
-/**
- * 피벗 행 트리를 화면에 보이는 순서의 평평한 목록으로 편다 — 접힌 행(`collapsed`)의 자식은 뺀다.
- * 트리를 그대로 재귀 렌더하면 가상화할 수 없어서, 그리기 전에 한 번 평탄화한다.
- * @param collapsed - 접힌 피벗 행 키 집합.
- */
-export function flattenVisibleRows(rows: PivotRowNode[], collapsed: ReadonlySet<string>): PivotRowNode[] {
-  return pivotDisplayRows(rows, collapsed).map(item => item.row);
-}
-
 /** 피벗 칸 기본 서식 — 천 단위 구분, 소수는 2자리, 빈 값은 빈 글
  * @param value - 칸 값.
  * @param _ctx - 어느 칸인지(`formatValue` 자리에 그대로 넘길 수 있게 둔다).
