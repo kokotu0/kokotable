@@ -2,6 +2,45 @@
 
 깨지는 변경과 소비 앱이 손대야 하는 것만 적는다.
 
+## 1.4.0 (2026-12-25) — 편집 · 선택이 다른 기록으로 새지 않음 · 틀리지 않는 합계
+
+**깨지는 변경이 있다.** 아래에 "깨짐" 으로 적은 합계의 타입이다. 행 id 가 없는 표는 편집과 선택이 전보다 자주 풀리니 `rowId` 를 적는다.
+계약 번호는 `0.102.0` 그대로라 서버 0.103.0 과도 함께 쓸 수 있다. 다만 관계 조건의 `startsWith` · `endsWith` · `empty` · `notEmpty` 는 서버 1.4.0 부터 된다.
+
+- **앱이 `PERIODS` 에 더한 기간도 날짜 필터에 이름이 보인다.** `labels.ui.periodNames` 에 이름을 적는다. 전에는 그 기간으로 거르고 있어도 '전체 기간' 으로 보였다. 적용한 조건의 기간도 `thisMonth` 대신 '이번 달' 로 보인다. [안내](demo-site/docs/guides/filters-date.md)
+- **접거나 거른 행을 빼고 `rows` 를 넘기는 표도 선택을 지킬 수 있다.** `select: { exists: (id) => 전체.has(id) }` 를 적으면 `rows` 에서 빠졌어도 아직 있는 행은 선택에 남고, 정말 없어진 행만 풀린다. `select` 를 끈 동안에는 `rows` 에서 빠진 행도 풀지 않는다. 적지 않으면 전처럼 `rows` 에서 빠진 행이 풀린다. [안내](demo-site/docs/guides/rows.md)
+- **늘 열려 있는 숫자 · 날짜 입력칸(`activate: "always"`)에 읽을 수 없는 글(`1-2`, 덜 채운 날짜)을 두고 벗어나면 마지막에 저장한 값이 다시 보인다.** 전에는 그 글이 남아, 앱이 저장하는 값과 화면이 달랐다. 값이 밖에서 바뀌면 그 글과 빨간 테두리도 함께 사라진다. 일시 칸은 덜 채운 쪽만 되돌리고 온전히 친 쪽은 저장한다. 두 번 눌러 여는 칸 · 행 편집 · 편집 창은 전처럼 글을 남기고 알린다. [안내](demo-site/docs/guides/editing.md)
+- **저장이 끝나기 전에 같은 셀에 이어서 친 글이 지워지지 않는다.** `onCommit` 이 Promise 를 돌려주는 표에서, 앞 저장이 끝나며 셀의 값이 바뀌면 그사이 친 글을 덮었다. 이제 친 글이 남고 셀을 벗어날 때 저장된다. 이어서 친 것이 없으면 전처럼 앱의 값을 보인다. [안내](demo-site/docs/guides/editing.md)
+- **행 id 가 없는 표에서 한 칸을 저장한 뒤 다음 칸에 치던 글이 다른 기록에 저장되지 않는다.** 저장한 칸 말고 다른 칸까지 바뀌어 오면 다른 기록으로 보고 편집을 닫는다. 저장할 때마다 서버가 고친 시각이나 `version` 을 바꿔 주는 표도, 저장한 값을 빈칸 · 숫자 꼴 말고 다른 모양으로 다듬어 돌려주는 표도 닫힌다. `rowId` 를 적으면 이어진다.
+- **행 편집 중에 다른 사람이 같은 셀을 먼저 바꾸면 `onSave` 가 고치기 시작할 때의 행을 받는다.** 전에는 표가 다시 읽은 새 `version` 이 함께 나가 409 없이 그 사람의 값을 덮어썼다. 치던 값은 그대로 남고, 다른 셀만 바뀌었으면 전처럼 새 행을 받는다. 저장을 기다리는 동안 더 고친 셀도 같다. [안내](demo-site/docs/guides/editing.md#서버에-저장하기)
+- **행 id 가 없는 표에서 정렬하거나 거르거나 다시 조회해도 고르지 않은 행이 일괄 작업에 들어가지 않는다.** 고른 자리의 내용이 달라지면 그 선택을 푼다. 고른 행을 고쳐 저장해도 풀린다. 전에는 B 를 고르고 정렬하면 그 자리에 온 A 가 골라졌다. 자료에 `id` · `idx` 나 표 옵션 `rowId` 가 있으면 전처럼 선택이 남는다. 순번을 돌려주는 `rowId`(`(_, i) => String(i)`)는 없는 것과 같다. [안내](demo-site/docs/guides/rows.md#행-id--rowid)
+- **여러 그룹에 함께 나오는 행을 고르면 일괄 작업과 내보내기가 그 행을 한 번만 받는다.** 전에는 의자와 책상 그룹을 모두 펼치고 1번 주문을 고르면 1번이 두 번 들어갔다.
+- **`reduce: "sum"` 이 오차 없이 더한다.** `"0.10" + "0.20" - "0.30"` 이 0 이고, 2^53 을 넘는 `bigint` 와 글자 숫자도 적힌 자리를 지킨다. 필드가 글자나 `bigint` 면 number 로 나타낼 수 없는 합계는 글자로 오므로, 그런 열의 `cell` · `render` 가 받는 `value` 의 타입이 `number | string` 이 된다. 필드가 `number` 뿐이면 그대로 `number` 다. [안내](demo-site/docs/guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)
+- **깨짐: 그룹과 합계 줄의 합계 · 최소 · 최대가 적힌 자리를 지키고, number 로 나타낼 수 없으면 글자로 온다.** `"9007199254740993"` 과 `"-9007199254740992"` 의 합계가 0 이 아니라 1 이고, 칸 · 그룹 줄 · 합계 줄 · 내보내기의 글자도 끝자리까지 같다. `pageTotal` 의 답과 `footerTotal` 의 `format` 이 받는 값의 타입이 `number | string` 이 된다. 평균과 피벗은 전처럼 number 로 셈한다. [안내](demo-site/docs/guides/aggregation.md)
+- **관계 조건에 `startsWith` · `endsWith` · `empty` · `notEmpty` 를 쓸 수 있고, 링크와 프리셋에도 남는다.** 전에는 이 조건이 담긴 관계 필터를 링크 · 프리셋에서 읽을 때 말없이 버려 행이 더 많이 보였다. 글자 필드의 조건 창에도 넷이 나온다. 넷 중 일부만 보이려면 `operators` 를 적는다. 서버도 1.4.0 이어야 한다. [안내](demo-site/docs/guides/filters-structured.md#필드별-연산자-지정하기)
+- **클라이언트 모드의 `empty` 가 서버와 같은 행을 찾는다.** 값이 숫자 `0` 이면 `false` 처럼 값이 있는 행을 찾고, 탭이나 줄바꿈만 든 칸은 비어 있지 않은 것으로 본다. 전에는 두 모드의 답이 달랐다. [안내](demo-site/docs/guides/filters-text.md)
+
+## 서버 1.4.0 (2026-12-25) — 네 백엔드 함께
+
+**깨지는 변경이 있다.** Python 의 `Records` 를 쓰는 앱과 삭제 열에 부분 인덱스를 둔 앱이 손댄다.
+**서버의 번호를 화면 `kokotable` 과 같게 맞췄다.** 0.103.0 다음이 1.4.0 이고, 앞으로도 같은 번호로 함께 낸다. 태그도 하나라 Python 은 `server-v…` 대신 `v1.4.0` 으로 받는다. 계약 번호는 `0.102.0` 그대로다.
+
+- **깨짐: Python 의 `Records` 가 판을 모델의 표시로 안다.** `Records(Order, version="version")` 를 `Records(Order)` 로 바꾸고 모델의 열을 `version: int = Field(default=1, version=True)` 로 적는다. 그대로 두면 `TypeError` 다. 열이 비울 수 있거나 기본값이 없으면 만들 때 `ValueError` 다. 표시가 달린 줄은 문서를 거쳐 고쳐도 판이 오른다. [안내](demo-site/docs/guides/records.md#모델)
+- **깨짐: Python 의 `Records` 가 저장한 뒤에도 `where` 를 본다.** 저장해서 `where` 를 벗어나는 값은 403 이다. 전에는 입력 모델에 회사 번호가 있으면 주문을 남의 회사로 옮길 수 있었다. `where=Order.status == "대기"` 처럼 바꿀 값으로 거르던 앱은 그 확인을 [업무 규칙](demo-site/docs/guides/records.md#업무-규칙-더하기)으로 옮긴다. 조건이 있으면 저장마다 조회가 하나 는다.
+- **Python 의 `Records` 가 거절한 쓰기는 하나도 남지 않는다.** 전에는 앱이 409 를 잡고 `commit` 하면 거절한 값이 저장될 수 있었다. 이제 쓰기마다 세이브포인트로 감싸 DB 와 세션에서 함께 되돌린다. 앱이 그 앞에 한 일은 남고, 같은 세션으로 이어서 저장할 수 있다. SQLite 는 `commit` 할 때까지 데이터베이스 전체를 잠그고, 거절했으면 바로 푼다. SQLAlchemy 의 `after_commit` 이벤트가 이 세이브포인트마다도 불리므로, 거기서 메일을 보내던 앱은 [걸러야 한다](demo-site/docs/guides/records.md#주소).
+- **깨짐: Python 의 `Records` 가 되돌릴 수 없는 SQLite 연결에서 저장하지 않는다.** 앱의 `session.begin_nested()` 안에서 저장하던 앱은 그것을 빼거나 `connect_args={"autocommit": False}` 로 연결하고, `"autocommit": True` 로 연결하던 앱은 그것을 뺀다. 그대로 두면 `ValueError` 다. 앞의 것은 `rollback` 해도 저장이 남았고, 뒤의 것은 `commit` 해도 저장되지 않은 채 파일이 잠겼다. PostgreSQL 은 그대로다. [안내](demo-site/docs/guides/records.md#sqlite를-쓸-때)
+- **Python 의 `Records.create` 가 서버가 정하는 값을 따로 받는다.** `records.create(session, data, tenant_idx=tenant)` 로 적는다. 입력 모델에 그 칸을 더한 모델을 하나 더 만들지 않아도 된다. `where` 도 받는다.
+- **깨짐: Python 의 `Records` 는 SQLite 에서 삭제 표시가 없는 행을 지울 때 번호를 다시 쓰지 않는 테이블을 요구한다.** SQLite 는 지운 번호를 새 행에 다시 줘서, 지운 줄을 고치려던 늦은 요청이 새 줄을 고쳤다. 모델에 `__table_args__ = {"sqlite_autoincrement": True}` 를 적고 테이블을 다시 만들거나 삭제 표시를 단다. 적지 않으면 지울 때 `ValueError` 다. PostgreSQL 과 UUID · 직접 정하는 번호는 그대로다. [안내](demo-site/docs/guides/records.md#삭제와-되돌리기)
+- **깨짐: `kokotable_server.serialize` 의 `row_to_dict` · `rows_to_dicts` 를 지웠다.** 그대로 두면 `ImportError` 다. 표의 응답은 `response_to_json(result)["data"]` 로, 행 하나는 `row.model_dump(mode="json")` 으로 바꾼다. 응답 모델의 칸만 내보내려면 `OrderRow.model_validate(row, from_attributes=True).model_dump(mode="json")` 이다.
+- **Python 의 `Records.update` 가 이미 지운 줄의 판을 올리지 않는다.** 전에는 같은 요청을 보낼 때마다 지운 줄의 `version` 이 올랐다.
+- **Python 에서 열만 고른 `select` 가 목록을 `outerjoin` 하면 지운 줄이 합계에 들어가지 않는다.** 전에는 `join` 만 지운 줄을 뺐다. 조인을 묶어 거는 `A LEFT JOIN (B JOIN C)` 도 같다. 줄이 남지 않은 행은 그대로 나온다.
+- **Python 의 `Records.create` 에 빈 값(`null`)을 보낸 칸은 비어 있다.** 전에는 비울 수 있고 기본값이 있는 칸에 `null` 을 보내면 기본값이 들어갔다. 보내지 않은 칸에는 전처럼 기본값이 들어간다. 새로 넣는 줄도 같다.
+- **Node · Rust · Java 도 삭제 열이 빈(`NULL`) 행을 지우지 않은 행으로 본다.** Python 은 이미 그랬고, 나머지 셋은 그 행을 목록 · 건수 · 합계 · 하위 목록에서 뺐다. 삭제 열이 거짓인 행만 담은 부분 인덱스(`WHERE NOT deleted`)를 쓰던 앱은 `WHERE deleted IS NOT TRUE` 로 다시 만든다.
+- **네 서버가 하나만 연결된 관계(`customer`)의 `hasAny` 에 같은 답을 낸다.** Node 와 Java 는 "고객의 지역이 비었다" 에 고객이 아예 없는 행도 넣었다. 이제 연결된 행이 있어야 맞는다.
+- **Python 이 SQLite 에 초까지만 적힌 시각(`2025-01-02 10:00:00`)이나 소수를 짧게 적은 시각(`10:00:00.500`)도 같은 시각으로 거른다.** 다른 프로그램이 넣은 행이 "같다" 와 그 날의 자정에서 빠지고 "보다 앞" 에는 들어갔다. 열 필터 · 목록 · 관계 조건 · 펼친 그룹이 모두 그렇다. PostgreSQL 의 답은 그대로다.
+- **Node 의 묶음과 Java 의 jar 에 MIT 허가 문구(`LICENSE`)가 들어 있다.** 앱이 할 일은 없다.
+- **관계 조건이 `startsWith` · `endsWith` · `empty` · `notEmpty` 를 받는다.** 전에는 네 서버 모두 400 이었다. 뜻은 글자 열의 필터와 같다.
+
 ## 1.3.0 (2026-12-25) — 열의 타입 검사 · 목록을 하나로 줄인 열 · 옛 이름 정리
 
 **깨지는 변경이 있다.** 열을 `defineColumns` 로 적는 앱은 적는 모양이 그대로다. 아래 이름을 쓰던 자리와 틀리게 적은 열은 타입 오류로 알게 된다. 옛 이름은 남기지 않았다.

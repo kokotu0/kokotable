@@ -22,13 +22,13 @@
         "./packages/core/src/engine.ts"
       ],
       "kokotable/renderers/core": [
-        "./packages/renderers/core/index.tsx"
+        "./packages/renderers/core/src/index.ts"
       ],
       "kokotable/table": [
-        "./packages/table.ts"
+        "./packages/table/index.tsx"
       ],
       "kokotable/table/virtual": [
-        "./packages/table-virtual.ts"
+        "./packages/table/virtual.tsx"
       ],
       "kokotable/renderers/mui": [
         "./packages/renderers/mui/src/index.ts"
@@ -47,6 +47,6 @@
   "include": [
     "packages/index.ts",
     "packages/engine.ts",
-    "packages/renderers/core/index.tsx"
+    "packages/renderers/core/src/index.ts"
   ]
 }

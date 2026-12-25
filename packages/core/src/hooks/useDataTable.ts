@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { columnPin, columnVisibility, flattenColumnDefs, isNeverVisible } from "../columns/read";
 import { isOptionsLoading, startOptionsLoad, subscribeOptionsLoad } from "../columns/options";
 import {
   useReactTable,
-  type ColumnDef, type ColumnPinningState, type OnChangeFn, type RowData, type SortingState,
-  type TableState, type VisibilityState,
+  type ColumnDef, type ColumnPinningState, type OnChangeFn, type RowData, type RowModel, type SortingState,
+  type Table, type TableState, type VisibilityState,
 } from "@tanstack/react-table";
 import type { DataTable, DataTableOptions } from "../types/table";
 import type { TableColumnDefs } from "../types/column";
 import { columnKey } from "../filters/deriveOperators";
 import { mergeDeclaredTree } from "../columns/declaredTree";
-import { rememberSelectedRows } from "../adapters/sources";
-import { getLazyRowModel } from "../rows/rowModel";
+import { rememberSelectedRows } from "../sources";
+import { sourceRowOf } from "../formulaColumns/evaluate";
+import { idFieldOrIndex, isPositionalRow, rowIdField } from "../rows/rowId";
+import { getLazyRowModel, recordsOf } from "../rows/rowModel";
+import { sameContent } from "../rows/sameRecord";
+import { useHydrating } from "./useHydrating";
 import { TABLE_LOCALE_META } from "../tableLocale";
 import { useAppDefaults } from "../options/appDefaults";
 import { useSameList } from "../options/instance";
@@ -79,6 +83,45 @@ function useOptionLoads(called: ReturnType<typeof useColumnLoads>[1]): number {
     return () => { for (const off of unsubscribe) off(); };
   }, [loaders]);
   return version;
+}
+
+/**
+ * 행 id 가 순번이면 정렬 · 거르기 · 재조회로 같은 id 에 다른 기록이 온다 — 고른 기록이 그 자리에 없으면 선택에서 뺀다.
+ * 두면 일괄 작업이 고르지 않은 기록을 받는다. 자료가 비어 있는 동안은 앞의 것과 견주려고 기다린다.
+ */
+function useDeselectMoved<T extends RowData>(table: Table<T>): void {
+  const model = table.getCoreRowModel();
+  const hydrating = useHydrating();
+  const seen = useRef<RowModel<T>>(undefined);
+  useLayoutEffect(() => {
+    if (hydrating || model.rows.length === 0) return;
+    const before = seen.current;
+    seen.current = model;
+    const selection = table.getState().rowSelection ?? {};
+    if (!before || before === model || Object.keys(selection).length === 0) return;
+    /** 행 id 가 순번인가 — 기본 규칙이면 행 객체를 만들지 않고 자료만 본다 */
+    const positional = ({ records, rowAt }: ReturnType<typeof recordsOf<T>>, index: number) =>
+      table.options.getRowId === idFieldOrIndex ? rowIdField(records[index]) === undefined : isPositionalRow(table, rowAt(index));
+    const now = recordsOf(model);
+    const places = new Map<string, number>();
+    now.ids.forEach((id, index) => { if (selection[id]) places.set(id, index); });
+    const was = recordsOf(before);
+    const moved = was.ids.filter((id, index) => {
+      if (!selection[id]) return false;
+      const place = places.get(id);
+      const [a, b] = [was.records[index], place === undefined ? undefined : now.records[place]] as [object, object | undefined];
+      if (b && sourceRowOf(a) === sourceRowOf(b)) return false;
+      // 앞뒤 어느 쪽이든 순번이면 id 만으로는 같은 기록인지 모른다
+      if (!positional(was, index) && !(place !== undefined && positional(now, place))) return false;
+      return !b || !sameContent(a, b);
+    });
+    if (moved.length === 0) return;
+    table.setRowSelection((prev) => {
+      const next = { ...prev };
+      for (const id of moved) delete next[id];
+      return next;
+    });
+  }, [table, model, hydrating]);
 }
 
 /**
@@ -200,6 +243,7 @@ export function useDataTable<T extends RowData>(
 
   // 쪽을 넘겨도 선택 바·`getSelectedRows()` 가 다른 쪽의 고른 행을 내도록 고를 때 본 행을 기억한다
   rememberSelectedRows(table);
+  useDeselectMoved(table);
 
   return useMemo(
     () => Object.assign(table, { search, data, fieldErrors }) as DataTable<T>,

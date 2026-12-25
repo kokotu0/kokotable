@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FilterField } from "../../../../core/src/filters/filter";
 import { dateFilterModeOf } from "../../../../core/src/columns/dateMeta";
-import { PERIOD_TOKENS, resolvePeriod } from "../../../../core/src/filters/date";
+import { PERIOD_TOKENS, PERIODS, resolvePeriod } from "../../../../core/src/filters/date";
 import { isValuelessOperator } from "../../../../core/src/filters/operators";
 import { DEFAULT_UI_LABELS, periodLabel, type KokoUiLabels } from "../labels";
 import { useTableLabels } from "../provider";
@@ -268,6 +268,11 @@ export function useDateFilter(field: FilterField): UseDateFilterReturn {
     setSingleText(range ? "" : asText(field.value));
   }, [field.value]);
 
+  const token = String(field.value);
+  const periodToken = Object.hasOwn(PERIODS, token) ? token : "";
+  // 앱이 PERIODS 에 더한 기간은 걸려 있을 때만 목록에 넣는다
+  const tokens = !periodToken || PERIOD_TOKENS.includes(token) ? PERIOD_TOKENS : [...PERIOD_TOKENS, token];
+
   const mode: DateFilterMode = isValuelessOperator(field.operator) ? "valueless"
     : periodMode ? "period" : isPeriod ? "token" : isRange ? "range" : "single";
 
@@ -284,8 +289,8 @@ export function useDateFilter(field: FilterField): UseDateFilterReturn {
       setTo(nextTo);
       field.onChange(!nextFrom && !nextTo ? undefined : [nextFrom || null, nextTo || null]);
     },
-    periodTokens: PERIOD_TOKENS.map((token) => ({ value: token, label: periodLabel(ui, token) })),
-    periodToken: PERIOD_TOKENS.includes(String(field.value)) ? String(field.value) : "",
+    periodTokens: tokens.map((value) => ({ value, label: periodLabel(ui, value) })),
+    periodToken,
     periodAllLabel: ui.periodAll,
     selectPeriodToken: (token) => {
       field.onChange(token || undefined);

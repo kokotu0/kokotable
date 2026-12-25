@@ -16,5 +16,3 @@ node build.mjs
 ```
 
 `build.mjs`는 upstream.tar.gz 를 `.upstream/`에 풀고, 원본의 package-lock.json 그대로 `npm ci`로 원본과 같은 판의 React 18 · Semi UI · Vite · Tailwind 를 설치한다. 이 폴더의 `node_modules`는 `.upstream/node_modules`를 가리키는 링크다. 그다음 원본 Tailwind 설정으로 `index.html`과 `viewer.html`을 `dist/`에 빌드하고 LICENSE.txt 와 source.tar.gz 를 함께 둔다. 입력이 바뀌지 않았으면 다시 빌드하지 않는다.
-
-원본과 같은 그림인지는 [원본 비교 시험](../../tests/e2e/drawdb-original.sh)이 본다. 같은 스키마를 원본 drawDB 앱에 넣고 ‘주석 표시’를 켜고 자동 배치한 표 위치·열 설명·관계선과 사이트 관계도를 비교하고, 표 끌기·Home 복원·편집 차단도 본다.

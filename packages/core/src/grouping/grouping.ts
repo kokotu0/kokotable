@@ -6,7 +6,7 @@ export type GroupPath = Array<{ key: string; value: unknown }>;
 
 /**
  * 그룹 트리 노드 — **클라이언트 트리**다.
- * 서버 응답의 `GroupNode`(`grouping/contract.ts`)는 평평한 한 레벨 요약이라 다른 타입이다.
+ * 서버 응답의 `GroupNode`(`contract.ts`)는 평평한 한 레벨 요약이라 다른 타입이다.
  */
 export interface GroupTreeNode<T> {
   /** 이 노드를 만든 컬럼 */

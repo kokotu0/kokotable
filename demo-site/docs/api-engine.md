@@ -2224,7 +2224,7 @@ type FooterTotalFn = "sum" | "count" | "min" | "max" | "avg";
 
 ### `GroupExpansionRequest`
 
-타입 · `packages/core/src/grouping/contract.ts`
+타입 · `packages/core/src/contract.ts`
 
 백엔드 `GroupExpansion` 과 1:1
 
@@ -2242,7 +2242,7 @@ interface GroupExpansionRequest
 
 ### `GroupNode`
 
-타입 · `packages/core/src/grouping/contract.ts` · 안내: [Node 백엔드 API › 타입](guides/backend-node-api.md#타입)
+타입 · `packages/core/src/contract.ts` · 안내: [Node 백엔드 API › 타입](guides/backend-node-api.md#타입)
 
 백엔드 `GroupNode` 와 1:1 — 한 레벨의 그룹 하나
 
@@ -2292,7 +2292,7 @@ type GroupPath = Array<{ key: string; value: unknown }>;
 
 ### `GroupPathItem`
 
-타입 · `packages/core/src/grouping/contract.ts` · 안내: [Python 백엔드 API › 요청](guides/backend-python-api.md#요청)
+타입 · `packages/core/src/contract.ts` · 안내: [Python 백엔드 API › 요청](guides/backend-python-api.md#요청)
 
 백엔드 `GroupPathItem` — 그룹 경로의 한 단계
 
@@ -2310,7 +2310,7 @@ interface GroupPathItem
 타입 · `packages/core/src/grouping/grouping.ts` · 안내: [그룹핑 › 코드로 펼치기](guides/grouping.md#코드로-펼치기)
 
 그룹 트리 노드 — **클라이언트 트리**다.
-서버 응답의 `GroupNode`(`grouping/contract.ts`)는 평평한 한 레벨 요약이라 다른 타입이다.
+서버 응답의 `GroupNode`(`contract.ts`)는 평평한 한 레벨 요약이라 다른 타입이다.
 
 ```ts
 interface GroupTreeNode<T>
@@ -2385,7 +2385,7 @@ type GroupingTransforms = Record<string, GroupingTransform>;
 
 ### `GroupsResult`
 
-타입 · `packages/core/src/grouping/contract.ts` · 안내: [Python 백엔드 API › 응답](guides/backend-python-api.md#응답)
+타입 · `packages/core/src/contract.ts` · 안내: [Python 백엔드 API › 응답](guides/backend-python-api.md#응답)
 
 백엔드 `servers/python/src/kokotable_server/serialize.py` 의 `GroupsResult` 와 1:1.
 
@@ -2993,7 +2993,7 @@ interface OptionsMeta
 
 ### `PERIODS`
 
-값 · `packages/core/src/filters/date.ts`
+값 · `packages/core/src/filters/date.ts` · 안내: [날짜 필터 › 오늘 기준 기간으로 찾기 — inPeriod](guides/filters-date.md#오늘-기준-기간으로-찾기--inperiod)
 
 상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/kokotable_server/query/filters/date.py 와 같은 표다.
 
@@ -3005,7 +3005,7 @@ const PERIODS: Record<string, (now: Date) => [Date, Date]>
 
 값 · `packages/core/src/filters/date.ts`
 
-`inPeriod` 연산자가 받는 상대 기간 토큰 목록 — `PERIODS` 의 키다.
+필터 목록에 늘 나오는 상대 기간 토큰 — 라이브러리가 정한 것만 있다. 앱이 `PERIODS` 에 더한 기간은 들지 않는다.
 
 ```ts
 const PERIOD_TOKENS: string[]
@@ -3013,7 +3013,7 @@ const PERIOD_TOKENS: string[]
 
 ### `PIVOT_SEPARATOR`
 
-값 · `packages/core/src/pivot/runClientPivot.ts`
+값 · `packages/core/src/pivot/axes.ts`
 
 피벗 축 노드 키에서 상위 값과 하위 값을 잇는 구분자(`|`) — 열 leaf 키가 `값1|값2` 꼴이 된다.
 
@@ -3381,7 +3381,7 @@ const RELATION_OPERATORS: readonly ["hasAny", "hasAll", "hasChild", "hasNotChild
 하위 컬럼 타입별 조건 연산자 — **첫 번째가 기본값**이다.
 
 ```ts
-const RELATION_OPERATORS_BY_TYPE: { readonly text: readonly ["contains", "notContains", "equals", "notEquals"]; readonly number: readonly ["equals", "notEquals", "greaterThan", "lessThan", "greaterThanOrEqualTo", "lessThanOrEqualTo"]; readonly boolean: readonly [...]; readonly select: readonly [...]; readonly tree: readonly [...]; readonly isNull: r...
+const RELATION_OPERATORS_BY_TYPE: { readonly text: readonly ["contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "empty", "notEmpty"]; readonly number: readonly ["equals", "notEquals", "greaterThan", "lessThan", "greaterThanOrEqualTo", "lessThanOrEqualTo"]; readonly boolean: readonly [...]; readonly select: readonly [...]; re...
 ```
 
 ### `ReadUrlSearchStateOptions`
@@ -3485,7 +3485,7 @@ interface RelationCondition
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `column` | `string` | 해당 없음 (필수) | 자식 행의 컬럼 경로 (`"item.name"` 등) |
-| `operator` | `\| "equals" \| "notEquals" \| "contains" \| "notContains" \| "greaterThan" \| "lessThan" \| "greaterThanOrEqualTo" \| "lessThanOrEqualTo" \| "greaterThanOrEqual" \| "lessThanOrEqual" \| "isNull" \| "isNotNull"` | 해당 없음 (필수) | 하위 필드 값에 적용할 비교 연산자 — 크기 비교는 열 필터와 같은 `greaterThanOrEqualTo` · `lessThanOrEqualTo` 다. 계약 이름 `greaterThanOrEqual` · `lessThanOrEqual` 도 받는다(요청에는 늘 계약 이름으로 실린다). |
+| `operator` | `\| "equals" \| "notEquals" \| "contains" \| "notContains" \| "startsWith" \| "endsWith" \| "empty" \| "notEmpty" \| "greaterThan" \| "lessThan" \| "greaterThanOrEqualTo" \| "lessThanOrEqualTo" \| "greaterThanOrEqual" \| "lessThanOrEqual" \| "isNull" \| "isNotNull"` | 해당 없음 (필수) | 하위 필드 값에 적용할 비교 연산자 — 크기 비교는 열 필터와 같은 `greaterThanOrEqualTo` · `lessThanOrEqualTo` 다. 계약 이름 `greaterThanOrEqual` · `lessThanOrEqual` 도 받는다(요청에는 늘 계약 이름으로 실린다). |
 | `value` | `string \| number \| boolean \| Array<string \| number>` | 해당 없음 (필수) | 비교에 사용할 값 또는 값 목록. |
 
 ### `RelationConditionGroup`
@@ -4854,7 +4854,7 @@ function applyTransform(raw: unknown, transform: ColumnTransform): TransformedVa
 
 ### `axisKeyOf`
 
-함수 · `packages/core/src/pivot/runClientPivot.ts`
+함수 · `packages/core/src/pivot/axes.ts`
 
 축 명세의 키 — `alias` 가 있으면 그것, 변환이 없으면 `source`, 있으면 `source_transform`.
 
@@ -5194,7 +5194,7 @@ function computedAccessorOf<T extends RowData>(column: TableColumnDef<T> | undef
 
 ### `contentSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 콘텐츠 구역 — 데이터에서 직접.
 카드 그리드·차트처럼 테이블 인스턴스가 없는 화면이 쓰는 경로다.
@@ -5213,7 +5213,7 @@ function contentSource<T extends RowData>(data: TableData<T>): ContentSource<T>
 
 ### `contentSourceFromTable`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 콘텐츠 구역 — 테이블 인스턴스에서.
 `useDataTable` 로 만든 인스턴스는 `data` 를 들고 있으므로 상태를 그대로 쓴다.
@@ -5843,7 +5843,7 @@ function expandCascadeGrouping(grouping: string[], levels: ReadonlyMap<string, r
 
 ### `expandPivotSpec`
 
-함수 · `packages/core/src/pivot/runClientPivot.ts`
+함수 · `packages/core/src/pivot/axes.ts`
 
 계산 직전에 달력 변환의 위 단계를 채운다. 저장된 축과 직접 지정한 단계는 그대로 둔다.
 
@@ -6089,7 +6089,7 @@ const filterKinds: FilterKindStore
 
 ### `filterSourceFromTable`
 
-함수 · `packages/core/src/adapters/sources.ts` · 안내: [코어 폴더 지도 › 조회 처리 찾기](source-map.md#조회-처리-찾기)
+함수 · `packages/core/src/sources.ts` · 안내: [코어 폴더 지도 › 조회 처리 찾기](source-map.md#조회-처리-찾기)
 
 TanStack 인스턴스에서 필터 필드를 뽑는다.
 
@@ -6192,14 +6192,14 @@ function flattenGroups<T extends RowData>(nodes: Array<GroupTreeNode<T>>, option
 ```
 
 ```ts
-function footerTotal<T = unknown>(columnId: string, fn?: FooterTotalFn, format?: (value: number) => string): (ctx: FooterTotalContext<T>) => string
+function footerTotal<T = unknown>(columnId: string, fn?: FooterTotalFn, format?: (value: number | string) => string): (ctx: FooterTotalContext<T>) => string
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `columnId` | `string` | 해당 없음 (필수) | 열 id. |
 | `fn?` | `FooterTotalFn` | `"sum"` | 집계 함수. 기본 `"sum"`. |
-| `format?` | `(value: number) => string` | 미기재 | 값 → 글자. 기본은 열의 표기와 표의 로캘(`<KokoProvider defaults={{ locale }}>`)로 쓴 숫자. |
+| `format?` | `(value: number \| string) => string` | 미기재 | 값 → 글자. 기본은 열의 표기와 표의 로캘(`<KokoProvider defaults={{ locale }}>`)로 쓴 숫자. |
 
 반환: `(ctx: FooterTotalContext<T>) => string`
 
@@ -6302,12 +6302,12 @@ function formatLocaleDate(value: Date, withTime?: boolean, locale?: string): str
 숫자 → 로캘 문자열. 로캘을 안 주면 내장 기본(ko-KR) — 앱 값은 `<KokoProvider defaults={{ locale }}>`
 
 ```ts
-function formatLocaleNumber(value: number, options?: Intl.NumberFormatOptions, locale?: string): string
+function formatLocaleNumber(value: number | string, options?: Intl.NumberFormatOptions, locale?: string): string
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `value` | `number` | 해당 없음 (필수) | 표시할 숫자. |
+| `value` | `number \| string` | 해당 없음 (필수) | 표시할 숫자. 글자로 주면 number 가 담지 못하는 자리까지 적는다. |
 | `options?` | `Intl.NumberFormatOptions` | 미기재 | Intl.NumberFormat에 전달할 숫자 표시 옵션. |
 | `locale?` | `string` | 미기재 | BCP 47 로캘(보통 Provider `defaults.locale`). |
 
@@ -6607,7 +6607,7 @@ function isColumnGroupDef(column: unknown): boolean
 
 ### `isContentSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 값이 이미 `ContentSource` 계약(`getRows` 가 있음)인지 본다 — 아니면 테이블 인스턴스로 다룬다.
 
@@ -6696,7 +6696,7 @@ function isFilterKind(value: unknown): value is AnyFilterKind
 
 ### `isFilterSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 어댑터 — 테이블 인스턴스를 좁은 계약으로 좁힌다.
 
@@ -6815,7 +6815,7 @@ function isNeverVisible<T extends RowData>(column: TableColumnDef<T, any>): bool
 
 ### `isPaginationSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 값이 이미 `PaginationSource` 계약(`getPagination` 이 있음)인지 본다 — 아니면 테이블 인스턴스로 다룬다.
 
@@ -6871,7 +6871,7 @@ function isRegistry<Def extends { id: string }>(value: unknown): value is Regist
 
 ### `isSelectionSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 값이 이미 `SelectionSource` 계약(`getSelectedRows` 가 있음)인지 본다 — 아니면 테이블 인스턴스로 다룬다.
 
@@ -7447,8 +7447,8 @@ function matchText(cellValue: unknown, filterValue: unknown, operator: string): 
 
 함수 · `packages/core/src/filters/text.ts`
 
-`empty` 판정 — 백엔드는 NULL, 빈 문자열, 공백만 셋 다 "비어 있음"으로 본다.
-값이 false(문자열 "false"/"False"/"0" 포함)면 방향이 뒤집힌다.
+`empty` 판정 — 백엔드는 NULL, 빈 문자열, 빈칸(스페이스)만 셋 다 "비어 있음"으로 본다. 탭 · 줄바꿈은 SQL 의 `trim` 처럼 글자다.
+값이 거짓(`false` · `0` 과 글자 "false" · "False" · "0")이면 방향이 뒤집힌다.
 
 ```ts
 function matchTextEmpty(cellValue: unknown, filterValue: unknown): boolean
@@ -7646,7 +7646,7 @@ function optionsLoadingOf(column: { meta?: unknown } | undefined): boolean
   또는 `avg`)가 있어야 한다. 없으면 `null`.
 
 ```ts
-function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn?: FooterTotalFn): number | null
+function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn?: FooterTotalFn): number | string | null
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
@@ -7655,7 +7655,7 @@ function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn?: FooterT
 | `columnId` | `string` | 해당 없음 (필수) | 열 id. |
 | `fn?` | `FooterTotalFn` | `"sum"` | 집계 함수. 기본 `"sum"`. |
 
-반환: `number \| null` — 값, 셀 수 없으면 `null`.
+반환: `number \| string \| null` — 값, 셀 수 없으면 `null`. number 가 담지 못하는 합계 · 최소 · 최대는 글자다.
 
 관련: [`FooterTotalContext`](api-engine.md#footertotalcontext) · [`FooterTotalFn`](api-engine.md#footertotalfn)
 
@@ -7683,7 +7683,7 @@ function paginateRows<T>(rows: T[], pagination: Pagination | undefined): T[]
 
 ### `paginationSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 페이지네이션 계약 — 현재 페이지는 검색 상태가, 총 건수는 데이터가 안다.
 둘을 합쳐야 비로소 `PaginationSource` 가 성립한다.
@@ -7703,7 +7703,7 @@ function paginationSource<T extends RowData>(search: TableSearch<T>, data: Table
 
 ### `paginationSourceFromTable`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 TanStack 테이블 인스턴스에서 `PaginationSource` 를 만든다 — 쪽 상태와 행 수(`getRowCount`)를 읽고, 쪽 이동은 인스턴스에 맡긴다.
 
@@ -8071,7 +8071,7 @@ function relationColumnsOf(column: ColumnMetaSource): readonly RelationField[] |
 함수 · `packages/core/src/columns/relation.ts`
 
 하위 컬럼·연산자에 맞는 기본값 —
-text `""` · number `0` · boolean `true` · select 첫 선택지 · isNull 계열 `true`.
+text `""` · number `0` · boolean `true` · select 첫 선택지 · 값을 안 쓰는 연산자 `true`.
 
 ```ts
 function relationConditionDefaultValue(column?: RelationField, operator?: RelationConditionOperator): RelationCondition["value"]
@@ -8493,7 +8493,7 @@ function selectOptionsOf(column: ColumnMetaSource): SelectOption[] | undefined
 
 ### `selectionSourceFromTable`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 TanStack 테이블 인스턴스에서 `SelectionSource` 를 만든다 — 지금 쪽의 고른 행에 다른 쪽에서 고른 행까지 더해 낸다.
 전체 선택 · 판정은 보이는 쪽 기준이고, `deselectAll` 은 다른 쪽 선택까지 지운다.
@@ -8742,7 +8742,7 @@ function toAiColumnType<T extends RowData>(column: TableColumnDef<T, any>): AiCo
 
 ### `toContentSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 테이블 인스턴스나 `ContentSource` 를 받아 `ContentSource` 로 맞춘다 — 컴포넌트 진입점에서 한 번 부른다.
 
@@ -8777,7 +8777,7 @@ function toDateOnly(value: unknown): unknown
 
 ### `toFilterSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 컴포넌트 진입점에서 한 번 정규화한다
 
@@ -8833,7 +8833,7 @@ function toNumber(value: unknown): unknown
 
 ### `toPaginationSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 테이블 인스턴스나 `PaginationSource` 를 받아 `PaginationSource` 로 맞춘다 — 컴포넌트 진입점에서 한 번 부른다.
 
@@ -8870,7 +8870,7 @@ function toRegistry<Def extends { id: string }>(value: Def[] | Registry<Def> | u
 
 ### `toSelectionSource`
 
-함수 · `packages/core/src/adapters/sources.ts`
+함수 · `packages/core/src/sources.ts`
 
 테이블 인스턴스나 `SelectionSource` 를 받아 `SelectionSource` 로 맞춘다 — 컴포넌트 진입점에서 한 번 부른다.
 
@@ -9185,7 +9185,7 @@ function useUrlSync<T extends RowData>(search: TableSearch<T>, options?: UseUrlS
 
 ### `valueKeyOf`
 
-함수 · `packages/core/src/pivot/runClientPivot.ts`
+함수 · `packages/core/src/pivot/axes.ts`
 
 값 명세의 키 — `alias` 가 있으면 그것, 없으면 `source_AGG`(`amount_SUM`). `agg: "sum"` 이어도 `amount_SUM` 이다.
 

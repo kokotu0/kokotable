@@ -12,7 +12,7 @@ import type { CellAlign } from "../cellAlign";
 import { resolveTableProps, type GroupCountDisplay, type GroupedColumnMode, type GroupRowLayout } from "../config";
 import { resolveDensity, type Density, type DensitySpec } from "../density";
 import { useStableProps } from "../stableProps";
-import { isDisplayColumnId, ROW_EXPAND_COLUMN_ID } from "../displayColumnIds";
+import { isDisplayColumnId, ROW_EXPAND_COLUMN_ID } from "../columns/displayColumnIds";
 import { groupLevelNames } from "./useGroupRow";
 import type { KokoTableLabels } from "../labels";
 import { useKokoHeadlessConfig } from "../provider";
@@ -20,7 +20,7 @@ import { slotClassName } from "../slots";
 import { arrangeGroupedColumns, declaredLeafRank } from "./columns";
 import { editingOf, useTableEditing, type EditingOptions, type UseTableEditingReturn } from "./useTableEditing";
 import { bundleOfInput, type TableInput } from "../tableInput";
-import { contentSource } from "../../../../core/src/adapters/sources";
+import { contentSource } from "../../../../core/src/sources";
 import { recordsOf } from "../../../../core/src/rows/rowModel";
 import { virtualWindow, type VirtualColumns, type VirtualRows, type VirtualWindow } from "./virtual";
 

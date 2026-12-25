@@ -16,7 +16,7 @@ import { reshapeForOperator } from "./reshape";
 import { BUILTIN_FILTER_KINDS } from "./kinds";
 
 // 값 모양을 연산자 이름으로 옮기는 것은 내장 kind 에만 — 사용자 kind 는 자기 값 모양을 스스로 정한다.
-// id 로 본다: `withEditor`·`registerBuiltinEditors` 는 내장 kind 의 사본을 만든다(id 는 같다)
+// id 로 본다: `withEditor` 는 내장 kind 의 사본을 만든다(id 는 같다)
 const BUILTIN_KIND_IDS = new Set<string>(BUILTIN_FILTER_KINDS.map((kind) => kind.id));
 
 /** 치는 동안 값이 넘어오는 내장 입력의 종류 — 지연을 정하지 않으면 글자마다 조회하지 않게 기본 지연을 둔다 */

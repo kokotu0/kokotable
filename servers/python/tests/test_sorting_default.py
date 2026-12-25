@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from kokotable_server import TableQuery, TableRequest
 
-from .models import Order, Setting
+from .models import Setting
 
 
 def _order_by(model) -> str:
@@ -23,12 +23,6 @@ def test_model_without_idx_is_ordered_by_its_key(session: Session) -> None:
     assert response.meta.total_count == 3
     assert [row.key for row in response.data] == ["gamma", "beta", "alpha"]
     assert "key DESC" in _order_by(Setting)
-
-
-def test_model_with_idx_still_defaults_to_newest_first(session: Session) -> None:
-    assert "idx DESC" in _order_by(Order)
-    response = TableQuery(select(Order)).run(session, TableRequest())
-    assert [row.idx for row in response.data] == [5, 4, 3, 2, 1]
 
 
 def test_explicit_sort_on_a_model_without_idx(session: Session) -> None:

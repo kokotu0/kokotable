@@ -79,7 +79,7 @@ const columns = defineColumns<Order>([
 
 | `type` | 비교 방법(첫 항목이 처음 값) |
 |---|---|
-| `text` | `contains` · `notContains` · `equals` · `notEquals` |
+| `text` | `contains` · `notContains` · `equals` · `notEquals` · `startsWith` · `endsWith` · `empty` · `notEmpty` |
 | `number` | `equals` · `notEquals` · `greaterThan` · `lessThan` · `greaterThanOrEqualTo` · `lessThanOrEqualTo` |
 | `boolean` | `equals` · `notEquals` |
 | `select` | `equals`. 선택지에서 하나를 고릅니다. |
@@ -159,9 +159,9 @@ export const columns = defineColumns<Order>([
 
 - 클라이언트 모드에서는 행에 자식 목록이 들어 있어야 합니다.
 - 자식이 없는 행은 ‘하나라도’와 ‘모두’에 맞지 않습니다.
-- 자식의 필드에 값이 없으면 `isNull`과 `isNotNull` 말고는 어떤 비교에도 맞지 않습니다.
-- 서버 모드에서 비교할 값으로 `null`을 보내면 400입니다. 빈 값은 `isNull`로 찾으세요.
-- `contains`는 대소문자를 무시합니다. `equals`는 두 값이 숫자로 읽히면 숫자로 비교합니다.
+- 자식의 필드에 값이 없으면 `isNull`과 `empty` 말고는 어떤 비교에도 맞지 않습니다. `empty`는 빈 문자열과 띄어쓰기만 있는 값에도 맞습니다.
+- 서버 모드에서 비교할 값으로 `null`을 보내면 400입니다. 빈 값은 `isNull`이나 `empty`로 찾으세요.
+- `contains` · `startsWith` · `endsWith`는 대소문자를 무시합니다. `equals`는 두 값이 숫자로 읽히면 숫자로 비교합니다.
 - 표에는 보이지 않고 필터에만 쓰려면 `key` 대신 `id`를 적고 `hidden: "always"`를 주세요.
 
 <a id="주문에-연결된-고객-한-명의-등급으로-거르기"></a>

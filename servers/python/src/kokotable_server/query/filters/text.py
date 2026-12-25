@@ -7,6 +7,8 @@ from sqlalchemy import ColumnElement, String, and_, cast, func, or_
 
 # 값을 소비하지 않는 연산자 — 글리프가 와도 파싱하지 않는다
 VALUELESS_OPERATORS = ("empty", "notEmpty")
+# `empty` 의 값이 이 글자면 방향이 뒤집힌다
+FALSE_TEXTS = ("False", "false", "0")
 
 #: LIKE 이스케이프 문자(백슬래시 한 글자). SQLite 에는 기본 이스케이프가 없고 PostgreSQL 은
 #: 백슬래시가 기본이라, 명시해야 양쪽이 같은 뜻이 된다 (`ilike(pattern, escape=LIKE_ESCAPE)`).
@@ -82,7 +84,7 @@ class TextFilter(BaseFilter[TextOperator]):
             return column_str == str_value
         elif operator == "notEquals":
             return column_str != str_value
-        elif operator == "empty" and str_value not in ("False", "false", "0"):
+        elif operator == "empty" and str_value not in FALSE_TEXTS:
             # NULL이거나 빈 문자열이거나 공백만 있는 경우
             return or_(column == None, column_str == "", func.trim(column_str) == "")
         elif operator == "notEmpty" or operator == "empty":

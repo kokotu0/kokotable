@@ -1,7 +1,7 @@
 import { sql, type RawBuilder, type SqlBool, type AliasedRawBuilder } from "kysely";
 import { formatDate, formatDateTime, wallFromLocalDate } from "./query/filters/date.js";
 import type { GroupNode } from "./query/grouping/group.js";
-import { type Scope, ROOT, ref, tableFieldSql } from "./query/scope.js";
+import { type Scope, ROOT, isLive, ref, tableFieldSql } from "./query/scope.js";
 import { type ColumnType, fieldType, type RelationDefinition } from "./table.js";
 
 /** DB 가 준 시각 → 응답의 ISO 글자('2026-01-10T09:00:00') — Python 응답 모델이 내는 꼴. */
@@ -135,7 +135,7 @@ export async function materializeRows(
       });
       const conditions: RawBuilder<SqlBool>[] = [];
       if (relation.kind === "oneToMany" && relation.softDelete && !scope.options.loadDeleted) {
-        conditions.push(sql<SqlBool>`${ref(alias, relation.softDelete)} = ${scope.dialect.falseLiteral}`);
+        conditions.push(isLive(alias, relation.softDelete));
       }
       let query = scope.db
         .selectFrom(`${relation.table.name} as ${alias}`)

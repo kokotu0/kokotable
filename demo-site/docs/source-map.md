@@ -7,7 +7,8 @@ kokotable의 소스를 읽거나 고칠 때 어느 폴더를 열어야 하는지
 | 폴더 | 들어 있는 것 |
 |---|---|
 | `packages/core/src` | 표의 계산과 상태. 화면은 없습니다. [아래](#열과-행-정의-찾기)에서 폴더별로 설명합니다. |
-| `packages/renderers/core/src` | 네 키트가 함께 쓰는 화면. 표 화면은 `view/`, 기본 HTML 컴포넌트는 `html/`, 화면의 문구는 `labels.ts`에 있습니다. |
+| `packages/table` | 표 화면. 네 키트가 함께 쓰고 `kokotable/table`로 나갑니다. |
+| `packages/renderers/core/src` | 화면을 만드는 훅과 렌더러 계약. 기본 HTML 컴포넌트는 `html/`, 화면의 문구는 `labels.ts`에 있습니다. |
 | `packages/renderers/{mui,shadcn,tailwind,mantine}/src` | 키트마다 다른 컴포넌트와 렌더러 객체(`renderer.tsx`) |
 | `packages/registry/shadcn` | shadcn CLI로 앱에 복사하는 컴포넌트 |
 | `servers/{python,node,rust,java}/src` | [백엔드](backend-contract.md). 네 폴더의 구성이 같습니다. 필터는 `query/filters`, 그룹은 `query/grouping`, 피벗은 `pivot`에 있습니다. |

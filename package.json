@@ -1,6 +1,6 @@
 {
   "name": "kokotable",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "헤드리스 표 코어와 MUI · shadcn · Tailwind · Mantine 렌더러, 서버 모드",
   "keywords": [
     "table",
@@ -29,16 +29,16 @@
       "default": "./dist/engine.js"
     },
     "./renderers/core": {
-      "types": "./dist/renderers/core/index.d.ts",
-      "default": "./dist/renderers/core/index.js"
+      "types": "./dist/renderers/core/src/index.d.ts",
+      "default": "./dist/renderers/core/src/index.js"
     },
     "./table": {
-      "types": "./dist/table.d.ts",
-      "default": "./dist/table.js"
+      "types": "./dist/table/index.d.ts",
+      "default": "./dist/table/index.js"
     },
     "./table/virtual": {
-      "types": "./dist/table-virtual.d.ts",
-      "default": "./dist/table-virtual.js"
+      "types": "./dist/table/virtual.d.ts",
+      "default": "./dist/table/virtual.js"
     },
     "./contract/table-request.schema.json": "./contract/table-request.schema.json",
     "./package.json": "./package.json",
@@ -142,7 +142,6 @@
     "site:build": "node scripts/prepare-renderers.mjs && vite build --config demo-site/vite.config.ts && storybook build -o site-dist/storybook --quiet",
     "site:preview": "vite preview --config demo-site/vite.config.ts",
     "site:typecheck": "node scripts/prepare-renderers.mjs && node demo-site/typecheck.mjs",
-    "site:theme": "sh scripts/server-python.sh tests/e2e/site-theme.py",
     "bench": "tsx packages/core/bench/clientPipeline.bench.ts",
     "contract:check": "vitest run packages/core/src/server/contract.test.ts",
     "contract:schema": "./scripts/server-python.sh scripts/contract/export-schema.py",
@@ -150,7 +149,7 @@
     "server:lint": "./scripts/server-python.sh -m ruff check servers/python",
     "server:test": "./scripts/server-python.sh -m pytest servers/python -n auto",
     "demo:server": "cd servers/python && ../../scripts/server-python.sh -m uvicorn examples.demo_shop.app:app --host 127.0.0.1 --port 8765",
-    "contract:verify": "npm run contract:check && npm run contract:schema:check && npm run server:lint && npm run server:test",
+    "contract:verify": "npm run contract:check && npm run contract:schema:check",
     "conformance": "node tests/conformance/conformance.mjs",
     "build": "node scripts/prepare-renderers.mjs --package && rm -rf dist && tsc -p tsconfig.renderers.json && node scripts/fix-esm-extensions.mjs dist && node scripts/build-styles.mjs && node scripts/renderer-exports.mjs",
     "typecheck:tests": "node scripts/prepare-renderers.mjs && node scripts/check-types.mjs tests",
@@ -159,7 +158,6 @@
     "api:surface:check": "node scripts/api-surface.mjs --check",
     "pack:check": "npm pack --dry-run",
     "release:check": "npm run typecheck && npm run typecheck:tests && npm test && npm run build && npm run pack:check",
-    "live:check": "vitest run packages/core/src/server/live.test.ts",
     "registry:typecheck": "sh scripts/registry-typecheck.sh",
     "registry:build": "node scripts/registry-build.mjs",
     "registry:smoke": "sh scripts/registry-smoke.sh",

@@ -132,7 +132,7 @@ impl Ctx<'_> {
         Ok(self.text_term(scalar, op, &text))
     }
 
-    fn text_term(&self, scalar: &Scalar, op: &str, text: &str) -> Expr {
+    pub(super) fn text_term(&self, scalar: &Scalar, op: &str, text: &str) -> Expr {
         let column = scalar.expr.clone();
         let as_text = self.cast_text(column.clone(), scalar.kind);
         let trimmed = || custom(self.dialect, "TRIM($1)", [as_text.clone()]);

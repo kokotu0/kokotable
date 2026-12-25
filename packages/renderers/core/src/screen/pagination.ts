@@ -2,7 +2,7 @@
 import { useCallback, useState } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { AnyPaginationSource } from "../../../../core/src/types/table";
-import { paginationSource, toPaginationSource } from "../../../../core/src/adapters/sources";
+import { paginationSource, toPaginationSource } from "../../../../core/src/sources";
 import { bundleOf } from "../../../../core/src/options/instance";
 import type { TableMore } from "../../../../core/src/pagination/infinite";
 import { useTableLabels } from "../provider";

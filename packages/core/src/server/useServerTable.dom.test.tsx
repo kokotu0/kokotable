@@ -393,6 +393,20 @@ describe("처음 펼침(initialExpandDepth)과 조건 변경", () => {
   });
 });
 
+it("펼친 두 그룹에 함께 나온 행을 고르면 고른 행은 한 번만 나온다", async () => {
+  const getRows = async (request: TableRequest): Promise<TableResponse<Row>> => {
+    if (request.groupExpansion?.path.length) return { data: [ALL[0]!], meta: { total_count: 1 } };
+    return {
+      data: [], meta: { total_count: 2 },
+      groups: { nodes: ["의자", "책상"].map((value) => ({ group_key: "status", group_value: value, count: 1, aggregates: {} })) },
+    };
+  };
+  const { result } = renderHook(() => useKokoTable<Row>({ getRows, columns, select: true, features: { group: true }, initial: { groupBy: ["status"], expand: 1 } }));
+  await waitFor(() => expect(result.current.tanstack.getCoreRowModel().rows).toHaveLength(2));
+  act(() => { result.current.selection.set(["1"]); });
+  expect(result.current.selection.rows).toEqual([ALL[0]]);
+});
+
 describe("하위 펼치기와 조건 변경", () => {
   /** 두 단계 그룹(팀 · 부) — 최상위와 하위의 답을 손으로 푼다 */
   function setup() {

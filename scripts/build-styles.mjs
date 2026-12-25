@@ -1,4 +1,4 @@
-// Tailwind 없는 앱이 불러오는 dist/styles.css 를 만든다. 원본은 scripts/styles.css, 훑는 곳은 theme.css 의 @source(dist/renderers).
+// Tailwind 없는 앱이 불러오는 dist/styles.css 를 만든다. 원본은 scripts/styles.css, 훑는 곳은 theme.css 의 @source(dist/renderers · dist/table).
 import { build } from "vite";
 import tailwind from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
@@ -16,7 +16,7 @@ await build({
 });
 const css = readFileSync("dist/styles.css", "utf8");
 // 표 화면 유틸리티와 koko-* 안쪽 초기화가 들어 있고, 앱 전체를 바꾸는 Preflight 는 없어야 한다
-for (const name of [".flex-col", ".contents{", ".bg-popover", ".text-muted-foreground", "[class*=koko-] *):before"]) {
+for (const name of [".flex-col", ".gap-x-3", ".contents{", ".bg-popover", ".text-muted-foreground", "[class*=koko-] *):before"]) {
   if (!css.includes(name)) throw Error("dist/styles.css 에 " + name + " 없음");
 }
 if (/text-size-adjust|file-selector-button|(^|[},])\s*(html|body)\s*[,{]/.test(css)) throw Error("dist/styles.css 에 Preflight");

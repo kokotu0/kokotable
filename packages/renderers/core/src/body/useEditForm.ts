@@ -6,7 +6,7 @@ import type { OptionLabels } from "../../../../core/src/columns/optionLabels";
 import { columnDataType } from "../../../../core/src/columns/read";
 import type { EditSpec } from "../../../../core/src/types/column";
 import { getValue } from "../../../../core/src/utils/getValue";
-import { isDisplayColumnId } from "../displayColumnIds";
+import { isDisplayColumnId } from "../columns/displayColumnIds";
 import { useTableLabels } from "../provider";
 import { errorMessageOf, sameEditValue } from "./useTableEditing";
 

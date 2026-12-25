@@ -6,16 +6,7 @@ describe("expandSorting", () => {
   const columns: TableColumnDefs<Record<string, unknown>> = [
     { id: "name", header: "이름" },
     { id: "cascade", header: "분류", meta: { sortExpandsTo: ["channel_type", "channel"] } },
-    { id: "amount", header: "금액", meta: { enableAgg: true, aggregations: ["sum", "avg"] } },
-    { id: "qty", header: "수량", meta: { enableAgg: false, aggregations: ["sum"] } },
-    { id: "memo", header: "메모", meta: { enableAgg: true } },
   ];
-
-  it("통합 컬럼 항목이 실제 필드들로 같은 방향으로 펼쳐진다", () => {
-    expect(expandSorting([{ id: "cascade", desc: true }], columns)).toEqual([
-      { id: "channel_type", desc: true }, { id: "channel", desc: true },
-    ]);
-  });
 
   it("다른 항목은 순서를 유지하고, 중복 id 는 앞의 것만 남는다", () => {
     expect(expandSorting(

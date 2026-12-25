@@ -2,7 +2,7 @@ import type { Column, Row, RowData, Table } from "@tanstack/react-table";
 import { formatLocaleNumber } from "../../../../core/src/defaults";
 import { tableLocaleOf } from "../../../../core/src/tableLocale";
 import type { GroupCountDisplay, GroupedColumnMode } from "../config";
-import { isDisplayColumnId, ROW_ACTIONS_COLUMN_ID } from "../displayColumnIds";
+import { isDisplayColumnId, ROW_ACTIONS_COLUMN_ID } from "../columns/displayColumnIds";
 
 /**
  * 그룹 컬럼 배치 — 렌더 순서만 바꾼다.

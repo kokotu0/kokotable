@@ -183,7 +183,7 @@ impl<'a> Ctx<'a> {
         if relation.kind == RelationKind::OneToMany
             && let Some(deleted) = &relation.soft_delete
         {
-            select.and_where(Self::col(&relation.name, deleted).eq(self.sql_bool(false)));
+            select.and_where(is_live(self.dialect, Self::col(&relation.name, deleted)));
         }
         select
     }
@@ -214,6 +214,11 @@ impl<'a> Ctx<'a> {
     }
 }
 
+/// 지우지 않은 행 — 참인 행만 빠진다. 빈 값은 지우지 않은 것이다.
+fn is_live(dialect: Dialect, column: Expr) -> Expr {
+    custom(dialect, "$1 IS NOT TRUE", [column])
+}
+
 fn shown(path: &str) -> String {
     if path.chars().count() <= 80 {
         path.to_string()
@@ -226,7 +231,7 @@ impl<'a> Ctx<'a> {
     /// 서버가 늘 거는 조건 — 요청과 상관없이 볼 수 있는 행의 범위다(지금은 soft delete).
     /// 범위 조건이 더 생기면 여기에만 더한다.
     pub fn server_conditions(&self) -> Vec<Expr> {
-        self.table.soft_delete.iter().map(|column| self.root(column).eq(self.sql_bool(false))).collect()
+        self.table.soft_delete.iter().map(|column| is_live(self.dialect, self.root(column))).collect()
     }
 
     // ── 경로 ──────────────────────────────

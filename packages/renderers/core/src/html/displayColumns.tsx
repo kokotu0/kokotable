@@ -8,7 +8,7 @@ import {
 } from "../body";
 import {
   DISPLAY_COLUMN_CONTENT_WIDTH, displayColumnId, ROW_ACTIONS_COLUMN_ID, ROW_EXPAND_COLUMN_ID, ROW_NUMBER_COLUMN_ID, ROW_SELECT_COLUMN_ID,
-} from "../displayColumnIds";
+} from "../columns/displayColumnIds";
 import { useRenderer } from "../renderer";
 import type { DisplayColumnOptions } from "../screen";
 import { htmlComponents } from "./components";

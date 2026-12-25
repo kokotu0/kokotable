@@ -15,7 +15,6 @@ from fastapi import Depends, FastAPI, Header
 from pydantic import ConfigDict
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import registry
-from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel
 
 from kokotable_server import Field, Records, partial
@@ -34,7 +33,7 @@ class Order(Base, table=True):
     order_no: str = Field(unique=True)
     memo: Optional[str] = None
     tenant_idx: int
-    version: int = 1  # 저장할 때마다 Records 가 1 올린다
+    version: int = Field(default=1, version=True)  # 저장할 때마다 Records 가 1 올린다
     deleted: bool = Field(default=False, deleted=True)
     lines: List["OrderLine"] = Relationship(back_populates="order")
 
@@ -73,10 +72,6 @@ class OrderIn(SQLModel):
 OrderPatch = partial(OrderIn)  # 고칠 칸만 보내는 모델
 
 
-class OrderNew(OrderIn):
-    tenant_idx: int
-
-
 # ── 응답 모양 ───────────────────────────────────────────
 class LineRow(SQLModel):
     idx: int
@@ -93,7 +88,8 @@ class OrderRow(SQLModel):
 
 
 # ── DB 와 세션 ──────────────────────────────────────────
-engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+# 파일 DB 라야 요청마다 연결이 따로 열린다. 연결을 나눠 쓰면 한 요청의 commit 이 다른 요청의 저장까지 확정한다
+engine = create_engine("sqlite:///orders.db")
 # SQLite 는 켜야 외래 키를 지킨다. PostgreSQL 은 필요 없다
 event.listen(engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
 Base.metadata.create_all(engine)
@@ -119,7 +115,7 @@ Tenant = Annotated[int, Depends(current_tenant)]
 
 # ── 라우트 ──────────────────────────────────────────────
 app = FastAPI(title="kokotable editing")
-records = Records(Order, version="version")
+records = Records(Order)
 
 
 @app.get("/api/orders/{idx}", response_model=OrderRow)
@@ -129,7 +125,7 @@ def read_order(idx: int, session: Db, where=Depends(mine)):
 
 @app.post("/api/orders")
 def create_order(data: OrderIn, session: Db, tenant: Tenant) -> int:
-    key = records.create(session, OrderNew(**data.model_dump(exclude_unset=True), tenant_idx=tenant))
+    key = records.create(session, data, tenant_idx=tenant)
     session.commit()
     return key
 

@@ -1,11 +1,11 @@
 import { sql, type RawBuilder, type SqlBool } from "kysely";
-import { escapeLike } from "../../dialect.js";
 import { PathError, pyRepr, pyStr } from "../../errors.js";
 import type { Field, Scope } from "../scope.js";
 import { readBoolean } from "./boolean.js";
 import { and, or, not, category, rejectSizeOperator } from "./common.js";
 import { parseDateBound, storedMoments } from "./date.js";
 import { rejectUncastable } from "./number.js";
+import { textTerm } from "./text.js";
 
 const RELATION_CONDITION_OPERATORS: Record<string, string> = {
   equals: "=",
@@ -57,7 +57,7 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
       const target = scope.field(`${field.path}.${condition.column}`);
       if (target.kind !== "value") throw new PathError(`관계 필터 조건의 컬럼을 찾을 수 없습니다: ${pyRepr(condition.column)}`);
       if (condition.value !== null && typeof condition.value === "object") throw new PathError("관계 필터 조건의 값은 목록이나 객체일 수 없습니다");
-      if (condition.value === null && condition.operator !== "isNull") throw new PathError("비교 값이 비어 있다");
+      if (condition.value === null && !["isNull", "empty", "notEmpty"].includes(condition.operator)) throw new PathError("비교 값이 비어 있다");
       rejectSizeOperator(`${field.path}.${condition.column}`, target.type, condition.operator);
       const expr = target.sql;
       const dialect = scope.dialect;
@@ -73,13 +73,15 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
         if (typeof raw === "string" && raw.trim() === "") return dialect.value(null);
         return dialect.number(Number(raw));
       };
-      // 부분 일치는 글자로, 대소문자를 가리지 않는다(열 필터의 contains 와 같다) — 숫자 칸도 글자로 본다
-      const like = () => dialect.ilike(sql`lower(${dialect.castText(expr)})`, `%${escapeLike(pyStr(condition.value))}%`) as RawBuilder<SqlBool>;
       switch (condition.operator) {
         case "contains":
-          return like();
         case "notContains":
-          return not(like());
+        case "startsWith":
+        case "endsWith":
+        case "empty":
+        case "notEmpty":
+          // 글자 열의 필터와 같다 — 숫자 칸도 글자로 보고 대소문자를 가리지 않는다
+          return textTerm(dialect, expr, condition.operator, pyStr(condition.value));
         case "isNull":
           return condition.value === true ? sql<SqlBool>`${expr} IS NULL` : sql<SqlBool>`${expr} IS NOT NULL`;
         default: {
@@ -101,5 +103,7 @@ export function relationCondition(scope: Scope, field: Extract<Field, { kind: "r
   }
   const anyChild = scope.exists(relation);
   if (exists.length === 0) return anyChild;
-  return operator === "hasAll" ? and([anyChild, ...exists]) : or(exists);
+  if (operator === "hasAll") return and([anyChild, ...exists]);
+  // 하나만 연결된 행은 LEFT JOIN 이라, 연결된 행이 없어도 빈 값 조건에 맞는다
+  return relation.kind === "oneToMany" ? or(exists) : and([anyChild, or(exists)]);
 }

@@ -566,6 +566,8 @@ export interface KokoUiLabels {
   periodLast90days: string;
   /** 상대 기간 「최근 12개월」. */
   periodLast12months: string;
+  /** 앱이 `PERIODS` 에 더한 기간의 이름 — 기간 토큰 → 문구. 고르는 목록에는 그 기간이 걸려 있을 때만 나온다 */
+  periodNames?: Partial<Record<string, string>>;
   /** 분기 고르기 칸의 이름 「분기」 (`dateFilterMode: "quarter"`) */
   dateUnitQuarter: string;
   /** 분기 선택지 — `dateQuarterLabel(1)` → "1분기" */
@@ -1373,11 +1375,13 @@ const PERIOD_LABEL_KEYS: Record<string, keyof KokoUiLabels> = {
   last90days: "periodLast90days", last12months: "periodLast12months",
 };
 
-/** 상대 기간 토큰의 문구 — 모르는 토큰은 토큰 그대로
+/** 상대 기간 토큰의 문구 — 앱이 더한 기간은 `periodNames` 의 이름, 모르는 토큰은 토큰 그대로
  * @param ui - 문구를 읽을 UI 라벨.
- * @param token - `PERIOD_TOKENS` 의 하나(`"thisMonth"` 등).
+ * @param token - `PERIODS` 의 키(`"thisMonth"` 등).
  */
-export function periodLabel(ui: KokoUiLabels, token: string): string {
+export function periodLabel(ui: Partial<KokoUiLabels>, token: string): string {
+  const named = ui.periodNames?.[token];
+  if (named) return named;
   const key = PERIOD_LABEL_KEYS[token];
   const label = key ? ui[key] : undefined;
   return typeof label === "string" ? label : token;

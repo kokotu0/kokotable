@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState, type CompositionEvent, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type CompositionEvent, type KeyboardEvent } from "react";
 import type { FilterField } from "../../../../core/src/filters/filter";
 import { OP_SYMBOLS, textLogicError } from "../../../../core/src/filters/text";
 import { isValuelessOperator } from "../../../../core/src/filters/operators";

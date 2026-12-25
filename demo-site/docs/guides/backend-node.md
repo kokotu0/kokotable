@@ -15,7 +15,7 @@ Node 24 이상이 필요합니다. 아직 npm에 올리지 않아 저장소에�
 ```bash
 git clone https://github.com/kokotu0/kokotable.git
 (cd kokotable/servers/node && npm ci && npm pack)
-npm install ./kokotable/servers/node/kokotable-server-0.103.0.tgz kysely@0.29 better-sqlite3
+npm install ./kokotable/servers/node/kokotable-server-1.4.0.tgz kysely@0.29 better-sqlite3
 ```
 
 PostgreSQL을 쓰면 `better-sqlite3` 대신 `pg@8`을 설치합니다. 아래의 서버 예제까지 따라 하려면 `npm install express@5`도 실행하세요. Kysely는 0.28과 0.29를 지원합니다. 이 패키지는 ESM이므로 앱에서도 `import`로 불러오세요.
@@ -85,7 +85,7 @@ export const orders = defineTable({
 | `primaryKey` | 기본 키 열 | `idx` |
 | `computed` | 계산 열. 사칙연산 식이나 Kysely 식을 돌려주는 함수로 적습니다. 필터, 정렬, 그룹, 집계에도 쓸 수 있습니다. | 없음 |
 | `relations` | 연결된 테이블([아래](#관계)) | 없음 |
-| `softDelete` | 삭제 표시 열. 참인 행은 모든 조회에서 빠집니다. | 없음 |
+| `softDelete` | 삭제 표시 열. 참인 행은 모든 조회에서 빠집니다. 빈 값(NULL)은 지우지 않은 행입니다. | 없음 |
 | `globalSearch` | 전역 검색에서 찾을 열 | 허용한 `text` · `enum` 열 |
 | `aggregations` | [직접 만든 집계](#직접-만든-집계) | 없음 |
 
@@ -388,7 +388,7 @@ export const p90: GroupAggregation = {
 | 1:N 관계의 열로 그룹이나 피벗을 요청 | 400 | [자식의 값으로 묶고 부모는 그룹마다 한 번만 셈](grouping.md#품목의-열로-묶을-때) |
 | 목록을 [`reduce`](computed-columns.md#목록의-값을-하나로-줄이기--reduce)로 줄인 열, [목록 안의 목록](filters-structured.md#목록-안의-목록에-조건-걸기)에 거는 필터 | 400 | 지원 |
 | 사용자별 조건(`where`)을 빠뜨렸을 때 | 모든 행을 조회. 알려 주지 않음 | 라우터에서는 오류 |
-| 등록, 수정, 삭제 | 없음 | [`Records`](backend-python-api.md#한-건-읽기와-저장) |
+| 등록, 수정, 삭제 | 없음 | [`Records`](records.md) |
 | 조회할 수 있는 관계 | `customer.name`과 `items.product.name`까지 | 세 단계까지 |
 | [선형 필터](filters-structured.md)의 대상 | 연결된 행에 바로 있는 열 | 그 행에 연결된 열까지 |
 

@@ -106,6 +106,14 @@ pub fn tables() -> Vec<Table> {
             .column("no", ColumnType::Text)
             .enum_column("status", ["대기", "완료"])
             .column("amount", ColumnType::Integer)
+            .hidden_column("customer_idx", ColumnType::Integer)
+            .relation(
+                Relation::many_to_one("customer", "customers", "customer_idx", "idx")
+                    .column("idx", ColumnType::Integer)
+                    .column("name", ColumnType::Text)
+                    .column("grade", ColumnType::Enum)
+                    .column("region", ColumnType::Text),
+            )
             .relation(
                 Relation::one_to_many("lines", "shipment_lines", "idx", "shipment_idx")
                     .column("idx", ColumnType::Integer)

@@ -5,7 +5,7 @@ import {
   useTableExport, type CsvOptions, type ExportAdapter, type ExtractedTableData, type TableExport,
 } from "../../../../core/src/addons/exportData";
 import type { DataTable } from "../../../../core/src/types/table";
-import { toSelectionSource } from "../../../../core/src/adapters/sources";
+import { toSelectionSource } from "../../../../core/src/sources";
 import { useExportFormatters } from "../useExportFormatters";
 
 /** `useExport` 의 입력. */

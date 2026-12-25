@@ -2,7 +2,7 @@
 
 kokotable의 서버 모드(`useKokoTable({ getRows })`)가 보내는 `TableRequest`를 SQL로 바꿔 `TableResponse`를 돌려주는 **Node 백엔드**입니다. 쿼리는 [Kysely](https://kysely.dev)로 만들고 SQLite(better-sqlite3)와 PostgreSQL(pg)에서 실행합니다. 처음 쓴다면 [Node 백엔드 안내서](../../demo-site/docs/guides/backend-node.md)부터 읽으세요.
 
-웹 프레임워크에 의존하지 않습니다. `runTableRequest`는 본문을 받아 결과 객체를 돌려주고, Express는 `examples/`에서만 씁니다. 기준 구현인 Python 서버와 결과가 같은지는 [공통 시험 묶음](#공통-시험-묶음-돌리기) 665건으로 확인합니다.
+웹 프레임워크에 의존하지 않습니다. `runTableRequest`는 본문을 받아 결과 객체를 돌려주고, Express는 `examples/`에서만 씁니다. 기준 구현인 Python 서버와 결과가 같은지는 [공통 시험 묶음](#공통-시험-묶음-돌리기) 676건으로 확인합니다.
 
 | 저장소 폴더 | 내용 |
 |---|---|
@@ -19,7 +19,7 @@ kokotable의 서버 모드(`useKokoTable({ getRows })`)가 보내는 `TableReque
 # 앱 폴더에서 실행
 git clone https://github.com/kokotu0/kokotable.git
 (cd kokotable/servers/node && npm ci && npm pack)
-npm install ./kokotable/servers/node/kokotable-server-0.103.0.tgz kysely@0.29 better-sqlite3   # Postgres면 better-sqlite3 대신 pg@8
+npm install ./kokotable/servers/node/kokotable-server-1.4.0.tgz kysely@0.29 better-sqlite3   # Postgres면 better-sqlite3 대신 pg@8
 ```
 
 Node 24 이상, ESM입니다. `kysely`와 드라이버(`better-sqlite3` · `pg`)는 앱에 설치한 버전을 씁니다(peer).

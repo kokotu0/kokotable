@@ -1,7 +1,7 @@
 'use client';
 import { useState, type MouseEvent } from "react";
 import type { Row, RowData, Table } from "@tanstack/react-table";
-import { pageSelection, toSelectionSource } from "../../../../core/src/adapters/sources";
+import { pageSelection, toSelectionSource } from "../../../../core/src/sources";
 import type { TableRowAction } from "../../../../core/src/definition/types";
 import type { TableRowContext } from "../../../../core/src/definition/types";
 import type { AnySelectionSource } from "../../../../core/src/types/table";

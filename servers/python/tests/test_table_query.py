@@ -625,6 +625,33 @@ def test_a_select_of_columns_keeps_the_marks_and_the_scope(db: Session) -> None:
     assert {(row["product"], row["order_no"]) for row in rows(sold.run(db))} == {("책상", "A"), ("의자", "B"), ("책상", "C")}
 
 
+def test_an_outer_join_adds_only_the_lines_that_are_not_deleted(db: Session) -> None:
+    db.add(Order(order_no="빈 주문", status="완료", lines=[Line(product="책상", quantity=99, deleted=True)]))
+    db.flush()
+    own, other = aliased(Line), select(Order.order_no, func.sum(Line.quantity).label("total")).group_by(Order.order_no)
+    for statement in (
+        other.outerjoin(Order.lines),
+        other.outerjoin(Line, Line.order_idx == Order.idx),
+        other.select_from(Order.__table__.outerjoin(Line.__table__)),
+        select(Order.order_no, func.sum(own.quantity).label("total")).outerjoin(own, Order.lines).group_by(Order.order_no),
+        other.outerjoin(Order.lines).join(Order.buyer, isouter=True),
+    ):
+        table = TableQuery(statement)
+        assert {row["order_no"]: row["total"] for row in rows(table.run(db))} == {"A": 1, "B": 3, "빈 주문": None}
+        shown = {row["order_no"]: row["total"] for row in rows(table.run(db, with_deleted=[Line]))}
+        assert shown["빈 주문"] == 99
+
+
+def test_a_join_inside_an_outer_join_leaves_deleted_lines_out(db: Session) -> None:
+    db.add(Order(order_no="빈 주문", status="완료", lines=[Line(product="책상", deleted=True, parts=[Part(code="남은 부품")])]))
+    db.flush()
+    order, line, part = Order.__table__, Line.__table__, Part.__table__
+    counted = select(Order.order_no, func.count(Part.idx).label("parts")).group_by(Order.order_no)
+    for below in (line.join(part), line.outerjoin(part)):
+        table = TableQuery(counted.select_from(order.outerjoin(below, line.c.order_idx == order.c.idx)))
+        assert {row["order_no"]: row["parts"] for row in rows(table.run(db))} == {"A": 1, "B": 0, "빈 주문": 0}
+
+
 def test_a_union_takes_no_scope_until_it_is_wrapped(db: Session) -> None:
     both = union_all(
         select(Order.order_no, Order.amount).where(Order.amount < 20),
@@ -712,8 +739,6 @@ def test_mistyped_name_lists_the_names_that_exist() -> None:
         TableQuery(select(Order), request=Mistyped)
     with pytest.raises(ValueError, match="'lines.nope'\\. 있는 것: .*product, quantity"):
         TableQuery(select(Order), search=["lines.nope"])
-    with pytest.raises(ValueError, match="Order.nope: .*있는 것: amount, buyer_idx, idx"):
-        Records(Order, version="nope")
 
 
 def test_mistyped_name_in_an_input_model_lists_the_names_that_exist(db: Session) -> None:

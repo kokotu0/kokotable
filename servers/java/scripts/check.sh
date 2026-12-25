@@ -1,7 +1,6 @@
 #!/bin/sh
 # mvn package 뒤 servers/java에서 실행한다. 첫 인수로 쇼핑몰 DB를 주면 데모도 대조한다.
 set -eu
-node tests/layout.mjs
 if ! command -v initdb >/dev/null; then
     PATH="$(pg_config --bindir):$PATH"
 fi

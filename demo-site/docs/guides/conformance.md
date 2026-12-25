@@ -18,9 +18,9 @@
 
 <a id="구현별-실행기-찾기"></a>
 
-고정 사례는 모두 665건입니다. 서버는 665건을 모두, 브라우저는 그중 476건을 검사합니다. 나머지 189건은 숨긴 열이나 삭제 표시처럼 서버에만 있는 규칙입니다.
+고정 사례는 모두 676건입니다. 서버는 676건을 모두, 브라우저는 그중 487건을 검사합니다. 나머지 189건은 숨긴 열이나 삭제 표시처럼 서버에만 있는 규칙입니다.
 
-665건 가운데 29건은 [목록을 줄인 열](computed-columns.md#목록의-값을-하나로-줄이기--reduce)처럼 Python 서버에만 있는 기능을 씁니다. Node, Rust, Java 서버는 이 요청에 400으로 답하면 통과합니다.
+676건 가운데 29건은 [목록을 줄인 열](computed-columns.md#목록의-값을-하나로-줄이기--reduce)처럼 Python 서버에만 있는 기능을 씁니다. Node, Rust, Java 서버는 이 요청에 400으로 답하면 통과합니다.
 
 | 구현 | 실행하는 곳 | HTTP로도 실행 |
 |---|---|---|
@@ -102,7 +102,7 @@ CI에서는 `conformance`(Python), `server-node`, `server-rust`, `server-java` �
 | `global` · `global-fields` | 14 · 9 | 전역 검색, 검색할 열 목록 |
 | `sorting` · `pagination` | 13 · 7 | 여러 열 정렬, 빈 값과 동점의 순서, 페이지 |
 | `relation` | 70 (27) | 1:N 필터에서 부모를 한 번만 세기, `hasChild`, 관계 조건의 연산자, 수량 비교 |
-| `relation-regressions` | 32 (19) | 관계 조건의 값 형식, 선형 필터 |
+| `relation-regressions` | 34 (21) | 관계 조건의 값 형식, 선형 필터 |
 | `lists` | 35 (25) | 목록의 값을 하나로 줄인 열, 목록의 열로 묶기, 목록 안의 목록 |
 | `soft-delete` · `computed` | 4 (0) · 4 | 삭제 표시가 있는 행, 계산 열 |
 | `virtual` · `virtual-regressions` | 8 (7) · 29 (25) | 식 열의 식, 이름이 겹치는 식 열, 날짜 함수 |
@@ -259,4 +259,4 @@ tests/conformance/
 1. Python의 `servers/python/src/kokotable_server/request.py`에서 `TableRequest`를 고칩니다. 이 모델이 [계약 스키마](../backend-contract.md#계약-스키마)의 원본입니다.
 2. 계약 번호를 세 곳에서 함께 올립니다. `servers/python/src/kokotable_server/contract.py`와 `packages/core/src/contract.ts`의 `CONTRACT_VERSION`, `package.json`의 `koko.contractVersion`입니다.
 3. `npm run contract:schema`로 스키마 파일을 다시 만듭니다.
-4. `npm run contract:verify`로 프런트엔드가 만든 요청이 스키마, Pydantic, SQLite를 차례로 통과하는지 확인합니다.
+4. `npm run contract:verify`로 프런트엔드가 만든 요청이 스키마에 맞는지, 스키마가 Pydantic 모델과 같은지 확인하고, `npm run server:test`로 Python 서버가 그 요청에 답하는지 확인합니다.

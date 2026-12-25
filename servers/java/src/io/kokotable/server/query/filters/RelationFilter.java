@@ -32,8 +32,9 @@ final class RelationFilter {
             groups.add(relation.many() ? s.exists(relation, sql) : sql);
         }
         if (groups.isEmpty()) return any;
-        if (op.equals("hasAll")) groups.add(any);
-        return Common.join(groups, op.equals("hasAll"));
+        String matched = Common.join(groups, op.equals("hasAll"));
+        // 하나만 연결된 행은 LEFT JOIN 이라, 연결된 행이 없어도 빈 값 조건에 맞는다
+        return op.equals("hasAll") || !relation.many() ? Common.join(List.of(any, matched), true) : matched;
     }
 
     private static String compare(Scope s, String path, String op, JsonNode v) {
@@ -41,10 +42,11 @@ final class RelationFilter {
         if (f.relation() != null) throw new IllegalArgumentException("관계 필터 조건의 컬럼을 찾을 수 없습니다: " + path);
         if (v.isContainerNode()) throw new IllegalArgumentException(path + ": 관계 필터 조건의 값은 목록이나 객체일 수 없습니다");
         if (op.equals("isNull")) return f.sql() + (v.equals(BooleanNode.TRUE) ? " IS NULL" : " IS NOT NULL");
-        if (v.isNull()) throw new IllegalArgumentException(path + ": 비교 값이 비어 있다");
+        boolean valueless = op.equals("empty") || op.equals("notEmpty");
+        if (v.isNull() && !valueless) throw new IllegalArgumentException(path + ": 비교 값이 비어 있다");
         Common.rejectSizeOperator(path, f.type(), op);
-        // 텍스트 필터처럼 대소문자를 가리지 않는다
-        if (op.equals("contains") || op.equals("notContains")) return Text.term(s, f.sql(), op, v.asText());
+        // 글자 열의 필터와 같다 — 숫자 칸도 글자로 보고 대소문자를 가리지 않는다
+        if (valueless || Set.of("contains", "notContains", "startsWith", "endsWith").contains(op)) return Text.term(s, f.sql(), op, v.asText());
         // 관계 조건의 연산자는 Python · Node · Rust 와 같은 목록만 받는다
         String symbol = switch (op) {
             case "equals" -> " = ";

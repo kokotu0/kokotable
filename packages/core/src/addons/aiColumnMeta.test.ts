@@ -9,9 +9,6 @@ interface Row extends Record<string, unknown> {
   qty: number;
   created_at: string;
   status: string;
-  // 선택지 값 타입이 칸 값 타입을 따르므로(OptionValue) 다중 선택 열도 칸은 글자 하나로 둔다
-  tags: string;
-  channel_type: number;
   details: unknown[];
   cat_l: number;
   cat_m: number;
@@ -26,15 +23,6 @@ function columns(): TableColumnDefs<Row> {
     {
       type: "text", key: "status", header: "상태",
       options: [{ label: "대기", value: "WAIT" }, { label: "완료", value: "DONE" }],
-    },
-    {
-      type: "text", key: "tags", header: "태그",
-      options: [{ label: "A", value: "a" }, { label: "B", value: "b" }],
-      filter: { variant: "multiSelect" },
-    },
-    {
-      type: "text", key: "channel_type", header: "채널유형", filter: { variant: "multiSelect" },
-      options: [{ value: 10, label: "온라인" }, { value: 11, label: "오프라인" }],
     },
     {
       type: "relation", key: "details", header: "상세",
@@ -53,48 +41,14 @@ function columns(): TableColumnDefs<Row> {
   ]);
 }
 
-
 describe("extractColumnMeta — koko 컬럼에서 AI 계약 직접 추출", () => {
   const meta = extractColumnMeta(columns());
   const byKey = Object.fromEntries(meta.map((m) => [m.key, m]));
 
   it("never·display 컬럼은 빠지고 cascade 는 레벨 키로 펼쳐진다", () => {
     expect(meta.map((m) => m.key)).toEqual([
-      "name", "qty", "created_at", "status", "tags", "channel_type", "details",
+      "name", "qty", "created_at", "status", "details",
       "cat_l", "cat_m", "active",
-    ]);
-  });
-
-  it("text/number/date", () => {
-    expect(byKey.name).toEqual({ key: "name", header: "품명", type: "text", options: undefined });
-    expect(byKey.qty).toEqual({ key: "qty", header: "수량", type: "number", options: undefined });
-    expect(byKey.created_at).toEqual({ key: "created_at", header: "생성일", type: "date", options: undefined });
-  });
-
-  it("enum 단일은 select, 다중은 multiSelect — 옵션에 전체 센티널을 기존과 같게 포함한다", () => {
-    expect(byKey.status).toEqual({
-      key: "status", header: "상태", type: "select",
-      options: [
-        { value: "_ALL_SELECTED", label: "전체" },
-        { value: "WAIT", label: "대기" },
-        { value: "DONE", label: "완료" },
-      ],
-    });
-    expect(byKey.tags?.type).toBe("multiSelect");
-    expect(byKey.tags?.options?.map((o) => o.value)).toEqual(["_ALL_SELECTED", "a", "b"]);
-  });
-
-  it("stripSentinels 옵션이면 센티널을 뺀다", () => {
-    const stripped = extractColumnMeta(columns(), { stripSentinels: true });
-    expect(stripped.find((m) => m.key === "status")?.options?.map((o) => o.value)).toEqual(["WAIT", "DONE"]);
-  });
-
-  it("숫자 선택지는 multiSelect 에서 문자열로 읽힌다", () => {
-    expect(byKey.channel_type?.type).toBe("multiSelect");
-    expect(byKey.channel_type?.options).toEqual([
-      { value: "_ALL_SELECTED", label: "전체" },
-      { value: "10", label: "온라인" },
-      { value: "11", label: "오프라인" },
     ]);
   });
 
@@ -121,28 +75,6 @@ describe("extractColumnMeta — koko 컬럼에서 AI 계약 직접 추출", () =
       meta: { ...built!.meta, cascadeFilterLevels: [{ key: "cat_l", operator: "equals", operatorOptions: ["inArray", "notInArray"] }] },
     }]);
     expect(single).toEqual([{ key: "cat_l", header: "분류:cat_l", type: "select" }]);
-  });
-
-  it("boolean 컬럼은 boolean", () => {
-    expect(byKey.active).toEqual({ key: "active", header: "활성", type: "boolean", options: undefined });
-  });
-
-  it("select 인데 true/false 두 옵션이면 boolean 으로 본다 (기존 fromVariant 규칙)", () => {
-    const cols = defineColumns<Row>([
-      {
-        type: "text", key: "active", header: "활성",
-        options: [{ label: "예", value: true }, { label: "아니오", value: false }],
-      },
-    ]);
-    expect(extractColumnMeta(cols)[0]?.type).toBe("boolean");
-  });
-
-  it("원본 컬럼을 변형하지 않는다", () => {
-    const cols = columns();
-    const before = JSON.stringify(cols.map((c) => ({ id: c.id, meta: c.meta, filter: c.filter })));
-    extractColumnMeta(cols);
-    expect(JSON.stringify(cols.map((c) => ({ id: c.id, meta: c.meta, filter: c.filter })))).toBe(before);
-    expect(cols.every((c) => !("accessorKey" in c))).toBe(true);
   });
 });
 

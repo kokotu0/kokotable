@@ -25,7 +25,7 @@ CREATE TABLE orders (
   planned_process_date TEXT,
   customer_idx INTEGER NOT NULL REFERENCES customers (idx),
   secret TEXT NOT NULL,
-  deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
+  deleted INTEGER DEFAULT 0 CHECK (deleted IN (0, 1))
 );
 
 CREATE TABLE order_items (
@@ -34,7 +34,7 @@ CREATE TABLE order_items (
   sku TEXT NOT NULL,
   unit_price INTEGER NOT NULL,
   qty INTEGER NOT NULL,
-  deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
+  deleted INTEGER DEFAULT 0 CHECK (deleted IN (0, 1))
 );
 
 CREATE TABLE parity_rows (
@@ -67,7 +67,8 @@ CREATE TABLE shipments (
   idx INTEGER PRIMARY KEY,
   no TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('대기', '완료')),
-  amount INTEGER NOT NULL
+  amount INTEGER NOT NULL,
+  customer_idx INTEGER REFERENCES customers (idx)
 );
 
 CREATE TABLE shipment_lines (
@@ -75,7 +76,7 @@ CREATE TABLE shipment_lines (
   shipment_idx INTEGER NOT NULL REFERENCES shipments (idx),
   product TEXT NOT NULL,
   qty INTEGER NOT NULL,
-  deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
+  deleted INTEGER DEFAULT 0 CHECK (deleted IN (0, 1))
 );
 
 CREATE TABLE shipment_parts (
@@ -83,5 +84,5 @@ CREATE TABLE shipment_parts (
   line_idx INTEGER NOT NULL REFERENCES shipment_lines (idx),
   part TEXT NOT NULL,
   qty INTEGER NOT NULL,
-  deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
+  deleted INTEGER DEFAULT 0 CHECK (deleted IN (0, 1))
 );

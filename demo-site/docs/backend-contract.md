@@ -181,15 +181,15 @@ Rust에서 라우터를 쓰지 않고 본문을 직접 읽는다면 `axum::valid
 
 ## 버전 — 릴리스 번호와 계약 번호
 
-프런트엔드와 백엔드는 따로 배포하므로 릴리스 번호가 서로 다릅니다. 함께 쓸 수 있는지는 **계약 번호**로 확인합니다. 두 쪽의 계약 번호가 같아야 합니다.
+1.4.0부터 프런트엔드와 네 백엔드를 같은 릴리스 번호로 함께 냅니다. 번호가 다른 것끼리 함께 쓸 수 있는지는 **계약 번호**로 확인합니다. 두 쪽의 계약 번호가 같아야 합니다.
 
 | 패키지 | 릴리스 번호 | 계약 번호 |
 |---|---|---|
-| `kokotable` | `1.3.0` | `0.102.0` |
-| [Python](server/README.md) | `0.103.0` | `0.102.0` |
-| [Node](guides/backend-node.md) | `0.103.0` | `0.102.0` |
-| [Rust](guides/backend-rust.md) | `0.103.0` | `0.102.0` |
-| [Java](guides/backend-java.md) | `0.103.0` | `0.102.0` |
+| `kokotable` | `1.4.0` | `0.102.0` |
+| [Python](server/README.md) | `1.4.0` | `0.102.0` |
+| [Node](guides/backend-node.md) | `1.4.0` | `0.102.0` |
+| [Rust](guides/backend-rust.md) | `1.4.0` | `0.102.0` |
+| [Java](guides/backend-java.md) | `1.4.0` | `0.102.0` |
 
 코드에서는 `kokotable`과 `kokotable_server`(Python)의 `CONTRACT_VERSION`으로 확인합니다. 다른 세 패키지는 계약 번호를 내보내지 않으므로 위 표에서 확인하세요.
 

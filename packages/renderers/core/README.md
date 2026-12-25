@@ -65,7 +65,7 @@ export const myRenderer = defineRenderer(htmlRenderer, {
 <KokoProvider renderer={myRenderer}><App /></KokoProvider>
 ```
 
-[`htmlRenderer`](src/html/components.tsx)는 같은 모양의 가장 작은 선언 예입니다. 기본 부품 12개를 꾸밈 없는 HTML 요소로 담았을 뿐이고 일부러 모양을 넣지 않았습니다. 렌더러를 주지 않은 표는 이 객체가 아니라 공통 화면에 들어 있는 기본 HTML 부품([`ui.tsx`](src/view/ui.tsx))으로 그려집니다.
+[`htmlRenderer`](src/html/components.tsx)는 같은 모양의 가장 작은 선언 예입니다. 기본 부품 12개를 꾸밈 없는 HTML 요소로 담았을 뿐이고 일부러 모양을 넣지 않았습니다. 렌더러를 주지 않은 표는 이 객체가 아니라 공통 화면에 들어 있는 기본 HTML 부품([`ui.tsx`](../../table/ui.tsx))으로 그려집니다.
 
 ## 어떤 값을 전달하나요?
 
@@ -85,23 +85,22 @@ export const myRenderer = defineRenderer(htmlRenderer, {
 - **기본값(`defaults`)**. `density`는 `"compact"` · `"comfortable"` · `"spacious"`(`DensityLevel`) 외에 숫자 묶음 `DensityValues`(`{ cellPx, cellPy, size, filterGap, filterPadding, toolbarGap, toolbarRowGap, paginationPy }`, 칸 여백은 8px 단위, `filterPadding`은 수 또는 CSS 문자열)도 받습니다. `filterInput.variant`는 필터 입력칸의 기본 모양입니다. 앱의 `defaults`가 키마다 덮습니다.
 - **색**. 부품에서 `kokotable/theme.css`의 CSS 변수(`--primary`, `--border` …)를 쓰면 앱 팔레트를 따라갑니다. 표 부품 여섯 개는 [nativeTable](src/elements/table.tsx)에 `{ header, row, footer }` 클래스를 넘겨 재사용할 수 있습니다.
 - **합치기**. `defineRenderer(base, extra)`는 부품은 이름마다 바꾸고, 모양은 자리마다 이어 붙이고, 기본값은 키마다 덮습니다.
-- **확인**. [별도 앱 시험](../../../tests/optional-renderers/minimal.mjs)은 첫 예제만 넣은 렌더러와 일부를 교체한 렌더러로 표를 띄워 봅니다.
 
 ## 공통 부품을 그대로 쓰거나 교체하기
 
-[RendererParts](src/renderer.tsx)에 전체 이름이 있습니다. 렌더러의 `parts`에 바꿀 부품만 넣습니다. 편집기에서 각 키를 선택하면 원본과 같은 props가 보입니다. [교체 예시](../../../tests/optional-renderers/minimal.mjs)는 검색 입력·행 선택·툴바·빈 화면·아이콘을 바꿉니다. [스타일 자리](src/slots.ts)는 표와 피벗에 클래스와 스타일을 적용할 때 쓰는 별도 목록입니다.
+[RendererParts](src/renderer.tsx)에 전체 이름이 있습니다. 렌더러의 `parts`에 바꿀 부품만 넣습니다. 편집기에서 각 키를 선택하면 원본과 같은 props가 보입니다. [스타일 자리](src/slots.ts)는 표와 피벗에 클래스와 스타일을 적용할 때 쓰는 별도 목록입니다.
 
-[숫자 목록 입력칸](src/view/filter/inputs/NumberFilterInput.tsx)의 `<input>`과 [달력](src/view/filter/inputs/DateInput.tsx)의 날짜 `<button>`은 기본 부품 `Input`과 `Button`을 바꿔도 그대로입니다. 구조나 동작을 바꾸려면 각각 `NumberFilterInput`, `MonthCalendar`를 교체하세요. [기본 대화상자](src/elements/controls.tsx)의 포털·배경·닫기 단추도 개별 키가 없으므로 `DialogContent`에서 함께 구현합니다.
+[숫자 목록 입력칸](../../table/filter/inputs/NumberFilterInput.tsx)의 `<input>`과 [달력](../../table/filter/inputs/DateInput.tsx)의 날짜 `<button>`은 기본 부품 `Input`과 `Button`을 바꿔도 그대로입니다. 구조나 동작을 바꾸려면 각각 `NumberFilterInput`, `MonthCalendar`를 교체하세요. [기본 대화상자](src/elements/controls.tsx)의 포털·배경·닫기 단추도 개별 키가 없으므로 `DialogContent`에서 함께 구현합니다.
 
 | 기본값 | 렌더러에서 바꿀 때 지킬 동작 |
 |---|---|
 | [Popover·DropdownMenu·Dialog·Command와 하위 부품](src/elements/controls.tsx) | 트리거와 본문의 같은 문맥, 포털 위치, Esc와 닫은 뒤 초점, 검색·선택, 접근성 이름을 유지합니다. `cn`, `buttonVariants`, `badgeVariants`도 기본 제공됩니다. |
-| [SingleSelect](src/view/kit.tsx) | 필터, 셀 편집, 페이지당 행 수 등의 목록에서 한 값을 고릅니다. 빈 문자열도 선택할 수 있게 하고 비활성 항목과 키보드 탐색을 유지하며 선택한 값을 `onValueChange`로 전달합니다. |
-| [NativeSelect·NativeCheckbox·Spinner·ProgressBar](src/view/kit.tsx) | 값, 비활성 상태, 키보드 이벤트, 반선택과 ref를 전달합니다. |
-| [필터와 달력](src/view/filter/FilterInput.tsx) | 아래 표의 입력기, 연산자 메뉴, 월·기간 달력, 선택 목록이 기본입니다. 값 변경과 확정·취소를 연결합니다. |
-| [레이아웃과 툴바](src/view/TableLayout.tsx) · [페이지 이동](src/view/pagination/Pagination.tsx) · [그룹](src/view/grouping/GroupingBar.tsx) | 적용·초기화, 쪽 이동, 그룹 펼침, 집계 함수 변경을 연결합니다. 선택 막대·프리셋·공유·내보내기·가상 열도 공통입니다. |
-| [표](src/view/content/TableContent.tsx) · [피벗](src/view/pivot/PivotTable.tsx) · [가상화](src/view/virtual.tsx) | 행 높이 측정 ref, 헤더와 셀의 병합, 정렬·편집·선택 상태를 보존합니다. [아이콘](src/view/icons.tsx)도 이름별로 교체할 수 있습니다. |
-| [상태·상세·편집](src/view/kit.tsx) | `EmptyState`, `LoadingFallback`, `ErrorFallback`, `GroupRow`, `DetailPanelRow`, `AggregateChip`, `EditCell`은 앱에서 `KokoProvider`나 `KokoTable`의 `components`로도 바꿉니다. 그룹 행은 `rowProps`를 실제 행에 전달합니다. |
+| [SingleSelect](../../table/kit.tsx) | 필터, 셀 편집, 페이지당 행 수 등의 목록에서 한 값을 고릅니다. 빈 문자열도 선택할 수 있게 하고 비활성 항목과 키보드 탐색을 유지하며 선택한 값을 `onValueChange`로 전달합니다. |
+| [NativeSelect·NativeCheckbox·Spinner·ProgressBar](../../table/kit.tsx) | 값, 비활성 상태, 키보드 이벤트, 반선택과 ref를 전달합니다. |
+| [필터와 달력](../../table/filter/FilterInput.tsx) | 아래 표의 입력기, 연산자 메뉴, 월·기간 달력, 선택 목록이 기본입니다. 값 변경과 확정·취소를 연결합니다. |
+| [레이아웃과 툴바](../../table/TableLayout.tsx) · [페이지 이동](../../table/pagination/Pagination.tsx) · [그룹](../../table/grouping/GroupingBar.tsx) | 적용·초기화, 쪽 이동, 그룹 펼침, 집계 함수 변경을 연결합니다. 선택 막대·프리셋·공유·내보내기·가상 열도 공통입니다. |
+| [표](../../table/content/TableContent.tsx) · [피벗](../../table/pivot/PivotTable.tsx) · [가상화](../../table/virtual.tsx) | 행 높이 측정 ref, 헤더와 셀의 병합, 정렬·편집·선택 상태를 보존합니다. [아이콘](../../table/icons.tsx)도 이름별로 교체할 수 있습니다. |
+| [상태·상세·편집](../../table/kit.tsx) | `EmptyState`, `LoadingFallback`, `ErrorFallback`, `GroupRow`, `DetailPanelRow`, `AggregateChip`, `EditCell`은 앱에서 `KokoProvider`나 `KokoTable`의 `components`로도 바꿉니다. 그룹 행은 `rowProps`를 실제 행에 전달합니다. |
 
 ## 필터는 누가 그리나요?
 

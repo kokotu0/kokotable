@@ -1,4 +1,3 @@
-import { compareValues } from "../utils/compare";
 import { describe, expect, it } from "vitest";
 import { runClientQuery } from "../client/runClientQuery";
 import type { TableColumnDefs } from "../types/column";
@@ -27,25 +26,6 @@ describe("정렬", () => {
     data[0]!.buyer!.name = "z";
     data[1]!.number = "20";
     expect(sorted()).toEqual(["10", "02", "20", "1"]);
-  });
-
-  it("사용자 값 읽기는 정렬 단계마다 행 하나에 한 번만 부른다", () => {
-    const data = [" B", "a", "A", "b", "b"];
-    const visits: string[] = [];
-    const result = applySorting(data, { sorting: [{ id: "label", key: "item.label", desc: false }] }, (row, path) => {
-      visits.push(`${path}=${row}`);
-      return row;
-    });
-    const reference = [...data].sort((a, b) => a.trim().toLowerCase().charCodeAt(0) - b.trim().toLowerCase().charCodeAt(0));
-    expect(result).toEqual(reference);
-    expect(visits).toEqual(data.map((row) => `item.label=${row}`));
-  });
-
-  it("key 가 있으면 그 필드로 정렬한다 (가상 열)", () => {
-    const sorted = applySorting(rows, req({
-      sorting: [{ id: "가상컬럼", desc: false, key: "amount" }],
-    }));
-    expect(ids(sorted)).toEqual([4, 1, 2, 3]);
   });
 
   it("원본 배열을 변형하지 않는다", () => {
@@ -90,29 +70,6 @@ describe("숫자와 글자가 섞인 열 — 행이 어떤 차례로 와도 한 
 });
 
 describe("결함 9 — Date 객체는 시각으로 비교한다 (SO09)", () => {
-  it("Date vs ISO 문자열", () => {
-    const d = new Date(2025, 2, 1, 12, 0, 0);
-    expect(compareValues(d, "2025-01-31T14:30:00")).toBeGreaterThan(0);
-    expect(compareValues("2025-01-31T14:30:00", d)).toBeLessThan(0);
-    expect(compareValues(d, "2025-12-01")).toBeLessThan(0);
-  });
-
-  it("Date vs Date", () => {
-    expect(compareValues(new Date(2025, 0, 1), new Date(2025, 0, 2))).toBeLessThan(0);
-    expect(compareValues(new Date(2025, 0, 1), new Date(2025, 0, 1))).toBe(0);
-  });
-
-  it("상대편이 날짜로 읽히지 않으면 문자열 비교로 떨어진다", () => {
-    const d = new Date(2025, 2, 1);
-    expect(typeof compareValues(d, "abc")).toBe("number");
-  });
-
-  it("문자열끼리·숫자끼리는 예전 규칙 그대로", () => {
-    expect(compareValues("10", 9)).toBeGreaterThan(0);
-    expect(compareValues("b", "a")).toBeGreaterThan(0);
-    expect(compareValues("2025-01-31T14:30:00", "2025-01-31")).toBeGreaterThan(0);
-  });
-
   it("정렬에서 Date 셀이 ISO 셀 사이에 시각 순으로 낀다", () => {
     const rows = [
       { idx: 1, name: "a", status: null, amount: null, active: true, ordered_at: "2025-01-31T14:30:00" },

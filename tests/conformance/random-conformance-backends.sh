@@ -157,11 +157,9 @@ if $pivot; then
 fi
 
 if $full; then
-  task demo bash tests/e2e/custom-demo.sh
   task types bash -ec 'npm run typecheck:tests && npm run site:typecheck && npm run typecheck'
   task links node scripts/check-doc-links.mjs demo-site/docs/guides/conformance.md demo-site/docs/guides/aggregation.md demo-site/docs/client-server-parity.md tests/conformance/README.md
-  start live servers/python .venv/bin/python -m uvicorn examples.demo_app:app --host 127.0.0.1
-  task frontend env KOKO_LIVE_URL="$base" npm test -- --maxWorkers=4 --testTimeout=30000
+  task frontend npm test -- --maxWorkers=4 --testTimeout=30000
   task server env KOKO_CONFORMANCE_PG_URL="${pg}_pytest" bash -ec 'npm run server:lint && npm run server:test'
   task node env KOKO_CONFORMANCE_PG_URL="${pg}_vitest" bash -ec 'cd servers/node && npm run typecheck && npm test'
   task rust env KOKO_CONFORMANCE_PG_URL="${pg}_cargo" cargo test --manifest-path servers/rust/Cargo.toml --all-features

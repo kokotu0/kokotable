@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { getCoreRowModel, type RowSelectionState, type TableFeature } from "@tanstack/react-table";
 import type * as TanStack from "@tanstack/react-table";
-import { selectionSourceFromTable } from "../adapters/sources";
+import { selectionSourceFromTable } from "../sources";
 import { defineColumns } from "../columns/defineColumns";
 import { useKokoTable } from "../options/useKokoTable";
 import { toggleAllRows } from "./rowModel";
@@ -71,7 +71,8 @@ describe("행 객체는 읽을 때 만든다", () => {
     const { table, selection, next } = counted([...rows, rows[2]!], { select: { can: (row) => row.id !== 1 } });
     for (const picked of [{}, { 3: true }, { 2: true, 3: true, 4: true, 5: true, 6: true }, { 1: true, 99: true }] as RowSelectionState[]) {
       act(() => table().setRowSelection(picked));
-      expect(selection().rows).toEqual(table().getSelectedRowModel().rows.map((row) => row.original));
+      // 겹친 id 만 다르다 — TanStack 은 자료에 온 만큼, 우리는 한 번 낸다
+      expect(selection().rows).toEqual([...new Set(table().getSelectedRowModel().rows.map((row) => row.original))]);
       const source = selectionSourceFromTable(table());
       expect(source.isAllSelected()).toBe(table().getIsAllPageRowsSelected());
       expect(source.isSomeSelected()).toBe(table().getIsSomePageRowsSelected());

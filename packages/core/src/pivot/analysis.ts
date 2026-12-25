@@ -1,7 +1,5 @@
-import {
-  axisKeyOf, expandPivotSpec, valueKeyOf, type PivotAxisNode, type PivotColumnRef, type PivotColumnSpec,
-  type PivotResult, type PivotRowNode, type PivotSpec,
-} from "./runClientPivot";
+import { axisKeyOf, expandPivotSpec, valueKeyOf } from "./axes";
+import type { PivotAxisNode, PivotColumnRef, PivotColumnSpec, PivotResult, PivotRowNode, PivotSpec } from "./runClientPivot";
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const scalar = (v: unknown) => v === null || typeof v === "string" || typeof v === "boolean" || finite(v);

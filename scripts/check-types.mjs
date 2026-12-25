@@ -8,12 +8,12 @@ const { compilerOptions: { paths } } = JSON.parse(readFileSync("tsconfig.json", 
 const { exclude = [] } = JSON.parse(readFileSync(base, "utf8"));
 const kit = availableKits[0];
 // 표 화면은 한 벌이다. 키트마다 다른 것은 기본 부품(primitives)뿐이다.
-paths["#kit"] = ["./packages/table.ts"];
+paths["#kit"] = ["./packages/table/index.tsx"];
 paths["#kit/primitives"] = ["./packages/renderers/" + kit + "/src/primitives.tsx"];
-paths["#kit/virtual"] = ["./packages/table-virtual.ts"];
+paths["#kit/virtual"] = ["./packages/table/virtual.tsx"];
 paths["#kit/renderer"] = ["./packages/renderers/" + kit + "/src/index.ts"];
 if (!availableKits.includes("mui")) {
-  exclude.push("stories/mui", ".storybook/mui-theme.tsx", "tests/renderers/__tests__/dark-mode.dom.test.tsx");
+  exclude.push("stories/mui", ".storybook/mui-theme.tsx");
   paths["#story-controls"] = ["./stories/native/controls.tsx"];
 }
 for (const other of allKits) {

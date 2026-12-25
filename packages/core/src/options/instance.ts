@@ -11,7 +11,7 @@ import type { SearchState } from "../state/search";
 import { sanitizeSearchState } from "../state/sanitizeSearchState";
 import { deriveOperators } from "../filters/deriveOperators";
 import type { TableBundle } from "../definition/types";
-import { selectedHere, selectedIdsOf } from "../adapters/sources";
+import { selectedHere, selectedIdsOf } from "../sources";
 import { fromSortEntries, splitGroupBy, toSortEntries } from "./normalize";
 import type { GroupByEntry, KokoTableInstance, SortKey, TableState, TableStatus } from "./types";
 

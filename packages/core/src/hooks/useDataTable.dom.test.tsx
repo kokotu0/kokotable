@@ -10,7 +10,7 @@ import { load } from "../columns/props";
 import { selectOptionsOf } from "../columns/read";
 import {
   toContentSource, toFilterSource, toPaginationSource, toSelectionSource, toSortSource,
-} from "../adapters/sources";
+} from "../sources";
 
 interface Row {
   idx: number;

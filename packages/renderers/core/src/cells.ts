@@ -9,7 +9,7 @@ import type { ExportFormatterDef } from "../../../core/src/addons/exportData";
 /**
  * 셀 렌더러 레지스트리 — 설계 문서 4절.
  *
- * 해석 순서(`renderCellValue`):
+ * 해석 순서(`renderCellContent`):
  * 1. 컬럼 `cell`(코어 포맷터 · 앱의 렌더러) 결과가 `ctx.renderedValue` 로 들어온다 — 항상 먼저.
  * 2. 값이 비었고 `meta.placeholder` 가 있으면 `placeholder` 정의 → 끝.
  * 3. `when(ctx)` 가 참인 정의 중 `order` 오름차순(같으면 등록 순) 첫 것 → 없으면 `id === meta.dataType` 이고 `when` 이 없는 정의
@@ -88,14 +88,6 @@ export interface KokoRegistries {
   aggregations?: Registry<AggregationDef>;
   /** 내보내기 값 포맷터 레지스트리. */
   exportFormatters?: Registry<ExportFormatterDef>;
-}
-
-/** `useKokoTableConfig().registries` — Provider 가 아직 자리를 안 만들었으면 빈 객체
- * @param config - registries 속성을 읽을 Provider 설정.
- */
-export function registriesOf(config: unknown): KokoRegistries {
-  const registries = (config as { registries?: KokoRegistries } | undefined)?.registries;
-  return registries ?? {};
 }
 
 const layered = new WeakMap<object, WeakMap<object, Registry<any>>>();

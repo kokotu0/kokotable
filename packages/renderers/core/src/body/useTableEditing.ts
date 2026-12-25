@@ -12,6 +12,8 @@ import { sourceRowOf } from "../../../../core/src/formulaColumns/evaluate";
 import type { SearchState } from "../../../../core/src/state/search";
 import type { DataTable } from "../../../../core/src/types/table";
 import { isPositionalRow } from "../../../../core/src/rows/rowId";
+import { recordsOf } from "../../../../core/src/rows/rowModel";
+import { sameContent, sameField } from "../../../../core/src/rows/sameRecord";
 import { setValue } from "../../../../core/src/utils/getValue";
 import { useTableLabels } from "../provider";
 import { cellStateKey } from "./cellState";
@@ -183,8 +185,8 @@ interface SeenRow<T extends RowData> {
   pageIndex: number;
   /** 그때의 검색 조건 · 정렬 · 쪽. 검색 상태 없이 만든 표면 없다 */
   params: SearchState | undefined;
-  /** 그때의 모든 행 — 다음 자료에서 다른 행이 자리를 옮겼는지 본다 */
-  rows: ReadonlyArray<Row<T>>;
+  /** 그때의 기록 전부 — 다음 자료에서 자리를 옮긴 것이 있는지 본다 */
+  records: ReadonlyArray<T>;
   /** 이 행에 확정한 값 — 제 저장으로 바뀐 것을 다른 기록으로 보지 않게 */
   own: ReadonlyArray<readonly [columnId: string, value: unknown]>;
 }
@@ -195,7 +197,7 @@ function seenRowOf<T extends RowData>(table: Table<T>, row: Row<T>, own: SeenRow
     positional: isPositionalRow(table, row),
     pageIndex: table.getState().pagination.pageIndex,
     params: paramsOf(table),
-    rows: table.getCoreRowModel().flatRows,
+    records: recordsOf(table.getCoreRowModel()).records,
     own,
   };
 }
@@ -212,50 +214,35 @@ function isElsewhere<T extends RowData>(table: Table<T>, seen: SeenRow<T> | unde
 
 const cellValueOf = <T extends RowData>(row: Row<T>, columnId: string) => row.getAllCells().find((c) => c.column.id === columnId)?.getValue();
 
-function sameField(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  const text = (value: unknown) => JSON.stringify(value, (_, inner: unknown) => (typeof inner === "bigint" ? `${inner}n` : inner));
-  try {
-    return text(a) === text(b);
-  } catch {
-    // 글로 바꿀 수 없는 값(순환 참조)
-    return false;
-  }
-}
-
-/** 두 기록의 내용이 같은가 — `except` 의 경로(`customer.name`)는 보지 않는다 */
-function sameContent(a: object, b: object, except: ReadonlyArray<string> = []): boolean {
-  if (a === b) return true;
-  const [x, y] = [a, b] as [Record<string, unknown>, Record<string, unknown>];
-  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((key) => {
-    if (except.includes(key) || sameField(x[key], y[key])) return true;
-    const inner = except.filter((path) => path.startsWith(`${key}.`)).map((path) => path.slice(key.length + 1));
-    return inner.length > 0 && sameContent(Object(x[key] ?? {}), Object(y[key] ?? {}), inner);
-  });
+/** 저장한 값이 돌아온 것인가 — 서버가 앞뒤 빈칸이나 숫자의 꼴(`1.5` → `"1.50"`)을 다듬은 것까지 */
+function isSavedValue(now: unknown, saved: unknown): boolean {
+  if (sameEditValue(now, saved) || sameField(now, saved)) return true;
+  if (typeof now === "object" || typeof saved === "object") return false;
+  const [a, b] = [String(now ?? "").trim(), String(saved ?? "").trim()];
+  return a === b || (a !== "" && b !== "" && Number(a) === Number(b));
 }
 
 /**
  * 자료가 바뀐 뒤 같은 행 id 에 다른 기록이 왔나 — 행 id 가 순번일 때만 그럴 수 있다.
- * 다시 조회하면 같은 기록도 새 객체로 오므로 쪽과 내용으로 견준다. 이 행에 확정한 값이 있으면 그 칸은 서버가 다듬었을 수 있고
- * (`1.5` → `"1.50"`) 다른 칸(고친 시각)도 바뀌었을 수 있다. 가릴 수 없으면 다른 기록으로 본다 — 남의 기록에 저장하는 것보다 낫다.
+ * 다시 조회하면 같은 기록도 새 객체로 오므로 쪽과 내용으로 견준다. 이 행에 확정한 칸만 달라질 수 있고, 그 칸도 앞의 값이거나 확정한 값이어야 한다.
+ * 다른 칸이 바뀌었으면(고친 시각도) 가릴 수 없어 다른 기록으로 본다 — 남의 기록에 저장하는 것보다 낫다.
  */
 function isOtherRecord<T extends RowData>(before: SeenRow<T>, after: SeenRow<T>): boolean {
   const [a, b] = [before.row.original, after.row.original] as [object, object];
   if (sourceRowOf(a) === sourceRowOf(b) || !(before.positional || after.positional)) return false;
   if (before.pageIndex !== after.pageIndex) return true;
   if (sameContent(a, b)) return false;
-  if (before.own.length === 0) return true;
-  const columns = before.own.map(([columnId]) => columnId);
-  const [was, now] = [before, after].map((seen) => seen.rows.filter((row) => row.id !== before.row.id)) as [Row<T>[], Row<T>[]];
-  const restSame = sameContent(a, b, columns);
-  // 확정한 칸을 뺀 나머지로 이 기록을 짚을 수 있다
-  if (restSame && ![...was, ...now].some((row) => sameContent(a, row.original as object, columns))) return false;
-  // 다른 행이 하나라도 옮겼으면 이 자리도 밀린 것일 수 있다
-  if (was.length !== now.length || !was.every((row, i) => sameContent(row.original as object, now[i]!.original as object))) return true;
-  const returned = before.own.some(([columnId, value]) => sameEditValue(cellValueOf(after.row, columnId), value));
-  // 마지막 줄은 지워지면 다른 행을 밀지 않고 다음 쪽의 기록이 들어온다
-  const last = after.rows.at(-1)?.id === before.row.id;
-  return [restSame, returned, !last].filter(Boolean).length < 2;
+  if (!sameContent(a, b, before.own.map(([columnId]) => columnId))) return true;
+  if (before.own.some(([columnId, value]) => {
+    const now = cellValueOf(after.row, columnId);
+    return !isSavedValue(now, value) && !sameField(cellValueOf(before.row, columnId), now);
+  })) return true;
+  // 확정한 칸까지 꼭 같은 다른 행이 제자리를 떠났으면 그 행이 옮겨 온 것일 수 있다
+  return before.records.some((other, index) => {
+    if (other === before.row.original || !sameContent(other as object, b)) return false;
+    const there = after.records[index];
+    return there === undefined || !sameContent(other as object, there as object);
+  });
 }
 
 /** 지도에서 키 하나를 바꾼 새 지도 — 값이 `undefined` 면 뺀다. 바뀐 것이 없으면 같은 지도 */
@@ -374,6 +361,11 @@ export function useTableEditing<T extends RowData>({
   const draftRef = useRef<ReadonlyMap<string, unknown>>(EMPTY_CELL_STATE);
   /** 마지막 '저장' 이 넘긴 값 — 자료가 아직 옛 값이어도 거기서 되돌린 것을 고친 것으로 본다 */
   const sentRef = useRef<ReadonlyMap<string, unknown>>(EMPTY_CELL_STATE);
+  /**
+   * 고치기 시작한 기록 — '저장' 이 이 행을 넘긴다. 다시 조회해도 고치던 칸이 그대로면 새 행으로 옮기고, 남이 그 칸을 바꿨으면
+   * 앞의 것에 머문다(옛 `version` 이 나가 서버가 409 로 막는다). `acked` — 저장이 끝난 칸과 그 값. 자료에 그 값으로 돌아온 칸만 제 저장으로 본다
+   */
+  const baseRef = useRef<{ row: Row<T>; acked: ReadonlyMap<string, unknown> } | undefined>(undefined);
   /** 저장을 기다리는 행 — 앞 행의 저장이 끝나기 전에 다른 행도 저장할 수 있다. 같은 틱의 두 번 누름도 막게 ref 로도 든다 */
   const savingRef = useRef<ReadonlyMap<string, true>>(EMPTY_CELL_STATE);
   const [savingRows, setSavingRows] = useState(savingRef.current);
@@ -381,15 +373,26 @@ export function useTableEditing<T extends RowData>({
   const [rowErrors, setRowErrors] = useState<ReadonlyMap<string, string>>(EMPTY_CELL_STATE);
   const setDrafts = (next: ReadonlyMap<string, unknown>) => {
     draftRef.current = next;
+    if (next.size === 0) baseRef.current = undefined;
     setDraftCells(next);
+  };
+  /** 고치던 칸이 그대로거나 제 저장이 돌아온 것이면 지금 행에서 이어 고친다. 저장을 기다리는 동안은 남의 것인지 알 수 없어 미룬다 */
+  const rebase = () => {
+    const base = baseRef.current;
+    const row = base && table.getCoreRowModel().rowsById[base.row.id];
+    if (!base || !row || savingRef.current.has(row.id)) return;
+    const same = [...draftRef.current.keys()].every((key) => {
+      const columnId = key.slice(key.indexOf("\u0000") + 1);
+      const now = cellValueOf(row, columnId);
+      return sameField(cellValueOf(base.row, columnId), now) || (base.acked.has(columnId) && isSavedValue(now, base.acked.get(columnId)));
+    });
+    if (same) baseRef.current = { row, acked: base.acked };
   };
   // 편집 행이 바뀌면(닫힘 · 다른 행) 모은 값은 버린다
   useEffect(() => {
     sentRef.current = EMPTY_CELL_STATE;
     typed.clear();
-    if (draftRef.current.size === 0) return;
-    draftRef.current = EMPTY_CELL_STATE;
-    setDraftCells(EMPTY_CELL_STATE);
+    if (draftRef.current.size > 0) setDrafts(EMPTY_CELL_STATE);
   }, [editingRowId, typed]);
   const rowButtons = useMemo(
     () => (on ? rowButtonsOf(editing_) : undefined),
@@ -434,6 +437,7 @@ export function useTableEditing<T extends RowData>({
     const key = cellStateKey(row.id, columnId);
     // row 방식 + onSave — 칸마다 확정하지 않고 바뀐 값만 모은다('저장' 때 넘긴다)
     if (editing?.mode === "row" && latest.current?.onSave && editingRowRef.current === row.id) {
+      baseRef.current ??= { row, acked: EMPTY_CELL_STATE };
       setDrafts(withKey(draftRef.current, key, changed(row, columnId, value) ? value : undefined));
       return;
     }
@@ -532,6 +536,7 @@ export function useTableEditing<T extends RowData>({
     }
     const editingRow = editingRowId === null ? undefined : rowsById[editingRowId];
     if (editingRow) remember(editingRow);
+    rebase();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingRowId, tableData]);
 
@@ -548,7 +553,7 @@ export function useTableEditing<T extends RowData>({
     if (changes.length === 0) return closeRow();
     setRowErrors((prev) => withKey(prev, row.id, undefined));
     const saved = draftRef.current;
-    const result = onSave(patchOf<T>(changes), row.original);
+    const result = onSave(patchOf<T>(changes), (baseRef.current?.row ?? row).original);
     if (!isPromiseLike(result)) return closeRow();
     setSaving(row.id, true);
     sentRef.current = saved;
@@ -566,11 +571,15 @@ export function useTableEditing<T extends RowData>({
       () => {
         settle();
         // 기다리는 동안 다른 행을 열었거나 더 고쳤으면 닫지 않는다 — 닫으면 그 값이 사라진다
-        if (draftRef.current === saved && !typed) closeRow();
+        if (draftRef.current === saved && !typed) return closeRow();
+        if (baseRef.current?.row.id !== row.id) return;
+        baseRef.current.acked = new Map([...baseRef.current.acked, ...changes]);
+        rebase();
       },
       (error: unknown) => {
         settle();
         if (sentRef.current === saved) sentRef.current = EMPTY_CELL_STATE;
+        rebase();
         setRowErrors((prev) => withKey(prev, row.id, errorMessageOf(error, commitFailedLabel)));
       },
     );

@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { TableColumnDefs } from "../types/column";
 import { useTableSearch } from "./useTableSearch";
 import { useTableData } from "../hooks/useTableData";
-import { paginationSource, contentSource, toFilterSource } from "../adapters/sources";
+import { paginationSource, contentSource, toFilterSource } from "../sources";
 import { defineFilterKind, filterSpec } from "../filters/kind";
 import { numberKind } from "../filters/kinds";
 import { configureTableDefaults, getTableDefaults } from "../defaults";
@@ -650,7 +650,7 @@ describe("필터 kind 경로 — 요청 조립", () => {
     expect(result.current.draft.columnFilters).toEqual([{ id: "customer", value: "A-1" }]);
   });
 
-  it("내장 kind 의 사본(withEditor·registerBuiltinEditors)은 여전히 내장이다 — 값을 옮긴다", () => {
+  it("내장 kind 의 사본(withEditor)은 여전히 내장이다 — 값을 옮긴다", () => {
     const cols: TableColumnDefs<Row> = [{ id: "amount", header: "금액", filter: filterSpec({ ...numberKind }) }];
     const { result } = renderHook(() => useTableSearch<Row>({ columns: cols }));
     act(() => {

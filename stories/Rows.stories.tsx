@@ -4,7 +4,7 @@ import { Box, Button, Stack, Typography } from "#story-controls";
 import { EditIcon, DeleteIcon } from "#story-controls";
 import { type KokoTableOptions } from "kokotable";
 import { KokoTable, useKokoTable } from "#kit";
-import { type RowProps } from "../packages/renderers/core/src/view/content/TableContent";
+import { type RowProps } from "../packages/table/content/TableContent";
 import { makeColumns, makeRows, type SalesRow } from "./data";
 
 const rows = makeRows();

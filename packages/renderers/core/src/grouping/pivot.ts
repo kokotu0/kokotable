@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { relabelPivot, type PivotAxisNode, type PivotResult, type PivotRowNode } from "../../../../core/src/pivot/runClientPivot";
+import { relabelPivot } from "../../../../core/src/pivot/axes";
+import type { PivotAxisNode, PivotResult, PivotRowNode } from "../../../../core/src/pivot/runClientPivot";
 import { pivotDisplayRows, type PivotDisplayRow } from "../../../../core/src/pivot/displayRows";
 import { formatLocaleNumber } from "../../../../core/src/defaults";
 import { useAppDefaults } from "../../../../core/src/options/appDefaults";
 import { useBucketLabel, useTableLabels } from "../provider";
 import { slotClass } from "../slots";
-import { useStickyHeadOffsets } from "../stickyHeadOffsets";
+import { useStickyHeadOffsets } from "../columns/stickyHeadOffsets";
 
 /** `formatValue` 가 받는 맥락 — 금액·수량·개수를 다르게 쓰려면 어느 칸인지 알아야 한다 */
 export interface PivotFormatContext {
@@ -40,15 +41,6 @@ export function initialCollapsedKeys(rows: PivotRowNode[], mode: PivotCollapseMo
   };
   walk(rows);
   return out;
-}
-
-/**
- * 피벗 행 트리를 화면에 보이는 순서의 평평한 목록으로 편다 — 접힌 행(`collapsed`)의 자식은 뺀다.
- * 트리를 그대로 재귀 렌더하면 가상화할 수 없어서, 그리기 전에 한 번 평탄화한다.
- * @param collapsed - 접힌 피벗 행 키 집합.
- */
-export function flattenVisibleRows(rows: PivotRowNode[], collapsed: ReadonlySet<string>): PivotRowNode[] {
-  return pivotDisplayRows(rows, collapsed).map(item => item.row);
 }
 
 /** 피벗 칸 기본 서식 — 천 단위 구분, 소수는 2자리, 빈 값은 빈 글

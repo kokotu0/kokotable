@@ -6,7 +6,7 @@ export {
   isPaginationSource, isSelectionSource, isSortSource, paginationSource, paginationSourceFromTable,
   selectionSourceFromTable, sortSource, sortSourceFromTable, toContentSource, toFilterSource,
   toPaginationSource, toSelectionSource, toSortSource,
-} from "./adapters/sources";
+} from "./sources";
 export {
   BOOLEAN_AGG_KEYS, BUILTIN_AGGREGATIONS, ENUM_AGG_KEYS, NUMERIC_AGG_KEYS, SERVER_AGG_KEYS, aggregateRows,
   aggregateValues, aggregationKeysFor, aggregationLabel, aggregationLabels, deriveAggregation,
@@ -91,9 +91,8 @@ export {
 } from "./filters/text";
 export { AggregationRegistryContext, useAggregationRegistry } from "./grouping/aggregationRegistry";
 export { resolveMode } from "./hooks/useTableData";
-export {
-  AGG_FUNCS_BY_TYPE, PIVOT_SEPARATOR, axisKeyOf, expandPivotSpec, runClientPivot, transposePivot, valueKeyOf,
-} from "./pivot/runClientPivot";
+export { PIVOT_SEPARATOR, axisKeyOf, expandPivotSpec, valueKeyOf } from "./pivot/axes";
+export { AGG_FUNCS_BY_TYPE, runClientPivot, transposePivot } from "./pivot/runClientPivot";
 export { TRANSFORMS_BY_TYPE, TRANSFORM_LABELS, applyTransform, formatKoreanAmount, isoWeek } from "./pivot/transforms";
 export { pivotCellStages } from "./pivot/cellFilter";
 export { decodePivotView, encodePivotView, pivotParamKey, type PivotView } from "./pivot/viewUrl";
@@ -171,7 +170,7 @@ export {
   type AlignProp, type CascadeItem, type CascadeItems, type CascadeOptions, type EditProp, type HeaderProp, type OptionList, type Options, type OptionValue, type PassThroughProps, type SizingProps,
 } from "./columns/props";
 export {
-  type FilterStage,
+  type FilterStage, type GroupExpansionRequest, type GroupNode, type GroupPathItem, type GroupsResult,
 } from "./contract";
 export {
   DEFAULT_GROUP_BATCH_SIZE, DEFAULT_PAGE_SIZE, DEFAULT_TABLE_STALE_TIME, type EditActivate, formatLocaleDate, formatLocaleNumber,
@@ -236,9 +235,6 @@ export {
 export {
   CASCADE_GROUPINGS, type CascadeGrouping, cascadeGroupLabels, cascadeGroupLevels, expandCascadeGrouping,
 } from "./grouping/cascade";
-export {
-  type GroupExpansionRequest, type GroupNode, type GroupPathItem, type GroupsResult,
-} from "./grouping/contract";
 export {
   type ExpandState, type FlatItem, type GroupPath, type GroupTreeNode,
 } from "./grouping/grouping";

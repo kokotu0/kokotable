@@ -1,7 +1,7 @@
 // 피벗 머리의 정렬이 일반 표와 같은 차례로 돌고, 명세에 서버가 읽는 꼴로 적히는지 본다
 import { describe, expect, it } from "vitest";
 import type { PivotSpec } from "kokotable";
-import { pivotSortPatch, pivotSortSource, type PivotSortTarget } from "../view/pivot/pivotSort";
+import { pivotSortPatch, pivotSortSource, type PivotSortTarget } from "../../../../table/pivot/pivotSort";
 
 const done = { status: "완료" };
 const targets = new Map<string, PivotSortTarget>([

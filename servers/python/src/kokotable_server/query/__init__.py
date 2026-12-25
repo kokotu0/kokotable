@@ -23,8 +23,6 @@ from .filters import BaseFilter, DateFilter, ListFilter, NumberFilter, RelationF
 from .grouping import GroupMixin
 from .scope import ColumnInspector, PathResolver
 
-__version__ = "1.0.0"
-
 __all__ = [
     # 메인 클래스
     "QueryBuilder",

@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const ENTRY = path.join(ROOT, "packages/renderers/core/index.tsx");
+const ENTRY = path.join(ROOT, "packages/renderers/core/src/index.ts");
 const SPEC = /(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)|import\s+["']([^"']+)["']/g;
 
 function resolveFile(from: string, spec: string): string | undefined {
@@ -61,7 +61,7 @@ describe("kokotable/renderers/core 의 모듈 그래프", () => {
 
   it("기본 HTML과 훅은 특정 키트나 공통 화면의 UI 부품을 불러오지 않는다", () => {
     const files = graph.files.map(f => path.relative(ROOT, f).replaceAll("\\", "/"));
-    expect(files.filter(f => /^packages\/renderers\/(?!core\/)|^packages\/renderers\/core\/src\/(view|elements)\//.test(f))).toEqual([]);
+    expect(files.filter(f => /^packages\/renderers\/(?!core\/)|^packages\/renderers\/core\/src\/elements\/|^packages\/table\//.test(f))).toEqual([]);
   });
 
   it("바깥 패키지는 React · TanStack 뿐이다", () => {

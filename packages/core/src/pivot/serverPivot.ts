@@ -3,7 +3,8 @@ import { createLabelResolver, type LabelResolver } from "../columns/labels";
 import type {
   PivotAggFunc, PivotAxisNode, PivotColumnSpec, PivotHaving, PivotResult, PivotRowNode, PivotSpec,
 } from "./runClientPivot";
-import { pivotSegment, PIVOT_SEPARATOR, allPivotNode, pivotAxisLabel, axisKeyOf, contractAggOf, valueKeyOf, pivotSpecAtDepth, samePivotValue, splitPivotPath } from "./runClientPivot";
+import { pivotSegment, PIVOT_SEPARATOR, pivotAxisLabel, axisKeyOf, contractAggOf, valueKeyOf } from "./axes";
+import { allPivotNode, pivotSpecAtDepth, samePivotValue, splitPivotPath } from "./runClientPivot";
 import { compareValues } from "../utils/compare";
 import type { BucketLabel } from "../grouping/transforms";
 

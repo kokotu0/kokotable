@@ -1,6 +1,6 @@
 [package]
 name = "kokotable-server"
-version = "0.103.0"
+version = "1.4.0"
 edition = "2024"
 # 두 예제가 공유하는 p90.rs는 독립 실행 파일이 아니다.
 autoexamples = false

@@ -1,5 +1,6 @@
 @import "./touch.css";
 @source "./dist/renderers";
+@source "./dist/table";
 
 @theme static inline {
   --color-background: var(--background, light-dark(white, #171717));

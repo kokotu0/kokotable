@@ -1,5 +1,5 @@
-// kokotable/renderers/core 의 이름 — 화면(view) · 키트 · shadcn 레지스트리 · 예제 · 시험이 쓰는 것만 적어 낸다.
-// 렌더러 계약(Renderer · defineRenderer · htmlRenderer)은 ../index.tsx 에 있다.
+"use client";
+// kokotable/renderers/core 의 이름 — 표 화면(packages/table) · 키트 · shadcn 레지스트리 · 예제 · 시험이 쓰는 것만 적어 낸다.
 
 // ── 코어 ──
 export {
@@ -62,11 +62,6 @@ export {
   layerRegistry,
 } from "./cells";
 
-// ── columnOrder ──
-export {
-  canDropColumn, canMoveColumn, moveColumn, moveColumnTo, pinColumnGroup, setColumnGroupVisibility,
-} from "./columnOrder";
-
 // ── columns ──
 export {
   defineHeader,
@@ -101,6 +96,22 @@ export {
 export {
   useSortControl, type UseSortControlOptions,
 } from "./columns/useSortControl";
+export {
+  canDropColumn, canMoveColumn, moveColumn, moveColumnTo, pinColumnGroup, setColumnGroupVisibility,
+} from "./columns/columnOrder";
+export {
+  DISPLAY_COLUMN_CONTENT_WIDTH, displayColumnId, isDisplayColumnId, ROW_ACTIONS_COLUMN_ID, ROW_EXPAND_COLUMN_ID,
+  ROW_NUMBER_COLUMN_ID, ROW_SELECT_COLUMN_ID,
+} from "./columns/displayColumnIds";
+export {
+  useColumnResizeGuide,
+} from "./columns/resizeGuide";
+export {
+  useColumnResizeSafety, useColumnResizeSpill,
+} from "./columns/resizeSpill";
+export {
+  useStickyHeadOffsets,
+} from "./columns/stickyHeadOffsets";
 
 // ── config ──
 export {
@@ -112,12 +123,6 @@ export {
 export {
   type Density, type DensityLevel, type DensitySpec, resolveSurroundDensity,
 } from "./density";
-
-// ── displayColumnIds ──
-export {
-  DISPLAY_COLUMN_CONTENT_WIDTH, displayColumnId, isDisplayColumnId, ROW_ACTIONS_COLUMN_ID, ROW_EXPAND_COLUMN_ID,
-  ROW_NUMBER_COLUMN_ID, ROW_SELECT_COLUMN_ID,
-} from "./displayColumnIds";
 
 // ── filters ──
 export {
@@ -171,10 +176,13 @@ export {
 } from "./formulaColumns/expression";
 export {
   useVirtualColumns, type UseVirtualColumnsReturn, type VirtualColumn, type VirtualColumnInput,
-} from "./formulaColumns/useVirtualColumns";
+} from "./formulaColumns/useFormulaColumns";
 export {
   virtualColumnDefs, virtualColumnFields,
-} from "./formulaColumns/virtualColumnDefs";
+} from "./formulaColumns/formulaColumnDefs";
+export {
+  useVirtualColumnCard, useVirtualColumnDialog, useVirtualColumnSection,
+} from "./formulaColumns/controls";
 
 // ── grouping ──
 export {
@@ -212,6 +220,9 @@ export {
 } from "./grouping/useStepExpand";
 
 // ── html ──
+export {
+  htmlComponents, htmlRenderer,
+} from "./html/components";
 export {
   HtmlPivot,
 } from "./html/Pivot";
@@ -260,18 +271,11 @@ export {
 
 // ── renderer ──
 export {
-  type RendererAppearance, type RendererProviderProps, type RendererTextInputProps,
+  defineRenderer, type Renderer, type RendererAppearance, type RendererBadgeProps, RendererBoundary, type RendererButtonProps,
+  type RendererComponents, type RendererFilters, type RendererParts, type RendererPivotStyles, type RendererPrimitives,
+  RendererProvider, type RendererProviderProps, type RendererState, type RendererStyles, type RendererTextInputProps,
+  resolveRendererFilter, useRenderer,
 } from "./renderer";
-
-// ── resizeGuide ──
-export {
-  useColumnResizeGuide,
-} from "./resizeGuide";
-
-// ── resizeSpill ──
-export {
-  useColumnResizeSafety, useColumnResizeSpill,
-} from "./resizeSpill";
 
 // ── stableProps ──
 export {
@@ -286,9 +290,6 @@ export {
   type FilterModalSearch, filterStatusLabel, type FilterStatusSearch, useFilterModal, useFilterModalTrigger,
   useFilterStatus, useFilterStatusSummary,
 } from "./screen/filterStatus";
-export {
-  useVirtualColumnCard, useVirtualColumnDialog, useVirtualColumnSection,
-} from "./screen/formulaColumns";
 export {
   resolveToolbarLayout, useCollapsibleFilter, useFilterPanelWidth, useSearchBar, type UseSearchBarOptions,
 } from "./screen/layout";
@@ -324,11 +325,6 @@ export {
   KOKO_PIVOT_SLOTS, KOKO_SLOT_CLASSES, KOKO_STATE_CLASSES, KOKO_TABLE_SLOTS, type KokoPivotSlot, type KokoSlot,
   type KokoSlotState, type KokoTableSlot, slotClass, slotClassName,
 } from "./slots";
-
-// ── stickyHeadOffsets ──
-export {
-  useStickyHeadOffsets,
-} from "./stickyHeadOffsets";
 
 // ── tableMemory ──
 export {

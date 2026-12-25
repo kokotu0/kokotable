@@ -49,7 +49,7 @@ public final class Scope {
             serverWhere(ref("t",name) + " = " + bind(value));
         });
         if (!options.loadDeleted() && table.softDelete() != null)
-            serverWhere(ref("t",table.softDelete()) + " = FALSE");
+            serverWhere(ref("t",table.softDelete()) + " IS NOT TRUE");
     }
 
     public static String quote(String key) { return "\"" + key.replace("\"", "\"\"") + "\""; }
@@ -116,9 +116,10 @@ public final class Scope {
         return f.child == null ? condition : exists(f.child,condition);
     }
 
+    /** 지우지 않은 줄 — 참인 줄만 빠진다. 빈 값은 지우지 않은 것이다. */
     public String live(Relation r, String alias) {
         return r.many() && !options.loadDeleted() && r.table().softDelete() != null
-            ? " AND " + ref(alias,r.table().softDelete()) + " = FALSE" : "";
+            ? " AND " + ref(alias,r.table().softDelete()) + " IS NOT TRUE" : "";
     }
 
     public String exists(Relation r,String condition) {

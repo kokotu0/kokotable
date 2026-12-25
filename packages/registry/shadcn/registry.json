@@ -28,37 +28,37 @@
       ],
       "files": [
         {
-          "path": "view/kit.tsx",
+          "path": "kit.tsx",
           "type": "registry:component",
           "target": "components/kokotable/kit.tsx"
         },
         {
-          "path": "view/icons.tsx",
+          "path": "icons.tsx",
           "type": "registry:component",
           "target": "components/kokotable/icons.tsx"
         },
         {
-          "path": "view/slots.tsx",
+          "path": "slots.tsx",
           "type": "registry:component",
           "target": "components/kokotable/slots.tsx"
         },
         {
-          "path": "view/ui.tsx",
+          "path": "ui.tsx",
           "type": "registry:component",
           "target": "components/kokotable/ui.tsx"
         },
         {
-          "path": "view/rootContext.tsx",
+          "path": "rootContext.tsx",
           "type": "registry:component",
           "target": "components/kokotable/root-context.tsx"
         },
         {
-          "path": "view/replaceable.tsx",
+          "path": "replaceable.tsx",
           "type": "registry:component",
           "target": "components/kokotable/replaceable.tsx"
         },
         {
-          "path": "view/shadcn-renderer.tsx",
+          "path": "shadcn-renderer.tsx",
           "type": "registry:component",
           "target": "components/kokotable/shadcn-renderer.tsx"
         }
@@ -78,7 +78,7 @@
       ],
       "files": [
         {
-          "path": "view/provider/KokoProvider.tsx",
+          "path": "provider/KokoProvider.tsx",
           "type": "registry:component",
           "target": "components/kokotable/koko-provider.tsx"
         }
@@ -97,7 +97,7 @@
       ],
       "files": [
         {
-          "path": "view/filter/inputs/OperatorMenu.tsx",
+          "path": "filter/inputs/OperatorMenu.tsx",
           "type": "registry:component",
           "target": "components/kokotable/operator-menu.tsx"
         }
@@ -118,57 +118,57 @@
       ],
       "files": [
         {
-          "path": "view/filter/FilterInput.tsx",
+          "path": "filter/FilterInput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-input.tsx"
         },
         {
-          "path": "view/filter/filterInputClass.tsx",
+          "path": "filter/filterInputClass.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-input-class.tsx"
         },
         {
-          "path": "view/filter/inputs/TextFilterInput.tsx",
+          "path": "filter/inputs/TextFilterInput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-text.tsx"
         },
         {
-          "path": "view/filter/inputs/NumberFilterInput.tsx",
+          "path": "filter/inputs/NumberFilterInput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-number.tsx"
         },
         {
-          "path": "view/filter/inputs/DateFilterInput.tsx",
+          "path": "filter/inputs/DateFilterInput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-date.tsx"
         },
         {
-          "path": "view/filter/inputs/SelectFilterInput.tsx",
+          "path": "filter/inputs/SelectFilterInput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-select.tsx"
         },
         {
-          "path": "view/filter/inputs/TreeFilterInput.tsx",
+          "path": "filter/inputs/TreeFilterInput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-tree.tsx"
         },
         {
-          "path": "view/filter/inputs/RelationFilterInput.tsx",
+          "path": "filter/inputs/RelationFilterInput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-relation.tsx"
         },
         {
-          "path": "view/filter/inputs/LinearFilterInput.tsx",
+          "path": "filter/inputs/LinearFilterInput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-linear.tsx"
         },
         {
-          "path": "view/filter/inputs/RangeCalendar.tsx",
+          "path": "filter/inputs/RangeCalendar.tsx",
           "type": "registry:component",
           "target": "components/kokotable/range-calendar.tsx"
         },
         {
-          "path": "view/filter/inputs/DateInput.tsx",
+          "path": "filter/inputs/DateInput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/date-input.tsx"
         }
@@ -188,7 +188,7 @@
       ],
       "files": [
         {
-          "path": "view/filter/CompactFilterField.tsx",
+          "path": "filter/CompactFilterField.tsx",
           "type": "registry:component",
           "target": "components/kokotable/compact-filter.tsx"
         }
@@ -210,7 +210,7 @@
       ],
       "files": [
         {
-          "path": "view/filter/FilterArea.tsx",
+          "path": "filter/FilterArea.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-area.tsx"
         }
@@ -230,7 +230,7 @@
       ],
       "files": [
         {
-          "path": "view/toolbar/SearchField.tsx",
+          "path": "toolbar/SearchField.tsx",
           "type": "registry:component",
           "target": "components/kokotable/global-search.tsx"
         }
@@ -251,12 +251,12 @@
       ],
       "files": [
         {
-          "path": "view/addons/FilterStatusModal.tsx",
+          "path": "addons/FilterStatusModal.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-status.tsx"
         },
         {
-          "path": "view/addons/FilterModal.tsx",
+          "path": "addons/FilterModal.tsx",
           "type": "registry:component",
           "target": "components/kokotable/filter-modal.tsx"
         }
@@ -275,7 +275,7 @@
       ],
       "files": [
         {
-          "path": "view/content/menuItems.tsx",
+          "path": "content/menuItems.tsx",
           "type": "registry:component",
           "target": "components/kokotable/row-context-menu.tsx"
         }
@@ -296,12 +296,12 @@
       ],
       "files": [
         {
-          "path": "view/content/ColumnMenu.tsx",
+          "path": "content/ColumnMenu.tsx",
           "type": "registry:component",
           "target": "components/kokotable/column-menu.tsx"
         },
         {
-          "path": "view/headers/defaultHeader.tsx",
+          "path": "headers/defaultHeader.tsx",
           "type": "registry:component",
           "target": "components/kokotable/header-defs.tsx"
         }
@@ -322,7 +322,7 @@
       ],
       "files": [
         {
-          "path": "view/content/HeaderCell.tsx",
+          "path": "content/HeaderCell.tsx",
           "type": "registry:component",
           "target": "components/kokotable/header-cell.tsx"
         }
@@ -342,12 +342,12 @@
       ],
       "files": [
         {
-          "path": "view/content/EditCell.tsx",
+          "path": "content/EditCell.tsx",
           "type": "registry:component",
           "target": "components/kokotable/edit-cell.tsx"
         },
         {
-          "path": "view/content/EditFormDialog.tsx",
+          "path": "content/EditFormDialog.tsx",
           "type": "registry:component",
           "target": "components/kokotable/edit-form-dialog.tsx"
         }
@@ -366,7 +366,7 @@
       ],
       "files": [
         {
-          "path": "view/content/TableErrorFallback.tsx",
+          "path": "content/TableErrorFallback.tsx",
           "type": "registry:component",
           "target": "components/kokotable/table-states.tsx"
         }
@@ -387,7 +387,7 @@
       ],
       "files": [
         {
-          "path": "view/columns/displayColumns.tsx",
+          "path": "columns/displayColumns.tsx",
           "type": "registry:component",
           "target": "components/kokotable/display-columns.tsx"
         }
@@ -411,37 +411,37 @@
       ],
       "files": [
         {
-          "path": "view/content/TableContent.tsx",
+          "path": "content/TableContent.tsx",
           "type": "registry:component",
           "target": "components/kokotable/table-content.tsx"
         },
         {
-          "path": "view/content/cellRenderers.tsx",
+          "path": "content/cellRenderers.tsx",
           "type": "registry:component",
           "target": "components/kokotable/cell-renderers.tsx"
         },
         {
-          "path": "view/grouping/AggregateChip.tsx",
+          "path": "grouping/AggregateChip.tsx",
           "type": "registry:component",
           "target": "components/kokotable/aggregate-chip.tsx"
         },
         {
-          "path": "view/grouping/StepExpandButton.tsx",
+          "path": "grouping/StepExpandButton.tsx",
           "type": "registry:component",
           "target": "components/kokotable/step-expand.tsx"
         },
         {
-          "path": "view/content/BodyCell.tsx",
+          "path": "content/BodyCell.tsx",
           "type": "registry:component",
           "target": "components/kokotable/body-cell.tsx"
         },
         {
-          "path": "view/content/LeafRow.tsx",
+          "path": "content/LeafRow.tsx",
           "type": "registry:component",
           "target": "components/kokotable/leaf-row.tsx"
         },
         {
-          "path": "view/grouping/groupRow.tsx",
+          "path": "grouping/groupRow.tsx",
           "type": "registry:component",
           "target": "components/kokotable/group-row.tsx"
         }
@@ -463,42 +463,42 @@
       ],
       "files": [
         {
-          "path": "view/pivot/PivotTable.tsx",
+          "path": "pivot/PivotTable.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-table.tsx"
         },
         {
-          "path": "view/pivot/pivotTableModel.tsx",
+          "path": "pivot/pivotTableModel.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-table-model.tsx"
         },
         {
-          "path": "view/pivot/pivotSort.tsx",
+          "path": "pivot/pivotSort.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-sort.tsx"
         },
         {
-          "path": "view/pivot/pivotSelect.tsx",
+          "path": "pivot/pivotSelect.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-select.tsx"
         },
         {
-          "path": "view/pivot/pivotLevelLabels.tsx",
+          "path": "pivot/pivotLevelLabels.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-level-labels.tsx"
         },
         {
-          "path": "view/pivot/PivotConditions.tsx",
+          "path": "pivot/PivotConditions.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-conditions.tsx"
         },
         {
-          "path": "view/pivot/PivotCriteria.tsx",
+          "path": "pivot/PivotCriteria.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-criteria.tsx"
         },
         {
-          "path": "view/pivot/panelParts.tsx",
+          "path": "pivot/panelParts.tsx",
           "type": "registry:component",
           "target": "components/kokotable/panel-parts.tsx"
         }
@@ -518,7 +518,7 @@
       ],
       "files": [
         {
-          "path": "view/pivot/PivotChart.tsx",
+          "path": "pivot/PivotChart.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-chart.tsx"
         }
@@ -540,7 +540,7 @@
       ],
       "files": [
         {
-          "path": "view/pivot/PivotConfigPanel.tsx",
+          "path": "pivot/PivotConfigPanel.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-config-panel.tsx"
         }
@@ -564,12 +564,12 @@
       ],
       "files": [
         {
-          "path": "view/pivot/PivotView.tsx",
+          "path": "pivot/PivotView.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-view.tsx"
         },
         {
-          "path": "view/pivot/PivotOutput.tsx",
+          "path": "pivot/PivotOutput.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-output.tsx"
         }
@@ -591,12 +591,12 @@
       ],
       "files": [
         {
-          "path": "view/virtual/VirtualTableContent.tsx",
+          "path": "virtual/VirtualTableContent.tsx",
           "type": "registry:component",
           "target": "components/kokotable/virtual-table.tsx"
         },
         {
-          "path": "view/virtual/VirtualPivotTable.tsx",
+          "path": "virtual/VirtualPivotTable.tsx",
           "type": "registry:component",
           "target": "components/kokotable/virtual-pivot-table.tsx"
         }
@@ -615,12 +615,12 @@
       ],
       "files": [
         {
-          "path": "view/TableLayout.tsx",
+          "path": "TableLayout.tsx",
           "type": "registry:component",
           "target": "components/kokotable/table-layout.tsx"
         },
         {
-          "path": "view/layout/ResizeHandle.tsx",
+          "path": "layout/ResizeHandle.tsx",
           "type": "registry:component",
           "target": "components/kokotable/resize-handle.tsx"
         }
@@ -641,7 +641,7 @@
       ],
       "files": [
         {
-          "path": "view/pagination/Pagination.tsx",
+          "path": "pagination/Pagination.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pagination.tsx"
         }
@@ -661,7 +661,7 @@
       ],
       "files": [
         {
-          "path": "view/content/ColumnVisibilityMenu.tsx",
+          "path": "content/ColumnVisibilityMenu.tsx",
           "type": "registry:component",
           "target": "components/kokotable/column-visibility.tsx"
         }
@@ -681,17 +681,17 @@
       ],
       "files": [
         {
-          "path": "view/grouping/GroupingBar.tsx",
+          "path": "grouping/GroupingBar.tsx",
           "type": "registry:component",
           "target": "components/kokotable/grouping-bar.tsx"
         },
         {
-          "path": "view/grouping/AggregationChips.tsx",
+          "path": "grouping/AggregationChips.tsx",
           "type": "registry:component",
           "target": "components/kokotable/aggregation-chips.tsx"
         },
         {
-          "path": "view/grouping/GroupingSettingsButton.tsx",
+          "path": "grouping/GroupingSettingsButton.tsx",
           "type": "registry:component",
           "target": "components/kokotable/grouping-settings.tsx"
         }
@@ -711,7 +711,7 @@
       ],
       "files": [
         {
-          "path": "view/content/SelectionBar.tsx",
+          "path": "content/SelectionBar.tsx",
           "type": "registry:component",
           "target": "components/kokotable/selection-bar.tsx"
         }
@@ -731,17 +731,17 @@
       ],
       "files": [
         {
-          "path": "view/formulaColumns/FormulaColumnSection.tsx",
+          "path": "formulaColumns/FormulaColumnSection.tsx",
           "type": "registry:component",
           "target": "components/kokotable/virtual-columns.tsx"
         },
         {
-          "path": "view/formulaColumns/FormulaColumnDialog.tsx",
+          "path": "formulaColumns/FormulaColumnDialog.tsx",
           "type": "registry:component",
           "target": "components/kokotable/virtual-column-dialog.tsx"
         },
         {
-          "path": "view/formulaColumns/FormulaColumnCard.tsx",
+          "path": "formulaColumns/FormulaColumnCard.tsx",
           "type": "registry:component",
           "target": "components/kokotable/virtual-column-card.tsx"
         }
@@ -761,7 +761,7 @@
       ],
       "files": [
         {
-          "path": "view/exporters/ExportButtons.tsx",
+          "path": "exporters/ExportButtons.tsx",
           "type": "registry:component",
           "target": "components/kokotable/export-buttons.tsx"
         }
@@ -780,7 +780,7 @@
       ],
       "files": [
         {
-          "path": "view/addons/PresetBar.tsx",
+          "path": "addons/PresetBar.tsx",
           "type": "registry:component",
           "target": "components/kokotable/preset-bar.tsx"
         }
@@ -799,7 +799,7 @@
       ],
       "files": [
         {
-          "path": "view/addons/ShareMenu.tsx",
+          "path": "addons/ShareMenu.tsx",
           "type": "registry:component",
           "target": "components/kokotable/share-menu.tsx"
         }
@@ -831,22 +831,22 @@
       ],
       "files": [
         {
-          "path": "view/KokoTable.tsx",
+          "path": "KokoTable.tsx",
           "type": "registry:component",
           "target": "components/kokotable/koko-table.tsx"
         },
         {
-          "path": "view/TableRoot.tsx",
+          "path": "TableRoot.tsx",
           "type": "registry:component",
           "target": "components/kokotable/table-root.tsx"
         },
         {
-          "path": "view/contentRegion.tsx",
+          "path": "contentRegion.tsx",
           "type": "registry:component",
           "target": "components/kokotable/content-region.tsx"
         },
         {
-          "path": "view/menus/rowMenu.tsx",
+          "path": "menus/rowMenu.tsx",
           "type": "registry:component",
           "target": "components/kokotable/row-menu.tsx"
         }
@@ -867,12 +867,12 @@
       ],
       "files": [
         {
-          "path": "view/virtual/VirtualKokoTable.tsx",
+          "path": "virtual/VirtualKokoTable.tsx",
           "type": "registry:component",
           "target": "components/kokotable/koko-table-virtual.tsx"
         },
         {
-          "path": "view/virtual.tsx",
+          "path": "virtual.tsx",
           "type": "registry:component",
           "target": "components/kokotable/virtual.tsx"
         }
@@ -919,27 +919,17 @@
       ],
       "files": [
         {
-          "path": "view/index.tsx",
+          "path": "index.tsx",
           "type": "registry:component",
           "target": "components/kokotable/index.tsx"
         },
         {
-          "path": "view/config.tsx",
-          "type": "registry:component",
-          "target": "components/kokotable/config.tsx"
-        },
-        {
-          "path": "view/registry.tsx",
-          "type": "registry:component",
-          "target": "components/kokotable/registry.tsx"
-        },
-        {
-          "path": "view/content/CardContent.tsx",
+          "path": "content/CardContent.tsx",
           "type": "registry:component",
           "target": "components/kokotable/card-content.tsx"
         },
         {
-          "path": "view/content/SortControl.tsx",
+          "path": "content/SortControl.tsx",
           "type": "registry:component",
           "target": "components/kokotable/sort-control.tsx"
         }

@@ -412,6 +412,8 @@ def test_a_joined_line_is_a_live_line(db: Session) -> None:
     assert numbers(db, built(joined)) == [3]
     left = select(Bill).join(BillLine, isouter=True).where(Bill.number == 2)
     assert numbers(db, built(left)) == [2]
+    lived = select(Bill).join(BillLine, isouter=True).where(BillLine.idx == None)
+    assert numbers(db, built(lived)) == [2]  # 지운 줄뿐인 주문은 줄이 없는 주문이다
 
 
 LINES = select(func.count(BillLine.idx)).where(BillLine.bill_number == Bill.number).correlate(Bill).scalar_subquery()

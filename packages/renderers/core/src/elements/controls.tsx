@@ -5,7 +5,7 @@ import { twMerge } from "tailwind-merge";
 import { Command as List } from "cmdk";
 import { Dialog as Modal, DropdownMenu as Menu, Popover as Popup } from "radix-ui";
 import { useTableLabels } from "../provider";
-import type { RendererButtonProps as ButtonProps, RendererBadgeProps as BadgeProps } from "../../index";
+import type { RendererButtonProps as ButtonProps, RendererBadgeProps as BadgeProps } from "../renderer";
 
 export function cn(...classes: ClassValue[]) {
   return twMerge(clsx(classes));

@@ -254,7 +254,7 @@ const rowIdWarned = new Set<string>();
 
 /**
  * 선택·펼침·편집을 켰는데 행 id 가 순번이면 한 번 경고한다 — 쪽을 넘기거나 정렬·재조회로 순번이 바뀌면
- * 고른 행·펼친 행이 다른 행으로 옮겨 가고, 저장하지 않은 편집은 버린다. 읽기 전용 화면은 문제가 없어 보지 않는다.
+ * 펼친 행이 다른 행으로 옮겨 가고, 선택과 저장하지 않은 편집은 버린다. 읽기 전용 화면은 문제가 없어 보지 않는다.
  * 자료가 와야 `id` 칸이 있는지 알 수 있어 행이 없으면 아직 판단하지 않는다.
  *
  * 열 정의가 아니라 **조립할 때** 본다 — 행 id 를 정하는 앱 기본값(`<KokoProvider defaults={{ rowId }}>`)은 렌더 때에야 안다.
@@ -276,7 +276,7 @@ function warnIfRowIdIsIndex<T extends RowData>(definition: TableDefinition<T>, r
   console.warn(
     `[kokotable] "${definition.key}": 선택·펼침·편집을 켰는데 행 id 가 쪽 안 순번입니다 — ` +
       "표 옵션 `rowId`(또는 앱 기본 `<KokoProvider defaults={{ rowId }}>`)를 주거나 자료에 `id` 칸을 두세요. " +
-      "순번이면 정렬·재조회 뒤 고른 행이 다른 행으로 옮겨 가고, 치던 줄의 내용이 바뀌거나 쪽을 넘기면 저장하지 않은 편집을 버립니다.",
+      "순번이면 정렬·재조회 뒤 펼친 행이 다른 행으로 옮겨 가고, 그 자리의 내용이 바뀌거나 쪽을 넘기면 선택과 저장하지 않은 편집을 버립니다.",
   );
 }
 
@@ -343,25 +343,30 @@ function allRowIds<T extends RowData>(table: DataTable<T>, data: T[]): ReadonlyS
 
 /**
  * 클라이언트 모드는 전체 자료를 안다 — 앞 자료에 있다가 새 자료에서 사라진 행을 선택에서도 뺀다. 두면 일괄 작업이 지워진 행을 다시 받는다.
- * 다른 쪽 · 거른 행은 자료에 있으므로 남는다. 받는 중 · 실패한 자료는 보지 않는다.
+ * 다른 쪽 · 거른 행은 자료에 있으므로 남는다. 앱이 접거나 거른 행을 빼고 넘기면 `select.exists` 가 가른다. 받는 중 · 실패한 자료는 보지 않는다.
  */
 function useDeselectRemoved<T extends RowData>(table: DataTable<T>, definition: TableDefinition<T>): void {
   const { data, status } = definition;
   const settled = !(status?.isLoading || status?.isInitialLoading || status?.isError);
-  // `tableOptions` 로 선택을 직접 쥔 표도 있다
-  const selectable = !!(definition.row?.select || definition.tableOptions);
+  // `tableOptions` 로 선택을 직접 켠 표도 있다. 선택을 잠시 끈 표는 보지 않는다 — 켜면 끄기 전에 본 자료와 견준다
+  const own = definition.tableOptions;
+  const selectable = !!(definition.row?.select || own?.enableRowSelection || own?.state?.rowSelection || own?.initialState?.rowSelection);
   /** 마지막으로 본 자료와 그때 매긴 id — 앱의 `rowId` 는 지금 자료만 알 수 있어 앞 자료에는 다시 부르지 않는다 */
   const last = useRef<{ data: T[]; ids: ReadonlySet<string> | undefined }>(undefined);
+  const select = definition.row?.select;
+  const exists = typeof select === "object" ? select.exists : undefined;
   useEffect(() => {
-    if (!selectable || !settled || !data || last.current?.data === data) return;
+    if (!selectable || !settled || !data) return;
     const before = last.current?.ids;
-    const now = allRowIds(table, data);
+    // 접어 둔 행만 없어지면 `data` 는 그대로고 `exists` 의 답만 바뀐다
+    const now = last.current?.data === data ? before : allRowIds(table, data);
     last.current = { data, ids: now };
     if (!before || !now) return;
-    const isRemoved = (id: string) => before.has(id) && !now.has(id);
+    const isRemoved = (id: string) => !now.has(id) && (exists ? !exists(id) : before.has(id));
     if (!selectedIdsOf(table.getState().rowSelection ?? {}).some(isRemoved)) return;
     table.setRowSelection((prev) => selectionStateOf(selectedIdsOf(prev).filter((id) => !isRemoved(id))));
-  }, [table, data, settled, selectable]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 자료나 `exists` 가 바뀔 때만 본다
+  }, [table, data, settled, selectable, exists]);
 }
 
 /** `useDefinitionTable` 의 입력이다 — 표 정의와, 이미 만든 검색 상태·데이터를 함께 넘긴다. */

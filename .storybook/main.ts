@@ -29,12 +29,12 @@ const config: StorybookConfig = {
       "#story-controls": path.resolve(root, `../stories/${controls}/controls.tsx`),
       // 표 화면은 한 벌, 키트는 렌더러 하나 — 미리보기가 그 렌더러를 KokoProvider 로 넘긴다
       "#kit/renderer": path.resolve(root, `../packages/renderers/${kit}/src/index.ts`),
-      "#kit/virtual": path.resolve(root, "../packages/table-virtual.ts"),
-      "#kit": path.resolve(root, "../packages/table.ts"),
+      "#kit/virtual": path.resolve(root, "../packages/table/virtual.tsx"),
+      "#kit": path.resolve(root, "../packages/table/index.tsx"),
       "storybook-base": kit === "mantine" ? "@mantine/core/styles.layer.css" : path.resolve(root, "../stories/native/controls.css"),
       "storybook-theme": path.resolve(root, demoKits.includes("mui") ? "mui-theme.tsx" : "plain-theme.tsx"),
       "kokotable/engine": path.resolve(root, "../packages/core/src/engine.ts"),
-      "kokotable/renderers/core": path.resolve(root, "../packages/renderers/core/index.tsx"),
+      "kokotable/renderers/core": path.resolve(root, "../packages/renderers/core/src/index.ts"),
       "kokotable": path.resolve(root, "../packages/core/src/index.ts"),
     };
     return viteConfig;

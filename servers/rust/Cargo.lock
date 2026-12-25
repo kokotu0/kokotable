@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "kokotable-server"
-version = "0.103.0"
+version = "1.4.0"
 dependencies = [
  "axum",
  "chrono",

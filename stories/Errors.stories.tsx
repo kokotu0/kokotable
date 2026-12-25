@@ -5,7 +5,7 @@ import { defineColumns, type CellErrors, type TableRequest, type TableResponse }
 import { runClientQuery } from "kokotable/engine";
 import { errorStatus } from "kokotable/renderers/core";
 import { KokoTable, useKokoTable } from "#kit";
-import { TableErrorState } from "../packages/renderers/core/src/view/content/TableErrorFallback";
+import { TableErrorState } from "../packages/table/content/TableErrorFallback";
 import { makeColumns, makeRows, type SalesRow } from "./data";
 
 const ALL = makeRows(200);

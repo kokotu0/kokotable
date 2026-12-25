@@ -9,7 +9,7 @@ import { columnDataType } from "../../../../core/src/columns/read";
 import type { EditKind, EditSpec } from "../../../../core/src/types/column";
 import type { FieldErrors } from "../../../../core/src/types/data";
 import { resolveCellAlign, type CellAlign } from "../cellAlign";
-import { isDisplayColumnId } from "../displayColumnIds";
+import { isDisplayColumnId } from "../columns/displayColumnIds";
 import { slotClass } from "../slots";
 import { cellStateKey, getCellError, type CellErrorInfo } from "./cellState";
 import type { EditDraftSlot } from "./useEditInput";
@@ -172,7 +172,8 @@ export function cellState<T extends RowData>(cell: Cell<T, unknown>, options: Us
     ? () => setEditingCell({ rowId: row.id, columnId: column.id })
     : undefined;
 
-  const draft = isEditing ? editing!.draftSlot?.(row, column.id) : undefined;
+  const slot = isEditing ? editing!.draftSlot?.(row, column.id) : undefined;
+  const draft = slot && { ...slot, saving: pending };
   const editor: CellEditorProps<T> | null = isEditing ? {
     spec: {
       ...editSpec!,

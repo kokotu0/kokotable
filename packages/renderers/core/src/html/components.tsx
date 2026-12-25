@@ -2,9 +2,8 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useEditInput, useDateEditInput } from "../body/useEditInput";
-import { useRenderer, type RendererAppearance, type RendererColumnMenuProps, type RendererComponents, type Renderer } from "../renderer";
+import { useRenderer, type RendererAppearance, type RendererColumnMenuProps, type RendererComponents, type Renderer, type RendererPrimitives } from "../renderer";
 import type { CellEditorProps } from "../body/useCell";
-import type { RendererPrimitives } from "../../index";
 
 function ColumnMenu({ entries, label, anchorElement, anchorPosition, close, style, className }: RendererColumnMenuProps) {
   const ref = useRef<HTMLDivElement>(null);

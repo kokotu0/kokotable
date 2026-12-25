@@ -27,7 +27,7 @@ import { tableLocaleOf } from "../tableLocale";
 import { formatNumberText, numberFormatOf, valueOptionsOf } from "../columns/cellDecor";
 import type { OptionLabels } from "../columns/optionLabels";
 import { createRegistry, toRegistry, type Registry } from "../registry";
-import { toSelectionSource } from "../adapters/sources";
+import { toSelectionSource } from "../sources";
 
 /** 포맷터가 보는 컬럼 — TanStack 인스턴스·컬럼 정의 어느 쪽에서 왔든 같은 모양 */
 export interface ExportColumn {
@@ -254,15 +254,6 @@ export function defineExportFormatter(def: ExportFormatterDef): ExportFormatterD
 
 /** 배열·레지스트리 어느 쪽으로도 받는다 */
 export type ExportFormatters = ExportFormatterDef[] | Registry<ExportFormatterDef>;
-
-const toDate = (value: unknown): Date | undefined => {
-  if (value instanceof Date) return value;
-  if (typeof value === "string" || typeof value === "number") {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? undefined : date;
-  }
-  return undefined;
-};
 
 /**
  * 선택지가 있는 열의 라벨 — 칸과 같은 글(배열 값은 쉼표로 이음). 선택지가 없거나 값이 목록에 없으면 `undefined`.

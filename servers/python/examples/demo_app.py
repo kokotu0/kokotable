@@ -3,8 +3,7 @@
     .venv/bin/python -m uvicorn examples.demo_app:app --port 8765
 
 sqlite 메모리 DB 에 결정적 시드(주문 300건 + 품목)를 넣고 `POST /orders/query` 를 연다.
-CORS 는 전부 허용(데모 전용). 프론트: kokotable 스토리 "서버 모드 기능/실서버_연결",
-또는 `KOKO_LIVE_URL=http://localhost:8765 npx vitest run packages/query/src/live.test.ts`.
+CORS 는 전부 허용(데모 전용). 프론트: kokotable 스토리 "서버 모드 기능/실서버_연결".
 """
 
 from __future__ import annotations

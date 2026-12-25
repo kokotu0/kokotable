@@ -14,7 +14,7 @@ import { sortExpandsToOf } from "../sorting/sortMeta";
 import { optionsLoadingOf, startOptionsLoad } from "./options";
 import { headerMetaOf } from "./headerMeta";
 import { createTable, getCoreRowModel } from "@tanstack/react-table";
-import { filterSourceFromTable } from "../adapters/sources";
+import { filterSourceFromTable } from "../sources";
 
 interface Row {
   idx: number;

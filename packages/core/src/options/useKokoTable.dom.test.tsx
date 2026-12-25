@@ -5,7 +5,7 @@ import { defineColumns, load, type TableRequest, type TableResponse } from "koko
 import { KokoAppContext, type KokoAppContextValue } from "kokotable/engine";
 import { runClientQuery } from "kokotable/engine";
 import { useKokoTable } from "./useKokoTable";
-import { toSelectionSource } from "../adapters/sources";
+import { toSelectionSource } from "../sources";
 import { bundleOf } from "./instance";
 import type { KokoTableInstance, KokoTableOptions } from "./types";
 import { applyPresetState } from "../addons/preset";
@@ -439,6 +439,43 @@ describe("useKokoTable — 말하듯 적는 처음 상태와 나눠진 조작", 
     rerender({ rows: [] });
     expect(result.current.selection.ids).toEqual(["없던 id"]);
     expect(picked()).toEqual([]);
+  });
+
+  it("접은 행을 빼고 넘기는 표는 exists 가 참인 행을 고른 채로 두고, 정말 없어진 행만 뺀다", () => {
+    let all = new Set(["11", "12", "13"]);
+    const { result, rerender } = renderHook(({ rows }) => useKokoTable<Row>({
+      rows, columns, select: { exists: (id) => all.has(id) },
+    }), { initialProps: { rows: ALL } });
+    act(() => result.current.selection.set(["11", "12"]));
+    rerender({ rows: ALL.slice(0, 1) });
+    expect(result.current.selection.ids).toEqual(["11", "12"]);
+    // 접힌 채로 없어져도 뺀다
+    all = new Set(["11", "13"]);
+    rerender({ rows: ALL.slice(0, 1).map((row) => ({ ...row })) });
+    expect(result.current.selection.ids).toEqual(["11"]);
+  });
+
+  it("보이는 행 배열이 그대로여도 exists 의 답이 바뀌면 없어진 행을 뺀다", () => {
+    const shown = ALL.slice(0, 1);
+    const { result, rerender } = renderHook(({ rows, all }) => useKokoTable<Row>({
+      rows, columns, select: { exists: (id) => all.includes(id) },
+    }), { initialProps: { rows: ALL, all: ["11", "12"] } });
+    act(() => result.current.selection.set(["11", "12"]));
+    rerender({ rows: shown, all: ["11", "12"] });
+    expect(result.current.selection.ids).toEqual(["11", "12"]);
+    rerender({ rows: shown, all: ["11"] });
+    expect(result.current.selection.ids).toEqual(["11"]);
+  });
+
+  it("선택을 잠시 끈 동안 비운 자료로는 선택을 풀지 않고, 다시 켰을 때 없어진 행만 뺀다", () => {
+    const { result, rerender } = renderHook(({ rows, on }) => useKokoTable<Row>({
+      rows, columns, select: on, tanstack: { enableSorting: true },
+    }), { initialProps: { rows: ALL, on: true } });
+    act(() => result.current.selection.set(["11", "12"]));
+    rerender({ rows: [], on: false });
+    expect(result.current.selection.ids).toEqual(["11", "12"]);
+    rerender({ rows: ALL.slice(1), on: true });
+    expect(result.current.selection.ids).toEqual(["12"]);
   });
 
   it("지워진 하위 행도 선택에서 빠진다", () => {

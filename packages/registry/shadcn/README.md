@@ -11,9 +11,9 @@
 앱에 복사하려면 `koko-renderer.json`을 설치하고 표와 Provider를 `@/components/kokotable`에서 불러온다.
 가상화는 `koko-table-virtual.json`을 설치하고 `@/components/kokotable/virtual`을 사용한다.
 npm 판 `shadcnRenderer`와 같은 것은 `@/components/kokotable/shadcn-renderer`에 있다.
-원본 화면은 [공통 소스](../../renderers/core/src/view/index.tsx) 한 곳에서 관리한다. 레지스트리판에만 따로 두는 파일은 둘이다.
+원본 화면은 [공통 소스](../../table/index.tsx) 한 곳에서 관리한다. 레지스트리판에만 따로 두는 파일은 둘이다.
 
-- [`ui.tsx`](ui.tsx) — 패키지판 `view/ui.tsx` 대신 들어간다. 이름은 같고 기본 구현이 앱의 `@/components/ui/*`다. 렌더러 `parts`가 주는 부품이 이긴다. `registry:build`가 두 판의 내보내는 이름이 같은지 본다.
+- [`ui.tsx`](ui.tsx) — 패키지판 `packages/table/ui.tsx` 대신 들어간다. 이름은 같고 기본 구현이 앱의 `@/components/ui/*`다. 렌더러 `parts`가 주는 부품이 이긴다. `registry:build`가 두 판의 내보내는 이름이 같은지 본다.
 - [`shadcn-renderer.tsx`](shadcn-renderer.tsx) — 구역 모양만 적은 `shadcnRenderer`.
 
 묶을 때 패키지 안쪽 경로 `../elements/controls`(`cn`)는 앱의 `@/lib/utils`로 바뀐다(`scripts/registry-stage.mjs`).
@@ -35,14 +35,14 @@ python3 -m http.server 4100 --bind 127.0.0.1 --directory packages/registry/shadc
 
 ```bash
 npx shadcn@4.24.1 add http://127.0.0.1:4100/r/koko-renderer.json
-npm i ../kokotable/kokotable-1.3.0.tgz @tanstack/react-table@8
+npm i ../kokotable/kokotable-1.4.0.tgz @tanstack/react-table@8
 ```
 
 가상 스크롤도 확인하려면 다음 명령을 실행한다.
 
 ```bash
 npx shadcn@4.24.1 add http://127.0.0.1:4100/r/koko-table-virtual.json
-npm i ../kokotable/kokotable-1.3.0.tgz @tanstack/react-virtual@3
+npm i ../kokotable/kokotable-1.4.0.tgz @tanstack/react-virtual@3
 ```
 
 ### 항목

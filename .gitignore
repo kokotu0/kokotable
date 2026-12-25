@@ -9,9 +9,6 @@ storybook-static/
 # 도구 상태 파일 — 저장소에 들어갈 이유가 없다
 .omc/
 
-# 폴더를 옮긴 뒤에도 예전 위치에 남은 로컬 데모 DB는 추적하지 않는다.
-/server/examples/demo_shop/data/
-
 # 파이썬 환경·캐시 (servers/python/.gitignore 가 그 아래를 더 자세히 본다)
 .venv/
 __pycache__/
@@ -31,9 +28,4 @@ packages/**/*.d.ts
 # 랜딩·문서 사이트 산출물 (npm run site:build)
 site-dist/
 
-# 공통 화면 소스에 선택한 부품을 연결한 결과
-packages/renderers/mui/src/view/
-packages/renderers/shadcn/src/view/
-packages/renderers/tailwind/src/view/
-packages/renderers/mantine/src/view/
 tsconfig.renderers.json

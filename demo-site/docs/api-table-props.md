@@ -12,7 +12,7 @@
 
 ### `AddRowButtonProps`
 
-타입 · `packages/renderers/core/src/view/content/EditFormDialog.tsx`
+타입 · `packages/table/content/EditFormDialog.tsx`
 
 '추가' 단추의 props.
 
@@ -27,7 +27,7 @@ interface AddRowButtonProps<T extends RowData>
 
 ### `AggregateChipProps`
 
-타입 · `packages/renderers/core/src/view/kit.tsx` · 안내: [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기)
+타입 · `packages/table/kit.tsx` · 안내: [집계와 합계 줄 › 칩 대신 숫자만 보이기](guides/aggregation.md#칩-대신-숫자만-보이기)
 
 그룹 줄의 집계값 하나 — `components.AggregateChip` 이 받는다. `useAggregateChip(props)` 가 표시할 글과 메뉴를 돌려준다.
 
@@ -50,7 +50,7 @@ interface AggregateChipProps
 
 ### `AppliedFiltersButtonProps`
 
-타입 · `packages/renderers/core/src/view/addons/FilterStatusModal.tsx`
+타입 · `packages/table/addons/FilterStatusModal.tsx`
 
 현재 조건 요약 단추와 초안 적용 동작.
 
@@ -74,7 +74,7 @@ interface AppliedFiltersButtonProps<T extends RowData> extends FilterStatusConte
 
 ### `CardContentProps`
 
-타입 · `packages/renderers/core/src/view/content/CardContent.tsx`
+타입 · `packages/table/content/CardContent.tsx`
 
 카드의 자료 원천, 반응형 열 수와 행 그리기 함수.
 
@@ -152,7 +152,7 @@ type ColumnMenuItemDef<T extends RowData = any> = MenuItemDef<ColumnMenuCtx<T>>;
 
 ### `ColumnVisibilityMenuProps`
 
-타입 · `packages/renderers/core/src/view/content/ColumnVisibilityMenu.tsx`
+타입 · `packages/table/content/ColumnVisibilityMenu.tsx`
 
 `ColumnVisibilityMenu` 의 props — 표와 단추 글, "기본값으로 초기화" 처리.
 
@@ -169,7 +169,7 @@ interface ColumnVisibilityMenuProps<T extends RowData>
 
 ### `DeleteConfirmDialogProps`
 
-타입 · `packages/renderers/core/src/view/content/EditFormDialog.tsx`
+타입 · `packages/table/content/EditFormDialog.tsx`
 
 삭제 확인 창의 props.
 
@@ -184,7 +184,7 @@ interface DeleteConfirmDialogProps
 
 ### `DetailPanelRowContext`
 
-타입 · `packages/renderers/core/src/view/kit.tsx`
+타입 · `packages/table/kit.tsx`
 
 펼친 행과 상세 패널의 내용.
 
@@ -201,7 +201,7 @@ interface DetailPanelRowContext<T extends RowData = unknown>
 
 ### `EditFormDialogProps`
 
-타입 · `packages/renderers/core/src/view/content/EditFormDialog.tsx`
+타입 · `packages/table/content/EditFormDialog.tsx`
 
 기본 편집 창의 props.
 
@@ -223,7 +223,7 @@ interface EditFormDialogProps<T extends RowData>
 
 ### `EmptyStateProps`
 
-타입 · `packages/renderers/core/src/view/kit.tsx`
+타입 · `packages/table/kit.tsx`
 
 조회 결과가 없을 때 표와 안내 문구를 받는다.
 
@@ -239,7 +239,7 @@ interface EmptyStateProps<T extends RowData = unknown>
 
 ### `ExportButtonsProps`
 
-타입 · `packages/renderers/core/src/view/exporters/ExportButtons.tsx`
+타입 · `packages/table/exporters/ExportButtons.tsx`
 
 `ExportButtons` 의 props — `useExport` 옵션(표 · 엑셀/PDF 어댑터 · 파일 이름)과 단추 글.
 
@@ -263,7 +263,7 @@ interface ExportButtonsProps<T extends RowData> extends UseExportOptions<T>
 
 ### `FilterAreaProps`
 
-타입 · `packages/renderers/core/src/view/filter/FilterArea.tsx`
+타입 · `packages/table/filter/FilterArea.tsx`
 
 필터 입력은 source 또는 search 중 하나로 연결한다.
 
@@ -285,7 +285,7 @@ type FilterAreaProps<T extends RowData> = Omit<UseFilterAreaOptions<T>, "source"
 
 ### `FilterModalButtonProps`
 
-타입 · `packages/renderers/core/src/view/addons/FilterModal.tsx`
+타입 · `packages/table/addons/FilterModal.tsx`
 
 조건 창을 여는 단추의 문구와 검색 상태.
 
@@ -311,7 +311,7 @@ interface FilterModalButtonProps<T extends RowData> extends Omit<FilterModalProp
 
 ### `FilterStatusContentProps`
 
-타입 · `packages/renderers/core/src/view/addons/FilterStatusModal.tsx`
+타입 · `packages/table/addons/FilterStatusModal.tsx`
 
 적용한 조건과 편집 중인 조건의 비교 기준.
 
@@ -330,7 +330,7 @@ interface FilterStatusContentProps<T extends RowData>
 
 ### `FormulaColumnSectionProps`
 
-타입 · `packages/renderers/core/src/view/formulaColumns/FormulaColumnSection.tsx`
+타입 · `packages/table/formulaColumns/FormulaColumnSection.tsx`
 
 `FormulaColumnSection` 의 props — 화면의 식 열 상태(`useTableScreen().virtualColumns.state`)와 필터 입력 여부.
 
@@ -365,7 +365,7 @@ interface FormulaColumnSectionProps<T extends RowData = RowData>
 
 ### `GroupRowRenderContext`
 
-타입 · `packages/renderers/core/src/view/kit.tsx`
+타입 · `packages/table/kit.tsx`
 
 그룹 행 한 줄을 바꿀 때 필요한 값과 키보드, 가상화 속성.
 
@@ -391,7 +391,7 @@ interface GroupRowRenderContext<T extends RowData = unknown>
 
 ### `GroupingBarProps`
 
-타입 · `packages/renderers/core/src/view/grouping/GroupingBar.tsx`
+타입 · `packages/table/grouping/GroupingBar.tsx`
 
 `GroupingBar` 의 props — 그룹 기준(제어형)과 묶을 수 있는 열, 오른쪽 끝 자리.
 
@@ -415,7 +415,7 @@ interface GroupingBarProps<T extends RowData>
 
 ### `GroupingSettingsButtonProps`
 
-타입 · `packages/renderers/core/src/view/grouping/GroupingSettingsButton.tsx`
+타입 · `packages/table/grouping/GroupingSettingsButton.tsx`
 
 `GroupingSettingsButton` 의 props — 그룹 열 배치 · 묶음 배치 크기 · 집계. 다룰 것이 없으면 단추가 나오지 않는다.
 
@@ -489,7 +489,7 @@ interface HtmlTableProps<T> extends Omit<RendererProviderProps, "children">
 
 ### `KokoClassNames`
 
-타입 · `packages/renderers/core/src/view/kit.tsx`
+타입 · `packages/table/kit.tsx`
 
 자리마다 앱이 덧붙일 Tailwind class — `<KokoTable classNames={{ headerCell: "bg-muted" }} />`
 
@@ -505,7 +505,7 @@ type KokoClassNames = Partial<Record<KokoSlot | KokoExtraSlot, string>>;
 
 ### `KokoColumnJson`
 
-타입 · `packages/renderers/core/src/view/KokoTable.tsx` · 안내: [KokoTable props › Next.js에서 JSON으로 설정하기 — options](guides/table-screen.md#nextjs에서-json으로-설정하기--options)
+타입 · `packages/table/KokoTable.tsx` · 안내: [KokoTable props › Next.js에서 JSON으로 설정하기 — options](guides/table-screen.md#nextjs에서-json으로-설정하기--options)
 
 서버 컴포넌트가 넘길 수 있는 열 — `defineColumns` 열의 JSON 부분. 함수가 없어 Next.js 의 서버 → 클라이언트 경계를 넘는다.
 셀 그리기 · 계산 열처럼 함수가 필요한 열은 클라이언트 모듈에서 `useKokoTable` 로 만들어 `table` 로 넘긴다.
@@ -550,7 +550,7 @@ type KokoProviderDefaults = Partial<KokoTableDefaults> & KokoTableAppDefaults;
 
 ### `KokoProviderProps`
 
-타입 · `packages/renderers/core/src/view/provider/KokoProvider.tsx`
+타입 · `packages/table/provider/KokoProvider.tsx`
 
 `KokoProvider` 의 props — 화면 계약 설정(문구 · 기본값 · 레지스트리 · 메뉴)에 언어와 자리 class 를 더한다.
 
@@ -586,7 +586,7 @@ interface KokoProviderProps<T extends RowData = unknown> extends Omit<KokoHeadle
 
 ### `KokoRegionProps`
 
-타입 · `packages/renderers/core/src/view/KokoTable.tsx` · 안내: [KokoTable props › 구역 바꾸기 — KokoRegionProps](guides/table-screen.md#구역-바꾸기--kokoregionprops)
+타입 · `packages/table/KokoTable.tsx` · 안내: [KokoTable props › 구역 바꾸기 — KokoRegionProps](guides/table-screen.md#구역-바꾸기--kokoregionprops)
 
 구역을 바꾼 부품의 props — 기본 부품과 같은 props 에 기본 부품 `Default` 를 더 받는다. 감싸려면 `<Default {...props} />`.
 
@@ -606,7 +606,7 @@ type KokoRegionProps<N extends keyof KokoRegionPropsMap<RowData>, T extends RowD
 
 ### `KokoRegionPropsMap`
 
-타입 · `packages/renderers/core/src/view/KokoTable.tsx`
+타입 · `packages/table/KokoTable.tsx`
 
 화면이 구역마다 넘기는 props — 구역을 바꾼 부품도 이것을 받는다
 
@@ -626,7 +626,7 @@ interface KokoRegionPropsMap<T extends RowData>
 
 ### `KokoTableComponents`
 
-타입 · `packages/renderers/core/src/view/kit.tsx`
+타입 · `packages/table/kit.tsx`
 
 기본 HTML과 공유하는 부품 및 표 내부의 행·상태 부품.
 
@@ -660,7 +660,7 @@ interface KokoTableComponents extends RendererComponents
 
 ### `KokoTableJsonOptions`
 
-타입 · `packages/renderers/core/src/view/KokoTable.tsx`
+타입 · `packages/table/KokoTable.tsx`
 
 직렬화 꼴의 표 옵션 — `useKokoTable` 옵션의 JSON 부분.
 
@@ -703,7 +703,7 @@ interface KokoTableLabelsInput
 
 ### `KokoTableProps`
 
-타입 · `packages/renderers/core/src/view/KokoTable.tsx` · 안내: [KokoTable props › props](guides/table-screen.md#props)
+타입 · `packages/table/KokoTable.tsx` · 안내: [KokoTable props › props](guides/table-screen.md#props)
 
 `KokoTable` 의 props — `useKokoTable` 로 만든 표(`table`)나 직렬화 꼴(`options`) 가운데 하나와 화면 옵션 · 꾸밈.
 
@@ -718,7 +718,7 @@ type KokoTableProps<T extends RowData> = KokoTableLookProps & KokoTableScreenOpt
 
 ### `KokoTableSlotProps`
 
-타입 · `packages/renderers/core/src/view/slots.tsx`
+타입 · `packages/table/slots.tsx`
 
 전체 표 또는 부품의 각 자리에 덧붙일 속성.
 
@@ -732,7 +732,7 @@ type KokoTableSlotProps<T extends RowData = RowData> = {
 
 ### `LoadingFallbackProps`
 
-타입 · `packages/renderers/core/src/view/kit.tsx`
+타입 · `packages/table/kit.tsx`
 
 첫 조회에서 그릴 행 수와 현재 열 배치 — 받는 동안 본문 자리에 그린다(`ErrorFallback` 과 짝).
 
@@ -749,7 +749,7 @@ interface LoadingFallbackProps<T extends RowData = unknown>
 
 ### `OperatorMenuProps`
 
-타입 · `packages/renderers/core/src/view/filter/inputs/OperatorMenu.tsx`
+타입 · `packages/table/filter/inputs/OperatorMenu.tsx`
 
 현재 연산자와 선택 가능한 연산자 및 변경 동작.
 
@@ -769,7 +769,7 @@ interface OperatorMenuProps
 
 ### `PaginationProps`
 
-타입 · `packages/renderers/core/src/view/pagination/Pagination.tsx`
+타입 · `packages/table/pagination/Pagination.tsx`
 
 `Pagination` 의 props — 훅 옵션(소스 · 쪽 크기 후보 · 건수 표시 · 이동)에 건수 글 숨기기와 class 를 더한다.
 
@@ -801,7 +801,7 @@ interface PaginationProps<T extends RowData> extends UsePaginationOptions<T>
 
 ### `PivotCellClick`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotTable.tsx`
+타입 · `packages/table/pivot/PivotTable.tsx`
 
 누른 피벗 칸
 
@@ -821,7 +821,7 @@ interface PivotCellClick
 
 ### `PivotChartProps`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotChart.tsx`
+타입 · `packages/table/pivot/PivotChart.tsx`
 
 `PivotChart` 의 props — `pivot` 이나 이미 만든 추천(`plan`) 하나를 준다.
 
@@ -851,7 +851,7 @@ interface PivotChartProps extends PivotChartOptions
 
 ### `PivotConfigPanelProps`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotConfigPanel.tsx`
+타입 · `packages/table/pivot/PivotConfigPanel.tsx`
 
 `PivotConfigPanel` 의 props
 
@@ -886,7 +886,7 @@ interface PivotConfigPanelProps<T extends RowData = unknown>
 
 ### `PivotCriteriaProps`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotCriteria.tsx`
+타입 · `packages/table/pivot/PivotCriteria.tsx`
 
 패널은 초안, 결과 머리는 실행한 명세를 넘긴다. 머리에서 추가하면 그 열과 값으로 시작한다.
 
@@ -907,7 +907,7 @@ interface PivotCriteriaProps
 
 ### `PivotDocument`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotOutput.tsx`
+타입 · `packages/table/pivot/PivotOutput.tsx`
 
 적용한 명세의 전체 결과를 표 순서로 받은 뒤 파일 또는 미리보기를 만든다.
 
@@ -945,7 +945,7 @@ interface PivotField
 
 ### `PivotHeaderContext`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotTable.tsx` · 안내: [피벗 › 피벗 표 꾸미기 — PivotTable](guides/pivot.md#피벗-표-꾸미기--pivottable)
+타입 · `packages/table/pivot/PivotTable.tsx` · 안내: [피벗 › 피벗 표 꾸미기 — PivotTable](guides/pivot.md#피벗-표-꾸미기--pivottable)
 
 생성된 결과의 값 머리. 합계에서는 열 키와 열 경로가 없다.
 
@@ -965,7 +965,7 @@ interface PivotHeaderContext
 
 ### `PivotOutputOptions`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotOutput.tsx`
+타입 · `packages/table/pivot/PivotOutput.tsx`
 
 전체 출력 동작. 앱에서 파일 작성기나 미리보기로 대체할 수 있다.
 
@@ -1002,7 +1002,7 @@ type PivotSeriesColor = (series: { key: string; label: string; other?: boolean }
 
 ### `PivotTableBodyProps`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotTable.tsx`
+타입 · `packages/table/pivot/PivotTable.tsx`
 
 일반 표 본문과 이름 · 뜻이 같은 설정. 주지 않으면 `KokoProvider defaults` 를 따른다.
 
@@ -1016,7 +1016,7 @@ type PivotTableBodyProps = Pick<TableContentProps<PivotRowNode>,
 
 ### `PivotTableProps`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotTable.tsx`
+타입 · `packages/table/pivot/PivotTable.tsx`
 
 교차 집계 결과, 합계 표시와 그룹 접힘 상태.
 
@@ -1084,7 +1084,7 @@ interface PivotTableProps extends PivotTableBodyProps, KokoPivotDefaults
 
 ### `PivotViewMode`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotView.tsx`
+타입 · `packages/table/pivot/PivotView.tsx`
 
 피벗 결과를 무엇으로 볼지 — 표 · 차트
 
@@ -1094,7 +1094,7 @@ type PivotViewMode = "table" | "chart";
 
 ### `PivotViewProps`
 
-타입 · `packages/renderers/core/src/view/pivot/PivotView.tsx`
+타입 · `packages/table/pivot/PivotView.tsx`
 
 `PivotView` 의 props
 
@@ -1138,7 +1138,7 @@ interface PivotViewProps<T extends RowData = unknown>
 
 ### `PresetBarProps`
 
-타입 · `packages/renderers/core/src/view/addons/PresetBar.tsx`
+타입 · `packages/table/addons/PresetBar.tsx`
 
 `PresetBar` 의 props — `usePresets` 결과와 저장 · 관리 허용, 범위, 문구.
 
@@ -1185,7 +1185,7 @@ type RowMenuItemDef<T extends RowData = any> = MenuItemDef<RowMenuCtx<T>>;
 
 ### `SearchBarProps`
 
-타입 · `packages/renderers/core/src/view/toolbar/SearchField.tsx`
+타입 · `packages/table/toolbar/SearchField.tsx`
 
 검색 실행과 초기화 동작 및 추가 부품.
 
@@ -1210,7 +1210,7 @@ interface SearchBarProps<T extends RowData = RowData> extends UseSearchBarOption
 
 ### `SearchFieldProps`
 
-타입 · `packages/renderers/core/src/view/toolbar/SearchField.tsx`
+타입 · `packages/table/toolbar/SearchField.tsx`
 
 전체 검색어 입력의 검색 상태, 문구와 추가 동작.
 
@@ -1235,7 +1235,7 @@ interface SearchFieldProps<T extends RowData> extends UseGlobalSearchOptions<T>
 
 ### `SelectionBarProps`
 
-타입 · `packages/renderers/core/src/view/content/SelectionBar.tsx`
+타입 · `packages/table/content/SelectionBar.tsx`
 
 `SelectionBar` 의 props — 선택 소스(표)와 선택한 행으로 그릴 작업 단추.
 
@@ -1258,7 +1258,7 @@ interface SelectionBarProps<T extends RowData> extends UseSelectionBarOptions<T>
 
 ### `ShareMenuProps`
 
-타입 · `packages/renderers/core/src/view/addons/ShareMenu.tsx`
+타입 · `packages/table/addons/ShareMenu.tsx`
 
 `ShareMenu` 의 props — URL 동기화(`table.urlSync`)와 더할 작업, 단추 모양.
 
@@ -1282,7 +1282,7 @@ interface ShareMenuProps extends UseShareDropdownOptions
 
 ### `SideFilterLayoutProps`
 
-타입 · `packages/renderers/core/src/view/TableLayout.tsx` · 안내: [필터 구역 배치 › 옆 패널 폭](guides/filter-layout.md#옆-패널-폭)
+타입 · `packages/table/TableLayout.tsx` · 안내: [필터 구역 배치 › 옆 패널 폭](guides/filter-layout.md#옆-패널-폭)
 
 본문 옆에 두는 필터의 폭과 접힘 상태.
 
@@ -1329,7 +1329,7 @@ interface SideFilterLayoutProps extends TableLayoutProps, CollapsibleFilterProps
 
 ### `SortControlProps`
 
-타입 · `packages/renderers/core/src/view/content/SortControl.tsx`
+타입 · `packages/table/content/SortControl.tsx`
 
 정렬 원천과 후보 열, 빈 정렬 상태의 문구.
 
@@ -1341,7 +1341,7 @@ type SortControlProps<T extends RowData> = UseSortControlOptions<T>;
 
 ### `TableContentProps`
 
-타입 · `packages/renderers/core/src/view/content/TableContent.tsx`
+타입 · `packages/table/content/TableContent.tsx`
 
 표 본문의 props — `useTableScreen().content` 를 그대로 펼쳐 넣고, 그 위에 그리기 설정을 얹는다.
 주지 않은 값은 Provider `defaults` 를 본다.
@@ -1425,7 +1425,7 @@ interface TableContentProps<T extends RowData> extends Partial<Omit<TableScreenC
 
 ### `TableRootProps`
 
-타입 · `packages/renderers/core/src/view/TableRoot.tsx`
+타입 · `packages/table/TableRoot.tsx`
 
 `TableRoot` 의 props — 이미 만든 표(`table`)나, 안에서 만들 옵션(`options`) 가운데 하나
 
@@ -1444,7 +1444,7 @@ type TableRootProps<T extends RowData> = { children?: ReactNode } & (
 
 ### `TopFilterLayoutProps`
 
-타입 · `packages/renderers/core/src/view/TableLayout.tsx` · 안내: [필터 구역 배치 › 옆 패널 폭](guides/filter-layout.md#옆-패널-폭)
+타입 · `packages/table/TableLayout.tsx` · 안내: [필터 구역 배치 › 옆 패널 폭](guides/filter-layout.md#옆-패널-폭)
 
 표 위에 놓는 검색 조건과 본문 배치 설정.
 

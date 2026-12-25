@@ -31,8 +31,6 @@ export interface Dialect {
   dateTrunc(precision: string, expr: RawBuilder<unknown>): RawBuilder<unknown>;
   /** 날짜만(DATE) — 피벗의 `date` 변환. */
   dateOnly(expr: RawBuilder<unknown>): RawBuilder<unknown>;
-  /** 거짓 리터럴 — soft delete 의 `deleted = false`. */
-  readonly falseLiteral: RawBuilder<unknown>;
 }
 
 /** LIKE 이스케이프 문자 — SQLite 에는 기본 이스케이프가 없고 Postgres 는 백슬래시가 기본이라 늘 적는다. */
@@ -98,7 +96,6 @@ const sqlite: Dialect = {
     return sql`strftime(${sql.lit(SQLITE_TRUNC[precision] ?? SQLITE_TRUNC.day!)}, ${expr})`;
   },
   dateOnly: (expr) => sql`date(${expr})`,
-  falseLiteral: sql`0`,
 };
 
 const postgres: Dialect = {
@@ -116,7 +113,6 @@ const postgres: Dialect = {
   extract: (field, expr) => sql`CAST(EXTRACT(${sql.raw(field)} FROM ${expr}) AS DOUBLE PRECISION)`,
   dateTrunc: (precision, expr) => sql`date_trunc(${sql.lit(precision)}, ${expr})`,
   dateOnly: (expr) => sql`CAST(${expr} AS DATE)`,
-  falseLiteral: sql`false`,
 };
 
 export const DIALECTS: Record<DialectName, Dialect> = { sqlite, postgres };

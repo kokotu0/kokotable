@@ -6,6 +6,7 @@
  * 행이 그 목록을 받지 못했으면 어느 것이나 `null` 이다.
  */
 import { valuesThrough } from "../utils/getValue";
+import { compareNumbers, sumExact } from "../utils/exact";
 import { warnOnce } from "../utils/warnOnce";
 
 /** 줄이는 법 — 합계 · 최대 · 최소 · 빈 값이 아닌 것의 수 */
@@ -41,12 +42,13 @@ export function reducedAccessor(path: string, reduce: Reducer, numeric: boolean)
     return (row) => {
       const values = read(row);
       if (values === null) return null;
-      const total = values.reduce<number>((sum, value) => sum + (Number(value) || 0), 0);
       // 0.1 + 0.2 는 0.30000000000000004 다 — 그대로 두면 "0.3 과 같다" 에 안 걸리고 내보낸 파일에도 그렇게 적힌다
-      return Number.isInteger(total) ? total : Number(total.toPrecision(15));
+      const total = sumExact(values);
+      // 필드가 number 뿐인 열은 값의 타입도 number 다
+      return typeof total === "string" && values.every((value) => typeof value === "number") ? Number(total) : total;
     };
   }
-  const order = (value: unknown) => (numeric ? Number(value) : value as string);
-  const wins = reduce === "max" ? (a: unknown, b: unknown) => order(a) > order(b) : (a: unknown, b: unknown) => order(a) < order(b);
+  const order = numeric ? compareNumbers : (a: unknown, b: unknown) => ((a as string) > (b as string) ? 1 : (a as string) < (b as string) ? -1 : 0);
+  const wins = (a: unknown, b: unknown) => (reduce === "max" ? order(a, b) > 0 : order(a, b) < 0);
   return (row) => (read(row) ?? []).reduce((best, value) => (best === null || wins(value, best) ? value : best), null);
 }

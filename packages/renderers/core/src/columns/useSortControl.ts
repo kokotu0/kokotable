@@ -5,7 +5,7 @@ import { flattenColumnDefs, isNeverVisible } from "../../../../core/src/columns/
 import type { TableColumnDefs } from "../../../../core/src/types/column";
 import type { AnySortSource } from "../../../../core/src/types/table";
 import type { SortSource } from "../../../../core/src/types/sources";
-import { toSortSource } from "../../../../core/src/adapters/sources";
+import { toSortSource } from "../../../../core/src/sources";
 import { columnKey } from "../../../../core/src/filters/deriveOperators";
 import { useTableLabels } from "../provider";
 

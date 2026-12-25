@@ -4,14 +4,14 @@ from operator import eq, ge, gt, le, lt, ne
 from typing import Any, Dict, Generic, List, Literal, Optional, TypeVar
 
 from kokotable_server.query.filters.common import BaseFilter
-from kokotable_server.query.filters.text import LIKE_ESCAPE, escape_like
+from kokotable_server.query.filters.text import FALSE_TEXTS, VALUELESS_OPERATORS, TextFilter
 from kokotable_server.query.scope import attribute_kind, relationship_property
 from kokotable_server.request import RelationOperator
 
-from .coerce import coerce_value, python_type
+from .coerce import coerce_value, compare as compare_value, python_type
 from .column import _coerce_enum_filter_value, _reject_unknown_enum_value
 from .linear import LiveCriteria, _any
-from sqlalchemy import ColumnElement, String, and_, case, cast, false, func, or_, true
+from sqlalchemy import ColumnElement, and_, case, false, or_, true
 from sqlalchemy.orm import RelationshipProperty, aliased
 from sqlmodel import SQLModel
 
@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 _COMPARISONS = {
     "equals": eq, "notEquals": ne, "greaterThan": gt, "lessThan": lt, "greaterThanOrEqual": ge, "lessThanOrEqual": le,
 }
+
+_TEXT_OPERATORS = ("contains", "notContains", "startsWith", "endsWith", *VALUELESS_OPERATORS)
 
 
 @dataclass
@@ -32,6 +34,10 @@ class RelationCondition:
         "notEquals",
         "contains",
         "notContains",
+        "startsWith",
+        "endsWith",
+        "empty",
+        "notEmpty",
         "greaterThan",
         "lessThan",
         "greaterThanOrEqual",
@@ -82,6 +88,13 @@ class RelationFilterValue:
 
 
 T = TypeVar("T", bound=SQLModel)
+
+
+def _matches_missing(condition: RelationCondition) -> bool:
+    """이어진 행이 없어 값이 없을 때도 맞는 조건인가"""
+    if condition.operator == "empty":
+        return str(condition.value) not in FALSE_TEXTS
+    return condition.operator == "isNull" and condition.value is True
 
 
 class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
@@ -201,7 +214,7 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
             target = aliased(target_model)
             attr = getattr(entity, relationship.key).of_type(target)
             matched = self._row_condition(target_model, target, inner, live)
-            if not relationship.uselist and all(c.operator == "isNull" and c.value is True for _, c in inner):
+            if not relationship.uselist and all(_matches_missing(c) for _, c in inner):
                 # 이어진 행이 없으면 값도 없다 — "값 없음" 은 맞지 않는 행이 이어져 있지 않으면 참이다
                 parts.append(~attr.has(~matched))
             else:
@@ -220,13 +233,11 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         operator = condition.operator
         if isinstance(condition.value, (list, dict)) and python_type(inner_column) not in (list, dict):
             raise ValueError("관계 필터 조건의 값은 목록이나 객체일 수 없습니다")
-        if operator != "isNull" and condition.value is None:
+        if operator not in ("isNull", *VALUELESS_OPERATORS) and condition.value is None:
             raise ValueError("비교 값이 비어 있다")  # 빈 칸은 isNull 로 찾는다
-        if operator in ("contains", "notContains"):
-            # 부분 일치는 글자로 본다(숫자 칸 포함) — 대소문자를 가리지 않는다
-            needle = escape_like(str(condition.value).lower())
-            matched = func.lower(cast(inner_column, String)).like(f"%{needle}%", escape=LIKE_ESCAPE)
-            return matched if operator == "contains" else ~matched
+        if operator in _TEXT_OPERATORS:
+            # 글자 열의 필터와 같다 — 숫자 칸도 글자로 보고 대소문자를 가리지 않는다
+            return TextFilter()._apply_term(inner_column, operator, str(condition.value))
         if operator == "isNull":
             return inner_column.is_(None) if condition.value is True else inner_column.isnot(None)
         compare = _COMPARISONS.get(operator)
@@ -237,4 +248,4 @@ class RelationFilter(BaseFilter[RelationOperator], Generic[T]):
         _reject_unknown_enum_value(inner_column, "equals", value)
         value = coerce_value(inner_column, value)
         # 숫자 칸에 준 빈 글자는 값이 아니다 — 같은 칸도, 다르거나 크거나 작은 칸도 없다
-        return false() if value is None else compare(inner_column, value)
+        return false() if value is None else compare_value(inner_column, compare, value)

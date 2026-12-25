@@ -20,7 +20,7 @@ import { PAGE_SIZE_ALL } from "../../../core/src/defaults";
 import { useHydrating } from "../../../core/src/hooks/useHydrating";
 import type { TableSearch } from "../../../core/src/state/search";
 import type { GroupedColumnMode } from "./config";
-import { isDisplayColumnId } from "./displayColumnIds";
+import { isDisplayColumnId } from "./columns/displayColumnIds";
 
 /** 기억하는 항목 — 전부 사용자가 화면에서 직접 바꾸는 것들이다 */
 export interface TableMemory {

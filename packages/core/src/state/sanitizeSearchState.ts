@@ -49,7 +49,7 @@ import { cascadeLevelsOf } from "../columns/cascade";
 import { PERIODS } from "../filters/date";
 import { resolveFilterKind } from "../filters/kind";
 import type { LinearQuantityOp } from "../filters/linear";
-import type { RelationCondition } from "../filters/relation";
+import { RELATION_CONDITION_OPERATORS, type RelationConditionOperator } from "../columns/relation";
 import { knownSlots, sanitizeVirtualColumns, sanitizeVirtualColumnNames } from "../formulaColumns/restore";
 import { DANGEROUS_KEYS, isRecord, keepIf, own, type Dict } from "./restore";
 
@@ -247,9 +247,8 @@ const isListOf = (value: unknown, isItem: (item: Dict) => boolean): boolean =>
 
 const isTextOrUnset = (value: unknown) => value == null || typeof value === "string";
 const QUANTITY_OPS: ReadonlySet<unknown> = new Set<LinearQuantityOp>(["eq", "gte", "lte", "gt", "lt"]);
-const CONDITION_OPS: ReadonlySet<unknown> = new Set<RelationCondition["operator"]>([
-  "equals", "notEquals", "contains", "notContains", "greaterThan", "lessThan", "greaterThanOrEqualTo", "lessThanOrEqualTo",
-  "greaterThanOrEqual", "lessThanOrEqual", "isNull", "isNotNull",
+const CONDITION_OPS: ReadonlySet<unknown> = new Set<RelationConditionOperator>([
+  ...RELATION_CONDITION_OPERATORS, "greaterThanOrEqual", "lessThanOrEqual",
 ]);
 
 /** 판정 · 요청 · 입력칸이 읽을 수 있는 값인가 — 관계 열은 자식 유무의 boolean 처럼 묶음이 없는 값도 받는다 */

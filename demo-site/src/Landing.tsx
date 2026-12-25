@@ -64,7 +64,7 @@ export function CopyDemo() {
   const { backend, renderer } = useDemoSettings();
   const mode = useSiteMode();
   const api = DEMO_APIS[backend];
-  const install = installCommand(renderer).replace(/^npm i/, "npm i kokotable@1.3.0 @tanstack/react-table@8");
+  const install = installCommand(renderer).replace(/^npm i/, "npm i kokotable@1.4.0 @tanstack/react-table@8");
   return (
     <section className="section" id="copy-demo">
       <div className="wrap">
@@ -112,7 +112,7 @@ export function Landing() {
               <a href={docHref("README")}>문서 ›</a>
             </nav>
             <div className="hero-install">
-              <CodeBlock code="npm i kokotable@1.3.0 @tanstack/react-table@8" language="bash" />
+              <CodeBlock code="npm i kokotable@1.4.0 @tanstack/react-table@8" language="bash" />
               <p className="hero-install-note">
                 기본 HTML 표는 이것으로 충분해요. MUI · shadcn · Tailwind · Mantine 화면은 패키지를 더 설치해야 해요 — <a href={docHref("install")}>설치와 의존성 ›</a>
               </p>

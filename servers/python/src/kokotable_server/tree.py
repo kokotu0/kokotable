@@ -6,16 +6,16 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
-from typing import Any, Callable, Iterable, Iterator, List, Optional
+from typing import Any, Callable, Iterable, Iterator, List, Optional, Union
 
-from sqlalchemy import Boolean, Column, Join, inspect
+from sqlalchemy import Boolean, Column, Integer, Join, and_, inspect, literal
 from sqlalchemy.orm import ONETOMANY, RelationshipProperty, Session, selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm.collections import collection_adapter
 from sqlalchemy.sql import ClauseElement, visitors
-from sqlalchemy.sql.selectable import AliasedReturnsRows
+from sqlalchemy.sql.selectable import AliasedReturnsRows, FromGrouping
 
-from kokotable_server.marks import Deleted, marked
+from kokotable_server.marks import Deleted, Mark, Version, marked
 
 
 def ALL_ROWS() -> Any:
@@ -43,6 +43,13 @@ def as_conditions(where: Any) -> List[Any]:
             "모든 행을 보여 줄 때는 ALL_ROWS 하나만 적습니다"
         )
     return conditions
+
+
+def shows_deleted(with_deleted: Union[bool, Iterable[type]]) -> Callable[[type], bool]:
+    """`with_deleted=` 인자 → 그 모델의 지운 행도 보이는가. True 는 전부, 목록은 적은 모델만이다."""
+    if isinstance(with_deleted, bool):
+        return lambda model: with_deleted
+    return frozenset(with_deleted).__contains__
 
 
 def is_live(column: Any, nullable: bool) -> Any:
@@ -82,21 +89,36 @@ class Node:
     @cached_property
     def deleted(self) -> Optional[str]:
         """삭제 표시가 달린 필드. 표시를 잘못 달았으면 ValueError 다."""
-        names = marked(self.model, Deleted)
-        if len(names) > 1:
-            raise ValueError(f"{self.model.__name__}: Deleted 표시가 둘 이상입니다 — {', '.join(names)}")
-        name = names[0] if names else "deleted"
+        marked_name = self._marked(Deleted)
+        name = marked_name or "deleted"
         column = self.columns.get(name)
-        if column is None and not names:
+        if column is None and not marked_name:
             return None
         if column is None or not isinstance(column.type, Boolean):
             raise ValueError(
                 f"{self.model.__name__}.{name}: 삭제 표시는 참거짓 열에만 답니다. "
                 f"지금은 {'테이블에 없는 열' if column is None else column.type} 이므로 먼저 참거짓 열로 바꿉니다"
             )
-        if not names:
+        if not marked_name:
             raise ValueError(f"{self.model.__name__}.deleted: Deleted 표시가 없습니다. Field(default=False, deleted=True) 로 답니다")
         return name
+
+    @cached_property
+    def version(self) -> Optional[str]:
+        """판의 표시가 달린 필드. 표시를 잘못 달았으면 ValueError 다."""
+        name = self._marked(Version)
+        column = self.columns.get(name) if name else None
+        if name and (column is None or not isinstance(column.type, Integer)):
+            raise ValueError(f"{self.model.__name__}.{name}: 판은 테이블의 정수 열에만 답니다")
+        if name and (column.nullable or (column.default is None and column.server_default is None)):
+            raise ValueError(f"{self.model.__name__}.{name}: 판은 비울 수 없고 기본값이 있어야 합니다. Field(default=1, version=True) 로 답니다")
+        return name
+
+    def _marked(self, mark: Mark) -> Optional[str]:
+        names = marked(self.model, mark)
+        if len(names) > 1:
+            raise ValueError(f"{self.model.__name__}: {mark.value} 표시가 둘 이상입니다 — {', '.join(names)}")
+        return names[0] if names else None
 
     @cached_property
     def children(self) -> dict[str, "Node"]:
@@ -207,18 +229,35 @@ def hide_deleted(clause: Any, node: Node, shown: Callable[[type], bool] = lambda
         if child.deleted and not shown(child.model)
     }
 
-    def tables(source: Any) -> list:
-        if isinstance(source, Join):  # LEFT 조인의 오른쪽은 그대로 둔다. WHERE 로 거르면 왼쪽 행까지 사라진다
-            return tables(source.left) + ([] if source.isouter else tables(source.right))
-        return [source]
+    def narrowed(source: Any) -> tuple[Any, list]:
+        """(조건을 건 FROM, WHERE 에 걸 조건). LEFT 조인의 오른쪽은 ON 에 건다. WHERE 로 거르면 왼쪽 행까지 사라진다."""
+        if isinstance(source, Join):
+            left, above = narrowed(source.left)
+            right, beside = narrowed(source.right)
+            on = and_(source.onclause, *beside) if source.isouter and beside else source.onclause
+            if left is not source.left or right is not source.right or on is not source.onclause:
+                source = Join(left, right, on, isouter=source.isouter, full=source.full)
+            return source, above if source.isouter else above + beside
+        if isinstance(source, FromGrouping):  # `A LEFT JOIN (B JOIN C)` 의 괄호
+            inner, conditions = narrowed(source.element)
+            return source if inner is source.element else inner.self_group(), conditions
+        table = source
+        while isinstance(table, AliasedReturnsRows):
+            table = table.element
+        if table not in marks:
+            return source, []
+        return source, [is_live(source.corresponding_column(marks[table]), marks[table].nullable)]
 
     def visit(inner: Any) -> None:
-        for source in [table for start in inner.get_final_froms() for table in tables(start)]:
-            table = source
-            while isinstance(table, AliasedReturnsRows):
-                table = table.element
-            if table in marks:
-                inner._where_criteria += (is_live(source.corresponding_column(marks[table]), marks[table].nullable),)
+        # 모델을 빼고 물어야 SQLAlchemy 가 미리 읽으려고 더하는 조인(`joinedload`)이 앱의 조인에 섞이지 않는다
+        before = inner.with_only_columns(literal(1), maintain_column_froms=True).get_final_froms()
+        after = [narrowed(source) for source in before]
+        if any(source is not old for (source, _), old in zip(after, before)):
+            # 고친 FROM 이 적힌 조인을 모두 담는다. `with_only_columns` 가 기억해 둔 조인까지 비워야 두 번 잇지 않는다
+            inner._from_obj = tuple(source for source, _ in after)
+            inner._setup_joins = inner._memoized_select_entities = ()
+        for _, conditions in after:
+            inner._where_criteria += tuple(conditions)
 
     # 별칭 · FROM 의 서브쿼리는 그대로 둔다. 사본을 만들면 앱의 다른 조건 · 정렬이 가리키는 것과 달라진다
     kept = [element for element in visitors.iterate(clause) if isinstance(element, AliasedReturnsRows)]

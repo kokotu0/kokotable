@@ -90,6 +90,8 @@ const columns = defineColumns<Order>([
 | 최근 7일 · 최근 30일 · 최근 90일 | `last7days` · `last30days` · `last90days` | 오늘을 포함한 날수 |
 | 최근 12개월 | `last12months` | 이번 달과 앞의 열한 달 |
 
+앱이 `PERIODS`에 더한 기간은 `<KokoProvider labels={{ ui: { periodNames: { past2weeks: "최근 2주" } } }}>`처럼 이름을 적습니다. 목록에는 그 기간이 걸려 있을 때만 나옵니다. 서버 모드에서는 서버도 같은 기간을 알아야 합니다. Python 서버는 `kokotable_server.query.filters.date`의 `PERIODS`에 같은 이름과 범위를 더하세요. Node, Rust, Java 서버의 기간 목록은 앱에서 늘릴 수 없습니다. 서버가 모르는 기간은 오류가 됩니다.
+
 ‘오늘’은 클라이언트 모드에서는 브라우저의 시계로, 서버 모드에서는 서버의 시계로 정합니다. 두 시간대가 다르면 결과가 다를 수 있습니다. 서버의 기준 시각을 바꾸는 법은 [클라이언트 / 서버 의미 일치](../client-server-parity.md#여전히-다를-수-있는-지점)에 있습니다.
 
 <a id="고르는-방식--datemode"></a>

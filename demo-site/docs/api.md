@@ -356,8 +356,8 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`OptionValue`](api-engine.md#optionvalue) | 타입 | 열 값 타입 → 선택지 값 타입. |  |
 | [`Options`](api-engine.md#options) | 타입 | 열의 `options` 칸 — 고정 목록, `load(fn)`, `cascade(...)` | [Java 백엔드 API › Options](guides/backend-java-api.md#options) |
 | [`OptionsMeta`](api-engine.md#optionsmeta) | 타입 | `ColumnMeta` 슬라이스 |  |
-| [`PERIODS`](api-engine.md#periods) | 값 | 상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/kokotable_server/query/filt… |  |
-| [`PERIOD_TOKENS`](api-engine.md#period_tokens) | 값 | `inPeriod` 연산자가 받는 상대 기간 토큰 목록 — `PERIODS` 의 키다. |  |
+| [`PERIODS`](api-engine.md#periods) | 값 | 상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/kokotable_server/query/filt… | [날짜 필터 › 오늘 기준 기간으로 찾기 — inPeriod](guides/filters-date.md#오늘-기준-기간으로-찾기--inperiod) |
+| [`PERIOD_TOKENS`](api-engine.md#period_tokens) | 값 | 필터 목록에 늘 나오는 상대 기간 토큰 — 라이브러리가 정한 것만 있다. |  |
 | [`PIVOT_SEPARATOR`](api-engine.md#pivot_separator) | 값 | 피벗 축 노드 키에서 상위 값과 하위 값을 잇는 구분자(`\|`) — 열 leaf 키가 `값1\|값2` 꼴이 된다. |  |
 | [`Pagination`](api-engine.md#pagination) | 타입 | 요청의 페이지 — 0부터 세는 `pageIndex` 와 쪽당 행 수 `pageSize`(TanStack `PaginationState` 와 같은 모양)다. | [애드온 › 표에 넣기](guides/addons.md#표에-넣기) |
 | [`PaginationInfo`](api-engine.md#paginationinfo) | 타입 | 페이지 구역이 읽는 페이지 상태 — 지금 쪽(`pageIndex`, 0부터), 쪽당 행 수, 전체 건수, 전체 쪽 수다. |  |
@@ -598,7 +598,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`matchRange`](api-engine.md#matchrange) | 함수 | 범위 필터 — `between`(열림) / `betweenInclusive`(닫힘) / `outsideRange`. |  |
 | [`matchRelation`](api-engine.md#matchrelation) | 함수 | 관계 필터 — 그룹 내 조건은 AND, 그룹 간은 연산자에 따라 OR(`hasAny`) / AND(`hasAll`). |  |
 | [`matchText`](api-engine.md#matchtext) | 함수 | 텍스트 필터 전체 — 논리식이면 항별로 매칭 후 결합한다. |  |
-| [`matchTextEmpty`](api-engine.md#matchtextempty) | 함수 | `empty` 판정 — 백엔드는 NULL, 빈 문자열, 공백만 셋 다 |  |
+| [`matchTextEmpty`](api-engine.md#matchtextempty) | 함수 | `empty` 판정 — 백엔드는 NULL, 빈 문자열, 빈칸(스페이스)만 셋 다 |  |
 | [`matchTextTerm`](api-engine.md#matchtextterm) | 함수 | 항 하나의 매칭 — 백엔드 `TextFilter._apply_term` 과 의미를 맞춘다. |  |
 | [`mergeOperators`](api-engine.md#mergeoperators) | 함수 | 파생 → 초기 오버라이드 → 사용자 변경분 순으로 겹친다. |  |
 | [`newPresetId`](api-engine.md#newpresetid) | 함수 | 새 프리셋 id 를 만든다 |  |
@@ -630,7 +630,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`readUrlSearchState`](api-engine.md#readurlsearchstate) | 함수 | URL 에서 검색 조건을 읽는다 |  |
 | [`reconcileColumnOrder`](api-engine.md#reconcilecolumnorder) | 함수 | 저장된 columnOrder 를 현재 컬럼 정의와 맞춘다. |  |
 | [`relationColumnsOf`](api-engine.md#relationcolumnsof) | 함수 | 관계 하위 컬럼 읽기 — 없으면 `undefined` |  |
-| [`relationConditionDefaultValue`](api-engine.md#relationconditiondefaultvalue) | 함수 | 하위 컬럼·연산자에 맞는 기본값 — text `""` · number `0` · boolean `true` · select 첫 선택지 · isNull 계열 `true`. |  |
+| [`relationConditionDefaultValue`](api-engine.md#relationconditiondefaultvalue) | 함수 | 하위 컬럼·연산자에 맞는 기본값 — text `""` · number `0` · boolean `true` · select 첫 선택지 · 값을 안 쓰는 연산자 `true`. |  |
 | [`relationConditionOperators`](api-engine.md#relationconditionoperators) | 함수 | 이 하위 컬럼에 보일 연산자 — 컬럼 `operators` > `type` 표 > 전체 |  |
 | [`relationKind`](api-engine.md#relationkind) | 값 | 내장 관계(1:N) 필터 kind — 자식 행 조건 묶음(`hasAny`·`hasAll`)과 자식 유무(`hasChild`·`hasNotChild`)를 판정하고, 기본 연산자는 `hasAny` 다. |  |
 | [`relationTreeKind`](api-engine.md#relationtreekind) | 함수 | 나무 하위 컬럼이 있는 관계 열의 kind — 판정 · 요청 · 문구 모두 `expandRelationTrees` 를 거친 값으로 한다(클라이언트 · 서버가 같다). |  |

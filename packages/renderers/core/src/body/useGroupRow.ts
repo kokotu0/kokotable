@@ -6,7 +6,7 @@ import type { AggFnKey } from "../../../../core/src/grouping/aggregate";
 import type { FlatItem, GroupTreeNode } from "../../../../core/src/grouping/grouping";
 import { pathValueText } from "../../../../core/src/grouping/grouping";
 import type { GroupCountDisplay, GroupRowLayout } from "../config";
-import { isDisplayColumnId } from "../displayColumnIds";
+import { isDisplayColumnId } from "../columns/displayColumnIds";
 import type { KokoTableLabels } from "../labels";
 import type { GroupRowCtx } from "../menus/rowMenu";
 import { useTableLabels } from "../provider";

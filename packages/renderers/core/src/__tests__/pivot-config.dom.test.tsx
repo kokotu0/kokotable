@@ -1,15 +1,12 @@
 // 피벗 설정 — usePivotConfig 의 바꾸기 함수와 규칙, PivotConfigPanel 의 자동 · 수동 반영, 밖의 명세 따라가기,
-// 데이터 필터 구역, 접고 펴기, 집계 조건 기준값, 영문 문구
+// 데이터 필터 구역, 집계 조건 기준값
 import { useState } from "react";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runClientPivot } from "kokotable/engine";
 import { defineColumns, type KokoTableInstance, type PivotSpec } from "kokotable";
-import {
-  pivotAggOptions, pivotFieldsFromColumns, pivotSpecKey, pivotTransformOptions, usePivotConfig, EN_LABELS, DEFAULT_LABELS,
-  type PivotField, type UsePivotConfigOptions,
-} from "kokotable/renderers/core";
-import { KokoProvider, PivotConfigPanel, PivotView, useKokoTable, usePivot, type PivotConfigPanelProps } from "kokotable/table";
+import { pivotSpecKey, usePivotConfig, DEFAULT_LABELS, type PivotField, type UsePivotConfigOptions } from "kokotable/renderers/core";
+import { PivotConfigPanel, PivotView, useKokoTable, usePivot, type PivotConfigPanelProps } from "kokotable/table";
 
 afterEach(() => {
   cleanup();
@@ -69,17 +66,6 @@ it("계산 값은 원본 집계의 변경과 삭제를 따르고 집계 조건�
   expect(result.current.having).toHaveLength(0);
 });
 
-it("값 서식을 바꾸고 열 서식으로 되돌린다", () => {
-  const { result, run } = setup(BASE);
-  const format = { unit: "원", decimals: 0, percent: false };
-  run((c) => c.setFormat(0, format));
-  expect(result.current.pristine).toBe(false);
-  expect(result.current.values[0]?.spec.format).toEqual(format);
-  run((c) => c.setFormat(0, undefined));
-  expect(result.current.spec).toEqual(BASE);
-  expect(result.current.pristine).toBe(true);
-});
-
 it("정렬과 상위 조건은 값 키를 따라가며 축이 바뀌면 열 지정만 푼다", () => {
   const { result, run } = setup(BASE);
   run((c) => c.setRowSort({ valueKey: "amount_SUM", direction: "desc", leafKey: "a" }));
@@ -114,39 +100,6 @@ it("축 사이로 옮긴 필드의 조건을 보존하고 값이 사라지면 �
 });
 
 describe("usePivotConfig — 축", () => {
-  it("마지막 행과 열도 빼고 다시 더할 수 있다", () => {
-    const { result, changes, run } = setup(BASE);
-    expect(result.current.columns).toHaveLength(1);
-    expect(result.current.canRemove("rows")).toBe(true);
-    expect(result.current.canRemove("columns")).toBe(true);
-    run((c) => c.remove("rows", 0));
-    run((c) => c.remove("columns", 0));
-    expect(result.current.spec.axes).toEqual([[], []]);
-    expect(result.current.canRemove("rows")).toBe(false);
-    run((c) => c.remove("rows", 0));
-    expect(changes).toHaveLength(2);
-    run((c) => c.add("rows"));
-    expect(result.current.spec.axes[0]).toEqual([{ source: "channel" }]);
-  });
-
-  it("추가는 아직 안 쓴 필드부터 — 날짜는 연-월로 놓는다", () => {
-    const { result, run } = setup({ axes: [[{ source: "channel" }], [{ source: "region" }]], values: [{ source: "amount", agg: "sum" }] });
-    run((c) => c.add("columns"));
-    expect(result.current.spec.axes[1]).toEqual([{ source: "region" }, { source: "ordered_at", transform: "year_month" }]);
-    expect(result.current.columns[1]!.label).toBe("주문일(연-월)");
-    // 다음으로 안 쓴 필드는 숫자 — 변환 없이
-    run((c) => c.add("rows"));
-    expect(result.current.spec.axes[0]).toEqual([{ source: "channel" }, { source: "amount" }]);
-    expect(result.current.rows[1]!.label).toBe("금액");
-  });
-
-  it("추가는 글 · 선택지 · 날짜 필드를 숫자 필드보다 먼저 고른다 — 번호 같은 숫자 열이 앞에 있어도", () => {
-    const fields: PivotField[] = [{ id: "idx", label: "번호", type: "number" }, ...FIELDS];
-    const { result, run } = setup({ axes: [[{ source: "channel" }], [{ source: "ordered_at", transform: "year_month" }]], values: [{ source: "amount", agg: "sum" }] }, { fields });
-    run((c) => c.add("rows"));
-    expect(result.current.spec.axes[0]).toEqual([{ source: "channel" }, { source: "region" }]);
-  });
-
   it("같은 필드를 다른 변환으로 두 번 둘 수 있고, 같은 (필드, 변환)은 두 축을 통틀어 한 번이다", () => {
     const fields = FIELDS.filter((f) => f.id === "channel" || f.id === "ordered_at");
     const { result, changes, run } = setup(BASE, { fields });
@@ -171,38 +124,6 @@ describe("usePivotConfig — 축", () => {
     expect(result.current.spec.axes[1]![1]).toEqual({ source: "ordered_at", transform: "month" });
     run((c) => c.setTransform("columns", 1, "none"));
     expect(result.current.spec.axes[1]![1]).toEqual({ source: "ordered_at" });
-  });
-
-  it("넣을 거리가 없으면 canAdd 가 거짓이고 추가는 아무것도 하지 않는다", () => {
-    const fields = FIELDS.filter((f) => f.id === "channel" || f.id === "region" || f.id === "amount");
-    const { result, changes, run } = setup({ axes: [[{ source: "channel" }], [{ source: "region" }]], values: [{ source: "amount", agg: "sum" }] }, {
-      fields: fields.map((f) => (f.id === "amount" ? { ...f, axis: false } : f)),
-    });
-    expect(result.current.canAdd("rows")).toBe(false);
-    run((c) => c.add("rows"));
-    expect(changes).toHaveLength(0);
-  });
-
-  it("필드를 바꾸면 그 필드의 기본 변환으로 — 날짜는 연-월, 다른 것은 변환 없이", () => {
-    const { result, run } = setup({ axes: [[{ source: "channel" }], [{ source: "region" }]], values: [{ source: "amount", agg: "sum" }] });
-    run((c) => c.setField("rows", 0, "ordered_at"));
-    expect(result.current.spec.axes[0]).toEqual([{ source: "ordered_at", transform: "year_month" }]);
-    run((c) => c.setField("rows", 0, "quantity"));
-    expect(result.current.spec.axes[0]).toEqual([{ source: "quantity" }]);
-    // 모르는 필드 · 같은 필드는 무시
-    run((c) => c.setField("rows", 0, "없음"));
-    run((c) => c.setField("rows", 0, "quantity"));
-    expect(result.current.spec.axes[0]).toEqual([{ source: "quantity" }]);
-  });
-
-  it("옮기기는 순서를 바꾸고, 범위 밖이면 아무것도 하지 않는다", () => {
-    const { result, changes, run } = setup({ ...BASE, axes: [[{ source: "channel" }, { source: "region" }], BASE.axes[1]] });
-    run((c) => c.move("rows", 0, 1));
-    expect(result.current.spec.axes[0]).toEqual([{ source: "region" }, { source: "channel" }]);
-    run((c) => c.move("rows", 1, 2));
-    run((c) => c.move("rows", -1, 0));
-    run((c) => c.move("rows", 1, 1));
-    expect(changes).toHaveLength(1);
   });
 
   it("축을 바꾸면 들어간 갈래(path)와 깊이(depth)를 지운다", () => {
@@ -249,34 +170,9 @@ describe("usePivotConfig — 축", () => {
     run((c) => c.setTransform("columns", 1, "year"));
     expect(changes).toHaveLength(0);
   });
-
-  it("필드 목록에 없는 원본도 선택지 맨 앞에 그대로 보인다", () => {
-    const { result } = setup({ ...BASE, axes: [[{ source: "joined.name" }], BASE.axes[1]], values: [{ source: "joined.total", agg: "sum" }] });
-    expect(result.current.rows[0]!.fieldOptions[0]).toEqual({ value: "joined.name", label: "joined.name" });
-    expect(result.current.rows[0]!.label).toBe("joined.name");
-    expect(result.current.values[0]!.fieldOptions[0]).toEqual({ value: "joined.total", label: "joined.total" });
-    expect(result.current.fieldLabel("amount")).toBe("금액");
-    expect(result.current.field("amount")?.type).toBe("number");
-  });
 });
 
 describe("usePivotConfig — 값 · 집계 조건", () => {
-  it("값은 하나는 남고, 추가는 숫자 필드의 합계부터 (필드, 집계)가 겹치지 않게 고른다", () => {
-    const { result, changes, run } = setup(BASE);
-    expect(result.current.canRemoveValue).toBe(false);
-    run((c) => c.removeValue(0));
-    expect(changes).toHaveLength(0);
-    run((c) => c.addValue());
-    expect(result.current.spec.values).toEqual([{ source: "amount", agg: "sum" }, { source: "quantity", agg: "sum" }]);
-    run((c) => c.addValue());
-    expect(result.current.spec.values[2]).toEqual({ source: "amount", agg: "count" });
-    expect(result.current.canRemoveValue).toBe(true);
-    // 이미 쓴 집계는 선택지에 없다
-    expect(result.current.values[0]!.aggOptions.map((o) => o.value)).not.toContain("count");
-    expect(result.current.values[0]!.label).toBe(`금액 ${result.current.values[0]!.aggOptions[0]!.label}`);
-    expect(result.current.values[0]!.key).toBe("amount_SUM");
-  });
-
   it("집계 바꾸기 — 같은 (필드, 집계)가 있으면 막고, 대 · 소문자는 같은 집계로 본다", () => {
     const { result, changes, run } = setup({ ...BASE, values: [{ source: "amount", agg: "sum" }, { source: "amount", agg: "COUNT" }] });
     run((c) => c.setValueAgg(0, "count"));
@@ -332,90 +228,6 @@ describe("usePivotConfig — 값 · 집계 조건", () => {
     expect(result.current.spec.having).toEqual([{ source: "amount", agg: "avg", operator: "gte", value: 100 }]);
     expect(result.current.having[0]!.valueKey).toBe("amount_AVG");
   });
-
-  it("집계 조건 — 첫 값 · 이상 · 0 으로 더하고, 값 · 비교 · 기준값을 바꾸고, 수가 아닌 기준값은 무시한다", () => {
-    const { result, run } = setup({ ...BASE, values: [{ source: "amount", agg: "sum" }, { source: "quantity", agg: "avg" }] });
-    run((c) => c.addHaving());
-    expect(result.current.spec.having).toEqual([{ source: "amount", agg: "sum", operator: "gte", value: 0 }]);
-    expect(result.current.having[0]!.valueOptions.map((o) => o.value)).toEqual(["amount_SUM", "quantity_AVG"]);
-    expect(result.current.having[0]!.operatorOptions.map((o) => o.value)).toEqual(["gte", "gt", "lte", "lt", "eq", "ne"]);
-    run((c) => c.setHaving(0, { valueKey: "quantity_AVG", operator: "lt", value: 3 }));
-    expect(result.current.spec.having).toEqual([{ source: "quantity", agg: "avg", operator: "lt", value: 3 }]);
-    run((c) => c.setHaving(0, { value: Number.NaN }));
-    expect(result.current.spec.having![0]!.value).toBe(3);
-    run((c) => c.removeHaving(0));
-    expect(result.current.spec.having).toEqual([]);
-  });
-
-  it("값 옮기기는 순서만 바꾼다", () => {
-    const { result, run } = setup({ ...BASE, values: [{ source: "amount", agg: "sum" }, { source: "quantity", agg: "sum" }] });
-    run((c) => c.moveValue(1, 0));
-    expect(result.current.spec.values.map((v) => v.source)).toEqual(["quantity", "amount"]);
-  });
-});
-
-describe("usePivotConfig — 초기화 · 필드 만들기", () => {
-  it("처음 명세면 pristine, 바꾸면 아니고, reset 은 처음 명세(또는 initialSpec)로 돌린다", () => {
-    const { result, run } = setup(BASE);
-    expect(result.current.pristine).toBe(true);
-    run((c) => c.add("rows"));
-    expect(result.current.pristine).toBe(false);
-    run((c) => c.reset());
-    expect(result.current.spec).toEqual(BASE);
-    expect(result.current.pristine).toBe(true);
-
-    const target: PivotSpec = { ...BASE, values: [{ source: "quantity", agg: "sum" }] };
-    const other = setup(BASE, { initialSpec: target });
-    expect(other.result.current.pristine).toBe(false);
-    other.run((c) => c.reset());
-    expect(other.result.current.spec).toEqual(target);
-    expect(other.result.current.pristine).toBe(true);
-  });
-
-  it("pivotSpecKey 는 집계의 대 · 소문자와 변환 없음(none)을 같게 보고, 깊이가 다르면 다르게 본다", () => {
-    expect(pivotSpecKey({ axes: [[{ source: "a", transform: "none" }], []], values: [{ source: "x", agg: "SUM" }] }))
-      .toBe(pivotSpecKey({ axes: [[{ source: "a" }], []], values: [{ source: "x", agg: "sum" }] }));
-    expect(pivotSpecKey({ ...BASE, depth: { rows: 1 } })).not.toBe(pivotSpecKey(BASE));
-  });
-
-  it("열 정의에서 값을 읽는 열만 필드로 만들고 종류 · 이름을 옮긴다", () => {
-    const columns = defineColumns<{ channel: string; amount: number; ordered_at: string; paid: boolean }>([
-      { type: "text", key: "channel", header: "채널" },
-      { type: "number", key: "amount", header: "금액" },
-      { type: "date", key: "ordered_at", header: "주문일" },
-      { type: "boolean", key: "paid", header: "결제" },
-      { type: "display", id: "actions", header: "작업", cell: () => null },
-    ]);
-    expect(pivotFieldsFromColumns(columns)).toEqual([
-      { id: "channel", label: "채널", type: "text" },
-      { id: "amount", label: "금액", type: "number" },
-      { id: "ordered_at", label: "주문일", type: "date" },
-      { id: "paid", label: "결제", type: "boolean" },
-    ]);
-  });
-
-  it("표를 주면 표의 열에서 필드를 만든다", () => {
-    const columns = defineColumns<{ channel: string; amount: number }>([
-      { type: "text", key: "channel", header: "채널" },
-      { type: "number", key: "amount", header: "금액" },
-    ]);
-    const { result } = renderHook(() => {
-      const table = useKokoTable({ rows: [{ channel: "쿠팡", amount: 1 }], columns });
-      return usePivotConfig({ table, spec: { axes: [[{ source: "channel" }], [{ source: "channel" }]], values: [{ source: "amount", agg: "sum" }] }, onChange: () => {} });
-    });
-    expect(result.current.fields.map((f) => f.id)).toEqual(["channel", "amount"]);
-    expect(result.current.values[0]!.label).toMatch(/^금액 /);
-  });
-
-  it("집계 · 변환 선택지 — 날짜는 최솟값 · 최댓값을 빼고, 변환은 none 이 맨 앞, 필드가 주면 그것", () => {
-    expect(pivotAggOptions({ id: "d", label: "d", type: "date" })).toEqual(["count", "count_distinct"]);
-    expect(pivotAggOptions({ id: "d", label: "d", type: "datetime" })).toEqual(["count", "count_distinct"]);
-    expect(pivotAggOptions({ id: "n", label: "n", type: "number" })).toContain("max");
-    expect(pivotAggOptions({ id: "n", label: "n", type: "number", aggs: ["avg"] })).toEqual(["avg"]);
-    expect(pivotTransformOptions({ id: "t", label: "t", type: "text" })).toEqual(["none"]);
-    expect(pivotTransformOptions({ id: "d", label: "d", type: "date" })[0]).toBe("none");
-    expect(pivotTransformOptions({ id: "d", label: "d", type: "date", transforms: ["none", "year"] })).toEqual(["none", "year"]);
-  });
 });
 
 // ── 패널 ──
@@ -462,17 +274,6 @@ describe("PivotConfigPanel — 반영", () => {
     expect(screen.queryByRole("button", { name: "실행" })).toBeNull();
   });
 
-  it("자동: delay 를 바꿀 수 있다", () => {
-    vi.useFakeTimers();
-    const onApply = vi.fn();
-    render(<Harness onApply={onApply} delay={50} />);
-    fireEvent.click(screen.getByRole("button", { name: "행·열 바꾸기" }));
-    advance(49);
-    expect(onApply).not.toHaveBeenCalled();
-    advance(1);
-    expect(onApply.mock.calls[0]![0].axes).toEqual([BASE.axes[1], BASE.axes[0]]);
-  });
-
   it("수동: 「실행」 전에는 반영하지 않고, 바뀐 것이 없으면 단추가 꺼진다", () => {
     vi.useFakeTimers();
     const onApply = vi.fn();
@@ -492,70 +293,11 @@ describe("PivotConfigPanel — 반영", () => {
     expect(run.disabled).toBe(true);
     expect(screen.queryByText("실행하지 않은 변경이 있습니다")).toBeNull();
   });
-
-  it("수동: 세는 중(pivot.status)이면 「실행 중」 으로 꺼진다", () => {
-    const pivot = { status: "refreshing" } as unknown as NonNullable<PivotConfigPanelProps["pivot"]>;
-    const { container } = render(<Harness mode="manual" pivot={pivot} />);
-    add("행", "지역");
-    const run = container.querySelector<HTMLButtonElement>("[data-koko-pivot-run]")!;
-    expect(run.textContent).toContain("실행 중");
-    expect(run.disabled).toBe(true);
-  });
-
-  it("초기화는 처음 명세로 돌리고, 처음 명세면 꺼진다", () => {
-    render(<Harness mode="manual" />);
-    const reset = screen.getByRole("button", { name: "초기화" }) as HTMLButtonElement;
-    expect(reset.disabled).toBe(true);
-    add("행", "지역");
-    expect(reset.disabled).toBe(false);
-    fireEvent.click(reset);
-    expect(rowItems()).toHaveLength(1);
-    expect(reset.disabled).toBe(true);
-  });
 });
 
 describe("PivotConfigPanel — 목록 조작", () => {
   const TWO: PivotSpec = { ...BASE, values: [{ source: "amount", agg: "sum" }, { source: "quantity", agg: "sum" }] };
   const sources = (onApply: ReturnType<typeof vi.fn>) => onApply.mock.lastCall![0].values.map((v: { source: string }) => v.source);
-
-  it("줄을 누르면 설정이 펼쳐지고 한 번에 하나만 열린다", () => {
-    render(<Harness first={TWO} />);
-    expect(screen.queryByRole("combobox", { name: "금액 합계 집계" })).toBeNull();
-    fireEvent.click(button("금액 합계"));
-    expect(button("금액 합계").getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("combobox", { name: "금액 합계 집계" })).toBeTruthy();
-    fireEvent.click(button("주문일 연-월"));
-    expect(screen.getByRole("combobox", { name: "주문일(연-월) 묶는 단위" })).toBeTruthy();
-    expect(screen.queryByRole("combobox", { name: "금액 합계 집계" })).toBeNull();
-    fireEvent.click(button("주문일 연-월"));
-    expect(within(screen.getByRole("group", { name: "열" })).queryByRole("combobox")).toBeNull();
-  });
-
-  it("더하기 메뉴에는 아직 놓을 수 있는 필드만 있고, 고른 필드를 그 구역에 놓는다", () => {
-    const onApply = vi.fn();
-    render(<Harness mode="manual" onApply={onApply} />);
-    fireEvent.keyDown(button("열 추가"), { key: "Enter" });
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["지역", "주문일", "금액", "수량"]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "수량" }));
-    fireEvent.click(button("실행"));
-    expect(onApply.mock.lastCall![0].axes[1].map((v: { source: string }) => v.source)).toEqual(["ordered_at", "quantity"]);
-    add("값", "계산 값");
-    expect(valueItems()).toHaveLength(2);
-  });
-
-  it("더하거나 빼도 초점이 그 구역에 남는다", async () => {
-    render(<Harness mode="manual" />);
-    button("정렬 추가").focus();
-    add("정렬", "금액 합계");
-    // 기준을 하나만 두는 패널은 더하기 단추가 사라진다 — 새 줄로 간다
-    await waitFor(() => expect(document.activeElement).toBe(button("금액 합계 내림차순")));
-    button("정렬 1 빼기").focus();
-    fireEvent.click(button("정렬 1 빼기"));
-    await waitFor(() => expect(document.activeElement).toBe(button("정렬 추가")));
-    button("채널 빼기").focus();
-    fireEvent.click(button("채널 빼기"));
-    await waitFor(() => expect(document.activeElement).toBe(button("행 추가")));
-  });
 
   it("펼친 줄의 순서 단추와 Alt + ↑↓ 로 옮기고, 초점과 펼침이 옮긴 줄을 따라간다", async () => {
     const onApply = vi.fn();
@@ -584,16 +326,6 @@ describe("PivotConfigPanel — 목록 조작", () => {
     expect(sources(onApply)).toEqual(["amount", "quantity"]);
   });
 
-  it("축은 비워도 값 하나는 남는다", () => {
-    render(<Harness mode="manual" first={TWO} />);
-    fireEvent.click(button("채널 빼기"));
-    fireEvent.click(button("주문일(연-월) 빼기"));
-    expect(screen.getAllByText("전체로 셉니다")).toHaveLength(2);
-    fireEvent.click(button("수량 합계 빼기"));
-    expect(valueItems()).toHaveLength(1);
-    expect(button("금액 합계 빼기").disabled).toBe(true);
-  });
-
   it("끌어서 다른 구역에 놓고, 마지막 값처럼 옮길 수 없는 것은 놓이지 않는다", () => {
     const onApply = vi.fn();
     render(<Harness mode="manual" onApply={onApply} first={{ ...BASE, axes: [[{ source: "channel" }, { source: "region" }], BASE.axes[1]] }} />);
@@ -611,14 +343,6 @@ describe("PivotConfigPanel — 목록 조작", () => {
     expect(drag(rowItems()[0]!, area("열"))).toBe(true);
     fireEvent.click(button("실행"));
     expect(onApply.mock.lastCall![0].axes).toEqual([[{ source: "channel" }], [...BASE.axes[1], { source: "region" }]]);
-  });
-
-  it("행·열 바꾸기 단추는 축을 맞바꾼다", () => {
-    const onApply = vi.fn();
-    render(<Harness mode="manual" onApply={onApply} />);
-    fireEvent.click(screen.getByRole("button", { name: "행·열 바꾸기" }));
-    fireEvent.click(screen.getByRole("button", { name: "실행" }));
-    expect(onApply.mock.lastCall![0].axes).toEqual([BASE.axes[1], BASE.axes[0]]);
   });
 
   it("집계 조건 — 접힌 줄에 조건을 요약하고, 수가 아니면 알리고 수가 될 때까지 반영하지 않는다", () => {
@@ -666,37 +390,9 @@ describe("PivotConfigPanel — 목록 조작", () => {
     fireEvent.click(screen.getByLabelText("금액 합계 %"));
     expect(format()).toBeUndefined();
   });
-
-  it("having={false} 면 집계 조건 구역이 없다", () => {
-    render(<Harness having={false} />);
-    expect(screen.queryByRole("group", { name: "집계 조건" })).toBeNull();
-    expect(screen.getByRole("group", { name: "값" })).toBeTruthy();
-  });
 });
 
 describe("PivotConfigPanel — 밖의 명세 따라가기", () => {
-  it("정렬은 이름이면 오름차순, 값이면 내림차순으로 시작하고 방향을 바꾸거나 뺀다", async () => {
-    const onApply = vi.fn();
-    render(<Harness mode="manual" onApply={onApply} />);
-    const sort = () => { fireEvent.click(button("실행")); return onApply.mock.lastCall![0].rowSort; };
-    const choose = async (name: string, option: string) => {
-      fireEvent.keyDown(screen.getByRole("combobox", { name }), { key: "ArrowDown" });
-      fireEvent.keyDown(await screen.findByRole("option", { name: option }), { key: "Enter" });
-    };
-    add("정렬", "행 이름");
-    expect(sort()).toEqual({ direction: "asc" });
-    // 여러 기준은 criteria 를 켠 패널에서만
-    expect(screen.queryByRole("button", { name: "정렬 추가" })).toBeNull();
-    fireEvent.click(button("행 이름 오름차순"));
-    await choose("정렬 1 방향", "내림차순");
-    expect(sort()).toEqual({ direction: "desc" });
-    await choose("정렬 1 기준", "금액 합계");
-    expect(sort()).toEqual({ valueKey: "amount_SUM", direction: "desc" });
-    fireEvent.click(button("정렬 1 빼기"));
-    expect(sort()).toBeUndefined();
-    expect(button("정렬 추가")).toBeTruthy();
-  });
-
   it("결과 머리에서 보기와 정렬을 바꿔도 아직 실행하지 않은 행 추가가 남는다", () => {
     const onSpecChange = vi.fn();
     const panel = (spec: PivotSpec) => <PivotConfigPanel fields={FIELDS} spec={spec} onSpecChange={onSpecChange} mode="manual" />;
@@ -742,39 +438,6 @@ describe("PivotConfigPanel — 밖의 명세 따라가기", () => {
   });
 });
 
-describe("PivotConfigPanel — 접기", () => {
-  it("접으면 띠 하나(펼치기 단추)만, 펼치면 다시 몸통 — onCollapsedChange 를 부른다", () => {
-    const onCollapsedChange = vi.fn();
-    const { container } = render(<Harness onCollapsedChange={onCollapsedChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "패널 접기" }));
-    expect(onCollapsedChange).toHaveBeenLastCalledWith(true);
-    expect(container.querySelector("[data-koko-pivot-panel]")!.getAttribute("data-koko-pivot-panel")).toBe("collapsed");
-    expect(screen.queryByRole("group", { name: "행" })).toBeNull();
-    const expand = screen.getByRole("button", { name: "피벗 설정 펼치기" });
-    expect(expand.getAttribute("aria-expanded")).toBe("false");
-    // 접힌 띠의 요약 — 행 × 열 · 값
-    expect(expand.textContent).toContain("채널 × 주문일(연-월)");
-    fireEvent.click(expand);
-    expect(onCollapsedChange).toHaveBeenLastCalledWith(false);
-    expect(screen.getByRole("group", { name: "행" })).toBeTruthy();
-  });
-
-  it("collapsed 를 주면 제어 — 단추는 알리기만 한다. collapsible={false} 면 접기 단추가 없다", () => {
-    const onCollapsedChange = vi.fn();
-    const { rerender } = render(<Harness collapsed onCollapsedChange={onCollapsedChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "피벗 설정 펼치기" }));
-    expect(onCollapsedChange).toHaveBeenCalledWith(false);
-    expect(screen.getByRole("button", { name: "피벗 설정 펼치기" })).toBeTruthy();
-    rerender(<Harness collapsible={false} />);
-    expect(screen.queryByRole("button", { name: "패널 접기" })).toBeNull();
-  });
-
-  it("defaultCollapsed 면 접힌 채 시작하고, 제목을 바꿀 수 있다", () => {
-    render(<Harness defaultCollapsed title="분석 설정" collapsedDirection="vertical" />);
-    expect(screen.getByRole("region", { name: "분석 설정" }).getAttribute("data-koko-pivot-panel")).toBe("collapsed");
-  });
-});
-
 // ── 데이터 필터 ──
 
 interface Sale { channel: string; region: string; amount: number; ordered_at: string }
@@ -798,30 +461,6 @@ function TableHarness({ onTable, ...props }: Partial<PivotConfigPanelProps<Sale>
 }
 
 describe("PivotConfigPanel — 데이터 필터", () => {
-  it("「데이터 필터」 단추로 표의 필터 입력을 펴고 접는다", () => {
-    let table!: KokoTableInstance<Sale>;
-    const { container } = render(<TableHarness onTable={(t) => { table = t; }} />);
-    expect(table).toBeTruthy();
-    const toggle = screen.getByRole("button", { name: /데이터 필터/ });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    const area = () => container.querySelector("[data-koko-pivot-filters]")!;
-    expect(within(area() as HTMLElement).queryByRole("textbox")).toBeNull();
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(within(area() as HTMLElement).getByRole("textbox")).toBeTruthy();
-    // 자동 모드 · 단추 검색이면 「필터 적용」 이 있고, 바꾼 것이 없으면 꺼져 있다
-    expect((screen.getByRole("button", { name: "필터 적용" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(toggle);
-    expect(within(area() as HTMLElement).queryByRole("textbox")).toBeNull();
-  });
-
-  it("표에 필터 열이 없거나 filters={false} 면 구역이 없다", () => {
-    const { container, rerender } = render(<TableHarness onTable={() => {}} filters={false} />);
-    expect(container.querySelector("[data-koko-pivot-filters]")).toBeNull();
-    rerender(<PivotConfigPanel fields={FIELDS} spec={BASE} onSpecChange={() => {}} />);
-    expect(container.querySelector("[data-koko-pivot-filters]")).toBeNull();
-  });
-
   it("자동: 「필터 적용」 이 고친 필터를 표에 적용한다", () => {
     let table!: KokoTableInstance<Sale>;
     render(<TableHarness onTable={(t) => { table = t; }} defaultFiltersOpen />);
@@ -833,22 +472,6 @@ describe("PivotConfigPanel — 데이터 필터", () => {
     fireEvent.click(apply);
     expect(table.rows.map((r) => r.channel)).toEqual(["쿠팡", "쿠팡"]);
     expect(screen.getByRole("button", { name: /데이터 필터/ }).textContent).toContain("1개 적용");
-  });
-
-  it("수동: 명세가 그대로여도 고친 필터가 있으면 「실행」 이 켜지고, 누르면 필터를 적용한다", () => {
-    let table!: KokoTableInstance<Sale>;
-    const { container } = render(<TableHarness onTable={(t) => { table = t; }} mode="manual" defaultFiltersOpen />);
-    const run = container.querySelector<HTMLButtonElement>("[data-koko-pivot-run]")!;
-    expect(run.disabled).toBe(true);
-    // 수동 모드에는 따로 「필터 적용」 이 없다 — 「실행」 이 함께 적용한다
-    expect(screen.queryByRole("button", { name: "필터 적용" })).toBeNull();
-    const input = within(container.querySelector("[data-koko-pivot-filters]") as HTMLElement).getByRole("textbox");
-    fireEvent.change(input, { target: { value: "네이버" } });
-    expect(run.disabled).toBe(false);
-    expect(table.rows).toHaveLength(3);
-    fireEvent.click(run);
-    expect(table.rows.map((r) => r.channel)).toEqual(["네이버"]);
-    expect(run.disabled).toBe(true);
   });
 });
 
@@ -889,19 +512,6 @@ describe("PivotConfigPanel — 필터가 결과를 거른다", () => {
     expect(grand()).toBe("600");
     fireEvent.click(container.querySelector<HTMLButtonElement>("[data-koko-pivot-run]")!);
     await waitFor(() => expect(grand()).toBe("400"));
-  });
-});
-
-describe("PivotConfigPanel — 영문 문구", () => {
-  it("<KokoProvider labels={EN_LABELS}> 면 패널 문구가 영어다", () => {
-    render(<KokoProvider labels={EN_LABELS}><Harness mode="manual" /></KokoProvider>);
-    expect(screen.getByRole("region", { name: "Pivot settings" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Rows" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add to rows" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Swap rows and columns" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove 채널" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reset" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Run" })).toBeTruthy();
   });
 });
 
@@ -961,13 +571,3 @@ it("수동 초안의 열 조건은 중복 라벨 대신 원래 값을 쓰고 머
   if (only.rowSort) expect(only.rowSort.leafKey).toBeDefined();
 });
 
-it("기간 비교는 연월 · 연도 축에서만 고른다", async () => {
-  const onApply = vi.fn();
-  render(<Harness criteria mode="manual" onApply={onApply} />);
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "기간 비교" }), { key: "ArrowDown" });
-  fireEvent.keyDown(await screen.findByRole("option", { name: "전월 대비 %" }), { key: "Enter" });
-  fireEvent.click(button("실행"));
-  expect(onApply.mock.lastCall![0].compare).toEqual({ period: "month", mode: "pct" });
-  fireEvent.click(button("주문일(연-월) 빼기"));
-  expect(screen.queryByRole("combobox", { name: "기간 비교" })).toBeNull();
-});

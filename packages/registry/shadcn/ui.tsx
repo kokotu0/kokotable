@@ -1,5 +1,5 @@
 'use client';
-// shadcn 레지스트리판 화면 부품 — 패키지판(view/ui.tsx)과 이름이 같고, 기본 구현이 앱의 @/components/ui/* 다.
+// shadcn 레지스트리판 화면 부품 — 패키지판(packages/table/ui.tsx)과 이름이 같고, 기본 구현이 앱의 @/components/ui/* 다.
 // 렌더러(KokoProvider renderer)가 같은 이름의 부품을 주면 그것이 이긴다.
 import { useRenderer, type RendererButtonProps } from "kokotable/renderers/core";
 import { replaceable } from "./replaceable";

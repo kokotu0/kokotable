@@ -1,6 +1,7 @@
 import { compareBound } from "../utils/compare";
 import { valuesThrough } from "../utils/getValue";
 import { parseBound } from "./date";
+import { matchText, matchTextTerm } from "./text";
 
 /** 1:N 관계 필터 연산자 */
 export type RelationOperatorName = "hasAny" | "hasAll" | "hasChild" | "hasNotChild";
@@ -14,7 +15,7 @@ export interface RelationCondition {
    * 계약 이름 `greaterThanOrEqual` · `lessThanOrEqual` 도 받는다(요청에는 늘 계약 이름으로 실린다).
    */
   operator:
-    | "equals" | "notEquals" | "contains" | "notContains"
+    | "equals" | "notEquals" | "contains" | "notContains" | "startsWith" | "endsWith" | "empty" | "notEmpty"
     | "greaterThan" | "lessThan" | "greaterThanOrEqualTo" | "lessThanOrEqualTo"
     | "greaterThanOrEqual" | "lessThanOrEqual"
     | "isNull" | "isNotNull";
@@ -94,21 +95,22 @@ function valuesAt(current: unknown, keys: string[]): unknown[] {
 }
 
 function evaluateCondition(itemValue: unknown, condition: RelationCondition): boolean {
-  // isNull 계열을 제외하면 NULL 셀은 SQL 3값 논리상 어떤 비교도 참이 되지 않는다
+  // isNull · empty 계열을 제외하면 NULL 셀은 SQL 3값 논리상 어떤 비교도 참이 되지 않는다
   // (`NULL != 'x'` 도 NULL 이라 notEquals/notContains 로도 살아나지 않는다)
   if (condition.operator === "isNull") {
     return condition.value === true ? itemValue == null : itemValue != null;
   }
   if (condition.operator === "isNotNull") return itemValue != null;
+  if (condition.operator === "empty" || condition.operator === "notEmpty") return matchText(itemValue, condition.value, condition.operator);
   if (itemValue === null || itemValue === undefined) return false;
 
   switch (condition.operator) {
     case "equals": return sameItem(itemValue, condition.value);
     case "notEquals": return !sameItem(itemValue, condition.value);
     case "contains":
-      return String(itemValue).toLowerCase().includes(String(condition.value).toLowerCase());
     case "notContains":
-      return !String(itemValue).toLowerCase().includes(String(condition.value).toLowerCase());
+    case "startsWith":
+    case "endsWith": return matchTextTerm(itemValue, String(condition.value), condition.operator);
     case "greaterThan": return compareItem(itemValue, condition.value) > 0;
     case "lessThan": return compareItem(itemValue, condition.value) < 0;
     case "greaterThanOrEqualTo":

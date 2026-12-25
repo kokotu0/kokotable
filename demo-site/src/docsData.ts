@@ -164,6 +164,7 @@ const catalog: [string, [string, string][]][] = [
     ["guides/backend-modules", "백엔드 모듈이 하는 일"],
     ["server/examples/minimal/README", "가장 작은 백엔드"],
     ["server/README", "Python 백엔드"],
+    ["guides/records", "한 건 읽기와 저장 — Records"],
     ["guides/backend-python-api", "Python 백엔드 API"],
     ["guides/backend-node", "Node 백엔드"],
     ["guides/backend-node-api", "Node 백엔드 API"],

@@ -52,6 +52,8 @@ final class Tables {
                 .globalSearch("product").build();
         var shipments = Table.builder("shipments")
                 .column("idx", "integer").column("no", "text").column("status", "enum").column("amount", "integer")
+                .hidden("customer_idx", "integer")
+                .relation("customer", false, customers, "customer_idx", "idx", "idx", "name", "grade", "region")
                 .relation("lines", true, lines, "idx", "shipment_idx", "idx", "product", "qty")
                 .globalSearch("no", "status").build();
         return Map.of("customers", customers, "order_items", items, "orders", orders,

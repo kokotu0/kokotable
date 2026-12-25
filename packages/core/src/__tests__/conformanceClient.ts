@@ -13,7 +13,8 @@ import { filterAndSortRows } from "../client/runClientQuery";
 import { normalizeSearchText } from "../utils/compare";
 import { aggregations, defineAggregation } from "../grouping/aggregate";
 import { groupRows } from "../grouping/groupRows";
-import { PIVOT_SEPARATOR, axisKeyOf, contractAggOf, runClientPivot, valueKeyOf, type PivotAxisNode, type PivotRowNode, type PivotSpec } from "../pivot/runClientPivot";
+import { PIVOT_SEPARATOR, axisKeyOf, contractAggOf, valueKeyOf } from "../pivot/axes";
+import { runClientPivot, type PivotAxisNode, type PivotRowNode, type PivotSpec } from "../pivot/runClientPivot";
 import type { GroupTreeNode } from "../grouping/grouping";
 import type { TableColumnDefs } from "../types/column";
 import type { TableRequest } from "../contract";
@@ -88,6 +89,8 @@ function columnsOf(decl: TableDecl): TableColumnDefs<Row> {
     }
     const target = TABLES[relation.table]!;
     for (const key of relation.columns) defs.push(column(`${name}.${key}`, target.columns[key]!.type));
+    // 하나만 연결된 관계도 관계 조건을 받는다 — 줄인 열은 목록에만 있다
+    defs.push(listColumns(name, relation)[0]!);
   }
   for (const [key, computed] of Object.entries(decl.computed ?? {})) {
     defs.push(column(key, computed.type, computedFn(computed.expr)));

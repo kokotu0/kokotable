@@ -7,7 +7,7 @@ import {
 import { useReducedMotion } from "@mantine/hooks";
 import { cn, type ButtonProps, type BadgeProps } from "../../core/src/elements/controls";
 import { nativeTable } from "../../core/src/elements/table";
-import type { SingleSelectProps } from "../../core/src/view/kit";
+import type { SingleSelectProps } from "../../../table/kit";
 import { palette, roleColors } from "./palette";
 
 // 표 없이 필터나 메뉴만 가져온 앱에서도 상위 테마를 유지한다.

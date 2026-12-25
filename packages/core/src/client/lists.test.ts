@@ -72,6 +72,26 @@ function cells(data: Shipment[], id: string): unknown[] {
 }
 
 describe("reduce — 목록의 값을 하나로 줄인 열", () => {
+  it.each<[unknown[], unknown]>([
+    [["0.10", "0.20", "-0.30"], 0],
+    [[0.1, 0.2, -0.3], 0],
+    [[9007199254740993n, -9007199254740992n], 1],
+    [["9007199254740993"], "9007199254740993"],
+    [["90071992547409.93", "0.02"], 90071992547409.95],
+    [["90071992547409.93", 0.02], 90071992547409.95],
+    [[90071992547409.93, 0.02], 90071992547409.95],
+    [["12345678901234567.89", "0.01"], "12345678901234567.9"],
+    [["-0.0000000004", "1.5e2"], 149.9999999996],
+    [[1 / 3, 1 / 3, 1 / 3], 1],
+    [[19.99, 5, null, "", "글자"], 24.99],
+    [[Number.MAX_SAFE_INTEGER, 2], 9007199254740992],
+    [[Infinity, 1], Infinity],
+    [[], 0],
+  ])("합계는 적힌 자리를 지킨다 %#", (prices, total) => {
+    const [column] = defineColumns<{ items: Array<{ price: unknown }> }>([{ type: "number", key: "items.price", reduce: "sum", header: "합" }]);
+    expect((column as unknown as { accessorFn: (row: unknown) => unknown }).accessorFn({ items: prices.map((price) => ({ price })) })).toBe(total);
+  });
+
   it.each([
     ["lines.qty:sum", [10, 11, 3, 0]],
     ["lines.qty:max", [9, 6, 3, null]],

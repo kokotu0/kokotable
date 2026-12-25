@@ -95,7 +95,7 @@ function defineHeader<T extends RowData = any>(def: HeaderDef<T>): HeaderDef<T>
 
 ### `useIsNarrow`
 
-훅 · `packages/renderers/core/src/view/TableLayout.tsx` · 안내: [모양 바꾸기 › 앱의 모든 표에 적용하기](guides/shapes.md#앱의-모든-표에-적용하기)
+훅 · `packages/table/TableLayout.tsx` · 안내: [모양 바꾸기 › 앱의 모든 표에 적용하기](guides/shapes.md#앱의-모든-표에-적용하기)
 
 좁은 화면(Tailwind sm 아래)인가 — 서버 렌더와 첫 렌더는 넓은 화면으로 본다(수화 불일치를 막으려고)
 
@@ -115,7 +115,7 @@ function useIsNarrow(): boolean
 
 ### `useTableRoot`
 
-훅 · `packages/renderers/core/src/view/rootContext.tsx` · 안내: [애드온 › 직접 만든 버튼 쓰기](guides/addons.md#직접-만든-버튼-쓰기)
+훅 · `packages/table/rootContext.tsx` · 안내: [애드온 › 직접 만든 버튼 쓰기](guides/addons.md#직접-만든-버튼-쓰기)
 
 가장 가까운 `TableRoot` 의 표 — `KokoTable` 안(바꾼 부품 등)에서는 그 화면의 표. 둘 다 밖이면 던진다.
 

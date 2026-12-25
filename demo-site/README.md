@@ -60,7 +60,7 @@
 설치 예제는 해당 문서 버전에 맞는 명령 한 개로 시작합니다.
 
 ```bash
-npm i kokotable@1.3.0 @tanstack/react-table@8
+npm i kokotable@1.4.0 @tanstack/react-table@8
 ```
 
 - 셸에는 `bash`, 타입 선언에는 `ts`, JSX가 있으면 `tsx`를 씁니다. 파일을 만들 때는 첫 줄에 `// src/OrdersPage.tsx`처럼 경로를 주석으로 둡니다. 복사할 코드에 프롬프트, 줄 번호, 설명용 출력은 넣지 마세요.
@@ -73,4 +73,4 @@ npm i kokotable@1.3.0 @tanstack/react-table@8
 2. 본문에서 실습을 권한 문단 다음에 `<!-- example: quick/basic -->`처럼 [실제 예제](src/examples/quick/basic.example.tsx)를 연결합니다. 열이나 행에 사용자 입력을 받으면 저장 여부와 복사되는 범위를 먼저 밝힙니다.
 3. API 참조는 소스의 JSDoc과 [생성기](../scripts/api-reference.mjs)를 고치고 `npm run api:surface`로 다시 만듭니다. 공개 이름과 앵커가 그대로인지 확인합니다. API 아래에서 펼칠 실습은 [본문](src/Docs.tsx)의 `apiExamples`에 글과 절의 주소로 연결합니다.
 4. 링크와 앵커는 `node scripts/check-doc-links.mjs`, 복사할 TypeScript는 `npm run docs:snippets`로 확인합니다. [조각 검사 대상](../scripts/check-doc-snippets.mjs)에서 시작하기와 개요, 루트 README는 기본으로 검사하고 다른 대상 글은 정보 줄에 `check`를 붙입니다.
-5. `npm run api:surface:check`, `npm run site:typecheck`와 [브라우저 검사](../tests/e2e/site-theme-vm.sh)를 실행합니다. 밝은 화면과 어두운 화면에서 넓은 본문, 휴대폰 줄바꿈, 키보드 복사와 권한 거절 안내를 확인하세요.
+5. `npm run api:surface:check`, `npm run site:typecheck`를 실행하고 `npm run site:dev`로 고친 글을 엽니다. 밝은 화면과 어두운 화면에서 넓은 본문, 휴대폰 줄바꿈, 키보드 복사와 권한 거절 안내를 확인하세요.

@@ -1,6 +1,6 @@
 # Python 백엔드
 
-`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQLAlchemy 쿼리로 바꾸는 Python 패키지입니다. SQLModel이나 SQLAlchemy 모델이 있는 서버에 붙여 씁니다. 필터, 정렬, 페이지, 그룹, 집계, 피벗을 데이터베이스에서 처리합니다. 한 건을 읽고 저장하는 일은 [`Records`](../guides/backend-python-api.md#한-건-읽기와-저장)가 합니다.
+`kokotable-server`는 kokotable 표가 보낸 조회 조건을 SQLAlchemy 쿼리로 바꾸는 Python 패키지입니다. SQLModel이나 SQLAlchemy 모델이 있는 서버에 붙여 씁니다. 필터, 정렬, 페이지, 그룹, 집계, 피벗을 데이터베이스에서 처리합니다. 한 건을 읽고 저장하는 일은 [`Records`](../guides/records.md)가 합니다.
 
 먼저 동작하는 서버를 보고 싶다면 [가장 작은 백엔드](examples/minimal/README.md)를 실행하세요. React 표와 연결하는 과정은 [서버에 연결하기](../guides/server-quickstart.md)에 있습니다.
 
@@ -21,10 +21,10 @@ pip install "./servers/python[fastapi]" uvicorn
 저장소를 내려받지 않고 GitHub에서 바로 설치할 수도 있습니다. `requirements.txt`에는 따옴표 안의 한 줄을 그대로 적습니다.
 
 ```bash
-pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.103.0#subdirectory=servers/python"
+pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@v1.4.0#subdirectory=servers/python"
 ```
 
-`@server-v0.103.0`은 설치할 버전입니다. 이 부분을 빼면 그날의 최신 코드가 설치되므로 앱에서는 버전을 적어 두세요.
+`@v1.4.0`은 설치할 버전입니다. 이 부분을 빼면 그날의 최신 코드가 설치되므로 앱에서는 버전을 적어 두세요.
 
 uv를 쓴다면 `pyproject.toml`에 경로를 지정합니다.
 
@@ -33,7 +33,7 @@ uv를 쓴다면 `pyproject.toml`에 경로를 지정합니다.
 dependencies = ["kokotable-server[fastapi]"]
 
 [tool.uv.sources]
-kokotable-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "server-v0.103.0", subdirectory = "servers/python" }
+kokotable-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "v1.4.0", subdirectory = "servers/python" }
 ```
 
 `[fastapi]`는 아래에서 쓰는 FastAPI 라우터를 함께 설치합니다. 다른 프레임워크를 쓰면 빼도 됩니다. Pydantic 2.10.1, SQLModel 0.0.22, SQLAlchemy 2.0.36, FastAPI 0.115 이상을 사용합니다. 저장소의 예제 앱은 SQLModel 0.0.45 이상이 필요합니다([이유](#databases)).
@@ -91,7 +91,7 @@ paid_orders = TableQuery(
 
 ### 모델에 표시하기
 
-삭제 표시, 검색할 열, 감출 열은 모델에 적습니다. `sqlmodel`의 `Field` 대신 `kokotable_server`의 `Field`를 쓰면 됩니다. 나머지 인자는 같습니다.
+삭제 표시, 검색할 열, 감출 열, 저장할 때 오르는 번호는 모델에 적습니다. `sqlmodel`의 `Field` 대신 `kokotable_server`의 `Field`를 쓰면 됩니다. 나머지 인자는 같습니다.
 
 ```python
 from kokotable_server import Field
@@ -109,6 +109,7 @@ class Product(SQLModel, table=True):
 | `deleted=True` | 참인 행은 목록, 건수, 그룹, 집계, 피벗에서 빠집니다. 참거짓 열에, 모델마다 하나만 답니다. 비어 있으면(`NULL`) 삭제하지 않은 행입니다. 0 · 1 정수나 삭제한 시각을 담은 열에는 달 수 없으므로 먼저 참거짓 열로 바꾸세요. |
 | `search=True` | 전역 검색에서 찾습니다. 연결된 테이블의 표시는 응답에 있는 관계만 봅니다. |
 | `secret=True` | 필터, 정렬, 검색, 식, 그룹, 집계, 피벗 어디에도 쓸 수 없습니다. `request`에 적어도 닫혀 있습니다. |
+| `version=True` | [`Records`](../guides/records.md#동시에-고칠-때--version)가 저장할 때마다 1씩 올리는 번호. 다른 사람이 먼저 고쳤는지 알아냅니다. 조회에는 영향이 없습니다. |
 
 `secret`은 **요청**을 막습니다. `response`에 그 열을 적으면 값은 나갑니다. `response`가 없으면 빠집니다.
 
@@ -241,7 +242,7 @@ with Session(engine) as session:
 | `pivot()` | 피벗 설정(`PivotSpec`)으로 집계한 결과 |
 | `select()` | 조건만 적용하고 실행하지 않은 [`SELECT`](../guides/backend-python-api.md#조건만-적용한-select-받기) |
 
-`run()`의 `data`에는 읽은 행(`Order`)이 그대로 들어 있습니다. 내보낼 필드만 남기고 식 열의 값을 더하는 일은 주소가 응답을 JSON으로 바꿀 때 합니다. 파이썬 코드에서 그 모양이 필요하면 `response_to_json(result)`을 쓰세요. 한 건을 번호로 읽을 때는 [`Records.get`](../guides/backend-python-api.md#한-건-읽기와-저장)을 씁니다.
+`run()`의 `data`에는 읽은 행(`Order`)이 그대로 들어 있습니다. 내보낼 필드만 남기고 식 열의 값을 더하는 일은 주소가 응답을 JSON으로 바꿀 때 합니다. 파이썬 코드에서 그 모양이 필요하면 `response_to_json(result)`을 쓰세요. 한 건을 번호로 읽을 때는 [`Records.get`](../guides/records.md)을 씁니다.
 
 인자와 기본값은 [Python 백엔드 API](../guides/backend-python-api.md#조회-메서드)에 있습니다.
 
@@ -461,7 +462,7 @@ uv pip install -e ".[dev,fastapi]" --python .venv/bin/python
 | 명령 | 하는 일 |
 |---|---|
 | `npm run server:test` · `npm run server:lint` | Python 시험 · 코드 검사 |
-| `npm run contract:verify` | 프런트엔드가 만든 요청을 스키마, Pydantic, SQLite로 차례로 확인 |
+| `npm run contract:verify` | 프런트엔드가 만든 요청이 스키마에 맞는지, 스키마가 Pydantic 모델과 같은지 확인 |
 | `npm run demo:server` | 문서 사이트의 예제가 쓰는 쇼핑몰 서버. 8765번 포트, 주문 30,000건 |
 
 요청 형식을 바꾸는 방법과 네 백엔드의 결과를 비교하는 방법은 [공통 시험 묶음](../guides/conformance.md)에 있습니다.

@@ -23,7 +23,7 @@
       "lucide-react": ["./typecheck/lucide-react.d.ts"],
       "kokotable": ["./.types/index.d.ts"],
       "kokotable/engine": ["./.types/engine.d.ts"],
-      "kokotable/renderers/core": ["./.types/renderers/core/index.d.ts"]
+      "kokotable/renderers/core": ["./.types/renderers/core/src/index.d.ts"]
     }
   },
   "include": ["staged", "typecheck"]

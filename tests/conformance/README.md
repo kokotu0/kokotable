@@ -1,6 +1,6 @@
 # 공통 시험 묶음 (conformance)
 
-`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`kokotable-server`) · Node · Rust · Java 서버가 665건을, 클라이언트 모드 엔진이 그중 476건을 검사합니다. 목록 기능(`needs: "lists"`)이 없는 Node · Rust · Java 는 그 29건에 400 으로 답하면 통과합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
+`TableRequest` 를 받는 백엔드가 **같은 요청에 같은 답**을 내는지 보는 언어 무관한 시험 묶음입니다. 같은 씨앗 행을 넣은 DB 에 같은 요청을 보내 남는 행 · 순서 · 총 건수 · 그룹 · 집계 · 피벗 값 · 400 문구를 기대값과 견줍니다. Python(`kokotable-server`) · Node · Rust · Java 서버가 676건을, 클라이언트 모드 엔진이 그중 487건을 검사합니다. 목록 기능(`needs: "lists"`)이 없는 Node · Rust · Java 는 그 29건에 400 으로 답하면 통과합니다. 클라이언트는 `knownClientGap` 2건(해석할 수 없는 날짜, 모르는 기간 이름)에 한해 서버 기대값과 **다른지** 봅니다.
 
 계약(요청 모양)은 [`contract/table-request.schema.json`](../../contract/table-request.schema.json) 이고, 이 묶음은 그 계약의 **뜻**을 못 박습니다. 두 모드가 어디까지 같은지는 [클라이언트 / 서버 의미 일치](../../demo-site/docs/client-server-parity.md), 백엔드 배포 쪽은 [백엔드 고르기와 계약](../../demo-site/docs/backend-contract.md) 에 있습니다.
 
@@ -98,7 +98,7 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 - 시각은 **시간대 없는 벽시계 값(Asia/Seoul)** 입니다. 넣을 때도 꺼낼 때도 시간대를 옮기지 않습니다. `2026-01-31 23:59:59` 는 1월이고 `2025-12-31 23:30:00` 은 12월입니다(UTC 로 옮기면 틀립니다).
 - 글자 순서는 코드 포인트 순(SQLite `BINARY`, Postgres `COLLATE "C"`)입니다 — DB 를 만든 로캘에 매이지 않게. 영문이 한글 앞입니다. 대소문자만 다른 글자의 순서는 클라이언트 모드(소문자로 견줌)와 다를 수 있어(문서에 적힌 차이) 케이스가 다루지 않습니다.
 - SQLite 에는 `regexp_replace(text, pattern, replacement, flags)` 가 없어 백엔드가 연결마다 등록합니다(공백을 지우는 `fuzzy` · 전역 검색이 씁니다. Python 은 `kokotable_server.sqlite_compat`). 다른 방법으로 같은 뜻을 내도 됩니다.
-- 행: 고객 5 · 주문 16(그중 soft delete 2) · 품목 15(그중 soft delete 1) · 예전 케이스 파일의 행(`parity_rows` 6 · `stage_rows` 12) · 사용자 집계용 `percentile_rows` 12 · 상대 기간의 경계(지금 2026-02-15 12:00)마다 1초 전과 그 시각을 둔 `period_rows` 30 · 목록 안의 목록을 보는 출고 4 · 줄 6(그중 soft delete 1) · 부품 8(그중 soft delete 2). NULL · 동점 · 한글 · 대소문자 섞인 영문 · `%` · `_` · 빈 글자 · 공백만 · 달을 넘는 시각 · 자정 경계가 들어 있습니다.
+- 행: 고객 5 · 주문 16(그중 soft delete 2) · 품목 15(그중 soft delete 1) · 예전 케이스 파일의 행(`parity_rows` 6 · `stage_rows` 12) · 사용자 집계용 `percentile_rows` 12 · 상대 기간의 경계(지금 2026-02-15 12:00)마다 1초 전과 그 시각을 둔 `period_rows` 30 · 목록 안의 목록을 보는 출고 4 · 줄 6(그중 soft delete 1) · 부품 8(그중 soft delete 2). 주문 · 품목 · 출고의 줄 · 부품의 1번은 `deleted` 가 NULL 이고 지우지 않은 행입니다. NULL · 동점 · 한글 · 대소문자 섞인 영문 · `%` · `_` · 빈 글자 · 공백만 · 달을 넘는 시각 · 자정 경계가 들어 있습니다.
 
 ## 서버 표 선언
 
@@ -113,11 +113,11 @@ Java를 추가로 대조할 때는 `node tests/conformance/pivot-seed.mjs "$ROOT
 | `parity_rows` | `idx` · `name` text? · `amount` integer? | — | 없음 | — | `name` |
 | `stage_rows` | `idx` · `name` text · `region` text? · `score` integer? · `amount` number? | — | 없음 | — | `name` `region` |
 | `period_rows` | `idx` · `name` text · `created_at` datetime | — | 없음 | — | `name` |
-| `shipments` | `idx` · `no` text · `status` enum(`대기` `완료`) · `amount` integer | `lines` 1:N → `shipment_lines` (`idx` = `shipment_idx`, 열 `idx` `product` `qty`, 자식 soft delete `deleted`) | 없음 | — | `no` `status` |
+| `shipments` | `idx` · `no` text · `status` enum(`대기` `완료`) · `amount` integer | `customer` N:1 → `customers` (`customer_idx`? = `idx`, 열 `idx` `name` `grade` `region`) · `lines` 1:N → `shipment_lines` (`idx` = `shipment_idx`, 열 `idx` `product` `qty`, 자식 soft delete `deleted`) | 없음 | — | `no` `status` |
 | `shipment_lines` | `idx` · `shipment_idx` integer · `product` text · `qty` integer | `parts` 1:N → `shipment_parts` (`idx` = `line_idx`, 열 `idx` `part` `qty`, 자식 soft delete `deleted`) | `deleted` | — | `product` |
 | `shipment_parts` | `idx` · `line_idx` integer · `part` text · `qty` integer | — | `deleted` | — | `part` |
 
-(`?` 는 NULL 을 허용.) 숨긴 열 — `orders.customer_idx` · `orders.secret` · `deleted` — 은 DB 에는 있지만 응답에 싣지 않고, 요청이 그 열을 필터 · 정렬 · 묶기 · 집계 · 가상 열 식 · 피벗 축에 쓰면 400 입니다. 관계에 적지 않은 자식 열(`items.deleted`)도 400 입니다.
+(`?` 는 NULL 을 허용.) 숨긴 열 — `orders.customer_idx` · `shipments.customer_idx` · `orders.secret` · `deleted` — 은 DB 에는 있지만 응답에 싣지 않고, 요청이 그 열을 필터 · 정렬 · 묶기 · 집계 · 가상 열 식 · 피벗 축에 쓰면 400 입니다. 관계에 적지 않은 자식 열(`items.deleted`)도 400 입니다.
 
 - **1:N 경로**: `items.sku` 같은 열로 일반 필터를 걸면 일치하는 자식이 여럿이어도 부모는 한 번만 남습니다. 부모마다 값이 여럿일 수 있어 정렬 · 가상 열 식에 쓰면 네 백엔드 모두 400 입니다. 묶기는 Python 만 받고 Node · Rust · Java 는 400 입니다.
 - **목록 기능**(`needs: "lists"`): 목록의 값을 행마다 하나로 줄인 열(`lines.qty:sum` · `max` · `min` · `count`), 목록의 열로 묶기, 목록 안의 목록(`lines.parts`)에 거는 조건입니다. 줄로 묶어도 출고의 건수와 금액은 출고마다 한 번만 셉니다. 지금은 Python 과 클라이언트 모드가 답합니다. 없는 서버는 조용히 다른 답을 내지 않고 400 이어야 합니다.
