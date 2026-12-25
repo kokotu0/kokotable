@@ -574,6 +574,31 @@ def test_a_refused_write_keeps_the_lists_the_app_has_read(db: Database) -> None:
             assert [(line.idx, line.qty, sorted(part.code for part in line.parts)) for line in row.lines] == [(1, 1, ["다리", "못"])]
 
 
+def test_replacing_a_list_leaves_the_lines_that_are_already_deleted() -> None:
+    class Own(SQLModel, registry=registry()):
+        pass
+
+    class Sheet(Own, table=True):
+        idx: Optional[int] = Field(default=None, primary_key=True)
+        cells: List["Cell"] = Relationship()
+
+    class Cell(Own, table=True):
+        idx: Optional[int] = Field(default=None, primary_key=True)
+        sheet_idx: Optional[int] = Field(default=None, foreign_key="sheet.idx")
+        version: int = Field(default=1, version=True)
+        deleted: bool = Field(default=False, deleted=True)
+
+    CellIn = create_model("CellIn", __base__=SQLModel, idx=(Optional[int], None))
+    SheetIn = create_model("SheetIn", __base__=SQLModel, cells=(List[CellIn], []))
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    Own.metadata.create_all(engine)
+    with Session(engine) as session:
+        Records(Sheet).create(session, SheetIn(cells=[{}]))
+        for _ in range(3):
+            Records(Sheet).update(session, 1, SheetIn(cells=[]))
+        assert session.exec(select(Cell.version)).all() == [2]
+
+
 # ── SQLite 의 트랜잭션 ──
 @pytest.fixture
 def sqlite_file(tmp_path: Path) -> Iterator[Callable[..., Database]]:

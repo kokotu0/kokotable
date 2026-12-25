@@ -249,7 +249,7 @@ class Records(Generic[M]):
                 _step(node, row)
                 self._fill(session, node, row, item, whole=whole, new=False, parent=parent, at=f"{here}.")
         if whole:
-            removed += [row for key, row in found.items() if key not in sent]
+            removed += [row for key, row in found.items() if key not in sent and not _gone(node, row)]
         for row in removed:
             _step(node, row)
             _remove(session, node, row)
