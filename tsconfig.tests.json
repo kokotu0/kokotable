@@ -9,8 +9,7 @@
     "packages/**/src/**/*.test.ts",
     "packages/**/src/**/*.test.tsx",
     "packages/**/src/**/__tests__/**/*",
-    "tests/renderers/**/*",
-    "tests/unit/renderer-provider.types.tsx",
+    "tests/table/**/*",
     "tests/conformance/random/**/*"
   ],
   "exclude": [

@@ -1,5 +1,5 @@
 // 공통 화면에서 렌더러가 바꿔 끼울 수 있는 구역 부품 — 각 파일이 replaceable("이름", 구현)으로 내보낸 것.
-// 새 부품을 replaceable 로 내보내면 여기에도 적는다(tests/renderers 의 시험이 빠진 것을 잡는다).
+// 새 부품을 replaceable 로 내보내면 여기에도 적는다(tests/table 의 시험이 빠진 것을 잡는다).
 // 표 단위로 바꾸던 부품(KokoTableComponents)과 이름이 겹치면 그쪽 타입을 쓴다.
 type TableParts = Pick<import("./kit").KokoTableComponents,
   "EmptyState" | "LoadingFallback" | "GroupRow" | "DetailPanelRow" | "ErrorFallback" | "EditCell" | "AggregateChip"> & {

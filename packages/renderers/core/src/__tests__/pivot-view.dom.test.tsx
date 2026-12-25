@@ -6,7 +6,7 @@ import { runClientPivot } from "kokotable/engine";
 import { DEFAULT_LABELS, usePivotChartModel } from "kokotable/renderers/core";
 import { PivotChart, PivotView, planChart, useKokoTable, usePivot, type PivotViewProps } from "kokotable/table";
 import type { ServerPivotLongResponse } from "../../../../core/src/pivot/serverPivot";
-import { pick } from "../../../../../tests/renderers/__tests__/selectMenu";
+import { pick } from "../../../../../tests/table/selectMenu";
 
 afterEach(cleanup);
 
