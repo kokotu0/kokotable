@@ -34,7 +34,7 @@ class Order(Base, table=True):
     order_no: str = Field(unique=True)
     memo: Optional[str] = None
     tenant_idx: int
-    version: int = 1  # 저장할 때마다 Records 가 1 올린다
+    version: int = Field(default=1, version=True)  # 저장할 때마다 Records 가 1 올린다
     deleted: bool = Field(default=False, deleted=True)
     lines: List["OrderLine"] = Relationship(back_populates="order")
 
@@ -71,10 +71,6 @@ class OrderIn(SQLModel):
 
 
 OrderPatch = partial(OrderIn)  # 고칠 칸만 보내는 모델
-
-
-class OrderNew(OrderIn):
-    tenant_idx: int
 
 
 # ── 응답 모양 ───────────────────────────────────────────
@@ -119,7 +115,7 @@ Tenant = Annotated[int, Depends(current_tenant)]
 
 # ── 라우트 ──────────────────────────────────────────────
 app = FastAPI(title="kokotable editing")
-records = Records(Order, version="version")
+records = Records(Order)
 
 
 @app.get("/api/orders/{idx}", response_model=OrderRow)
@@ -129,7 +125,7 @@ def read_order(idx: int, session: Db, where=Depends(mine)):
 
 @app.post("/api/orders")
 def create_order(data: OrderIn, session: Db, tenant: Tenant) -> int:
-    key = records.create(session, OrderNew(**data.model_dump(exclude_unset=True), tenant_idx=tenant))
+    key = records.create(session, data, tenant_idx=tenant)
     session.commit()
     return key
 

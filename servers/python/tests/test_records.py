@@ -41,7 +41,7 @@ class Order(Base, table=True):
     order_no: str = Field(unique=True, max_length=10)
     buyer: Optional[str] = None
     tenant: int = 1
-    version: int = 1
+    version: int = Field(default=1, version=True)
     deleted: bool = Field(default=False, deleted=True)
     customer_idx: Optional[int] = Field(default=None, foreign_key="customer.idx")
     customer: Optional[Customer] = Relationship(sa_relationship_kwargs={"lazy": "joined"})
@@ -213,7 +213,7 @@ class PlaceIn(SQLModel):
 
 
 OrderPatch, DocPatch, ShelfPatch, PlacePatch = partial(OrderIn), partial(DocIn), partial(ShelfIn), partial(PlaceIn)
-orders, docs, shelves, places = Records(Order, version="version"), Records(Doc), Records(Shelf), Records(Place)
+orders, docs, shelves, places = Records(Order), Records(Doc), Records(Shelf), Records(Place)
 
 
 class Database:
@@ -430,6 +430,36 @@ def test_a_stale_version_is_409(db: Database) -> None:
     assert (status, message) == (400, "version: 통째로 바꿀 때는 읽은 판을 함께 보내야 합니다")
 
 
+def test_a_line_saved_through_its_document_gets_a_new_version() -> None:
+    class Own(SQLModel, registry=registry()):
+        pass
+
+    class Sheet(Own, table=True):
+        idx: Optional[int] = Field(default=None, primary_key=True)
+        cells: List["Cell"] = Relationship()
+
+    class Cell(Own, table=True):
+        code: str = Field(primary_key=True)
+        sheet_idx: Optional[int] = Field(default=None, foreign_key="sheet.idx")
+        name: str = ""
+        version: int = Field(default=1, version=True)
+        deleted: bool = Field(default=False, deleted=True)
+
+    CellIn = create_model("CellIn", __base__=SQLModel, code=(str, ...), name=(str, ""), deleted=(bool, False))
+    SheetIn = create_model("SheetIn", __base__=SQLModel, cells=(List[CellIn], []))
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    Own.metadata.create_all(engine)
+    with Session(engine) as session:
+        sheets, cells = Records(Sheet), Records(Cell)
+        sheets.create(session, SheetIn(cells=[{"code": "a"}, {"code": "b"}]))
+        for cell in ({"code": "a", "name": "가"}, {"code": "a", "deleted": True}, {"code": "a", "name": "나"}):
+            sheets.patch(session, 1, SheetIn(cells=[cell]))
+        assert (cells.get(session, "a").version, cells.get(session, "b").version) == (4, 1)  # 지웠다 되살려도 이어진다
+        with pytest.raises(HTTPException) as caught:
+            cells.patch(session, "a", CellIn(code="a", name="다"), version=1)
+        assert (caught.value.status_code, caught.value.detail) == STALE
+
+
 def test_the_database_refuses_with_409_at_any_moment(db: Database) -> None:
     assert db.bad_patch(1, {"order_no": "B"}) == IN_USE
     db.do(lambda s: s.add_all([Shelf(idx=1, boxes=[Box(idx=1)]), Shelf(idx=2, label="둘")]))
@@ -453,6 +483,29 @@ def test_where_hides_the_document_from_every_call(db: Database) -> None:
     assert db.refused(lambda s: orders.delete(s, 1, **other)) == NOT_HERE
     db.do(lambda s: orders.delete(s, 1, where=Order.tenant == 1))
     assert db.refused(lambda s: orders.restore(s, 1, **other)) == NOT_HERE
+
+
+def test_a_saved_document_stays_inside_where(db: Database) -> None:
+    mine, moved = {"where": Order.tenant == 1}, create_model("Moved", __base__=OrderIn, tenant=(int, 1))
+    outside = (403, "볼 수 있는 범위를 벗어나는 값으로는 저장할 수 없습니다")
+    assert db.refused(lambda s: orders.patch(s, 1, partial(moved)(tenant=2), **mine)) == outside
+    assert db.refused(lambda s: orders.update(s, 1, moved(order_no="A", tenant=2), version=1, **mine)) == outside
+    assert db.refused(lambda s: orders.create(s, moved(order_no="C", tenant=2), **mine)) == outside
+    assert db.do(lambda s: orders.patch(s, 1, partial(moved)(tenant=1, buyer="갑"), where=(c for c in [Order.tenant == 1]))) == 1
+    assert db.do(lambda s: (orders.get(s, 1, **mine).buyer, len(s.exec(select(Order)).all()))) == ("갑", 2)
+
+
+def test_create_takes_the_values_the_server_decides(db: Database) -> None:
+    named = create_model("Named", __base__=OrderIn, tenant=(int, 9))
+    for order_no, data in (("C", OrderIn), ("D", named)):  # 입력 모델에 같은 칸이 있어도 서버의 값이다
+        key = db.do(lambda s: orders.create(s, data(order_no=order_no), where=Order.tenant == 2, tenant=2))
+        assert db.do(lambda s: orders.get(s, key).tenant) == 2
+    shop = create_model("Shop", __base__=SQLModel, name=(str, ...))
+    key = db.do(lambda s: Records(Customer).create(s, shop(name="가게"), discount=None))
+    assert db.do(lambda s: s.get(Customer, key).discount) is None  # 비운 칸에 기본값 10 을 넣지 않는다
+    for name in ("nope", "version", "deleted", "lines"):
+        with pytest.raises(TypeError, match=f"Order.{name}"):
+            db.do(lambda s: orders.create(s, OrderIn(order_no="E"), **{name: 1}))
 
 
 # ── 삭제와 복원 ──
@@ -615,12 +668,16 @@ def test_declaration_errors() -> None:
     class Counted(Loose, table=True):
         deleted: int = Field(default=0, deleted=True)
 
-    for model in (Unmarked, Twice, Counted):
+    class Worded(Loose, table=True):
+        rev: str = Field(default="1", version=True)
+
+    class Revised(Loose, table=True):
+        rev: int = Field(default=1, version=True)
+        edition: int = Field(default=1, version=True)
+
+    for model in (Unmarked, Twice, Counted, Worded, Revised):
         with pytest.raises(ValueError, match=model.__name__):
             Records(model)
-    for name in ("nope", "order_no", "lines"):
-        with pytest.raises(ValueError, match=f"Order.{name}"):
-            Records(Order, version=name)
 
 
 def test_sqlite_never_gives_a_removed_number_to_a_new_line() -> None:

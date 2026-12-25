@@ -729,8 +729,6 @@ def test_mistyped_name_lists_the_names_that_exist() -> None:
         TableQuery(select(Order), request=Mistyped)
     with pytest.raises(ValueError, match="'lines.nope'\\. 있는 것: .*product, quantity"):
         TableQuery(select(Order), search=["lines.nope"])
-    with pytest.raises(ValueError, match="Order.nope: .*있는 것: amount, buyer_idx, idx"):
-        Records(Order, version="nope")
 
 
 def test_mistyped_name_in_an_input_model_lists_the_names_that_exist(db: Session) -> None:

@@ -18,7 +18,7 @@ from kokotable_server.contract import (
 )
 from kokotable_server.errors import HTTPException
 from kokotable_server.limits import TableLimits
-from kokotable_server.marks import Deleted, Field, Search, Secret
+from kokotable_server.marks import Deleted, Field, Search, Secret, Version
 from kokotable_server.pivot.types import (
     AggFunc,
     ColumnSpec,
@@ -70,6 +70,7 @@ __all__ = [
     "Field",
     "Search",
     "Secret",
+    "Version",
     "ColumnFilter",
     "ColumnFilterFns",
     "FilterFns",

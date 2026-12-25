@@ -17,17 +17,25 @@ class Mark(Enum):
     Deleted = "Deleted"  # 참이면 없는 행으로 친다
     Search = "Search"  # 전체 검색이 보는 열
     Secret = "Secret"  # 요청이 이름을 댈 수 없는 열
+    Version = "Version"  # Records 가 저장할 때마다 1 올리는 정수 열. 먼저 고친 사람이 있으면 409 로 멈춘다
 
 
-Deleted, Search, Secret = Mark
+Deleted, Search, Secret, Version = Mark
 
 
 def Field(
-    default: Any = PydanticUndefined, *, deleted: bool = False, search: bool = False, secret: bool = False, **kwargs: Any
+    default: Any = PydanticUndefined,
+    *,
+    deleted: bool = False,
+    search: bool = False,
+    secret: bool = False,
+    version: bool = False,
+    **kwargs: Any,
 ) -> Any:
-    """SQLModel 의 `Field` 에 표시 셋을 더한 것. 나머지 인자는 그대로 넘긴다."""
+    """SQLModel 의 `Field` 에 표시 넷을 더한 것. 나머지 인자는 그대로 넘긴다."""
     info = _Field(default, **kwargs)
-    info.metadata += [mark for mark, on in ((Deleted, deleted), (Search, search), (Secret, secret)) if on]
+    marks = ((Deleted, deleted), (Search, search), (Secret, secret), (Version, version))
+    info.metadata += [mark for mark, on in marks if on]
     return info
 
 

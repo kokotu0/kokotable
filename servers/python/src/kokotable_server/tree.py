@@ -8,14 +8,14 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any, Callable, Iterable, Iterator, List, Optional, Union
 
-from sqlalchemy import Boolean, Column, Join, and_, inspect, literal
+from sqlalchemy import Boolean, Column, Integer, Join, and_, inspect, literal
 from sqlalchemy.orm import ONETOMANY, RelationshipProperty, Session, selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm.collections import collection_adapter
 from sqlalchemy.sql import ClauseElement, visitors
 from sqlalchemy.sql.selectable import AliasedReturnsRows
 
-from kokotable_server.marks import Deleted, marked
+from kokotable_server.marks import Deleted, Mark, Version, marked
 
 
 def ALL_ROWS() -> Any:
@@ -89,21 +89,34 @@ class Node:
     @cached_property
     def deleted(self) -> Optional[str]:
         """삭제 표시가 달린 필드. 표시를 잘못 달았으면 ValueError 다."""
-        names = marked(self.model, Deleted)
-        if len(names) > 1:
-            raise ValueError(f"{self.model.__name__}: Deleted 표시가 둘 이상입니다 — {', '.join(names)}")
-        name = names[0] if names else "deleted"
+        marked_name = self._marked(Deleted)
+        name = marked_name or "deleted"
         column = self.columns.get(name)
-        if column is None and not names:
+        if column is None and not marked_name:
             return None
         if column is None or not isinstance(column.type, Boolean):
             raise ValueError(
                 f"{self.model.__name__}.{name}: 삭제 표시는 참거짓 열에만 답니다. "
                 f"지금은 {'테이블에 없는 열' if column is None else column.type} 이므로 먼저 참거짓 열로 바꿉니다"
             )
-        if not names:
+        if not marked_name:
             raise ValueError(f"{self.model.__name__}.deleted: Deleted 표시가 없습니다. Field(default=False, deleted=True) 로 답니다")
         return name
+
+    @cached_property
+    def version(self) -> Optional[str]:
+        """판의 표시가 달린 필드. 표시를 잘못 달았으면 ValueError 다."""
+        name = self._marked(Version)
+        column = self.columns.get(name) if name else None
+        if name and (column is None or not isinstance(column.type, Integer)):
+            raise ValueError(f"{self.model.__name__}.{name}: 판은 테이블의 정수 열에만 답니다")
+        return name
+
+    def _marked(self, mark: Mark) -> Optional[str]:
+        names = marked(self.model, mark)
+        if len(names) > 1:
+            raise ValueError(f"{self.model.__name__}: {mark.value} 표시가 둘 이상입니다 — {', '.join(names)}")
+        return names[0] if names else None
 
     @cached_property
     def children(self) -> dict[str, "Node"]:
