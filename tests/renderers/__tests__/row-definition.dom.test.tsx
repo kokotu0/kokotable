@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { type TableColumnDefs, type TableRowContext } from "kokotable";
+import { defineColumns, type TableColumnDefs, type TableRowContext } from "kokotable";
+import { useKokoTable } from "#kit";
 import { configureTableDefaults } from "../../../packages/core/src/defaults";
 import { tableOptions, type TableDefinition } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
@@ -251,6 +252,31 @@ describe("선택", () => {
     act(() => { bundle!.search.setPageIndex(1); });
     expect(bundle!.tanstack.getState().rowSelection).toEqual({});
     expect((screen.getAllByRole("checkbox", { name: "행 선택" }) as HTMLInputElement[]).some((b) => b.checked)).toBe(false);
+    vi.mocked(console.warn).mockRestore();
+  });
+
+  it("행 id 가 순번인 표는 정렬·거르기·재조회로 고른 자리에 다른 기록이 오면 그 선택을 지우고, id 가 있으면 지킨다", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    interface Named { id?: number; name: string }
+    const nameColumns = defineColumns<Named>([{ type: "text", key: "name", header: "이름" }]);
+    const names = (...list: string[]): Named[] => list.map((name) => ({ name }));
+    const pick = (rows: Named[]) => {
+      const { result, rerender } = renderHook((props: { rows: Named[] }) => useKokoTable<Named>({ ...props, columns: nameColumns, select: true }), { initialProps: { rows } });
+      act(() => { result.current.selection.set(["0"]); });
+      return { picked: () => result.current.selection.rows.map((row) => row.name), table: result, refetch: (next: Named[]) => rerender({ rows: next }) };
+    };
+    const sorted = pick(names("B", "A"));
+    act(() => { sorted.table.current.sort.set("name"); });
+    expect(sorted.picked()).toEqual([]);
+    const refetched = pick(names("B", "A"));
+    refetched.refetch(names("B", "C"));
+    expect(refetched.picked()).toEqual(["B"]);
+    refetched.refetch([]);
+    refetched.refetch(names("새것", "B", "C"));
+    expect(refetched.picked()).toEqual([]);
+    const known = pick([{ id: 0, name: "B" }, { id: 1, name: "A" }]);
+    act(() => { known.table.current.sort.set("name"); });
+    expect(known.picked()).toEqual(["B"]);
     vi.mocked(console.warn).mockRestore();
   });
 });

@@ -12,6 +12,7 @@ import { sourceRowOf } from "../../../../core/src/formulaColumns/evaluate";
 import type { SearchState } from "../../../../core/src/state/search";
 import type { DataTable } from "../../../../core/src/types/table";
 import { isPositionalRow } from "../../../../core/src/rows/rowId";
+import { sameContent, sameField } from "../../../../core/src/rows/sameRecord";
 import { setValue } from "../../../../core/src/utils/getValue";
 import { useTableLabels } from "../provider";
 import { cellStateKey } from "./cellState";
@@ -212,34 +213,12 @@ function isElsewhere<T extends RowData>(table: Table<T>, seen: SeenRow<T> | unde
 
 const cellValueOf = <T extends RowData>(row: Row<T>, columnId: string) => row.getAllCells().find((c) => c.column.id === columnId)?.getValue();
 
-function sameField(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  const text = (value: unknown) => JSON.stringify(value, (_, inner: unknown) => (typeof inner === "bigint" ? `${inner}n` : inner));
-  try {
-    return text(a) === text(b);
-  } catch {
-    // 글로 바꿀 수 없는 값(순환 참조)
-    return false;
-  }
-}
-
 /** 저장한 값이 돌아온 것인가 — 서버가 앞뒤 빈칸이나 숫자의 꼴(`1.5` → `"1.50"`)을 다듬은 것까지 */
 function isSavedValue(now: unknown, saved: unknown): boolean {
   if (sameEditValue(now, saved) || sameField(now, saved)) return true;
   if (typeof now === "object" || typeof saved === "object") return false;
   const [a, b] = [String(now ?? "").trim(), String(saved ?? "").trim()];
   return a === b || (a !== "" && b !== "" && Number(a) === Number(b));
-}
-
-/** 두 기록의 내용이 같은가 — `except` 의 경로(`customer.name`)는 보지 않는다 */
-function sameContent(a: object, b: object, except: ReadonlyArray<string> = []): boolean {
-  if (a === b) return true;
-  const [x, y] = [a, b] as [Record<string, unknown>, Record<string, unknown>];
-  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((key) => {
-    if (except.includes(key) || sameField(x[key], y[key])) return true;
-    const inner = except.filter((path) => path.startsWith(`${key}.`)).map((path) => path.slice(key.length + 1));
-    return inner.length > 0 && sameContent(Object(x[key] ?? {}), Object(y[key] ?? {}), inner);
-  });
 }
 
 /**
