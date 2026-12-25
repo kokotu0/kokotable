@@ -97,7 +97,7 @@ orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
 
 > **`request=`에 적는 것은 요청이 아닙니다.** 요청(JSON)의 모양은 모든 표가 같습니다. `request=`에는 그 요청에 이름이 나와도 되는 열을 적습니다.
 
-`request`와 `response`가 나뉜 이유가 있습니다. 화면에 보이지 않는 열도 조건으로는 쓰일 수 있습니다. 원가를 응답에서 빼도 “원가가 5,000원보다 큰 주문”을 요청할 수 있으면, 숫자를 바꿔 가며 물어 원가를 알아낼 수 있습니다. 그래서 보여 줄 것과 물어볼 수 있는 것을 따로 정합니다.
+`request`와 `response`가 나뉜 이유가 있습니다. 화면에 보이지 않는 열도 조건으로는 쓰일 수 있습니다. 원가를 응답에서 빼도, 원가로 그룹을 묶을 수 있으면 값이 그대로 나옵니다. 그래서 보여 줄 것과 물어볼 수 있는 것을 따로 정합니다.
 
 표 선언은 서버를 켤 때 한 번 만듭니다. 요청이 올 때마다 이 선언에 넘기면 응답이 나옵니다.
 
@@ -144,7 +144,7 @@ def sales_by_grade(request):
         return orders.pivot(session, spec, request)
 ```
 
-표를 새로 선언하지 않고 같은 `orders`를 씁니다. 그래서 피벗에 쓸 수 있는 열도 `request=`가 정합니다. 화면에 필터가 걸려 있으면 `request`로 함께 와서, 필터에 맞는 주문만 더합니다. 연결 방법은 [서버 피벗](pivot-server.md)에 있습니다.
+표를 새로 선언하지 않고 같은 `orders`를 씁니다. 그래서 피벗에 쓸 수 있는 열도 `request=`가 정합니다. 화면에 필터가 걸려 있으면 `request`로 함께 와서, 필터에 맞는 주문만 더합니다. 연결 방법은 [서버 피벗](pivot-server.md)에, 행 범위를 넣은 피벗 주소는 [행 범위](row-scope.md#넘겨야-하는-곳)에 있습니다.
 
 합계 아래의 주문을 펼쳐 봐야 하면 피벗 대신 목록을 그룹으로 묶으세요. 두 가지의 차이는 [그룹 · 집계 · 피벗 고르기](grouping-pivot.md)에 있습니다.
 
@@ -155,8 +155,8 @@ def sales_by_grade(request):
 ```python
 from kokotable_server import Records
 
-class StatusIn(SQLModel):          # 화면이 고칠 수 있는 필드
-    status: str
+class StatusIn(SQLModel):          # 화면이 고칠 수 있는 필드와 값
+    status: Literal["대기", "진행", "완료", "취소"]
 
 records = Records(Order)
 
@@ -165,7 +165,9 @@ def change_status(session, idx, data: StatusIn):
     session.commit()                    # 확정은 앱이 합니다
 ```
 
-둘이 나뉜 이유는 하는 일이 다르기 때문입니다. 목록은 조건으로 **여러 건**을 찾습니다. 저장은 번호로 **한 건**을 찾아 고칩니다. 품목처럼 딸린 목록이 있으면 함께 저장합니다. 모델에 [버전 열](records.md#동시에-고칠-때--version)을 두면 다른 사람이 먼저 고쳤는지도 확인할 수 있습니다. 자세한 설명은 [Records](records.md)에 있습니다.
+고칠 수 있는 값은 `OrderRow`와 똑같이 적습니다. `status: str`로 적으면 아무 글자나 저장됩니다. 그런 행이 든 페이지는 목록을 볼 때 오류(500)로 끝납니다.
+
+둘이 나뉜 이유는 하는 일이 다르기 때문입니다. 목록은 조건으로 **여러 건**을 찾습니다. 저장은 번호로 **한 건**을 찾아 고칩니다. 품목처럼 딸린 목록이 있으면 함께 저장합니다. 다른 사람이 먼저 고쳤는지 확인하려면 모델에 [버전 열](records.md#동시에-고칠-때--version)을 두고, 화면이 읽은 버전을 `patch`에 `version=`으로 넘기세요. 넘기지 않으면 확인하지 않습니다. 자세한 설명은 [Records](records.md)에 있습니다.
 
 ## 쿼리 빌더는 어디에 있나
 

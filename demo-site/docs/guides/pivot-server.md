@@ -42,6 +42,8 @@ def pivot_orders(body: PivotBody, session: Session = Depends(get_session)):
 
 <!-- /python-route -->
 
+> **이 주소는 누구에게나 모든 주문을 집계해 줍니다.** 사람마다 볼 수 있는 주문이 다르면 `orders.pivot(…)`에 `where=`를 넘기세요. 목록의 `scope`는 피벗 주소에 적용되지 않습니다. 완성된 코드는 [행 범위](row-scope.md#넘겨야-하는-곳)에 있습니다.
+
 <a id="react에서-조회-함수-연결하기"></a>
 
 ### 2. React에서 연결하기

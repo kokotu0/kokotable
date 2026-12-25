@@ -19,6 +19,8 @@
 
 [서버에 연결하기](server-quickstart.md)의 `app.py`에서 `/api/orders` 주소를 바꿉니다. `prefix="/api/orders"`가 있는 `app.include_router(…)` 줄을 **지우고**, 파일 끝에 이 코드를 붙이세요. 옛 줄이 남아 있으면 먼저 등록된 그 주소가 답해서 모든 주문이 나갑니다.
 
+행 범위는 주소마다 따로 정합니다. [TableQuery](table-query.md)를 따라 `/api/summaries`를 만들었다면 그 `app.include_router(…)` 줄도 **지우세요**. 그 주소는 누구에게나 모든 주문을 보여 줍니다.
+
 ```python
 from fastapi import Depends, Header
 
@@ -65,6 +67,19 @@ curl -s localhost:8000/api/orders/query -H 'content-type: application/json' -H '
 `customer_idx`는 `OrderRow`에 없는 열입니다. 화면이 쓸 수 없는 열이라도 행 범위에는 쓸 수 있습니다. 서버가 직접 적는 조건이기 때문입니다.
 
 > **예제의 `x-customer` 헤더를 그대로 쓰지 마세요.** 누구나 다른 번호를 적어 보낼 수 있습니다.
+
+## 연결된 테이블의 열로 정하기
+
+고객 등급처럼 연결된 테이블의 열로 정할 때는 관계의 `has`로 적습니다. 아래는 한 등급의 고객이 넣은 주문만 남기는 조건입니다.
+
+```python
+def orders_of_grade(grade: str):
+    return Order.customer.has(Customer.grade == grade)
+```
+
+> **`Customer.grade == grade`만 넘기지 마세요.** 주문과 고객을 잇는 조건이 없어서, 그 등급의 고객이 한 명만 있어도 **모든 주문이 나갑니다.** `kokotable-server` 1.4.0은 이것을 오류로 알려 주지 않습니다.
+
+`select(Order).where(…)`에 적는 조건과 `Records`에 넘기는 `where`도 같습니다. `select(Order).join(Order.customer)`처럼 이미 이어 둔 표에서는 `Customer.grade == grade`로 적어도 됩니다.
 
 ## 넘겨야 하는 곳
 
@@ -115,8 +130,8 @@ def visible_orders(customer: int = Depends(current_customer)):
 
 ## 막지 않는 것
 
-- **연결된 행은 다시 확인하지 않습니다.** 조건은 주문에만 걸립니다. 볼 수 있는 주문에 연결된 고객은 그대로 나갑니다. 다른 사람의 정보로 이어지는 필드는 `response`에서 빼세요.
-- **열은 막지 않습니다.** 볼 수 있는 행에서 어떤 필드가 나가는지는 `response`가 정합니다.
+- **연결된 행은 다시 확인하지 않습니다.** 조건은 주문에만 걸립니다. 볼 수 있는 주문에 연결된 고객은 그대로 나갑니다. 다른 사람의 정보로 이어지는 필드는 `request`와 `response` **모두**에서 빼세요. `request`에만 있어도 그룹으로 묶거나 [식 열](formula-columns.md)에 쓰면 값이 나갑니다.
+- **열은 막지 않습니다.** 볼 수 있는 행에서 어떤 열을 읽을 수 있는지는 `request`와 `response`가 정합니다.
 - **로그인 확인은 하지 않습니다.** 로그인하지 않은 요청은 `current_customer`에서 401로 거절하세요.
 
 다음: [Records](records.md)

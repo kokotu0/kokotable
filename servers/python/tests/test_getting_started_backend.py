@@ -124,7 +124,7 @@ def test_pivot_guide_backend_runs_on_the_getting_started_app() -> None:
 #: 개념 글마다 코드를 모두 이어 붙인 뒤 더 확인할 것 — 글이 함수로만 적고 부르지 않는 것
 CONCEPT_CHECKS = {
     "server-concepts": """
-        from kokotable_server import TableRequest
+        from pydantic import ValidationError
 
         done = {"columnFilters": [{"id": "status", "value": "완료"}], "columnFilterFns": {"status": "equals"}}
         request = TableRequest.model_validate(done)
@@ -136,6 +136,11 @@ CONCEPT_CHECKS = {
             assert len(session.exec(find_orders("완료", 200000, True)).all()) == 3
             assert len(session.exec(select(Order).where(orders_of(2))).all()) == 10
             change_status(session, 1, StatusIn(status="완료"))
+        try:
+            StatusIn(status="이상한 값")
+            raise AssertionError("목록이 내보내지 못하는 값을 저장할 수 있다")
+        except ValidationError:
+            pass
         assert first_page(request).meta.total_count == 9
         # select 에는 행 범위도 response 도 들어가지 않는다
         narrow = TableQuery(select(Order), request=OrderRow, response=StatusIn)
@@ -149,13 +154,48 @@ CONCEPT_CHECKS = {
         # request 에만 있는 열도 묶으면 값이 나온다
         by_date = {"grouping": ["ordered_at"], "groupExpansion": {"path": [], "offset": 0, "limit": 1}}
         assert client.post("/api/summaries/query", json=by_date).json()["groups"]["nodes"][0]["group_value"]
+        # 식 열로는 행마다 읽는다
+        formula = {"virtualColumns": {"when": {"expr": "{ordered_at}", "type": "string"}}, "pagination": {"pageIndex": 0, "pageSize": 1}}
+        assert client.post("/api/summaries/query", json=formula).json()["data"][0]["when"]
+        # 이름이 테이블의 열과 겹칠 때만 거절해서, 열이 있다는 것은 드러난다
+        named = lambda name: client.post("/api/summaries/query", json={"virtualColumns": {name: {"expr": "1", "type": "number"}}})
+        assert (named("customer_idx").status_code, named("nope").status_code) == (400, 200)
+        hiding = TableQuery(select(Order), response=OrderSummary)
+        with Session(engine) as session:
+            by_customer = TableRequest.model_validate({**by_date, "grouping": ["customer_idx"]})
+            assert hiding.run(session, by_customer).groups.nodes[0].group_value == 1
+            result = orders.run(session)
+            assert result.data[0].customer_idx and "customer_idx" not in response_to_json(result)["data"][0]
+            assert len(session.exec(orders.select()).all()) == 10
+            assert len(session.exec(orders.select(paginate=False)).all()) == 30
         opened = TableQuery(select(Order))
         with Session(engine) as session:
             assert "customer_idx" in response_to_json(opened.run(session))["data"][0]
     """,
     "row-scope": """
-        spec = {"axes": [[{"source": "status"}], []], "values": [{"source": "amount", "agg": "SUM"}]}
-        pivot = client.post("/api/orders/pivot", json={"spec": spec}, headers={"x-customer": "2"})
+        # 앞 글까지 차례로 따라 한 앱에 범위 없는 주소가 남지 않는다
+        routes = {(path, method) for path, item in app.openapi()["paths"].items() for method in item}
+        assert {path for path, _ in routes} == {"/api/orders/pivot", "/api/orders/query"}, routes
+        for path, method in routes:
+            body = {"json": {"spec": SPEC} if path.endswith("pivot") else {}} if method == "post" else {}
+            res = client.request(method, path, **body)
+            assert res.status_code == 422 and "x-customer" in res.text, (path, method, res.text)
+        with Session(engine) as session:
+            assert orders.run(session, where=orders_of_grade("VIP")).meta.total_count == 20
+            assert orders.pivot(session, PivotSpec.model_validate(SPEC), where=orders_of_grade("VIP")).total_source_rows == 20
+            joined = TableQuery(select(Order).join(Order.customer))
+            assert joined.run(session, where=Customer.grade == "VIP").meta.total_count == 20
+            try:
+                orders.run(session, where=Customer.grade == "VIP")
+                raise AssertionError("이어지지 않은 테이블의 조건이 받아들여졌다")
+            except ValueError:
+                pass
+            # 고객을 request 에만 두어도 묶으면 이름이 나온다
+            listed = TableQuery(select(Order), request=OrderRow, response=OrderSummary)
+            by_name = {"grouping": ["customer.name"], "groupExpansion": {"path": [], "offset": 0, "limit": 9}}
+            names = listed.run(session, TableRequest.model_validate(by_name), where=my_orders(1)).groups.nodes
+            assert [node.group_value for node in names] == ["김하늘"]
+        pivot = client.post("/api/orders/pivot", json={"spec": SPEC}, headers={"x-customer": "2"})
         assert pivot.json()["total_source_rows"] == 10, pivot.text
         assert visible_orders(0) is ALL_ROWS
         assert client.post("/api/orders/query", json={}).status_code == 422
@@ -177,17 +217,23 @@ def test_concept_pages_run_on_the_quickstart_app(name: str) -> None:
     """서버 이해하기의 글은 `app.py` 에 이어진다 — 코드가 돌고, curl 의 답이 글에 적힌 것과 같은지 본다."""
     page = (ROOT / "demo-site/docs/guides" / f"{name}.md").read_text(encoding="utf-8")
     app = app_block()
-    if name == "row-scope":  # 글이 지우라고 한 줄
-        app = app[: app.rindex("app.include_router(")]
+    if name == "row-scope":  # TableQuery 글까지 따라 한 앱에서, 글이 지우라고 한 주소를 지운다
+        before = (ROOT / "demo-site/docs/guides/table-query.md").read_text(encoding="utf-8")
+        app += "\n" + "\n".join(re.findall(r"^```python\n(.*?)^```", before, re.S | re.M))
+        for prefix in ("/api/orders", "/api/summaries"):
+            assert prefix in page
+            app, removed = re.subn(rf'^app\.include_router\(.*prefix="{prefix}".*\n', "", app, flags=re.M)
+            assert removed == 1, prefix
     blocks = "\n".join(re.findall(r"^```python\n(.*?)^```", page, re.S | re.M))
     calls = re.findall(r"^```bash\n(curl .*?)^```\n(?:(?!```).)*?^```json\n(.*?)^```", page, re.S | re.M)
     shown = re.findall(r"^```json\n(.*?)^```", page, re.S | re.M)
     check = textwrap.dedent("""
         import json, re
         from fastapi.testclient import TestClient
-        from kokotable_server import response_to_json
+        from kokotable_server import TableRequest, response_to_json
 
         client = TestClient(app)
+        SPEC = {"axes": [[{"source": "status"}], []], "values": [{"source": "amount", "agg": "SUM"}]}
 
         def same(expected, actual):
             # 글은 응답에서 필요한 필드만 옮긴다. 목록의 길이는 같아야 한다

@@ -261,7 +261,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allo
 
 - **조회할 열**: `TableQuery`의 `request`에 적은 모델의 열로만 거르고 정렬할 수 있습니다. `customer.grade`는 `OrderRow`에 있어서 필터를 걸 수 있고, 없는 `customer_idx`로 정렬하면 400 오류가 납니다. **`request`를 생략하면 응답에서 뺀 열로도 거르고 정렬할 수 있습니다.**
 
-- **내보낼 필드**: `response`에 적은 모델의 필드만 나갑니다. **`response`를 생략하면 테이블의 열이 모두 나갑니다.** 두 모델을 다르게 적어도 됩니다. 응답에는 넣지 않고 조회만 허용하려면 그 필드를 더한 모델을 `request`에만 적습니다.
+- **내보낼 필드**: 행에는 `response`에 적은 모델의 필드만 담깁니다. **`response`를 생략하면 테이블의 열이 모두 나갑니다.** 두 모델을 다르게 적어도 됩니다. 행에는 넣지 않고 조회만 허용하려면 그 필드를 더한 모델을 `request`에만 적습니다. 이런 열도 그룹으로 묶으면 값이 나오므로, 알려지면 안 되는 열은 `request`에도 적지 마세요.
 
 - **행(테넌트 · 권한)**: 로그인한 사용자의 회사 주문만 보여 주려면 `scope`에 조건을 만드는 함수를 넘깁니다. 이 조건은 목록, 건수, 그룹, 집계에 모두 적용됩니다. 아래 예는 앱에 사용자 모델 `User`와 로그인 사용자를 찾는 `current_user`가 있고, 주문에 회사 번호 `tenant_idx`가 있다고 가정합니다. `app.py`의 마지막 줄을 이 코드로 바꾸세요.
 
@@ -274,7 +274,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allo
   app.include_router(table_query_router(orders, get_session, scope=tenant_scope, prefix="/api/orders"))
   ```
 
-  `scope`는 주문만 거릅니다. 주문에 연결된 행(예: 고객)은 검사하지 않으므로, 다른 회사의 데이터로 이어지는 관계는 응답 모델에 넣지 마세요.
+  `scope`는 주문만 거릅니다. 주문에 연결된 행(예: 고객)은 검사하지 않으므로, 다른 회사의 데이터로 이어지는 관계는 `request`와 `response` 어느 모델에도 넣지 마세요. 고객의 열로 범위를 정할 때는 [`has`로 적습니다](row-scope.md#연결된-테이블의-열로-정하기).
 
 <a id="요청의-오타-검사하기"></a>
 

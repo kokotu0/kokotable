@@ -132,7 +132,7 @@ orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
 app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefix="/api/orders"))   # POST /api/orders/query
 ```
 
-`request`에 있는 필드로만 거르고 정렬할 수 있고, 그 밖의 필드를 요청하면 400으로 응답합니다. `response`에 있는 필드만 나갑니다. 사용자마다 볼 수 있는 행이 다르면 `ALL_ROWS` 대신 조건을 만드는 함수를 `scope`에 넘기세요. 서버까지 처음부터 따라 하려면 [서버에 연결하기](demo-site/docs/guides/server-quickstart.md)를, 서버를 직접 만든다면 [koko 백엔드와 계약](demo-site/docs/backend-contract.md)을 보세요.
+`request`에 있는 필드로만 거르고 정렬할 수 있고, 그 밖의 필드를 요청하면 400으로 응답합니다. 행에는 `response`에 있는 필드만 담깁니다. 사용자마다 볼 수 있는 행이 다르면 `ALL_ROWS` 대신 조건을 만드는 함수를 `scope`에 넘기세요. 서버까지 처음부터 따라 하려면 [서버에 연결하기](demo-site/docs/guides/server-quickstart.md)를, 서버를 직접 만든다면 [koko 백엔드와 계약](demo-site/docs/backend-contract.md)을 보세요.
 
 ## 문서
 

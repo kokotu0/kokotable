@@ -57,7 +57,7 @@ orders = TableQuery(select(Order), request=OrderRow, response=OrderRow)
 > **`request`와 `response`는 생략할 수 있지만, 그러면 열리는 범위가 넓어집니다.**
 >
 > - **`response`가 없으면 테이블의 열이 모두 나갑니다.** 원가나 내부 메모처럼 보이면 안 되는 열도 나갑니다.
-> - **`request`가 없으면 응답에서 뺀 열로도 거르고 정렬할 수 있습니다.** 원가를 응답에서 빼도 “원가가 5,000원보다 큰 주문”을 되풀이해 물으면 값을 알아낼 수 있습니다.
+> - **`request`가 없으면 응답에서 뺀 열로도 거르고 정렬할 수 있습니다.** 원가를 응답에서 빼도, 원가로 그룹을 묶으면 값이 그대로 나옵니다.
 >
 > 외부에 여는 표에는 둘 다 적으세요. 어떤 요청도 이름을 대면 안 되는 열에는 모델에 [`Secret` 표시](#모델에-표시하기)를 답니다.
 
@@ -240,7 +240,7 @@ with Session(engine) as session:
 |---|---|
 | `run()` | 행, 건수, 그룹을 담은 응답 |
 | `pivot()` | 피벗 설정(`PivotSpec`)으로 집계한 결과 |
-| `select()` | 조건만 적용하고 실행하지 않은 [`SELECT`](../guides/backend-python-api.md#조건만-적용한-select-받기) |
+| `select()` | 조건만 적용하고 실행하지 않은 [`SELECT`](../guides/backend-python-api.md#조건만-적용한-select-받기). `paginate=False`를 넘겨야 전체 행입니다. |
 
 `run()`의 `data`에는 읽은 행(`Order`)이 그대로 들어 있습니다. 내보낼 필드만 남기고 식 열의 값을 더하는 일은 주소가 응답을 JSON으로 바꿀 때 합니다. 파이썬 코드에서 그 모양이 필요하면 `response_to_json(result)`을 쓰세요. 한 건을 번호로 읽을 때는 [`Records.get`](../guides/records.md)을 씁니다.
 
@@ -295,13 +295,14 @@ app.include_router(table_query_router(orders, get_session, scope=tenant_scope, p
   orders.run(session, request, where=Order.tenant_idx == user.tenant_idx)
   ```
 
-- **조건은 주문에만 적용됩니다.** 주문에 연결된 고객이나 품목은 다시 검사하지 않습니다. 다른 회사의 데이터로 이어지는 관계는 응답 모델에서 빼세요.
+- **조건은 주문에만 적용됩니다.** 주문에 연결된 고객이나 품목은 다시 검사하지 않습니다. 다른 회사의 데이터로 이어지는 관계는 `request`와 `response` 모델 모두에서 빼세요. `request`에만 있어도 그룹이나 식 열로 값이 나갑니다.
+- **연결된 테이블의 열로 정할 때는 `Order.customer.has(Customer.grade == "VIP")`로 적으세요.** `Customer.grade == "VIP"`만 넘기면 1.4.0에서는 [모든 주문이 나갑니다](../guides/row-scope.md#연결된-테이블의-열로-정하기).
 
 <a id="what-a-client-can-query-the-part-of-the-model-you-hand-it"></a>
 
 ### 조회할 수 있는 열
 
-허용하지 않은 열은 필터, 정렬, 그룹, 집계, 식 열, 피벗 어디에 써도 400입니다. 실제로 있는 열인지는 오류에 드러나지 않습니다.
+허용하지 않은 열은 필터, 정렬, 그룹, 집계, 식 열, 피벗 어디에 써도 400입니다. 없는 열을 적어도 문구가 같습니다. 다만 식 열의 이름이 테이블의 열과 겹치면 다른 문구로 거절하므로, 열이 있다는 사실까지 감추지는 못합니다.
 
 | 선언 | 주문의 열 | 고객이나 품목처럼 연결된 테이블의 열 |
 |---|---|---|
