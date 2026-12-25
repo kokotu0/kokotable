@@ -19,7 +19,7 @@ kokotable의 서버 모드(`useKokoTable({ getRows })`)가 보내는 `TableReque
 # 앱 폴더에서 실행
 git clone https://github.com/kokotu0/kokotable.git
 (cd kokotable/servers/node && npm ci && npm pack)
-npm install ./kokotable/servers/node/kokotable-server-1.4.0.tgz kysely@0.29 better-sqlite3   # Postgres면 better-sqlite3 대신 pg@8
+npm install ./kokotable/servers/node/kokotable-server-1.5.0.tgz kysely@0.29 better-sqlite3   # Postgres면 better-sqlite3 대신 pg@8
 ```
 
 Node 24 이상, ESM입니다. `kysely`와 드라이버(`better-sqlite3` · `pg`)는 앱에 설치한 버전을 씁니다(peer).

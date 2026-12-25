@@ -21,10 +21,10 @@ pip install "./servers/python[fastapi]" uvicorn
 저장소를 내려받지 않고 GitHub에서 바로 설치할 수도 있습니다. `requirements.txt`에는 따옴표 안의 한 줄을 그대로 적습니다.
 
 ```bash
-pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@v1.4.0#subdirectory=servers/python"
+pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@v1.5.0#subdirectory=servers/python"
 ```
 
-`@v1.4.0`은 설치할 버전입니다. 이 부분을 빼면 그날의 최신 코드가 설치되므로 앱에서는 버전을 적어 두세요.
+`@v1.5.0`은 설치할 버전입니다. 이 부분을 빼면 그날의 최신 코드가 설치되므로 앱에서는 버전을 적어 두세요.
 
 uv를 쓴다면 `pyproject.toml`에 경로를 지정합니다.
 
@@ -33,7 +33,7 @@ uv를 쓴다면 `pyproject.toml`에 경로를 지정합니다.
 dependencies = ["kokotable-server[fastapi]"]
 
 [tool.uv.sources]
-kokotable-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "v1.4.0", subdirectory = "servers/python" }
+kokotable-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "v1.5.0", subdirectory = "servers/python" }
 ```
 
 `[fastapi]`는 아래에서 쓰는 FastAPI 라우터를 함께 설치합니다. 다른 프레임워크를 쓰면 빼도 됩니다. Pydantic 2.10.1, SQLModel 0.0.22, SQLAlchemy 2.0.36, FastAPI 0.115 이상을 사용합니다. 저장소의 예제 앱은 SQLModel 0.0.45 이상이 필요합니다([이유](#databases)).
@@ -296,7 +296,7 @@ app.include_router(table_query_router(orders, get_session, scope=tenant_scope, p
   ```
 
 - **조건은 주문에만 적용됩니다.** 주문에 연결된 고객이나 품목은 다시 검사하지 않습니다. 다른 회사의 데이터로 이어지는 관계는 `request`와 `response` 모델 모두에서 빼세요. `request`에만 있어도 그룹이나 식 열로 값이 나갑니다.
-- **연결된 테이블의 열로 정할 때는 `Order.customer.has(Customer.grade == "VIP")`로 적으세요.** `Customer.grade == "VIP"`만 넘기면 1.4.0에서는 [모든 주문이 나갑니다](../guides/row-scope.md#연결된-테이블의-열로-정하기).
+- **연결된 테이블의 열로 정할 때는 `Order.customer.has(Customer.grade == "VIP")`로 적으세요.** `Customer.grade == "VIP"`만 넘기면 1.4.0까지는 [모든 주문이 나갑니다](../guides/row-scope.md#연결된-테이블의-열로-정하기).
 
 <a id="what-a-client-can-query-the-part-of-the-model-you-hand-it"></a>
 

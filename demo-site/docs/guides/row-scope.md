@@ -77,11 +77,11 @@ def orders_of_grade(grade: str):
     return Order.customer.has(Customer.grade == grade)
 ```
 
-> **`Customer.grade == grade`만 넘기지 마세요.** 주문과 고객을 잇는 조건이 없어서, 그 등급의 고객이 한 명만 있어도 **모든 주문이 나갑니다.** `kokotable-server` 1.4.0은 이것을 오류로 알려 주지 않습니다.
+> **`Customer.grade == grade`만 넘기지 마세요.** 주문과 고객을 잇는 조건이 없어서, 그 등급의 고객이 한 명만 있어도 **모든 주문이 나갑니다.** `kokotable-server` 1.4.0까지는 오류도 나지 않으니 1.5.0으로 올리세요.
 
 `has` 안에도 그 관계의 테이블만 적으세요. `Order.customer.has(…)` 안에 품목의 조건을 적으면 같은 문제가 생깁니다. `select(Order).where(…)`에 적는 조건과 `Records`에 넘기는 `where`도 같습니다. `select(Order).join(Order.customer)`처럼 이미 이어 둔 표에서는 `Customer.grade == grade`로 적어도 됩니다.
 
-행 범위는 **표 자신의 열이나 `has`로** 적으세요. 1.4.0 다음 판부터는 서버가 이어지지 않은 조건을 오류로 막지만, 모두 찾아내지는 못합니다. 다음은 그 판에서도 오류 없이 지나갑니다.
+행 범위는 **표 자신의 열이나 `has`로** 적으세요. 1.5.0부터는 서버가 이어지지 않은 조건을 오류로 막지만, 모두 찾아내지는 못합니다. 다음은 오류 없이 지나갑니다.
 
 - `text()`로 직접 쓴 SQL
 - 주문과 잇지 않은 `exists()`. 관리자인지 확인할 때처럼 모두 보이거나 하나도 안 보이게 할 때만 쓰세요.

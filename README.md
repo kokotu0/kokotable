@@ -34,7 +34,7 @@
 React 19.2 이상이 필요합니다.
 
 ```bash
-npm i kokotable@1.4.0 @tanstack/react-table@8
+npm i kokotable@1.5.0 @tanstack/react-table@8
 ```
 
 앱에서 쓰는 UI 라이브러리를 골라 추가로 설치하고 CSS를 불러옵니다.
@@ -120,7 +120,7 @@ export function OrdersPage() {
 FastAPI와 SQLModel을 쓰는 서버라면 주소를 한 줄로 만들 수 있습니다.
 
 ```bash
-pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@v1.4.0#subdirectory=servers/python"
+pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@v1.5.0#subdirectory=servers/python"
 ```
 
 ```python
