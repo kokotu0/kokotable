@@ -120,7 +120,7 @@ export function OrdersPage() {
 FastAPI와 SQLModel을 쓰는 서버라면 주소를 한 줄로 만들 수 있습니다.
 
 ```bash
-pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@server-v0.104.0#subdirectory=servers/python"
+pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@v1.4.0#subdirectory=servers/python"
 ```
 
 ```python

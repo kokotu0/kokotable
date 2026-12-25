@@ -5,7 +5,7 @@
 ## 1.4.0 (2026-12-25) — 편집 · 선택이 다른 기록으로 새지 않음 · 틀리지 않는 합계
 
 **깨지는 변경이 있다.** 아래에 "깨짐" 으로 적은 합계의 타입이다. 행 id 가 없는 표는 편집과 선택이 전보다 자주 풀리니 `rowId` 를 적는다.
-계약 번호는 `0.102.0` 그대로라 서버 0.103.0 과도 함께 쓸 수 있다. 다만 관계 조건의 `startsWith` · `endsWith` · `empty` · `notEmpty` 는 서버 0.104.0 부터 된다.
+계약 번호는 `0.102.0` 그대로라 서버 0.103.0 과도 함께 쓸 수 있다. 다만 관계 조건의 `startsWith` · `endsWith` · `empty` · `notEmpty` 는 서버 1.4.0 부터 된다.
 
 - **앱이 `PERIODS` 에 더한 기간도 날짜 필터에 이름이 보인다.** `labels.ui.periodNames` 에 이름을 적는다. 전에는 그 기간으로 거르고 있어도 '전체 기간' 으로 보였다. 적용한 조건의 기간도 `thisMonth` 대신 '이번 달' 로 보인다. [안내](demo-site/docs/guides/filters-date.md)
 - **접거나 거른 행을 빼고 `rows` 를 넘기는 표도 선택을 지킬 수 있다.** `select: { exists: (id) => 전체.has(id) }` 를 적으면 `rows` 에서 빠졌어도 아직 있는 행은 선택에 남고, 정말 없어진 행만 풀린다. `select` 를 끈 동안에는 `rows` 에서 빠진 행도 풀지 않는다. 적지 않으면 전처럼 `rows` 에서 빠진 행이 풀린다. [안내](demo-site/docs/guides/rows.md)
@@ -17,13 +17,13 @@
 - **여러 그룹에 함께 나오는 행을 고르면 일괄 작업과 내보내기가 그 행을 한 번만 받는다.** 전에는 의자와 책상 그룹을 모두 펼치고 1번 주문을 고르면 1번이 두 번 들어갔다.
 - **`reduce: "sum"` 이 오차 없이 더한다.** `"0.10" + "0.20" - "0.30"` 이 0 이고, 2^53 을 넘는 `bigint` 와 글자 숫자도 적힌 자리를 지킨다. 필드가 글자나 `bigint` 면 number 로 나타낼 수 없는 합계는 글자로 오므로, 그런 열의 `cell` · `render` 가 받는 `value` 의 타입이 `number | string` 이 된다. 필드가 `number` 뿐이면 그대로 `number` 다. [안내](demo-site/docs/guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce)
 - **깨짐: 그룹과 합계 줄의 합계 · 최소 · 최대가 적힌 자리를 지키고, number 로 나타낼 수 없으면 글자로 온다.** `"9007199254740993"` 과 `"-9007199254740992"` 의 합계가 0 이 아니라 1 이고, 칸 · 그룹 줄 · 합계 줄 · 내보내기의 글자도 끝자리까지 같다. `pageTotal` 의 답과 `footerTotal` 의 `format` 이 받는 값의 타입이 `number | string` 이 된다. 평균과 피벗은 전처럼 number 로 셈한다. [안내](demo-site/docs/guides/aggregation.md)
-- **관계 조건에 `startsWith` · `endsWith` · `empty` · `notEmpty` 를 쓸 수 있고, 링크와 프리셋에도 남는다.** 전에는 이 조건이 담긴 관계 필터를 링크 · 프리셋에서 읽을 때 말없이 버려 행이 더 많이 보였다. 글자 필드의 조건 창에도 넷이 나온다. 넷 중 일부만 보이려면 `operators` 를 적는다. 서버도 0.104.0 이어야 한다. [안내](demo-site/docs/guides/filters-structured.md#필드별-연산자-지정하기)
+- **관계 조건에 `startsWith` · `endsWith` · `empty` · `notEmpty` 를 쓸 수 있고, 링크와 프리셋에도 남는다.** 전에는 이 조건이 담긴 관계 필터를 링크 · 프리셋에서 읽을 때 말없이 버려 행이 더 많이 보였다. 글자 필드의 조건 창에도 넷이 나온다. 넷 중 일부만 보이려면 `operators` 를 적는다. 서버도 1.4.0 이어야 한다. [안내](demo-site/docs/guides/filters-structured.md#필드별-연산자-지정하기)
 - **클라이언트 모드의 `empty` 가 서버와 같은 행을 찾는다.** 값이 숫자 `0` 이면 `false` 처럼 값이 있는 행을 찾고, 탭이나 줄바꿈만 든 칸은 비어 있지 않은 것으로 본다. 전에는 두 모드의 답이 달랐다. [안내](demo-site/docs/guides/filters-text.md)
 
-## 서버 0.104.0 (2026-12-25) — 네 백엔드 함께
+## 서버 1.4.0 (2026-12-25) — 네 백엔드 함께
 
 **깨지는 변경이 있다.** Python 의 `Records` 를 쓰는 앱과 삭제 열에 부분 인덱스를 둔 앱이 손댄다.
-Python 은 태그 `server-v0.104.0` 으로 받는다. 계약 번호는 `0.102.0` 그대로다.
+**서버의 번호를 화면 `kokotable` 과 같게 맞췄다.** 0.103.0 다음이 1.4.0 이고, 앞으로도 같은 번호로 함께 낸다. 태그도 하나라 Python 은 `server-v…` 대신 `v1.4.0` 으로 받는다. 계약 번호는 `0.102.0` 그대로다.
 
 - **깨짐: Python 의 `Records` 가 판을 모델의 표시로 안다.** `Records(Order, version="version")` 를 `Records(Order)` 로 바꾸고 모델의 열을 `version: int = Field(default=1, version=True)` 로 적는다. 그대로 두면 `TypeError` 다. 열이 비울 수 있거나 기본값이 없으면 만들 때 `ValueError` 다. 표시가 달린 줄은 문서를 거쳐 고쳐도 판이 오른다. [안내](demo-site/docs/guides/records.md#모델)
 - **깨짐: Python 의 `Records` 가 저장한 뒤에도 `where` 를 본다.** 저장해서 `where` 를 벗어나는 값은 403 이다. 전에는 입력 모델에 회사 번호가 있으면 주문을 남의 회사로 옮길 수 있었다. `where=Order.status == "대기"` 처럼 바꿀 값으로 거르던 앱은 그 확인을 [업무 규칙](demo-site/docs/guides/records.md#업무-규칙-더하기)으로 옮긴다. 조건이 있으면 저장마다 조회가 하나 는다.

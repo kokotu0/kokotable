@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 
 from kokotable_server import CONTRACT_VERSION, __version__, export_table_request_schema
@@ -55,20 +56,20 @@ def test_contract_version_is_the_one_the_frontend_carries() -> None:
     assert CONTRACT_VERSION == frontend["koko"]["contractVersion"]
 
 
-def test_release_versions_are_semver_and_not_tied() -> None:
-    """두 배포의 릴리스 번호는 따로 간다 — 호환을 묶는 것은 위의 계약 번호다.
+def test_every_package_has_the_same_release_version() -> None:
+    """화면과 네 서버는 같은 번호로 함께 낸다 — 태그 `v<번호>` 하나가 모두를 가리킨다."""
+    version = json.loads((FRONTEND_ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    servers = FRONTEND_ROOT / "servers"
 
-    프론트 1.0 은 공개 API 만 정리하고 요청 모양(계약)이 그대로라, 서버 판을 같이 올릴 까닭이 없다.
-    major.minor 까지 묶어 두면 그런 프론트 판 하나가 서버 시험을 빨갛게 만든다.
-    어느 서버 태그가 어느 프론트와 맞는지는 demo-site/docs/backend-contract.md '버전' 의 검증한 조합 표에 적는다.
-    """
-    frontend = json.loads((FRONTEND_ROOT / "package.json").read_text(encoding="utf-8"))
+    def written(path: str, pattern: str) -> str:
+        found = re.search(pattern, (servers / path).read_text(encoding="utf-8"), re.MULTILINE)
+        assert found, f"{path} 에 번호가 없다"
+        return found[1]
 
-    def parts(v: str) -> tuple[int, ...]:
-        core = v.split("-", 1)[0].split("+", 1)[0]
-        numbers = tuple(int(x) for x in core.split("."))
-        assert len(numbers) == 3, f"{v} 은 major.minor.patch 꼴이 아니다"
-        return numbers
-
-    parts(__version__)
-    parts(frontend["version"])
+    assert {
+        "python": __version__,
+        "pyproject": written("python/pyproject.toml", r'^version = "(.+)"'),
+        "node": written("node/package.json", r'^  "version": "(.+)"'),
+        "rust": written("rust/Cargo.toml", r'^version = "(.+)"'),
+        "java": written("java/pom.xml", r"^  <version>(.+)</version>"),
+    } == dict.fromkeys(["python", "pyproject", "node", "rust", "java"], version)
