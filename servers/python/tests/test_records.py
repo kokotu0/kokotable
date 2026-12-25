@@ -599,6 +599,23 @@ def test_replacing_a_list_leaves_the_lines_that_are_already_deleted() -> None:
         assert session.exec(select(Cell.version)).all() == [2]
 
 
+def test_the_commit_hook_of_the_page_runs_once_and_only_for_the_app(db: Database) -> None:
+    calls = []
+
+    def sent(session: Session) -> None:
+        calls.append("all")
+        if session.in_nested_transaction():
+            return
+        calls.append("sent")
+
+    with Session(db.engine) as session:
+        event.listen(session, "after_commit", sent)
+        orders.patch(session, 1, OrderPatch(buyer="갑"))
+        assert calls == ["all"]
+        session.commit()
+    assert calls == ["all", "all", "sent"]
+
+
 # ── SQLite 의 트랜잭션 ──
 @pytest.fixture
 def sqlite_file(tmp_path: Path) -> Iterator[Callable[..., Database]]:

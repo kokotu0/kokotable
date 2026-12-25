@@ -15,7 +15,6 @@ from fastapi import Depends, FastAPI, Header
 from pydantic import ConfigDict
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import registry
-from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel
 
 from kokotable_server import Field, Records, partial
@@ -89,7 +88,8 @@ class OrderRow(SQLModel):
 
 
 # ── DB 와 세션 ──────────────────────────────────────────
-engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+# 파일 DB 라야 요청마다 연결이 따로 열린다. 연결을 나눠 쓰면 한 요청의 commit 이 다른 요청의 저장까지 확정한다
+engine = create_engine("sqlite:///orders.db")
 # SQLite 는 켜야 외래 키를 지킨다. PostgreSQL 은 필요 없다
 event.listen(engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
 Base.metadata.create_all(engine)

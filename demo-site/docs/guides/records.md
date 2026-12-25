@@ -59,6 +59,8 @@ curl -s localhost:8000/api/orders/1
 {"idx":1,"order_no":"ORD-1","memo":"급함","version":2,"lines":[{"idx":1,"product":"의자","qty":5},{"idx":3,"product":"선반","qty":1}]}
 ```
 
+자료는 실행한 폴더의 `orders.db`에 남습니다. 처음부터 다시 하려면 서버를 끄고 이 파일을 지우세요.
+
 같은 `PATCH`를 `version=1`로 한 번 더 보내면 409입니다. `curl -s -X DELETE localhost:8000/api/orders/1`로 지우고 `curl -s -X POST localhost:8000/api/orders/1/restore`로 되돌립니다.
 
 아래 네 블록은 이 파일의 코드입니다. 차례로 한 파일에 붙이면 그대로 돕니다.
@@ -74,7 +76,6 @@ from fastapi import Depends, FastAPI, Header
 from pydantic import ConfigDict
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import registry
-from sqlalchemy.pool import StaticPool
 from sqlmodel import Relationship, Session, SQLModel
 
 from kokotable_server import Field, Records, partial
@@ -165,7 +166,8 @@ class OrderRow(SQLModel):
 
 
 # ── DB 와 세션 ──────────────────────────────────────────
-engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+# 파일 DB 라야 요청마다 연결이 따로 열린다. 연결을 나눠 쓰면 한 요청의 commit 이 다른 요청의 저장까지 확정한다
+engine = create_engine("sqlite:///orders.db")
 # SQLite 는 켜야 외래 키를 지킨다. PostgreSQL 은 필요 없다
 event.listen(engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
 Base.metadata.create_all(engine)
@@ -237,7 +239,8 @@ def restore_order(idx: int, session: Db, where=Depends(mine)) -> int:
     return key
 ```
 
-- **`commit`은 앱이 합니다.** 거절된 쓰기는 하나도 남지 않으므로, 오류를 잡고 `commit`해도 그 앞에 앱이 한 일만 저장됩니다.
+- **`commit`은 앱이 합니다.** 거절된 쓰기는 하나도 남지 않으므로, 오류를 잡고 `commit`해도 그 앞에 앱이 한 일만 저장됩니다. 오류 뒤에는 세션을 바로 닫거나 `commit`, `rollback`으로 끝내세요. 그 앞에 저장한 것이 있는 채로 열어 두면 잠금이 남아 다른 저장이 기다립니다.
+- **SQLAlchemy의 `after_commit` 이벤트는 앱이 `commit`하기 전에도 불립니다.** `Records`가 쓰기마다 세이브포인트를 쓰기 때문입니다. 메일이나 알림을 보내는 함수라면 첫 줄에 `if session.in_nested_transaction(): return`을 적어 앱의 `commit`에서만 보내세요.
 - 쓰는 메서드는 번호만 돌려줍니다. 저장한 결과가 필요하면 `get`으로 다시 읽으세요.
 - 예제의 `x-tenant` 헤더는 로그인을 대신한 것입니다. 실제 앱에서는 로그인한 사용자에게서 회사 번호를 얻으세요.
 
@@ -265,6 +268,24 @@ def restore_order(idx: int, session: Db, where=Depends(mine)) -> int:
 - 줄만 고쳐도 주문의 `version`이 오릅니다. 줄의 모델에도 `version=True`를 달면 그 줄의 번호도 함께 오릅니다.
 - 주문에 `version`이 있으면 줄도 주문을 거쳐 저장하세요. `Records(OrderLine)`으로 줄만 저장하면 주문의 `version`이 오르지 않아, 주문을 열어 둔 사람이 409 없이 덮어씁니다.
 - 저장을 시작해 `commit`할 때까지 그 주문을 잠급니다. SQLite는 데이터베이스 전체를 잠그므로 여러 사람이 함께 고치는 앱에는 PostgreSQL을 쓰세요.
+
+## SQLite를 쓸 때
+
+- **파일 DB를 쓰고 요청마다 연결을 따로 여세요.** 위의 `create_engine("sqlite:///orders.db")`면 됩니다. 메모리 DB(`sqlite://`)를 `StaticPool`로 열면 모든 요청이 연결 하나를 나눠 써서, 한 요청의 `commit`이 다른 요청의 저장까지 확정하고 `rollback`도 함께 취소합니다. 한 번에 하나씩 도는 시험에서만 쓰세요.
+- `connect_args`에 `"autocommit": True`를 넣지 마세요. `commit`이 아무 일도 하지 않습니다. `Records`는 이 연결에서 저장하지 않고 `ValueError`를 냅니다.
+- 앱의 `session.begin_nested()` 안에서 저장하면 `ValueError`가 납니다. 파이썬의 SQLite 드라이버가 트랜잭션을 늦게 열어 `rollback`해도 저장이 남을 수 있기 때문입니다. 쓰기 하나하나는 `Records`가 이미 되돌리므로 대개 `begin_nested()`를 빼면 됩니다. 꼭 필요하면 엔진을 이렇게 여세요.
+
+```python
+engine = create_engine("sqlite:///orders.db", connect_args={"autocommit": False})
+
+@event.listens_for(engine, "connect")
+def keep_foreign_keys(connection, _):
+    connection.autocommit = True  # 트랜잭션 안에서는 이 PRAGMA가 말없이 무시됩니다
+    connection.execute("PRAGMA foreign_keys=ON")
+    connection.autocommit = False
+```
+
+이렇게 열면 두 사람이 같은 때 저장할 때 한쪽이 기다리지 않고 `database is locked` 오류를 받을 수 있습니다. 그때는 다시 저장하게 하세요.
 
 ## 줄을 저장하는 규칙
 
@@ -319,7 +340,7 @@ app.include_router(table_query_router(orders, get_session, scope=mine, prefix="/
 
 - **`/api/orders/{idx}`보다 먼저 등록하세요.** 나중에 등록하면 `GET /api/orders/query`가 `query`를 주문 번호로 읽어 422를 돌려줍니다. 표가 쓰는 POST는 순서와 상관없습니다.
 - `OrderRow`에 `lines`가 있으므로 화면에서 [`{ key: "lines.qty", reduce: "sum" }`](computed-columns.md#목록의-값을-하나로-줄이기--reduce) 열로 총 수량을 보여 주고 정렬할 수 있습니다.
-- [서버에 연결하기](server-quickstart.md)의 `app.py`에 붙인다면 `Order`에 `version`, `deleted`, `lines`를, `OrderRow`에 `version`과 `lines`를 더하세요. `customer_idx`와 `ordered_at`처럼 비울 수 없는 열은 입력 모델에 적거나 `create`에 `tenant_idx`처럼 넘깁니다. 빠뜨리면 400 `customer_idx: 값이 필요합니다`가 납니다.
+- [서버에 연결하기](server-quickstart.md)의 `app.py`에 붙인다면 그 글의 메모리 DB를 [파일 DB](#sqlite를-쓸-때)로 바꾸고, `Order`에 `version`, `deleted`, `lines`를, `OrderRow`에 `version`과 `lines`를 더하세요. `customer_idx`와 `ordered_at`처럼 비울 수 없는 열은 입력 모델에 적거나 `create`에 `tenant_idx`처럼 넘깁니다. 빠뜨리면 400 `customer_idx: 값이 필요합니다`가 납니다.
 
 ## 업무 규칙 더하기
 
@@ -327,16 +348,19 @@ app.include_router(table_query_router(orders, get_session, scope=mine, prefix="/
 
 ```python
 from fastapi import HTTPException
-from kokotable_server import ALL_ROWS
 
 class Orders(Records[Order]):
-    def patch(self, session, key, data, **options):
-        if self.get(session, key, where=options.get("where", ALL_ROWS)).memo == "마감":
+    def patch(self, session, key, data, *, version=None, **options):
+        order = self.get(session, key, **options)
+        if order.memo == "마감":
             raise HTTPException(status_code=400, detail="마감한 주문은 고칠 수 없습니다")
-        return super().patch(session, key, data, **options)
+        checked = order.version if version is None else version
+        return super().patch(session, key, data, version=checked, **options)
 
 records = Orders(Order)
 ```
+
+**확인한 `version`을 꼭 함께 넘기세요.** 확인한 뒤 저장하기 전에 다른 사람이 마감하면 409가 나고 저장되지 않습니다. 넘기지 않으면 마감한 주문이 고쳐집니다.
 
 `update`와 `delete`에는 이 규칙이 걸리지 않습니다. 그 주소도 연다면 같은 방법으로 감싸세요.
 
