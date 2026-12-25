@@ -34,7 +34,7 @@ from kokotable_server.query.scope import (
 )
 from kokotable_server.request import QueryBody, QueryResult, SourceRequest, TableRequest, narrow
 from kokotable_server.serialize import LabelledRow, TableResponse, TableResponseMeta
-from kokotable_server.tree import ALL_ROWS, as_conditions, fresh_lists, hide_deleted, shows_deleted, tree
+from kokotable_server.tree import ALL_ROWS, as_conditions, fresh_lists, hide_deleted, read_from, shows_deleted, tree
 from pydantic import BaseModel
 from sqlalchemy import Select, SelectBase
 from sqlalchemy import inspect as sa_inspect
@@ -108,7 +108,7 @@ class TableQuery:
             entities = [item.get("entity") for item in getattr(statement, "column_descriptions", ())]
             if any(item["expr"] is item.get("entity") for item in getattr(statement, "column_descriptions", ())):
                 raise ValueError("select 에는 모델 하나만 통째로 고릅니다. 다른 모델의 열은 label() 을 붙여 하나씩 고릅니다")
-            self._entity = next((entity for entity in entities if entity is not None), None)
+            self._entity = next((entity for entity in entities if entity is not None), None) or read_from(statement)
         else:
             left_out = frozenset(self._relation(item) for item in without)
             self._reads = ReadNode(model, response=response, without=left_out)

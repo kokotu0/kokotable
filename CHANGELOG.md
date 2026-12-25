@@ -5,6 +5,7 @@
 ## 서버 — 아직 내지 않음
 
 - **깨짐: Python 의 행 범위가 이어지지 않은 테이블을 보면 `ValueError` 다.** 주문 표에 `where=Customer.name == "김하늘"` 을 넘기면 그런 고객이 있기만 해도 모든 주문이 나갔다. 목록 · 건수 · 그룹 · 피벗 · `select` · `Records` 가 모두 그랬고, `Order.lines.any(Customer.name == "김하늘")` 처럼 안쪽에 적은 것도 같다. `Order.customer.has(Customer.name == "김하늘")` 로 적거나 `Order.customer_idx == Customer.idx` 를 함께 적는다. `!=` 는 잇는 조건으로 치지 않는다. `TableQuery(select(Order).where(...))` 에 적은 조건은 선언할 때 오류가 나므로 앱이 뜨지 않을 수 있다. `text()` 와 주문에 잇지 않은 `exists()` 는 찾아내지 못한다. [안내](demo-site/docs/guides/row-scope.md#연결된-테이블의-열로-정하기)
+- **Python 에서 건수만 고른 `select` 가 지운 행을 세지 않는다.** `TableQuery(select(func.count().label("n")).where(Order.amount > 0))` 처럼 고른 열에 모델의 열이 없으면 지운 주문까지 셌다. `select_from(Order)` 도 같다. 지운 행까지 세려면 `with_deleted=True` 를 넘긴다. `select_from(Order.__table__)` 처럼 테이블을 직접 읽는 것은 전과 같다.
 
 ## 1.4.0 (2026-12-25) — 편집 · 선택이 다른 기록으로 새지 않음 · 틀리지 않는 합계
 

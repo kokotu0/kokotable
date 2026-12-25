@@ -739,6 +739,22 @@ def test_a_select_whose_tables_come_only_from_its_where_still_works(db: Session)
     assert rows(TableQuery(counted.where(Order.amount > 5, Order.buyer_idx == Buyer.idx)).run(db)) == [{"n": 2}]
 
 
+def test_a_count_with_no_model_among_its_columns_leaves_deleted_rows_out(db: Session) -> None:
+    counted, own = select(func.count().label("n")), aliased(Order)
+    for statement, live, every in (
+        (counted.select_from(Order), 2, 3),
+        (counted.where(Order.amount > 0), 2, 3),
+        (counted.where(Order.amount > 0, Order.lines.any(Line.product == "책상")), 1, 2),
+        (counted.select_from(own).where(own.amount > 0), 2, 3),
+        (counted.select_from(Order).join(Order.lines), 2, 4),
+        (counted.select_from(Order.__table__), 3, 3),  # 테이블을 직접 읽으면 모델의 표시가 없다
+    ):
+        table = TableQuery(statement)
+        assert rows(table.run(db)) == [{"n": live}], str(statement)
+        assert rows(table.run(db, with_deleted=True)) == [{"n": every}], str(statement)
+    assert rows(TableQuery(counted.select_from(Order)).run(db, where=Order.amount > 10)) == [{"n": 1}]
+
+
 def test_a_switch_that_reads_no_order_is_the_apps_own_choice(db: Session) -> None:
     """`exists()` 를 주문과 잇지 않으면 모두 보이거나 하나도 안 보인다. 관리자 확인처럼 일부러 그렇게 쓰므로 막지 않는다."""
     admin = lambda name: exists().where(Buyer.idx == 1, Buyer.name == name)

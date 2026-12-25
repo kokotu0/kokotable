@@ -87,6 +87,12 @@ def _selects(clause: Any) -> Iterator[SelectBase]:
             yield from _selects(child)
 
 
+def _without_where(statement: Select) -> Select:
+    bare = statement._generate()
+    bare._where_criteria = ()
+    return bare
+
+
 def only_tied(statement: SelectBase, outer: frozenset = frozenset()) -> None:
     """조건이 이어지지 않은 테이블을 보면 ValueError. 안쪽 select 도 본다.
 
@@ -102,9 +108,7 @@ def only_tied(statement: SelectBase, outer: frozenset = frozenset()) -> None:
         return
     where = statement._where_criteria
     pulled = {table for condition in where for table in condition._from_objects}
-    bare = statement._generate()
-    bare._where_criteria = ()
-    chosen = {table for source in bare.get_final_froms() for table in source._from_objects}
+    chosen = {table for source in _without_where(statement).get_final_froms() for table in source._from_objects}
     if not pulled <= chosen | outer:
         # `json_each(Order.tags)` 처럼 다른 테이블의 열을 읽어 만든 행은 그 테이블과 이어져 있다
         made = [table for table in pulled if isinstance(table, (Lateral, TableValuedAlias))]
@@ -134,6 +138,22 @@ class _Made:
     def __init__(self, table: Any) -> None:
         read = (item.table for item in visitors.iterate(table.element) if isinstance(item, ColumnClause))
         self._from_objects = [table, *(source for source in read if source is not None)]
+
+
+def read_from(statement: SelectBase) -> Any:
+    """`select(func.count()).select_from(Order)` 처럼 고른 열에 모델이 없는 select 가 읽는 첫 모델(또는 별칭).
+
+    FROM 도 없이 `select(func.count()).where(Order.amount > 0)` 로 적었으면 조건의 첫 모델이다. `Order.__table__` 은 모델이 아니다.
+    """
+    if not isinstance(statement, Select):
+        return None
+    read = [table for source in _without_where(statement).get_final_froms() for table in source._from_objects]
+    if not read:
+        tables = {table for condition in statement._where_criteria for table in condition._from_objects}
+        inside = (item for condition in statement._where_criteria for item in visitors.iterate(condition))
+        read = [item for item in inside if isinstance(item, ColumnClause) and item.table in tables]
+    found = (item._annotations.get("parententity") for item in read)
+    return next((entity.entity for entity in found if entity is not None), None)
 
 
 def shows_deleted(with_deleted: Union[bool, Iterable[type]]) -> Callable[[type], bool]:
