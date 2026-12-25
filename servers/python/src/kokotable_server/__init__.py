@@ -60,7 +60,7 @@ from kokotable_server.tree import ALL_ROWS
 #: 패키지 릴리스 버전 — 저장소의 릴리스 열차를 프론트(`package.json`)와 같이 탄다.
 #: 계약 버전(`CONTRACT_VERSION`)과는 **다른 수**다: wire 스키마가 안 바뀐 릴리스에서도
 #: 이쪽은 올라간다. 프론트도 같은 모양이다(0.100.0 패키지 / 0.98.0 계약).
-__version__ = "0.103.0"
+__version__ = "0.104.0"
 
 __all__ = [
     "ALL_ROWS",

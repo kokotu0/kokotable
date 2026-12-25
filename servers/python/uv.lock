@@ -165,7 +165,7 @@ wheels = [
 
 [[package]]
 name = "kokotable-server"
-version = "0.103.0"
+version = "0.104.0"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },

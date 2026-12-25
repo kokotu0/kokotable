@@ -33,7 +33,6 @@ pip install ".[fastapi]" uvicorn
 python -m uvicorn examples.edit_app:app --port 8000
 ```
 
-이 글의 `Field(version=True)`는 `server-v0.103.0`에 없습니다. 다음 판이 나올 때까지 내 앱에도 내려받은 저장소의 `servers/python`을 설치하세요.
 
 다른 터미널에서 주문을 등록하고 읽습니다. 등록하면 번호 `1`이 돌아옵니다.
 
