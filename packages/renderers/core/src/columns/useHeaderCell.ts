@@ -5,12 +5,12 @@ import type { ColumnSortState, SortSource } from "../../../../core/src/types/sou
 import { headerMetaOf } from "../../../../core/src/columns/headerMeta";
 import { sortSource } from "../../../../core/src/adapters/sources";
 import { bundleOfInput, tanstackOf, type TableInput } from "../tableInput";
-import { isDisplayColumnId } from "../displayColumnIds";
+import { isDisplayColumnId } from "./displayColumnIds";
 import { resolveCellAlign, type CellAlign } from "../cellAlign";
 import {
   canDropColumn, columnBlockIds, getDraggingColumn, isOrderFixed, liftDropTarget, moveColumnTo, setDraggingColumn,
   type DropSide,
-} from "../columnOrder";
+} from "./columnOrder";
 import type { Registry } from "../registry";
 import { useKokoHeadlessConfig } from "../provider";
 import { slotClass } from "../slots";

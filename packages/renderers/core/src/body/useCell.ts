@@ -9,7 +9,7 @@ import { columnDataType } from "../../../../core/src/columns/read";
 import type { EditKind, EditSpec } from "../../../../core/src/types/column";
 import type { FieldErrors } from "../../../../core/src/types/data";
 import { resolveCellAlign, type CellAlign } from "../cellAlign";
-import { isDisplayColumnId } from "../displayColumnIds";
+import { isDisplayColumnId } from "../columns/displayColumnIds";
 import { slotClass } from "../slots";
 import { cellStateKey, getCellError, type CellErrorInfo } from "./cellState";
 import type { EditDraftSlot } from "./useEditInput";

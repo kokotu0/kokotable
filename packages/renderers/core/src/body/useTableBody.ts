@@ -12,7 +12,7 @@ import type { CellAlign } from "../cellAlign";
 import { resolveTableProps, type GroupCountDisplay, type GroupedColumnMode, type GroupRowLayout } from "../config";
 import { resolveDensity, type Density, type DensitySpec } from "../density";
 import { useStableProps } from "../stableProps";
-import { isDisplayColumnId, ROW_EXPAND_COLUMN_ID } from "../displayColumnIds";
+import { isDisplayColumnId, ROW_EXPAND_COLUMN_ID } from "../columns/displayColumnIds";
 import { groupLevelNames } from "./useGroupRow";
 import type { KokoTableLabels } from "../labels";
 import { useKokoHeadlessConfig } from "../provider";

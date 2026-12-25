@@ -1,7 +1,7 @@
 import type { RowData } from "@tanstack/react-table";
 import { headerMetaOf } from "../../../../core/src/columns/headerMeta";
 import { createRegistry, type MenuItemDef, type MenuPatch, type Registry } from "../registry";
-import { canMoveColumn, moveColumn, pinColumnGroup, setColumnGroupVisibility } from "../columnOrder";
+import { canMoveColumn, moveColumn, pinColumnGroup, setColumnGroupVisibility } from "../columns/columnOrder";
 import { aggregationLabel, aggregations, type AggregationDef, type AggregationSpec } from "../../../../core/src/grouping/aggregate";
 import type { DataTable } from "../../../../core/src/types/table";
 import type { TableColumnDefs } from "../../../../core/src/types/column";

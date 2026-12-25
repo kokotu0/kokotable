@@ -323,7 +323,7 @@ const DEFAULT_UI_LABELS: KokoUiLabels
 
 ### `DISPLAY_COLUMN_CONTENT_WIDTH`
 
-값 · `packages/renderers/core/src/displayColumnIds.ts`
+값 · `packages/renderers/core/src/columns/displayColumnIds.ts`
 
 표시 전용 열의 내용 폭 — 아이콘 버튼 하나(34px) + 본문 셀 좌우 패딩(기본 밀도 12px×2).
 
@@ -1381,7 +1381,7 @@ interface PresetMenuItemModel
 
 ### `ROW_ACTIONS_COLUMN_ID`
 
-값 · `packages/renderers/core/src/displayColumnIds.ts`
+값 · `packages/renderers/core/src/columns/displayColumnIds.ts`
 
 행 작업 표시 열의 기본 id — `koko-row-actions` 다.
 
@@ -1391,7 +1391,7 @@ const ROW_ACTIONS_COLUMN_ID: "koko-row-actions"
 
 ### `ROW_EXPAND_COLUMN_ID`
 
-값 · `packages/renderers/core/src/displayColumnIds.ts`
+값 · `packages/renderers/core/src/columns/displayColumnIds.ts`
 
 행 확장(상세 패널 토글) 표시 열의 기본 id — `koko-row-expand` 다.
 
@@ -1401,7 +1401,7 @@ const ROW_EXPAND_COLUMN_ID: "koko-row-expand"
 
 ### `ROW_NUMBER_COLUMN_ID`
 
-값 · `packages/renderers/core/src/displayColumnIds.ts`
+값 · `packages/renderers/core/src/columns/displayColumnIds.ts`
 
 행 번호 표시 열의 기본 id — `koko-row-number` 다.
 
@@ -1411,7 +1411,7 @@ const ROW_NUMBER_COLUMN_ID: "koko-row-number"
 
 ### `ROW_SELECT_COLUMN_ID`
 
-값 · `packages/renderers/core/src/displayColumnIds.ts`
+값 · `packages/renderers/core/src/columns/displayColumnIds.ts`
 
 행 선택(체크박스) 표시 열의 기본 id — `koko-row-select` 다.
 
@@ -2766,7 +2766,7 @@ interface UseTreeFilterReturn
 
 ### `UseVirtualColumnsReturn`
 
-타입 · `packages/renderers/core/src/formulaColumns/useVirtualColumns.ts`
+타입 · `packages/renderers/core/src/formulaColumns/useFormulaColumns.ts`
 
 `useVirtualColumns` 의 결과 — 지금 식 열 목록과 추가·수정·삭제·검증, 요청에 실리는 값, 슬롯별 이름을 담는다.
 
@@ -2793,7 +2793,7 @@ interface UseVirtualColumnsReturn<T extends RowData = RowData>
 
 ### `VirtualColumn`
 
-타입 · `packages/renderers/core/src/formulaColumns/useVirtualColumns.ts`
+타입 · `packages/renderers/core/src/formulaColumns/useFormulaColumns.ts`
 
 식 열의 슬롯 키·이름·표현식·결과 타입.
 
@@ -2827,7 +2827,7 @@ interface VirtualColumnField
 
 ### `VirtualColumnInput`
 
-타입 · `packages/renderers/core/src/formulaColumns/useVirtualColumns.ts`
+타입 · `packages/renderers/core/src/formulaColumns/useFormulaColumns.ts`
 
 식 열을 추가·수정할 때 넘기는 값 — 슬롯 키 없이 이름·수식·타입만 담는다(슬롯은 훅이 배정한다).
 
@@ -2984,7 +2984,7 @@ function arrangeGroupedColumns<C extends { id: string; getIsPinned: () => false 
 
 ### `canDropColumn`
 
-함수 · `packages/renderers/core/src/columnOrder.ts`
+함수 · `packages/renderers/core/src/columns/columnOrder.ts`
 
 헤더 드래그로 `columnId` 를 `targetId` 곁에 놓을 수 있는지 본다 — 표시 전용 열·자기 자신·고정 상태가 다른 열·그룹핑 중인 열·부모가 다른 열이면 거짓이다.
 
@@ -3019,7 +3019,7 @@ function canExpandRow<T extends RowData>(row: Row<T>, table: Table<T>): boolean
 
 ### `canMoveColumn`
 
-함수 · `packages/renderers/core/src/columnOrder.ts`
+함수 · `packages/renderers/core/src/columns/columnOrder.ts`
 
 그 방향으로 옮길 자리가 있나 — 메뉴 항목을 보일지 정한다.
 
@@ -3299,7 +3299,7 @@ function describeExpression(expr: string, fields: ReadonlyArray<VirtualColumnFie
 
 ### `displayColumnId`
 
-함수 · `packages/renderers/core/src/displayColumnIds.ts`
+함수 · `packages/renderers/core/src/columns/displayColumnIds.ts`
 
 앱이 준 표시 열 id — 접두가 없으면 붙인다(`"no"` → `"koko-row-no"`). 접두가 있어야 열 메뉴 · 정렬 · 필터에서 빠진다
 
@@ -3723,7 +3723,7 @@ function isBadRequestError(error: unknown): boolean
 
 ### `isDisplayColumnId`
 
-함수 · `packages/renderers/core/src/displayColumnIds.ts`
+함수 · `packages/renderers/core/src/columns/displayColumnIds.ts`
 
 표시 전용 열의 id 인지 본다 — `koko-row-` 접두로 판정하며, 컬럼 표시 토글·컬럼 메뉴·드래그가 이것으로 걸러낸다.
 
@@ -3845,7 +3845,7 @@ function monthGridDays(props: MonthGridOptions): MonthGridDay[]
 
 ### `moveColumn`
 
-함수 · `packages/renderers/core/src/columnOrder.ts`
+함수 · `packages/renderers/core/src/columns/columnOrder.ts`
 
 열이나 열 그룹을 한 칸 왼쪽 또는 오른쪽으로 옮긴다. 그룹에 속한 열은 그 그룹 안에서만 움직인다.
 
@@ -3861,7 +3861,7 @@ function moveColumn<T extends RowData>(table: Table<T>, columnId: string, direct
 
 ### `moveColumnTo`
 
-함수 · `packages/renderers/core/src/columnOrder.ts`
+함수 · `packages/renderers/core/src/columns/columnOrder.ts`
 
 `columnId` 를 `targetId` 의 앞/뒤로 옮긴다 (고정한 열이면 `columnPinning`, 아니면 `columnOrder` 상태). 불가하면 아무것도 안 한다.
 
@@ -4011,7 +4011,7 @@ function periodRange(mode: PeriodMode, year: number, unit: number): [string, str
 
 ### `pinColumnGroup`
 
-함수 · `packages/renderers/core/src/columnOrder.ts`
+함수 · `packages/renderers/core/src/columns/columnOrder.ts`
 
 고정(pin)을 **그룹 전체**에 건다 — 한 그룹의 leaf 중 일부만 고정하면 leaf 가 고정 구역과
 가운데 구역으로 갈려 그룹 헤더가 두 조각이 된다. 그룹이 없으면 그 컬럼 하나다.
@@ -4598,7 +4598,7 @@ function sameEditValue(a: unknown, b: unknown): boolean
 
 ### `setColumnGroupVisibility`
 
-함수 · `packages/renderers/core/src/columnOrder.ts`
+함수 · `packages/renderers/core/src/columns/columnOrder.ts`
 
 컬럼 그룹을 통째로 숨기거나 되살린다 — 그룹 헤더 메뉴의 "이 그룹 숨기기".
 그룹이 없으면 그 컬럼 하나다. `pinColumnGroup` 과 같은 단위(가장 바깥 그룹)를 쓴다.
@@ -4874,7 +4874,7 @@ function useColumnPinning<T extends RowData>(table: Table<T>, column: Column<T, 
 
 ### `useColumnResizeGuide`
 
-훅 · `packages/renderers/core/src/resizeGuide.ts`
+훅 · `packages/renderers/core/src/columns/resizeGuide.ts`
 
 `columnResizeMode: "guide"` — 폭 조절을 **React 밖에서** 끈다.
 
@@ -4903,7 +4903,7 @@ function useColumnResizeGuide<T extends RowData>(table: Table<T>, containerRef: 
 
 ### `useColumnResizeSafety`
 
-훅 · `packages/renderers/core/src/resizeSpill.ts`
+훅 · `packages/renderers/core/src/columns/resizeSpill.ts`
 
 폭 조절이 **끝났는데 끝난 줄 모르는** 경우를 끊는다.
 
@@ -4930,7 +4930,7 @@ function useColumnResizeSafety<T extends RowData>(table: Table<T>, enabled: bool
 
 ### `useColumnResizeSpill`
 
-훅 · `packages/renderers/core/src/resizeSpill.ts`
+훅 · `packages/renderers/core/src/columns/resizeSpill.ts`
 
 `columnResizeSpill: "right"` — 폭 조절 중 오른쪽 열만 움직이게 한다.
 
@@ -6248,7 +6248,7 @@ function useStepExpand(props: UseStepExpandOptions): UseStepExpandReturn
 
 ### `useStickyHeadOffsets`
 
-훅 · `packages/renderers/core/src/stickyHeadOffsets.ts`
+훅 · `packages/renderers/core/src/columns/stickyHeadOffsets.ts`
 
 다단 헤더의 sticky `top` — 줄마다 **위 줄 높이의 누적합**을 준다.
 
@@ -6419,7 +6419,7 @@ function useTreePicker(props: UseTreePickerOptions): UseTreeFilterReturn
 
 ### `useVirtualColumnCard`
 
-훅 · `packages/renderers/core/src/screen/formulaColumns.ts`
+훅 · `packages/renderers/core/src/formulaColumns/controls.ts`
 
 식 열 카드 — 이름 · 수식 요약 · 타입과 (선택) 필터 입력의 값.
 
@@ -6438,7 +6438,7 @@ function useVirtualColumnCard(props: UseVirtualColumnCardOptions): UseVirtualCol
 
 ### `useVirtualColumnDialog`
 
-훅 · `packages/renderers/core/src/screen/formulaColumns.ts`
+훅 · `packages/renderers/core/src/formulaColumns/controls.ts`
 
 식 열 추가 · 편집 다이얼로그의 폼 — 이름 · 칩 기반 수식 · 연산자 · 필드 · 타입과 검사 · 저장.
 
@@ -6456,7 +6456,7 @@ function useVirtualColumnDialog(options: UseVirtualColumnDialogOptions): UseVirt
 
 ### `useVirtualColumnSection`
 
-훅 · `packages/renderers/core/src/screen/formulaColumns.ts`
+훅 · `packages/renderers/core/src/formulaColumns/controls.ts`
 
 식 열 섹션 — 카드 목록 + 추가 단추 + 추가/편집 다이얼로그의 상태. 식 열 자체는 `useVirtualColumns` 가 검색 상태 위에 든다.
 
@@ -6476,7 +6476,7 @@ function useVirtualColumnSection<T extends RowData>(props: UseVirtualColumnSecti
 
 ### `useVirtualColumns`
 
-훅 · `packages/renderers/core/src/formulaColumns/useVirtualColumns.ts`
+훅 · `packages/renderers/core/src/formulaColumns/useFormulaColumns.ts`
 
 식 열 상태 — `SearchState.virtualColumns` 위에서 CRUD 를 제공한다.
 
@@ -6519,7 +6519,7 @@ function validateExpression(expr: string, options?: { type?: VirtualColumnType; 
 
 ### `virtualColumnDefs`
 
-함수 · `packages/renderers/core/src/formulaColumns/virtualColumnDefs.ts`
+함수 · `packages/renderers/core/src/formulaColumns/formulaColumnDefs.ts`
 
 식 열을 **표시 컬럼**으로 만든다.
 
@@ -6543,7 +6543,7 @@ function virtualColumnDefs<T extends RowData>(spec: Record<string, VirtualColumn
 
 ### `virtualColumnFields`
 
-함수 · `packages/renderers/core/src/formulaColumns/virtualColumnDefs.ts`
+함수 · `packages/renderers/core/src/formulaColumns/formulaColumnDefs.ts`
 
 수식에 참조할 수 있는 필드 목록 — `describeColumns(columns)` 로 컬럼 id·헤더를 뽑는다.
 표시 전용 컬럼(`koko-`)과 값 보관 전용(`visibility: "never"`) 컬럼, 식 열 자신(`vc_`), 목록을 줄인 열(`reduce`)은 제외한다.

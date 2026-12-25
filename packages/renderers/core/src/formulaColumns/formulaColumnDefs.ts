@@ -9,7 +9,7 @@ import { isReducedId } from "../../../../core/src/columns/reduce";
 import { describeColumns } from "../../../../core/src/addons/describeColumns";
 import { markFormulaDisplayColumn } from "../../../../core/src/formulaColumns/evaluate";
 import type { VirtualColumnField, VirtualColumnType } from "./expression";
-import type { VirtualColumn } from "./useVirtualColumns";
+import type { VirtualColumn } from "./useFormulaColumns";
 
 /** `virtualColumnDefs` 의 옵션 — 슬롯별 헤더 이름·열 폭·필터 UI 노출 여부를 정한다. */
 export interface VirtualColumnDefsOptions {

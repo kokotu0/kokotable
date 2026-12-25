@@ -1,5 +1,5 @@
 import type { Column, RowData, Table } from "@tanstack/react-table";
-import { headerMetaOf } from "../../../core/src/columns/headerMeta";
+import { headerMetaOf } from "../../../../core/src/columns/headerMeta";
 import { isDisplayColumnId } from "./displayColumnIds";
 
 // ── 컬럼 그룹(다단 헤더) ──

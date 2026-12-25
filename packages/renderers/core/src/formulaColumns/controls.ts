@@ -9,10 +9,10 @@ import type { KokoUiLabels } from "../labels";
 import {
   TEMPLATE_FIELD_PATTERN, describeExpression, localizeExpressionValidation, validateExpression,
   type ExpressionValidation, type VirtualColumnField, type VirtualColumnType,
-} from "../formulaColumns/expression";
+} from "./expression";
 import type {
   UseVirtualColumnsReturn, VirtualColumn, VirtualColumnInput,
-} from "../formulaColumns/useVirtualColumns";
+} from "./useFormulaColumns";
 
 // ── 수식 세그먼트 ──
 

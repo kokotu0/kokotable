@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState, type RefObject } from "react";
 import type { Column, RowData, Table } from "@tanstack/react-table";
-import { pinColumnGroup } from "../columnOrder";
-import { isDisplayColumnId } from "../displayColumnIds";
+import { pinColumnGroup } from "./columnOrder";
+import { isDisplayColumnId } from "./displayColumnIds";
 
 /**
  * 앱이 행 바탕을 `tr` 이 아닌 곳(칸마다 등)에서 칠할 때 고정 칸에 한 겹 더 얹을 색을 담는 CSS 변수.

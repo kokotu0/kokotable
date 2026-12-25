@@ -27,12 +27,12 @@ export type {
 export {
   useVirtualColumnDialog, useVirtualColumnSection, useVirtualColumnCard, parseExpressionSegments,
   segmentsToExpression, VIRTUAL_COLUMN_OPERATORS, VIRTUAL_NUMBER_OPERATORS,
-} from "./formulaColumns";
+} from "../formulaColumns/controls";
 export type {
   ExpressionSegment, UseVirtualColumnDialogOptions, UseVirtualColumnDialogReturn, VirtualColumnOperatorItem,
   UseVirtualColumnCardOptions, UseVirtualColumnCardReturn, VirtualColumnCardFilter,
   UseVirtualColumnSectionOptions, UseVirtualColumnSectionReturn, VirtualColumnSectionCard,
-} from "./formulaColumns";
+} from "../formulaColumns/controls";
 
 // ── 내보내기 ──
 export { useExport } from "./export";

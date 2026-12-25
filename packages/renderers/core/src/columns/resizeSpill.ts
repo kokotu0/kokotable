@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import type { ColumnSizingState, RowData, Table } from "@tanstack/react-table";
-import { explicitWidth } from "./columns/pinning";
+import { explicitWidth } from "./pinning";
 import { isDisplayColumnId } from "./displayColumnIds";
 
 /** 폭 조절 스필 — `"right"` 는 끄는 열의 오른쪽 열이 내주고 왼쪽 열은 움직이지 않는다. `"none"` 은 지금(브라우저가 비례 재분배) */

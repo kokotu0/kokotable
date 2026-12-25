@@ -6,7 +6,7 @@ import { formatLocaleNumber } from "../../../../core/src/defaults";
 import { useAppDefaults } from "../../../../core/src/options/appDefaults";
 import { useBucketLabel, useTableLabels } from "../provider";
 import { slotClass } from "../slots";
-import { useStickyHeadOffsets } from "../stickyHeadOffsets";
+import { useStickyHeadOffsets } from "../columns/stickyHeadOffsets";
 
 /** `formatValue` 가 받는 맥락 — 금액·수량·개수를 다르게 쓰려면 어느 칸인지 알아야 한다 */
 export interface PivotFormatContext {

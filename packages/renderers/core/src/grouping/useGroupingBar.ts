@@ -4,7 +4,7 @@ import type { RowData } from "@tanstack/react-table";
 import { flattenColumnDefs, isGroupableColumn } from "../../../../core/src/columns/read";
 import type { TableColumnDefs } from "../../../../core/src/types/column";
 import { columnKey } from "../../../../core/src/filters/deriveOperators";
-import { getDraggingColumn } from "../columnOrder";
+import { getDraggingColumn } from "../columns/columnOrder";
 import { DEFAULT_UI_LABELS } from "../labels";
 import { groupingTransformName, type GroupingTransform } from "../../../../core/src/grouping/transforms";
 import { useTableLabels } from "../provider";
