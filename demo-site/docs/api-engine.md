@@ -2993,7 +2993,7 @@ interface OptionsMeta
 
 ### `PERIODS`
 
-값 · `packages/core/src/filters/date.ts`
+값 · `packages/core/src/filters/date.ts` · 안내: [날짜 필터 › 오늘 기준 기간으로 찾기 — inPeriod](guides/filters-date.md#오늘-기준-기간으로-찾기--inperiod)
 
 상대 기간 토큰(`today`·`thisMonth`·`last30days` …) → 기준 시각에서 반열림 구간 `[start, end)` 을 내는 함수 — 백엔드 servers/python/src/kokotable_server/query/filters/date.py 와 같은 표다.
 

@@ -17,7 +17,8 @@ import type { AnyFilterKind, FilterDescribeLabels } from "../../../core/src/filt
 import { isValuelessOperator, type FilterOperator } from "../../../core/src/filters/operators";
 import type { SearchState } from "../../../core/src/state/search";
 import { isUnsetFilterValue } from "../../../core/src/utils/getValue";
-import { operatorLabel } from "./labels";
+import { PERIODS } from "../../../core/src/filters/date";
+import { operatorLabel, periodLabel } from "./labels";
 import { DEFAULT_UI_LABELS, type KokoUiLabels } from "./labels";
 
 /** 빈 값을 보일 때 쓰는 기본 문구 — 한국어 기본은 "(없음)" 이다. */
@@ -172,7 +173,7 @@ export interface SummarizeSearchOptions<T extends RowData> {
 
 /** Provider 문구로 kind `describe` 의 문구 묶음을 만든다 — 적용 조건 창이 값까지 같은 말로 보이게 */
 export function describeLabelsFromUi(
-  ui: Pick<KokoUiLabels, "valueNone" | "valueYes" | "valueNo" | "summaryMore" | "relationGroupsSummary" | "matchAll" | "matchAny">,
+  ui: Pick<KokoUiLabels, "valueNone" | "valueYes" | "valueNo" | "summaryMore" | "relationGroupsSummary" | "matchAll" | "matchAny"> & Partial<KokoUiLabels>,
   operators?: Partial<Record<string, string>>,
 ): FilterDescribeLabels {
   return {
@@ -185,6 +186,7 @@ export function describeLabelsFromUi(
     matchAll: ui.matchAll,
     matchAny: ui.matchAny,
     operators,
+    periods: Object.fromEntries(Object.keys(PERIODS).map((token) => [token, periodLabel(ui, token)])),
   };
 }
 

@@ -1,5 +1,5 @@
 import { defineFilterKind } from "../kind";
-import { matchInPeriod, PERIOD_TOKENS } from "../date";
+import { matchInPeriod, PERIODS } from "../date";
 import { describeScalar } from "../describe";
 
 /** 상대 기간 토큰 (`thisMonth` …) — 백엔드 `servers/python/src/kokotable_server/query/filters/date.py` 와 1:1 */
@@ -17,5 +17,5 @@ export const periodKind = defineFilterKind({
     },
   },
   defaultOperator: "inPeriod",
-  isEmpty: (value) => !value || !PERIOD_TOKENS.includes(String(value)),
+  isEmpty: (value) => !value || !Object.hasOwn(PERIODS, String(value)),
 });

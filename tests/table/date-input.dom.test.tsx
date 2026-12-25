@@ -9,10 +9,14 @@ import { describe, expect, it, vi } from "vitest";
 vi.setConfig({ testTimeout: 30_000 });
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useState } from "react";
+import { describeLabelsFromUi } from "../../packages/renderers/core/src/searchSummary";
 import { DateField, DateRangeField } from "../../packages/table/filter/inputs/DateInput";
-import { formatDateDigits, parseDateString, quickRanges, toDateString, useRangeCalendar } from "kokotable/renderers/core";
+import {
+  formatDateDigits, KokoHeadlessProvider, mergeLabels, DEFAULT_LABELS, parseDateString, quickRanges, toDateString,
+  useDateFilter, useRangeCalendar,
+} from "kokotable/renderers/core";
 import { DateFilterInput } from "../../packages/table/filter/inputs/DateFilterInput";
-import { matchDate, type FilterField } from "kokotable/engine";
+import { matchDate, PERIODS, type FilterField } from "kokotable/engine";
 
 describe("포맷·파싱", () => {
   it("숫자만 남겨 YYYY-MM-DD 로", () => {
@@ -222,4 +226,23 @@ describe("DateFilterInput 이 새 입력을 쓴다", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "종료일" }), { target: { value: "20260131" } });
     expect(onChange).toHaveBeenCalledWith(["2026-01-01", "2026-01-31"]);
   });
+});
+
+it("앱이 PERIODS 에 더한 기간은 걸려 있을 때 이름으로 보이고, 고르는 목록에는 걸려 있을 때만 나온다", () => {
+  PERIODS.past2weeks = (now) => [now, now];
+  try {
+    const labels = { ui: { periodNames: { past2weeks: "최근 2주" } } };
+    const shown = (value: unknown) => {
+      const field = { id: "day", header: "주문일", operator: "inPeriod", value, onChange: () => {} } as unknown as FilterField;
+      const { result } = renderHook(() => useDateFilter(field), { wrapper: ({ children }) => <KokoHeadlessProvider labels={labels}>{children}</KokoHeadlessProvider> });
+      return [result.current.periodToken, result.current.periodTokens.find((choice) => choice.value === "past2weeks")?.label];
+    };
+    expect(shown("past2weeks")).toEqual(["past2weeks", "최근 2주"]);
+    expect(shown("today")).toEqual(["today", undefined]);
+    expect(shown("모름")).toEqual(["", undefined]);
+    const { periods } = describeLabelsFromUi(mergeLabels(DEFAULT_LABELS, labels).ui);
+    expect([periods?.past2weeks, periods?.thisMonth]).toEqual(["최근 2주", "이번 달"]);
+  } finally {
+    delete PERIODS.past2weeks;
+  }
 });
