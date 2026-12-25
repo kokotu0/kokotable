@@ -348,8 +348,9 @@ function allRowIds<T extends RowData>(table: DataTable<T>, data: T[]): ReadonlyS
 function useDeselectRemoved<T extends RowData>(table: DataTable<T>, definition: TableDefinition<T>): void {
   const { data, status } = definition;
   const settled = !(status?.isLoading || status?.isInitialLoading || status?.isError);
-  // `tableOptions` 로 선택을 직접 쥔 표도 있다
-  const selectable = !!(definition.row?.select || definition.tableOptions);
+  // `tableOptions` 로 선택을 직접 켠 표도 있다. 선택을 잠시 끈 표는 보지 않는다 — 켜면 끄기 전에 본 자료와 견준다
+  const own = definition.tableOptions;
+  const selectable = !!(definition.row?.select || own?.enableRowSelection || own?.state?.rowSelection || own?.initialState?.rowSelection);
   /** 마지막으로 본 자료와 그때 매긴 id — 앱의 `rowId` 는 지금 자료만 알 수 있어 앞 자료에는 다시 부르지 않는다 */
   const last = useRef<{ data: T[]; ids: ReadonlySet<string> | undefined }>(undefined);
   useEffect(() => {

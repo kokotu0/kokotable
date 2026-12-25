@@ -455,6 +455,17 @@ describe("useKokoTable — 말하듯 적는 처음 상태와 나눠진 조작", 
     expect(result.current.selection.ids).toEqual(["11"]);
   });
 
+  it("선택을 잠시 끈 동안 비운 자료로는 선택을 풀지 않고, 다시 켰을 때 없어진 행만 뺀다", () => {
+    const { result, rerender } = renderHook(({ rows, on }) => useKokoTable<Row>({
+      rows, columns, select: on, tanstack: { enableSorting: true },
+    }), { initialProps: { rows: ALL, on: true } });
+    act(() => result.current.selection.set(["11", "12"]));
+    rerender({ rows: [], on: false });
+    expect(result.current.selection.ids).toEqual(["11", "12"]);
+    rerender({ rows: ALL.slice(1), on: true });
+    expect(result.current.selection.ids).toEqual(["12"]);
+  });
+
   it("지워진 하위 행도 선택에서 빠진다", () => {
     type Tree = Row & { children?: Row[] };
     const tree = (children: Row[]): Tree[] => [{ idx: 1, name: "부모", children }];
