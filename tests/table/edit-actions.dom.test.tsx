@@ -248,6 +248,22 @@ describe("row 방식 저장 · 취소", () => {
     expect(save()).toEqual([{ qty: 9 }, 3]);
   });
 
+  it("저장을 기다리는 동안 고친 다른 칸을 남이 바꿨으면, 저장이 끝난 뒤에도 고치기 시작한 행을 넘긴다", async () => {
+    const at = (version: number, over: Partial<Row> = {}) => [{ ...makeRows()[0]!, ...over, version }];
+    let finish!: () => void;
+    const onSave = vi.fn((_patch: Partial<Row>, _row: Row) => new Promise<void>((done) => { finish = done; }));
+    const edit = { mode: "row", onSave } as const;
+    const view = render(<Table edit={edit} rows={at(1)} />);
+    fireEvent.click(button(rowOf("사과"), "수정"));
+    type("사과", "풋사과");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    type("3", "9");
+    view.rerender(<Table edit={edit} rows={at(3, { name: "풋사과", qty: 5 })} />);
+    await act(async () => { finish(); });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave.mock.lastCall).toEqual([expect.objectContaining({ qty: 9 }), expect.objectContaining({ version: 1 })]);
+  });
+
   it("앞 행의 저장이 먼저 끝나도 뒤 행의 저장은 잠긴 채다 — 같은 값을 두 번 보내지 않는다", async () => {
     const finish: Array<() => void> = [];
     const onSave = vi.fn(() => new Promise<void>((done) => { finish.push(done); }));

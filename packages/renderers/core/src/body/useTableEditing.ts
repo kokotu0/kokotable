@@ -363,9 +363,9 @@ export function useTableEditing<T extends RowData>({
   const sentRef = useRef<ReadonlyMap<string, unknown>>(EMPTY_CELL_STATE);
   /**
    * 고치기 시작한 기록 — '저장' 이 이 행을 넘긴다. 다시 조회해도 고치던 칸이 그대로면 새 행으로 옮기고, 남이 그 칸을 바꿨으면
-   * 앞의 것에 머문다(옛 `version` 이 나가 서버가 409 로 막는다). `acked` — 막 저장한 값이 자료에 돌아올 차례다
+   * 앞의 것에 머문다(옛 `version` 이 나가 서버가 409 로 막는다). `acked` — 저장이 끝난 칸과 그 값. 자료에 그 값으로 돌아온 칸만 제 저장으로 본다
    */
-  const baseRef = useRef<{ row: Row<T>; acked: boolean } | undefined>(undefined);
+  const baseRef = useRef<{ row: Row<T>; acked: ReadonlyMap<string, unknown> } | undefined>(undefined);
   /** 저장을 기다리는 행 — 앞 행의 저장이 끝나기 전에 다른 행도 저장할 수 있다. 같은 틱의 두 번 누름도 막게 ref 로도 든다 */
   const savingRef = useRef<ReadonlyMap<string, true>>(EMPTY_CELL_STATE);
   const [savingRows, setSavingRows] = useState(savingRef.current);
@@ -383,9 +383,10 @@ export function useTableEditing<T extends RowData>({
     if (!base || !row || savingRef.current.has(row.id)) return;
     const same = [...draftRef.current.keys()].every((key) => {
       const columnId = key.slice(key.indexOf("\u0000") + 1);
-      return sameField(cellValueOf(base.row, columnId), cellValueOf(row, columnId));
+      const now = cellValueOf(row, columnId);
+      return sameField(cellValueOf(base.row, columnId), now) || (base.acked.has(columnId) && isSavedValue(now, base.acked.get(columnId)));
     });
-    if (same || base.acked) baseRef.current = { row, acked: base.acked && same };
+    if (same) baseRef.current = { row, acked: base.acked };
   };
   // 편집 행이 바뀌면(닫힘 · 다른 행) 모은 값은 버린다
   useEffect(() => {
@@ -436,7 +437,7 @@ export function useTableEditing<T extends RowData>({
     const key = cellStateKey(row.id, columnId);
     // row 방식 + onSave — 칸마다 확정하지 않고 바뀐 값만 모은다('저장' 때 넘긴다)
     if (editing?.mode === "row" && latest.current?.onSave && editingRowRef.current === row.id) {
-      baseRef.current ??= { row, acked: false };
+      baseRef.current ??= { row, acked: EMPTY_CELL_STATE };
       setDrafts(withKey(draftRef.current, key, changed(row, columnId, value) ? value : undefined));
       return;
     }
@@ -572,7 +573,7 @@ export function useTableEditing<T extends RowData>({
         // 기다리는 동안 다른 행을 열었거나 더 고쳤으면 닫지 않는다 — 닫으면 그 값이 사라진다
         if (draftRef.current === saved && !typed) return closeRow();
         if (baseRef.current?.row.id !== row.id) return;
-        baseRef.current.acked = true;
+        baseRef.current.acked = new Map([...baseRef.current.acked, ...changes]);
         rebase();
       },
       (error: unknown) => {
