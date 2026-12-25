@@ -9,7 +9,7 @@ import { describeList, matchListOperator, runClientQuery, selectOptionsOf, toLis
 import { resolveFilterInputKind } from "kokotable/renderers/core";
 import { FilterInput, KokoProvider } from "kokotable/table";
 
-type Row = { id: number; track: number; genre: number; style: number; tracks: { track: number }[]; tree?: number; composition?: string };
+type Row = { id: number; track: number; genre: number; style: number; tracks: { track: number }[]; tree?: number };
 const row: Row = { id: 7, track: 12, genre: 1, style: 11, tracks: [{ track: 12 }] };
 declare module "kokotable" {
   interface ColumnCustom { source?: string }
@@ -61,7 +61,7 @@ const columns = defineColumns<Row>([
   { type: "text", key: "tree", header: "분류",
     options: cascade({ levels: ["genre", "style"], items: [{ value: 11, label: "스윙" }] }),
     filter: { kind, layout: "inline", render: tree } },
-  { type: "linear", key: "composition", header: "구성", config: { relation: "tracks" } },
+  { type: "linear", id: "composition", value: r => r.tracks, header: "구성", config: { relation: "tracks" } },
 ]);
 const filterInputs = { linear };
 const albums = [row];
