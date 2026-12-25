@@ -259,6 +259,10 @@ export interface TableRowSelect<T extends RowData> {
   selectAll?: boolean;
   /** 고를 수 있는 행 판정 */
   can?: (row: T, ctx: TableRowContext) => boolean;
+  /**
+   * `rows` 에 없는 행이 아직 있는가. 접거나 거른 행을 뺀 `rows` 를 넘기는 표가 적는다 — 없으면 새 `rows` 에서 빠진 행을 지운 것으로 보고 선택을 푼다
+   */
+  exists?: (id: string) => boolean;
   /** 고른 행 id 목록 — 주면 앱이 선택을 쥔다(`onSelectedChange` 와 짝) */
   selected?: string[];
   /** 선택이 바뀔 때 고른 행 id 목록. `selected` 없이 주면 표가 선택을 들고 알려만 준다 */

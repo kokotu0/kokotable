@@ -54,6 +54,7 @@ const table = useKokoTable({
 | `can(row, ctx)` | `false`를 돌려준 행은 고를 수 없습니다. | 모든 행 |
 | `selectAll` | 헤더에 **전체 선택**을 보여 줄지 | `true` |
 | `actions(rows, table)` | 행을 고르면 표 위에 나오는 버튼. 다른 페이지에서 고른 행도 `rows`에 들어 있습니다. | 없음 |
+| `exists` | `(id) => boolean`. 접거나 거른 행을 빼고 `rows`를 넘길 때, `rows`에 없는 행이 아직 있는지 알려 줍니다. `true`인 행은 선택이 남습니다. | `rows`에서 빠진 행은 선택을 풂 |
 | `selected` · `onSelectedChange` | 고른 행의 ID를 앱이 직접 관리할 때 씁니다. `onSelectedChange`만 적으면 바뀐 것을 알려 주기만 합니다. | 표가 관리 |
 | `size` · `id` | 체크박스 열의 너비와 ID | — |
 

@@ -441,6 +441,20 @@ describe("useKokoTable — 말하듯 적는 처음 상태와 나눠진 조작", 
     expect(picked()).toEqual([]);
   });
 
+  it("접은 행을 빼고 넘기는 표는 exists 가 참인 행을 고른 채로 두고, 정말 없어진 행만 뺀다", () => {
+    let all = new Set(["11", "12", "13"]);
+    const { result, rerender } = renderHook(({ rows }) => useKokoTable<Row>({
+      rows, columns, select: { exists: (id) => all.has(id) },
+    }), { initialProps: { rows: ALL } });
+    act(() => result.current.selection.set(["11", "12"]));
+    rerender({ rows: ALL.slice(0, 1) });
+    expect(result.current.selection.ids).toEqual(["11", "12"]);
+    // 접힌 채로 없어져도 뺀다
+    all = new Set(["11", "13"]);
+    rerender({ rows: ALL.slice(0, 1).map((row) => ({ ...row })) });
+    expect(result.current.selection.ids).toEqual(["11"]);
+  });
+
   it("지워진 하위 행도 선택에서 빠진다", () => {
     type Tree = Row & { children?: Row[] };
     const tree = (children: Row[]): Tree[] => [{ idx: 1, name: "부모", children }];

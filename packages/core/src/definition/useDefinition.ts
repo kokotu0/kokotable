@@ -343,7 +343,7 @@ function allRowIds<T extends RowData>(table: DataTable<T>, data: T[]): ReadonlyS
 
 /**
  * 클라이언트 모드는 전체 자료를 안다 — 앞 자료에 있다가 새 자료에서 사라진 행을 선택에서도 뺀다. 두면 일괄 작업이 지워진 행을 다시 받는다.
- * 다른 쪽 · 거른 행은 자료에 있으므로 남는다. 받는 중 · 실패한 자료는 보지 않는다.
+ * 다른 쪽 · 거른 행은 자료에 있으므로 남는다. 앱이 접거나 거른 행을 빼고 넘기면 `select.exists` 가 가른다. 받는 중 · 실패한 자료는 보지 않는다.
  */
 function useDeselectRemoved<T extends RowData>(table: DataTable<T>, definition: TableDefinition<T>): void {
   const { data, status } = definition;
@@ -354,13 +354,16 @@ function useDeselectRemoved<T extends RowData>(table: DataTable<T>, definition: 
   const last = useRef<{ data: T[]; ids: ReadonlySet<string> | undefined }>(undefined);
   useEffect(() => {
     if (!selectable || !settled || !data || last.current?.data === data) return;
+    const select = definition.row?.select;
+    const exists = typeof select === "object" ? select.exists : undefined;
     const before = last.current?.ids;
     const now = allRowIds(table, data);
     last.current = { data, ids: now };
     if (!before || !now) return;
-    const isRemoved = (id: string) => before.has(id) && !now.has(id);
+    const isRemoved = (id: string) => !now.has(id) && (exists ? !exists(id) : before.has(id));
     if (!selectedIdsOf(table.getState().rowSelection ?? {}).some(isRemoved)) return;
     table.setRowSelection((prev) => selectionStateOf(selectedIdsOf(prev).filter((id) => !isRemoved(id))));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 자료가 바뀔 때만 본다
   }, [table, data, settled, selectable]);
 }
 

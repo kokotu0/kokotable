@@ -1425,6 +1425,7 @@ interface TableRowSelect<T extends RowData>
 | `onRowClick?` | `boolean` | 미기재 | 행 아무 곳을 눌러도 토글 |
 | `selectAll?` | `boolean` | 미기재 | 머리글의 '모두 고르기' (기본 true). 보이는 쪽의 행만 고른다 |
 | `can?` | `(row: T, ctx: TableRowContext) => boolean` | 미기재 | 고를 수 있는 행 판정 |
+| `exists?` | `(id: string) => boolean` | 미기재 | `rows` 에 없는 행이 아직 있는가. 접거나 거른 행을 뺀 `rows` 를 넘기는 표가 적는다 — 없으면 새 `rows` 에서 빠진 행을 지운 것으로 보고 선택을 푼다 |
 | `selected?` | `string[]` | 미기재 | 고른 행 id 목록 — 주면 앱이 선택을 쥔다(`onSelectedChange` 와 짝) |
 | `onSelectedChange?` | `(ids: string[]) => void` | 미기재 | 선택이 바뀔 때 고른 행 id 목록. `selected` 없이 주면 표가 선택을 들고 알려만 준다 |
 | `size?` | `number` | 미기재 | 선택 열의 폭 |
