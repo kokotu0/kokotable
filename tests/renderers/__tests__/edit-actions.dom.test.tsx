@@ -507,6 +507,15 @@ describe("행 id 가 순번인 표의 칸마다 저장", () => {
       expect(saved).toEqual([["c0", "name", "공통"]]);
     });
 
+    it("저장한 칸만 다른 기록이 와도 저장한 값이 아니면 그 기록에 저장하지 않는다", () => {
+      const same = (name: string) => [memoRow("c0", { name }), memoRow("c1")];
+      const { saved, refetch } = saveNameThenType("새 품명", same("앞 품명"));
+      refetch(same("남의 품명"));
+      expect(input("memo")?.value ?? "").toBe("");
+      if (input("memo")) fireEvent.blur(input("memo")!);
+      expect(saved).toEqual([["c0", "name", "새 품명"]]);
+    });
+
     it("저장한 값을 서버가 다듬어 돌려줘도 치던 글을 지킨다", () => {
       const { saved, refetch } = saveNameThenType("새 품명 ");
       refetch([memoRow("c0", { name: "새 품명" }), memoRow("c1")]);

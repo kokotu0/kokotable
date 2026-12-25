@@ -183,7 +183,7 @@ interface SeenRow<T extends RowData> {
   pageIndex: number;
   /** 그때의 검색 조건 · 정렬 · 쪽. 검색 상태 없이 만든 표면 없다 */
   params: SearchState | undefined;
-  /** 그때의 모든 행 — 다음 자료에서 다른 행이 자리를 옮겼는지 본다 */
+  /** 그때 같은 층의 행 — 다음 자료에서 앞뒤 행이 자리를 옮겼는지 본다 */
   rows: ReadonlyArray<Row<T>>;
   /** 이 행에 확정한 값 — 제 저장으로 바뀐 것을 다른 기록으로 보지 않게 */
   own: ReadonlyArray<readonly [columnId: string, value: unknown]>;
@@ -195,7 +195,7 @@ function seenRowOf<T extends RowData>(table: Table<T>, row: Row<T>, own: SeenRow
     positional: isPositionalRow(table, row),
     pageIndex: table.getState().pagination.pageIndex,
     params: paramsOf(table),
-    rows: table.getCoreRowModel().flatRows,
+    rows: row.getParentRow()?.subRows ?? table.getCoreRowModel().rows,
     own,
   };
 }
@@ -223,6 +223,14 @@ function sameField(a: unknown, b: unknown): boolean {
   }
 }
 
+/** 저장한 값이 돌아온 것인가 — 서버가 앞뒤 빈칸이나 숫자의 꼴(`1.5` → `"1.50"`)을 다듬은 것까지 */
+function isSavedValue(now: unknown, saved: unknown): boolean {
+  if (sameEditValue(now, saved) || sameField(now, saved)) return true;
+  if (typeof now === "object" || typeof saved === "object") return false;
+  const [a, b] = [String(now ?? "").trim(), String(saved ?? "").trim()];
+  return a === b || (a !== "" && b !== "" && Number(a) === Number(b));
+}
+
 /** 두 기록의 내용이 같은가 — `except` 의 경로(`customer.name`)는 보지 않는다 */
 function sameContent(a: object, b: object, except: ReadonlyArray<string> = []): boolean {
   if (a === b) return true;
@@ -236,8 +244,9 @@ function sameContent(a: object, b: object, except: ReadonlyArray<string> = []): 
 
 /**
  * 자료가 바뀐 뒤 같은 행 id 에 다른 기록이 왔나 — 행 id 가 순번일 때만 그럴 수 있다.
- * 다시 조회하면 같은 기록도 새 객체로 오므로 쪽과 내용으로 견준다. 이 행에 확정한 값이 있으면 그 칸은 서버가 다듬었을 수 있고
- * (`1.5` → `"1.50"`) 다른 칸(고친 시각)도 바뀌었을 수 있다. 가릴 수 없으면 다른 기록으로 본다 — 남의 기록에 저장하는 것보다 낫다.
+ * 다시 조회하면 같은 기록도 새 객체로 오므로 쪽과 내용으로 견준다. 이 행에 확정한 칸은 앞의 값이거나 확정한 값이어야 하고,
+ * 확정한 값이 돌아왔으면 다른 칸(고친 시각)도 바뀌었을 수 있어 앞뒤 행이 그대로인지 본다.
+ * 가릴 수 없으면 다른 기록으로 본다 — 남의 기록에 저장하는 것보다 낫다.
  */
 function isOtherRecord<T extends RowData>(before: SeenRow<T>, after: SeenRow<T>): boolean {
   const [a, b] = [before.row.original, after.row.original] as [object, object];
@@ -245,17 +254,21 @@ function isOtherRecord<T extends RowData>(before: SeenRow<T>, after: SeenRow<T>)
   if (before.pageIndex !== after.pageIndex) return true;
   if (sameContent(a, b)) return false;
   if (before.own.length === 0) return true;
+  let returned = false;
+  for (const [columnId, value] of before.own) {
+    const now = cellValueOf(after.row, columnId);
+    if (isSavedValue(now, value)) returned = true;
+    else if (!sameField(cellValueOf(before.row, columnId), now)) return true;
+  }
   const columns = before.own.map(([columnId]) => columnId);
-  const [was, now] = [before, after].map((seen) => seen.rows.filter((row) => row.id !== before.row.id)) as [Row<T>[], Row<T>[]];
-  const restSame = sameContent(a, b, columns);
+  // 모든 행이 아니라 앞뒤 행만 읽는다 — 끼어들거나 지워지면 앞뒤 가운데 하나는 바뀐다
+  const near = [-1, 1].map((step) => [before.rows[before.row.index + step], after.rows[after.row.index + step]]
+    .map((row) => row?.original as object | undefined) as [object | undefined, object | undefined]);
   // 확정한 칸을 뺀 나머지로 이 기록을 짚을 수 있다
-  if (restSame && ![...was, ...now].some((row) => sameContent(a, row.original as object, columns))) return false;
-  // 다른 행이 하나라도 옮겼으면 이 자리도 밀린 것일 수 있다
-  if (was.length !== now.length || !was.every((row, i) => sameContent(row.original as object, now[i]!.original as object))) return true;
-  const returned = before.own.some(([columnId, value]) => sameEditValue(cellValueOf(after.row, columnId), value));
+  if (sameContent(a, b, columns) && !near.some(([was]) => was && sameContent(a, was, columns))) return false;
+  const moved = before.rows.length !== after.rows.length || near.some(([was, now]) => !was !== !now || (was && now && !sameContent(was, now)));
   // 마지막 줄은 지워지면 다른 행을 밀지 않고 다음 쪽의 기록이 들어온다
-  const last = after.rows.at(-1)?.id === before.row.id;
-  return [restSame, returned, !last].filter(Boolean).length < 2;
+  return moved || !returned || !near[1]![1];
 }
 
 /** 지도에서 키 하나를 바꾼 새 지도 — 값이 `undefined` 면 뺀다. 바뀐 것이 없으면 같은 지도 */
