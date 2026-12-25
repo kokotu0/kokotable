@@ -1,13 +1,14 @@
 import { cellText, formatNumberText, numberFormatOf } from "../columns/cellDecor";
 import { columnDataType, type ColumnMetaSource } from "../columns/read";
 import { formatLocaleNumber } from "../defaults";
+import { numberForFormat } from "../utils/exact";
 import type { Registry } from "../registry";
 import { aggregations, type AggregationDef, type AggregationId } from "./aggregate";
 
 /** 정수는 천 단위 구분, 소수는 최대 2자리 */
-function plainNumber(value: number, locale?: string): string {
-  if (!Number.isFinite(value)) return String(value);
-  return formatLocaleNumber(value, Number.isInteger(value) ? undefined : { maximumFractionDigits: 2 }, locale);
+function plainNumber(value: number | string, locale?: string): string {
+  if (!Number.isFinite(Number(value))) return String(value);
+  return formatLocaleNumber(value, { maximumFractionDigits: 2 }, locale);
 }
 
 /** 열의 칸과 같은 표기 — 숫자 열은 통화 · 단위 · 소수 자릿수, 날짜 열은 날짜, 선택지 열은 라벨 */
@@ -17,7 +18,7 @@ function columnText(value: unknown, column: ColumnMetaSource, locale?: string): 
     return cellText(column, value, undefined, locale);
   }
   // 서버는 소수를 글자("1200.50")로 주기도 한다 — 칸처럼 숫자로 읽고, 숫자가 아니면 받은 글자 그대로
-  const num = value === "" ? Number.NaN : Number(value);
+  const num = value === "" ? Number.NaN : numberForFormat(value);
   if (Number.isNaN(num)) return typeof value === "number" ? "" : String(value);
   const format = numberFormatOf(column);
   // 평균은 끝이 길다 — 열이 자릿수나 통화를 정하지 않았으면 2자리까지만

@@ -2,6 +2,7 @@ import type { GroupTreeNode } from "./grouping";
 import type { ColumnMetaSource } from "../columns/read";
 import { aggregateRows } from "./aggregate";
 import { formatAggValue } from "./aggregateText";
+import { compareNumbers, sumExact } from "../utils/exact";
 import { tableLocaleOf } from "../tableLocale";
 
 /**
@@ -27,33 +28,34 @@ export interface FooterTotalContext<T = unknown> {
 /** `footerTotal` 이 합치는 집계 — 그룹 노드의 값끼리 다시 합칠 수 있는 것만. */
 export type FooterTotalFn = "sum" | "count" | "min" | "max" | "avg";
 
-const numberOf = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+/** 유한한 숫자 — number 가 담지 못하는 합계는 글자로 온다 */
+const numberOf = (value: unknown): number | string | undefined =>
+  (typeof value === "number" || (typeof value === "string" && value.trim() !== "")) && Number.isFinite(Number(value)) ? value : undefined;
 
 /** 맨 위 그룹 노드의 집계를 하나로 — 노드에 그 집계가 없으면 `null` */
-function combineGroups<T>(nodes: Array<GroupTreeNode<T>>, columnId: string, fn: FooterTotalFn): number | null {
+function combineGroups<T>(nodes: Array<GroupTreeNode<T>>, columnId: string, fn: FooterTotalFn): number | string | null {
   if (fn === "avg") {
-    let total = 0;
+    const sums: Array<number | string> = [];
     let count = 0;
     for (const node of nodes) {
       const values = node.aggregates?.[columnId];
       const n = numberOf(values?.count);
       const sum = numberOf(values?.sum);
       if (n !== undefined && sum !== undefined) {
-        total += sum;
-        count += n;
+        sums.push(sum);
+        count += Number(n);
         continue;
       }
       if (values?.avg === null || (n === 0 && values?.sum === null)) continue;
       const avg = numberOf(values?.avg);
       if (avg === undefined) return null;
-      const weight = n ?? node.count;
-      total += avg * weight;
+      const weight = Number(n ?? node.count);
+      sums.push(Number(avg) * weight);
       count += weight;
     }
-    return count === 0 ? null : total / count;
+    return count === 0 ? null : Number(sumExact(sums)) / count;
   }
-  const list: number[] = [];
+  const list: Array<number | string> = [];
   for (const node of nodes) {
     const raw = node.aggregates?.[columnId]?.[fn];
     if (fn !== "count" && raw === null) continue;
@@ -62,9 +64,9 @@ function combineGroups<T>(nodes: Array<GroupTreeNode<T>>, columnId: string, fn: 
     list.push(value);
   }
   if (list.length === 0) return null;
-  if (fn === "min") return list.reduce((a, b) => Math.min(a, b));
-  if (fn === "max") return list.reduce((a, b) => Math.max(a, b));
-  return list.reduce((a, b) => a + b, 0);
+  if (fn === "min") return list.reduce((a, b) => (compareNumbers(b, a) < 0 ? b : a));
+  if (fn === "max") return list.reduce((a, b) => (compareNumbers(b, a) > 0 ? b : a));
+  return sumExact(list);
 }
 
 /**
@@ -78,16 +80,15 @@ function combineGroups<T>(nodes: Array<GroupTreeNode<T>>, columnId: string, fn: 
  * @param ctx - footer 문맥(`({ table, page }) => …` 의 인자).
  * @param columnId - 열 id.
  * @param fn - 집계 함수. 기본 `"sum"`.
- * @returns 값, 셀 수 없으면 `null`.
+ * @returns 값, 셀 수 없으면 `null`. number 가 담지 못하는 합계 · 최소 · 최대는 글자다.
  */
-export function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn: FooterTotalFn = "sum"): number | null {
+export function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn: FooterTotalFn = "sum"): number | string | null {
   const groups = ctx.page?.groups;
   if (groups) return combineGroups(groups, columnId, fn);
   const rows = ctx.table.getRowModel().rows;
   const result = aggregateRows(rows, { [columnId]: [fn] }, {}, undefined, (row, path) =>
     (row as { getValue(id: string): unknown }).getValue(path));
-  const value = result[columnId]?.[fn];
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
+  return numberOf(result[columnId]?.[fn]) ?? null;
 }
 
 /**
@@ -105,7 +106,7 @@ export function pageTotal<T>(ctx: FooterTotalContext<T>, columnId: string, fn: F
 export function footerTotal<T = unknown>(
   columnId: string,
   fn: FooterTotalFn = "sum",
-  format?: (value: number) => string,
+  format?: (value: number | string) => string,
 ): (ctx: FooterTotalContext<T>) => string {
   return (ctx) => {
     const value = pageTotal(ctx, columnId, fn);

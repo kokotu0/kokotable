@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { GroupTreeNode } from "./grouping";
 import { footerTotal, pageTotal } from "./footerTotal";
+import { formatNumberText } from "../columns/cellDecor";
+import { defineColumns } from "../columns/defineColumns";
 import { groupRows } from "./groupRows";
 
 type Row = { amount: number | null };
@@ -41,6 +43,24 @@ describe("pageTotal / footerTotal", () => {
       { status: "완료", amount: null },
     ], { grouping: ["status"], aggregation: { amount: ["avg", "count"] } });
     expect(pageTotal({ table: rowsOf([]), page: { groups } }, "amount", "avg")).toBe(2250);
+  });
+
+  it("number 가 담지 못하는 값도 그룹 · 바닥 합계와 그 글자까지 적힌 자리를 지킨다", () => {
+    const rows = [
+      { status: "완료", amount: "9007199254740993" }, { status: "완료", amount: "-9007199254740992" },
+      { status: "대기", amount: 9007199254740993n }, { status: "취소", amount: "90071992547409.93" }, { status: "취소", amount: 0.02 },
+    ];
+    const groups = groupRows(rows, { grouping: ["status"], aggregation: { amount: ["sum", "min", "max"] } });
+    expect(Object.fromEntries(groups.map((group) => [group.groupValue, group.aggregates!.amount]))).toEqual({
+      완료: { sum: 1, min: -9007199254740992, max: "9007199254740993" },
+      대기: { sum: "9007199254740993", min: "9007199254740993", max: "9007199254740993" },
+      취소: { sum: 90071992547409.95, min: 0.02, max: "90071992547409.93" },
+    });
+    const column = { columnDef: defineColumns<{ amount: string }>([{ type: "number", key: "amount", header: "금액", cell: { format: { decimals: 2 } } }])[0]! };
+    const table = { getRowModel: () => ({ rows: rows.map((row) => ({ getValue: () => row.amount })) }), getColumn: () => column };
+    expect(footerTotal("amount")({ table, page: { groups } })).toBe("9,097,271,247,288,403.95");
+    expect(footerTotal("amount")({ table })).toBe("9,097,271,247,288,403.95");
+    expect(formatNumberText("9007199254740993", {}, "ko-KR")).toBe("9,007,199,254,740,993");
   });
 
   it("avg만 있으면 그룹 평균을 그룹 행 수로 가중한다", () => {

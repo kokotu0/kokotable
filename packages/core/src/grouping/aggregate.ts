@@ -4,6 +4,7 @@ import { columnKey } from "../filters/deriveOperators";
 import { aggregationOf, flattenColumnDefs } from "../columns/read";
 import { getValue } from "../utils/getValue";
 import { formatLocaleNumber } from "../defaults";
+import { compareNumbers, sumExact } from "../utils/exact";
 import { createRegistry, type Registry } from "../registry";
 
 /**
@@ -73,15 +74,14 @@ export function defineAggregation(def: AggregationDef): AggregationDef {
 // 내장 세트 — 같은 API 로 등록한다 (dogfooding)
 // ─────────────────────────────────────────────────────────────
 
-const numbers = (values: unknown[]): number[] => {
-  const result: number[] = [];
-  for (const value of values) {
-    if (value === null || value === undefined || value === "") continue;
-    const num = Number(value);
-    if (!Number.isNaN(num)) result.push(num);
-  }
-  return result;
-};
+/** 숫자로 읽히는 값 — 받은 그대로라 number 가 담지 못하는 글자와 `bigint` 의 자리가 남는다 */
+const numerals = (values: unknown[]): unknown[] =>
+  values.filter((value) => value !== null && value !== undefined && value !== "" && !Number.isNaN(Number(value)));
+
+/** 고른 값 하나 — number 로 담을 수 있으면 number, 아니면 글자 */
+const plainNumeral = (value: unknown): number | string => (typeof value === "number" ? value : sumExact([value]));
+
+const numbers = (values: unknown[]): number[] => numerals(values).map(Number);
 
 /** NULL 은 SQL 집계와 마찬가지로 전부 무시한다 */
 const present = (values: unknown[]): unknown[] =>
@@ -136,15 +136,15 @@ export const BUILTIN_AGGREGATIONS: readonly AggregationDef[] = [
   defineAggregation({
     id: "sum", label: "합계", shortLabel: "합", applies: isNumeric, server: true, inheritFormat: true,
     compute: (values) => {
-      const nums = numbers(values);
-      return nums.length === 0 ? null : nums.reduce((a, b) => a + b, 0);
+      const nums = numerals(values);
+      return nums.length === 0 ? null : sumExact(nums);
     },
   }),
   defineAggregation({
     id: "avg", label: "평균", shortLabel: "평균", applies: isNumeric, server: true, inheritFormat: true,
     compute: (values) => {
-      const nums = numbers(values);
-      return nums.length === 0 ? null : nums.reduce((a, b) => a + b, 0) / nums.length;
+      const nums = numerals(values);
+      return nums.length === 0 ? null : Number(sumExact(nums)) / nums.length;
     },
   }),
   defineAggregation({
@@ -154,17 +154,17 @@ export const BUILTIN_AGGREGATIONS: readonly AggregationDef[] = [
   defineAggregation({
     id: "min", label: "최소", shortLabel: "최소", applies: isOrdered, server: true, inheritFormat: true,
     compute: (values) => {
-      const nums = numbers(values);
+      const nums = numerals(values);
       // 펼쳐 넘기면(`Math.min(...nums)`) 수십만 행에서 호출 스택이 넘친다(RangeError)
-      if (nums.length > 0) return nums.reduce((a, b) => Math.min(a, b));
+      if (nums.length > 0) return plainNumeral(nums.reduce((a, b) => (compareNumbers(b, a) < 0 ? b : a)));
       return texts(values)[0] ?? null;
     },
   }),
   defineAggregation({
     id: "max", label: "최대", shortLabel: "최대", applies: isOrdered, server: true, inheritFormat: true,
     compute: (values) => {
-      const nums = numbers(values);
-      if (nums.length > 0) return nums.reduce((a, b) => Math.max(a, b));
+      const nums = numerals(values);
+      if (nums.length > 0) return plainNumeral(nums.reduce((a, b) => (compareNumbers(b, a) > 0 ? b : a)));
       const rest = texts(values);
       return rest[rest.length - 1] ?? null;
     },
