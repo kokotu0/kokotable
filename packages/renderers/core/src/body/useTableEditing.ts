@@ -12,6 +12,7 @@ import { sourceRowOf } from "../../../../core/src/formulaColumns/evaluate";
 import type { SearchState } from "../../../../core/src/state/search";
 import type { DataTable } from "../../../../core/src/types/table";
 import { isPositionalRow } from "../../../../core/src/rows/rowId";
+import { recordsOf } from "../../../../core/src/rows/rowModel";
 import { sameContent, sameField } from "../../../../core/src/rows/sameRecord";
 import { setValue } from "../../../../core/src/utils/getValue";
 import { useTableLabels } from "../provider";
@@ -184,8 +185,8 @@ interface SeenRow<T extends RowData> {
   pageIndex: number;
   /** 그때의 검색 조건 · 정렬 · 쪽. 검색 상태 없이 만든 표면 없다 */
   params: SearchState | undefined;
-  /** 그때 같은 층의 행 — 다음 자료에서 앞뒤 행이 자리를 옮겼는지 본다 */
-  rows: ReadonlyArray<Row<T>>;
+  /** 그때의 기록 전부 — 다음 자료에서 자리를 옮긴 것이 있는지 본다 */
+  records: ReadonlyArray<T>;
   /** 이 행에 확정한 값 — 제 저장으로 바뀐 것을 다른 기록으로 보지 않게 */
   own: ReadonlyArray<readonly [columnId: string, value: unknown]>;
 }
@@ -196,7 +197,7 @@ function seenRowOf<T extends RowData>(table: Table<T>, row: Row<T>, own: SeenRow
     positional: isPositionalRow(table, row),
     pageIndex: table.getState().pagination.pageIndex,
     params: paramsOf(table),
-    rows: row.getParentRow()?.subRows ?? table.getCoreRowModel().rows,
+    records: recordsOf(table.getCoreRowModel()).records,
     own,
   };
 }
@@ -223,31 +224,25 @@ function isSavedValue(now: unknown, saved: unknown): boolean {
 
 /**
  * 자료가 바뀐 뒤 같은 행 id 에 다른 기록이 왔나 — 행 id 가 순번일 때만 그럴 수 있다.
- * 다시 조회하면 같은 기록도 새 객체로 오므로 쪽과 내용으로 견준다. 이 행에 확정한 칸은 앞의 값이거나 확정한 값이어야 하고,
- * 확정한 값이 돌아왔으면 다른 칸(고친 시각)도 바뀌었을 수 있어 앞뒤 행이 그대로인지 본다.
- * 가릴 수 없으면 다른 기록으로 본다 — 남의 기록에 저장하는 것보다 낫다.
+ * 다시 조회하면 같은 기록도 새 객체로 오므로 쪽과 내용으로 견준다. 이 행에 확정한 칸만 달라질 수 있고, 그 칸도 앞의 값이거나 확정한 값이어야 한다.
+ * 다른 칸이 바뀌었으면(고친 시각도) 가릴 수 없어 다른 기록으로 본다 — 남의 기록에 저장하는 것보다 낫다.
  */
 function isOtherRecord<T extends RowData>(before: SeenRow<T>, after: SeenRow<T>): boolean {
   const [a, b] = [before.row.original, after.row.original] as [object, object];
   if (sourceRowOf(a) === sourceRowOf(b) || !(before.positional || after.positional)) return false;
   if (before.pageIndex !== after.pageIndex) return true;
   if (sameContent(a, b)) return false;
-  if (before.own.length === 0) return true;
-  let returned = false;
-  for (const [columnId, value] of before.own) {
+  if (!sameContent(a, b, before.own.map(([columnId]) => columnId))) return true;
+  if (before.own.some(([columnId, value]) => {
     const now = cellValueOf(after.row, columnId);
-    if (isSavedValue(now, value)) returned = true;
-    else if (!sameField(cellValueOf(before.row, columnId), now)) return true;
-  }
-  const columns = before.own.map(([columnId]) => columnId);
-  // 모든 행이 아니라 앞뒤 행만 읽는다 — 끼어들거나 지워지면 앞뒤 가운데 하나는 바뀐다
-  const near = [-1, 1].map((step) => [before.rows[before.row.index + step], after.rows[after.row.index + step]]
-    .map((row) => row?.original as object | undefined) as [object | undefined, object | undefined]);
-  // 확정한 칸을 뺀 나머지로 이 기록을 짚을 수 있다
-  if (sameContent(a, b, columns) && !near.some(([was]) => was && sameContent(a, was, columns))) return false;
-  const moved = before.rows.length !== after.rows.length || near.some(([was, now]) => !was !== !now || (was && now && !sameContent(was, now)));
-  // 마지막 줄은 지워지면 다른 행을 밀지 않고 다음 쪽의 기록이 들어온다
-  return moved || !returned || !near[1]![1];
+    return !isSavedValue(now, value) && !sameField(cellValueOf(before.row, columnId), now);
+  })) return true;
+  // 확정한 칸까지 꼭 같은 다른 행이 제자리를 떠났으면 그 행이 옮겨 온 것일 수 있다
+  return before.records.some((other, index) => {
+    if (other === before.row.original || !sameContent(other as object, b)) return false;
+    const there = after.records[index];
+    return there === undefined || !sameContent(other as object, there as object);
+  });
 }
 
 /** 지도에서 키 하나를 바꾼 새 지도 — 값이 `undefined` 면 뺀다. 바뀐 것이 없으면 같은 지도 */
