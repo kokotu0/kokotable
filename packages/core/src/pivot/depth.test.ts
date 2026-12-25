@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { expandPivotSpec, transposePivot, pivotSpecAtDepth, runClientPivot, type PivotSpec } from "./runClientPivot";
+import { expandPivotSpec } from "./axes";
+import { transposePivot, pivotSpecAtDepth, runClientPivot, type PivotSpec } from "./runClientPivot";
 import { toServerSpec } from "./usePivot";
 import { serverPivotResultFromLong } from "./serverPivot";
 

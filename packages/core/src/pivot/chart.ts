@@ -1,4 +1,5 @@
-import { PIVOT_SEPARATOR, contractAggOf, pivotSpecAtDepth, splitPivotPath, valueKeyOf, type PivotColumnSpec, type PivotResult, type PivotRowNode, type PivotSpec } from "./runClientPivot";
+import { PIVOT_SEPARATOR, contractAggOf, valueKeyOf } from "./axes";
+import { pivotSpecAtDepth, splitPivotPath, type PivotColumnSpec, type PivotResult, type PivotRowNode, type PivotSpec } from "./runClientPivot";
 import type { ColumnTransform } from "./transforms";
 import { bucketLabel, type BucketLabel } from "../grouping/transforms";
 

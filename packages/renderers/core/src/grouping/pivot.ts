@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { relabelPivot, type PivotAxisNode, type PivotResult, type PivotRowNode } from "../../../../core/src/pivot/runClientPivot";
+import { relabelPivot } from "../../../../core/src/pivot/axes";
+import type { PivotAxisNode, PivotResult, PivotRowNode } from "../../../../core/src/pivot/runClientPivot";
 import { pivotDisplayRows, type PivotDisplayRow } from "../../../../core/src/pivot/displayRows";
 import { formatLocaleNumber } from "../../../../core/src/defaults";
 import { useAppDefaults } from "../../../../core/src/options/appDefaults";

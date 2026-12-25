@@ -1,7 +1,6 @@
 import * as fc from "fast-check";
-import {
-  AGG_FUNCS_BY_TYPE, axisKeyOf, contractAggOf, valueKeyOf, type PivotResult, type PivotSpec, type PivotRowNode,
-} from "../../../packages/core/src/pivot/runClientPivot";
+import { axisKeyOf, contractAggOf, valueKeyOf } from "../../../packages/core/src/pivot/axes";
+import { AGG_FUNCS_BY_TYPE, type PivotResult, type PivotSpec, type PivotRowNode } from "../../../packages/core/src/pivot/runClientPivot";
 import { TRANSFORMS_BY_TYPE } from "../../../packages/core/src/pivot/transforms";
 import { serverPivotResultFromLong, type ServerPivotLongResponse } from "../../../packages/core/src/pivot/serverPivot";
 import { sameValue } from "../compare.mjs";

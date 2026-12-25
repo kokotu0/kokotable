@@ -91,9 +91,8 @@ export {
 } from "./filters/text";
 export { AggregationRegistryContext, useAggregationRegistry } from "./grouping/aggregationRegistry";
 export { resolveMode } from "./hooks/useTableData";
-export {
-  AGG_FUNCS_BY_TYPE, PIVOT_SEPARATOR, axisKeyOf, expandPivotSpec, runClientPivot, transposePivot, valueKeyOf,
-} from "./pivot/runClientPivot";
+export { PIVOT_SEPARATOR, axisKeyOf, expandPivotSpec, valueKeyOf } from "./pivot/axes";
+export { AGG_FUNCS_BY_TYPE, runClientPivot, transposePivot } from "./pivot/runClientPivot";
 export { TRANSFORMS_BY_TYPE, TRANSFORM_LABELS, applyTransform, formatKoreanAmount, isoWeek } from "./pivot/transforms";
 export { pivotCellStages } from "./pivot/cellFilter";
 export { decodePivotView, encodePivotView, pivotParamKey, type PivotView } from "./pivot/viewUrl";

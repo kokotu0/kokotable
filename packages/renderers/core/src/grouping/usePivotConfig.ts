@@ -6,9 +6,9 @@ import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../../../../core/src/types/column";
 import { columnValueKind, flattenColumnDefs } from "../../../../core/src/columns/read";
 import { columnKey } from "../../../../core/src/filters/deriveOperators";
+import { contractAggOf, valueKeyOf } from "../../../../core/src/pivot/axes";
 import {
-  AGG_FUNCS_BY_TYPE, contractAggOf, valueKeyOf,
-  type HavingOperator, type PivotAggFunc, type PivotColumnSpec, type PivotHaving, type PivotSpec, type PivotValueSpec,
+  AGG_FUNCS_BY_TYPE, type HavingOperator, type PivotAggFunc, type PivotColumnSpec, type PivotHaving, type PivotSpec, type PivotValueSpec,
 } from "../../../../core/src/pivot/runClientPivot";
 import { TRANSFORMS_BY_TYPE, type ColumnTransform } from "../../../../core/src/pivot/transforms";
 import { bundleOf } from "../../../../core/src/options/instance";

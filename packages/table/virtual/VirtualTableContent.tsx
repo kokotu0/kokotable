@@ -142,5 +142,3 @@ export const VirtualTableContent = replaceable("VirtualTableContent", function V
     />
   );
 });
-
-export * from "./VirtualPivotTable";

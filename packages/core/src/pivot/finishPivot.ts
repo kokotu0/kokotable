@@ -5,7 +5,8 @@ import { columnDataType, flattenColumnDefs, type ColumnMetaSource } from "../col
 import { formatLocaleNumber } from "../defaults";
 import type { TableColumnDefs } from "../types/column";
 import { bucketLabel, relabelBucket, type BucketLabel } from "../grouping/transforms";
-import { relabelPivot, underParent, type PivotAxisNode, type PivotColumnSpec, type PivotResult, type PivotRowNode, type PivotSpec, type PivotValueFormat } from "./runClientPivot";
+import { relabelPivot, underParent } from "./axes";
+import type { PivotAxisNode, PivotColumnSpec, PivotResult, PivotRowNode, PivotSpec, PivotValueFormat } from "./runClientPivot";
 
 type Cell = Record<string, unknown>;
 type Group = Pick<PivotRowNode, "cells" | "total">;

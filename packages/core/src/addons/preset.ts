@@ -13,7 +13,8 @@ import type { ColumnFilterEntry } from "../contract";
 import { GROUP_TOOLS, getTableDefaults } from "../defaults";
 import { decodeFilterValues, encodeFilterValues, filterKindMap } from "../filters/codec";
 import { sanitizeSearchState } from "../state/sanitizeSearchState";
-import { valueKeyOf, type HavingOperator, type PivotSpec, type PivotValueSpec, type PivotShowAs } from "../pivot/runClientPivot";
+import { valueKeyOf } from "../pivot/axes";
+import type { HavingOperator, PivotSpec, PivotValueSpec, PivotShowAs } from "../pivot/runClientPivot";
 import { TRANSFORM_LABELS } from "../pivot/transforms";
 
 /** 프리셋에 저장하는 표 밀도(행 간격) 값이다 — 세 값 중 하나만 받고 나머지는 적용 때 버린다. */

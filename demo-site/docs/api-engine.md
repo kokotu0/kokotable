@@ -3013,7 +3013,7 @@ const PERIOD_TOKENS: string[]
 
 ### `PIVOT_SEPARATOR`
 
-값 · `packages/core/src/pivot/runClientPivot.ts`
+값 · `packages/core/src/pivot/axes.ts`
 
 피벗 축 노드 키에서 상위 값과 하위 값을 잇는 구분자(`|`) — 열 leaf 키가 `값1|값2` 꼴이 된다.
 
@@ -4854,7 +4854,7 @@ function applyTransform(raw: unknown, transform: ColumnTransform): TransformedVa
 
 ### `axisKeyOf`
 
-함수 · `packages/core/src/pivot/runClientPivot.ts`
+함수 · `packages/core/src/pivot/axes.ts`
 
 축 명세의 키 — `alias` 가 있으면 그것, 변환이 없으면 `source`, 있으면 `source_transform`.
 
@@ -5843,7 +5843,7 @@ function expandCascadeGrouping(grouping: string[], levels: ReadonlyMap<string, r
 
 ### `expandPivotSpec`
 
-함수 · `packages/core/src/pivot/runClientPivot.ts`
+함수 · `packages/core/src/pivot/axes.ts`
 
 계산 직전에 달력 변환의 위 단계를 채운다. 저장된 축과 직접 지정한 단계는 그대로 둔다.
 
@@ -9185,7 +9185,7 @@ function useUrlSync<T extends RowData>(search: TableSearch<T>, options?: UseUrlS
 
 ### `valueKeyOf`
 
-함수 · `packages/core/src/pivot/runClientPivot.ts`
+함수 · `packages/core/src/pivot/axes.ts`
 
 값 명세의 키 — `alias` 가 있으면 그것, 없으면 `source_AGG`(`amount_SUM`). `agg: "sum"` 이어도 `amount_SUM` 이다.
 

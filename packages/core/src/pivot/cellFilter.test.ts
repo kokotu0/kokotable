@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pivotCellStages } from "./cellFilter";
-import { expandPivotSpec, PIVOT_SEPARATOR, runClientPivot, type PivotSpec } from "./runClientPivot";
+import { expandPivotSpec, PIVOT_SEPARATOR } from "./axes";
+import { runClientPivot, type PivotSpec } from "./runClientPivot";
 import { filterAndSortRows } from "../client/runClientQuery";
 import { defineColumns } from "../columns/defineColumns";
 

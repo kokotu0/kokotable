@@ -17,8 +17,9 @@ import { useKokoApp } from "../options/appDefaults";
 import { conditions, type TableConditions } from "../options/conditions";
 import { bundleOf, useSameList } from "../options/instance";
 import type { KokoTableInstance } from "../options/types";
+import { axisKeyOf, valueKeyOf, contractAggOf, expandPivotSpec, pivotAxisLabel, underParent, valuesByKey } from "./axes";
 import {
-  axisKeyOf, valueKeyOf, type PivotShowAs, contractAggOf, expandPivotSpec, pivotAxisLabel, pivotSpecAtDepth, underParent, runClientPivot, type PivotAggFunc, type PivotAxisNode, type PivotColumnSpec, type PivotDepth, type PivotPath, type PivotResult, type PivotSpec,
+  type PivotShowAs, pivotSpecAtDepth, runClientPivot, type PivotAggFunc, type PivotColumnSpec, type PivotDepth, type PivotPath, type PivotResult, type PivotSpec,
 } from "./runClientPivot";
 import { TRANSFORM_LABELS, transformedLabel, type ColumnTransform } from "./transforms";
 import { createLabelResolver } from "../columns/labels";
@@ -387,16 +388,6 @@ function axesFingerprint(axes: PivotSpec["axes"]): string {
   let hash = 5381;
   for (const ch of stableKey(axes)) hash = ((hash * 33) ^ ch.charCodeAt(0)) >>> 0;
   return hash.toString(36);
-}
-
-/** 축 트리의 키 → 맨 위부터의 값 */
-export function valuesByKey(nodes: readonly PivotAxisNode[], parent: unknown[] = [], out = new Map<string, unknown[]>()): Map<string, unknown[]> {
-  for (const node of nodes) {
-    const here = node.source === "" ? [] : [...parent, node.value];
-    out.set(node.key, here);
-    if (node.children) valuesByKey(node.children, here, out);
-  }
-  return out;
 }
 
 function stepsOf(values: PivotPath["rows"]): PivotStep[] {
