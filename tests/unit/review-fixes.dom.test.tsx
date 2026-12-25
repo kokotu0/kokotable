@@ -10,7 +10,7 @@ import { aggregateValues, matchLinear } from "kokotable/engine";
 import { useServerTable } from "../../packages/core/src/server/useServerTable";
 import { useServerGrouping } from "../../packages/core/src/server/useServerGrouping";
 import { restoreColumnOrder, tableMemoryStore, ROW_EXPAND_COLUMN_ID, ROW_SELECT_COLUMN_ID, ROW_ACTIONS_COLUMN_ID } from "kokotable/renderers/core";
-import { KokoTableScreen } from "../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../packages/table/KokoTable";
 import { useSavePresetForm } from "../../packages/renderers/core/src/screen/presets";
 import { useEditInput } from "../../packages/renderers/core/src/body/useEditInput";
 import { rowCopyText } from "../../packages/renderers/core/src/menus/rowMenu";

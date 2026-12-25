@@ -12,7 +12,7 @@
 
 ### `VirtualKokoTable`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/virtual/VirtualKokoTable.tsx` · 안내: [페이지 · 가상화 › 가상화 — VirtualKokoTable](guides/pagination-virtualization.md#가상화--virtualkokotable)
+컴포넌트 · 값 · `packages/table/virtual/VirtualKokoTable.tsx` · 안내: [페이지 · 가상화 › 가상화 — VirtualKokoTable](guides/pagination-virtualization.md#가상화--virtualkokotable)
 
 긴 목록용 표 — 보이는 줄(과 열)만 그린다(@tanstack/react-virtual).
 `KokoTable` 과 따로 둔 것은 가상 스크롤을 쓰지 않는 앱에 react-virtual 을 들이지 않으려는 것이다.
@@ -39,7 +39,7 @@ function VirtualKokoTable<T extends RowData = Record<string, unknown>>(props: Vi
 
 ### `VirtualKokoTableProps`
 
-타입 · `packages/renderers/core/src/view/virtual/VirtualKokoTable.tsx`
+타입 · `packages/table/virtual/VirtualKokoTable.tsx`
 
 `VirtualKokoTable` 의 props — `KokoTable` 과 같고 가상 스크롤 props 를 더한다.
 
@@ -51,7 +51,7 @@ type VirtualKokoTableProps<T extends RowData> = KokoTableProps<T> & VirtualKokoT
 
 ### `VirtualPivotTable`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/virtual/VirtualPivotTable.tsx` · 안내: [페이지 · 가상화 › 피벗 표](guides/pagination-virtualization.md#피벗-표)
+컴포넌트 · 값 · `packages/table/virtual/VirtualPivotTable.tsx` · 안내: [페이지 · 가상화 › 피벗 표](guides/pagination-virtualization.md#피벗-표)
 
 줄이 많은 피벗 — 일반 표와 같은 가상 본문으로 보이는 줄만 그린다.
 
@@ -70,7 +70,7 @@ function VirtualPivotTable(props: VirtualPivotTableProps): JSX.Element
 
 ### `VirtualPivotTableProps`
 
-타입 · `packages/renderers/core/src/view/virtual/VirtualPivotTable.tsx`
+타입 · `packages/table/virtual/VirtualPivotTable.tsx`
 
 피벗의 가상 행 범위와 높이 설정.
 
@@ -139,7 +139,7 @@ interface VirtualPivotTableProps extends PivotTableProps
 
 ### `VirtualTableContent`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/virtual/VirtualTableContent.tsx` · 안내: [페이지 · 가상화 › 가상화 — VirtualKokoTable](guides/pagination-virtualization.md#가상화--virtualkokotable)
+컴포넌트 · 값 · `packages/table/virtual/VirtualTableContent.tsx` · 안내: [페이지 · 가상화 › 가상화 — VirtualKokoTable](guides/pagination-virtualization.md#가상화--virtualkokotable)
 
 보이는 행과 열만 계산하여 긴 목록의 본문을 그린다.
 
@@ -159,7 +159,7 @@ function VirtualTableContent<T extends RowData>(props: VirtualTableContentProps<
 
 ### `VirtualTableContentProps`
 
-타입 · `packages/renderers/core/src/view/virtual/VirtualTableContent.tsx`
+타입 · `packages/table/virtual/VirtualTableContent.tsx`
 
 가상화한 본문의 높이와 행·열 범위 설정.
 

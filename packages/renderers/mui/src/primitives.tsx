@@ -2,7 +2,7 @@
 import type { ComponentProps } from "react";
 import { Button as MaterialButton, Divider, MenuItem, Select, Skeleton as MaterialSkeleton, styled } from "@mui/material";
 import { cn, badgeVariants, type ButtonProps, type BadgeProps } from "../../core/src/elements/controls";
-import type { SingleSelectProps } from "../../core/src/view/kit";
+import type { SingleSelectProps } from "../../../table/kit";
 import { palette, roleColors } from "./palette";
 
 export const KitBoundary = styled("div")(({ theme }) => ({ display: "contents", ...roleColors(theme) }));

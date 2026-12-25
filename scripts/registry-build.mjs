@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const REGISTRY_DIR = path.join(ROOT, "packages/renderers/core/src");
+const REGISTRY_DIR = path.join(ROOT, "packages/table");
 // 공개 문서 사이트(GitHub Pages)가 `/r/*.json` 을 낼 자리 — npm 내보내기와 함께 연다(계획 multi-runtime 차례 3)
 const DEFAULT_BASE = "https://kokotu0.github.io/kokotable/r";
 // 묶는 도구의 판을 못박는다 — 판마다 산출 JSON 모양이 바뀌면 시험 앱이 받는 것이 달라진다
@@ -65,14 +65,14 @@ function validate(registry) {
       if (!fs.existsSync(sourceOf(f.path))) errors.push(`${item.name}: 파일이 없다 ${f.path}`);
     }
   }
-  const onDisk = fs.readdirSync(path.join(REGISTRY_DIR, "view"), { recursive: true, withFileTypes: true })
+  const onDisk = fs.readdirSync(REGISTRY_DIR, { recursive: true, withFileTypes: true })
     .filter(f => f.isFile() && f.name.endsWith(".tsx"))
     .map(f => path.relative(REGISTRY_DIR, path.join(f.parentPath, f.name)).split(path.sep).join("/"));
   for (const f of [...onDisk, ...Object.keys(OVERRIDES)]) if (!ownerOf.has(f)) errors.push(`${f}: 어느 항목에도 없다`);
   // 레지스트리판 ui.tsx 는 패키지판과 같은 이름을 내보내야 화면 파일이 그대로 쓴다
   const names = file => [...fs.readFileSync(file, "utf8").matchAll(/^export (?:const|function) (\w+)/gm)].map(m => m[1]).sort();
-  const pkgUi = names(path.join(REGISTRY_DIR, "view/ui.tsx"));
-  const regUi = names(sourceOf("view/ui.tsx"));
+  const pkgUi = names(path.join(REGISTRY_DIR, "ui.tsx"));
+  const regUi = names(sourceOf("ui.tsx"));
   if (!sameSet(pkgUi, regUi)) errors.push(`ui.tsx 내보내는 이름이 다르다: 패키지판 [${pkgUi}] ≠ 레지스트리판 [${regUi}]`);
   if (errors.length) return errors;
 

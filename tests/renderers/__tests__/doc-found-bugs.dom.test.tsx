@@ -13,7 +13,7 @@ import { useClientTable } from "../../../packages/core/src/definition/useDefinit
 import { contentSource } from "kokotable/engine";
 import { KokoProvider, TableContent } from "#kit";
 import { DEFAULT_LABELS, EN_LABELS, defaultColumnMenuItems } from "kokotable/renderers/core";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { useScreen } from "./fixture";
 
 interface Row { idx: number; channel: string; amount: number }

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ALL_FILTER_VALUE, EMPTY_FILTER_VALUE, type FilterField } from "kokotable/engine";
 import { MultiSelectFilterInput } from "#kit";
-import { SelectFilterInput } from "../../../packages/renderers/core/src/view/filter/inputs/SelectFilterInput";
+import { SelectFilterInput } from "../../../packages/table/filter/inputs/SelectFilterInput";
 
 const statuses = [{ label: "전체", value: ALL_FILTER_VALUE }, { label: "대기", value: "wait" }, { label: "진행", value: "run" }, { label: "완료", value: "done" }];
 const field = (value: unknown, onChange = vi.fn(), extra: Record<string, unknown> = {}): FilterField => ({

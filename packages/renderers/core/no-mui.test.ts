@@ -61,7 +61,7 @@ describe("kokotable/renderers/core 의 모듈 그래프", () => {
 
   it("기본 HTML과 훅은 특정 키트나 공통 화면의 UI 부품을 불러오지 않는다", () => {
     const files = graph.files.map(f => path.relative(ROOT, f).replaceAll("\\", "/"));
-    expect(files.filter(f => /^packages\/renderers\/(?!core\/)|^packages\/renderers\/core\/src\/(view|elements)\//.test(f))).toEqual([]);
+    expect(files.filter(f => /^packages\/renderers\/(?!core\/)|^packages\/renderers\/core\/src\/elements\/|^packages\/table\//.test(f))).toEqual([]);
   });
 
   it("바깥 패키지는 React · TanStack 뿐이다", () => {

@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import type { FilterField } from "kokotable/engine";
 import { FilterInput } from "#kit";
-import { NumberFilterInput } from "../../../packages/renderers/core/src/view/filter/inputs/NumberFilterInput";
-import { DateFilterInput } from "../../../packages/renderers/core/src/view/filter/inputs/DateFilterInput";
+import { NumberFilterInput } from "../../../packages/table/filter/inputs/NumberFilterInput";
+import { DateFilterInput } from "../../../packages/table/filter/inputs/DateFilterInput";
 
 const field = (variant: string, operator: string, value: unknown): FilterField => ({
   id: "x", header: "x", variant, operator, operatorOptions: [operator],

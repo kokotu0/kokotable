@@ -28,8 +28,8 @@ export const API_VERSION = "1.0";
 export const ENTRIES = [
   { entry: "kokotable", file: "packages/index.ts", list: "kokotable.txt" },
   { entry: "kokotable/engine", file: "packages/engine.ts", list: "kokotable-engine.txt" },
-  { entry: "kokotable/table", file: "packages/table.ts", list: "kokotable-table.txt" },
-  { entry: "kokotable/table/virtual", file: "packages/table-virtual.ts", list: "kokotable-table-virtual.txt" },
+  { entry: "kokotable/table", file: "packages/table/index.tsx", list: "kokotable-table.txt" },
+  { entry: "kokotable/table/virtual", file: "packages/table/virtual.tsx", list: "kokotable-table-virtual.txt" },
   { entry: "kokotable/renderers/core", file: "packages/renderers/core/index.tsx", list: "kokotable-renderers-core.txt" },
 ];
 

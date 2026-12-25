@@ -8,7 +8,7 @@ import { defineFilterKind, type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { filterSpec, numberKind, textKind, useTableSearch, type FilterField } from "kokotable/engine";
 import { FilterArea, KokoProvider } from "#kit";
-import { builtinFilterEditors, resolveFilterEditor, withEditor } from "../../../packages/renderers/core/src/view/filter/FilterInput";
+import { builtinFilterEditors, resolveFilterEditor, withEditor } from "../../../packages/table/filter/FilterInput";
 import { createFilterKindStore } from "kokotable/engine";
 
 interface Row { customer: string; amount: number; price: number }

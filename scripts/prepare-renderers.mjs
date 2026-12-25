@@ -5,7 +5,7 @@ import { availableKits, presentKits } from "./renderers.mjs";
 // 표 화면(kokotable/table)은 한 벌이고, 키트는 렌더러 객체 하나씩이라 키트별로 복사할 것이 없다.
 const kits = process.argv.includes("--package") ? presentKits : availableKits;
 const include = ["packages/index.ts", "packages/engine.ts", "packages/renderers/core/index.tsx",
-  "packages/table.ts", "packages/table-virtual.ts"];
+  "packages/table/index.tsx", "packages/table/virtual.tsx"];
 for (const kit of kits) {
   include.push("packages/renderers/" + kit + "/src/index.ts");
   // 예전 판이 키트마다 만들던 화면 복사본을 치운다

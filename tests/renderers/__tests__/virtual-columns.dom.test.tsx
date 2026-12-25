@@ -9,7 +9,7 @@ import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { TableContent, FormulaColumnSection } from "#kit";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { applyVirtualColumns, evaluateExpression, evaluateTemplate, useVirtualColumns, validateExpression, virtualColumnDefs, virtualColumnFields } from "kokotable/renderers/core";
 
 interface Row {

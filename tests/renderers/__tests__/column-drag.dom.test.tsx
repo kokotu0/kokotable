@@ -6,7 +6,7 @@ import { useDataTable, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
 import { ROW_ACTIONS_COLUMN_ID, ROW_NUMBER_COLUMN_ID, ROW_SELECT_COLUMN_ID } from "kokotable/renderers/core";
-import { withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
+import { withDisplayColumns } from "../../../packages/table/columns/displayColumns";
 import { canDropColumn, canMoveColumn, moveColumn, moveColumnTo, pinColumnGroup, setColumnGroupVisibility } from "kokotable/renderers/core";
 
 interface Row { idx: number; a: string; b: string; c: string }

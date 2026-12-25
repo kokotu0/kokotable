@@ -18,7 +18,7 @@ describe("고정 색이 코드에 다시 들어오지 않는다", () => {
   ];
   // jsdom 의 URL 은 file: 을 모르므로 문자열로 푼다
   // Vite 가 렌더러 소스를 글로 읽어 준다(시험 파일은 뺌) — 키는 이 파일에서 본 경로("../content/pinning.ts")
-  const SOURCES = import.meta.glob(["../../../packages/renderers/core/src/view/**/*.tsx", "../../../packages/renderers/mui/src/{primitives.tsx,palette.ts}"], {
+  const SOURCES = import.meta.glob(["../../../packages/table/**/*.tsx", "../../../packages/renderers/mui/src/{primitives.tsx,palette.ts}"], {
     query: "?raw", import: "default", eager: true,
   }) as Record<string, string>;
 

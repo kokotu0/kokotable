@@ -5,7 +5,7 @@ import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useGrouping, type AggregationSpec } from "kokotable/engine";
 import { GroupingBar } from "#kit";
-import { StepExpandButton } from "../../../packages/renderers/core/src/view/grouping/StepExpandButton";
+import { StepExpandButton } from "../../../packages/table/grouping/StepExpandButton";
 
 interface Row {
   channel: string;

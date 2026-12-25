@@ -14,8 +14,8 @@ for (const [key, value] of Object.entries(pkg.exports)) {
   result[key] = value;
   // 표 화면은 한 벌(kokotable/table), 키트는 렌더러 객체 하나(kokotable/renderers/<키트>)
   if (key === "./renderers/core") {
-    entry("./table", "./dist/table");
-    entry("./table/virtual", "./dist/table-virtual");
+    entry("./table", "./dist/table/index");
+    entry("./table/virtual", "./dist/table/virtual");
   }
   if (key === "./package.json") {
     for (const kit of presentKits) {

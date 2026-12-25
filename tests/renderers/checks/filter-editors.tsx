@@ -2,7 +2,7 @@ import type { FilterVariant } from "kokotable";
 import type { FilterRender } from "kokotable/engine";
 import type { BUILTIN_FILTER_KINDS } from "kokotable/engine";
 import { filterInputKindOfVariant } from "kokotable/renderers/core";
-import { builtinFilterEditors, defaultEditorForVariant } from "../../../packages/renderers/core/src/view/filter/FilterInput";
+import { builtinFilterEditors, defaultEditorForVariant } from "../../../packages/table/filter/FilterInput";
 
 type BuiltinId = (typeof BUILTIN_FILTER_KINDS)[number]["id"];
 

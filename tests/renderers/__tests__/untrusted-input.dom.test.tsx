@@ -7,7 +7,7 @@ import { encodeUrlSearchState } from "kokotable/engine";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { makeColumns, rows, useScreen, type Row } from "./fixture";
 
 /**

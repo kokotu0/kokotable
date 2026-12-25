@@ -6,7 +6,7 @@ import { useDataTable, useGrouping, useTableData, useTableExport, useTableSearch
 import { contentSource } from "kokotable/engine";
 import { KokoProvider, TableContent, defineCellRenderer } from "#kit";
 import { useAggregations, useExportFormatters } from "kokotable/renderers/core";
-import { cellRenderers, renderCellValue, useCellRenderers } from "../../../packages/renderers/core/src/view/content/cellRenderers";
+import { cellRenderers, renderCellValue, useCellRenderers } from "../../../packages/table/content/cellRenderers";
 import { makeColumns, rows, useScreen, type Row } from "./fixture";
 
 // ─────────────────────────────────────────────────────────────

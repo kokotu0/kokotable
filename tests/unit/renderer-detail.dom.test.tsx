@@ -1,5 +1,5 @@
 import { renderers } from "./rendererKits";
-import type { TableContentProps } from "../../packages/renderers/core/src/view/index";
+import type { TableContentProps } from "../../packages/table/index";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tableOptions } from "../../packages/core/src/definition/types";

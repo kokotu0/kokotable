@@ -2,9 +2,9 @@
 import { createElement, type ComponentType } from "react";
 import { availableKits } from "../../scripts/renderers.mjs";
 import * as publicTable from "../../packages/table";
-import { KokoTableScreen } from "../../packages/renderers/core/src/view/KokoTable";
-import { ColumnMenu } from "../../packages/renderers/core/src/view/content/ColumnMenu";
-import { useTableSlots } from "../../packages/renderers/core/src/view/slots";
+import { KokoTableScreen } from "../../packages/table/KokoTable";
+import { ColumnMenu } from "../../packages/table/content/ColumnMenu";
+import { useTableSlots } from "../../packages/table/slots";
 import { useRenderer, type Renderer } from "kokotable/renderers/core";
 
 // 공개 표 화면 + 시험이 안쪽에서 보는 부품(번들로 그리는 화면 · 열 메뉴 · 자리 props)

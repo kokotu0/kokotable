@@ -16,7 +16,7 @@ import { useDataTable, useTableData, useTableSearch, type DataTable } from "koko
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 
 interface Row { idx: number; a: string; b: string; c: string }
 

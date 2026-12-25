@@ -1,7 +1,7 @@
 'use client';
 import { useId, type ComponentProps, type ReactNode } from "react";
-import type { SingleSelectProps } from "../../core/src/view/kit";
-import { CheckIcon, ChevronDownIcon } from "../../core/src/view/icons";
+import type { SingleSelectProps } from "../../../table/kit";
+import { CheckIcon, ChevronDownIcon } from "../../../table/icons";
 import { DropdownMenu as Menu } from "radix-ui";
 import { cn, buttonVariants as baseButton, badgeVariants, type ButtonProps, type BadgeProps } from "../../core/src/elements/controls";
 import { nativeTable } from "../../core/src/elements/table";

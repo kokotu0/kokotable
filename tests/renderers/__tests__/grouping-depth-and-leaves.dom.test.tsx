@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { KokoProvider } from "#kit";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { makeColumns, makeRows, type Row } from "./fixture";
 
 /**

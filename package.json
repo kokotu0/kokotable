@@ -33,12 +33,12 @@
       "default": "./dist/renderers/core/index.js"
     },
     "./table": {
-      "types": "./dist/table.d.ts",
-      "default": "./dist/table.js"
+      "types": "./dist/table/index.d.ts",
+      "default": "./dist/table/index.js"
     },
     "./table/virtual": {
-      "types": "./dist/table-virtual.d.ts",
-      "default": "./dist/table-virtual.js"
+      "types": "./dist/table/virtual.d.ts",
+      "default": "./dist/table/virtual.js"
     },
     "./contract/table-request.schema.json": "./contract/table-request.schema.json",
     "./package.json": "./package.json",

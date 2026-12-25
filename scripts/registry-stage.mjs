@@ -3,17 +3,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-const root = fileURLToPath(new URL("../packages/renderers/core/src/", import.meta.url));
-export const registry = JSON.parse(fs.readFileSync(path.join(root, "../../../registry/shadcn/registry.json"), "utf8"));
+const root = fileURLToPath(new URL("../packages/table/", import.meta.url));
+export const registry = JSON.parse(fs.readFileSync(path.join(root, "../registry/shadcn/registry.json"), "utf8"));
 
-// 레지스트리판만 따로 둔 파일 — 패키지판 화면 부품(view/ui.tsx)은 앱의 @/components/ui/* 를 쓰는 판으로 바꾼다
+// 레지스트리판만 따로 둔 파일 — 패키지판 화면 부품(packages/table/ui.tsx)은 앱의 @/components/ui/* 를 쓰는 판으로 바꾼다
 const registryOnly = fileURLToPath(new URL("../packages/registry/shadcn/", import.meta.url));
-export const OVERRIDES = { "view/ui.tsx": "ui.tsx", "view/shadcn-renderer.tsx": "shadcn-renderer.tsx" };
+export const OVERRIDES = { "ui.tsx": "ui.tsx", "shadcn-renderer.tsx": "shadcn-renderer.tsx" };
 export const sourceOf = file => OVERRIDES[file] ? path.join(registryOnly, OVERRIDES[file]) : path.join(root, file);
 
 /** 앱에 없는 패키지 안쪽 경로를 앱의 경로로 — `cn` 은 shadcn 앱의 @/lib/utils 에 있다 */
 export function rewriteSpec(spec) {
-  return /^(\.\.?\/)+elements\/controls$/.test(spec) ? "@/lib/utils" : spec;
+  return /^(\.\.\/)+renderers\/core\/src\/elements\/controls$/.test(spec) ? "@/lib/utils" : spec;
 }
 
 function imports(file) {

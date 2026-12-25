@@ -2,3 +2,4 @@
 @import "../../theme.css";
 @import "tailwindcss/utilities.css";
 @source "../../packages/renderers";
+@source "../../packages/table";

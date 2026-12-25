@@ -4,6 +4,7 @@
 @source "./shadcn/components/ui";
 @source "./examples/styling";
 @source "../../packages/renderers";
+@source "../../packages/table";
 
 @theme inline {
   --color-background: var(--background);

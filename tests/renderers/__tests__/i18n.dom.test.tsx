@@ -5,7 +5,7 @@ import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { KokoProvider } from "#kit";
 import { DEFAULT_UI_LABELS, EN_LABELS, EN_UI_LABELS } from "kokotable/renderers/core";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { makeColumns, makeRows, type Row } from "./fixture";
 
 const columns = makeColumns();

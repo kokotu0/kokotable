@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { AggregateChip } from "../../../packages/renderers/core/src/view/grouping/AggregateChip";
+import { AggregateChip } from "../../../packages/table/grouping/AggregateChip";
 
 describe("AggregateChip", () => {
   it("onChangeAggFn 이 있으면 클릭으로 함수 메뉴가 뜨고, 없으면 읽기 전용", () => {

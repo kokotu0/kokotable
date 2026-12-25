@@ -5,9 +5,9 @@ import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { type AggregationSpec } from "kokotable/engine";
 import { GroupingBar } from "#kit";
-import { AggregationChips } from "../../../packages/renderers/core/src/view/grouping/AggregationChips";
+import { AggregationChips } from "../../../packages/table/grouping/AggregationChips";
 import { GROUP_REJECTED_MESSAGE, toggleAggregation, aggregatableColumns } from "kokotable/renderers/core";
-import { HeaderCell } from "../../../packages/renderers/core/src/view/content/HeaderCell";
+import { HeaderCell } from "../../../packages/table/content/HeaderCell";
 import { GROUP_DRAG_COLUMN_TYPE, GROUP_DRAG_INDEX_TYPE } from "kokotable/renderers/core";
 import { useScreen } from "./fixture";
 

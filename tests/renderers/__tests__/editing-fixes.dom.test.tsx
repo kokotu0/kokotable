@@ -9,7 +9,7 @@ import { defineColumns } from "../../../packages/core/src/columns/defineColumns"
 import { useDataTable, useTableData, useTableSearch, type EditSpec, type FieldErrors, type SearchState } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
-import { withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
+import { withDisplayColumns } from "../../../packages/table/columns/displayColumns";
 import { useDateEditInput, useEditInput, virtualColumnDefs } from "kokotable/renderers/core";
 import { makeColumns, makeRows, useScreen, type Row } from "./fixture";
 

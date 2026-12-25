@@ -158,13 +158,13 @@ app.include_router(table_query_router(orders, get_session, scope=ALL_ROWS, prefi
 ```
 packages/core              → kokotable               표 엔진 (UI 라이브러리 없음)
                            → kokotable/engine        필터 계산 · 요청 변환 (확장을 만들 때)
+packages/table             → kokotable/table         표 화면 (네 키트가 함께 씀)
 packages/renderers/core    → kokotable/renderers/core 기본 HTML 표 · 화면 훅 (UI 라이브러리 없음)
-packages/renderers/core/src/view/ → 표 화면 원본      네 키트가 함께 씀
 packages/renderers/{kit}/  → kokotable/renderers/{kit}  키트마다의 버튼 · 입력칸과 테마
 packages/registry/shadcn/  → shadcn 레지스트리       npx shadcn add 로 앱에 복사
 contract/                  → JSON Schema             프런트엔드와 백엔드가 공유하는 요청 형식
 tests/                     → 공통 시험               api · contract · conformance · e2e · perf · unit
-tests/conformance/         → 결과 비교               같은 데이터로 서버 667건, 클라이언트 478건 검사
+tests/conformance/         → 결과 비교               같은 데이터로 서버 676건, 클라이언트 487건 검사
 servers/python/            → kokotable-server        Python 백엔드 (기준 구현, TableRequest → SQLAlchemy → TableResponse)
 servers/node/              → kokotable-server        Node 백엔드 (Kysely, SQLite · Postgres)
 servers/rust/              → kokotable-server        Rust 백엔드 (SeaQuery + sqlx, SQLite · Postgres, axum)

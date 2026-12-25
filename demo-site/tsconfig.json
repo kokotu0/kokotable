@@ -22,37 +22,37 @@
         "./packages/renderers/core/index.tsx"
       ],
       "kokotable/table": [
-        "./packages/table.ts"
+        "./packages/table/index.tsx"
       ],
       "kokotable/table/virtual": [
-        "./packages/table-virtual.ts"
+        "./packages/table/virtual.tsx"
       ],
       "@/components/kokotable/export-buttons": [
-        "./packages/renderers/core/src/view/exporters/ExportButtons.tsx"
+        "./packages/table/exporters/ExportButtons.tsx"
       ],
       "@/components/kokotable/filter-select": [
-        "./packages/renderers/core/src/view/filter/inputs/SelectFilterInput.tsx"
+        "./packages/table/filter/inputs/SelectFilterInput.tsx"
       ],
       "@/components/kokotable/icons": [
-        "./packages/renderers/core/src/view/icons.tsx"
+        "./packages/table/icons.tsx"
       ],
       "@/components/kokotable/koko-provider": [
-        "./packages/renderers/core/src/view/provider/KokoProvider.tsx"
+        "./packages/table/provider/KokoProvider.tsx"
       ],
       "@/components/kokotable/koko-table-virtual": [
-        "./packages/renderers/core/src/view/virtual/VirtualKokoTable.tsx"
+        "./packages/table/virtual/VirtualKokoTable.tsx"
       ],
       "@/components/kokotable/koko-table": [
-        "./packages/renderers/core/src/view/KokoTable.tsx"
+        "./packages/table/KokoTable.tsx"
       ],
       "@/components/kokotable/preset-bar": [
-        "./packages/renderers/core/src/view/addons/PresetBar.tsx"
+        "./packages/table/addons/PresetBar.tsx"
       ],
       "@/components/kokotable/share-menu": [
-        "./packages/renderers/core/src/view/addons/ShareMenu.tsx"
+        "./packages/table/addons/ShareMenu.tsx"
       ],
       "@/components/kokotable/table-layout": [
-        "./packages/renderers/core/src/view/TableLayout.tsx"
+        "./packages/table/TableLayout.tsx"
       ],
       "kokotable/renderers/mui": [
         "./packages/renderers/mui/src/index.ts"
@@ -67,10 +67,10 @@
         "./packages/renderers/tailwind/src/index.ts"
       ],
       "@/components/kokotable": [
-        "./packages/table.ts"
+        "./packages/table/index.tsx"
       ],
       "@/components/kokotable/virtual": [
-        "./packages/table-virtual.ts"
+        "./packages/table/virtual.tsx"
       ]
     }
   },

@@ -9,9 +9,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.setConfig({ testTimeout: 30_000 });
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useState } from "react";
-import { DateField, DateRangeField } from "../../../packages/renderers/core/src/view/filter/inputs/DateInput";
+import { DateField, DateRangeField } from "../../../packages/table/filter/inputs/DateInput";
 import { formatDateDigits, parseDateString, quickRanges, toDateString, useRangeCalendar } from "kokotable/renderers/core";
-import { DateFilterInput } from "../../../packages/renderers/core/src/view/filter/inputs/DateFilterInput";
+import { DateFilterInput } from "../../../packages/table/filter/inputs/DateFilterInput";
 import { matchDate, type FilterField } from "kokotable/engine";
 
 describe("포맷·파싱", () => {

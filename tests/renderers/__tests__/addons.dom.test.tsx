@@ -5,8 +5,8 @@ import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { useTableSearch, useUrlSync, type SearchState, type TableSearch } from "kokotable/engine";
 import { FilterModalButton, AppliedFiltersButton, ShareMenu } from "#kit";
-import { FilterModal } from "../../../packages/renderers/core/src/view/addons/FilterModal";
-import { FilterStatusContent } from "../../../packages/renderers/core/src/view/addons/FilterStatusModal";
+import { FilterModal } from "../../../packages/table/addons/FilterModal";
+import { FilterStatusContent } from "../../../packages/table/addons/FilterStatusModal";
 import { countActiveConditions, createSearchStore, formatConditionValue, summarizeSearch, useSearchStore, useSearchStoreBridge } from "kokotable/renderers/core";
 import { makeColumns, rows, useScreen, type Row } from "./fixture";
 

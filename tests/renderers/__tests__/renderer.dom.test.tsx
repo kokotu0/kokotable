@@ -5,7 +5,7 @@ import { tableOptions } from "../../../packages/core/src/definition/types";
 import { textKind } from "kokotable/engine";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { KokoProvider } from "#kit";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { RendererProvider } from "kokotable/renderers/core";
 import { FilterInput } from "#kit";
 import { rows, type Row } from "./fixture";

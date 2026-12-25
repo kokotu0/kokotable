@@ -5,8 +5,8 @@
 import type { ComponentProps } from "react";
 import { FilterArea, Pagination, SearchBar, type PivotTableProps, type KokoProviderProps, type KokoTableSlotProps, type TableContentProps } from "#kit";
 import { KOKO_SLOT_CLASSES, KOKO_STATE_CLASSES, slotClassName, type KokoFilterInputDefaults, type KokoTableSlot } from "kokotable/renderers/core";
-import { type KokoPivotSlotProps, type KokoTableSlotPropsMap } from "../../../packages/renderers/core/src/view/slots";
-import { type KokoTableScreenProps } from "../../../packages/renderers/core/src/view/KokoTable";
+import { type KokoPivotSlotProps, type KokoTableSlotPropsMap } from "../../../packages/table/slots";
+import { type KokoTableScreenProps } from "../../../packages/table/KokoTable";
 import type { VirtualPivotTableProps } from "#kit/virtual";
 
 interface SalesRow { idx: number; customer: string; amount: number | null; channel: string }

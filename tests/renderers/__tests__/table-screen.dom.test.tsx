@@ -4,7 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import { tableOptions, type TableDefinition } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { type TableBundle } from "kokotable/engine";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { ROW_SELECT_COLUMN_ID, ROW_NUMBER_COLUMN_ID, ROW_ACTIONS_COLUMN_ID, ROW_EXPAND_COLUMN_ID } from "kokotable/renderers/core";
 import { defineColumns } from "../../../packages/core/src/columns/defineColumns";
 import { makeColumns, rows, type Row } from "./fixture";

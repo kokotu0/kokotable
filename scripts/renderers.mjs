@@ -29,13 +29,13 @@ export const hasRegistry = availableKits.includes("shadcn") && existsSync(regist
 export const shadcnAliases = hasRegistry
   ? JSON.parse(readFileSync(registry, "utf8")).items.flatMap(item => item.files.map(file => ({
       find: "@/" + file.target.replace(/\.tsx$/, ""),
-      replacement: local("packages/renderers/core/src/view/" + file.path.slice(5)),
+      replacement: local("packages/table/" + file.path),
     })))
   : [];
 export const rendererAliases = [
   ...availableKits.map(name => ({ find: `kokotable/renderers/${name}`, replacement: local(`packages/renderers/${name}/src/index.ts`) })),
-  { find: "kokotable/table/virtual", replacement: local("packages/table-virtual.ts") },
-  { find: "kokotable/table", replacement: local("packages/table.ts") },
+  { find: "kokotable/table/virtual", replacement: local("packages/table/virtual.tsx") },
+  { find: "kokotable/table", replacement: local("packages/table/index.tsx") },
 ];
 if (demoKits.includes("shadcn")) {
   shadcnAliases.push(

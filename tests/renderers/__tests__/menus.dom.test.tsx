@@ -8,7 +8,7 @@ import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { columnMetaOf, contentSource, sortSource } from "kokotable/engine";
 import { KokoProvider, TableContent, type ColumnMenuItemDef, type RowMenuItemDef } from "#kit";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { makeColumns, rows, useScreen, type Row } from "./fixture";
 
 function Table(props: Partial<Omit<React.ComponentProps<typeof TableContent<Row>>, "table" | "content" | "sort">>) {

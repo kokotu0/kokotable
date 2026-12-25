@@ -5,7 +5,7 @@ import { defineColumns } from "../../../packages/core/src/columns/defineColumns"
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource } from "kokotable/engine";
 import { TableContent } from "#kit";
-import { withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
+import { withDisplayColumns } from "../../../packages/table/columns/displayColumns";
 
 interface Row { idx: number; channel: string; region: string; amount: number }
 const base = defineColumns<Row>([

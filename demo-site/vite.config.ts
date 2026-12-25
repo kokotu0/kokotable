@@ -23,8 +23,8 @@ const exampleFrame: Plugin = {
   enforce: "pre",
   resolveId(id, importer) {
     // 별칭(rendererAliases)이 먼저 돌면 소스 경로로 온다
-    const virtual = id === "kokotable/table/virtual" || id === pkg("table-virtual.ts");
-    if (!virtual && id !== "kokotable/table" && id !== pkg("table.ts")) return null;
+    const virtual = id === "kokotable/table/virtual" || id === pkg("table/virtual.tsx");
+    if (!virtual && id !== "kokotable/table" && id !== pkg("table/index.tsx")) return null;
     if (!importer || !/[\\/]src[\\/]examples[\\/](?:[^_\\/][^\\/]*[\\/][^\\/]+\.example\.tsx|landing[\\/]app[\\/]table\.tsx|_shared[\\/][^\\/]+)$/.test(importer.split("?")[0]!)) return null;
     return path.resolve(root, "src/examples/_frame", virtual ? "table-virtual.tsx" : "table.tsx");
   },

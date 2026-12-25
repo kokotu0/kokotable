@@ -6,7 +6,7 @@ import { defineColumns } from "../../../packages/core/src/columns/defineColumns"
 import { type ContentSource, type FieldErrors } from "kokotable/engine";
 import { contentSource, sortSource } from "kokotable/engine";
 import { ColumnVisibilityMenu, TableContent } from "#kit";
-import { TableErrorState } from "../../../packages/renderers/core/src/view/content/TableErrorFallback";
+import { TableErrorState } from "../../../packages/table/content/TableErrorFallback";
 import { isBadRequestError } from "kokotable/renderers/core";
 import { makeColumns, useScreen, type Row } from "./fixture";
 

@@ -12,8 +12,8 @@ export default defineConfig({
     alias: {
       // dist 가 아니라 소스를 본다 — 빌드 없이 최신 코드를 테스트한다
       ...Object.fromEntries([...rendererAliases, ...shadcnAliases].map(({ find, replacement }) => [find, replacement])),
-      "#kit/virtual": path.resolve(root, "packages/table-virtual.ts"),
-      "#kit": path.resolve(root, "packages/table.ts"),
+      "#kit/virtual": path.resolve(root, "packages/table/virtual.tsx"),
+      "#kit": path.resolve(root, "packages/table/index.tsx"),
       "kokotable/engine": path.resolve(root, "packages/core/src/engine.ts"),
       "kokotable/renderers/core": path.resolve(root, "packages/renderers/core/index.tsx"),
       "kokotable": path.resolve(root, "packages/core/src/index.ts"),

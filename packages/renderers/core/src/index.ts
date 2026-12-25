@@ -1,4 +1,4 @@
-// kokotable/renderers/core 의 이름 — 화면(view) · 키트 · shadcn 레지스트리 · 예제 · 시험이 쓰는 것만 적어 낸다.
+// kokotable/renderers/core 의 이름 — 표 화면(packages/table) · 키트 · shadcn 레지스트리 · 예제 · 시험이 쓰는 것만 적어 낸다.
 // 렌더러 계약(Renderer · defineRenderer · htmlRenderer)은 ../index.tsx 에 있다.
 
 // ── 코어 ──

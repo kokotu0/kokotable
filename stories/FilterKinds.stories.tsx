@@ -7,8 +7,8 @@ import { defineColumns, defineFilterKind, type TableColumnDefs } from "kokotable
 import { bundleOf, decodeUrlSearchState, encodeUrlSearchState, textKind, type FilterField, type FilterKindValue } from "kokotable/engine";
 import { describeFilter, decodeFilterValues, encodeFilterValues } from "kokotable/engine";
 import { KokoProvider, KokoTable, useKokoTable } from "#kit";
-import { FilterStatusContent } from "../packages/renderers/core/src/view/addons/FilterStatusModal";
-import { withEditor } from "../packages/renderers/core/src/view/filter/FilterInput";
+import { FilterStatusContent } from "../packages/table/addons/FilterStatusModal";
+import { withEditor } from "../packages/table/filter/FilterInput";
 import { makeRows, type SalesRow } from "./data";
 
 /**

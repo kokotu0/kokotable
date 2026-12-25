@@ -8,7 +8,7 @@ import { useClientTable } from "../../../packages/core/src/definition/useDefinit
 import { encodeUrlSearchState, type TableBundle } from "kokotable/engine";
 import { renderToString } from "react-dom/server";
 import { createTableMemoryStore, useTableMemory, reconcileTableMemory, restoreColumnOrder, forgetDisplayColumns, tableMemoryStore, ROW_EXPAND_COLUMN_ID, ROW_SELECT_COLUMN_ID, ROW_ACTIONS_COLUMN_ID, type TableMemoryStore } from "kokotable/renderers/core";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { VirtualKokoTable } from "#kit/virtual";
 import { useKokoTable } from "kokotable";
 import { bundleOf } from "kokotable/engine";

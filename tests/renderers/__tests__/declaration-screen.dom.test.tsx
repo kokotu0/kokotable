@@ -7,7 +7,7 @@ import { encodeUrlSearchState } from "kokotable/engine";
 import { tableOptions } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { KokoTable, KokoProvider, TableContent, TableRoot, FilterModalButton, SortControl, useKokoTable, useTableRoot, type EmptyStateProps, type KokoRegionProps } from "#kit";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { tableMemoryStore } from "kokotable/renderers/core";
 import { HtmlTable } from "kokotable/renderers/core";
 

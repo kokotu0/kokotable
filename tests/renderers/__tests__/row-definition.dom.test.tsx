@@ -7,7 +7,7 @@ import { configureTableDefaults } from "../../../packages/core/src/defaults";
 import { tableOptions, type TableDefinition } from "../../../packages/core/src/definition/types";
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { type TableBundle } from "kokotable/engine";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { ROW_ACTIONS_COLUMN_ID } from "kokotable/renderers/core";
 import { toSelectionSource } from "../../../packages/core/src/adapters/sources";
 import { makeColumns, makeRows, rows, type Row } from "./fixture";

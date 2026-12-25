@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { TableColumnDefs } from "kokotable";
 import { contentSource } from "kokotable/engine";
 import { SelectionBar, TableContent, type SelectionBarProps } from "#kit";
-import { expandColumn, rowNumberColumn, selectionColumn, withDisplayColumns } from "../../../packages/renderers/core/src/view/columns/displayColumns";
+import { expandColumn, rowNumberColumn, selectionColumn, withDisplayColumns } from "../../../packages/table/columns/displayColumns";
 import { makeColumns, makeRows, rows, useScreen, type Row } from "./fixture";
 
 describe("selectionColumn — 행 선택", () => {

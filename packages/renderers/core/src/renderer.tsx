@@ -7,9 +7,9 @@ import type { UseColumnMenuReturn } from "./columns/useColumnMenu";
 import type { KokoTableSlot, KokoPivotSlot } from "./slots";
 import type { KokoTableDefaults } from "./config";
 import type { RendererPrimitives } from "../index";
-import type { ViewParts } from "./view/parts";
+import type { ViewParts } from "../../../table/parts";
 import { useStableProps } from "./stableProps";
-import type { KokoTableRegionComponents } from "./view/KokoTable";
+import type { KokoTableRegionComponents } from "../../../table/KokoTable";
 
 /** 스타일과 부품에 전달하는 현재 자리의 상태. `T` 는 원본 행 — 표 하나의 `styles` 면 그 표의 행 타입, 앱 전체(Provider)면 `unknown`. */
 export interface RendererState<T = unknown> {

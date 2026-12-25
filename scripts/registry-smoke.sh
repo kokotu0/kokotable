@@ -90,7 +90,7 @@ for (const target of targets) {
 }
 const cli = entry => path.join(src, "components/kokotable", entry + ".tsx");
 // CLI 로 받은 파일 ↔ 같은 이름을 내는 npm 진입점
-const npmOf = { index: "table", virtual: "table-virtual", "shadcn-renderer": "renderers/shadcn/src/index" };
+const npmOf = { index: "table/index", virtual: "table/virtual", "shadcn-renderer": "renderers/shadcn/src/index" };
 const npm = entry => path.join(app, "node_modules/kokotable/dist", npmOf[entry] + ".d.ts");
 const entries = Object.keys(npmOf);
 const program = ts.createProgram(entries.flatMap(entry => [cli(entry), npm(entry)]), {

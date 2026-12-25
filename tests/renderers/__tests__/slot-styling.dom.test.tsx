@@ -8,8 +8,8 @@ import { useClientTable } from "../../../packages/core/src/definition/useDefinit
 import { contentSource } from "kokotable/engine";
 import { KokoProvider, TableContent, type KokoTableSlotProps, type PaginationProps, type TableContentProps } from "#kit";
 import { KOKO_SLOT_CLASSES } from "kokotable/renderers/core";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
-import { mergeSlotProps } from "../../../packages/renderers/core/src/view/slots";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
+import { mergeSlotProps } from "../../../packages/table/slots";
 import { makeColumns, makeRows, rows, useScreen, type Row } from "./fixture";
 
 const PINK = "rgb(252, 231, 243)";

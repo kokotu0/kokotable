@@ -6,7 +6,7 @@ import { type TableQueryFn } from "../../../packages/core/src/types/data";
 import { useServerTable } from "../../../packages/core/src/server/useServerTable";
 import { KokoProvider } from "#kit";
 import { EN_LABELS } from "kokotable/renderers/core";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
 import { makeColumns, makeRows, type Row } from "./fixture";
 import { selectedLabel } from "./selectMenu";
 

@@ -12,7 +12,7 @@
 
 ### `AddRowButton`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/content/EditFormDialog.tsx` · 안내: [애드온 › 컴포넌트 목록](guides/addons.md#컴포넌트-목록)
+컴포넌트 · 값 · `packages/table/content/EditFormDialog.tsx` · 안내: [애드온 › 컴포넌트 목록](guides/addons.md#컴포넌트-목록)
 
 표 위 '추가' — 편집 창을 빈 값으로 연다.
 
@@ -32,7 +32,7 @@ function AddRowButton<T extends RowData>(props: AddRowButtonProps<T>): JSX.Eleme
 
 ### `AppliedFiltersButton`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/addons/FilterStatusModal.tsx` · 안내: [애드온 › 적용된 조건 보기 — AppliedFiltersButton](guides/addons.md#적용된-조건-보기--appliedfiltersbutton)
+컴포넌트 · 값 · `packages/table/addons/FilterStatusModal.tsx` · 안내: [애드온 › 적용된 조건 보기 — AppliedFiltersButton](guides/addons.md#적용된-조건-보기--appliedfiltersbutton)
 
 적용 조건 단추 — 걸린 조건 수 배지, 누르면 조건 창. 초안이 남았으면 배지가 경고 색이 된다
 
@@ -59,7 +59,7 @@ function AppliedFiltersButton<T extends RowData>(props: AppliedFiltersButtonProp
 
 ### `CardContent`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/content/CardContent.tsx` · 안내: [모양 바꾸기 › 카드 그리기 — CardContent](guides/shapes.md#카드-그리기--cardcontent)
+컴포넌트 · 값 · `packages/table/content/CardContent.tsx` · 안내: [모양 바꾸기 › 카드 그리기 — CardContent](guides/shapes.md#카드-그리기--cardcontent)
 
 표 인스턴스 없이 조회 결과를 카드 격자로 표시한다.
 
@@ -82,7 +82,7 @@ function CardContent<T extends RowData>(props: CardContentProps<T>): JSX.Element
 
 ### `ColumnVisibilityMenu`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/content/ColumnVisibilityMenu.tsx` · 안내: [애드온 › 표에 넣기](guides/addons.md#표에-넣기)
+컴포넌트 · 값 · `packages/table/content/ColumnVisibilityMenu.tsx` · 안내: [애드온 › 표에 넣기](guides/addons.md#표에-넣기)
 
 열을 숨기거나 다시 보이고 시작 배치로 되돌린다.
 
@@ -104,7 +104,7 @@ function ColumnVisibilityMenu<T extends RowData>(props: ColumnVisibilityMenuProp
 
 ### `DateField`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/filter/inputs/DateInput.tsx` · 안내: [필터 개요 › 입력칸 직접 만들기 — filter.render](guides/filters.md#입력칸-직접-만들기--filterrender)
+컴포넌트 · 값 · `packages/table/filter/inputs/DateInput.tsx` · 안내: [필터 개요 › 입력칸 직접 만들기 — filter.render](guides/filters.md#입력칸-직접-만들기--filterrender)
 
 날짜 하나 — 글자 칸 + 달력 단추
 
@@ -130,7 +130,7 @@ function DateField(props: {
 
 ### `DateRangeField`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/filter/inputs/DateInput.tsx` · 안내: [필터 개요 › 입력칸 직접 만들기 — filter.render](guides/filters.md#입력칸-직접-만들기--filterrender)
+컴포넌트 · 값 · `packages/table/filter/inputs/DateInput.tsx` · 안내: [필터 개요 › 입력칸 직접 만들기 — filter.render](guides/filters.md#입력칸-직접-만들기--filterrender)
 
 시작 ~ 끝 두 칸 + 기간 달력 단추 하나 — 칸마다 단추를 두면 좁은 열에서 글자가 잘린다
 
@@ -158,7 +158,7 @@ function DateRangeField(props: {
 
 ### `DeleteConfirmDialog`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/content/EditFormDialog.tsx` · 안내: [편집 › 편집 창](guides/editing.md#편집-창)
+컴포넌트 · 값 · `packages/table/content/EditFormDialog.tsx` · 안내: [편집 › 편집 창](guides/editing.md#편집-창)
 
 삭제 확인 — 되돌릴 수 없는 일이라 한 번 묻는다.
 
@@ -178,7 +178,7 @@ function DeleteConfirmDialog(props: DeleteConfirmDialogProps): JSX.Element
 
 ### `EditFormDialog`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/content/EditFormDialog.tsx` · 안내: [편집 › 편집 창](guides/editing.md#편집-창)
+컴포넌트 · 값 · `packages/table/content/EditFormDialog.tsx` · 안내: [편집 › 편집 창](guides/editing.md#편집-창)
 
 열 선언으로 만든 편집 창 — 수정과 새 행이 같은 창을 쓴다.
 
@@ -203,7 +203,7 @@ function EditFormDialog<T extends RowData>(props: EditFormDialogProps<T>): JSX.E
 
 ### `ExportButtons`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/exporters/ExportButtons.tsx` · 안내: [내보내기 › 내보내기 버튼 — ExportButtons](guides/export.md#내보내기-버튼--exportbuttons)
+컴포넌트 · 값 · `packages/table/exporters/ExportButtons.tsx` · 안내: [내보내기 › 내보내기 버튼 — ExportButtons](guides/export.md#내보내기-버튼--exportbuttons)
 
 내보내기 메뉴 — CSV 는 늘, 엑셀 · PDF · 인쇄는 어댑터가 있을 때만. 기본은 지금 쪽이고, `all` 이면 조건에 맞는 전체,
 행을 골랐으면 고른 행만 내보내는 줄이 따로 생긴다. 실패하면 단추 옆에 이유를 적는다.
@@ -226,7 +226,7 @@ function ExportButtons<T extends RowData>(props: ExportButtonsProps<T>): JSX.Ele
 
 ### `FilterArea`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/filter/FilterArea.tsx` · 안내: [필터 구역 배치 › 필터 구역에 내용 더하기 — components.FilterArea](guides/filter-layout.md#필터-구역에-내용-더하기--componentsfilterarea)
+컴포넌트 · 값 · `packages/table/filter/FilterArea.tsx` · 안내: [필터 구역 배치 › 필터 구역에 내용 더하기 — components.FilterArea](guides/filter-layout.md#필터-구역에-내용-더하기--componentsfilterarea)
 
 필터 구역 — 필드마다 이름표 + 입력. 격자에서는 조건 줄이 쌓이는 입력을 요약 한 줄로 접는다(`isCompact`).
 표 없이 검색 상태만으로도 그려지므로 카드 · 차트 화면에서도 쓴다.
@@ -245,7 +245,7 @@ function FilterArea<T extends RowData>(props: FilterAreaProps<T>): JSX.Element
 
 ### `FilterInput`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/filter/FilterInput.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
+컴포넌트 · 값 · `packages/table/filter/FilterInput.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
 
 필드 하나를 그린다. 열의 직접 설정, 앱 입력기, kind 편집기, 내장 입력 순서로 고른다.
 
@@ -264,7 +264,7 @@ function FilterInput(props: { field: FilterField }): JSX.Element | null
 
 ### `FilterModalButton`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/addons/FilterModal.tsx` · 안내: [필터 구역 배치 › 필터 구역에 내용 더하기 — components.FilterArea](guides/filter-layout.md#필터-구역에-내용-더하기--componentsfilterarea)
+컴포넌트 · 값 · `packages/table/addons/FilterModal.tsx` · 안내: [필터 구역 배치 › 필터 구역에 내용 더하기 — components.FilterArea](guides/filter-layout.md#필터-구역에-내용-더하기--componentsfilterarea)
 
 검색 조건 편집 창을 여는 단추.
 
@@ -284,7 +284,7 @@ function FilterModalButton<T extends RowData>(props: FilterModalButtonProps<T>):
 
 ### `FilterStatusContent`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/addons/FilterStatusModal.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
+컴포넌트 · 값 · `packages/table/addons/FilterStatusModal.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
 
 지금 걸린 조건 — 전역 검색, 열 조건(초안과의 차이), 바로 걸리는 조건
 
@@ -306,7 +306,7 @@ function FilterStatusContent<T extends RowData>(props: FilterStatusContentProps<
 
 ### `FormulaColumnSection`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/formulaColumns/FormulaColumnSection.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
+컴포넌트 · 값 · `packages/table/formulaColumns/FormulaColumnSection.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
 
 필터 구역 안의 식 열 카드 줄과 "식 열 추가" 칸.
 
@@ -332,7 +332,7 @@ function FormulaColumnSection<T extends RowData>(props: FormulaColumnSectionProp
 
 ### `GroupingBar`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/grouping/GroupingBar.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
+컴포넌트 · 값 · `packages/table/grouping/GroupingBar.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
 
 표 위의 그룹 기준 막대 — 칩으로 순서를 바꾸고 빼며, 머리 칸을 끌어 놓아 더한다.
 
@@ -359,7 +359,7 @@ function GroupingBar<T extends RowData>(props: GroupingBarProps<T>): JSX.Element
 
 ### `GroupingSettingsButton`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/grouping/GroupingSettingsButton.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
+컴포넌트 · 값 · `packages/table/grouping/GroupingSettingsButton.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
 
 그룹 열의 위치, 묶음 크기와 집계 함수를 설정한다.
 
@@ -416,7 +416,7 @@ function HtmlTable<T>(props: HtmlTableProps<T>): JSX.Element
 
 ### `KokoProvider`
 
-컴포넌트 · `packages/renderers/core/src/view/provider/KokoProvider.tsx` · 안내: [덮어쓰기와 확장 › 앱 전체에 적용하기 — KokoProvider](customization.md#앱-전체에-적용하기--kokoprovider)
+컴포넌트 · `packages/table/provider/KokoProvider.tsx` · 안내: [덮어쓰기와 확장 › 앱 전체에 적용하기 — KokoProvider](customization.md#앱-전체에-적용하기--kokoprovider)
 
 앱 하나에 한 번 — 아래의 모든 표가 같은 문구 · 기본값 · 자리 class 를 본다.
 표마다 다르게 줄 것은 `<KokoTable labels classNames>` 로 그 표에만 얹는다.
@@ -448,7 +448,7 @@ function KokoProvider<T extends RowData = unknown>(props: KokoProviderProps<T>):
 
 ### `KokoTable`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/KokoTable.tsx` · 안내: [KokoTable props](guides/table-screen.md)
+컴포넌트 · 값 · `packages/table/KokoTable.tsx` · 안내: [KokoTable props](guides/table-screen.md)
 
 선택한 키트의 부품으로 표를 그린다.
 
@@ -475,7 +475,7 @@ function KokoTable<T extends RowData = Row>(props: KokoTableProps<T>): JSX.Eleme
 
 ### `MultiSelectFilterInput`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/filter/inputs/SelectFilterInput.tsx` · 안내: [참거짓 필터 › 여러 상태를 함께 고르기](guides/filters-boolean.md#여러-상태를-함께-고르기)
+컴포넌트 · 값 · `packages/table/filter/inputs/SelectFilterInput.tsx` · 안내: [참거짓 필터 › 여러 상태를 함께 고르기](guides/filters-boolean.md#여러-상태를-함께-고르기)
 
 여러 값 고르기 — tablecn 의 면(facet) 필터: 체크 상자 목록 + 고른 값 배지 + 지우기
 
@@ -495,7 +495,7 @@ function MultiSelectFilterInput(props: { field: FilterField; compact?: boolean }
 
 ### `OperatorMenu`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/filter/inputs/OperatorMenu.tsx` · 안내: [필터 개요 › 입력칸 직접 만들기 — filter.render](guides/filters.md#입력칸-직접-만들기--filterrender)
+컴포넌트 · 값 · `packages/table/filter/inputs/OperatorMenu.tsx` · 안내: [필터 개요 › 입력칸 직접 만들기 — filter.render](guides/filters.md#입력칸-직접-만들기--filterrender)
 
 연산자 바꾸기 단추. 고를 것이 하나뿐이어도 같은 크기의 자리를 남긴다 —
 필터 한 줄에서 이 칸이 빠지면 그 필드만 입력 시작점이 어긋난다.
@@ -519,7 +519,7 @@ function OperatorMenu(props: OperatorMenuProps): JSX.Element
 
 ### `Pagination`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/pagination/Pagination.tsx` · 안내: [애드온 › 표에 넣기](guides/addons.md#표에-넣기)
+컴포넌트 · 값 · `packages/table/pagination/Pagination.tsx` · 안내: [애드온 › 표에 넣기](guides/addons.md#표에-넣기)
 
 현재 쪽과 전체 건수를 보여 주고 쪽 번호와 크기를 바꾼다.
 
@@ -537,7 +537,7 @@ function Pagination<T extends RowData>(props: PaginationProps<T>): JSX.Element
 
 ### `PivotChart`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/pivot/PivotChart.tsx` · 안내: [피벗 색칠 · 차트 › PivotChart 속성](guides/pivot-visuals.md#pivotchart-속성)
+컴포넌트 · 값 · `packages/table/pivot/PivotChart.tsx` · 안내: [피벗 색칠 · 차트 › PivotChart 속성](guides/pivot-visuals.md#pivotchart-속성)
 
 세로 · 가로 막대 · 쌓은 막대 · 묶은 막대 · 선 · 면적 차트. 히트맵 추천은 칸을 색칠한 피벗 표로 대신한다.
 
@@ -570,7 +570,7 @@ function PivotChart(props: PivotChartProps): JSX.Element
 
 ### `PivotConfigPanel`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/pivot/PivotConfigPanel.tsx` · 안내: [피벗 설정 패널 › 설정 패널 — PivotConfigPanel](guides/pivot-panel.md#설정-패널--pivotconfigpanel)
+컴포넌트 · 값 · `packages/table/pivot/PivotConfigPanel.tsx` · 안내: [피벗 설정 패널 › 설정 패널 — PivotConfigPanel](guides/pivot-panel.md#설정-패널--pivotconfigpanel)
 
 피벗 축 · 값 · 집계 조건과 데이터 필터를 고치는 패널. 네 키트에서 같은 모양이고 부품만 키트 것이다.
 
@@ -608,7 +608,7 @@ function PivotConfigPanel<T extends RowData>(props: PivotConfigPanelProps<T>): J
 
 ### `PivotCriteria`
 
-컴포넌트 · `packages/renderers/core/src/view/pivot/PivotCriteria.tsx`
+컴포넌트 · `packages/table/pivot/PivotCriteria.tsx`
 
 집계 조건 · 정렬 · 기간 비교 편집기. `header` 를 주면 그 열의 집계 조건만 고친다.
 
@@ -632,7 +632,7 @@ function PivotCriteria(props: PivotCriteriaProps): JSX.Element
 
 ### `PivotTable`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/pivot/PivotTable.tsx` · 안내: [피벗 › 피벗 표 꾸미기 — PivotTable](guides/pivot.md#피벗-표-꾸미기--pivottable)
+컴포넌트 · 값 · `packages/table/pivot/PivotTable.tsx` · 안내: [피벗 › 피벗 표 꾸미기 — PivotTable](guides/pivot.md#피벗-표-꾸미기--pivottable)
 
 열과 행으로 교차 집계한 결과를 펼치거나 접어 본다.
 
@@ -652,7 +652,7 @@ function PivotTable(props: PivotTableInternalProps): JSX.Element
 
 ### `PivotView`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/pivot/PivotView.tsx` · 안내: [피벗 설정 패널 › 결과 화면 — PivotView](guides/pivot-panel.md#결과-화면--pivotview)
+컴포넌트 · 값 · `packages/table/pivot/PivotView.tsx` · 안내: [피벗 설정 패널 › 결과 화면 — PivotView](guides/pivot-panel.md#결과-화면--pivotview)
 
 피벗 결과 머리(제목 · 값 고르기 · 표/차트 전환)와 표 또는 차트.
 
@@ -699,7 +699,7 @@ function PivotView<T extends RowData>(props: PivotViewProps<T>): JSX.Element
 
 ### `PresetBar`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/addons/PresetBar.tsx` · 안내: [프리셋 · URL · 기억 › 프리셋 — usePresets](guides/presets-url.md#프리셋--usepresets)
+컴포넌트 · 값 · `packages/table/addons/PresetBar.tsx` · 안내: [프리셋 · URL · 기억 › 프리셋 — usePresets](guides/presets-url.md#프리셋--usepresets)
 
 저장한 검색 조건(프리셋) 칩 막대 — 눌러 적용, 점 세 개로 덮어쓰기 · 이름 바꾸기 · 기본 · 지우기.
 
@@ -727,7 +727,7 @@ function PresetBar(props: PresetBarProps): JSX.Element
 
 ### `RowEditActions`
 
-컴포넌트 · `packages/renderers/core/src/view/content/EditFormDialog.tsx`
+컴포넌트 · `packages/table/content/EditFormDialog.tsx`
 
 행 끝 '수정' · '삭제', row 방식 편집 중에는 '저장' · '취소' — 아이콘만 두지 않고 글자로 쓴다.
 
@@ -744,7 +744,7 @@ function RowEditActions<T extends RowData>(props: { row: Row<T> }): JSX.Element 
 
 ### `SearchBar`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/toolbar/SearchField.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
+컴포넌트 · 값 · `packages/table/toolbar/SearchField.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
 
 검색 · 초기화 단추 줄. 단추 방식이면 고친 조건이 있을 때 검색 단추에 테두리를 더하고,
 자동 방식이면 검색 단추 대신 안내 문구를 둔다.
@@ -763,7 +763,7 @@ function SearchBar<T extends RowData = RowData>(props: SearchBarProps<T>): JSX.E
 
 ### `SearchField`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/toolbar/SearchField.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
+컴포넌트 · 값 · `packages/table/toolbar/SearchField.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
 
 전역 검색 칸 — 모든 열에서 찾는다. 조회 대기 중이면 칸 끝에 도는 표시
 
@@ -781,7 +781,7 @@ function SearchField<T extends RowData>(props: SearchFieldProps<T>): JSX.Element
 
 ### `SelectionBar`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/content/SelectionBar.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
+컴포넌트 · 값 · `packages/table/content/SelectionBar.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
 
 행을 고르면 표 위에 뜨는 막대 — 전체 선택 상자 · 선택 수 · 작업 · 해제.
 
@@ -805,7 +805,7 @@ function SelectionBar<T extends RowData>(props: SelectionBarProps<T>): JSX.Eleme
 
 ### `ShareMenu`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/addons/ShareMenu.tsx` · 안내: [애드온 › 표에 넣기](guides/addons.md#표에-넣기)
+컴포넌트 · 값 · `packages/table/addons/ShareMenu.tsx` · 안내: [애드온 › 표에 넣기](guides/addons.md#표에-넣기)
 
 지금 검색 조건이 담긴 주소를 복사한다 — 클립보드가 막히면 주소를 창에 띄워 직접 복사하게 한다.
 
@@ -825,7 +825,7 @@ function ShareMenu(props: ShareMenuProps): JSX.Element
 
 ### `SideFilterLayout`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/TableLayout.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
+컴포넌트 · 값 · `packages/table/TableLayout.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
 
 필터를 옆 패널로 뺀다 — 접으면 세로 탭, 좁은 화면에서는 가로 막대.
 
@@ -843,7 +843,7 @@ function SideFilterLayout(props: SideFilterLayoutProps): JSX.Element
 
 ### `SortControl`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/content/SortControl.tsx` · 안내: [정렬 › 헤더 없는 화면 — SortControl](guides/sorting.md#헤더-없는-화면--sortcontrol)
+컴포넌트 · 값 · `packages/table/content/SortControl.tsx` · 안내: [정렬 › 헤더 없는 화면 — SortControl](guides/sorting.md#헤더-없는-화면--sortcontrol)
 
 표 헤더와 같은 정렬 원천으로 카드·차트의 정렬 기준과 순서를 조작한다.
 
@@ -861,7 +861,7 @@ function SortControl<T extends RowData>(props: SortControlProps<T>): JSX.Element
 
 ### `TableContent`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/content/TableContent.tsx` · 안내: [모양 바꾸기 › 앱의 모든 표에 적용하기](guides/shapes.md#앱의-모든-표에-적용하기)
+컴포넌트 · 값 · `packages/table/content/TableContent.tsx` · 안내: [모양 바꾸기 › 앱의 모든 표에 적용하기](guides/shapes.md#앱의-모든-표에-적용하기)
 
 표 본문
 
@@ -879,7 +879,7 @@ function TableContent<T extends RowData>(props: TableContentProps<T>): JSX.Eleme
 
 ### `TableRoot`
 
-컴포넌트 · `packages/renderers/core/src/view/TableRoot.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
+컴포넌트 · `packages/table/TableRoot.tsx` · 안내: [KokoTable props › 위치 옮기기 — TableRoot](guides/table-screen.md#위치-옮기기--tableroot)
 
 부품을 원하는 자리에 놓는 표 — 안의 부품이 prop 없이 이 표를 쓴다. 넘긴 prop 이 이긴다.
 
@@ -909,7 +909,7 @@ function TableRoot<T extends RowData>(props: TableRootProps<T>): JSX.Element
 
 ### `TopFilterLayout`
 
-컴포넌트 · 값 · `packages/renderers/core/src/view/TableLayout.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
+컴포넌트 · 값 · `packages/table/TableLayout.tsx` · 안내: [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot)
 
 필터 / 본문 / 쪽 나눔을 세로로 쌓는다. `collapsible` 이면 필터 틀 머리를 눌러 접는다.
 

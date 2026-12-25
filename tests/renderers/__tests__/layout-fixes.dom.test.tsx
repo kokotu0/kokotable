@@ -5,8 +5,8 @@ import { tableOptions, type TableDefinition } from "../../../packages/core/src/d
 import { useClientTable } from "../../../packages/core/src/definition/useDefinition";
 import { contentSource } from "kokotable/engine";
 import { KokoProvider, SideFilterLayout, TableContent } from "#kit";
-import { KokoTableScreen } from "../../../packages/renderers/core/src/view/KokoTable";
-import { expandColumn } from "../../../packages/renderers/core/src/view/columns/displayColumns";
+import { KokoTableScreen } from "../../../packages/table/KokoTable";
+import { expandColumn } from "../../../packages/table/columns/displayColumns";
 import { VirtualKokoTable } from "#kit/virtual";
 import { useKokoTable } from "kokotable";
 import { makeColumns, makeRows, rows, useScreen, type Row } from "./fixture";
