@@ -24,7 +24,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Session, SQLModel, select
 
 from kokotable_server.errors import HTTPException
-from kokotable_server.tree import ALL_ROWS, Node, as_conditions, fresh_lists, loads, shows_deleted, tree
+from kokotable_server.tree import ALL_ROWS, Node, as_conditions, fresh_lists, loads, only_tied, shows_deleted, tree
 
 M = TypeVar("M", bound=SQLModel)
 T = TypeVar("T")
@@ -42,13 +42,13 @@ class Records(Generic[M]):
 
         def read() -> M:
             with fresh_lists(session):
-                return self._one(session, key, [*state, *as_conditions(where)], loads(self.root, shown))
+                return self._one(session, key, [*state, *self._scope(where)], loads(self.root, shown))
 
         return _ask(read)
 
     def create(self, session: Session, data: BaseModel, *, where: Any = ALL_ROWS, **values: Any) -> Any:
         """`values`: 서버가 정하는 칸. 입력 모델에 같은 칸이 있어도 이 값을 넣는다."""
-        conditions, row = as_conditions(where), self.model()
+        conditions, row = self._scope(where), self.model()
         columns = {name: column for name, column in self.root.columns.items() if name not in (self.root.deleted, self.root.version)}
         for name, value in values.items():
             if name not in columns:
@@ -81,7 +81,7 @@ class Records(Generic[M]):
     def delete(self, session: Session, key: Any, *, where: Any = ALL_ROWS, version: Optional[int] = None) -> None:
         """표시가 있으면 이 행에만 표시하고 줄은 그대로 둔다. 표시가 없으면 정말로 지운다."""
         with _all_or_nothing(session, self.model, key):
-            row = self._open(session, key, as_conditions(where), version)
+            row = self._open(session, key, self._scope(where), version)
             _remove(session, self.root, row)
             _ask(session.flush)
 
@@ -89,10 +89,15 @@ class Records(Generic[M]):
         if not self.root.deleted:
             raise ValueError(f"{self.model.__name__}: Deleted 표시가 없어 되돌릴 수 없습니다")
         with _all_or_nothing(session, self.model, key):
-            row = self._open(session, key, as_conditions(where), version, gone=True)
+            row = self._open(session, key, self._scope(where), version, gone=True)
             setattr(row, self.root.deleted, False)
             _ask(session.flush)
             return self._key(row)
+
+    def _scope(self, where: Any) -> list:
+        conditions = as_conditions(where)
+        only_tied(select(self.model).where(*conditions))
+        return conditions
 
     def _key(self, row: M) -> Any:
         key = tuple(getattr(row, name) for name in self.root.key)
@@ -143,7 +148,7 @@ class Records(Generic[M]):
     def _save(
         self, session: Session, key: Any, data: BaseModel, where: Any, version: Optional[int], *, whole: bool
     ) -> Any:
-        conditions = as_conditions(where)
+        conditions = self._scope(where)
         with _all_or_nothing(session, self.model, key):
             row = self._open(session, key, conditions, version, options=_named(self.root, [data]))
             with session.no_autoflush:  # 덜 채운 행이 먼저 나가면 DB 의 거절이 409 로 바뀌지 않는다

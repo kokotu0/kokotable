@@ -2,6 +2,10 @@
 
 깨지는 변경과 소비 앱이 손대야 하는 것만 적는다.
 
+## 서버 — 아직 내지 않음
+
+- **깨짐: Python 의 행 범위가 표와 이어지지 않은 테이블을 보면 `ValueError` 다.** 주문 표에 `where=Customer.name == "김하늘"` 을 넘기면 그런 고객이 있기만 해도 모든 주문이 나갔다. 목록 · 건수 · 그룹 · 피벗 · `select` · `Records` 가 모두 그랬다. `Order.customer.has(Customer.name == "김하늘")` 로 적거나 `select(Order).join(Order.customer)` 로 잇는다. `Order.customer_idx == Customer.idx` 를 함께 적은 조건은 그대로 된다. `TableQuery(select(Order).where(...))` 에 적은 조건도 같고, 선언할 때 오류가 난다. [안내](demo-site/docs/guides/row-scope.md)
+
 ## 1.4.0 (2026-12-25) — 편집 · 선택이 다른 기록으로 새지 않음 · 틀리지 않는 합계
 
 **깨지는 변경이 있다.** 아래에 "깨짐" 으로 적은 합계의 타입이다. 행 id 가 없는 표는 편집과 선택이 전보다 자주 풀리니 `rowId` 를 적는다.

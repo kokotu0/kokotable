@@ -5,7 +5,7 @@ from typing import Annotated, Any, Iterator, List, Optional
 
 import pytest
 from pydantic import model_validator
-from sqlalchemy import ForeignKey, event, func, union_all
+from sqlalchemy import ForeignKey, and_, event, func, or_, union_all
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import aliased, joinedload, registry, selectinload
 from sqlalchemy.pool import StaticPool
@@ -623,6 +623,89 @@ def test_a_select_of_columns_keeps_the_marks_and_the_scope(db: Session) -> None:
     assert {row["status"]: row["total"] for row in rows(totals.run(db, with_deleted=True))} == {"완료": 40, "대기": 50}
     sold = TableQuery(select(Line.product, Order.order_no).join(Line.order))
     assert {(row["product"], row["order_no"]) for row in rows(sold.run(db))} == {("책상", "A"), ("의자", "B"), ("책상", "C")}
+
+
+GROUPED = req(grouping=["status"], groupExpansion={"path": [], "offset": 0, "limit": 10})
+BY_STATUS = PivotSpec.model_validate(
+    {"axes": [[{"source": "status"}], []], "values": [{"source": "amount", "agg": "SUM"}]}
+)
+
+
+def tied_by_hand() -> Any:
+    own = aliased(Buyer)
+    return [Order.buyer_idx == own.idx, own.name == "가람"]
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        lambda: Order.buyer.has(Buyer.name == "가람"),
+        lambda: Order.buyer_idx.in_(select(Buyer.idx).where(Buyer.name == "가람")),
+        lambda: [Order.buyer_idx == Buyer.idx, Buyer.name == "가람"],
+        lambda: and_(Buyer.name == "가람", Order.buyer_idx == Buyer.idx),
+        tied_by_hand,
+    ],
+)
+def test_a_scope_on_a_tied_table_narrows_every_answer(db: Session, scope: Any) -> None:
+    assert nos(ORDERS.run(db, where=scope())) == ["A"]
+    assert [node.count for node in ORDERS.run(db, GROUPED, where=scope()).groups.nodes] == [1]
+    assert ORDERS.pivot(db, BY_STATUS, where=scope()).total_source_rows == 1
+    assert [row.order_no for row in db.exec(ORDERS.select(where=scope())).all()] == ["A"]
+    assert Records(Order).get(db, 1, where=scope()).order_no == "A"
+    with pytest.raises(HTTPException) as error:
+        Records(Order).get(db, 2, where=scope())
+    assert error.value.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        lambda: Buyer.name == "가람",
+        lambda: [Order.status == "완료", Buyer.name == "가람"],
+        lambda: aliased(Buyer).name == "가람",
+        lambda: or_(Order.buyer_idx == Buyer.idx, Order.status == "완료"),
+        lambda: [Buyer.idx == Line.idx, Buyer.name == "가람"],
+    ],
+)
+def test_a_scope_on_a_loose_table_is_an_error_not_every_row(db: Session, scope: Any) -> None:
+    """`FROM order, buyer` 는 가람이 있기만 하면 모든 주문을 준다."""
+    columns = TableQuery(select(Order.status, func.sum(Order.amount).label("total")).group_by(Order.status))
+    records = Records(Order)
+
+    class New(SQLModel):
+        order_no: str = "새 주문"
+        status: str = "대기"
+
+    for run in (
+        lambda: ORDERS.run(db, where=scope()),
+        lambda: ORDERS.run(db, GROUPED, where=scope()),
+        lambda: ORDERS.pivot(db, BY_STATUS, where=scope()),
+        lambda: ORDERS.select(where=scope()),
+        lambda: columns.run(db, where=scope()),
+        lambda: records.get(db, 2, where=scope()),
+        lambda: records.create(db, New(), where=scope()),
+        lambda: records.update(db, 2, New(), where=scope()),
+        lambda: records.patch(db, 2, New(status="완료"), where=scope()),
+        lambda: records.delete(db, 2, where=scope()),
+        lambda: records.restore(db, 3, where=scope()),
+    ):
+        with pytest.raises(ValueError, match="이어지지 않은 테이블을 봅니다 — buyer"):
+            run()
+    assert nos(ORDERS.run(db)) == ["B", "A"]
+
+
+def test_a_loose_table_in_the_select_is_an_error_when_declared(db: Session) -> None:
+    for statement in (select(Order), select(Order.order_no)):
+        with pytest.raises(ValueError, match="buyer"):
+            TableQuery(statement.where(Buyer.name == "가람"))
+    joined = TableQuery(select(Order).join(Order.buyer).where(Buyer.name == "가람"))
+    assert nos(joined.run(db)) == ["A"]
+    assert nos(TableQuery(select(Order).join(Order.buyer)).run(db, where=Buyer.name == "가람")) == ["A"]
+
+
+def test_a_scope_may_read_rows_made_from_the_tables_own_column(db: Session) -> None:
+    letters = func.json_each(func.json_array(Order.status)).table_valued("value")
+    assert nos(ORDERS.run(db, where=letters.c.value == "완료")) == ["B", "A"]
 
 
 def test_an_outer_join_adds_only_the_lines_that_are_not_deleted(db: Session) -> None:

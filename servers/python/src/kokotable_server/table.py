@@ -34,7 +34,7 @@ from kokotable_server.query.scope import (
 )
 from kokotable_server.request import QueryBody, QueryResult, SourceRequest, TableRequest, narrow
 from kokotable_server.serialize import LabelledRow, TableResponse, TableResponseMeta
-from kokotable_server.tree import ALL_ROWS, as_conditions, fresh_lists, hide_deleted, shows_deleted, tree
+from kokotable_server.tree import ALL_ROWS, as_conditions, fresh_lists, hide_deleted, only_tied, shows_deleted, tree
 from pydantic import BaseModel
 from sqlalchemy import Select, SelectBase
 from sqlalchemy import inspect as sa_inspect
@@ -296,7 +296,7 @@ class TableQuery:
             if conditions:
                 raise ValueError("union 으로 만든 표에는 where 를 걸 수 없습니다. select(union.subquery()) 로 감싸 줍니다")
             return self.statement
-        statement = self.statement.where(*conditions)
+        statement = only_tied(self.statement.where(*conditions))
         if self._entity is None:
             return statement
         root = tree(sa_inspect(self._entity).mapper.class_)

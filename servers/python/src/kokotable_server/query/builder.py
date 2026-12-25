@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from kokotable_server.errors import HTTPException
-from kokotable_server.tree import ALL_ROWS, Node, as_conditions, hide_deleted, loads, shows_deleted, tree
+from kokotable_server.tree import ALL_ROWS, Node, as_conditions, hide_deleted, loads, only_tied, shows_deleted, tree
 from sqlalchemy import BigInteger, ColumnElement, Integer, Label, Select, SelectBase, UnaryExpression, and_, cast, func, tuple_
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import aliased
@@ -122,6 +122,7 @@ class QueryBuilder(
             conditions = [live(condition) for condition in conditions]
             if not self._shows_deleted(model):
                 conditions.extend(root.live(model))
+        only_tied(self.base.where(*conditions))
         self.model = model
         self.session = session
         self.group_aggregations: Mapping[str, GroupAggregation] = {}

@@ -8,12 +8,13 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any, Callable, Iterable, Iterator, List, Optional, Union
 
-from sqlalchemy import Boolean, Column, Integer, Join, and_, inspect, literal
+from sqlalchemy import Boolean, Column, Integer, Join, Select, and_, inspect, literal
 from sqlalchemy.orm import ONETOMANY, RelationshipProperty, Session, selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm.collections import collection_adapter
-from sqlalchemy.sql import ClauseElement, visitors
-from sqlalchemy.sql.selectable import AliasedReturnsRows, FromGrouping
+from sqlalchemy.sql import ClauseElement, operators, visitors
+from sqlalchemy.sql.elements import BinaryExpression, BooleanClauseList, ColumnClause, Grouping
+from sqlalchemy.sql.selectable import AliasedReturnsRows, FromGrouping, Lateral, TableValuedAlias
 
 from kokotable_server.marks import Deleted, Mark, Version, marked
 
@@ -43,6 +44,56 @@ def as_conditions(where: Any) -> List[Any]:
             "모든 행을 보여 줄 때는 ALL_ROWS 하나만 적습니다"
         )
     return conditions
+
+
+def _name(table: Any) -> str:
+    while isinstance(table, AliasedReturnsRows):  # `aliased(Customer)` 의 이름은 SQL 을 만들 때 정해진다
+        table = table.element
+    return str(getattr(table, "name", None) or "서브쿼리")
+
+
+def only_tied(statement: Select) -> Select:
+    """조건이 표와 이어지지 않은 테이블을 보면 ValueError.
+
+    `select(Order).where(Customer.name == "김하늘")` 은 `FROM order, customer` 가 된다. 그런 고객이 하나라도 있으면 조건이 늘 맞아
+    행 범위가 말없이 풀린다. 조인했거나, 조건에서 `Order.customer_idx == Customer.idx` 처럼 이었으면 그대로 쓴다.
+    """
+    pulled = {table for condition in statement._where_criteria for table in condition._from_objects}
+    if not pulled:
+        return statement
+    bare = statement._generate()
+    bare._where_criteria = ()
+    tied = {table for source in bare.get_final_froms() for table in source._from_objects}
+    if pulled <= tied:
+        return statement
+
+    links: list[set] = []
+
+    def link(condition: Any) -> None:
+        if isinstance(condition, BooleanClauseList) and condition.operator is operators.and_:
+            for part in condition.clauses:
+                link(part.element if isinstance(part, Grouping) else part)
+        # OR 안의 비교는 안 맞아도 행이 나오므로 이은 것으로 치지 않는다
+        elif isinstance(condition, BinaryExpression) and operators.is_comparison(condition.operator):
+            links.extend(
+                {one, other} for one in condition.left._from_objects for other in condition.right._from_objects
+            )
+
+    for condition in statement._where_criteria:
+        link(condition)
+    for table in pulled:
+        if isinstance(table, (Lateral, TableValuedAlias)):  # `json_each(Order.tags)` 처럼 표의 열을 읽어 만든 행
+            read = [item.table for item in visitors.iterate(table.element) if isinstance(item, ColumnClause)]
+            links.extend({table, source} for source in read if source is not None)
+    while reached := [pair for pair in links if pair & tied and not pair <= tied]:
+        tied = tied.union(*reached)
+    if loose := pulled - tied:
+        names = ", ".join(sorted(map(_name, loose)))
+        raise ValueError(
+            f"조건이 표와 이어지지 않은 테이블을 봅니다 — {names}. 그대로 실행하면 조건과 상관없이 모든 행이 나갑니다. "
+            "관계로 적거나(Order.customer.has(Customer.name == ...)) select 에서 join 합니다"
+        )
+    return statement
 
 
 def shows_deleted(with_deleted: Union[bool, Iterable[type]]) -> Callable[[type], bool]:
