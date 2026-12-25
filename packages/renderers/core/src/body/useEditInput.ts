@@ -389,14 +389,18 @@ export function useDateEditInput({
   const commit = (nextDate = date, nextTime = time) => {
     // 덜 채운 날짜를 지운 것으로 보지 않는다(위 useEditInput 과 같은 까닭)
     const incomplete = unreadable();
+    const bad = { date: incomplete.some((input) => input.type !== "time"), time: incomplete.some((input) => input.type === "time") };
     if (incomplete.length > 0 && persistent && !boxRef.current!.querySelector(":focus")) {
+      // 읽지 못한 쪽만 되돌리고, 온전히 친 쪽은 확정한다. 날짜가 비면 시각만 남을 수 없어 함께 되돌린다
       const [day = "", clock = ""] = committed.current?.split(" ") ?? [initial.date, initial.time];
       rewrite(day, clock);
-      setDate(day); setTime(clock); setInvalid({ date: false, time: false });
-      return;
+      if (bad.date) nextDate = day;
+      if (bad.time || nextDate === "") nextTime = clock;
+      setDate(nextDate); setTime(nextTime); setInvalid({ date: false, time: false });
+    } else {
+      setInvalid(bad);
+      if (incomplete.length > 0) return;
     }
-    setInvalid({ date: incomplete.some((input) => input.type !== "time"), time: incomplete.some((input) => input.type === "time") });
-    if (incomplete.length > 0) return;
     const stamp = `${nextDate} ${withTime ? nextTime : ""}`;
     const original = nextDate === initial.date && (!withTime || nextTime === initial.time);
     const unchanged = original && committed.current === null;

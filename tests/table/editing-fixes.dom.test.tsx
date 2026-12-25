@@ -294,6 +294,34 @@ describe("브라우저가 읽지 못한 글", () => {
     expect(input.getAttribute("aria-invalid")).toBe("false");
   });
 
+  it.each([
+    ["빈 칸의 시각을 덜 채우면 친 날짜는", null, "2026-12-24", "", ["2026-12-24T00:00"], ["2026-12-24", "00:00"]],
+    ["시각을 덜 채우면 고친 날짜와 원래 시각은", "2026-01-05T10:30", "2026-12-24", "", ["2026-12-24T10:30"], ["2026-12-24", "10:30"]],
+    ["날짜를 덜 채우면 고친 시각과 원래 날짜는", "2026-01-05T10:30", "", "11:00", ["2026-01-05T11:00"], ["2026-01-05", "11:00"]],
+    ["빈 칸의 날짜를 덜 채우면 시각만 남지", null, "", "11:00", [], ["", ""]],
+  ])("늘 떠 있는 일시 칸 — %s 남거나 확정된다", (_name, original, date, time, saved, shown) => {
+    const onCommit = vi.fn();
+    function Editor() {
+      const [value, setValue] = useState<unknown>(original);
+      const input = useDateEditInput({ value, withTime: true, autoFocus: false, persistent: true, onCommit: (next) => { onCommit(next); setValue(next); } });
+      return (
+        <div ref={input.boxRef} onBlur={() => input.commit()}>
+          <input type="date" aria-label="날짜" value={input.date} onChange={(e) => input.onDateChange(e.target.value)} />
+          <input type="time" aria-label="시각" value={input.time} onChange={(e) => input.setTime(e.target.value)} />
+        </div>
+      );
+    }
+    render(<Editor />);
+    const parts = [screen.getByLabelText<HTMLInputElement>("날짜"), screen.getByLabelText<HTMLInputElement>("시각")] as const;
+    [date, time].forEach((text, i) => {
+      if (text) fireEvent.change(parts[i]!, { target: { value: text } });
+      else empty(parts[i]!, true);
+    });
+    fireEvent.blur(parts[1]);
+    expect(onCommit.mock.calls.map(([value]) => value)).toEqual(saved);
+    expect(parts.map((input) => input.value)).toEqual(shown);
+  });
+
   it("덜 채운 날짜만 알리고, 비어 있던 시각은 알리지 않는다", () => {
     function Custom() {
       const { boxRef, date, time, commit, onDateChange, setTime, invalidDate, invalidTime } = useDateEditInput({
