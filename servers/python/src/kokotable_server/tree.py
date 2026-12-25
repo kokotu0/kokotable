@@ -110,6 +110,8 @@ class Node:
         column = self.columns.get(name) if name else None
         if name and (column is None or not isinstance(column.type, Integer)):
             raise ValueError(f"{self.model.__name__}.{name}: 판은 테이블의 정수 열에만 답니다")
+        if name and (column.nullable or (column.default is None and column.server_default is None)):
+            raise ValueError(f"{self.model.__name__}.{name}: 판은 비울 수 없고 기본값이 있어야 합니다. Field(default=1, version=True) 로 답니다")
         return name
 
     def _marked(self, mark: Mark) -> Optional[str]:

@@ -13,7 +13,7 @@
 
 ## 다음 서버 판 (아직 내지 않음) — 네 백엔드 함께
 
-- **깨짐: Python 의 `Records` 가 판을 모델의 표시로 안다.** `Records(Order, version="version")` 를 `Records(Order)` 로 바꾸고 모델의 열을 `version: int = Field(default=1, version=True)` 로 적는다. 그대로 두면 `TypeError` 다. 표시가 달린 줄은 문서를 거쳐 고쳐도 판이 오른다. [안내](demo-site/docs/guides/records.md#모델)
+- **깨짐: Python 의 `Records` 가 판을 모델의 표시로 안다.** `Records(Order, version="version")` 를 `Records(Order)` 로 바꾸고 모델의 열을 `version: int = Field(default=1, version=True)` 로 적는다. 그대로 두면 `TypeError` 다. 열이 비울 수 있거나 기본값이 없으면 만들 때 `ValueError` 다. 표시가 달린 줄은 문서를 거쳐 고쳐도 판이 오른다. [안내](demo-site/docs/guides/records.md#모델)
 - **깨짐: Python 의 `Records` 가 저장한 뒤에도 `where` 를 본다.** 저장해서 `where` 를 벗어나는 값은 403 이다. 전에는 입력 모델에 회사 번호가 있으면 주문을 남의 회사로 옮길 수 있었다. `where=Order.status == "대기"` 처럼 바꿀 값으로 거르던 앱은 그 확인을 [업무 규칙](demo-site/docs/guides/records.md#업무-규칙-더하기)으로 옮긴다. 조건이 있으면 저장마다 조회가 하나 는다.
 - **Python 의 `Records` 가 거절한 쓰기는 하나도 남지 않는다.** 전에는 앱이 409 를 잡고 `commit` 하면 거절한 값이 저장될 수 있었다. 이제 쓰기마다 세이브포인트로 감싸 DB 와 세션에서 함께 되돌린다. 앱이 그 앞에 한 일은 남고, 같은 세션으로 이어서 저장할 수 있다. SQLite 는 `commit` 할 때까지 데이터베이스 전체를 잠근다.
 - **Python 의 `Records.create` 가 서버가 정하는 값을 따로 받는다.** `records.create(session, data, tenant_idx=tenant)` 로 적는다. 입력 모델에 그 칸을 더한 모델을 하나 더 만들지 않아도 된다. `where` 도 받는다.

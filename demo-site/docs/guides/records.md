@@ -104,7 +104,7 @@ class OrderLine(Base, table=True):
 
 | 표시 | 뜻 |
 |---|---|
-| `version=True` | 저장할 때마다 `Records`가 1씩 올리는 번호. 정수 열에, 모델마다 하나만 답니다. 없으면 [동시에 고친 것](#동시에-고칠-때--version)을 확인하지 않습니다. |
+| `version=True` | 저장할 때마다 `Records`가 1씩 올리는 번호. 비울 수 없고 기본값이 있는 정수 열에, 모델마다 하나만 답니다. 없으면 [동시에 고친 것](#동시에-고칠-때--version)을 확인하지 않습니다. |
 | `deleted=True` | 지워도 행을 남기고 표시만 합니다. 표에서도 [빠집니다](../server/README.md#삭제-표시가-있는-행). |
 
 `Records(Order)`를 만들기 전에 관계로 이어진 모델을 모두 import하세요. 위의 `Order`는 `OrderLine`이 있어야 합니다.

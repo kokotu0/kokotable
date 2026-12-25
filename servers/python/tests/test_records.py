@@ -724,7 +724,13 @@ def test_declaration_errors() -> None:
         rev: int = Field(default=1, version=True)
         edition: int = Field(default=1, version=True)
 
-    for model in (Unmarked, Twice, Counted, Worded, Revised):
+    class Unknown(Loose, table=True):
+        rev: Optional[int] = Field(default=1, version=True)
+
+    class Unset(Loose, table=True):
+        rev: int = Field(version=True)
+
+    for model in (Unmarked, Twice, Counted, Worded, Revised, Unknown, Unset):
         with pytest.raises(ValueError, match=model.__name__):
             Records(model)
 
