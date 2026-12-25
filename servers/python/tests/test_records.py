@@ -764,6 +764,28 @@ def test_sqlite_never_gives_a_removed_number_to_a_new_line() -> None:
     assert replaced({"sqlite_autoincrement": True}) == [(1, "A"), (3, "C")]
 
 
+def test_sqlite_checks_the_lines_the_database_deletes() -> None:
+    class Own(SQLModel, registry=registry()):
+        pass
+
+    class Folder(Own, table=True):
+        code: str = Field(primary_key=True)
+        papers: List["Paper"] = Relationship(sa_relationship_kwargs={"passive_deletes": True})
+
+    class Paper(Own, table=True):
+        idx: Optional[int] = Field(default=None, primary_key=True)
+        folder_code: str = Field(foreign_key="folder.code", ondelete="CASCADE")
+
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    Own.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add_all([Folder(code="빈"), Folder(code="찬", papers=[Paper()])])
+        session.flush()
+        Records(Folder).delete(session, "빈")
+        with pytest.raises(ValueError, match="Paper: .*sqlite_autoincrement"):
+            Records(Folder).delete(session, "찬")
+
+
 def test_input_models_that_do_not_fit(db: Database) -> None:
     class Linked(SQLModel):
         customer: Optional[LineIn] = None

@@ -283,7 +283,7 @@ def restore_order(idx: int, session: Db, where=Depends(mine)) -> int:
 
 - 주문을 삭제해도 줄에는 표시하지 않습니다. 되돌리면 따로 지웠던 줄은 지워진 채로 돌아옵니다.
 - 지운 주문도 읽으려면 `get`에 `with_deleted=True`를 넘깁니다. `with_deleted=[Order]`는 지운 주문은 보이고 지운 줄은 뺍니다.
-- **SQLite에서 삭제 표시가 없는 행을 지우려면** 모델에 `__table_args__ = {"sqlite_autoincrement": True}`를 적고 테이블을 다시 만드세요. SQLite는 지운 번호를 다음 새 행에 다시 주므로, 지운 줄을 고치려던 늦은 요청이 새 줄을 고칩니다. 적지 않으면 지울 때 `ValueError`가 납니다. 번호를 직접 정하거나 UUID를 쓰는 테이블과 PostgreSQL에는 필요 없습니다.
+- **SQLite에서 삭제 표시가 없는 행을 지우려면** 모델에 `__table_args__ = {"sqlite_autoincrement": True}`를 적고 테이블을 다시 만드세요. SQLite는 지운 번호를 다음 새 행에 다시 주므로, 지운 줄을 고치려던 늦은 요청이 새 줄을 고칩니다. 적지 않으면 지울 때 `ValueError`가 납니다. 번호를 직접 정하거나 UUID를 쓰는 테이블과 PostgreSQL에는 필요 없습니다. 모델에 관계를 적지 않고 DB의 `ON DELETE CASCADE`로만 이어진 테이블은 확인하지 못하니 직접 챙기세요.
 
 ```python
 class Tag(SQLModel, table=True):

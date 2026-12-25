@@ -310,24 +310,30 @@ def _remove(session: Session, node: Node, row: Any) -> None:
 
 def _refuse_if_used(session: Session, row: Any) -> None:
     """cascade 를 적지 않은 목록에 행이 남아 있으면 거절한다. SQLAlchemy 는 그 행들의 외래 키를 말없이 비운다."""
-    table = inspect(type(row)).local_table
+    table, sqlite = inspect(type(row)).local_table, session.get_bind(type(row)).dialect.name == "sqlite"
     # SQLite 는 지운 마지막 번호를 다음 새 행에 다시 준다. 앞 행을 고치려던 늦은 요청이 새 행을 고친다
     if (
         table.autoincrement_column is not None
         and not table.dialect_options["sqlite"]["autoincrement"]
-        and session.get_bind(type(row)).dialect.name == "sqlite"
+        and sqlite
     ):
         raise ValueError(
             f"{type(row).__name__}: SQLite 는 지운 번호를 새 행에 다시 줍니다. 모델에 "
             '__table_args__ = {"sqlite_autoincrement": True} 를 적고 테이블을 다시 만들거나, Deleted 표시를 답니다'
         )
     for link in inspect(type(row)).relationships:
-        if link.direction is not ONETOMANY or link.viewonly or link.passive_deletes:
+        if link.direction is not ONETOMANY or link.viewonly:
             continue
         below = select(link.mapper.class_).where(with_parent(row, link.class_attribute))
         # 아래 행의 N:M 목록도 get 이 지운 것을 빼고 읽었을 수 있다. 연결이 남지 않게 비워 둔다
         below = below.execution_options(populate_existing=True)
-        if link.cascade.delete:
+        if link.passive_deletes:
+            # DB 가 알아서 지운다. SQLite 는 그 줄의 번호도 다시 주므로 같은 확인을 한다
+            keys = [key for column in link.remote_side for key in column.foreign_keys]
+            if sqlite and any((key.ondelete or "").upper() == "CASCADE" for key in keys):
+                for child in session.exec(below).unique():
+                    _refuse_if_used(session, child)
+        elif link.cascade.delete:
             children = session.exec(below).unique().all()
             # cascade 가 볼 목록을 채워 둔다. get 이 지운 줄을 빼고 읽은 행이면 다시 읽을 때도 그 줄이 빠진다
             set_committed_value(row, link.key, children if link.uselist else next(iter(children), None))
