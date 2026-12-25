@@ -175,7 +175,8 @@ export function rememberSelectedRows<T extends RowData>(table: Table<T>): Select
   if (Object.keys(selection).length > 0) {
     const { ids, records } = recordsOf(model);
     ids.forEach((id, index) => {
-      if (!selection[id]) return;
+      // 여러 그룹에 걸친 행은 자료에 여러 번 온다 — 일괄 작업과 내보내기는 한 번만 받는다
+      if (!selection[id] || here.has(id)) return;
       rows.set(id, records[index]);
       memory.here.push(records[index]);
       here.add(id);
