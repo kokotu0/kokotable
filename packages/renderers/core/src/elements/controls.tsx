@@ -42,6 +42,11 @@ export function badgeVariants({ variant = "default", className }: BadgeStyle = {
   );
 }
 
+/** 키트의 선택 목록이 열려 있으면 Esc 는 목록만 닫는다. 목록을 연 팝오버와 창은 유지한다 */
+function keepForList(event: KeyboardEvent) {
+  if (event.target instanceof Element && event.target.closest('[role="listbox"], [aria-haspopup="listbox"][aria-expanded="true"]')) event.preventDefault();
+}
+
 export const Popover = Popup.Root;
 export const PopoverTrigger = Popup.Trigger;
 // 팝오버를 트리거가 아닌 다른 요소(필터 칸 전체 등)에 붙일 때 쓴다
@@ -52,12 +57,7 @@ export function PopoverContent({ className, ...props }: ComponentProps<typeof Po
     <Popup.Portal>
       <PortalBoundary>
         <Popup.Content
-          onEscapeKeyDown={event => {
-            // 포털의 선택 목록을 먼저 닫고 편집 중인 바깥 팝오버는 유지한다.
-            if (event.target instanceof Element && event.target.closest('[role="listbox"], [aria-haspopup="listbox"][aria-expanded="true"]')) {
-              event.preventDefault();
-            }
-          }}
+          onEscapeKeyDown={keepForList}
           data-slot="popover-content" sideOffset={4} collisionPadding={8}
           className={cn(panel, "flex max-h-(--radix-popover-content-available-height) max-w-(--radix-popover-content-available-width) flex-col gap-2 p-3", className)}
           {...props}
@@ -164,7 +164,7 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
     <Modal.Portal>
       <PortalBoundary>
         <Modal.Overlay className="fixed inset-0 z-[110] bg-black/45" />
-        <Modal.Content data-slot="dialog-content"
+        <Modal.Content data-slot="dialog-content" onEscapeKeyDown={keepForList}
           className={cn(panel, "fixed top-1/2 left-1/2 z-[111] flex max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md -translate-1/2 flex-col gap-5 p-5", className)}
           onCloseAutoFocus={(event) => {
             if (!opener.current?.isConnected) return;

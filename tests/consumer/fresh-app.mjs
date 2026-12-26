@@ -85,6 +85,14 @@ function Switch({ children }: { children: React.ReactNode }) {
   { name: "mantine-cssdark", kit: "mantine", css: ":root { color-scheme: dark; } body { background: #111; color: #eee; }", popup: "light" },
   // 앱이 직접 만든 감싸개는 전처럼 표에만 두른다 — 메뉴에도 두르면 빈 상자가 하나 더 보인다
   { name: "custom-boundary", kit: "tailwind", popup: "light", boundary: true, edit: main => main.replace(STYLES, STYLES + '\nimport { defineRenderer } from "kokotable/renderers/core";\nconst framed = defineRenderer(tailwindRenderer, { Boundary: ({ children }) => <div className="app-frame" style={{ border: "1px solid red", padding: 8 }}>{children}</div> });').replace("renderer={tailwindRenderer}", "renderer={framed}") },
+  // 앱의 창 안에 둔 표 — 메뉴와 편집 창이 창 위에 열리고, Esc 는 맨 위 것만 닫고, 창보다 위에 두는 알림은 가리지 않아야 한다
+  ...Object.entries({
+    mui: ['import { Dialog, Snackbar } from "@mui/material";', '<Dialog open={open} onClose={close} fullWidth maxWidth="lg"><div id="dialog">', "</div></Dialog>", '<Snackbar open><b id="toast">알림</b></Snackbar>'],
+    mantine: ['import { Affix, MantineProvider, Modal } from "@mantine/core";', '<Modal opened={open} onClose={close} size="70rem"><div id="dialog">', "</div></Modal>", '<Affix zIndex={400} position={{ bottom: 0, left: 0 }}><b id="toast">알림</b></Affix>'],
+    ...Object.fromEntries(["shadcn", "tailwind"].map(kit => [kit, ['import { Dialog } from "radix-ui";', '<Dialog.Root open={open} onOpenChange={close}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" /><Dialog.Content aria-describedby={undefined} className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-full max-w-[calc(100%-2rem)] -translate-1/2 overflow-auto bg-white p-6"><Dialog.Title>창</Dialog.Title><div id="dialog">', "</div></Dialog.Content></Dialog.Portal></Dialog.Root>", '<b id="toast" className="fixed bottom-0 left-0 z-[999]">알림</b>']])),
+  }).map(([kit, [imports, open, close, toast]]) => ({ name: kit + "-dialog", kit, dialog: true,
+    edit: main => wrap(main, `import { useState } from "react";\n${imports}\nfunction InDialog({ children }: { children: React.ReactNode }) {\n  const [open, setOpen] = useState(false), close = () => setOpen(false);\n  return <><button id="open" onClick={() => setOpen(true)}>열기</button>${open}{children}${close}${toast}</>;\n}`, kit === "mantine" ? "<MantineProvider><InDialog>" : "<InDialog>", kit === "mantine" ? "</InDialog></MantineProvider>" : "</InDialog>"),
+    page: page => page.replace("rows: ORDERS, columns }", 'rows: ORDERS, columns, edit: { mode: "modal", onSave: async () => {} } }').replace('filter: "multiSelect" }', 'filter: "multiSelect", edit: true }') })),
   // 밝은 표와 어두운 표를 한 페이지에 둔다
   { name: "mui-both", kit: "mui", popup: "light", both: true, edit: main => main.replace(STYLES, STYLES + '\nimport { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });')
     .replace("<OrdersPage />", '<div id="first"><OrdersPage /></div><ThemeProvider theme={dark}><OrdersPage /></ThemeProvider>') },
@@ -244,7 +252,56 @@ async function check({ name, os = "light", popup, pivot, placed, toggle, compact
   return problems.map(problem => `${name} ${width}px — ${problem}`);
 }
 
-const results = await Promise.all(apps.map(async app => [...await check(app, 1440), ...await check(app, 390)]));
+/** 앱의 창 안에 둔 표 */
+async function checkDialog({ name }, width) {
+  const page = await browser.newPage({ viewport: { width, height: 800 } });
+  page.setDefaultTimeout(8000);
+  const problems = [];
+  page.on("pageerror", error => problems.push(error.message));
+  const dialog = page.locator("#dialog"), list = page.locator('[data-slot="popover-content"]'), form = page.locator('[data-slot="dialog-content"]');
+  // 보이는지만 본다 — 열린 창은 뒤의 것을 누르지 못하게 하므로 pointer-events 를 풀고 견준다
+  const seen = async (locator, what) => {
+    await page.waitForTimeout(350);
+    const top = await locator.last().evaluate(node => {
+      const all = document.head.appendChild(document.createElement("style"));
+      all.textContent = "* { pointer-events: auto !important }";
+      const at = target => { const box = target.getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2); };
+      const toast = document.querySelector("#toast"), result = [node.contains(at(node)) || !!at(node)?.closest("#toast"), toast.contains(at(toast))];
+      all.remove();
+      return result;
+    });
+    if (!top[0]) problems.push(`${what} 창 뒤에 열린다`);
+    if (!top[1]) problems.push(`${what} 알림을 가린다`);
+    if (shots) await page.screenshot({ path: join(shots, `${name}-${width}-${what}.png`) });
+  };
+  const escape = async (closed, kept, what) => {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    if (await closed.filter({ visible: true }).count()) problems.push(`Esc 로 ${what} 닫히지 않는다`);
+    if (!await kept.count()) problems.push(`Esc 가 ${what} 닫으면서 아래 창까지 닫는다`);
+  };
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/${name}/dist/`, { waitUntil: "networkidle" });
+    await page.click("#open");
+    await dialog.locator("[data-filter-field]", { hasText: "상태" }).locator("button").last().click();
+    await seen(list, "필터 목록이");
+    await list.getByRole("option", { name: "완료" }).click();
+    await escape(list, dialog, "필터 목록을");
+    await dialog.locator('[data-row-edit="edit"]').first().click();
+    await seen(form, "편집 창이");
+    // 키트의 선택 목록 — 목록만 닫히고 편집 창은 남아야 한다
+    const options = page.locator('[role="listbox"], [role="menu"]');
+    await form.locator('[role="combobox"], button[aria-haspopup], input[aria-haspopup]').first().click();
+    await seen(options.filter({ visible: true }), "선택 목록이");
+    await escape(options, form, "선택 목록을");
+    await escape(form, dialog, "편집 창을");
+    await escape(dialog, page.locator("#open"), "앱의 창을");
+  } catch (error) { problems.push(error.message.split("\n")[0]); }
+  await page.close();
+  return problems.map(problem => `${name} ${width}px — ${problem}`);
+}
+
+const results = await Promise.all(apps.map(async app => { const run = app.dialog ? checkDialog : check; return [...await run(app, 1440), ...await run(app, 390)]; }));
 await browser.close();
 server.close();
 if (results.flat().length) { console.error(results.flat().join("\n")); process.exit(1); }

@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useMemo, type ComponentPropsWithRef, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ComponentPropsWithRef, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { FilterField, FilterRender } from "../../../core/src/filters/filter";
 import type { FilterVariant } from "../../../core/src/filters/operators";
 import type { CellEditorProps } from "./body/useCell";
@@ -328,6 +328,33 @@ export function RendererBoundary({ children }: { children: ReactNode }) {
   return <BoundaryContext.Provider value={Boundary}><Boundary>{children}</Boundary></BoundaryContext.Provider>;
 }
 
+/** 겹침 맥락을 만드는가 — 안쪽의 z-index 는 이 요소 밖으로 나가지 못한다 */
+function isolates(style: CSSStyleDeclaration): boolean {
+  return /fixed|sticky/.test(style.position) || Number(style.opacity || 1) < 1 || style.isolation === "isolate"
+    || [style.transform, style.translate, style.scale, style.rotate, style.filter, style.backdropFilter, style.perspective].some(value => value && value !== "none")
+    || (style.mixBlendMode || "normal") !== "normal" || /layout|paint|strict|content/.test(style.contain)
+    || /transform|translate|scale|rotate|opacity|filter|perspective|z-index/.test(style.willChange);
+}
+
+/**
+ * 메뉴나 창을 연 자리가 페이지에서 놓인 층. 앱의 창 안이면 그 창의 z-index 다.
+ * 메뉴를 그 층에 두면 body 에 나중에 붙어 창보다 앞이고, 더 위에 두는 알림은 가리지 않는다.
+ * 자리는 열기 직전의 초점으로 찾는다 — 단추 없이 연 창과 메뉴에서 연 메뉴도 같다. 우리 메뉴(z 120)보다 높은 층일 때만 옮긴다.
+ */
+function openerLayer(): number | undefined {
+  if (typeof document === "undefined") return;
+  let layer = 0;
+  // 안에서 밖으로 — 가장 바깥의 겹침 맥락이 마지막에 정한다
+  for (let node = document.activeElement; node && node !== document.body; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    const placed = style.position !== "static" || /flex|grid/.test(node.parentElement ? getComputedStyle(node.parentElement).display : "");
+    const zIndex = placed ? Number.parseInt(style.zIndex) : NaN;
+    if (!Number.isNaN(zIndex)) layer = zIndex;
+    else if (isolates(style)) layer = 0;
+  }
+  return layer > 120 ? layer : undefined;
+}
+
 /**
  * body 에 붙는 메뉴와 창의 자리. 표의 경계 밖이라 경계를 한 번 더 두른다 — 표와 창의 밝기가 갈리지 않게.
  * `kokoPortal` 을 적은 우리 키트의 경계만 두른다. 앱이 만든 경계는 상자를 그릴 수 있어 메뉴를 열 때 빈 상자가 하나 더 보인다.
@@ -335,5 +362,7 @@ export function RendererBoundary({ children }: { children: ReactNode }) {
 export function PortalBoundary({ children }: { children: ReactNode }) {
   const Boundary = useContext(Context).renderer?.Boundary;
   const kit = Boundary && "kokoPortal" in Boundary;
-  return <div className="koko-portal" data-koko-portal="">{kit ? <BoundaryContext.Provider value={undefined}><RendererBoundary>{children}</RendererBoundary></BoundaryContext.Provider> : children}</div>;
+  const [layer] = useState(openerLayer);
+  // Mantine 의 창은 이 표시가 있는 층에서 누른 Esc 를 제 것으로 받지 않는다
+  return <div className={layer ? "koko-portal relative z-(--koko-layer)" : "koko-portal"} data-koko-portal="" data-mantine-escape-popover="" style={layer ? { "--koko-layer": layer } as CSSProperties : undefined}>{kit ? <BoundaryContext.Provider value={undefined}><RendererBoundary>{children}</RendererBoundary></BoundaryContext.Provider> : children}</div>;
 }
