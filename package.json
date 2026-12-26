@@ -1,6 +1,6 @@
 {
   "name": "kokotable",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "헤드리스 표 코어와 MUI · shadcn · Tailwind · Mantine 렌더러, 서버 모드",
   "keywords": [
     "table",
