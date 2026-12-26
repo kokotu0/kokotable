@@ -7,7 +7,7 @@ Mantine을 쓰는 앱에 맞는 화면 키트입니다. 표의 버튼과 입력�
 React 19.2 이상 앱에서 다음 명령을 실행합니다.
 
 ```bash
-npm i kokotable@1.7.0 @tanstack/react-table@8 @mantine/core@9 @mantine/hooks@9
+npm i kokotable@1.7.1 @tanstack/react-table@8 @mantine/core@9 @mantine/hooks@9
 ```
 
 <a id="기본-css-불러오기"></a>
