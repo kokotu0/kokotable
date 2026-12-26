@@ -35,14 +35,14 @@ python3 -m http.server 4100 --bind 127.0.0.1 --directory packages/registry/shadc
 
 ```bash
 npx shadcn@4.24.1 add http://127.0.0.1:4100/r/koko-renderer.json
-npm i ../kokotable/kokotable-1.5.0.tgz @tanstack/react-table@8
+npm i ../kokotable/kokotable-1.5.1.tgz @tanstack/react-table@8
 ```
 
 가상 스크롤도 확인하려면 다음 명령을 실행한다.
 
 ```bash
 npx shadcn@4.24.1 add http://127.0.0.1:4100/r/koko-table-virtual.json
-npm i ../kokotable/kokotable-1.5.0.tgz @tanstack/react-virtual@3
+npm i ../kokotable/kokotable-1.5.1.tgz @tanstack/react-virtual@3
 ```
 
 ### 항목

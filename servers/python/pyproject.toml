@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kokotable-server"
-version = "1.5.0"
+version = "1.5.1"
 description = "Server-side table query engine for kokotable: TableRequest -> SQLAlchemy/SQLModel -> TableResponse"
 dynamic = ["readme"]
 license = { file = "LICENSE" }
