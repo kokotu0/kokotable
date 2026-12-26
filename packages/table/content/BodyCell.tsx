@@ -160,11 +160,12 @@ function BodyCellInner<T extends RowData>({ cell, row, indent, rowEditing, editi
         state.pinned && "bg-background group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted",
         // 편집할 수 있는 칸 표시 — 한 번 눌러 여는 칸은 손가락, 두 번 눌러 글을 고치는 칸은 글 커서
         editable && mode === "cell" && !state.isEditing && (editing.editing?.activate === "singleClick" ? "cursor-pointer" : "cursor-text"),
-        editable && mode === "cell" && !state.isEditing && "hover:bg-accent/60",
+        editable && mode === "cell" && !state.isEditing && !error.hasError && "hover:bg-accent/60",
         state.isEditing && "py-0.5",
         persistent && (state.editKind === "boolean" ? "cursor-default" : "cursor-text"),
         pending && "opacity-45",
-        error.hasError && "bg-destructive/10 ring-1 ring-destructive ring-inset",
+        // 저장이 거부된 칸으로 초점이 돌아온다 — 브라우저의 초점 테두리가 오류 테두리를 덮지 않게 같은 색으로 굵게 그린다
+        error.hasError && "bg-destructive/10 ring-1 ring-destructive ring-inset focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-destructive",
       )}
     >
       {inner}

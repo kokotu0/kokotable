@@ -1,10 +1,11 @@
 // 편집기와 창이 닫힌 뒤의 초점 — 문서로 떨어지면 키보드로 이어 갈 수 없다
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { defineColumns } from "kokotable";
 import { KokoTable, useKokoTable } from "#kit";
-import { Dialog, DialogContent, DialogTitle } from "../../packages/renderers/core/src/elements/controls";
+import { Dialog, DialogContent, DialogTitle, Popover, PopoverContent, PopoverTrigger } from "../../packages/renderers/core/src/elements/controls";
 
 interface Row { idx: number; name: string; status: string; day: string }
 const rows: Row[] = [{ idx: 1, name: "사과", status: "대기", day: "2026-03-05" }];
@@ -73,5 +74,26 @@ describe("창이 닫히면 초점이 연 버튼으로 돌아온다", () => {
     expect(document.activeElement).toBe(await screen.findByRole("textbox"));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+});
+
+// 목록의 항목을 마우스로 고르면 초점이 목록(role=listbox)으로 간다
+describe("목록이 있는 팝오버에서 Esc", () => {
+  const escapeIn = (inside: ReactNode) => {
+    render(<Popover defaultOpen><PopoverTrigger>열기</PopoverTrigger><PopoverContent>{inside}</PopoverContent></Popover>);
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    return !!document.querySelector('[data-slot="popover-content"]');
+  };
+
+  it("늘 펼쳐 둔 제 목록이면 팝오버를 닫는다", () => {
+    expect(escapeIn(<div role="listbox" tabIndex={-1} />)).toBe(false);
+  });
+
+  it("단추로 연 목록이면 목록만 닫히게 팝오버를 둔다", () => {
+    expect(escapeIn(<><button aria-haspopup="listbox" aria-expanded="true">상태</button><div role="listbox" tabIndex={-1} /></>)).toBe(true);
+  });
+
+  it("팝오버 밖에 그린 키트의 목록이면 팝오버를 둔다", () => {
+    expect(escapeIn(createPortal(<div role="listbox" tabIndex={-1} />, document.body))).toBe(true);
   });
 });

@@ -44,7 +44,13 @@ export function badgeVariants({ variant = "default", className }: BadgeStyle = {
 
 /** 키트의 선택 목록이 열려 있으면 Esc 는 목록만 닫는다. 목록을 연 팝오버와 창은 유지한다 */
 function keepForList(event: KeyboardEvent) {
-  if (event.target instanceof Element && event.target.closest('[role="listbox"], [aria-haspopup="listbox"][aria-expanded="true"]')) event.preventDefault();
+  const { target } = event;
+  if (!(target instanceof Element)) return;
+  const opened = '[aria-haspopup="listbox"][aria-expanded="true"]';
+  const list = target.closest('[role="listbox"]');
+  // 팝오버가 늘 펼쳐 두는 제 목록(열 표시 · 선택 필터)은 따로 열린 것이 아니다
+  const own = list?.closest('[data-slot="popover-content"], [data-slot="dialog-content"]');
+  if (target.closest(opened) || (list && (!own || own.querySelector(opened)))) event.preventDefault();
 }
 
 export const Popover = Popup.Root;

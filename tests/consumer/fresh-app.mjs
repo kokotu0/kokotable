@@ -93,6 +93,10 @@ function Switch({ children }: { children: React.ReactNode }) {
   }).map(([kit, [imports, open, close, toast]]) => ({ name: kit + "-dialog", kit, dialog: true,
     edit: main => wrap(main, `import { useState } from "react";\n${imports}\nfunction InDialog({ children }: { children: React.ReactNode }) {\n  const [open, setOpen] = useState(false), close = () => setOpen(false);\n  return <><button id="open" onClick={() => setOpen(true)}>열기</button>${open}{children}${close}${toast}</>;\n}`, kit === "mantine" ? "<MantineProvider><InDialog>" : "<InDialog>", kit === "mantine" ? "</InDialog></MantineProvider>" : "</InDialog>"),
     page: page => page.replace("rows: ORDERS, columns }", 'rows: ORDERS, columns, edit: { mode: "modal", onSave: async () => {} } }').replace('filter: "multiSelect" }', 'filter: "multiSelect", edit: true }') })),
+  // 저장이 거부되는 칸 편집 — 초점이 돌아온 칸에서도 오류 표시가 보여야 한다
+  ...Object.keys(kits).map(kit => ({ name: kit + "-reject", kit, reject: true, page: page => page
+    .replace('header: "주문번호"', 'header: "주문번호", edit: true')
+    .replace("rows: ORDERS, columns }", 'rows: ORDERS, columns, edit: { mode: "cell", activate: "doubleClick", onCommit: async () => { throw new Error("거부됨"); } } }') })),
   // 밝은 표와 어두운 표를 한 페이지에 둔다
   { name: "mui-both", kit: "mui", popup: "light", both: true, edit: main => main.replace(STYLES, STYLES + '\nimport { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });')
     .replace("<OrdersPage />", '<div id="first"><OrdersPage /></div><ThemeProvider theme={dark}><OrdersPage /></ThemeProvider>') },
@@ -301,7 +305,50 @@ async function checkDialog({ name }, width) {
   return problems.map(problem => `${name} ${width}px — ${problem}`);
 }
 
-const results = await Promise.all(apps.map(async app => { const run = app.dialog ? checkDialog : check; return [...await run(app, 1440), ...await run(app, 390)]; }));
+/** 고른 다음의 Esc, 저장이 거부된 칸 */
+async function checkReject({ name }, width) {
+  const page = await browser.newPage({ viewport: { width, height: 800 } });
+  page.setDefaultTimeout(8000);
+  const problems = [];
+  page.on("pageerror", error => problems.push(error.message));
+  const shot = async part => { if (shots) await page.screenshot({ path: join(shots, `${name}-${width}-${part}.png`) }); };
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/${name}/dist/`, { waitUntil: "networkidle" });
+    // 목록에서 마우스로 고르면 초점이 목록으로 간다 — 그래도 Esc 로 닫혀야 한다
+    const list = page.locator('[data-slot="popover-content"]');
+    await page.locator('[title="컬럼 표시/숨김"]').first().click();
+    await list.getByRole("option", { name: "customer.name" }).click();
+    await shot("columns");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    if (await list.count()) problems.push("컬럼 목록에서 고른 뒤 Esc 로 닫히지 않는다");
+    const cell = page.locator('tbody td[data-column-id="order_no"]').first();
+    await cell.dblclick();
+    await cell.locator("input").fill("바꾼 값");
+    await page.keyboard.press("Enter");
+    await page.locator('td[aria-invalid="true"]').waitFor();
+    await cell.hover();
+    await page.waitForTimeout(300);
+    await shot("rejected");
+    const look = await cell.evaluate(node => {
+      const { outlineColor, outlineStyle, outlineWidth, backgroundColor } = getComputedStyle(node);
+      const probe = node.appendChild(document.createElement("i"));
+      probe.className = "text-destructive";
+      const red = getComputedStyle(probe).color;
+      probe.className = "bg-destructive/10";
+      const back = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { focused: document.activeElement === node, outline: `${outlineStyle} ${outlineWidth} ${outlineColor}`, wanted: `solid 2px ${red}`, backgroundColor, back };
+    });
+    if (!look.focused) problems.push("거부된 칸으로 초점이 돌아오지 않는다");
+    if (look.outline !== look.wanted) problems.push(`초점 테두리가 오류 표시를 덮는다: ${look.outline} / ${look.wanted}`);
+    if (look.backgroundColor !== look.back) problems.push(`마우스를 올리면 오류 바탕이 사라진다: ${look.backgroundColor} / ${look.back}`);
+  } catch (error) { problems.push(error.message.split("\n")[0]); }
+  await page.close();
+  return problems.map(problem => `${name} ${width}px — ${problem}`);
+}
+
+const results = await Promise.all(apps.map(async app => { const run = app.dialog ? checkDialog : app.reject ? checkReject : check; return [...await run(app, 1440), ...await run(app, 390)]; }));
 await browser.close();
 server.close();
 if (results.flat().length) { console.error(results.flat().join("\n")); process.exit(1); }
