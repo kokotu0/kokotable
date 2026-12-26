@@ -246,7 +246,7 @@ export function ${pageName}(${withRows ? `{ rows }: { rows: ${inputType}[] | und
     .filter((c) => (c.when?.(values, { mode, searchMode }) ?? true) && !c.disabled?.(values, { mode, searchMode }))
     .map((c) => `${c.label} ${describeControl(c, values[c.key])}`).join(" · ");
   const comment = chosen ? `// 표 위 컨트롤: ${chosen} — 아래 선언의 값이 지금 고른 값이다\n` : "";
-  const install = `// 설치와 테마는 ${display.renderer} 안내서의 소개 및 설치 참고 (kokotable@1.6.0)\n`;
+  const install = `// 설치와 테마는 ${display.renderer} 안내서의 소개 및 설치 참고 (kokotable@1.7.0)\n`;
   return `${comment}${install}${code.replace(/\n{3,}/g, "\n\n").replace(/\n+$/, "\n")}${page}`;
 }
 

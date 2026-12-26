@@ -1,6 +1,6 @@
 {
   "name": "kokotable-server",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "kokotable 의 TableRequest 를 Kysely 로 SQL 로 옮기는 Node 백엔드 — Python kokotable-server 와 같은 뜻(공통 시험 묶음 통과)",
   "keywords": [
     "table",
