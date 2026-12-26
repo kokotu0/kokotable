@@ -3,7 +3,7 @@ import { replaceable } from "./replaceable";
 import { cn } from "../renderers/core/src/elements/controls";
 // CLI와 npm의 shadcn 화면은 같은 Radix 선택 목록을 사용한다.
 import { createContext, useImperativeHandle, useMemo, useContext, useEffect, useRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
-import { KOKO_TABLE_SLOTS, RendererProvider, useRenderer, useStableProps, type KokoSlot, type RendererState } from "kokotable/renderers/core";
+import { KOKO_TABLE_SLOTS, RendererBoundary, RendererProvider, useRenderer, useStableProps, type KokoSlot, type RendererState } from "kokotable/renderers/core";
 import { Select } from "radix-ui";
 import { CheckIcon, ChevronDownIcon, LoaderIcon } from "./icons";
 
@@ -73,22 +73,24 @@ export const SingleSelect = replaceable("SingleSelect", function SingleSelect({ 
       </Select.Trigger>
       <Select.Portal>
         <div className="koko-portal" data-koko-portal="">
-          <Select.Content
-            position="popper" sideOffset={4} collisionPadding={8}
-            style={menuStyle} className={cn("z-[1600] max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) max-w-(--radix-select-content-available-width) overflow-hidden rounded-md border border-border bg-popover text-sm text-popover-foreground shadow-md", menuClassName)}
-          >
-            <Select.Viewport className="p-1">
-              {items.map(item => (
-                <Select.Item
-                  key={item.value} value={":" + item.value} disabled={item.disabled} textValue={item.label}
-                  className="flex cursor-default items-center justify-between gap-3 rounded-sm px-2 py-1.5 outline-none select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-                >
-                  <Select.ItemText>{item.label}</Select.ItemText>
-                  <Select.ItemIndicator><CheckIcon /></Select.ItemIndicator>
-                </Select.Item>
-              ))}
-            </Select.Viewport>
-          </Select.Content>
+          <RendererBoundary portal>
+            <Select.Content
+              position="popper" sideOffset={4} collisionPadding={8}
+              style={menuStyle} className={cn("z-[1600] max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) max-w-(--radix-select-content-available-width) overflow-hidden rounded-md border border-border bg-popover text-sm text-popover-foreground shadow-md", menuClassName)}
+            >
+              <Select.Viewport className="p-1">
+                {items.map(item => (
+                  <Select.Item
+                    key={item.value} value={":" + item.value} disabled={item.disabled} textValue={item.label}
+                    className="flex cursor-default items-center justify-between gap-3 rounded-sm px-2 py-1.5 outline-none select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                  >
+                    <Select.ItemText>{item.label}</Select.ItemText>
+                    <Select.ItemIndicator><CheckIcon /></Select.ItemIndicator>
+                  </Select.Item>
+                ))}
+              </Select.Viewport>
+            </Select.Content>
+          </RendererBoundary>
         </div>
       </Select.Portal>
     </Select.Root>

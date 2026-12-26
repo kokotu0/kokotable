@@ -1576,15 +1576,17 @@ type RendererBadgeProps = ComponentPropsWithRef<"span"> & {
 
 렌더러의 경계(키트 색 변수 등)를 표 하나에만 두른다 — Provider 에 두르면 앱 뿌리를 감쌀 때
 앱 전체에 `--muted` 같은 변수가 번지고, 렌더러를 바꿀 때 앱 트리가 통째로 다시 마운트된다.
+`portal` 은 표 밖(body)에 그리는 메뉴와 창이다 — 표에 두른 변수가 닿지 않으므로 한 번 더 두른다.
 
 ```ts
-function RendererBoundary(props: { children: ReactNode }): string | number | bigint | boolean | Iterable<ReactNode> | Promise<AwaitedReactNode> | Element | null | undefined
+function RendererBoundary(props: { children: ReactNode; portal?: boolean }): string | number | bigint | boolean | Iterable<ReactNode> | Promise<AwaitedReactNode> | Element | null | undefined
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `props` | `{ children: ReactNode }` | 해당 없음 (필수) | 설명 미기재 |
+| `props` | `{ children: ReactNode; portal?: boolean }` | 해당 없음 (필수) | 설명 미기재 |
 | `props.children` | `ReactNode` | 해당 없음 (필수) | 설명 미기재 |
+| `props.portal?` | `boolean \| undefined` | 미기재 | 설명 미기재 |
 
 반환: `string \| number \| bigint \| boolean \| Iterable<ReactNode> \| Promise<AwaitedReactNode> \| Element \| null \| undefined`
 

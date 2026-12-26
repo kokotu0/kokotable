@@ -320,10 +320,11 @@ const BoundaryContext = createContext<Renderer["Boundary"]>(undefined);
 /**
  * 렌더러의 경계(키트 색 변수 등)를 표 하나에만 두른다 — Provider 에 두르면 앱 뿌리를 감쌀 때
  * 앱 전체에 `--muted` 같은 변수가 번지고, 렌더러를 바꿀 때 앱 트리가 통째로 다시 마운트된다.
+ * `portal` 은 표 밖(body)에 그리는 메뉴와 창이다 — 표에 두른 변수가 닿지 않으므로 한 번 더 두른다.
  */
-export function RendererBoundary({ children }: { children: ReactNode }) {
+export function RendererBoundary({ children, portal }: { children: ReactNode; portal?: boolean }) {
   const Boundary = useContext(Context).renderer?.Boundary;
   const outer = useContext(BoundaryContext);
-  if (!Boundary || Boundary === outer) return children;
+  if (!Boundary || (Boundary === outer && !portal)) return children;
   return <BoundaryContext.Provider value={Boundary}><Boundary>{children}</Boundary></BoundaryContext.Provider>;
 }

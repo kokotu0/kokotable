@@ -5,7 +5,7 @@ import { twMerge } from "tailwind-merge";
 import { Command as List } from "cmdk";
 import { Dialog as Modal, DropdownMenu as Menu, Popover as Popup } from "radix-ui";
 import { useTableLabels } from "../provider";
-import type { RendererButtonProps as ButtonProps, RendererBadgeProps as BadgeProps } from "../renderer";
+import { RendererBoundary, type RendererButtonProps as ButtonProps, type RendererBadgeProps as BadgeProps } from "../renderer";
 
 export function cn(...classes: ClassValue[]) {
   return twMerge(clsx(classes));
@@ -51,17 +51,19 @@ export function PopoverContent({ className, ...props }: ComponentProps<typeof Po
   return (
     <Popup.Portal>
       <div className="koko-portal" data-koko-portal="">
-        <Popup.Content
-          onEscapeKeyDown={event => {
-            // 포털의 선택 목록을 먼저 닫고 편집 중인 바깥 팝오버는 유지한다.
-            if (event.target instanceof Element && event.target.closest('[role="listbox"], [aria-haspopup="listbox"][aria-expanded="true"]')) {
-              event.preventDefault();
-            }
-          }}
-          data-slot="popover-content" sideOffset={4} collisionPadding={8}
-          className={cn(panel, "flex max-h-(--radix-popover-content-available-height) max-w-(--radix-popover-content-available-width) flex-col gap-2 p-3", className)}
-          {...props}
-        />
+        <RendererBoundary portal>
+          <Popup.Content
+            onEscapeKeyDown={event => {
+              // 포털의 선택 목록을 먼저 닫고 편집 중인 바깥 팝오버는 유지한다.
+              if (event.target instanceof Element && event.target.closest('[role="listbox"], [aria-haspopup="listbox"][aria-expanded="true"]')) {
+                event.preventDefault();
+              }
+            }}
+            data-slot="popover-content" sideOffset={4} collisionPadding={8}
+            className={cn(panel, "flex max-h-(--radix-popover-content-available-height) max-w-(--radix-popover-content-available-width) flex-col gap-2 p-3", className)}
+            {...props}
+          />
+        </RendererBoundary>
       </div>
     </Popup.Portal>
   );
@@ -77,23 +79,25 @@ export function DropdownMenuContent({ className, ...props }: ComponentProps<type
   return (
     <Menu.Portal>
       <div className="koko-portal" data-koko-portal="">
-        <Menu.Content
-          data-slot="dropdown-menu-content" align="start" sideOffset={4} collisionPadding={8}
-          className={cn(panel, "max-h-(--radix-dropdown-menu-content-available-height) min-w-32 p-1", className)}
-          onFocusCapture={({ relatedTarget }) => {
-            if (relatedTarget instanceof HTMLButtonElement && relatedTarget.matches(".koko-column-menu-button")) {
-              opener.current = relatedTarget;
-            }
-          }}
-          onCloseAutoFocus={(event) => {
-            if (opener.current?.isConnected) {
-              event.preventDefault();
-              opener.current.focus({ preventScroll: true });
-            }
-            opener.current = null;
-          }}
-          {...props}
-        />
+        <RendererBoundary portal>
+          <Menu.Content
+            data-slot="dropdown-menu-content" align="start" sideOffset={4} collisionPadding={8}
+            className={cn(panel, "max-h-(--radix-dropdown-menu-content-available-height) min-w-32 p-1", className)}
+            onFocusCapture={({ relatedTarget }) => {
+              if (relatedTarget instanceof HTMLButtonElement && relatedTarget.matches(".koko-column-menu-button")) {
+                opener.current = relatedTarget;
+              }
+            }}
+            onCloseAutoFocus={(event) => {
+              if (opener.current?.isConnected) {
+                event.preventDefault();
+                opener.current.focus({ preventScroll: true });
+              }
+              opener.current = null;
+            }}
+            {...props}
+          />
+        </RendererBoundary>
       </div>
     </Menu.Portal>
   );
@@ -163,22 +167,24 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
   return (
     <Modal.Portal>
       <div className="koko-portal" data-koko-portal="">
-        <Modal.Overlay className="fixed inset-0 z-[110] bg-black/45" />
-        <Modal.Content data-slot="dialog-content"
-          className={cn(panel, "fixed top-1/2 left-1/2 z-[111] flex max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md -translate-1/2 flex-col gap-5 p-5", className)}
-          onCloseAutoFocus={(event) => {
-            if (!opener.current?.isConnected) return;
-            event.preventDefault();
-            opener.current.focus({ preventScroll: true });
-          }}
-          {...props}
-        >
-          <RememberOpener opener={opener} />
-          {children}
-          <Modal.Close aria-label={close} className={buttonVariants({ variant: "ghost", size: "icon", className: "absolute top-2 right-2 text-xl" })}>
-            ×
-          </Modal.Close>
-        </Modal.Content>
+        <RendererBoundary portal>
+          <Modal.Overlay className="fixed inset-0 z-[110] bg-black/45" />
+          <Modal.Content data-slot="dialog-content"
+            className={cn(panel, "fixed top-1/2 left-1/2 z-[111] flex max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md -translate-1/2 flex-col gap-5 p-5", className)}
+            onCloseAutoFocus={(event) => {
+              if (!opener.current?.isConnected) return;
+              event.preventDefault();
+              opener.current.focus({ preventScroll: true });
+            }}
+            {...props}
+          >
+            <RememberOpener opener={opener} />
+            {children}
+            <Modal.Close aria-label={close} className={buttonVariants({ variant: "ghost", size: "icon", className: "absolute top-2 right-2 text-xl" })}>
+              ×
+            </Modal.Close>
+          </Modal.Content>
+        </RendererBoundary>
       </div>
     </Modal.Portal>
   );

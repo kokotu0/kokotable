@@ -1,0 +1,144 @@
+// 시작하기 글대로 만든 새 앱을 **배포용으로 빌드해** 브라우저에서 눌러 본다. 개발 서버와 문서 사이트에서는 보이지 않는 것을 잡는다 —
+// 빌드 도구가 바꿔 적은 색(투명한 메뉴), 키트의 스타일에 지는 class(돋보기가 글자를 덮음), 앱이 정하지 않은 글꼴과 테두리 색.
+//   npm run build && node tests/consumer/fresh-app.mjs [kokotable 설치 대상]     (playwright 는 NODE_PATH 에서 찾는다)
+import assert from "node:assert/strict";
+import { execFileSync, execFile } from "node:child_process";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { extname, join, resolve } from "node:path";
+import { promisify } from "node:util";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const root = resolve(import.meta.dirname, "../..");
+const work = mkdtempSync(join(tmpdir(), "koko-fresh-"));
+const shots = process.env.SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+process.on("exit", () => rmSync(work, { recursive: true, force: true }));
+
+const target = process.argv[2] ?? join(work, JSON.parse(execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", work], { cwd: root, encoding: "utf8" }))[0].filename);
+writeFileSync(join(work, "package.json"), '{"private":true,"type":"module"}');
+execFileSync("npm", ["i", "--no-audit", "--no-fund", "--silent", target, "react@19", "react-dom@19", "@tanstack/react-table@8", "@mui/material@7", "@emotion/react@11", "@emotion/styled@11",
+  "@mantine/core@9", "@mantine/hooks@9", "tailwindcss@4", "class-variance-authority", "vite@8", "@vitejs/plugin-react", "@tailwindcss/vite@4"], { cwd: work, stdio: "inherit" });
+
+// 앱 코드는 시작하기 글에서 그대로 가져온다. MUI 가 아닌 키트는 설치 글이 바꾸라는 것(렌더러 · CSS)만 바꾼다
+const guide = readFileSync(join(root, "demo-site/docs/getting-started.md"), "utf8");
+const block = name => guide.match(new RegExp("^```tsx\\n(// src/" + name + "\\.tsx\\n[^]*?)^```", "m"))[1];
+const STYLES = 'import "kokotable/styles.css";';
+const kits = {
+  mui: main => main,
+  mantine: main => main.replace(STYLES, STYLES + '\nimport "@mantine/core/styles.layer.css";'),
+  shadcn: main => main.replace(STYLES, 'import "./index.css";'),
+  tailwind: main => main.replace(STYLES, 'import "./index.css";'),
+};
+// 앱이 색 체계를 정하는 방법 — 아무것도 적지 않은 앱, CSS 로 적은 앱, 키트의 다크 테마
+const wrap = (main, imports, open, close) => main.replace(STYLES, STYLES + "\n" + imports).replace("<KokoProvider", open + "<KokoProvider").replace("</KokoProvider>", "</KokoProvider>" + close);
+const apps = [
+  ...Object.keys(kits).map(kit => ({ name: kit, kit, popup: "light" })),
+  // Mantine 은 뺀다 — 밝기를 MantineProvider 가 정하므로 CSS 로 따로 적지 않는다
+  ...["mui", "shadcn", "tailwind"].map(kit => ({ name: kit + "-lightdark", kit, css: ":root { color-scheme: light dark; }", os: "dark", popup: kit === "mui" ? "light" : "dark" })),
+  { name: "mui-dark", kit: "mui", popup: "dark", edit: main => wrap(main, 'import { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });', "<ThemeProvider theme={dark}>", "</ThemeProvider>") },
+  { name: "mantine-dark", kit: "mantine", popup: "dark", edit: main => wrap(main, 'import { MantineProvider } from "@mantine/core";', '<MantineProvider defaultColorScheme="dark">', "</MantineProvider>") },
+];
+const write = (dir, file, text) => writeFileSync(join(work, dir, file), text);
+for (const { name, kit, css, edit } of apps) {
+  mkdirSync(join(work, name, "src"), { recursive: true });
+  const tailwind = kit === "shadcn" || kit === "tailwind";
+  let main = block("main");
+  if (kit !== "mui") main = main.replace(/^.*CssBaseline.*\n/gm, "").replaceAll("mui", kit);
+  main = kits[kit](edit ? edit(main) : main);
+  if (css) { write(name, "src/app.css", css); main = main.replace('import { OrdersPage }', 'import "./app.css";\nimport { OrdersPage }'); }
+  write(name, "src/main.tsx", main);
+  write(name, "src/OrdersPage.tsx", block("OrdersPage"));
+  write(name, "src/index.css", '@import "tailwindcss";\n@import "kokotable/theme.css";\n');
+  write(name, "index.html", '<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>');
+  write(name, "vite.config.mjs", `import react from "@vitejs/plugin-react";\nimport tailwindcss from "@tailwindcss/vite";\nexport default { base: "./", logLevel: "error", plugins: [react()${tailwind ? ", tailwindcss()" : ""}] };`);
+}
+// 네 개씩 나눠 빌드한다 — 한꺼번에 돌리면 느린 기계가 버겁다
+const queue = [...apps];
+await Promise.all([1, 2, 3, 4].map(async () => { for (let app; (app = queue.shift());) await promisify(execFile)(join(work, "node_modules/.bin/vite"), ["build"], { cwd: join(work, app.name) }); }));
+
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+const server = createServer((req, res) => {
+  const file = join(work, new URL(req.url, "http://x").pathname.replace(/\/$/, "/index.html"));
+  if (!existsSync(file)) return res.writeHead(404).end();
+  res.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" });
+  createReadStream(file).pipe(res);
+});
+await new Promise(done => server.listen(0, "127.0.0.1", done));
+const browser = await chromium.launch();
+
+async function check({ name, os = "light", popup }, width) {
+  const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme: os });
+  page.setDefaultTimeout(8000);
+  const problems = [];
+  const expect = (ok, text) => { if (!ok) problems.push(text); };
+  const shot = async part => { if (shots) await page.screenshot({ path: join(shots, `${name}-${width}-${part}.png`) }); };
+  page.on("pageerror", error => problems.push(error.message));
+  page.on("console", message => { if (message.type() === "error") problems.push(message.text()); });
+  await page.goto(`http://127.0.0.1:${server.address().port}/${name}/dist/`, { waitUntil: "networkidle" });
+  await shot("first");
+  // 색은 화면에 칠해 읽는다 — oklab 이나 color-mix 도 같은 숫자로 견준다
+  const look = await page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    window.paint = color => { context.clearRect(0, 0, 1, 1); context.fillStyle = color; context.fillRect(0, 0, 1, 1); return [...context.getImageData(0, 0, 1, 1).data]; };
+    const input = document.querySelector('input[type="search"]'), style = getComputedStyle(input);
+    const icon = [...document.querySelectorAll(".koko-root svg")].find(svg => { const a = svg.getBoundingClientRect(), b = input.getBoundingClientRect(); return a.left >= b.left - 1 && a.right < b.left + 40 && a.top >= b.top && a.bottom <= b.bottom; });
+    const frame = getComputedStyle(document.querySelector(".koko-table"));
+    const plus = [...document.querySelectorAll("[data-filter-field] input")][0];
+    return {
+      text: input.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft), icon: icon?.getBoundingClientRect().right,
+      plus: parseFloat(getComputedStyle(plus).paddingRight),
+      frame: parseFloat(frame.borderTopWidth) ? [frame.borderTopColor, frame.borderLeftColor].map(paint) : null, ink: paint(frame.color),
+      // 필터 한 줄의 입력칸과 선택 칸이 같은 모양이어야 한다
+      fields: [...document.querySelectorAll("[data-filter-field] :is(input, .koko-field)")].map(field => getComputedStyle(field).borderTopWidth),
+      font: getComputedStyle(document.querySelector("td")).fontFamily, overflow: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  expect(look.icon !== undefined && look.text >= look.icon, `돋보기가 검색어를 덮는다: 글 ${look.text}px, 돋보기 끝 ${look.icon}px`);
+  expect(look.plus >= 24, `필터 입력칸의 글이 + 단추 밑으로 들어간다: 오른쪽 여백 ${look.plus}px`);
+  expect(!look.frame || (String(look.frame[0]) === String(look.frame[1]) && String(look.frame[0]) !== String(look.ink)), `표 테두리에 색이 없다: ${look.frame}`);
+  expect(new Set(look.fields).size === 1, `필터 칸의 테두리가 섞였다: ${look.fields}`);
+  expect(!/^(Times|serif)/i.test(look.font), `글꼴이 정해지지 않았다: ${look.font}`);
+  expect(look.overflow <= 0, `가로로 ${look.overflow}px 넘친다`);
+
+  const orders = async want => {
+    const text = () => page.locator("tbody tr").allInnerTexts().then(rows => rows.map(row => row.match(/ORD-000(\d)/)?.[1]).join(""));
+    for (let i = 0; i < 40 && await text() !== want; i++) await page.waitForTimeout(50);
+    assert.equal(await text(), want);
+  };
+  const button = label => page.getByRole("button", { name: label, exact: true }).first();
+  const status = page.locator("[data-filter-field]", { hasText: "상태" }).locator("button").last();
+  const steps = {
+    "메뉴": async () => {
+      await status.click();
+      const menu = page.locator('[data-slot="popover-content"]');
+      const colors = await menu.evaluate(async node => {
+        await Promise.all(node.getAnimations().map(animation => animation.finished));
+        const style = getComputedStyle(node), option = getComputedStyle(node.querySelector('[role="option"]:last-child'));
+        return { back: paint(style.backgroundColor), ink: paint(option.color), sides: [style.borderTopColor, style.borderLeftColor].map(color => String(paint(color))) };
+      });
+      await shot("menu");
+      const light = color => (color[0] + color[1] + color[2]) / 3;
+      expect(colors.back[3] === 255, `메뉴 뒤가 비친다: ${colors.back}`);
+      expect(popup === "dark" ? light(colors.back) < 90 : light(colors.back) > 200, `메뉴가 ${popup} 이 아니다: ${colors.back}`);
+      expect(Math.abs(light(colors.back) - light(colors.ink)) > 120, `메뉴의 글이 안 보인다: 바탕 ${colors.back}, 글 ${colors.ink}`);
+      expect(colors.sides[0] === colors.sides[1], `메뉴 테두리에 두 색이 섞였다: ${colors.sides.join(" / ")}`);
+    },
+    "상태 필터": async () => { await page.getByRole("option", { name: "완료" }).click(); await page.keyboard.press("Escape"); await button("검색").click(); await orders("1"); },
+    "초기화": async () => { await button("초기화").click(); await orders("123"); },
+    "글자 필터": async () => { await page.locator("[data-filter-field] input").first().fill("0003"); await button("검색").click(); await orders("3"); await button("초기화").click(); },
+    "전체 검색": async () => { const input = page.locator('input[type="search"]').first(); await input.fill("이바다"); await shot("search"); await input.press("Enter"); await orders("2"); await button("초기화").click(); await orders("123"); },
+    "정렬": async () => { await page.locator("th", { hasText: "금액" }).locator(".koko-header-sort").click(); await orders("213"); },
+  };
+  for (const [step, run] of Object.entries(steps)) await run().catch(error => problems.push(`${step}: ${error.message.split("\n")[0]}`));
+  await page.close();
+  return problems.map(problem => `${name} ${width}px — ${problem}`);
+}
+
+const results = await Promise.all(apps.map(async app => [...await check(app, 1440), ...await check(app, 390)]));
+await browser.close();
+server.close();
+if (results.flat().length) { console.error(results.flat().join("\n")); process.exit(1); }
+console.log(`새 앱 ${apps.length}개를 배포용으로 빌드해 1440px · 390px 에서 확인`);
