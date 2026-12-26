@@ -27,6 +27,8 @@ export const tableScheme = [
   "[--koko-kit-input:var(--koko-differs)_var(--border,light-dark(#e5e5e5,#393939))]",
   "[--koko-kit-border:var(--koko-differs)_var(--border,light-dark(#e5e5e5,#393939))]",
   "[--koko-kit-ring:var(--koko-differs)_var(--muted-foreground,light-dark(#666,#b4b4b4))]",
+  // 바탕만 있고 글자색을 적지 않은 칸과 단추가 페이지의 글자색을 물려받지 않게 한다
+  "[--koko-kit-ink:var(--koko-differs)_var(--mantine-color-text)]",
 ].join(" ");
 
 export const roleColors = {

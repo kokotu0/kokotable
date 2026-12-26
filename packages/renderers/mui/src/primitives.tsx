@@ -6,7 +6,7 @@ import type { SingleSelectProps } from "../../../table/kit";
 import { pageScheme, palette, roleColors, tableScheme } from "./palette";
 
 const Surface = styled("div")(({ theme }) => ({ display: "contents", ...roleColors(theme), ...tableScheme(theme) }));
-export function KitBoundary(props: ComponentProps<"div">) { return <><GlobalStyles styles={pageScheme} /><Surface {...props} /></>; }
+export const KitBoundary = Object.assign(function KitBoundary(props: ComponentProps<"div">) { return <><GlobalStyles styles={pageScheme} /><Surface {...props} /></>; }, { kokoPortal: true });
 
 export function SingleSelect({ triggerProps, menuStyle, menuClassName, value, items, onValueChange, label, className, style, disabled }: SingleSelectProps) {
   return (

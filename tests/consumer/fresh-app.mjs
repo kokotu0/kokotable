@@ -81,6 +81,10 @@ function Switch({ children }: { children: React.ReactNode }) {
   { name: "mantine-tailwind", kit: "mantine", popup: "light", edit: main => main.replace(STYLES, 'import "@mantine/core/styles.layer.css";\nimport "./index.css";'), theme: "@theme { --color-background: #ffeedd; }" },
   // Mantine 의 밝기는 밝은데 앱 CSS 는 OS 를 따른다
   { name: "mantine-lightdark", kit: "mantine", css: ":root { color-scheme: light dark; }", os: "dark", popup: "light" },
+  // MantineProvider 는 밝은 채로 두고 페이지만 CSS 로 어둡게 칠한 앱 — 밝은 칸 위의 글이 페이지의 흰 글자색을 물려받지 않아야 한다
+  { name: "mantine-cssdark", kit: "mantine", css: ":root { color-scheme: dark; } body { background: #111; color: #eee; }", popup: "light" },
+  // 앱이 직접 만든 감싸개는 전처럼 표에만 두른다 — 메뉴에도 두르면 빈 상자가 하나 더 보인다
+  { name: "custom-boundary", kit: "tailwind", popup: "light", boundary: true, edit: main => main.replace(STYLES, STYLES + '\nimport { defineRenderer } from "kokotable/renderers/core";\nconst framed = defineRenderer(tailwindRenderer, { Boundary: ({ children }) => <div className="app-frame" style={{ border: "1px solid red", padding: 8 }}>{children}</div> });').replace("renderer={tailwindRenderer}", "renderer={framed}") },
   // 밝은 표와 어두운 표를 한 페이지에 둔다
   { name: "mui-both", kit: "mui", popup: "light", both: true, edit: main => main.replace(STYLES, STYLES + '\nimport { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });')
     .replace("<OrdersPage />", '<div id="first"><OrdersPage /></div><ThemeProvider theme={dark}><OrdersPage /></ThemeProvider>') },
@@ -115,7 +119,7 @@ const server = createServer((req, res) => {
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch();
 
-async function check({ name, os = "light", popup, pivot, placed, toggle, compact, both }, width) {
+async function check({ name, os = "light", popup, pivot, placed, toggle, compact, both, boundary }, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme: os });
   page.setDefaultTimeout(8000);
   const problems = [];
@@ -156,7 +160,13 @@ async function check({ name, os = "light", popup, pivot, placed, toggle, compact
           for (let up = node; up; up = up.parentElement) under.unshift(getComputedStyle(up).backgroundColor);
           return Math.abs(mean(paint(page, ...under)) - mean(paint(getComputedStyle(node).color)));
         }));
-        return { field, back: mean(paint(page, ...layers)), cell: mean(paint(getComputedStyle(cell).color)), panel: face && [mean(paint(page, face.backgroundColor)), mean(paint(face.color))] };
+        // 단추의 글과 바탕 — 글이 있는 단추 가운데 가장 읽기 어려운 것
+        const [button, label] = [...document.querySelectorAll(".koko-root button")].filter(node => node.innerText.trim() && !node.disabled && node.offsetWidth).map(node => {
+          const under = [];
+          for (let up = node; up; up = up.parentElement) under.unshift(getComputedStyle(up).backgroundColor);
+          return [Math.abs(mean(paint(page, ...under)) - mean(paint(getComputedStyle(node).color))), node.innerText.trim()];
+        }).sort((a, b) => a[0] - b[0])[0] ?? [255];
+        return { field, button, label, back: mean(paint(page, ...layers)), cell: mean(paint(getComputedStyle(cell).color)), panel: face && [mean(paint(page, face.backgroundColor)), mean(paint(face.color))] };
       })(),
       font: getComputedStyle(document.querySelector("td")).fontFamily, overflow: document.documentElement.scrollWidth - innerWidth,
     };
@@ -165,6 +175,7 @@ async function check({ name, os = "light", popup, pivot, placed, toggle, compact
   expect(look.plus >= 24, `필터 입력칸의 글이 + 단추 밑으로 들어간다: 오른쪽 여백 ${look.plus}px`);
   if (compact) expect(look.two >= 56, `필터 입력칸의 글이 단추 둘 밑으로 들어간다: 오른쪽 여백 ${look.two}px`);
   expect(look.field > 90, `필터 칸의 글이 안 보인다: 바탕과의 차이 ${look.field}`);
+  expect(look.button > 60, `단추 "${look.label}" 의 글이 안 보인다: 바탕과의 차이 ${look.button}`);
   expect(!look.frame || (String(look.frame[0]) === String(look.frame[1]) && String(look.frame[0]) !== String(look.ink)), `표 테두리에 색이 없다: ${look.frame}`);
   // Mantine 의 선택 칸은 투명한 테두리를 둔다. Tailwind 앱에서는 그 두께가 남는다
   if (name !== "mantine-tailwind") expect(new Set(look.fields).size === 1, `필터 칸의 테두리가 섞였다: ${look.fields}`);
@@ -199,6 +210,7 @@ async function check({ name, os = "light", popup, pivot, placed, toggle, compact
       });
       await shot("menu");
       const light = color => (color[0] + color[1] + color[2]) / 3;
+      if (boundary) expect(await page.locator(".app-frame").count() === 1, "앱이 만든 감싸개가 메뉴에도 둘렸다");
       expect(colors.back[3] === 255, `메뉴 뒤가 비친다: ${colors.back}`);
       expect(popup === "dark" ? light(colors.back) < 90 : light(colors.back) > 200, `메뉴가 ${popup} 이 아니다: ${colors.back}`);
       expect(Math.abs(light(colors.back) - light(colors.ink)) > 120, `메뉴의 글이 안 보인다: 바탕 ${colors.back}, 글 ${colors.ink}`);

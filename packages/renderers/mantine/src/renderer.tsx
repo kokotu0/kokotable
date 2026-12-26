@@ -11,7 +11,7 @@ export const mantineRenderer: Renderer = {
   styles: {
     root: { style: { borderRadius: 14, padding: "4px 10px", border: "1px solid var(--mantine-color-default-border)", gap: 0 } },
     toolbar: { style: { paddingInline: 4, paddingBottom: 12 } },
-    table: { className: "rounded-xl border-0" },
+    table: { className: "rounded-xl border-0 text-(--koko-kit-ink)" },
     pagination: { style: { paddingInline: 4 } },
     paginationTotal: { className: "rounded-full bg-(--mantine-primary-color-light) px-3 py-1 text-(--mantine-primary-color-light-color)" },
     filterTrigger: { className: "rounded-lg border-transparent bg-(--mantine-color-default-hover)" },

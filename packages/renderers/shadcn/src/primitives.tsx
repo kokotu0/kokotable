@@ -8,9 +8,9 @@ export function buttonVariants({ size, variant, className }: Pick<ButtonProps, "
 }
 
 
-export function KitBoundary({ children }: { children: ReactNode }) {
+export const KitBoundary = Object.assign(function KitBoundary({ children }: { children: ReactNode }) {
   return <div style={{ display: "contents", ...colors }}>{children}</div>;
-}
+}, { kokoPortal: true });
 
 export function Button({ variant, size, className, ...props }: ButtonProps) {
   return <button type="button" data-slot="button" className={buttonVariants({ variant, size, className })} {...props} />;

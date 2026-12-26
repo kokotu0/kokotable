@@ -15,9 +15,9 @@ function EnsureProvider({ children }: { children: ReactNode }) {
   return useContext(MantineContext) ? <>{children}</> : <MantineProvider>{children}</MantineProvider>;
 }
 
-export function KitBoundary({ children }: { children: ReactNode }) {
+export const KitBoundary = Object.assign(function KitBoundary({ children }: { children: ReactNode }) {
   return <EnsureProvider><div className={tableScheme} style={{ display: "contents", ...roleColors }}>{children}</div></EnsureProvider>;
-}
+}, { kokoPortal: true });
 
 export function SingleSelect({ triggerProps, menuStyle, menuClassName, value, items, onValueChange, label, className, style, disabled, searchable }: SingleSelectProps) {
   return (

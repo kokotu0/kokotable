@@ -77,7 +77,7 @@ export const myRenderer = defineRenderer(htmlRenderer, {
 | `TableHeader`, `TableBody`, `TableFooter` | 각각 머리글, 본문, 합계 영역입니다. 행과 열의 HTML 구조를 유지합니다. |
 | `TableRow`, `TableHead`, `TableCell` | 행, 머리 칸, 본문 칸입니다. 선택 상태, 정렬, 셀 병합, 이벤트, 스타일과 `ref`를 해당 요소에 전달합니다. |
 
-`Boundary`는 선택 사항입니다. 키트가 자체 테마를 요구할 때 기존 앱의 테마를 보존하면서 표 전체를 감쌉니다.
+`Boundary`는 선택 사항입니다. 키트가 자체 테마를 요구할 때 기존 앱의 테마를 보존하면서 표 전체를 감쌉니다. 메뉴와 창은 표 밖(`body`)에 그려지므로 직접 만든 `Boundary` 안에 들어가지 않습니다.
 
 ## 모양과 기본값
 

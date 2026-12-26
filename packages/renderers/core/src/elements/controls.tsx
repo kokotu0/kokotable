@@ -22,7 +22,7 @@ export function buttonVariants({ size, variant = "default", className }: ButtonS
     size === "icon" ? "size-9" : size === "sm" ? "h-8 px-3" : "h-9 px-4",
     {
       default: "bg-primary text-primary-foreground hover:bg-primary/85",
-      outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
+      outline: "border border-input bg-background text-(--koko-kit-ink) hover:bg-accent hover:text-accent-foreground",
       ghost: "hover:bg-accent hover:text-accent-foreground",
       destructive: "bg-destructive text-white hover:bg-destructive/85",
     }[variant],

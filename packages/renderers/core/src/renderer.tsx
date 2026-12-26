@@ -328,7 +328,12 @@ export function RendererBoundary({ children }: { children: ReactNode }) {
   return <BoundaryContext.Provider value={Boundary}><Boundary>{children}</Boundary></BoundaryContext.Provider>;
 }
 
-/** body 에 붙는 메뉴와 창의 자리. 표의 경계 밖이라 경계를 한 번 더 두른다 — 표와 창의 밝기가 갈리지 않게 */
+/**
+ * body 에 붙는 메뉴와 창의 자리. 표의 경계 밖이라 경계를 한 번 더 두른다 — 표와 창의 밝기가 갈리지 않게.
+ * `kokoPortal` 을 적은 우리 키트의 경계만 두른다. 앱이 만든 경계는 상자를 그릴 수 있어 메뉴를 열 때 빈 상자가 하나 더 보인다.
+ */
 export function PortalBoundary({ children }: { children: ReactNode }) {
-  return <div className="koko-portal" data-koko-portal=""><BoundaryContext.Provider value={undefined}><RendererBoundary>{children}</RendererBoundary></BoundaryContext.Provider></div>;
+  const Boundary = useContext(Context).renderer?.Boundary;
+  const kit = Boundary && "kokoPortal" in Boundary;
+  return <div className="koko-portal" data-koko-portal="">{kit ? <BoundaryContext.Provider value={undefined}><RendererBoundary>{children}</RendererBoundary></BoundaryContext.Provider> : children}</div>;
 }
