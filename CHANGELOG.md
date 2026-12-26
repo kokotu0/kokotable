@@ -18,13 +18,29 @@
 - **함께 쓸 수 있는지는 계약 번호가 정한다.** 요청 형식의 번호이고 위 번호와 따로 간다([백엔드 계약](demo-site/docs/backend-contract.md#버전--릴리스-번호와-계약-번호)). 전에 되던 요청을 서버가 받지 못하게 되면 큰 변경이고, 형식에 더하기만 하면 기능 버전이다. 기능 버전에서 계약 번호가 바뀌었으면 서버를 먼저 올린다.
 - 1.5.1 까지는 이 기준이 없었다. 1.3.0 · 1.4.0 · 서버 1.5.0 은 기능 버전인데 깨지는 변경이 있으니, 그보다 앞선 버전에서 올릴 때는 아래 기록을 확인한다.
 
+## 1.6.0 (아직 내지 않음) — 지운 행을 내보내던 Python 코드가 오류가 됨
+
+**Python 서버를 쓰는 앱은 올리기 전에 고칠 곳이 있는지 확인한다.** 자료가 새는 구멍을 막는 변경이라 기능 버전이지만 오류가 될 수 있다. 1.5.2 까지는 아래 코드가 오류 없이 돌았고, `deleted` 로 표시해 지운 행이 응답에 섞였다.
+
+- **표가 읽지 않은 관계를 행에서 꺼내면 몇 층 아래든 오류다.** `'OrderItem.options' is not available due to lazy='raise_on_sql'` 이라고 나온다. 전에는 표의 모델에 바로 연결된 관계만 오류였다. 라우트의 `TableResponse[…]` 에 표의 `response` 보다 깊은 관계를 적은 주소는 500 이 된다. 목록만이 아니라 하나만 연결된 관계도 같다. 지운 행이 없던 앱도 오류가 난다.
+- **`Records.get` 이 돌려준 행도 같다.** 줄과 그 아래의 줄, 하나만 연결된 행은 전과 같이 읽혀 있다. 하나만 연결된 행이 가진 목록(고객의 다른 주문)을 꺼내면 오류다.
+- **`select` 의 `options(selectinload(Order.items))` 는 앱이 뜰 때 `ValueError` 다.** `response` 에 없는 목록이고 그 모델에 `deleted` 표시가 있을 때만 그렇다. `selectinload(Order.items.and_(…))` 처럼 앱이 조건을 적었으면 넘어간다. 조건이 삭제 표시와 상관없으면 지운 행이 나가니 직접 확인한다.
+
+고칠 때는 그 관계를 표의 `response` 에 적는다. 한 주소에서만 필요하면 `TableQuery` 를 하나 더 선언한다.
+
+- 고칠 곳은 지금 쓰는 버전에서 [짧은 점검 코드](demo-site/docs/server/README.md#find-unread-relations)로 찾는다. 이 코드는 `select` 에 적은 `selectinload` 를 찾지 못하니, `TableQuery` 의 `select` 에 적은 `options(` 를 따로 검색한다.
+- [오류 문구와 고치는 법](demo-site/docs/server/README.md#is-not-available-due-to-lazy)
+
+**조회한 뒤 `commit` 하고 행을 돌려주는 코드는 1.6.0 에서도 오류 없이 지운 행을 내보낸다.** 위의 점검 코드에는 나온다. [안내](demo-site/docs/server/README.md#조회한-행을-돌려주기-전에-commit하지-않기)
+
+SQLAlchemy 2.0 에서 하나만 연결된 행이 `None` 으로 나오는 경우를 [알려진 한계](demo-site/docs/server/README.md#sqlalchemy-20-single-link)로 적었다. 1.6.0 에서 생긴 것은 아니다. 필요한 최소 버전은 2.0.36 그대로다.
+
 ## 1.5.2 (2026-12-26) — 지운 행을 내보내던 Python 안내 고침 · MUI 필터의 단추
 
 **Python 서버를 쓰는 앱은 아래 세 가지를 적었는지 확인한다.** `deleted` 로 표시해 지운 행이 응답에 들어간다. 1.5.2 에서 생긴 것이 아니라 지금까지 낸 모든 버전이 그렇다. 1.5.1 까지의 안내가 첫째 방법을 권하고 있었다.
 
 - 품목 같은 **목록**을 표의 `select` 에 적었다: `TableQuery(select(Order).options(selectinload(Order.items)))`. 고객처럼 하나만 연결된 관계는 괜찮다.
 - 라우트의 `TableResponse[…]` 에 표의 `response` 에 없는, 두 단계 아래의 목록을 적었다: 주문 → 품목 → 옵션.
-
 - 조회한 뒤 같은 세션에서 `commit` 하고 그 행을 돌려준다. `response` 에 적은 목록도 같고, `Records.get` 이 돌려준 행도 같다.
 
 첫째와 둘째는 그 목록을 `response` 에 적은 `TableQuery` 를 하나 더 선언해 바꾼다. 그러면 지운 행이 빠지고 쿼리도 관계마다 하나다. [안내](demo-site/docs/server/README.md#한-주소에서만-다르게-하기)

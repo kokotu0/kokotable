@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, FrozenSet, Iterable, List
 
 from kokotable_server.errors import HTTPException
 from kokotable_server.limits import DEFAULT_LIMITS, TableLimits, enforce_pivot_limits
-from kokotable_server.marks import Search, Secret, marked
+from kokotable_server.marks import Deleted, Search, Secret, marked
 from kokotable_server.query.builder import QueryBuilder, read_select
 from kokotable_server.query.grouping.aggregate import GroupAggregation, group_registry
 from kokotable_server.query.scope import (
@@ -61,6 +61,32 @@ def _spec_client_paths(spec: "PivotSpec") -> List[str]:
     return sorted(paths)
 
 
+def _refuse_unfiltered_lists(statement: SelectBase, root: ReadNode) -> None:
+    """앱이 `options()` 로 읽는 목록 중, 표가 읽지 않아 지운 줄을 뺄 수 없는 것은 ValueError.
+
+    shortcut: 앱이 `Order.items.and_(...)` 로 적었으면 스스로 거른 것으로 본다. 조건의 뜻은 살피지 않는다.
+    """
+    for option in statement._with_options:
+        for step in getattr(option, "context", ()):
+            how = dict(step.strategy or ()).get("lazy")
+            if how in (None, "raise", "raise_on_sql", "noload") or step._extra_criteria:
+                continue
+            *_, last = path = step.path.path
+            links = [part for part in path if isinstance(part, RelationshipProperty)]
+            above, asked = (links, path[-2].relationships) if isinstance(last, str) else (links[:-1], links[-1:])
+            node: Any = root
+            for link in above:
+                node = node and next((child for child in node.loaded if child.link.key == link.key), None)
+            read = {child.link.key for child in node.loaded} if node else set()
+            for link in asked:
+                if link.uselist and link.key not in read and marked(link.mapper.class_, Deleted):
+                    name = f"{link.parent.class_.__name__}.{link.key}"
+                    raise ValueError(
+                        f"select 의 options() 로 읽는 {name} 에는 지운 행이 섞입니다. "
+                        f"{link.key} 를 response 에 적은 TableQuery 를 하나 더 선언하면 표가 읽으면서 뺍니다"
+                    )
+
+
 class TableQuery:
     """`select` 하나를 표로 읽는 설정. 상태가 없어 여러 요청이 함께 쓴다."""
 
@@ -88,8 +114,8 @@ class TableQuery:
             aggregations: 이 표에서만 계산할 그룹 집계.
 
         응답에 있는 관계는 몇 층이든 층마다 SQL 하나로 미리 읽는다. `response` 가 없으면 목록과 하나만 연결된 행을 모두 읽는다.
-        모델에 바로 연결된 관계를 읽지 않고 꺼내면 InvalidRequestError 다. 더 아래의 관계는 꺼낼 때마다 SQL 하나로 읽히고
-        지운 행도 나온다. 라우트 하나에서만 더 보여 줄 관계는 그것을 response 에 적은 TableQuery 를 하나 더 선언한다.
+        읽지 않은 관계를 행에서 꺼내면 몇 층 아래든 InvalidRequestError 다. 라우트 하나에서만 더 보여 줄 관계는 그것을
+        response 에 적은 TableQuery 를 하나 더 선언한다. 지운 줄이 있는 목록을 select 의 options 로만 읽으면 ValueError 다.
 
         선언이 틀렸으면(없는 열, 표시 없는 `deleted` 열, 서로 부딪히는 `options` 등) 첫 요청이 아니라 여기서 ValueError 다.
         """
@@ -112,7 +138,8 @@ class TableQuery:
         else:
             left_out = frozenset(self._relation(item) for item in without)
             self._reads = ReadNode(model, response=response, without=left_out)
-            # 미리 읽지 않은 관계를 행마다 SQL 하나로 읽는 대신, 관계 이름을 적은 오류를 낸다
+            _refuse_unfiltered_lists(statement, self._reads)
+            # 미리 읽지 않은 관계는 몇 층 아래든 꺼낼 때 관계 이름을 적은 오류를 낸다. 그대로 읽으면 행마다 SQL 하나이고 지운 줄까지 나온다
             self.statement = statement.options(raiseload("*", sql_only=True))
         self._model, self._labels = model, labels
         self._secrets = secret_columns(statement, dict(model.c) if self._reads is None else labels)

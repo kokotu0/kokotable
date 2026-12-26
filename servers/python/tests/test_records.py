@@ -731,6 +731,19 @@ def test_a_physical_delete_unlinks_deleted_rows_of_a_shared_list(db: Database) -
     assert db.do(lambda s: (s.exec(select(BoxGood)).all(), s.get(Good, 1).box_idx)) == ([], 2)
 
 
+def test_a_physical_delete_of_the_row_just_read_unlinks_too(db: Database) -> None:
+    """지울 행을 바로 앞에서 `get` 으로 읽었어도, 그때 숨긴 줄의 연결까지 끊는다."""
+    db.do(lambda s: s.add_all([Shelf(idx=1, boxes=[Box(idx=1, lent=[Good(idx=1, box_idx=2, deleted=True)])]), Shelf(idx=2, boxes=[Box(idx=2)])]))
+
+    def read_then_delete(session: Session) -> Any:
+        box = Records(Box).get(session, 1)
+        Records(Box).delete(session, 1)
+        return box.lent is not None
+
+    assert db.do(read_then_delete) is True
+    assert db.do(lambda s: (s.exec(select(BoxGood)).all(), s.get(Good, 1).box_idx)) == ([], 2)
+
+
 # ── 번호를 사람이 정하는 줄 ──
 def test_lines_with_chosen_keys(db: Database) -> None:
     items = [{"sku": "b", "name": "나", "qty": 3}, {"sku": "c", "name": "다"}]

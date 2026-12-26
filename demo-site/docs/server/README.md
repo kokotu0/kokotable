@@ -36,7 +36,7 @@ dependencies = ["kokotable-server[fastapi]"]
 kokotable-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "v1.5.2", subdirectory = "servers/python" }
 ```
 
-`[fastapi]`는 아래에서 쓰는 FastAPI 라우터를 함께 설치합니다. 다른 프레임워크를 쓰면 빼도 됩니다. Pydantic 2.10.1, SQLModel 0.0.22, SQLAlchemy 2.0.36, FastAPI 0.115 이상을 사용합니다. 저장소의 예제 앱은 SQLModel 0.0.45 이상이 필요합니다([이유](#databases)).
+`[fastapi]`는 아래에서 쓰는 FastAPI 라우터를 함께 설치합니다. 다른 프레임워크를 쓰면 빼도 됩니다. Pydantic 2.10.1, SQLModel 0.0.22, SQLAlchemy 2.0.36, FastAPI 0.115 이상을 사용합니다. SQLAlchemy 2.0에는 [알려진 한계](#sqlalchemy-20-single-link)가 하나 있습니다. 저장소의 예제 앱은 SQLModel 0.0.45 이상이 필요합니다([이유](#databases)).
 
 ## 2. 표 선언
 
@@ -207,9 +207,49 @@ def short_orders(request: narrow(ShortRow), session: Session = Depends(get_sessi
 
 이 주소에서는 주문번호로만 거르고 정렬할 수 있습니다. `narrow`에 표보다 넓은 모델을 적으면 조회할 수 있는 열도 넓어집니다.
 
-> **`TableResponse`에는 표의 `response`에 없는 관계를 적지 마세요.** 주문에 바로 연결된 관계라면 요청이 오류(500)로 끝납니다. 주문 → 품목 → 옵션처럼 두 단계 아래의 관계라면 오류 없이 행마다 쿼리를 하나씩 실행하고, **`deleted`로 표시해 지운 행까지 내보냅니다.**
+> **`TableResponse`에는 표의 `response`에 없는 관계를 적지 마세요.** 몇 단계 아래의 관계든 요청이 오류(500)로 끝납니다. 서버 1.5.2까지는 주문 → 품목 → 옵션처럼 두 단계 아래의 관계라면 오류 없이 **`deleted`로 표시해 지운 행까지 내보냈습니다.**
 
 관계를 더 보여 줄 주소에는 그 관계를 `response`에 적은 `TableQuery`를 하나 더 선언하세요. 쿼리는 관계마다 하나이고 지운 행은 빠집니다.
+
+`select`에 `selectinload(Order.items)`를 적어 읽지 마세요. 표가 읽지 않는 목록이고 그 모델에 `deleted` 표시가 있으면 서버를 시작할 때 `ValueError`가 납니다.
+
+> **`selectinload(Order.items.and_(...))`처럼 조건을 직접 적으면 앱이 거른 것으로 보고 넘어갑니다.** 조건이 삭제 표시와 상관없으면 지운 행이 나갑니다. 조건의 뜻까지는 확인하지 못합니다.
+
+<a id="is-not-available-due-to-lazy"></a>
+
+### `is not available due to lazy='raise_on_sql'` 오류
+
+```
+sqlalchemy.exc.InvalidRequestError: 'OrderItem.options' is not available due to lazy='raise_on_sql'
+```
+
+표나 `Records.get`이 읽지 않은 관계를 행에서 꺼냈다는 뜻입니다. 그대로 읽으면 지운 행까지 나오므로 SQLAlchemy가 멈춥니다. 앞에 적힌 이름이 그 관계입니다(품목의 `options`).
+
+| 어디에서 났나 | 고치는 법 |
+|---|---|
+| 표의 행 | 그 관계를 표의 `response`에 적습니다. 한 주소에서만 필요하면 그 관계를 `response`에 적은 `TableQuery`를 하나 더 선언합니다. |
+| 라우트의 `TableResponse[…]` | 위와 같습니다. 이때는 서버 로그에 `ResponseValidationError`로 나오고 그 안에 같은 문구가 있습니다. |
+| `Records.get`이 돌려준 행 | 줄과 그 아래의 줄, 하나만 연결된 행은 읽혀 있습니다. 고객의 다른 주문처럼 하나만 연결된 행이 가진 목록은 읽지 않습니다. 앱에서 따로 조회하고, `deleted` 표시가 있는 모델이면 지운 행을 빼는 조건도 함께 적습니다. |
+
+<a id="find-unread-relations"></a>
+
+### 1.6.0으로 올리기 전에 고칠 곳 찾기
+
+1.5.2까지는 위의 코드가 오류 없이 돌았습니다. 지금 쓰는 버전에서 아래를 서버를 시작하는 파일에 잠시 넣고 시험을 돌리거나 화면을 써 보세요. 행을 받은 뒤에 관계를 다시 읽을 때마다 관계의 이름과 코드의 위치를 기록합니다.
+
+```python
+import logging
+
+from sqlalchemy import event, orm
+
+@event.listens_for(orm.Session, "do_orm_execute")
+def log_late_reads(state):
+    if state.lazy_loaded_from is not None:
+        logging.warning("나중에 읽은 관계: %s", state.loader_strategy_path, stack_info=True)
+```
+
+- 표나 `Records.get`의 행에서 나온 기록이 고칠 곳입니다. [조회한 뒤 `commit`한 주소](#조회한-행을-돌려주기-전에-commit하지-않기)도 여기에 나옵니다. 그 주소는 1.6.0에서도 오류가 나지 않으니 직접 고쳐야 합니다. 앱이 스스로 조회한 행의 기록은 그대로 두어도 됩니다.
+- 실행해 본 코드만 찾고, `select`에 적은 `selectinload`는 기록하지 않습니다. 코드에서 `TableQuery`의 `select`에 적은 `options(`와, 표의 `response`보다 관계가 많은 `TableResponse[`를 검색하세요.
 
 <a id="databases"></a>
 
@@ -347,6 +387,10 @@ app.include_router(table_query_router(orders, get_session, scope=tenant_scope, p
 ### 삭제된 행
 
 [삭제 표시](#모델에-표시하기)가 참인 주문은 조회되지 않습니다. 주문의 품목처럼 여러 개 연결된 행도 몇 단계 아래에 있든 응답, 필터, 검색, 집계에서 모두 빠집니다. 주문의 고객처럼 하나만 연결된 행은 삭제되었어도 보여 줍니다.
+
+<a id="sqlalchemy-20-single-link"></a>
+
+> **SQLAlchemy 2.0에서는 하나만 연결된 행이 `None`으로 나올 때가 있습니다.** 목록으로 읽은 모델이 그 아래에서 하나만 연결된 관계로 다시 나오고, 그 행이 삭제된 경우입니다. 예를 들어 주문 → 품목 → 교환 전 품목(`OrderItem.replaced`)에서 교환 전 품목이 삭제되었으면 `None`입니다. 2.0.36과 2.0.59가 그렇고 2.1.10은 바르게 나옵니다. 이런 응답이 있으면 SQLAlchemy를 2.1.10 이상으로 올리세요.
 
 | 하고 싶은 일 | 적는 법 |
 |---|---|

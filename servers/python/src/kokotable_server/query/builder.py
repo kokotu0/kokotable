@@ -63,7 +63,8 @@ def read_select(statement: SelectBase) -> Tuple[Select, Any, Dict[str, ColumnEle
         if not name or name.startswith("_") or name in labels or attribute_kind(model, name) is not None:
             raise ValueError(f"select 에 더한 열의 이름이 없거나 {model.__name__} 의 열과 겹친다 — label() 로 다른 이름을 준다: {name}")
         labels[name] = expr.element if isinstance(expr, Label) else expr
-    return statement.with_only_columns(model), model, labels
+    # `with_only_columns` 는 앞에 적은 옵션을 옆으로 옮긴다. 다시 적지 않으면 관계를 읽는 아래 단계의 문장에 전해지지 않는다
+    return statement.with_only_columns(model).options(*statement._with_options), model, labels
 
 
 def _shown(path: str) -> str:

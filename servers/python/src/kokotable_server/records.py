@@ -17,7 +17,7 @@ from typing import Any, Callable, Collection, Generic, Iterator, NoReturn, Optio
 from pydantic import BaseModel, create_model
 from sqlalchemy import Column, Connection, inspect, null
 from sqlalchemy.exc import DataError, IntegrityError
-from sqlalchemy.orm import ONETOMANY, selectinload, with_parent
+from sqlalchemy.orm import ONETOMANY, raiseload, selectinload, with_parent
 from sqlalchemy.orm.collections import collection_adapter
 from sqlalchemy.orm.util import identity_key
 from sqlalchemy.orm.attributes import set_committed_value
@@ -36,13 +36,17 @@ class Records(Generic[M]):
         self.root.deleted, self.root.version  # 표시를 잘못 달았으면 선언할 때 알린다
 
     def get(self, session: Session, key: Any, *, where: Any = ALL_ROWS, with_deleted: bool | Sequence[type] = False) -> M:
-        """하위 목록까지 읽는다. `with_deleted`: True(전부) 또는 지운 행도 볼 모델의 목록."""
+        """하위 목록까지 읽는다. 읽지 않는 목록(거래처의 다른 문서)을 꺼내면 InvalidRequestError 다.
+
+        `with_deleted`: True(전부) 또는 지운 행도 볼 모델의 목록."""
         shown = shows_deleted(with_deleted)
         state = [] if shown(self.model) else self.root.live(self.model)
 
         def read() -> M:
             with fresh_lists(session):
-                return self._one(session, key, [*state, *self._scope(where)], loads(self.root, shown))
+                # 표와 같이, 읽지 않은 관계를 꺼내면 오류다. 그대로 읽으면 지운 줄까지 나온다
+                options = [raiseload("*", sql_only=True), *loads(self.root, shown)]
+                return self._one(session, key, [*state, *self._scope(where)], options)
 
         return _ask(read)
 
