@@ -9,7 +9,7 @@ same rules as the frontend's ``scripts/contract/export-schema.py``:
 
 The frontend validates the requests it builds against this schema with ajv;
 the backend validates the same requests with pydantic. When the contract
-changes, bump :data:`CONTRACT_VERSION` (minor) and regenerate the schema on the
+changes, bump the middle number of :data:`CONTRACT_VERSION` (not the release number) and regenerate the schema on the
 frontend side with the same version.
 """
 

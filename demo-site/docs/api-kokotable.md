@@ -72,7 +72,7 @@ type ApplyMode = "instant" | "button";
 (`TableRequest`/`TableResponse`)으로만 호환을 보증하며, 그 계약은 이 패키지에 실린
 `contract/table-request.schema.json`(백엔드 pydantic `TableRequest` 에서 생성, `kokotable/contract/table-request.schema.json`) 이다.
 백엔드 패키지 `kokotable-server` 의 `CONTRACT_VERSION` 과 같은 값이어야 하고,
-계약이 바뀌는 릴리스에서만 minor 를 올린다.
+계약이 바뀔 때만 가운데 수를 올린다. 패키지의 릴리스 번호와는 따로 간다(기준은 CHANGELOG.md 의 "버전 번호의 뜻").
 
 ```ts
 const CONTRACT_VERSION: "0.102.0"

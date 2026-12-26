@@ -5,7 +5,8 @@ name: publish
 # npmjs.com 의 kokotable > Settings > Trusted Publisher 에 그 저장소와 이 파일 이름(publish.yml)을
 # 한 번 등록해 두면, 여기서 나가는 publish 는 토큰도 OTP 도 필요 없다(만료될 것이 없다).
 #
-# 올리는 법: 버전 커밋 뒤 `git tag v0.97.3 && git push --tags`
+# 어느 자리를 올리는지: CHANGELOG.md "버전 번호의 뜻". 화면과 네 서버가 이 태그 하나로 함께 나간다.
+# 올리는 법: 버전 커밋 뒤 `git tag v1.5.2 && git push origin v1.5.2`
 #            또는 Actions 탭에서 "publish" > Run workflow.
 #
 # job 을 둘로 나눈다 — 의존성 설치(`npm ci` 의 lifecycle 스크립트)와 테스트는 OIDC 토큰을 받을 수 없는

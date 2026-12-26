@@ -88,8 +88,8 @@ class TableQuery:
             aggregations: 이 표에서만 계산할 그룹 집계.
 
         응답에 있는 관계는 몇 층이든 층마다 SQL 하나로 미리 읽는다. `response` 가 없으면 목록과 하나만 연결된 행을 모두 읽는다.
-        읽지 않은 관계를 행에서 꺼내면 InvalidRequestError 다. 라우트 하나에서만 더 보여 줄 관계는
-        `select(Order).options(selectinload(Order.buyer))` 처럼 select 에 적는다.
+        모델에 바로 연결된 관계를 읽지 않고 꺼내면 InvalidRequestError 다. 더 아래의 관계는 꺼낼 때마다 SQL 하나로 읽히고
+        지운 행도 나온다. 라우트 하나에서만 더 보여 줄 관계는 그것을 response 에 적은 TableQuery 를 하나 더 선언한다.
 
         선언이 틀렸으면(없는 열, 표시 없는 `deleted` 열, 서로 부딪히는 `options` 등) 첫 요청이 아니라 여기서 ValueError 다.
         """

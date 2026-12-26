@@ -182,7 +182,11 @@ def short_orders(request: narrow(ShortRow), session: Session = Depends(get_sessi
     return orders.run(session, request)
 ```
 
-이 주소에서는 주문번호로만 거르고 정렬할 수 있습니다. 표보다 넓은 모델을 적으면 넓어집니다. 표의 `response`에 없는 관계를 보여 주려면 그 관계를 [미리 읽도록](../guides/backend-python-api.md#연결된-행을-읽는-쿼리-줄이기) `select`에 적어야 합니다.
+이 주소에서는 주문번호로만 거르고 정렬할 수 있습니다. `narrow`에 표보다 넓은 모델을 적으면 조회할 수 있는 열도 넓어집니다.
+
+> **`TableResponse`에는 표의 `response`에 없는 관계를 적지 마세요.** 주문에 바로 연결된 관계라면 요청이 오류(500)로 끝납니다. 주문 → 품목 → 옵션처럼 두 단계 아래의 관계라면 오류 없이 행마다 쿼리를 하나씩 실행하고, **`deleted`로 표시해 지운 행까지 내보냅니다.**
+
+관계를 더 보여 줄 주소에는 그 관계를 `response`에 적은 `TableQuery`를 하나 더 선언하세요. 쿼리는 관계마다 하나이고 지운 행은 빠집니다.
 
 <a id="databases"></a>
 
