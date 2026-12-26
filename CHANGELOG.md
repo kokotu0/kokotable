@@ -20,12 +20,16 @@
 
 ## 1.5.2 (2026-12-26) — 지운 행을 내보내던 Python 안내 고침 · MUI 필터의 단추
 
-**Python 서버를 쓰는 앱은 아래 두 가지를 적었는지 확인한다.** `deleted` 로 표시해 지운 행이 응답에 들어간다. 서버의 동작은 1.5.1 과 같다. 1.5.1 까지의 안내가 첫째 방법을 권하고 있었다.
+**Python 서버를 쓰는 앱은 아래 세 가지를 적었는지 확인한다.** `deleted` 로 표시해 지운 행이 응답에 들어간다. 1.5.2 에서 생긴 것이 아니라 지금까지 낸 모든 버전이 그렇다. 1.5.1 까지의 안내가 첫째 방법을 권하고 있었다.
 
 - 품목 같은 **목록**을 표의 `select` 에 적었다: `TableQuery(select(Order).options(selectinload(Order.items)))`. 고객처럼 하나만 연결된 관계는 괜찮다.
 - 라우트의 `TableResponse[…]` 에 표의 `response` 에 없는, 두 단계 아래의 목록을 적었다: 주문 → 품목 → 옵션.
 
-둘 다 그 목록을 `response` 에 적은 `TableQuery` 를 하나 더 선언해 바꾼다. 그러면 지운 행이 빠지고 쿼리도 관계마다 하나다. [안내](demo-site/docs/server/README.md#한-주소에서만-다르게-하기)
+- 조회한 뒤 같은 세션에서 `commit` 하고 그 행을 돌려준다. `response` 에 적은 목록도 같고, `Records.get` 이 돌려준 행도 같다.
+
+첫째와 둘째는 그 목록을 `response` 에 적은 `TableQuery` 를 하나 더 선언해 바꾼다. 그러면 지운 행이 빠지고 쿼리도 관계마다 하나다. [안내](demo-site/docs/server/README.md#한-주소에서만-다르게-하기)
+
+셋째는 먼저 `commit` 하고 나서 조회한다. 순서를 바꿀 수 없으면 `commit` 전에 응답 모델로 바꾸거나 세션을 `expire_on_commit=False` 로 연다. [안내](demo-site/docs/server/README.md#조회한-행을-돌려주기-전에-commit하지-않기) (이 셋째는 1.5.2 를 낸 뒤에 적었다.)
 
 바뀐 것:
 

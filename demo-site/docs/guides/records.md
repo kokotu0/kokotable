@@ -237,6 +237,7 @@ def restore_order(idx: int, session: Db, where=Depends(mine)) -> int:
     return key
 ```
 
+- **`get`으로 읽은 행을 돌려주기 전에 `commit`하지 마세요.** 다시 읽으면서 지운 줄까지 나갑니다. 저장한 문서를 돌려줄 때는 `commit`하고 나서 `get`을 부르세요([까닭과 다른 방법](../server/README.md#조회한-행을-돌려주기-전에-commit하지-않기)).
 - **`commit`은 앱이 합니다.** 거절된 쓰기는 하나도 남지 않으므로, 오류를 잡고 `commit`해도 그 앞에 앱이 한 일만 저장됩니다. 오류 뒤에는 세션을 바로 닫거나 `commit`, `rollback`으로 끝내세요. 그 앞에 저장한 것이 있는 채로 열어 두면 잠금이 남아 다른 저장이 기다립니다.
 - **SQLAlchemy의 `after_commit` 이벤트는 앱이 `commit`하기 전에도 불립니다.** `Records`가 쓰기마다 세이브포인트를 쓰기 때문입니다. 메일이나 알림을 보내는 함수라면 첫 줄에 `if session.in_nested_transaction(): return`을 적어 앱의 `commit`에서만 보내세요.
 - 쓰는 메서드는 번호만 돌려줍니다. 저장한 결과가 필요하면 `get`으로 다시 읽으세요.

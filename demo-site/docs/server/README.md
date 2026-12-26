@@ -106,7 +106,7 @@ class Product(SQLModel, table=True):
 
 | 표시 | 뜻 |
 |---|---|
-| `deleted=True` | 참인 행은 목록, 건수, 그룹, 집계, 피벗에서 빠집니다. 참거짓 열에, 모델마다 하나만 답니다. 비어 있으면(`NULL`) 삭제하지 않은 행입니다. 0 · 1 정수나 삭제한 시각을 담은 열에는 달 수 없으므로 먼저 참거짓 열로 바꾸세요. |
+| `deleted=True` | 참인 행은 목록, 건수, 그룹, 집계, 피벗에서 빠집니다. 조회한 뒤 `commit`하는 주소는 [순서를 확인하세요](#조회한-행을-돌려주기-전에-commit하지-않기). 참거짓 열에, 모델마다 하나만 답니다. 비어 있으면(`NULL`) 삭제하지 않은 행입니다. 0 · 1 정수나 삭제한 시각을 담은 열에는 달 수 없으므로 먼저 참거짓 열로 바꾸세요. |
 | `search=True` | 전역 검색에서 찾습니다. 연결된 테이블의 표시는 응답에 있는 관계만 봅니다. |
 | `secret=True` | 필터, 정렬, 검색, 식, 그룹, 집계, 피벗 어디에도 쓸 수 없습니다. `request`에 적어도 닫혀 있습니다. |
 | `version=True` | [`Records`](../guides/records.md#동시에-고칠-때--version)가 저장할 때마다 1씩 올리는 번호. 다른 사람이 먼저 고쳤는지 알아냅니다. 조회에는 영향이 없습니다. |
@@ -165,6 +165,29 @@ def query_orders(request: orders.request, session: Session = Depends(get_session
 > **사용자마다 볼 수 있는 행이 다르면 `run`에 [`where=`](#사용자별-행-범위)를 꼭 넘기세요.** 라우터와 달리 `run`은 빠뜨린 것을 알려 주지 못합니다. 빠뜨리면 모든 사용자의 행이 조회됩니다.
 
 그대로 실행할 수 있는 연결 코드는 저장소의 [`examples/connect`](../../../servers/python/examples/connect/)에 있습니다. 라우터와 직접 만든 주소, 저마다 로그인한 고객의 주문만 주는 것, SQLite와 PostgreSQL 연결이 파일 하나씩입니다. 고객 번호를 담은 `X-Customer` 헤더가 없으면 이 예시는 422로 답합니다.
+
+<a id="조회한-행을-돌려주기-전에-commit하지-않기"></a>
+
+### 조회와 저장을 한 주소에서 함께 하기
+
+> **조회한 뒤 `commit`하고 그 행을 돌려주면, `response`에 적은 목록에도 지운 행이 섞여 나갑니다.** `commit`하면 SQLAlchemy가 읽어 둔 행을 버리고, 응답을 만들 때 표의 조건 없이 다시 읽기 때문입니다. `session.expire_all()`도 같습니다. `Records`의 `get`이 돌려준 행도 마찬가지입니다.
+
+조회 기록을 남기는 것처럼 한 주소에서 저장도 한다면 **먼저 `commit`하고 나서 조회하세요.**
+
+```python
+@app.post("/api/orders/logged")
+def logged_orders(request: orders.request, session: Session = Depends(get_session)) -> TableResponse[OrderRow]:
+    # 여기서 조회 기록을 저장합니다
+    session.commit()
+    return orders.run(session, request)
+```
+
+순서를 바꿀 수 없다면 둘 중 하나를 쓰세요.
+
+| 방법 | 알아 둘 것 |
+|---|---|
+| `commit` 전에 응답 모양으로 바꿉니다: `page = orders.response.model_validate(orders.run(session, request), from_attributes=True)` | 바꾼 뒤에 행을 고쳐도 응답에는 나타나지 않습니다. |
+| 세션을 `Session(engine, expire_on_commit=False)`로 엽니다. | `commit` 뒤에도 읽어 둔 값을 그대로 씁니다. 데이터베이스가 채운 값이나 그사이 다른 사람이 고친 값은 다시 조회해야 보입니다. |
 
 ### 한 주소에서만 다르게 하기
 
