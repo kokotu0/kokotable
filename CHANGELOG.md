@@ -18,9 +18,21 @@
 - **함께 쓸 수 있는지는 계약 번호가 정한다.** 요청 형식의 번호이고 위 번호와 따로 간다([백엔드 계약](demo-site/docs/backend-contract.md#버전--릴리스-번호와-계약-번호)). 전에 되던 요청을 서버가 받지 못하게 되면 큰 변경이고, 형식에 더하기만 하면 기능 버전이다. 기능 버전에서 계약 번호가 바뀌었으면 서버를 먼저 올린다.
 - 1.5.1 까지는 이 기준이 없었다. 1.3.0 · 1.4.0 · 서버 1.5.0 은 기능 버전인데 깨지는 변경이 있으니, 그보다 앞선 버전에서 올릴 때는 아래 기록을 확인한다.
 
-## 1.5.2 (아직 내지 않음)
+## 1.5.2 (2026-12-26) — 지운 행을 내보내던 Python 안내 고침 · MUI 필터의 단추
 
-- **Python 서버의 안내가 지운 행을 내보내는 방법을 권하고 있었다.** 동작은 그대로다. `TableQuery(select(Order).options(selectinload(Order.items)))` 처럼 목록을 `select` 에 적었거나, 라우트의 `TableResponse[…]` 에 표의 `response` 에 없는 두 단계 아래의 관계를 적은 앱은 `deleted` 로 지운 행이 응답에 들어간다. 그 관계를 `response` 에 적은 `TableQuery` 를 하나 더 선언해 바꾼다. [안내](demo-site/docs/server/README.md#한-주소에서만-다르게-하기)
+**Python 서버를 쓰는 앱은 아래 두 가지를 적었는지 확인한다.** `deleted` 로 표시해 지운 행이 응답에 들어간다. 서버의 동작은 1.5.1 과 같다. 1.5.1 까지의 안내가 첫째 방법을 권하고 있었다.
+
+- 품목 같은 **목록**을 표의 `select` 에 적었다: `TableQuery(select(Order).options(selectinload(Order.items)))`. 고객처럼 하나만 연결된 관계는 괜찮다.
+- 라우트의 `TableResponse[…]` 에 표의 `response` 에 없는, 두 단계 아래의 목록을 적었다: 주문 → 품목 → 옵션.
+
+둘 다 그 목록을 `response` 에 적은 `TableQuery` 를 하나 더 선언해 바꾼다. 그러면 지운 행이 빠지고 쿼리도 관계마다 하나다. [안내](demo-site/docs/server/README.md#한-주소에서만-다르게-하기)
+
+바뀐 것:
+
+- **MUI 의 관계 필터와 선형 필터, 한 줄로 접은 필터에서 글이 단추 밑으로 들어가지 않는다.** 1.5.1 은 글자 필터만 고쳤다. 이 칸에 `padding-right` 를 준 CSS 는 지워도 된다.
+- **shadcn · Tailwind 에서 페이지의 일부만 `.dark` 로 어둡게 할 때 적을 변수에 `--color-border` 와 `--color-input` 을 더했다.** 빠지면 입력칸이 회색이 되고 안내 글이 흐리다. 안내만 바뀌었다. [안내](demo-site/docs/theming.md#색--css-변수)
+- **Mantine 과 MUI 앱의 CSS 에 `color-scheme` 을 적는다면 테마와 같은 밝기로 적으라는 안내를 더했다.** 테마를 밝거나 어둡게 정해 두고 `color-scheme: light dark` 를 적으면, OS 의 밝기가 다를 때 필터의 글이 보이지 않는다. [안내](demo-site/docs/guides/mantine.md)
+- 버전 번호를 올리는 기준을 위에 적었다.
 
 ## 1.5.1 (2026-12-26) — 배포용 빌드에서 메뉴가 비치지 않음 · MUI 검색 칸
 

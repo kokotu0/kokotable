@@ -92,6 +92,8 @@ export function Orders() {
 
 버튼, 선택 표시, 그룹 행의 색은 Mantine 테마의 `primaryColor`를 따릅니다. `MantineProvider`에서 이 값을 바꾸면 표도 함께 바뀝니다. 키트마다 색을 넘기는 방법은 [앱 전체를 팔레트 하나로 묶기](../theming.md#앱-전체를-팔레트-하나로-묶기)에 있습니다.
 
+앱 CSS에 `color-scheme`을 적는다면 Mantine과 같은 밝기로 적으세요. Mantine은 처음에 밝은 색이므로 `:root { color-scheme: light; }`입니다. Mantine을 한쪽 밝기로 정해 두고 CSS에 `color-scheme: light dark`를 적으면, OS의 밝기가 Mantine과 다를 때 필터의 글이 보이지 않습니다. OS를 따르게 하려면 `<MantineProvider defaultColorScheme="auto">`로 정하세요.
+
 ### 선택한 행 강조하기
 
 행의 상태나 값에 따라 모양을 바꾸려면 `styles`를 씁니다. 아래 코드는 체크박스로 선택한 주문에 주황색 배경을 넣습니다. 위에서 만든 `Orders`를 그대로 씁니다.

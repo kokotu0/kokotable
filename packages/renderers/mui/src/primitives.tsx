@@ -52,7 +52,7 @@ export const Input = styled("input")(({ theme }) => ({
   font: "inherit", backgroundColor: "transparent", width: "100%", minWidth: 0, ...palette(theme),
   "&:focus-visible": { outline: "2px solid var(--primary)", outlineOffset: -2 },
   // Emotion 의 스타일은 층(@layer) 밖이라 표가 준 유틸리티를 이긴다 — 아이콘과 단추가 놓인 자리와 필터 모양(variant)은 여기서 다시 받는다
-  "&.pl-8": { paddingLeft: "2rem" }, "&.pr-8": { paddingRight: "2rem" },
+  "&.pl-8": { paddingLeft: "2rem" }, "&.pr-8": { paddingRight: "2rem" }, "&.pr-14": { paddingRight: "3.5rem" },
   ".koko-standard &": { borderWidth: "0 0 1px", borderRadius: 0 },
   ".koko-filled &": { backgroundColor: "var(--muted)" },
 }));

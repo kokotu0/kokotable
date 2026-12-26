@@ -38,6 +38,7 @@ const kits = {
 };
 // 앱이 색 체계를 정하는 방법 — 아무것도 적지 않은 앱, CSS 로 적은 앱, 키트의 다크 테마
 const wrap = (main, imports, open, close) => main.replace(STYLES, STYLES + "\n" + imports).replace("<KokoProvider", open + "<KokoProvider").replace("</KokoProvider>", "</KokoProvider>" + close);
+const MANTINE = 'import { MantineProvider } from "@mantine/core";';
 const flipped = `@theme { --color-background: #fff; --color-foreground: #111; --color-muted: #eee; }
 @layer base { .dark { color-scheme: dark; --color-background: #101828; --color-foreground: #f0f0f0; --color-muted: #1e293b; } }`;
 // 부품을 따로 놓은 앱 — MUI 는 Stack, 나머지는 Tailwind 의 space-y-6 과 같은 CSS 로 24px 씩 띄운다
@@ -70,6 +71,11 @@ function Switch({ children }: { children: React.ReactNode }) {
     page: page => page.replace('header: "주문번호"', 'header: "주문번호", cell: ({ value }) => <span id="app-cell" className="bg-secondary">{value}</span>') },
   // 부품을 앱의 배치에 따로 놓는다 — 사이 간격이 그대로여야 한다
   ...["mui", "mantine", "shadcn", "tailwind"].map(kit => ({ name: kit + "-placed", kit, popup: "light", placed: true, css: kit === "mui" ? "" : "#host > :not(:last-child) { margin-block-end: 24px; }", page: page => placed(page, kit) })),
+  // MantineProvider 가 있는 페이지의 다른 키트 — Mantine 은 <html> 에 제 밝기(밝음)를 적지만, 표는 제 키트와 앱의 밝기를 따라야 한다
+  { name: "shadcn-dark-in-mantine", kit: "shadcn", html: 'class="dark"', theme: flipped, popup: "dark", edit: main => wrap(main, MANTINE, "<MantineProvider>", "</MantineProvider>") },
+  { name: "mui-dark-in-mantine", kit: "mui", popup: "dark", edit: main => wrap(main, MANTINE + '\nimport { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });', "<MantineProvider><ThemeProvider theme={dark}>", "</ThemeProvider></MantineProvider>") },
+  // 단추가 둘 놓이는 필터 칸 — 글이 단추 밑으로 들어가지 않아야 한다
+  ...Object.keys(kits).map(kit => ({ name: kit + "-compact", kit, popup: "light", compact: true, page: page => page.replace('header: "고객"', 'header: "고객", filter: { type: "text", layout: "compact" }') })),
   { name: "mantine-dark", kit: "mantine", popup: "dark", edit: main => wrap(main, 'import { MantineProvider } from "@mantine/core";', '<MantineProvider defaultColorScheme="dark">', "</MantineProvider>") },
 ];
 const write = (dir, file, text) => writeFileSync(join(work, dir, file), text);
@@ -101,7 +107,7 @@ const server = createServer((req, res) => {
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch();
 
-async function check({ name, os = "light", popup, pivot, placed, toggle }, width) {
+async function check({ name, os = "light", popup, pivot, placed, toggle, compact }, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme: os });
   page.setDefaultTimeout(8000);
   const problems = [];
@@ -125,6 +131,7 @@ async function check({ name, os = "light", popup, pivot, placed, toggle }, width
       text: input.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft), icon: icon?.getBoundingClientRect().right,
       app: box("#app-cell"), error: box("td.koko-error"), gaps: host.slice(1).map((next, i) => Math.round(next.top - host[i].bottom)),
       plus: parseFloat(getComputedStyle(plus).paddingRight),
+      two: parseFloat(getComputedStyle(document.querySelector("[data-compact-filter] input") ?? plus).paddingRight),
       frame: parseFloat(frame.borderTopWidth) ? [frame.borderTopColor, frame.borderLeftColor].map(color => paint(color)) : null, ink: paint(frame.color),
       // 필터 한 줄의 입력칸과 선택 칸이 같은 모양이어야 한다
       fields: [...document.querySelectorAll("[data-filter-field] :is(input, .koko-field)")].map(field => getComputedStyle(field).borderTopWidth),
@@ -135,13 +142,22 @@ async function check({ name, os = "light", popup, pivot, placed, toggle }, width
         const page = matchMedia("(prefers-color-scheme: dark)").matches && /light dark/.test(getComputedStyle(document.documentElement).colorScheme + (document.querySelector('meta[name="color-scheme"]')?.content ?? "")) || getComputedStyle(document.documentElement).colorScheme === "dark" || document.querySelector('meta[name="color-scheme"]')?.content === "dark" ? "#121212" : "white";
         const mean = color => (color[0] + color[1] + color[2]) / 3;
         const panel = document.querySelector(".koko-pivot-panel"), face = panel && getComputedStyle(panel);
-        return { back: mean(paint(page, ...layers)), cell: mean(paint(getComputedStyle(cell).color)), panel: face && [mean(paint(page, face.backgroundColor)), mean(paint(face.color))] };
+        // 필터 칸(입력칸과 선택 칸)의 글과 바탕 — 가장 읽기 어려운 칸
+        const field = Math.min(...[...document.querySelectorAll("[data-filter-field] :is(input, .koko-field)")].map(node => {
+          const under = [];
+          for (let up = node; up; up = up.parentElement) under.unshift(getComputedStyle(up).backgroundColor);
+          return Math.abs(mean(paint(page, ...under)) - mean(paint(getComputedStyle(node).color)));
+        }));
+        return { field, back: mean(paint(page, ...layers)), cell: mean(paint(getComputedStyle(cell).color)), panel: face && [mean(paint(page, face.backgroundColor)), mean(paint(face.color))] };
       })(),
       font: getComputedStyle(document.querySelector("td")).fontFamily, overflow: document.documentElement.scrollWidth - innerWidth,
     };
   });
   expect(look.icon !== undefined && look.text >= look.icon, `돋보기가 검색어를 덮는다: 글 ${look.text}px, 돋보기 끝 ${look.icon}px`);
   expect(look.plus >= 24, `필터 입력칸의 글이 + 단추 밑으로 들어간다: 오른쪽 여백 ${look.plus}px`);
+  if (compact) expect(look.two >= 56, `필터 입력칸의 글이 단추 둘 밑으로 들어간다: 오른쪽 여백 ${look.two}px`);
+  // mui-lightdark 는 뺀다 — MUI 테마는 밝은데 CSS 가 OS 를 따르는 앱이다. 안내에서 말리는 조합이고, 1.6.0 에서 표가 테마를 따르게 한다
+  if (name !== "mui-lightdark") expect(look.field > 90, `필터 칸의 글이 안 보인다: 바탕과의 차이 ${look.field}`);
   expect(!look.frame || (String(look.frame[0]) === String(look.frame[1]) && String(look.frame[0]) !== String(look.ink)), `표 테두리에 색이 없다: ${look.frame}`);
   expect(new Set(look.fields).size === 1, `필터 칸의 테두리가 섞였다: ${look.fields}`);
   expect(!/^(Times|serif)/i.test(look.font), `글꼴이 정해지지 않았다: ${look.font}`);
