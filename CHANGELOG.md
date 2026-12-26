@@ -2,16 +2,23 @@
 
 깨지는 변경과 소비 앱이 손대야 하는 것만 적는다.
 
-## 1.5.1 — 배포용 빌드에서 메뉴가 비치지 않음 · MUI 검색 칸
+## 1.5.1 (2026-12-26) — 배포용 빌드에서 메뉴가 비치지 않음 · MUI 검색 칸
 
-TypeScript 코드는 고칠 것이 없다. `.koko-portal` 에 색 변수를 준 CSS 와, 표 밖에 따로 놓은 부품을 부모에서 `>` 로 고르는 CSS 가 있으면 아래를 확인한다. MUI 의 필터 모양도 조금 달라진다. 서버는 번호만 올랐다.
+TypeScript 코드는 고칠 것이 없다. 서버는 번호만 올랐다.
 
-- **배포용으로 빌드한 앱에서 필터 목록과 메뉴의 배경이 비치지 않고, 테두리와 체크 상자에 두 색이 섞이지 않는다.** Vite 와 Tailwind 가 쓰는 Lightning CSS 가 표의 `light-dark()` 색을 옛 브라우저용으로 바꾸면서, 앱 CSS 에 `color-scheme` 이 없으면 두 색을 함께 남겼다. 네 키트 모두 그랬고, 개발 서버에서는 보이지 않는다. 1.5.0 까지는 앱 CSS 에 `:root { color-scheme: light; }` 를 적으면 된다. 메뉴에 흰 배경을 따로 준 CSS 는 지워도 된다.
-- **밝기는 앱 CSS 의 `color-scheme` · `<meta name="color-scheme">` · 요소의 `style` 에서 읽고, 없으면 밝은 색으로 그린다.** 스크립트가 넣은 스타일 시트에만 적었거나 Tailwind 의 `theme` 층보다 앞선 층에 적었으면 배포용 빌드에서 밝은 색이 나오니, 앱 CSS 의 층 밖이나 `base` 층에 적는다. [안내](demo-site/docs/theming.md#색--css-변수)
-- **MUI 의 전체 검색 칸에서 돋보기가 글자를 덮지 않고, 필터 칸의 글이 + 단추 밑으로 들어가지 않는다.** 검색 칸에 `padding-left` 를 준 CSS 는 지워도 된다.
+**어두운 shadcn · Tailwind 앱은 올리기 전에 확인한다.** 아래 두 경우는 배포용 빌드에서 글이 읽히지 않게 된다. 전에는 표의 바탕이 투명해서 읽혔다.
+
+- `color-scheme` 을 스크립트로 넣은 스타일 시트나 Tailwind 의 `theme` 층보다 앞선 층에만 적은 앱은 흰 바탕에 흰 글이 된다. 앱 CSS 파일의 층 밖이나 `base` 층에 `:root { color-scheme: dark; }` 를 적는다.
+- 페이지의 일부만 `.dark` 로 어둡게 하는 앱은 필터의 이름과 고른 값이 흐려진다. `dark` class 를 `<html>` 로 옮기거나, `.dark` 에 `color-scheme: dark` 와 `--color-background` · `--color-foreground` · `--color-secondary` · `--color-muted-foreground` 를 함께 적는다. `--background` 처럼 `color` 가 없는 이름은 `<html>` 에 적을 때만 듣는다. [안내](demo-site/docs/theming.md#색--css-변수)
+
+바뀐 것:
+
+- **배포용으로 빌드한 앱에서 필터 목록과 메뉴의 배경이 비치지 않고, 테두리와 체크 상자에 두 색이 섞이지 않는다.** Vite 와 Tailwind 가 쓰는 Lightning CSS 가 표의 `light-dark()` 색을 옛 브라우저용으로 바꾸면서, 앱 CSS 에 `color-scheme` 이 없으면 두 색을 함께 남겼다. 네 키트 모두 그랬고, 개발 서버에서는 보이지 않는다. 1.5.0 까지는 앱 CSS 에 `:root { color-scheme: light; }`(어두운 앱은 `dark`)를 적으면 된다. 메뉴에 흰 배경을 따로 준 CSS 는 지워도 된다.
+- **밝기는 앱 CSS 의 `color-scheme` · `<meta name="color-scheme">` · 요소의 `style` · Mantine 과 MUI 의 테마에서 읽고, 없으면 밝은 색으로 그린다.** [안내](demo-site/docs/theming.md#색--css-변수)
+- **어두운 MUI 테마에서 메뉴와 창이 어둡게 나오고 오류 칸에 표시가 보인다.** MUI 테마가 어두우면 표가 떠 있는 동안 Lightning CSS 의 두 변수를 페이지 전체에 어두운 쪽으로 둔다. 그래서 배포용 빌드에서는 앱이 직접 쓴 `light-dark()` 색도 함께 어두워진다. 앱 CSS 의 층 밖에 적은 `color-scheme` 은 이것을 이긴다. `:root { color-scheme: light; }` 를 적어 둔 어두운 앱은 메뉴가 1.5.0 처럼 흰색이니 지우거나 `dark` 로 바꾼다. 표 없이 `FilterArea` 만 놓은 페이지에는 닿지 않으므로, 그런 페이지가 있으면 `:root { color-scheme: dark; }` 를 적는다.
+- **MUI 의 전체 검색 칸에서 돋보기가 글자를 덮지 않고, 글자 필터의 글이 + 단추 밑으로 들어가지 않는다.** 검색 칸에 `padding-left` 를 준 CSS 는 지워도 된다. 구조화 필터와 관계 필터는 1.5.0 과 같다.
 - **MUI 의 필터에서 선택 칸도 다른 칸처럼 상자로 그린다.** 전에는 선택 칸만 밑줄이었다. 모두 밑줄로 두려면 `<KokoProvider defaults={{ filterInput: { variant: "standard" } }}>` 로 적는다. 전에는 MUI 의 입력칸이 이 설정을 따르지 않았다. [안내](demo-site/docs/theming.md)
-- **MUI 의 메뉴와 창, 표 밖에 따로 놓은 부품(`PivotConfigPanel` · `FilterArea` 등)이 앱의 MUI 테마를 따른다.** 다크 테마에서 메뉴가 어둡게 나오고, 따로 놓은 단추의 글이 바탕에 묻히지 않는다. `.koko-portal` 에 직접 준 색 변수 가운데 테마에 있는 것(`--background` · `--foreground` · `--primary` · `--border` · `--muted` 등)은 이제 테마가 이긴다. 따로 놓은 부품은 네 키트 모두 배치에 영향이 없는 `<div style="display: contents">` 에 싸인다. 부모에서 `>` 로 고르던 CSS 는 확인한다.
-- **색을 적지 않은 테두리가 `--border` 의 색을 따른다.** shadcn · Tailwind 의 표 테두리는 글자색(검정)이었고, MUI 는 테마의 `divider` 가 된다. 표 안에서 색 없이 테두리만 적은 앱의 요소도 같다.
+- **shadcn · Tailwind 에서 색을 적지 않은 테두리가 `--border` 의 색을 따른다.** 표 바깥 테두리가 글자색(검정)이었다. 표 안에서 색 없이 테두리만 적은 앱의 요소도 같다.
 
 ## 1.5.0 (2026-12-26) — 서버와 번호를 맞춤
 

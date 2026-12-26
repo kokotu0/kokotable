@@ -40,30 +40,39 @@ const kits = {
 const wrap = (main, imports, open, close) => main.replace(STYLES, STYLES + "\n" + imports).replace("<KokoProvider", open + "<KokoProvider").replace("</KokoProvider>", "</KokoProvider>" + close);
 const flipped = `@theme { --color-background: #fff; --color-foreground: #111; --color-muted: #eee; }
 @layer base { .dark { color-scheme: dark; --color-background: #101828; --color-foreground: #f0f0f0; --color-muted: #1e293b; } }`;
+// 부품을 따로 놓은 앱 — MUI 는 Stack, 나머지는 Tailwind 의 space-y-6 과 같은 CSS 로 24px 씩 띄운다
+const placed = (page, kit) => (kit === "mui" ? 'import { Stack } from "@mui/material";\n' : "") + page
+  .replace("KokoTable, useKokoTable", "ExportButtons, FilterArea, Pagination, SearchBar, SearchField, TableContent, TableRoot, useKokoTable")
+  .replace('<KokoTable table={table} title="주문" />', `<TableRoot table={table}>${kit === "mui" ? '<Stack id="host" spacing={3}>' : '<div id="host">'}<SearchField /><FilterArea /><SearchBar /><ExportButtons /><TableContent /><Pagination />${kit === "mui" ? "</Stack>" : "</div>"}</TableRoot>`);
 const apps = [
   ...Object.keys(kits).map(kit => ({ name: kit, kit, popup: "light" })),
   // Mantine 은 뺀다 — 밝기를 MantineProvider 가 정하므로 CSS 로 따로 적지 않는다
-  ...["mui", "shadcn", "tailwind"].map(kit => ({ name: kit + "-lightdark", kit, css: ":root { color-scheme: light dark; }", os: "dark", popup: kit === "mui" ? "light" : "dark" })),
+  ...["mui", "shadcn", "tailwind"].map(kit => ({ name: kit + "-lightdark", kit, css: ":root { color-scheme: light dark; }", os: "dark", popup: "dark" })),
   // CSS 밖에서 정한 밝기, `--color-*` 를 직접 바꾸는 앱, 층 밖의 초기화
   { name: "shadcn-meta-dark", kit: "shadcn", head: '<meta name="color-scheme" content="dark">', popup: "dark" },
   { name: "shadcn-meta-lightdark", kit: "shadcn", head: '<meta name="color-scheme" content="light dark">', os: "dark", popup: "dark" },
   { name: "shadcn-style-lightdark", kit: "shadcn", html: 'style="color-scheme: light dark"', os: "dark", popup: "dark" },
   ...["shadcn", "tailwind"].map(kit => ({ name: kit + "-theme-dark", kit, html: 'class="dark"', theme: flipped, popup: "dark" })),
   { name: "mui-reset", kit: "mui", css: "* { margin: 0; padding: 0; box-sizing: border-box; }", popup: "light" },
-  { name: "mui-dark", kit: "mui", popup: "dark", pivot: true, edit: main => wrap(main, 'import { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });', "<ThemeProvider theme={dark}>", "</ThemeProvider>")
+  { name: "mui-dark", kit: "mui", popup: "dark", pivot: true, page: page => page.replace("rows: ORDERS, columns }", 'rows: ORDERS, columns, cellErrors: { "1": { amount: "1 이상" } } }'), edit: main => wrap(main, 'import { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });', "<ThemeProvider theme={dark}>", "</ThemeProvider>")
     .replace('import { OrdersPage }', 'import { OrdersAnalysis } from "./OrdersAnalysis";\nimport { OrdersPage }').replace("<OrdersPage />", "<OrdersPage /><OrdersAnalysis rows={[]} />") },
+  // 앱의 `--color-*` 는 MUI 테마가 덮지 않는다
+  { name: "mui-tailwind", kit: "mui", popup: "light", edit: main => main.replace(STYLES, 'import "./index.css";'), theme: '@source "../src";\n@theme { --color-secondary: #ff5500; }',
+    page: page => page.replace('header: "주문번호"', 'header: "주문번호", cell: ({ value }) => <span id="app-cell" className="bg-secondary">{value}</span>') },
+  // 부품을 앱의 배치에 따로 놓는다 — 사이 간격이 그대로여야 한다
+  ...["mui", "mantine", "shadcn", "tailwind"].map(kit => ({ name: kit + "-placed", kit, popup: "light", placed: true, css: kit === "mui" ? "" : "#host > :not(:last-child) { margin-block-end: 24px; }", page: page => placed(page, kit) })),
   { name: "mantine-dark", kit: "mantine", popup: "dark", edit: main => wrap(main, 'import { MantineProvider } from "@mantine/core";', '<MantineProvider defaultColorScheme="dark">', "</MantineProvider>") },
 ];
 const write = (dir, file, text) => writeFileSync(join(work, dir, file), text);
-for (const { name, kit, css, edit, theme = "", html = "", head = "" } of apps) {
+for (const { name, kit, css, edit, page = text => text, theme = "", html = "", head = "" } of apps) {
   mkdirSync(join(work, name, "src"), { recursive: true });
-  const tailwind = kit === "shadcn" || kit === "tailwind";
+  const tailwind = kit === "shadcn" || kit === "tailwind" || theme;
   let main = block("main");
   if (kit !== "mui") main = main.replace(/^.*CssBaseline.*\n/gm, "").replaceAll("mui", kit);
   main = kits[kit](edit ? edit(main) : main);
   if (css) { write(name, "src/app.css", css); main = main.replace('import { OrdersPage }', 'import "./app.css";\nimport { OrdersPage }'); }
   write(name, "src/main.tsx", main);
-  write(name, "src/OrdersPage.tsx", block("OrdersPage"));
+  write(name, "src/OrdersPage.tsx", page(block("OrdersPage")));
   write(name, "src/OrdersAnalysis.tsx", analysis);
   write(name, "src/index.css", '@import "tailwindcss";\n@import "kokotable/theme.css";\n' + theme);
   write(name, "index.html", `<!doctype html><html lang="ko" ${html}><head>${head}<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>`);
@@ -83,7 +92,7 @@ const server = createServer((req, res) => {
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch();
 
-async function check({ name, os = "light", popup, pivot }, width) {
+async function check({ name, os = "light", popup, pivot, placed }, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme: os });
   page.setDefaultTimeout(8000);
   const problems = [];
@@ -98,11 +107,14 @@ async function check({ name, os = "light", popup, pivot }, width) {
     const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     window.paint = (...colors) => { context.clearRect(0, 0, 1, 1); for (const color of colors) { context.fillStyle = color; context.fillRect(0, 0, 1, 1); } return [...context.getImageData(0, 0, 1, 1).data]; };
     const input = document.querySelector('input[type="search"]'), style = getComputedStyle(input);
-    const icon = [...document.querySelectorAll(".koko-root svg")].find(svg => { const a = svg.getBoundingClientRect(), b = input.getBoundingClientRect(); return a.left >= b.left - 1 && a.right < b.left + 40 && a.top >= b.top && a.bottom <= b.bottom; });
+    const icon = [...document.querySelectorAll(":is(.koko-root, #host) svg")].find(svg => { const a = svg.getBoundingClientRect(), b = input.getBoundingClientRect(); return a.left >= b.left - 1 && a.right < b.left + 40 && a.top >= b.top && a.bottom <= b.bottom; });
     const frame = getComputedStyle(document.querySelector(".koko-table"));
+    const box = selector => { const node = document.querySelector(selector); return node && paint(getComputedStyle(node).backgroundColor); };
+    const host = [...document.querySelector("#host")?.children ?? []].map(node => node.getBoundingClientRect());
     const plus = [...document.querySelectorAll("[data-filter-field] input")][0];
     return {
       text: input.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft), icon: icon?.getBoundingClientRect().right,
+      app: box("#app-cell"), error: box("td.koko-error"), gaps: host.slice(1).map((next, i) => Math.round(next.top - host[i].bottom)),
       plus: parseFloat(getComputedStyle(plus).paddingRight),
       frame: parseFloat(frame.borderTopWidth) ? [frame.borderTopColor, frame.borderLeftColor].map(color => paint(color)) : null, ink: paint(frame.color),
       // 필터 한 줄의 입력칸과 선택 칸이 같은 모양이어야 한다
@@ -127,6 +139,9 @@ async function check({ name, os = "light", popup, pivot }, width) {
   expect(Math.abs(look.cell - look.back) > 90, `칸의 글이 안 보인다: 글 ${look.cell}, 바탕 ${look.back}`);
   // 표 밖에 놓은 피벗 설정도 화면과 같은 밝기여야 한다
   if (pivot) expect(look.panel && Math.abs(look.panel[0] - look.back) < 40 && Math.abs(look.panel[0] - look.panel[1]) > 120, `피벗 설정이 화면과 어울리지 않는다: 바탕과 글 ${look.panel}, 화면 ${look.back}`);
+  if (name === "mui-tailwind") expect(String(look.app) === "255,85,0,255", `셀의 bg-secondary 가 앱의 색이 아니다: ${look.app}`);
+  if (name === "mui-dark") expect(look.error?.[0] > look.error?.[1] && look.error[3] > 0, `오류 칸에 표시가 없다: ${look.error}`);
+  if (placed) expect(look.gaps.length === 5 && look.gaps.every(gap => gap >= 24), `따로 놓은 부품 사이의 간격이 없다: ${look.gaps}`);
   expect(look.overflow <= 0, `가로로 ${look.overflow}px 넘친다`);
 
   const orders = async want => {
