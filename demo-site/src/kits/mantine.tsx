@@ -1,6 +1,6 @@
 export { mantineRenderer as renderer } from "kokotable/renderers/mantine";
 import { MantineProvider, type CSSVariablesResolver } from "@mantine/core";
-import "@mantine/core/styles.css";
+import "@mantine/core/styles.layer.css";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import { useSiteTheme, type ModeColors } from "../theme";

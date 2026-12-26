@@ -37,6 +37,8 @@ export function cssSetup(renderer: Renderer) {
 
 // 원본은 저장소에서도 읽고 실행할 수 있게 두고, 사이트에서는 설치 구성에 따라 표시한 구간만 교체한다.
 function kitCode(text: string) {
+  // 글꼴을 맞추는 CssBaseline 은 MUI 에만 있다
+  if (defaultRenderer !== "mui") text = text.replace(/^.*CssBaseline.*\n/gm, "");
   text = text.replaceAll("kokotable/renderers/mui", `kokotable/renderers/${defaultRenderer}`).replaceAll("muiRenderer", `${defaultRenderer}Renderer`);
   return text.replaceAll(stylesImport, defaultRenderer === "mantine" ? stylesImport + '\nimport "@mantine/core/styles.layer.css";'
     : tailwindKit(defaultRenderer) ? 'import "./index.css";' : stylesImport);

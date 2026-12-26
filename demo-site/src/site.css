@@ -13,6 +13,8 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
+/* 표 안의 글자 크기는 키트가 정한다 */
+:where(button, input, textarea, select):where(:not(.shop-shadcn *, .koko-portal *)) { font: inherit; }
 html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 html:has(.prose :focus-visible, nav[aria-label="이전 · 다음 문서"] :focus-visible) { scroll-behavior: auto; }
 /* 건너뛰기 버튼이 나타나고 사라질 때 모두 브라우저의 스크롤 보정으로 표가 밀리지 않게 한다. */
@@ -224,7 +226,8 @@ html:has(.demo-settings[open]) { overflow: hidden; }
 .demo-head h2 .card-icon { width: 34px; height: 34px; padding: 6px; }
 .hero + .section { padding-top: 0; } /* 히어로 바로 아래는 히어로 아래 여백만 둔다 */
 .section h2 { font-size: clamp(24px, 3vw, 32px); letter-spacing: -0.02em; margin: 0 0 12px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; margin-top: 24px; }
+/* 표의 class 와 이름이 같아 층에 둔다(층 순서는 shop.css) */
+@layer site { .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; margin-top: 24px; } }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
 .card h3 { margin: 0 0 8px; font-size: 17px; }
 .card p { margin: 0; color: var(--text-muted); font-size: 15px; }
@@ -303,8 +306,8 @@ html:has(.library-docs dialog[open]) { overflow: hidden; }
 :is(.doc-body :is(h1, h2, h3, h4, p, li, dd, td):not(.ex *), .hero h1, .hero-install-note, .section h2, .card :is(h3, p)) { word-break: keep-all; }
 .doc-body :is(h1, h2, h3, h4, h5, h6):not(.ex *) { overflow-wrap: anywhere; }
 .doc-body h1 { font-size: clamp(26px, 3.4vw, 34px); letter-spacing: -0.02em; line-height: 1.25; margin: 8px 0 20px; }
-.doc-body h2 { font-size: 23px; margin: 48px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); letter-spacing: -0.01em; }
-.doc-body h3 { font-size: 18px; margin: 32px 0 10px; }
+.doc-body h2:where(:not(.koko-root *, .koko-portal *)) { font-size: 23px; margin: 48px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); letter-spacing: -0.01em; }
+.doc-body h3:where(:not(.koko-root *, .koko-portal *)) { font-size: 18px; margin: 32px 0 10px; }
 .doc-body :is(h1, h2, h3, h4):not(.ex *) { position: relative; }
 .doc-body .anchor { position: absolute; left: -22px; top: 0.15em; font-size: 18px; opacity: 0; color: var(--text-muted); font-weight: 400; }
 /* 글을 열면 제목이 초점을 받아 화면 낭독기가 읽는다. 누를 수 있는 것이 아니라 테두리는 그리지 않는다 */

@@ -84,7 +84,8 @@ export function availableMarkdown(slug: string, raw: string) {
   if (STATIC_SITE) {
     const guide = "../".repeat(slug.split("/").length - 1) + SERVER_GUIDE.join(".md#");
     raw = raw.replace(/^(?:\*\*해 볼 것\*\*|\d+\. ).*(?:서버\*{0,2} 모드|데이터 모드).*$/gm,
-      line => `${line} 서버 모드는 [내 컴퓨터에서 켜면](${guide}) 볼 수 있습니다.`);
+      // 공개 사이트에서도 요청은 조작대로 바뀐다 — 따라 할 수 있는 데까지 알린다
+      line => `${line} ${/\*\*요청\*\*/.test(line) && /\*\*(?:SQL|응답)\*\*/.test(line) ? "이 사이트에서는 **요청** 탭만 볼 수 있고, " : ""}서버 모드는 [내 컴퓨터에서 켜면](${guide}) 볼 수 있습니다.`);
   }
   if (slug === "features" && STATIC_SITE) {
     raw = raw.replace("서버 · Python · MUI", "클라이언트 · " + label(defaultRenderer));

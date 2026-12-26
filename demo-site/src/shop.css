@@ -1,3 +1,5 @@
+/* 층 순서는 npm 의 styles.css 와 같다. site 에는 표의 class 와 이름이 겹치는 사이트 규칙만 둔다. */
+@layer library, site, theme, base, mantine, components, utilities;
 @import "tailwindcss/theme.css" theme(inline);
 @import "../../touch.css";
 @import "tw-animate-css";
@@ -77,29 +79,18 @@
   :is(.shop-shadcn, .koko-portal) svg { display: block; }
   :is(.shop-shadcn, .koko-portal) table { border-collapse: collapse; text-indent: 0; }
   :is(.shop-shadcn, .koko-portal) [hidden] { display: none !important; }
+  /* outline-none 은 스스로(또는 감싼 칸이) 초점 테두리를 그리는 것 — 겹쳐 그리지 않는다 */
+  :is(.shop-shadcn, .koko-portal) :is(button, input, select, [tabindex="0"]):not(.outline-none):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
 }
 
-/* 글의 .grid와 .prose h2가 표의 그리드·제목으로 넘어오지 않게 한다. */
-:is(.shop-shadcn, .koko-portal) .grid { margin-top: 0; gap: normal; grid-template-columns: none; }
-:is(.shop-shadcn, .koko-portal) .koko-toolbar h2 { margin: 0; padding: 0; border: 0; letter-spacing: normal; }
-:is(.shop-shadcn, .koko-portal) .koko-toolbar > div { flex-wrap: wrap; max-width: 100%; }
-:is(.shop-shadcn, .koko-portal) [data-filter-field] { min-width: 0; }
-
-:is(.shop-shadcn, .koko-portal) {
-  @tailwind utilities source(none);
-}
-
-/* outline-none 은 스스로(또는 감싼 칸이) 초점 테두리를 그리는 것 — 겹쳐 그리지 않는다 */
-:is(.shop-shadcn, .koko-portal) :is(button, input, select, [tabindex="0"]):not(.outline-none):focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
-
-@container shop (width < 40rem) {
-  :is(.shop-shadcn, .koko-portal) .grid:has(> [data-filter-field]) > * { grid-column: 1 / -1; }
-  :is(.shop-shadcn, .koko-portal) .koko-root > .md\:flex-row { flex-direction: column; }
-  :is(.shop-shadcn, .koko-portal) .koko-root section { max-width: 100%; }
-  :is(.shop-shadcn, .koko-portal) .koko-pagination > div > div { flex-wrap: wrap; }
+/* 유틸리티는 npm 의 styles.css 처럼 층 안에 둔다 — 층 밖에 두면 키트(MUI 의 Emotion)의 스타일을 이겨, npm 앱에서만 깨지는 곳이 데모에서 보이지 않는다. */
+@layer utilities {
+  :is(.shop-shadcn, .koko-portal) {
+    @tailwind utilities source(none);
+  }
 }
 
 /* 전체화면 예제(z-index 100)에서 연 메뉴도 예제 위에 배치한다. */

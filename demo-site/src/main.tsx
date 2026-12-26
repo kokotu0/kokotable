@@ -1,3 +1,5 @@
+// CSS 층 순서를 정하는 파일이라 키트의 CSS 보다 먼저 불러온다
+import "./shop.css";
 import "./theme";
 import { lazy, StrictMode, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
