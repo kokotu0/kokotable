@@ -15,7 +15,7 @@ export function useFilterInputClass(state?: RendererState) {
       slot(hookClassName, ...base,
         // 모양은 글자 칸(input)과 입력칸처럼 보이는 선택 단추(.koko-field)에 함께 건다 — 한 필터 줄에 밑줄 칸과 상자 칸이 섞이지 않게.
         // MUI 선택 상자는 테두리를 안쪽 fieldset 이 그리므로 그것도 같이 깎는다
-        variant === "outlined" && "koko-outlined [&_:is(input,.koko-field)]:border [&_:is(input,.koko-field)]:rounded-[var(--koko-radius,var(--radius-md))]",
+        variant === "outlined" && "koko-outlined [&_:is(input,.koko-field)]:border [&_:is(input,.koko-field)]:rounded-md",
         variant === "filled" && "koko-filled [&_:is(input,.koko-field)]:bg-muted",
         variant === "standard" && "koko-standard [&_:is(input,.koko-field,.koko-field>fieldset)]:border-x-0 [&_:is(input,.koko-field,.koko-field>fieldset)]:border-t-0 [&_:is(input,.koko-field,.koko-field>fieldset)]:rounded-none",
         size === "medium" && "koko-medium [&_input]:h-10",

@@ -34,11 +34,6 @@ export function roleColors(theme: Theme) {
   const radius = (theme.vars ?? theme).shape.borderRadius;
   return {
     ...themeTokens(theme),
-    // 고른 줄과 올린 줄의 바탕. 메뉴의 바탕은 paper 라, 기본 테마에서 그와 같은 색인 `--muted`(background.default)로는 고른 줄이 보이지 않는다
-    "--color-secondary": colors.action.hover,
-    ".koko-portal > &": { "--muted": colors.action.hover },
-    // 테마가 정하지 않는 색(배지 · 오류)은 light-dark() 로 적혀 있다. 배포용 빌드가 바꿔 적은 변수까지 테마의 밝기에 맞춘다(theme.css)
-    ...theme.applyStyles("dark", { colorScheme: "dark", "--lightningcss-light": " ", "--lightningcss-dark": "initial" }),
     "--koko-header-px": theme.spacing(1.25),
     "--koko-shadow": (theme.vars ?? theme).shadows[2],
     "--koko-radius": typeof radius === "number" ? `${radius}px` : radius,

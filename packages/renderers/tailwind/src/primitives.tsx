@@ -1,6 +1,5 @@
 'use client';
 import { useId, type ComponentProps, type ReactNode } from "react";
-import { RendererBoundary } from "kokotable/renderers/core";
 import type { SingleSelectProps } from "../../../table/kit";
 import { CheckIcon, ChevronDownIcon } from "../../../table/icons";
 import { DropdownMenu as Menu } from "radix-ui";
@@ -21,23 +20,21 @@ export function SingleSelect({ triggerProps, menuStyle, menuClassName, value, it
       </Menu.Trigger>
       <Menu.Portal>
         <div className="koko-portal" data-koko-portal="">
-          <RendererBoundary portal>
-            <Menu.Content
-              align="start" sideOffset={4} collisionPadding={8}
-              style={menuStyle} className={cn("z-[1600] max-h-(--radix-dropdown-menu-content-available-height) min-w-[max(8rem,var(--radix-dropdown-menu-trigger-width))] overflow-auto rounded-sm border border-[color-mix(in_oklab,var(--koko-primary,var(--primary,#4338ca))_45%,transparent)] bg-popover p-1 text-sm text-popover-foreground shadow-lg", menuClassName)}
-            >
-              <Menu.RadioGroup value={value} onValueChange={onValueChange}>
-                {items.map(item => (
-                  <Menu.RadioItem
-                    key={item.value} value={item.value} disabled={item.disabled} textValue={item.label}
-                    className="flex cursor-default items-center justify-between gap-3 px-2 py-1.5 outline-none select-none data-[state=checked]:font-semibold data-disabled:opacity-50 data-highlighted:bg-[color-mix(in_oklab,var(--koko-primary,var(--primary,#4338ca))_15%,transparent)]"
-                  >
-                    {item.label}<Menu.ItemIndicator><CheckIcon /></Menu.ItemIndicator>
-                  </Menu.RadioItem>
-                ))}
-              </Menu.RadioGroup>
-            </Menu.Content>
-          </RendererBoundary>
+          <Menu.Content
+            align="start" sideOffset={4} collisionPadding={8}
+            style={menuStyle} className={cn("z-[1600] max-h-(--radix-dropdown-menu-content-available-height) min-w-[max(8rem,var(--radix-dropdown-menu-trigger-width))] overflow-auto rounded-sm border border-[color-mix(in_oklab,var(--koko-primary,var(--primary,#4338ca))_45%,transparent)] bg-popover p-1 text-sm text-popover-foreground shadow-lg", menuClassName)}
+          >
+            <Menu.RadioGroup value={value} onValueChange={onValueChange}>
+              {items.map(item => (
+                <Menu.RadioItem
+                  key={item.value} value={item.value} disabled={item.disabled} textValue={item.label}
+                  className="flex cursor-default items-center justify-between gap-3 px-2 py-1.5 outline-none select-none data-[state=checked]:font-semibold data-disabled:opacity-50 data-highlighted:bg-[color-mix(in_oklab,var(--koko-primary,var(--primary,#4338ca))_15%,transparent)]"
+                >
+                  {item.label}<Menu.ItemIndicator><CheckIcon /></Menu.ItemIndicator>
+                </Menu.RadioItem>
+              ))}
+            </Menu.RadioGroup>
+          </Menu.Content>
         </div>
       </Menu.Portal>
     </Menu.Root>

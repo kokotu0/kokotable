@@ -14,7 +14,7 @@ export const muiRenderer: Renderer = {
     title: { className: "text-xl font-medium" },
     table: { className: "rounded-(--koko-radius) border-0 shadow-(--koko-shadow)" },
     pagination: ({ narrow }) => ({ style: { paddingInline: narrow ? 8 : 20, justifyContent: "flex-end", gap: 16 } }),
-    filterTrigger: { className: "border-(--input)" },
+    filterTrigger: { className: "border-(--input) [.koko-outlined_&]:rounded-[var(--koko-radius,4px)]!" },
   },
   defaults: {
     density: { cellPx: 2, cellPy: 1.375, filterPadding: 2.5, paginationPy: 2 },

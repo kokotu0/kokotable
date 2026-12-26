@@ -1,6 +1,6 @@
 'use client';
 import { createElement, memo, useContext, useRef, type ComponentType, type ReactNode } from "react";
-import { RendererBoundary, useRenderer } from "kokotable/renderers/core";
+import { useRenderer } from "kokotable/renderers/core";
 import { bundleOf } from "kokotable/engine";
 import { ROOT_PARTS, TableRootContext, isTableInstance, screenRootParts, type RootFilledProps, type RootPart } from "./rootContext";
 
@@ -22,14 +22,6 @@ const MEMO = Symbol.for("react.memo");
  */
 export const REGION_PARTS: ReadonlySet<string> = new Set(["FilterArea", "SearchBar", "TableContent", "Pagination", "GroupingBar"]);
 
-/** 앱이 `KokoTable` 밖에 따로 놓을 수 있는 부품 — 표 안에서처럼 키트의 색 변수를 두른다(이미 표 안이면 그대로 그린다) */
-const PLACED_PARTS: ReadonlySet<string> = new Set([
-  "TopFilterLayout", "SideFilterLayout", "FilterArea", "FilterInput", "MultiSelectFilterInput", "DateField", "DateRangeField", "OperatorMenu",
-  "SearchField", "SearchBar", "TableContent", "CardContent", "AddRowButton", "SortControl", "SelectionBar", "ColumnVisibilityMenu", "Pagination",
-  "GroupingBar", "GroupingSettingsButton", "AppliedFiltersButton", "FilterStatusContent", "FilterModalButton", "FormulaColumnSection",
-  "ExportButtons", "ShareMenu", "PresetBar", "PivotChart", "PivotConfigPanel", "PivotView",
-]);
-
 /**
  * 렌더러가 바꿔 끼울 수 있는 부품으로 내보낸다. 그릴 때 가장 가까운 렌더러(`KokoProvider renderer` · `components`)에
  * 같은 이름의 부품이 있으면 그것을, 없으면 `impl` 을 그린다. 타입은 `impl` 그대로다.
@@ -44,7 +36,6 @@ export function replaceable<C, N extends string = string>(
 ): N extends keyof RootFilledProps ? RootPart<C, RootFilledProps[N]> : C {
   const required = ROOT_PARTS.get(name);
   const region = REGION_PARTS.has(name);
-  const place = PLACED_PARTS.has(name) ? (part: ReactNode) => createElement(RendererBoundary, null, part) : (part: ReactNode) => part;
   function Part(props: object) {
     const renderer = useRenderer();
     const part = (renderer.components as Record<string, ComponentType<object> | undefined>)[name];
@@ -75,11 +66,11 @@ export function replaceable<C, N extends string = string>(
       // 함수 본문이 다르면(다른 부품으로 바꿈) key 가 달라 새로 마운트한다
       if (isPlainFunction(part)) {
         if (regionRef) warnInlineRegion(name, regionRef, part);
-        return place(createElement(InlineRegion, { key: String(part), render: part, props: regionProps }));
+        return createElement(InlineRegion, { key: String(part), render: part, props: regionProps });
       }
-      return place(createElement(part, regionProps));
+      return createElement(part, regionProps);
     }
-    return place(createElement(part ?? (impl as ComponentType<object>), merged));
+    return createElement(part ?? (impl as ComponentType<object>), merged);
   }
   Part.displayName = name;
   // memo 로 감싼 구현(행 · 칸)은 감싸개도 memo 여야 부모가 다시 그릴 때 건너뛴다

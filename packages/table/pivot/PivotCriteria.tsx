@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { pivotColumnRefs, sanitizePivotAnalysis, type PivotColumnRef, type PivotResult, type PivotSpec } from "kokotable";
 import { axisKeyOf, expandPivotSpec, valueKeyOf } from "kokotable/engine";
-import { RendererBoundary, reorderList, useTableLabels, type UsePivotConfigReturn } from "kokotable/renderers/core";
+import { reorderList, useTableLabels, type UsePivotConfigReturn } from "kokotable/renderers/core";
 import { SingleSelect } from "../kit";
 import { PlusIcon, XIcon } from "../icons";
 import { Button } from "../ui";
@@ -264,8 +264,7 @@ export function CompareField({ spec, onSpecChange }: { spec: PivotSpec; onSpecCh
 
 /** 집계 조건 · 정렬 · 기간 비교 편집기. `header` 를 주면 그 열의 집계 조건만 고친다. */
 export function PivotCriteria({ spec, onSpecChange, result, header, valueLabels, having = true }: PivotCriteriaProps) {
-  // 설정판 밖에 따로 놓아도 키트의 색을 받는다
-  return <RendererBoundary>{header
+  return header
     ? <HeaderConditions spec={spec} onSpecChange={onSpecChange} result={result} header={header} />
     : (
       <div className="flex min-w-0 flex-col gap-3 text-sm" data-koko-pivot-criteria="">
@@ -273,7 +272,7 @@ export function PivotCriteria({ spec, onSpecChange, result, header, valueLabels,
         {having && <ConditionSection columnFilters spec={spec} onSpecChange={onSpecChange} result={result} valueLabels={valueLabels} />}
         <CompareField spec={spec} onSpecChange={onSpecChange} />
       </div>
-    )}</RendererBoundary>;
+    );
 }
 
 function HeaderConditions({ spec, onSpecChange, result, header }: Pick<PivotCriteriaProps, "spec" | "onSpecChange" | "result"> & { header: NonNullable<PivotCriteriaProps["header"]> }) {
