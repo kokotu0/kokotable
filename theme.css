@@ -23,26 +23,32 @@
 
 @layer base {
   /* 색을 적지 않은 테두리 — Tailwind 의 기본은 글자색(검정)이다 */
-  :where([class*="koko-"], [class*="koko-"] *) { border-color: var(--border, var(--color-border)); }
+  :where([class*="koko-"], [class*="koko-"] *) { border-color: var(--border, var(--koko-kit-border, var(--color-border))); }
 }
+
+/*
+ * 다른 --color-* 를 따르는 색은 <html> 에서 한 번 정해진다. 페이지와 밝기가 다른 표에는 키트가 --koko-kit-* 로 그 표의 색을 준다.
+ * --koko-page-light 는 페이지가 밝으면 무효, 어두우면 빈 값이다. `var(--koko-page-light) 색` 은 페이지가 어두울 때만 색이 되고, 밝으면 무효라 앱과 페이지의 색을 따른다.
+ */
+:root { --koko-page-light: var(--lightningcss-light); --koko-page-dark: var(--lightningcss-dark); }
 
 @theme static inline {
   --color-background: var(--background, light-dark(white, #171717));
   --color-foreground: var(--foreground, light-dark(#171717, #fafafa));
-  --color-card: var(--color-background);
-  --color-card-foreground: var(--color-foreground);
-  --color-popover: var(--popover, var(--color-background));
-  --color-popover-foreground: var(--popover-foreground, var(--color-foreground));
-  --color-primary: var(--primary, var(--color-foreground));
-  --color-primary-foreground: var(--primary-foreground, var(--color-background));
+  --color-card: var(--koko-kit-card, var(--color-background));
+  --color-card-foreground: var(--koko-kit-card-foreground, var(--color-foreground));
+  --color-popover: var(--popover, var(--koko-kit-popover, var(--color-background)));
+  --color-popover-foreground: var(--popover-foreground, var(--koko-kit-popover-foreground, var(--color-foreground)));
+  --color-primary: var(--primary, var(--koko-kit-primary, var(--color-foreground)));
+  --color-primary-foreground: var(--primary-foreground, var(--koko-kit-primary-foreground, var(--color-background)));
   --color-secondary: var(--secondary, light-dark(#f5f5f5, #292929));
-  --color-secondary-foreground: var(--secondary-foreground, var(--color-foreground));
-  --color-muted: var(--muted, var(--color-secondary));
+  --color-secondary-foreground: var(--secondary-foreground, var(--koko-kit-secondary-foreground, var(--color-foreground)));
+  --color-muted: var(--muted, var(--koko-kit-muted, var(--color-secondary)));
   --color-muted-foreground: var(--muted-foreground, light-dark(#666, #b4b4b4));
-  --color-accent: var(--accent, var(--color-secondary));
-  --color-accent-foreground: var(--accent-foreground, var(--color-foreground));
+  --color-accent: var(--accent, var(--koko-kit-accent, var(--color-secondary)));
+  --color-accent-foreground: var(--accent-foreground, var(--koko-kit-accent-foreground, var(--color-foreground)));
   --color-destructive: var(--destructive, light-dark(#b91c1c, #fca5a5));
   --color-border: var(--border, light-dark(#e5e5e5, #393939));
-  --color-input: var(--input, var(--color-border));
-  --color-ring: var(--ring, var(--color-muted-foreground));
+  --color-input: var(--input, var(--koko-kit-input, var(--color-border)));
+  --color-ring: var(--ring, var(--koko-kit-ring, var(--color-muted-foreground)));
 }

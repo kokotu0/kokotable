@@ -1,6 +1,6 @@
 // 시작하기 글대로 만든 새 앱을 **배포용으로 빌드해** 브라우저에서 눌러 본다. 개발 서버와 문서 사이트에서는 보이지 않는 것을 잡는다 —
 // 빌드 도구가 바꿔 적은 색(투명한 메뉴), 키트의 스타일에 지는 class(돋보기가 글자를 덮음), 앱이 정하지 않은 글꼴과 테두리 색.
-//   npm run build && node tests/consumer/fresh-app.mjs [kokotable 설치 대상]     (playwright 는 NODE_PATH 에서 찾는다)
+//   npm run build && node tests/consumer/fresh-app.mjs [kokotable 설치 대상]     (playwright 는 NODE_PATH 에서 찾는다. ONLY=mui 로 일부만 돌린다)
 import assert from "node:assert/strict";
 import { execFileSync, execFile } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -76,8 +76,15 @@ function Switch({ children }: { children: React.ReactNode }) {
   { name: "mui-dark-in-mantine", kit: "mui", popup: "dark", edit: main => wrap(main, MANTINE + '\nimport { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });', "<MantineProvider><ThemeProvider theme={dark}>", "</ThemeProvider></MantineProvider>") },
   // 단추가 둘 놓이는 필터 칸 — 글이 단추 밑으로 들어가지 않아야 한다
   ...Object.keys(kits).map(kit => ({ name: kit + "-compact", kit, popup: "light", compact: true, page: page => page.replace('header: "고객"', 'header: "고객", filter: { type: "text", layout: "compact" }') })),
+  // 밝기가 같으면 앱이 @theme 에 정한 색을 표가 그대로 쓴다
+  { name: "mantine-tailwind", kit: "mantine", popup: "light", edit: main => main.replace(STYLES, 'import "@mantine/core/styles.layer.css";\nimport "./index.css";'), theme: "@theme { --color-background: #ffeedd; }" },
+  // Mantine 의 밝기는 밝은데 앱 CSS 는 OS 를 따른다
+  { name: "mantine-lightdark", kit: "mantine", css: ":root { color-scheme: light dark; }", os: "dark" },
+  // 밝은 표와 어두운 표를 한 페이지에 둔다
+  { name: "mui-both", kit: "mui", both: true, edit: main => main.replace(STYLES, STYLES + '\nimport { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });')
+    .replace("<OrdersPage />", '<div id="first"><OrdersPage /></div><ThemeProvider theme={dark}><OrdersPage /></ThemeProvider>') },
   { name: "mantine-dark", kit: "mantine", popup: "dark", edit: main => wrap(main, 'import { MantineProvider } from "@mantine/core";', '<MantineProvider defaultColorScheme="dark">', "</MantineProvider>") },
-];
+].filter(app => new RegExp(process.env.ONLY ?? "").test(app.name));
 const write = (dir, file, text) => writeFileSync(join(work, dir, file), text);
 for (const { name, kit, css, edit, page = text => text, theme = "", html = "", head = "" } of apps) {
   mkdirSync(join(work, name, "src"), { recursive: true });
@@ -107,7 +114,7 @@ const server = createServer((req, res) => {
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch();
 
-async function check({ name, os = "light", popup, pivot, placed, toggle, compact }, width) {
+async function check({ name, os = "light", popup, pivot, placed, toggle, compact, both }, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme: os });
   page.setDefaultTimeout(8000);
   const problems = [];
@@ -129,7 +136,7 @@ async function check({ name, os = "light", popup, pivot, placed, toggle, compact
     const plus = [...document.querySelectorAll("[data-filter-field] input")][0];
     return {
       text: input.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft), icon: icon?.getBoundingClientRect().right,
-      app: box("#app-cell"), error: box("td.koko-error"), gaps: host.slice(1).map((next, i) => Math.round(next.top - host[i].bottom)),
+      app: box("#app-cell"), filter: box(".koko-filter"), error: box("td.koko-error"), gaps: host.slice(1).map((next, i) => Math.round(next.top - host[i].bottom)),
       plus: parseFloat(getComputedStyle(plus).paddingRight),
       two: parseFloat(getComputedStyle(document.querySelector("[data-compact-filter] input") ?? plus).paddingRight),
       frame: parseFloat(frame.borderTopWidth) ? [frame.borderTopColor, frame.borderLeftColor].map(color => paint(color)) : null, ink: paint(frame.color),
@@ -156,15 +163,16 @@ async function check({ name, os = "light", popup, pivot, placed, toggle, compact
   expect(look.icon !== undefined && look.text >= look.icon, `돋보기가 검색어를 덮는다: 글 ${look.text}px, 돋보기 끝 ${look.icon}px`);
   expect(look.plus >= 24, `필터 입력칸의 글이 + 단추 밑으로 들어간다: 오른쪽 여백 ${look.plus}px`);
   if (compact) expect(look.two >= 56, `필터 입력칸의 글이 단추 둘 밑으로 들어간다: 오른쪽 여백 ${look.two}px`);
-  // mui-lightdark 는 뺀다 — MUI 테마는 밝은데 CSS 가 OS 를 따르는 앱이다. 안내에서 말리는 조합이고, 1.6.0 에서 표가 테마를 따르게 한다
-  if (name !== "mui-lightdark") expect(look.field > 90, `필터 칸의 글이 안 보인다: 바탕과의 차이 ${look.field}`);
+  expect(look.field > 90, `필터 칸의 글이 안 보인다: 바탕과의 차이 ${look.field}`);
   expect(!look.frame || (String(look.frame[0]) === String(look.frame[1]) && String(look.frame[0]) !== String(look.ink)), `표 테두리에 색이 없다: ${look.frame}`);
-  expect(new Set(look.fields).size === 1, `필터 칸의 테두리가 섞였다: ${look.fields}`);
+  // Mantine 의 선택 칸은 투명한 테두리를 둔다. Tailwind 앱에서는 그 두께가 남는다
+  if (name !== "mantine-tailwind") expect(new Set(look.fields).size === 1, `필터 칸의 테두리가 섞였다: ${look.fields}`);
   expect(!/^(Times|serif)/i.test(look.font), `글꼴이 정해지지 않았다: ${look.font}`);
   expect(Math.abs(look.cell - look.back) > 90, `칸의 글이 안 보인다: 글 ${look.cell}, 바탕 ${look.back}`);
   // 표 밖에 놓은 피벗 설정도 화면과 같은 밝기여야 한다
   if (pivot) expect(look.panel && Math.abs(look.panel[0] - look.back) < 40 && Math.abs(look.panel[0] - look.panel[1]) > 120, `피벗 설정이 화면과 어울리지 않는다: 바탕과 글 ${look.panel}, 화면 ${look.back}`);
   if (name === "mui-tailwind") expect(String(look.app) === "255,85,0,255", `셀의 bg-secondary 가 앱의 색이 아니다: ${look.app}`);
+  if (name === "mantine-tailwind") expect(String(look.filter) === "255,238,221,255", `필터 구역이 앱의 색이 아니다: ${look.filter}`);
   if (name === "mui-dark") expect(look.error?.[0] > look.error?.[1] && look.error[3] > 0, `오류 칸에 표시가 없다: ${look.error}`);
   if (placed) expect(look.gaps.length === 5 && look.gaps.every(gap => gap >= 24), `따로 놓은 부품 사이의 간격이 없다: ${look.gaps}`);
   expect(look.overflow <= 0, `가로로 ${look.overflow}px 넘친다`);
@@ -175,7 +183,7 @@ async function check({ name, os = "light", popup, pivot, placed, toggle, compact
     assert.equal(await text(), want);
   };
   const button = label => page.getByRole("button", { name: label, exact: true }).first();
-  const status = page.locator("[data-filter-field]", { hasText: "상태" }).locator("button").last();
+  const status = page.locator(both ? "#first [data-filter-field]" : "[data-filter-field]", { hasText: "상태" }).locator("button").last();
   const steps = {
     "메뉴": async () => {
       await status.click();
@@ -191,7 +199,7 @@ async function check({ name, os = "light", popup, pivot, placed, toggle, compact
       await shot("menu");
       const light = color => (color[0] + color[1] + color[2]) / 3;
       expect(colors.back[3] === 255, `메뉴 뒤가 비친다: ${colors.back}`);
-      expect(popup === "dark" ? light(colors.back) < 90 : light(colors.back) > 200, `메뉴가 ${popup} 이 아니다: ${colors.back}`);
+      if (popup) expect(popup === "dark" ? light(colors.back) < 90 : light(colors.back) > 200, `메뉴가 ${popup} 이 아니다: ${colors.back}`);
       expect(Math.abs(light(colors.back) - light(colors.ink)) > 120, `메뉴의 글이 안 보인다: 바탕 ${colors.back}, 글 ${colors.ink}`);
       expect(Math.abs(light(colors.active) - light(colors.back)) >= 5, `고른 줄이 메뉴 바탕과 구별되지 않는다: ${colors.active} / ${colors.back}`);
       expect(colors.sides[0] === colors.sides[1], `메뉴 테두리에 두 색이 섞였다: ${colors.sides.join(" / ")}`);
@@ -202,7 +210,7 @@ async function check({ name, os = "light", popup, pivot, placed, toggle, compact
     "전체 검색": async () => { const input = page.locator('input[type="search"]').first(); await input.fill("이바다"); await shot("search"); await input.press("Enter"); await orders("2"); await button("초기화").click(); await orders("123"); },
     "정렬": async () => { await page.locator("th", { hasText: "금액" }).locator(".koko-header-sort").click(); await orders("213"); },
   };
-  for (const [step, run] of Object.entries(steps)) await run().catch(error => problems.push(`${step}: ${error.message.split("\n")[0]}`));
+  for (const [step, run] of Object.entries(steps).slice(0, both ? 1 : undefined)) await run().catch(error => problems.push(`${step}: ${error.message.split("\n")[0]}`));
   // 메뉴의 밝기까지 본 다음에 바꾼다. 스타일 태그가 자리를 잃으면 페이지가 통째로 빈다
   if (toggle) for (const id of ["theme", "theme", "theme", "shown", "shown", "theme", "theme", "theme", "theme"]) {
     if (!await page.locator("#" + id).count()) { problems.push("테마를 바꾸다가 페이지가 비었다"); break; }

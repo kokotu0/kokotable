@@ -8,7 +8,7 @@ import { useReducedMotion } from "@mantine/hooks";
 import { cn, type ButtonProps, type BadgeProps } from "../../core/src/elements/controls";
 import { nativeTable } from "../../core/src/elements/table";
 import type { SingleSelectProps } from "../../../table/kit";
-import { palette, roleColors } from "./palette";
+import { palette, roleColors, tableScheme } from "./palette";
 
 // 표 없이 필터나 메뉴만 가져온 앱에서도 상위 테마를 유지한다.
 function EnsureProvider({ children }: { children: ReactNode }) {
@@ -16,7 +16,7 @@ function EnsureProvider({ children }: { children: ReactNode }) {
 }
 
 export function KitBoundary({ children }: { children: ReactNode }) {
-  return <EnsureProvider><div style={{ display: "contents", ...roleColors }}>{children}</div></EnsureProvider>;
+  return <EnsureProvider><div className={tableScheme} style={{ display: "contents", ...roleColors }}>{children}</div></EnsureProvider>;
 }
 
 export function SingleSelect({ triggerProps, menuStyle, menuClassName, value, items, onValueChange, label, className, style, disabled, searchable }: SingleSelectProps) {

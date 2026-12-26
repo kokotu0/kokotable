@@ -9,7 +9,7 @@ const primitives = { Button, Badge, Input, Label, Skeleton, Separator, TableHead
 export const muiRenderer: Renderer = {
   parts: { ...primitives, SingleSelect: p.SingleSelect },
   styles: {
-    root: { style: { borderRadius: "var(--koko-radius)", boxShadow: "var(--koko-shadow)", background: "var(--background)", gap: 0 } },
+    root: { style: { borderRadius: "var(--koko-radius)", boxShadow: "var(--koko-shadow)", background: "var(--background)", color: "var(--foreground)", gap: 0 } },
     toolbar: { style: { paddingInline: 20, paddingBottom: 16 } },
     title: { className: "text-xl font-medium" },
     table: { className: "rounded-(--koko-radius) border-0 shadow-(--koko-shadow)" },

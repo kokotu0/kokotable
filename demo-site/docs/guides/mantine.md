@@ -92,7 +92,7 @@ export function Orders() {
 
 버튼, 선택 표시, 그룹 행의 색은 Mantine 테마의 `primaryColor`를 따릅니다. `MantineProvider`에서 이 값을 바꾸면 표도 함께 바뀝니다. 키트마다 색을 넘기는 방법은 [앱 전체를 팔레트 하나로 묶기](../theming.md#앱-전체를-팔레트-하나로-묶기)에 있습니다.
 
-앱 CSS에 `color-scheme`을 적는다면 Mantine과 같은 밝기로 적으세요. Mantine은 처음에 밝은 색이므로 `:root { color-scheme: light; }`입니다. Mantine을 한쪽 밝기로 정해 두고 CSS에 `color-scheme: light dark`를 적으면, OS의 밝기가 Mantine과 다를 때 필터의 글이 보이지 않습니다. OS를 따르게 하려면 `<MantineProvider defaultColorScheme="auto">`로 정하세요.
+앱 CSS에는 `color-scheme`을 적지 않아도 됩니다. 다른 밝기를 적어도 `KokoTable`의 안은 Mantine의 밝기로 그립니다. 다만 `TableRoot`로 따로 놓은 부품은 페이지의 밝기를 따르므로, 적는다면 Mantine과 같은 밝기로 적으세요. OS를 따르게 하려면 `<MantineProvider defaultColorScheme="auto">`로 정하세요.
 
 ### 선택한 행 강조하기
 

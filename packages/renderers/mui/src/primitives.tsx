@@ -3,9 +3,9 @@ import type { ComponentProps } from "react";
 import { Button as MaterialButton, Divider, GlobalStyles, MenuItem, Select, Skeleton as MaterialSkeleton, styled } from "@mui/material";
 import { cn, badgeVariants, type ButtonProps, type BadgeProps } from "../../core/src/elements/controls";
 import type { SingleSelectProps } from "../../../table/kit";
-import { pageScheme, palette, roleColors } from "./palette";
+import { pageScheme, palette, roleColors, tableScheme } from "./palette";
 
-const Surface = styled("div")(({ theme }) => ({ display: "contents", ...roleColors(theme) }));
+const Surface = styled("div")(({ theme }) => ({ display: "contents", ...roleColors(theme), ...tableScheme(theme) }));
 export function KitBoundary(props: ComponentProps<"div">) { return <><GlobalStyles styles={pageScheme} /><Surface {...props} /></>; }
 
 export function SingleSelect({ triggerProps, menuStyle, menuClassName, value, items, onValueChange, label, className, style, disabled }: SingleSelectProps) {
