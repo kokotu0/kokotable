@@ -1,25 +1,21 @@
 import type { Theme } from "@mui/material/styles";
 
-// Tailwind가 검색할 수 있도록 이름을 완성된 클래스로 둔다. 색은 아래 themeTokens 의 변수가 정한다.
-export const palette = {
-  row: "border-b border-border text-foreground hover:bg-(--koko-hover) data-[state=selected]:bg-(--koko-selected)",
-  header: "bg-background",
-  footer: "",
-  field: "w-full min-w-0 rounded-(--koko-radius) border border-(--input) bg-transparent px-(--koko-field-px) py-(--koko-field-py) text-sm text-foreground hover:bg-(--koko-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--primary)",
-};
-
-export function themeTokens(theme: Theme) {
+export function palette(theme: Theme) {
   const colors = (theme.vars ?? theme).palette;
-  const radius = (theme.vars ?? theme).shape.borderRadius;
   return {
-    "--koko-radius": typeof radius === "number" ? `${radius}px` : radius,
-    "--koko-field-px": theme.spacing(1),
-    "--koko-field-py": theme.spacing(0.75),
-    "--koko-hover": colors.action.hover,
-    "--koko-selected": colors.action.selected,
+    ...themeTokens(theme),
+    color: colors.text.primary,
+    borderColor: colors.divider,
+    "&:hover": { backgroundColor: colors.action.hover },
+    '&[data-state="selected"]': { backgroundColor: colors.action.selected },
+  };
+}
+
+function themeTokens(theme: Theme) {
+  const colors = (theme.vars ?? theme).palette;
+  return {
     "--background": colors.background.paper,
     "--foreground": colors.text.primary,
-    "--secondary": colors.action.hover,
     "--muted": colors.background.default,
     "--muted-foreground": colors.text.secondary,
     "--primary": colors.primary.main,
@@ -35,15 +31,21 @@ export function themeTokens(theme: Theme) {
 export function roleColors(theme: Theme) {
   const colors = (theme.vars ?? theme).palette;
   const ink = (color: string) => `color-mix(in srgb, ${color} 60%, ${colors.text.primary})`;
+  const radius = (theme.vars ?? theme).shape.borderRadius;
   return {
     ...themeTokens(theme),
+    // 고른 줄과 올린 줄의 바탕. 메뉴의 바탕은 paper 라, 기본 테마에서 그와 같은 색인 `--muted`(background.default)로는 고른 줄이 보이지 않는다
+    "--color-secondary": colors.action.hover,
+    ".koko-portal > &": { "--muted": colors.action.hover },
+    // 테마가 정하지 않는 색(배지 · 오류)은 light-dark() 로 적혀 있다. 배포용 빌드가 바꿔 적은 변수까지 테마의 밝기에 맞춘다(theme.css)
+    ...theme.applyStyles("dark", { colorScheme: "dark", "--lightningcss-light": " ", "--lightningcss-dark": "initial" }),
     "--koko-header-px": theme.spacing(1.25),
     "--koko-shadow": (theme.vars ?? theme).shadows[2],
+    "--koko-radius": typeof radius === "number" ? `${radius}px` : radius,
     "--koko-primary": colors.primary.main,
     "--koko-warning": ink(colors.warning.main),
     "--koko-info": ink(colors.info.main),
     "--koko-success": ink(colors.success.main),
     "--koko-error": ink(colors.error.main),
-    "--destructive": ink(colors.error.main),
   };
 }

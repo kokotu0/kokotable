@@ -19,12 +19,16 @@ process.on("exit", () => rmSync(work, { recursive: true, force: true }));
 
 const target = process.argv[2] ?? join(work, JSON.parse(execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", work], { cwd: root, encoding: "utf8" }))[0].filename);
 writeFileSync(join(work, "package.json"), '{"private":true,"type":"module"}');
-execFileSync("npm", ["i", "--no-audit", "--no-fund", "--silent", target, "react@19", "react-dom@19", "@tanstack/react-table@8", "@mui/material@7", "@emotion/react@11", "@emotion/styled@11",
-  "@mantine/core@9", "@mantine/hooks@9", "tailwindcss@4", "class-variance-authority", "vite@8", "@vitejs/plugin-react", "@tailwindcss/vite@4"], { cwd: work, stdio: "inherit" });
+// 판을 못 박는다 — 다른 패키지의 새 판 때문에 이 검사가 갑자기 깨지지 않게
+execFileSync("npm", ["i", "--no-audit", "--no-fund", "--silent", target, "react@19.3.1", "react-dom@19.3.1", "@tanstack/react-table@8.21.3", "@mui/material@7.3.11", "@emotion/react@11.14.0", "@emotion/styled@11.14.1",
+  "@mantine/core@9.9.2", "@mantine/hooks@9.9.2", "tailwindcss@4.3.5", "class-variance-authority@0.7.1", "vite@8.4.6", "@vitejs/plugin-react@6.4.0", "@tailwindcss/vite@4.3.5"], { cwd: work, stdio: "inherit" });
 
 // 앱 코드는 시작하기 글에서 그대로 가져온다. MUI 가 아닌 키트는 설치 글이 바꾸라는 것(렌더러 · CSS)만 바꾼다
 const guide = readFileSync(join(root, "demo-site/docs/getting-started.md"), "utf8");
-const block = name => guide.match(new RegExp("^```tsx\\n(// src/" + name + "\\.tsx\\n[^]*?)^```", "m"))[1];
+const blockOf = (text, name) => text.match(new RegExp("^```tsx[^\\n]*\\n(// src/" + name + "\\.tsx\\n[^]*?)^```", "m"))[1];
+const block = name => blockOf(guide, name);
+// 표 밖에 따로 놓는 부품(피벗 설정)도 키트의 테마를 받는지 본다
+const analysis = blockOf(readFileSync(join(root, "demo-site/docs/guides/pivot-panel.md"), "utf8"), "OrdersAnalysis");
 const STYLES = 'import "kokotable/styles.css";';
 const kits = {
   mui: main => main,
@@ -34,15 +38,24 @@ const kits = {
 };
 // 앱이 색 체계를 정하는 방법 — 아무것도 적지 않은 앱, CSS 로 적은 앱, 키트의 다크 테마
 const wrap = (main, imports, open, close) => main.replace(STYLES, STYLES + "\n" + imports).replace("<KokoProvider", open + "<KokoProvider").replace("</KokoProvider>", "</KokoProvider>" + close);
+const flipped = `@theme { --color-background: #fff; --color-foreground: #111; --color-muted: #eee; }
+@layer base { .dark { color-scheme: dark; --color-background: #101828; --color-foreground: #f0f0f0; --color-muted: #1e293b; } }`;
 const apps = [
   ...Object.keys(kits).map(kit => ({ name: kit, kit, popup: "light" })),
   // Mantine 은 뺀다 — 밝기를 MantineProvider 가 정하므로 CSS 로 따로 적지 않는다
   ...["mui", "shadcn", "tailwind"].map(kit => ({ name: kit + "-lightdark", kit, css: ":root { color-scheme: light dark; }", os: "dark", popup: kit === "mui" ? "light" : "dark" })),
-  { name: "mui-dark", kit: "mui", popup: "dark", edit: main => wrap(main, 'import { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });', "<ThemeProvider theme={dark}>", "</ThemeProvider>") },
+  // CSS 밖에서 정한 밝기, `--color-*` 를 직접 바꾸는 앱, 층 밖의 초기화
+  { name: "shadcn-meta-dark", kit: "shadcn", head: '<meta name="color-scheme" content="dark">', popup: "dark" },
+  { name: "shadcn-meta-lightdark", kit: "shadcn", head: '<meta name="color-scheme" content="light dark">', os: "dark", popup: "dark" },
+  { name: "shadcn-style-lightdark", kit: "shadcn", html: 'style="color-scheme: light dark"', os: "dark", popup: "dark" },
+  ...["shadcn", "tailwind"].map(kit => ({ name: kit + "-theme-dark", kit, html: 'class="dark"', theme: flipped, popup: "dark" })),
+  { name: "mui-reset", kit: "mui", css: "* { margin: 0; padding: 0; box-sizing: border-box; }", popup: "light" },
+  { name: "mui-dark", kit: "mui", popup: "dark", pivot: true, edit: main => wrap(main, 'import { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });', "<ThemeProvider theme={dark}>", "</ThemeProvider>")
+    .replace('import { OrdersPage }', 'import { OrdersAnalysis } from "./OrdersAnalysis";\nimport { OrdersPage }').replace("<OrdersPage />", "<OrdersPage /><OrdersAnalysis rows={[]} />") },
   { name: "mantine-dark", kit: "mantine", popup: "dark", edit: main => wrap(main, 'import { MantineProvider } from "@mantine/core";', '<MantineProvider defaultColorScheme="dark">', "</MantineProvider>") },
 ];
 const write = (dir, file, text) => writeFileSync(join(work, dir, file), text);
-for (const { name, kit, css, edit } of apps) {
+for (const { name, kit, css, edit, theme = "", html = "", head = "" } of apps) {
   mkdirSync(join(work, name, "src"), { recursive: true });
   const tailwind = kit === "shadcn" || kit === "tailwind";
   let main = block("main");
@@ -51,8 +64,9 @@ for (const { name, kit, css, edit } of apps) {
   if (css) { write(name, "src/app.css", css); main = main.replace('import { OrdersPage }', 'import "./app.css";\nimport { OrdersPage }'); }
   write(name, "src/main.tsx", main);
   write(name, "src/OrdersPage.tsx", block("OrdersPage"));
-  write(name, "src/index.css", '@import "tailwindcss";\n@import "kokotable/theme.css";\n');
-  write(name, "index.html", '<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>');
+  write(name, "src/OrdersAnalysis.tsx", analysis);
+  write(name, "src/index.css", '@import "tailwindcss";\n@import "kokotable/theme.css";\n' + theme);
+  write(name, "index.html", `<!doctype html><html lang="ko" ${html}><head>${head}<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>`);
   write(name, "vite.config.mjs", `import react from "@vitejs/plugin-react";\nimport tailwindcss from "@tailwindcss/vite";\nexport default { base: "./", logLevel: "error", plugins: [react()${tailwind ? ", tailwindcss()" : ""}] };`);
 }
 // 네 개씩 나눠 빌드한다 — 한꺼번에 돌리면 느린 기계가 버겁다
@@ -69,7 +83,7 @@ const server = createServer((req, res) => {
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch();
 
-async function check({ name, os = "light", popup }, width) {
+async function check({ name, os = "light", popup, pivot }, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme: os });
   page.setDefaultTimeout(8000);
   const problems = [];
@@ -82,7 +96,7 @@ async function check({ name, os = "light", popup }, width) {
   // 색은 화면에 칠해 읽는다 — oklab 이나 color-mix 도 같은 숫자로 견준다
   const look = await page.evaluate(() => {
     const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    window.paint = color => { context.clearRect(0, 0, 1, 1); context.fillStyle = color; context.fillRect(0, 0, 1, 1); return [...context.getImageData(0, 0, 1, 1).data]; };
+    window.paint = (...colors) => { context.clearRect(0, 0, 1, 1); for (const color of colors) { context.fillStyle = color; context.fillRect(0, 0, 1, 1); } return [...context.getImageData(0, 0, 1, 1).data]; };
     const input = document.querySelector('input[type="search"]'), style = getComputedStyle(input);
     const icon = [...document.querySelectorAll(".koko-root svg")].find(svg => { const a = svg.getBoundingClientRect(), b = input.getBoundingClientRect(); return a.left >= b.left - 1 && a.right < b.left + 40 && a.top >= b.top && a.bottom <= b.bottom; });
     const frame = getComputedStyle(document.querySelector(".koko-table"));
@@ -90,9 +104,18 @@ async function check({ name, os = "light", popup }, width) {
     return {
       text: input.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft), icon: icon?.getBoundingClientRect().right,
       plus: parseFloat(getComputedStyle(plus).paddingRight),
-      frame: parseFloat(frame.borderTopWidth) ? [frame.borderTopColor, frame.borderLeftColor].map(paint) : null, ink: paint(frame.color),
+      frame: parseFloat(frame.borderTopWidth) ? [frame.borderTopColor, frame.borderLeftColor].map(color => paint(color)) : null, ink: paint(frame.color),
       // 필터 한 줄의 입력칸과 선택 칸이 같은 모양이어야 한다
       fields: [...document.querySelectorAll("[data-filter-field] :is(input, .koko-field)")].map(field => getComputedStyle(field).borderTopWidth),
+      ...(() => {
+        const cell = document.querySelector("tbody td"), layers = [];
+        for (let node = cell; node; node = node.parentElement) layers.unshift(getComputedStyle(node).backgroundColor);
+        // 페이지의 바탕색은 브라우저가 밝기(color-scheme)로 정한다
+        const page = matchMedia("(prefers-color-scheme: dark)").matches && /light dark/.test(getComputedStyle(document.documentElement).colorScheme + (document.querySelector('meta[name="color-scheme"]')?.content ?? "")) || getComputedStyle(document.documentElement).colorScheme === "dark" || document.querySelector('meta[name="color-scheme"]')?.content === "dark" ? "#121212" : "white";
+        const mean = color => (color[0] + color[1] + color[2]) / 3;
+        const panel = document.querySelector(".koko-pivot-panel"), face = panel && getComputedStyle(panel);
+        return { back: mean(paint(page, ...layers)), cell: mean(paint(getComputedStyle(cell).color)), panel: face && [mean(paint(page, face.backgroundColor)), mean(paint(face.color))] };
+      })(),
       font: getComputedStyle(document.querySelector("td")).fontFamily, overflow: document.documentElement.scrollWidth - innerWidth,
     };
   });
@@ -101,6 +124,9 @@ async function check({ name, os = "light", popup }, width) {
   expect(!look.frame || (String(look.frame[0]) === String(look.frame[1]) && String(look.frame[0]) !== String(look.ink)), `표 테두리에 색이 없다: ${look.frame}`);
   expect(new Set(look.fields).size === 1, `필터 칸의 테두리가 섞였다: ${look.fields}`);
   expect(!/^(Times|serif)/i.test(look.font), `글꼴이 정해지지 않았다: ${look.font}`);
+  expect(Math.abs(look.cell - look.back) > 90, `칸의 글이 안 보인다: 글 ${look.cell}, 바탕 ${look.back}`);
+  // 표 밖에 놓은 피벗 설정도 화면과 같은 밝기여야 한다
+  if (pivot) expect(look.panel && Math.abs(look.panel[0] - look.back) < 40 && Math.abs(look.panel[0] - look.panel[1]) > 120, `피벗 설정이 화면과 어울리지 않는다: 바탕과 글 ${look.panel}, 화면 ${look.back}`);
   expect(look.overflow <= 0, `가로로 ${look.overflow}px 넘친다`);
 
   const orders = async want => {
@@ -114,16 +140,20 @@ async function check({ name, os = "light", popup }, width) {
     "메뉴": async () => {
       await status.click();
       const menu = page.locator('[data-slot="popover-content"]');
+      await page.keyboard.press("ArrowDown");
       const colors = await menu.evaluate(async node => {
         await Promise.all(node.getAnimations().map(animation => animation.finished));
         const style = getComputedStyle(node), option = getComputedStyle(node.querySelector('[role="option"]:last-child'));
-        return { back: paint(style.backgroundColor), ink: paint(option.color), sides: [style.borderTopColor, style.borderLeftColor].map(color => String(paint(color))) };
+        // 고른 줄의 바탕은 반투명일 수 있어 메뉴 바탕 위에 칠해 견준다
+        const active = node.ownerDocument.getElementById(node.querySelector('[role="combobox"]').getAttribute("aria-activedescendant"));
+        return { active: paint(style.backgroundColor, getComputedStyle(active).backgroundColor), back: paint(style.backgroundColor), ink: paint(option.color), sides: [style.borderTopColor, style.borderLeftColor].map(color => String(paint(color))) };
       });
       await shot("menu");
       const light = color => (color[0] + color[1] + color[2]) / 3;
       expect(colors.back[3] === 255, `메뉴 뒤가 비친다: ${colors.back}`);
       expect(popup === "dark" ? light(colors.back) < 90 : light(colors.back) > 200, `메뉴가 ${popup} 이 아니다: ${colors.back}`);
       expect(Math.abs(light(colors.back) - light(colors.ink)) > 120, `메뉴의 글이 안 보인다: 바탕 ${colors.back}, 글 ${colors.ink}`);
+      expect(Math.abs(light(colors.active) - light(colors.back)) >= 5, `고른 줄이 메뉴 바탕과 구별되지 않는다: ${colors.active} / ${colors.back}`);
       expect(colors.sides[0] === colors.sides[1], `메뉴 테두리에 두 색이 섞였다: ${colors.sides.join(" / ")}`);
     },
     "상태 필터": async () => { await page.getByRole("option", { name: "완료" }).click(); await page.keyboard.press("Escape"); await button("검색").click(); await orders("1"); },

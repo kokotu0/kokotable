@@ -41,6 +41,7 @@ jobs:
   fresh-app:
     # 새 앱에 설치해 배포용으로 빌드한 표를 브라우저에서 눌러 본다 — 개발 서버에서는 보이지 않는 깨짐을 잡는다
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

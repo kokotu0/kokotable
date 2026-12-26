@@ -2,34 +2,48 @@
 @source "./dist/renderers";
 @source "./dist/table";
 
-@layer base {
-  /*
-   * 앱의 배포용 빌드(Vite · Tailwind 의 Lightning CSS)는 옛 브라우저를 위해 light-dark(a, b) 를 이 두 변수로 바꿔 적고,
-   * 값은 앱 CSS 의 color-scheme 옆에만 채운다. 앱이 color-scheme 을 적지 않으면 두 색이 함께 남아 배경이 투명해지므로 여기서 채운다.
-   */
+/*
+ * 앱의 배포용 빌드(Vite · Tailwind 의 Lightning CSS)는 옛 브라우저를 위해 light-dark(밝은 색, 어두운 색) 를 두 변수로 바꿔 적고,
+ * 값은 앱 CSS 의 color-scheme 옆에만 채운다. 앱이 CSS 에 적지 않으면 두 색이 함께 남아 배경이 투명해진다.
+ * 그래서 기본값(밝은 쪽)을 채우고, CSS 밖(style · meta · Mantine)에서 정한 밝기도 옮긴다. 앱의 CSS 가 이기도록 가장 앞 층에 둔다.
+ */
+@layer theme {
   :where(:root, [style*="color-scheme: light"], [style*="color-scheme:light"]) { --lightningcss-light: initial; --lightningcss-dark: ; }
-  :where([data-mantine-color-scheme="dark"], [style*="color-scheme: dark"], [style*="color-scheme:dark"]) { --lightningcss-light: ; --lightningcss-dark: initial; }
-  /* 색을 적지 않은 테두리 — Tailwind 의 기본은 글자색(검정)이다 */
-  :where([class*="koko-"], [class*="koko-"] *) { border-color: --theme(--color-border inline); }
+  :where([data-mantine-color-scheme="dark"], :is([style*="color-scheme: dark"], [style*="color-scheme:dark"]):not([style*="dark light"]),
+    :root:not([style*="color-scheme"], [data-mantine-color-scheme]):has(meta[name="color-scheme"][content~="dark"]:not([content~="light"]))) {
+    --lightningcss-light: ; --lightningcss-dark: initial;
+  }
+  @media (prefers-color-scheme: dark) {
+    :where([style*="color-scheme"]:is([style*="light dark"], [style*="dark light"]),
+      :root:not([style*="color-scheme"], [data-mantine-color-scheme]):has(meta[name="color-scheme"][content~="dark"][content~="light"])) {
+      --lightningcss-light: ; --lightningcss-dark: initial;
+    }
+  }
 }
 
+@layer base {
+  /* 색을 적지 않은 테두리 — Tailwind 의 기본은 글자색(검정)이다 */
+  :where([class*="koko-"], [class*="koko-"] *) { border-color: var(--border, var(--color-border)); }
+}
+
+/* 앱이 `--background` 대신 `--color-background` 를 바꿔도 따르도록, 마지막에는 늘 `var(--color-…)` 를 읽는다 */
 @theme static inline {
   --color-background: var(--background, light-dark(white, #171717));
   --color-foreground: var(--foreground, light-dark(#171717, #fafafa));
-  --color-card: --theme(--color-background inline);
-  --color-card-foreground: --theme(--color-foreground inline);
-  --color-popover: var(--popover, --theme(--color-background inline));
-  --color-popover-foreground: var(--popover-foreground, --theme(--color-foreground inline));
-  --color-primary: var(--primary, --theme(--color-foreground inline));
-  --color-primary-foreground: var(--primary-foreground, --theme(--color-background inline));
+  --color-card: var(--background, var(--color-background));
+  --color-card-foreground: var(--foreground, var(--color-foreground));
+  --color-popover: var(--popover, var(--background, var(--color-background)));
+  --color-popover-foreground: var(--popover-foreground, var(--foreground, var(--color-foreground)));
+  --color-primary: var(--primary, var(--foreground, var(--color-foreground)));
+  --color-primary-foreground: var(--primary-foreground, var(--background, var(--color-background)));
   --color-secondary: var(--secondary, light-dark(#f5f5f5, #292929));
-  --color-secondary-foreground: var(--secondary-foreground, --theme(--color-foreground inline));
-  --color-muted: var(--muted, --theme(--color-secondary inline));
+  --color-secondary-foreground: var(--secondary-foreground, var(--foreground, var(--color-foreground)));
+  --color-muted: var(--muted, var(--secondary, var(--color-secondary)));
   --color-muted-foreground: var(--muted-foreground, light-dark(#666, #b4b4b4));
-  --color-accent: var(--accent, --theme(--color-secondary inline));
-  --color-accent-foreground: var(--accent-foreground, --theme(--color-foreground inline));
+  --color-accent: var(--accent, var(--secondary, var(--color-secondary)));
+  --color-accent-foreground: var(--accent-foreground, var(--foreground, var(--color-foreground)));
   --color-destructive: var(--destructive, light-dark(#b91c1c, #fca5a5));
   --color-border: var(--border, light-dark(#e5e5e5, #393939));
-  --color-input: var(--input, --theme(--color-border inline));
-  --color-ring: var(--ring, --theme(--color-muted-foreground inline));
+  --color-input: var(--input, var(--border, var(--color-border)));
+  --color-ring: var(--ring, var(--muted-foreground, var(--color-muted-foreground)));
 }

@@ -2,9 +2,8 @@
 import type { ComponentProps } from "react";
 import { Button as MaterialButton, Divider, MenuItem, Select, Skeleton as MaterialSkeleton, styled } from "@mui/material";
 import { cn, badgeVariants, type ButtonProps, type BadgeProps } from "../../core/src/elements/controls";
-import { nativeTable } from "../../core/src/elements/table";
 import type { SingleSelectProps } from "../../../table/kit";
-import { palette, roleColors, themeTokens } from "./palette";
+import { palette, roleColors } from "./palette";
 
 export const KitBoundary = styled("div")(({ theme }) => ({ display: "contents", ...roleColors(theme) }));
 
@@ -16,7 +15,11 @@ export function SingleSelect({ triggerProps, menuStyle, menuClassName, value, it
       MenuProps={{ style: { pointerEvents: "auto" }, slotProps: { paper: { style: menuStyle, className: menuClassName } } }}
       size="small" displayEmpty inputProps={{ "aria-label": label, ...triggerProps }} value={value} disabled={disabled}
       className={className} style={style} onChange={event => onValueChange(event.target.value)}
-      sx={{ minWidth: 0, width: "100%", fontSize: "inherit", "& .MuiSelect-select": { py: 0.75, pl: 1 } }}
+      sx={{
+        minWidth: 0, width: "100%", fontSize: "inherit", "& .MuiSelect-select": { py: 0.75, pl: 1 },
+        // 테두리는 안쪽 fieldset 이 그린다 — 필터 모양(variant)이 바깥에 거는 선과 겹치지 않게 하고, 밑줄 모양은 fieldset 에 옮긴다
+        border: 0, ".koko-standard &": { borderRadius: 0, "& > fieldset": { borderWidth: "0 0 1px", borderRadius: 0 } },
+      }}
     >
       {items.map(item => (
         <MenuItem key={item.value} value={item.value} disabled={item.disabled}>{item.label}</MenuItem>
@@ -43,27 +46,32 @@ export function Badge({ variant, className, ...props }: BadgeProps) {
   return <span className={badgeVariants({ variant, className })} {...props} />;
 }
 
-// 모양은 class 로 적고 Emotion 은 테마 변수만 깐다. Emotion 의 스타일은 층(@layer) 밖이라, 모양까지 맡기면 부르는 쪽이 준 유틸리티(`pl-8`)를 늘 이긴다.
-// 대화상자처럼 표 밖(body)에 그려지는 입력칸도 앱 테마를 따르도록 변수를 직접 깐다
-const InputRoot = styled("input")(({ theme }) => themeTokens(theme));
-export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <InputRoot className={cn(palette.field, className)} {...props} />;
-}
-export function Label({ className, ...props }: ComponentProps<"label">) {
-  return <label className={cn("text-sm font-medium", className)} {...props} />;
-}
+export const Input = styled("input")(({ theme }) => ({
+  border: "1px solid", borderRadius: theme.shape.borderRadius, padding: theme.spacing(0.75, 1),
+  font: "inherit", backgroundColor: "transparent", width: "100%", minWidth: 0, ...palette(theme),
+  "&:focus-visible": { outline: "2px solid var(--primary)", outlineOffset: -2 },
+  // Emotion 의 스타일은 층(@layer) 밖이라 표가 준 유틸리티를 이긴다 — 아이콘과 단추가 놓인 자리와 필터 모양(variant)은 여기서 다시 받는다
+  "&.pl-8": { paddingLeft: "2rem" }, "&.pr-8": { paddingRight: "2rem" },
+  ".koko-standard &": { borderWidth: "0 0 1px", borderRadius: 0 },
+  ".koko-filled &": { backgroundColor: "var(--muted)" },
+}));
+export const Label = styled("label")({ fontWeight: 500 });
 export function Skeleton({ className, ...props }: ComponentProps<"div">) {
   return <MaterialSkeleton component="div" variant="rounded" className={cn("w-full", className)} {...props} />;
 }
 export function Separator() { return <Divider />; }
-
-const table = nativeTable(palette);
-export const { TableHeader, TableBody, TableRow, TableCell } = table;
-
-export function TableFooter({ className, ...props }: ComponentProps<"tfoot">) {
-  return <table.TableFooter className={cn("font-semibold", className)} {...props} />;
-}
-
-export function TableHead({ className, ...props }: ComponentProps<"th">) {
-  return <table.TableHead className={cn("bg-background px-(--koko-header-px) py-(--koko-field-py) text-(--primary)", className)} {...props} />;
-}
+export const TableHeader = styled("thead")(({ theme }) => ({ backgroundColor: (theme.vars ?? theme).palette.background.paper }));
+export const TableBody = styled("tbody")(({ theme }) => {
+  const colors = (theme.vars ?? theme).palette;
+  return { "--koko-panel-default": colors.background.default, "--koko-panel-paper": colors.background.paper };
+});
+export const TableFooter = styled("tfoot")({ fontWeight: 600 });
+export const TableRow = styled("tr")(({ theme }) => ({ borderBottom: "1px solid", ...palette(theme) }));
+export const TableHead = styled("th")(({ theme }) => {
+  const colors = (theme.vars ?? theme).palette;
+  return {
+    height: 40, padding: theme.spacing(0.75, 1.25), whiteSpace: "nowrap", textAlign: "left",
+    backgroundColor: colors.background.paper, color: colors.primary.main, fontWeight: 600,
+  };
+});
+export const TableCell = styled("td")({ padding: 8, whiteSpace: "nowrap" });
