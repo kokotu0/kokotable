@@ -2,6 +2,15 @@
 
 깨지는 변경과 소비 앱이 손대야 하는 것만 적는다.
 
+## 1.5.1 — 배포용 빌드에서 메뉴가 비치지 않음 · MUI 입력칸
+
+깨지는 변경은 없다. 서버는 번호만 올랐다. 아래를 피하려고 앱에 넣어 둔 CSS 는 지워도 된다.
+
+- **배포용으로 빌드한 앱에서 필터 목록과 메뉴의 배경이 비치지 않고, 테두리와 체크 상자에 두 색이 섞이지 않는다.** Vite 와 Tailwind 가 쓰는 Lightning CSS 가 표의 `light-dark()` 색을 옛 브라우저용으로 바꾸면서, 앱 CSS 에 `color-scheme` 이 없으면 두 색을 함께 남겼다. 개발 서버에서는 보이지 않는다. 네 키트 모두 그랬다. 1.5.0 까지는 앱 CSS 에 `:root { color-scheme: light; }` 를 적으면 된다. 메뉴에 흰 배경을 따로 준 CSS 는 지운다.
+- **MUI 의 전체 검색 칸에서 돋보기가 글자를 덮지 않는다.** 필터 칸의 글이 **+** 단추 밑으로 들어가던 것도 고쳤고, 필터 칸이 모두 밑줄 모양이 된다. 전에는 선택 칸만 밑줄이고 나머지는 상자였다. 상자로 두려면 `<KokoProvider defaults={{ filterInput: { variant: "outlined" } }}>` 로 적는다. 검색 칸에 `padding-left` 를 준 CSS 는 지운다. [안내](demo-site/docs/theming.md)
+- **MUI 의 메뉴와 창이 앱의 MUI 테마를 따른다.** 표 밖(body)에 그려져 테마가 닿지 않았다. 다크 테마에서도 메뉴가 어둡게 나온다. `.koko-portal` 에 직접 준 색 변수 가운데 테마에 있는 것(`--background` · `--foreground` · `--primary` · `--border` 등)은 이제 테마가 이긴다.
+- **shadcn · Tailwind 의 표 테두리가 검정이 아니라 `--border` 의 색이다.** 표 안에서 색 없이 `border` 만 적은 앱의 요소도 글자색 대신 이 색이 된다.
+
 ## 1.5.0 (2026-12-26) — 서버와 번호를 맞춤
 
 화면 `kokotable` 은 동작이 바뀌지 않았다. 앱이 손댈 것은 없다. 계약 번호도 `0.102.0` 그대로라 서버 1.4.0 과 함께 쓸 수 있다.
@@ -10,7 +19,7 @@
 
 **깨지는 변경이 있다.** Python 서버를 쓰는 앱은 올리는 것이 좋다. 1.4.0 까지는 잘못 적은 행 범위가 오류 없이 모든 행을 내보냈다. Node · Rust · Java 는 번호만 올랐다.
 
-- **깨짐: Python 의 행 범위가 이어지지 않은 테이블을 보면 `ValueError` 다.** 주문 표에 `where=Customer.name == "김하늘"` 을 넘기면 그런 고객이 있기만 해도 모든 주문이 나갔다. 목록 · 건수 · 그룹 · 피벗 · `select` · `Records` 가 모두 그랬고, `Order.lines.any(Customer.name == "김하늘")` 처럼 안쪽에 적은 것도 같다. `Order.customer.has(Customer.name == "김하늘")` 로 적거나 `Order.customer_idx == Customer.idx` 를 함께 적는다. `!=` 는 잇는 조건으로 치지 않는다. `any(...)` 나 `in_(select(...))` 안의 `or_` 는 갈래마다 이어야 한다. 한 갈래에서만 이었으면 전에 맞게 나오던 조건도 오류이므로, 그 갈래를 `OrderItem.product.has(...)` 처럼 관계로 적는다. `TableQuery(select(Order).where(...))` 에 적은 조건은 선언할 때 오류가 나므로 앱이 뜨지 않을 수 있다. `text()` 와 주문에 잇지 않은 `exists()` 는 찾아내지 못한다. [안내](demo-site/docs/guides/row-scope.md#연결된-테이블의-열로-정하기)
+- **깨짐: Python 의 행 범위가 이어지지 않은 테이블을 보면 `ValueError` 다.** 주문 표에 `where=Customer.name == "김하늘"` 을 넘기면 그런 고객이 있기만 해도 모든 주문이 나갔다. 목록 · 건수 · 그룹 · 피벗 · `select` · `Records` 가 모두 그랬고, `Order.lines.any(Customer.name == "김하늘")` 처럼 안쪽에 적은 것도 같다. `Order.customer.has(Customer.name == "김하늘")` 로 적거나 `Order.customer_idx == Customer.idx` 를 함께 적는다. `!=` 는 잇는 조건으로 치지 않는다. `any(...)` 나 `in_(select(...))` 안의 `or_` 는 갈래마다 이어야 한다. 한 갈래에서만 이었으면 전에 맞게 나오던 조건도 오류이므로, 그 갈래를 `OrderItem.product.has(...)` 처럼 관계로 적는다. `TableQuery(select(Order).where(...))` 에 적은 조건은 선언할 때 오류가 나므로 앱이 뜨지 않을 수 있다. `text()` 와 주문에 잇지 않은 `exists()` 는 찾아내지 못한다. 1.4.0 을 쓰는 동안에는 서버 로그의 SQLAlchemy 경고 `SELECT statement has a cartesian product` 가 그런 조건의 단서다. [안내](demo-site/docs/guides/row-scope.md#연결된-테이블의-열로-정하기)
 - **Python 에서 건수만 고른 `select` 가 지운 행을 세지 않는다.** `TableQuery(select(func.count().label("n")).where(Order.amount > 0))` 처럼 고른 열에 모델의 열이 없으면 지운 주문까지 셌다. `select_from(Order)` 도 같다. 지운 행까지 세려면 `with_deleted=True` 를 넘긴다. `select_from(Order.__table__)` 처럼 테이블을 직접 읽는 것은 전과 같다.
 
 ## 1.4.0 (2026-12-25) — 편집 · 선택이 다른 기록으로 새지 않음 · 틀리지 않는 합계

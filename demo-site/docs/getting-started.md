@@ -89,6 +89,7 @@ export function OrdersPage() {
 ```tsx
 // src/main.tsx
 import { createRoot } from "react-dom/client";
+import { CssBaseline } from "@mui/material";
 import { KokoProvider } from "kokotable/table";
 import { muiRenderer } from "kokotable/renderers/mui";
 import "kokotable/styles.css";
@@ -96,10 +97,13 @@ import { OrdersPage } from "./OrdersPage";
 
 createRoot(document.getElementById("root")!).render(
   <KokoProvider renderer={muiRenderer}>
+    <CssBaseline />
     <OrdersPage />
   </KokoProvider>,
 );
 ```
+
+`CssBaseline`은 앱의 글꼴과 바깥 여백을 MUI 테마에 맞춥니다. 앱에 이미 있으면 빼세요.
 
 ### 3. 확인하기
 

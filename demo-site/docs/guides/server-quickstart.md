@@ -48,6 +48,7 @@ export function OrdersServerPage() {
 ```tsx
 // src/main.tsx
 import { createRoot } from "react-dom/client";
+import { CssBaseline } from "@mui/material";
 import { KokoProvider } from "kokotable/table";
 import { muiRenderer } from "kokotable/renderers/mui";
 import "kokotable/styles.css";
@@ -55,10 +56,13 @@ import { OrdersServerPage } from "./OrdersServerPage";
 
 createRoot(document.getElementById("root")!).render(
   <KokoProvider renderer={muiRenderer}>
+    <CssBaseline />
     <OrdersServerPage />
   </KokoProvider>,
 );
 ```
+
+`CssBaseline`은 앱의 글꼴과 바깥 여백을 MUI 테마에 맞춥니다. 앱에 이미 있으면 빼세요.
 
 ## 요청과 응답 모양
 
@@ -91,13 +95,13 @@ createRoot(document.getElementById("root")!).render(
 }
 ```
 
-아래 예제는 데모 서버에 연결된 표입니다. 서버를 만들기 전에 실제로 오가는 내용을 볼 수 있습니다.
+아래 예제에서 표가 어떤 요청을 보내는지 서버를 만들기 전에 볼 수 있습니다.
 
 <!-- example: server-mode/request -->
 
 <a id="정렬-요청-확인하기"></a>
 
-**해 볼 것**: **금액** 헤더를 누르고 **요청** 탭을 보세요. `sorting`에 `amount`가 생기고, **응답** 탭의 첫 주문이 금액이 가장 작은 주문으로 바뀝니다.
+**해 볼 것**: **금액** 헤더를 누르고 **요청** 탭을 보세요. `sorting`에 `amount`가 생깁니다. 서버 모드에서는 **응답** 탭의 첫 주문도 금액이 가장 작은 주문으로 바뀝니다.
 
 <!-- backend-setup -->
 

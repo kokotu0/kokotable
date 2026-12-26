@@ -21,7 +21,7 @@ const table = useKokoTable({ getRows: fetchOrders, columns });
 
 **해 볼 것**
 
-1. **금액** 헤더를 누르세요. **요청** 탭의 `sorting`과 **SQL** 탭의 `ORDER BY`가 함께 바뀝니다.
+1. 서버 모드에서 **금액** 헤더를 누르세요. **요청** 탭의 `sorting`과 **SQL** 탭의 `ORDER BY`가 함께 바뀝니다.
 2. **한 페이지 행 수**를 **50**으로 바꾸세요. 요청의 `pageSize`와 SQL의 `LIMIT`이 50이 됩니다.
 
 <a id="getrows-결과"></a>
@@ -104,7 +104,7 @@ koko 백엔드의 응답입니다. 행을 돌려줄 때는 `data`가 찹니다.
 
 <!-- example: server-mode/groups -->
 
-**해 볼 것**: **완료**를 펼치고 그 안의 **온라인**을 펼치세요. **응답** 탭의 내용이 그룹(`groups.nodes`)에서 주문(`data`)으로 바뀝니다.
+**해 볼 것**: 서버 모드에서 **완료**를 펼치고 그 안의 **온라인**을 펼치세요. **응답** 탭의 내용이 그룹(`groups.nodes`)에서 주문(`data`)으로 바뀝니다.
 
 <a id="6-로딩--에러--재조회"></a>
 
