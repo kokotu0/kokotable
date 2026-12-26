@@ -62,6 +62,11 @@ export function roleColors(theme: Theme) {
       card: colors.background.paper, "card-foreground": colors.text.primary, "secondary-foreground": colors.text.primary,
       popover: colors.background.paper, "popover-foreground": colors.text.primary, accent: colors.action.hover, "accent-foreground": colors.text.primary, ring: colors.text.secondary, border: colors.divider,
     }),
+    // 메뉴와 창은 늘 테마의 색이다. 바탕이 paper 라, 기본 테마에서 그와 같은 색인 background.default 로는 올린 줄이 보이지 않는다
+    ".koko-portal > &": {
+      "--koko-kit-popover": colors.background.paper, "--koko-kit-popover-foreground": colors.text.primary,
+      "--koko-kit-accent": colors.action.hover, "--koko-kit-accent-foreground": colors.text.primary, "--muted": colors.action.hover,
+    },
     "--koko-header-px": theme.spacing(1.25),
     "--koko-shadow": (theme.vars ?? theme).shadows[2],
     "--koko-radius": typeof radius === "number" ? `${radius}px` : radius,

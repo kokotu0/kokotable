@@ -5,7 +5,7 @@ import { twMerge } from "tailwind-merge";
 import { Command as List } from "cmdk";
 import { Dialog as Modal, DropdownMenu as Menu, Popover as Popup } from "radix-ui";
 import { useTableLabels } from "../provider";
-import type { RendererButtonProps as ButtonProps, RendererBadgeProps as BadgeProps } from "../renderer";
+import { PortalBoundary, type RendererButtonProps as ButtonProps, type RendererBadgeProps as BadgeProps } from "../renderer";
 
 export function cn(...classes: ClassValue[]) {
   return twMerge(clsx(classes));
@@ -50,7 +50,7 @@ const panel = "z-[120] overflow-auto rounded-lg border border-border bg-popover 
 export function PopoverContent({ className, ...props }: ComponentProps<typeof Popup.Content>) {
   return (
     <Popup.Portal>
-      <div className="koko-portal" data-koko-portal="">
+      <PortalBoundary>
         <Popup.Content
           onEscapeKeyDown={event => {
             // 포털의 선택 목록을 먼저 닫고 편집 중인 바깥 팝오버는 유지한다.
@@ -62,7 +62,7 @@ export function PopoverContent({ className, ...props }: ComponentProps<typeof Po
           className={cn(panel, "flex max-h-(--radix-popover-content-available-height) max-w-(--radix-popover-content-available-width) flex-col gap-2 p-3", className)}
           {...props}
         />
-      </div>
+      </PortalBoundary>
     </Popup.Portal>
   );
 }
@@ -76,7 +76,7 @@ export function DropdownMenuContent({ className, ...props }: ComponentProps<type
   const opener = useRef<HTMLButtonElement | null>(null);
   return (
     <Menu.Portal>
-      <div className="koko-portal" data-koko-portal="">
+      <PortalBoundary>
         <Menu.Content
           data-slot="dropdown-menu-content" align="start" sideOffset={4} collisionPadding={8}
           className={cn(panel, "max-h-(--radix-dropdown-menu-content-available-height) min-w-32 p-1", className)}
@@ -94,7 +94,7 @@ export function DropdownMenuContent({ className, ...props }: ComponentProps<type
           }}
           {...props}
         />
-      </div>
+      </PortalBoundary>
     </Menu.Portal>
   );
 }
@@ -162,7 +162,7 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
   const opener = useRef<HTMLElement | null>(null);
   return (
     <Modal.Portal>
-      <div className="koko-portal" data-koko-portal="">
+      <PortalBoundary>
         <Modal.Overlay className="fixed inset-0 z-[110] bg-black/45" />
         <Modal.Content data-slot="dialog-content"
           className={cn(panel, "fixed top-1/2 left-1/2 z-[111] flex max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md -translate-1/2 flex-col gap-5 p-5", className)}
@@ -179,7 +179,7 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
             ×
           </Modal.Close>
         </Modal.Content>
-      </div>
+      </PortalBoundary>
     </Modal.Portal>
   );
 }

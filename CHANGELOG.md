@@ -25,6 +25,9 @@
 - **MUI 와 Mantine 표의 안은 페이지가 아니라 테마의 밝기로 그린다.** 전에는 앱 CSS 에 `color-scheme: light dark` 를 적고 OS 의 밝기가 테마와 다르면 필터의 글이 보이지 않았다. 밝은 MUI 표와 어두운 MUI 표를 한 페이지에 둘 수도 있다. `TableRoot` 로 따로 놓은 부품은 전과 같이 페이지의 밝기를 따른다. [안내](demo-site/docs/theming.md#색--css-변수)
 - 표 안에서는 CSS 의 `color-scheme` 도 테마의 밝기가 된다. 셀에 앱이 쓴 `light-dark()` 색과 날짜 입력칸의 달력 아이콘이 테마를 따른다.
 - MUI 표의 제목처럼 색을 적지 않은 글은 페이지의 글자색 대신 테마의 `text.primary` 다. `CssBaseline` 을 쓰는 앱은 전과 같다.
+- **메뉴와 창도 표를 연 테마를 따른다.** MUI 에서는 바탕이 `background.paper`, 체크 상자와 테두리가 테마의 색이 된다. MUI 앱이 `:root` 에 적은 `--foreground` · `--primary` · `--muted` · `--border` 는 표 안에서처럼 메뉴에서도 쓰이지 않는다. `--popover` 와 `--accent` 는 전과 같이 앱의 색이 앞선다.
+- Tailwind 키트의 편집 창에서 취소 단추와 초점을 받은 입력칸의 테두리가 검정 대신 표 안의 단추와 같은 색이 된다.
+- 메뉴와 창을 감싸는 `.koko-portal` 과 내용 사이에 요소가 하나 늘었다. 앱 CSS 에 `.koko-portal > *` 처럼 바로 아래를 고르는 규칙이 있으면 `.koko-portal [data-slot]` 으로 바꾼다.
 
 ## 1.6.0 (2026-12-26) — 지운 행을 내보내던 Python 코드가 오류가 됨
 

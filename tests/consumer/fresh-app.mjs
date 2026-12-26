@@ -48,7 +48,8 @@ const placed = (page, kit) => (kit === "mui" ? 'import { Stack } from "@mui/mate
 const apps = [
   ...Object.keys(kits).map(kit => ({ name: kit, kit, popup: "light" })),
   // Mantine 은 뺀다 — 밝기를 MantineProvider 가 정하므로 CSS 로 따로 적지 않는다
-  ...["mui", "shadcn", "tailwind"].map(kit => ({ name: kit + "-lightdark", kit, css: ":root { color-scheme: light dark; }", os: "dark", popup: "dark" })),
+  // MUI 는 CSS 가 OS 를 따라도 메뉴까지 MUI 테마의 밝기다
+  ...["mui", "shadcn", "tailwind"].map(kit => ({ name: kit + "-lightdark", kit, css: ":root { color-scheme: light dark; }", os: "dark", popup: kit === "mui" ? "light" : "dark" })),
   // CSS 밖에서 정한 밝기, `--color-*` 를 직접 바꾸는 앱, 층 밖의 초기화
   { name: "shadcn-meta-dark", kit: "shadcn", head: '<meta name="color-scheme" content="dark">', popup: "dark" },
   { name: "shadcn-meta-lightdark", kit: "shadcn", head: '<meta name="color-scheme" content="light dark">', os: "dark", popup: "dark" },
@@ -79,9 +80,9 @@ function Switch({ children }: { children: React.ReactNode }) {
   // 밝기가 같으면 앱이 @theme 에 정한 색을 표가 그대로 쓴다
   { name: "mantine-tailwind", kit: "mantine", popup: "light", edit: main => main.replace(STYLES, 'import "@mantine/core/styles.layer.css";\nimport "./index.css";'), theme: "@theme { --color-background: #ffeedd; }" },
   // Mantine 의 밝기는 밝은데 앱 CSS 는 OS 를 따른다
-  { name: "mantine-lightdark", kit: "mantine", css: ":root { color-scheme: light dark; }", os: "dark" },
+  { name: "mantine-lightdark", kit: "mantine", css: ":root { color-scheme: light dark; }", os: "dark", popup: "light" },
   // 밝은 표와 어두운 표를 한 페이지에 둔다
-  { name: "mui-both", kit: "mui", both: true, edit: main => main.replace(STYLES, STYLES + '\nimport { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });')
+  { name: "mui-both", kit: "mui", popup: "light", both: true, edit: main => main.replace(STYLES, STYLES + '\nimport { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });')
     .replace("<OrdersPage />", '<div id="first"><OrdersPage /></div><ThemeProvider theme={dark}><OrdersPage /></ThemeProvider>') },
   { name: "mantine-dark", kit: "mantine", popup: "dark", edit: main => wrap(main, 'import { MantineProvider } from "@mantine/core";', '<MantineProvider defaultColorScheme="dark">', "</MantineProvider>") },
 ].filter(app => new RegExp(process.env.ONLY ?? "").test(app.name));
@@ -199,7 +200,7 @@ async function check({ name, os = "light", popup, pivot, placed, toggle, compact
       await shot("menu");
       const light = color => (color[0] + color[1] + color[2]) / 3;
       expect(colors.back[3] === 255, `메뉴 뒤가 비친다: ${colors.back}`);
-      if (popup) expect(popup === "dark" ? light(colors.back) < 90 : light(colors.back) > 200, `메뉴가 ${popup} 이 아니다: ${colors.back}`);
+      expect(popup === "dark" ? light(colors.back) < 90 : light(colors.back) > 200, `메뉴가 ${popup} 이 아니다: ${colors.back}`);
       expect(Math.abs(light(colors.back) - light(colors.ink)) > 120, `메뉴의 글이 안 보인다: 바탕 ${colors.back}, 글 ${colors.ink}`);
       expect(Math.abs(light(colors.active) - light(colors.back)) >= 5, `고른 줄이 메뉴 바탕과 구별되지 않는다: ${colors.active} / ${colors.back}`);
       expect(colors.sides[0] === colors.sides[1], `메뉴 테두리에 두 색이 섞였다: ${colors.sides.join(" / ")}`);

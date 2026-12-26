@@ -160,7 +160,7 @@ const plain = defineRenderer(tailwindRenderer, { styles: { root: null, toolbar: 
 
 ## 색 — CSS 변수
 
-[표의 CSS](install.md#css-불러오기)를 불러오면 아래 변수로 색을 정할 수 있습니다. shadcn/ui와 Tailwind CSS 키트는 이 변수를 바로 읽습니다. MUI 키트는 앱의 테마에서 `--background`, `--foreground`, `--muted`, `--muted-foreground`, `--primary`, `--primary-foreground`, `--border`, `--input`을 채웁니다. Mantine 키트는 이 변수를 채우지 않고 Mantine 테마의 `--mantine-*` 값을 바로 씁니다.
+[표의 CSS](install.md#css-불러오기)를 불러오면 아래 변수로 색을 정할 수 있습니다. shadcn/ui와 Tailwind CSS 키트는 이 변수를 바로 읽습니다. MUI 키트는 앱의 테마에서 `--background`, `--foreground`, `--muted`, `--muted-foreground`, `--primary`, `--primary-foreground`, `--border`, `--input`을 채웁니다. 메뉴와 창에서도 같습니다. 메뉴의 `--popover`와 `--accent`는 앱이 적으면 그 색이고, 적지 않으면 테마의 색입니다. Mantine 키트는 이 변수를 채우지 않고 Mantine 테마의 `--mantine-*` 값을 바로 씁니다.
 
 | CSS 변수 | 쓰는 곳 |
 |---|---|
@@ -186,7 +186,7 @@ MUI와 Mantine에서는 다크 모드도 앱의 테마를 따릅니다. MUI는 `
 }
 ```
 
-`color-scheme`은 앱의 CSS 파일에 적으세요. `<meta name="color-scheme">`이나 요소의 `style`에 적어도 됩니다. 스크립트로 넣은 스타일 시트에만 적으면 배포용으로 빌드한 어두운 앱에서 표가 흰 바탕에 흰 글이 됩니다. shadcn과 Tailwind에서 페이지의 일부만 `.dark`로 어둡게 할 때는 `.dark`에 `color-scheme: dark`와 `--color-background` · `--color-foreground` · `--color-secondary` · `--color-muted-foreground` · `--color-border` · `--color-input`을 함께 적으세요. 이 두 키트의 메뉴와 창은 `<body>`에 그려지므로 페이지의 밝기를 따릅니다. 아무 데도 적지 않으면 밝은 색입니다. MUI와 Mantine은 앱의 테마를 따르므로 적지 않아도 됩니다. CSS에 다른 밝기를 적어도 `KokoTable`과 피벗 표의 안은 테마의 밝기로 그리고, 밝은 표와 어두운 표를 한 페이지에 두어도 됩니다. `TableRoot`로 따로 놓은 필터와 피벗 설정은 페이지의 밝기를 따릅니다. 그런 부품은 밝은 것과 어두운 것을 한 페이지에 섞지 마세요.
+`color-scheme`은 앱의 CSS 파일에 적으세요. `<meta name="color-scheme">`이나 요소의 `style`에 적어도 됩니다. 스크립트로 넣은 스타일 시트에만 적으면 배포용으로 빌드한 어두운 앱에서 표가 흰 바탕에 흰 글이 됩니다. shadcn과 Tailwind에서 페이지의 일부만 `.dark`로 어둡게 할 때는 `.dark`에 `color-scheme: dark`와 `--color-background` · `--color-foreground` · `--color-secondary` · `--color-muted-foreground` · `--color-border` · `--color-input`을 함께 적으세요. 이 두 키트의 메뉴와 창은 `<body>`에 그려지므로 페이지의 밝기를 따릅니다. 아무 데도 적지 않으면 밝은 색입니다. MUI와 Mantine은 앱의 테마를 따르므로 적지 않아도 됩니다. CSS에 다른 밝기를 적어도 `KokoTable`과 피벗 표, 거기서 연 메뉴와 창은 테마의 밝기로 그리고, 밝은 표와 어두운 표를 한 페이지에 두어도 됩니다. `TableRoot`로 따로 놓은 필터와 피벗 설정은 페이지의 밝기를 따릅니다. 그런 부품은 밝은 것과 어두운 것을 한 페이지에 섞지 마세요.
 
 ### 앱 전체를 팔레트 하나로 묶기
 

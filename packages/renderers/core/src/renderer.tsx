@@ -327,3 +327,8 @@ export function RendererBoundary({ children }: { children: ReactNode }) {
   if (!Boundary || Boundary === outer) return children;
   return <BoundaryContext.Provider value={Boundary}><Boundary>{children}</Boundary></BoundaryContext.Provider>;
 }
+
+/** body 에 붙는 메뉴와 창의 자리. 표의 경계 밖이라 경계를 한 번 더 두른다 — 표와 창의 밝기가 갈리지 않게 */
+export function PortalBoundary({ children }: { children: ReactNode }) {
+  return <div className="koko-portal" data-koko-portal=""><BoundaryContext.Provider value={undefined}><RendererBoundary>{children}</RendererBoundary></BoundaryContext.Provider></div>;
+}
