@@ -115,6 +115,8 @@ if (!res.ok) throw Object.assign(new Error(await res.text()), { status: res.stat
 | CSV의 상태가 이름이 아니라 코드로 나옵니다. | 화면에서만 이름을 그렸습니다. 열의 `options`에 이름을 적으면 화면과 CSV에 함께 적용됩니다. | [열 정의](column-definition.md) |
 | 영어 화면에 한국어가 남아 있습니다. | 열 헤더와 선택지 이름은 앱에서 적은 글자입니다. 앱에서 번역하세요. 숫자 형식은 `defaults.locale`로 바꿉니다. 날짜는 언어와 관계없이 `2026-11-03`처럼 나옵니다. | [덮어쓰기와 확장](customization.md) |
 | shadcn/ui나 Radix로 만든 창 안에서 표의 메뉴를 누르거나 검색어를 쓸 수 없고, Esc를 누르면 앱의 창이 닫힙니다. | 앱에 Radix가 두 버전 설치되어 서로를 모릅니다. [한 버전으로 맞추세요](#radix-한-버전으로-맞추기). | [설치와 의존성](install.md) |
+| 창(Dialog, Modal, Drawer) 안에 둔 표의 메뉴가 창 뒤에 열립니다. | 그 창이 초점을 받지 못합니다. 창 요소에 `tabIndex={-1}`을 적으세요. | [변경 기록 1.7.1](../../CHANGELOG.md) |
+| Mantine `Modal` 안의 표에서, 편집 창 위에 띄운 확인용 `Modal`이 보이지 않습니다. | 두 창의 층이 같습니다. 확인용 `Modal`에 `zIndex={201}`을 적으세요. | [변경 기록 1.7.1](../../CHANGELOG.md) |
 | 우클릭하면 브라우저 메뉴가 나옵니다. | 그 위치에 표시할 메뉴 항목이 없습니다. | [메뉴 · 행 작업](guides/menus.md) |
 
 ### Radix 한 버전으로 맞추기
@@ -125,7 +127,7 @@ if (!res.ok) throw Object.assign(new Error(await res.text()), { status: res.stat
 npm ls @radix-ui/react-dismissable-layer     # pnpm은 pnpm why @radix-ui/react-dismissable-layer
 ```
 
-- **npm**: `npm dedupe`를 실행하세요. 그래도 둘이면 `npm i radix-ui@latest`로 올리세요.
+- **npm**: `npm dedupe`를 실행하세요. 그래도 둘이면 앱이 설치한 Radix를 올리세요. `npm i radix-ui@latest`이고, `@radix-ui/react-dialog`처럼 따로 설치했으면 `npm i @radix-ui/react-dialog@latest`입니다.
 - **pnpm**: 앱이 쓰는 Radix를 올리세요. `pnpm update --latest radix-ui`입니다. `@radix-ui/react-dialog`처럼 따로 설치했으면 그 이름을 적으세요.
 
 ## 휴대폰
