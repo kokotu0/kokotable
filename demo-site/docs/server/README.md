@@ -21,10 +21,10 @@ pip install "./servers/python[fastapi]" uvicorn
 저장소를 내려받지 않고 GitHub에서 바로 설치할 수도 있습니다. `requirements.txt`에는 따옴표 안의 한 줄을 그대로 적습니다.
 
 ```bash
-pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@v1.5.2#subdirectory=servers/python"
+pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@v1.6.0#subdirectory=servers/python"
 ```
 
-`@v1.5.2`은 설치할 버전입니다. 이 부분을 빼면 그날의 최신 코드가 설치되므로 앱에서는 버전을 적어 두세요.
+`@v1.6.0`은 설치할 버전입니다. 이 부분을 빼면 그날의 최신 코드가 설치되므로 앱에서는 버전을 적어 두세요.
 
 uv를 쓴다면 `pyproject.toml`에 경로를 지정합니다.
 
@@ -33,7 +33,7 @@ uv를 쓴다면 `pyproject.toml`에 경로를 지정합니다.
 dependencies = ["kokotable-server[fastapi]"]
 
 [tool.uv.sources]
-kokotable-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "v1.5.2", subdirectory = "servers/python" }
+kokotable-server = { git = "https://github.com/kokotu0/kokotable.git", tag = "v1.6.0", subdirectory = "servers/python" }
 ```
 
 `[fastapi]`는 아래에서 쓰는 FastAPI 라우터를 함께 설치합니다. 다른 프레임워크를 쓰면 빼도 됩니다. Pydantic 2.10.1, SQLModel 0.0.22, SQLAlchemy 2.0.36, FastAPI 0.115 이상을 사용합니다. SQLAlchemy 2.0에는 [알려진 한계](#sqlalchemy-20-single-link)가 하나 있습니다. 저장소의 예제 앱은 SQLModel 0.0.45 이상이 필요합니다([이유](#databases)).
