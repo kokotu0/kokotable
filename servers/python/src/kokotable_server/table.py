@@ -65,11 +65,12 @@ def _refuse_unfiltered_lists(statement: SelectBase, root: ReadNode) -> None:
     """앱이 `options()` 로 읽는 목록 중, 표가 읽지 않아 지운 줄을 뺄 수 없는 것은 ValueError.
 
     shortcut: 앱이 `Order.items.and_(...)` 로 적었으면 스스로 거른 것으로 본다. 조건의 뜻은 살피지 않는다.
+    immediateload 는 SQLAlchemy 가 그 조건을 버리므로 적어도 오류다.
     """
     for option in statement._with_options:
         for step in getattr(option, "context", ()):
             how = dict(step.strategy or ()).get("lazy")
-            if how in (None, "raise", "raise_on_sql", "noload") or step._extra_criteria:
+            if how in (None, "raise", "raise_on_sql", "noload") or (step._extra_criteria and how != "immediate"):
                 continue
             *_, last = path = step.path.path
             links = [part for part in path if isinstance(part, RelationshipProperty)]

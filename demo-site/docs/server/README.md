@@ -170,7 +170,7 @@ def query_orders(request: orders.request, session: Session = Depends(get_session
 
 ### 조회와 저장을 한 주소에서 함께 하기
 
-> **조회한 뒤 `commit`하고 그 행을 돌려주면, `response`에 적은 목록에도 지운 행이 섞여 나갑니다.** `commit`하면 SQLAlchemy가 읽어 둔 행을 버리고, 응답을 만들 때 표의 조건 없이 다시 읽기 때문입니다. `session.expire_all()`도 같습니다. `Records`의 `get`이 돌려준 행도 마찬가지입니다.
+> **조회한 뒤 `commit`하고 그 행을 돌려주면, `response`에 적은 목록에도 지운 행이 섞여 나갑니다.** `commit`하면 SQLAlchemy가 읽어 둔 행을 버리고, 응답을 만들 때 표의 조건 없이 다시 읽기 때문입니다. `session.expire_all()`과 `session.refresh(row)`도 같습니다. `Records`의 `get`이 돌려준 행도 마찬가지입니다.
 
 조회 기록을 남기는 것처럼 한 주소에서 저장도 한다면 **먼저 `commit`하고 나서 조회하세요.**
 
@@ -188,6 +188,10 @@ def logged_orders(request: orders.request, session: Session = Depends(get_sessio
 |---|---|
 | `commit` 전에 응답 모양으로 바꿉니다: `page = orders.response.model_validate(orders.run(session, request), from_attributes=True)` | 바꾼 뒤에 행을 고쳐도 응답에는 나타나지 않습니다. |
 | 세션을 `Session(engine, expire_on_commit=False)`로 엽니다. | `commit` 뒤에도 읽어 둔 값을 그대로 씁니다. 데이터베이스가 채운 값이나 그사이 다른 사람이 고친 값은 다시 조회해야 보입니다. |
+
+<a id="merge"></a>
+
+> **세션을 닫은 뒤, 표나 `Records.get`이 돌려준 행을 다른 세션의 `merge`에 넘기지 마세요. 숨겨 둔 삭제된 품목이 데이터베이스에서 정말로 지워집니다.** `merge`는 받은 목록에 없는 품목을 앱이 뺀 것으로 봅니다. `cascade_delete=True`나 `cascade="all, delete-orphan"`인 관계는 품목을 지우고, 아니면 품목의 주문 번호를 비웁니다. 조건을 걸어 읽은 목록은 모두 그렇고, 서버와 SQLAlchemy의 버전과 상관없습니다. 저장은 [`Records`](../guides/records.md)의 `patch`나 `update`로 하세요.
 
 ### 한 주소에서만 다르게 하기
 
@@ -207,13 +211,13 @@ def short_orders(request: narrow(ShortRow), session: Session = Depends(get_sessi
 
 이 주소에서는 주문번호로만 거르고 정렬할 수 있습니다. `narrow`에 표보다 넓은 모델을 적으면 조회할 수 있는 열도 넓어집니다.
 
-> **`TableResponse`에는 표의 `response`에 없는 관계를 적지 마세요.** 몇 단계 아래의 관계든 요청이 오류(500)로 끝납니다. 서버 1.5.2까지는 주문 → 품목 → 옵션처럼 두 단계 아래의 관계라면 오류 없이 **`deleted`로 표시해 지운 행까지 내보냈습니다.**
+> **`TableResponse`에는 표의 `response`에 없는 관계를 적지 마세요.** 몇 단계 아래의 관계든 요청이 오류(500)로 끝납니다. 다만 [오류 없이 지운 행이 나가는 경우](#unread-without-error)도 있습니다. 서버 1.5.2까지는 주문 → 품목 → 옵션처럼 두 단계 아래의 관계라면 오류 없이 **`deleted`로 표시해 지운 행까지 내보냈습니다.**
 
 관계를 더 보여 줄 주소에는 그 관계를 `response`에 적은 `TableQuery`를 하나 더 선언하세요. 쿼리는 관계마다 하나이고 지운 행은 빠집니다.
 
 `select`에 `selectinload(Order.items)`를 적어 읽지 마세요. 표가 읽지 않는 목록이고 그 모델에 `deleted` 표시가 있으면 서버를 시작할 때 `ValueError`가 납니다.
 
-> **`selectinload(Order.items.and_(...))`처럼 조건을 직접 적으면 앱이 거른 것으로 보고 넘어갑니다.** 조건이 삭제 표시와 상관없으면 지운 행이 나갑니다. 조건의 뜻까지는 확인하지 못합니다.
+> **`selectinload(Order.items.and_(...))`처럼 조건을 직접 적으면 앱이 거른 것으로 보고 넘어갑니다.** 조건이 삭제 표시와 상관없으면 지운 행이 나갑니다. 조건의 뜻까지는 확인하지 못합니다. `immediateload`는 SQLAlchemy가 조건을 버리므로, 조건을 적어도 `ValueError`가 납니다.
 
 <a id="is-not-available-due-to-lazy"></a>
 
@@ -230,6 +234,15 @@ sqlalchemy.exc.InvalidRequestError: 'OrderItem.options' is not available due to 
 | 표의 행 | 그 관계를 표의 `response`에 적습니다. 한 주소에서만 필요하면 그 관계를 `response`에 적은 `TableQuery`를 하나 더 선언합니다. |
 | 라우트의 `TableResponse[…]` | 위와 같습니다. 이때는 서버 로그에 `ResponseValidationError`로 나오고 그 안에 같은 문구가 있습니다. |
 | `Records.get`이 돌려준 행 | 줄과 그 아래의 줄, 하나만 연결된 행은 읽혀 있습니다. 고객의 다른 주문처럼 하나만 연결된 행이 가진 목록은 읽지 않습니다. 앱에서 따로 조회하고, `deleted` 표시가 있는 모델이면 지운 행을 빼는 조건도 함께 적습니다. |
+
+읽지 않은 목록에 값을 넣거나 `append`해도 같은 오류가 납니다. 표의 행을 들고 있는 동안에는 앱이 `session.get(OrderItem, 1)`로 가져온 품목도 같은 객체라서 `options`를 꺼내면 오류가 납니다. 앱의 조회에 `select(OrderItem).options(selectinload(OrderItem.options))`처럼 읽을 관계를 적으세요.
+
+<a id="unread-without-error"></a>
+
+**읽지 않은 관계를 꺼내도 오류가 나지 않는 경우가 있습니다.**
+
+- **같은 세션에서 앱이 먼저 읽어 둔 행은 앱이 읽은 방식을 그대로 따릅니다.** 로그인을 확인하면서 `session.get(Customer, 1)`을 했다면, 그 고객의 읽지 않은 목록은 오류 없이 지운 행까지 나갑니다. 먼저 `commit`하고 조회해도 같습니다. 그 목록을 `response`에 적으면 지운 행이 빠집니다.
+- 하나만 연결된 관계는 연결된 행이 없거나 그 행을 세션이 이미 갖고 있으면 오류 없이 나옵니다. 그래서 시험이 통과해도 다른 자료에서는 오류가 날 수 있습니다.
 
 <a id="find-unread-relations"></a>
 
@@ -248,7 +261,9 @@ def log_late_reads(state):
         logging.warning("나중에 읽은 관계: %s", state.loader_strategy_path, stack_info=True)
 ```
 
-- 표나 `Records.get`의 행에서 나온 기록이 고칠 곳입니다. [조회한 뒤 `commit`한 주소](#조회한-행을-돌려주기-전에-commit하지-않기)도 여기에 나옵니다. 그 주소는 1.6.0에서도 오류가 나지 않으니 직접 고쳐야 합니다. 앱이 스스로 조회한 행의 기록은 그대로 두어도 됩니다.
+- 관계의 이름이 표의 모델에서 시작하면(`Order.items -> … -> OrderItem.options`) 고칠 곳입니다. 앱이 먼저 읽어 둔 행이라도 고치세요. 다른 모델에서 시작하면(`OrderItem.options`) 그 행이 표의 응답으로 나가지 않을 때만 그대로 두어도 됩니다.
+- [조회한 뒤 `commit`한 주소](#조회한-행을-돌려주기-전에-commit하지-않기)도 나옵니다. 그 주소는 1.6.0에서도 오류가 나지 않으니 직접 고쳐야 합니다.
+- **모델의 관계에 `lazy="selectin"`이나 `lazy="joined"`를 적은 목록은 기록되지 않습니다.** 표의 `response`에 없으면 1.6.0에서 오류가 되므로, 모델에서 `lazy=`를 검색해 응답으로 내보내는 목록을 `response`에 적으세요.
 - 실행해 본 코드만 찾고, `select`에 적은 `selectinload`는 기록하지 않습니다. 코드에서 `TableQuery`의 `select`에 적은 `options(`와, 표의 `response`보다 관계가 많은 `TableResponse[`를 검색하세요.
 
 <a id="databases"></a>

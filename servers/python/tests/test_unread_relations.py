@@ -232,6 +232,14 @@ def test_a_list_the_app_filters_itself(db: Session) -> None:
     assert (names(bill), skus(bill)) == (["책상", "의자"], ["다리"])
 
 
+def test_immediateload_drops_the_condition_of_the_app(db: Session) -> None:
+    """SQLAlchemy 는 immediateload 에 적은 조건을 버린다 — 앱이 거른 줄 알았던 목록에 지운 줄이 나온다."""
+    option = immediateload(Bill.rows.and_(Row.gone == False))  # noqa: E712
+    assert len(db.exec(select(Bill).options(option)).one().rows) == 4
+    with pytest.raises(ValueError, match=r"Bill\.rows .*response"):
+        TableQuery(select(Bill).options(option), response=Head)
+
+
 # ── 읽지 않은 관계 ──
 @pytest.mark.parametrize("read", [lambda row: row.parts, lambda row: row.under, lambda row: row.tags])
 def test_an_unread_list_below_is_an_error(db: Session, read: Any) -> None:
@@ -259,6 +267,20 @@ def test_known_limit_rows_are_read_anew_after_a_commit(db: Session) -> None:
     db.commit()
     assert names(bill) == ["책상", "지운책상", "의자", "지운의자"]
     assert names(one(TableQuery(select(Bill), response=BillOut), db)) == ["책상", "의자"]
+
+
+def test_known_limit_a_row_the_app_read_first_keeps_its_own_loading(db: Session) -> None:
+    """앱이 먼저 읽어 둔 행은 표가 읽어도 앱이 읽은 방식 그대로다. response 에 적은 목록만 바르다."""
+    held = db.get(Bill, 1)
+    assert names(one(TableQuery(select(Bill), response=Head), db)) == ["책상", "지운책상", "의자", "지운의자"]
+    db.expire(held, ["rows"])
+    assert names(one(TableQuery(select(Bill), response=BillOut), db)) == ["책상", "의자"]
+
+
+def test_known_limit_refresh_reads_without_the_condition(db: Session) -> None:
+    bill = one(TableQuery(select(Bill), response=BillOut), db)
+    db.refresh(bill)
+    assert names(bill) == ["책상", "지운책상", "의자", "지운의자"]
 
 
 def test_export_statement(db: Session) -> None:
@@ -420,6 +442,15 @@ def test_deleting_a_returned_row_leaves_nothing_behind(shelf: Session, pick: Any
     shelf.delete(pick(one(CASES, shelf)))
     shelf.commit()
     assert left(shelf) == (0, 0, 0, 0)
+
+
+def test_known_limit_merging_a_detached_row_deletes_the_hidden_ones(shelf: Session) -> None:
+    """merge 는 받은 목록에 없는 줄을 뺀 줄로 본다. 안내에 적은 한계 — 이 시험이 깨지면 안내도 고친다."""
+    box = Records(Box).get(shelf, 1)
+    shelf.expunge_all()
+    shelf.merge(box)
+    shelf.commit()
+    assert left(shelf) == (1, 1, 1, 1)
 
 
 @pytest.mark.parametrize("name, value", [("owned", lambda: [Owned()]), ("lent", lambda: []), ("labels", lambda: [])])

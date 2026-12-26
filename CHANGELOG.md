@@ -18,22 +18,29 @@
 - **함께 쓸 수 있는지는 계약 번호가 정한다.** 요청 형식의 번호이고 위 번호와 따로 간다([백엔드 계약](demo-site/docs/backend-contract.md#버전--릴리스-번호와-계약-번호)). 전에 되던 요청을 서버가 받지 못하게 되면 큰 변경이고, 형식에 더하기만 하면 기능 버전이다. 기능 버전에서 계약 번호가 바뀌었으면 서버를 먼저 올린다.
 - 1.5.1 까지는 이 기준이 없었다. 1.3.0 · 1.4.0 · 서버 1.5.0 은 기능 버전인데 깨지는 변경이 있으니, 그보다 앞선 버전에서 올릴 때는 아래 기록을 확인한다.
 
-## 1.6.0 (아직 내지 않음) — 지운 행을 내보내던 Python 코드가 오류가 됨
+## 1.6.0 (2026-12-26) — 지운 행을 내보내던 Python 코드가 오류가 됨
 
 **Python 서버를 쓰는 앱은 올리기 전에 고칠 곳이 있는지 확인한다.** 자료가 새는 구멍을 막는 변경이라 기능 버전이지만 오류가 될 수 있다. 1.5.2 까지는 아래 코드가 오류 없이 돌았고, `deleted` 로 표시해 지운 행이 응답에 섞였다.
 
-- **표가 읽지 않은 관계를 행에서 꺼내면 몇 층 아래든 오류다.** `'OrderItem.options' is not available due to lazy='raise_on_sql'` 이라고 나온다. 전에는 표의 모델에 바로 연결된 관계만 오류였다. 라우트의 `TableResponse[…]` 에 표의 `response` 보다 깊은 관계를 적은 주소는 500 이 된다. 목록만이 아니라 하나만 연결된 관계도 같다. 지운 행이 없던 앱도 오류가 난다.
+- **표가 읽지 않은 관계를 행에서 꺼내면 몇 층 아래든 오류다.** `'OrderItem.options' is not available due to lazy='raise_on_sql'` 이라고 나온다. 전에는 표의 모델에 바로 연결된 관계만 오류였다. 라우트의 `TableResponse[…]` 에 표의 `response` 보다 깊은 관계를 적은 주소는 500 이 된다. 목록만이 아니라 하나만 연결된 관계도 같다. 읽지 않은 목록에 값을 넣거나 `append` 해도 오류다. 지운 행이 없던 앱도 오류가 난다.
+- **표의 행을 들고 있는 동안에는 앱이 `session.get` 으로 가져온 같은 행도 그렇다.** 앱의 조회에 `options(selectinload(…))` 로 읽을 관계를 적는다.
+- **모델의 관계에 적은 `lazy="selectin"` · `lazy="joined"` 목록도 `response` 에 없으면 오류다.** 전에는 두 단계 아래의 것이 지운 행까지 읽혔다.
 - **`Records.get` 이 돌려준 행도 같다.** 줄과 그 아래의 줄, 하나만 연결된 행은 전과 같이 읽혀 있다. 하나만 연결된 행이 가진 목록(고객의 다른 주문)을 꺼내면 오류다.
-- **`select` 의 `options(selectinload(Order.items))` 는 앱이 뜰 때 `ValueError` 다.** `response` 에 없는 목록이고 그 모델에 `deleted` 표시가 있을 때만 그렇다. `selectinload(Order.items.and_(…))` 처럼 앱이 조건을 적었으면 넘어간다. 조건이 삭제 표시와 상관없으면 지운 행이 나가니 직접 확인한다.
+- **`select` 의 `options(selectinload(Order.items))` 는 앱이 뜰 때 `ValueError` 다.** `response` 에 없는 목록이고 그 모델에 `deleted` 표시가 있을 때만 그렇다. `selectinload(Order.items.and_(…))` 처럼 앱이 조건을 적었으면 넘어간다. 조건이 삭제 표시와 상관없으면 지운 행이 나가니 직접 확인한다. `immediateload` 는 조건을 적어도 오류다.
 
 고칠 때는 그 관계를 표의 `response` 에 적는다. 한 주소에서만 필요하면 `TableQuery` 를 하나 더 선언한다.
 
-- 고칠 곳은 지금 쓰는 버전에서 [짧은 점검 코드](demo-site/docs/server/README.md#find-unread-relations)로 찾는다. 이 코드는 `select` 에 적은 `selectinload` 를 찾지 못하니, `TableQuery` 의 `select` 에 적은 `options(` 를 따로 검색한다.
+- 고칠 곳은 지금 쓰는 버전에서 [짧은 점검 코드](demo-site/docs/server/README.md#find-unread-relations)로 찾는다. 이 코드가 찾지 못하는 것은 따로 검색한다: `TableQuery` 의 `select` 에 적은 `options(`, 모델의 관계에 적은 `lazy=`.
 - [오류 문구와 고치는 법](demo-site/docs/server/README.md#is-not-available-due-to-lazy)
 
-**조회한 뒤 `commit` 하고 행을 돌려주는 코드는 1.6.0 에서도 오류 없이 지운 행을 내보낸다.** 위의 점검 코드에는 나온다. [안내](demo-site/docs/server/README.md#조회한-행을-돌려주기-전에-commit하지-않기)
+**1.6.0 에서도 남아 있는 한계.** 모두 전 버전에도 있던 것이고, 앱이 직접 확인해야 한다.
 
-SQLAlchemy 2.0 에서 하나만 연결된 행이 `None` 으로 나오는 경우를 [알려진 한계](demo-site/docs/server/README.md#sqlalchemy-20-single-link)로 적었다. 1.6.0 에서 생긴 것은 아니다. 필요한 최소 버전은 2.0.36 그대로다.
+- **세션을 닫은 뒤 표나 `Records.get` 의 행을 다른 세션의 `merge` 에 넘기면, 숨겨 둔 삭제된 줄이 데이터베이스에서 정말로 지워진다.** 저장은 `Records` 의 `patch` 나 `update` 로 한다. [안내](demo-site/docs/server/README.md#merge)
+- 조회한 뒤 `commit` · `expire_all` · `refresh` 하고 행을 돌려주면 오류 없이 지운 행이 나간다. 위의 점검 코드에는 `commit` 한 주소가 나온다. [안내](demo-site/docs/server/README.md#조회한-행을-돌려주기-전에-commit하지-않기)
+- 같은 세션에서 앱이 먼저 읽어 둔 행의 읽지 않은 목록은 오류 없이 지운 행까지 나간다. 그 목록을 `response` 에 적으면 빠진다. [안내](demo-site/docs/server/README.md#unread-without-error)
+- SQLAlchemy 2.0 에서는 하나만 연결된 행이 `None` 으로 나올 때가 있다. 2.1.10 은 바르다. 필요한 최소 버전은 2.0.36 그대로다. [안내](demo-site/docs/server/README.md#sqlalchemy-20-single-link)
+
+화면과 Node · Rust · Java 서버는 번호만 올랐다. 계약 번호는 `0.102.0` 그대로다.
 
 ## 1.5.2 (2026-12-26) — 지운 행을 내보내던 Python 안내 고침 · MUI 필터의 단추
 
