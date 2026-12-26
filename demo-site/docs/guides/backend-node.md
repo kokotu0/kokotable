@@ -15,7 +15,7 @@ Node 24 이상이 필요합니다. 아직 npm에 올리지 않아 저장소에�
 ```bash
 git clone https://github.com/kokotu0/kokotable.git
 (cd kokotable/servers/node && npm ci && npm pack)
-npm install ./kokotable/servers/node/kokotable-server-1.5.1.tgz kysely@0.29 better-sqlite3
+npm install ./kokotable/servers/node/kokotable-server-1.5.2.tgz kysely@0.29 better-sqlite3
 ```
 
 PostgreSQL을 쓰면 `better-sqlite3` 대신 `pg@8`을 설치합니다. 아래의 서버 예제까지 따라 하려면 `npm install express@5`도 실행하세요. Kysely는 0.28과 0.29를 지원합니다. 이 패키지는 ESM이므로 앱에서도 `import`로 불러오세요.

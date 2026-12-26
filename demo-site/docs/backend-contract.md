@@ -175,8 +175,8 @@ Python이 아닌 언어로 필터, 그룹, 피벗까지 모두 구현한다면, 
 
 | 패키지 | 릴리스 번호 | 계약 번호 |
 |---|---|---|
-| `kokotable` | `1.5.1` | `0.102.0` |
-| [`kokotable-server`](server/README.md) | `1.5.1` | `0.102.0` |
+| `kokotable` | `1.5.2` | `0.102.0` |
+| [`kokotable-server`](server/README.md) | `1.5.2` | `0.102.0` |
 
 코드에서는 `kokotable`과 `kokotable_server`의 `CONTRACT_VERSION`으로 확인합니다.
 

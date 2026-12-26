@@ -7,7 +7,7 @@ MUI를 쓰는 앱에 맞는 화면 키트입니다. 표의 버튼과 선택 상�
 React 19.2 이상 앱에서 다음 명령을 실행합니다. MUI 6을 쓰는 앱이라면 버전 숫자 `7`을 `6`으로 바꾸세요.
 
 ```bash
-npm i kokotable@1.5.1 @tanstack/react-table@8 @mui/material@7 @emotion/react@11 @emotion/styled@11
+npm i kokotable@1.5.2 @tanstack/react-table@8 @mui/material@7 @emotion/react@11 @emotion/styled@11
 ```
 
 <a id="기본-css-불러오기"></a>

@@ -123,7 +123,7 @@ export function SiteDocs({ slug = "", anchor, home }: { slug?: string; anchor?: 
       }
     }}>
       <LibraryDocs
-        name="KokoTable" version="1.5.1" pages={pages} searchItems={items}
+        name="KokoTable" version="1.5.2" pages={pages} searchItems={items}
         activeId={activeId} onNavigate={navigate} home={homePage}
       >
         {activeId === HOME ? homePage : (
