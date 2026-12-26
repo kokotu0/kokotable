@@ -15,6 +15,10 @@
 [**Storybook**](https://kokotu0.github.io/kokotable/storybook/) ·
 [CHANGELOG](CHANGELOG.md)
 
+[![KokoTable 소개 영상. 주문 표를 금액순으로 정렬한 화면과 MUI, shadcn/ui, Tailwind CSS, Mantine 이름](https://kokotu0.github.io/kokotable/intro.png)](https://kokotu0.github.io/kokotable/intro.mp4)
+
+사진을 누르면 소개 영상이 열립니다.
+
 </div>
 
 ---

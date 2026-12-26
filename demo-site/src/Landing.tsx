@@ -117,6 +117,8 @@ export function Landing() {
                 기본 HTML 표는 이것으로 충분해요. MUI · shadcn · Tailwind · Mantine 화면은 패키지를 더 설치해야 해요 — <a href={docHref("install")}>설치와 의존성 ›</a>
               </p>
             </div>
+            <video className="hero-video" src={`${BASE}intro.mp4`} poster={`${BASE}intro.png`} width={1920} height={1080}
+              controls muted playsInline preload="none" aria-label="KokoTable 소개 영상, 소리 없음. 검색, 정렬, 그룹, 피벗과 네 가지 UI 키트를 보여 줍니다." />
             <p className="badges">
               <img alt="license" src="https://img.shields.io/badge/license-MIT-64748b" />
             </p>

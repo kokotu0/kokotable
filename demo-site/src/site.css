@@ -201,6 +201,7 @@ html:has(.demo-settings[open]) { overflow: hidden; }
 .hero-install { max-width: 40rem; }
 .hero-install .code-block { margin: 0; }
 .hero-install-note { margin: 8px 0 0; font-size: 14px; color: var(--text-muted); }
+.hero-video { display: block; width: 100%; max-width: 60rem; height: auto; margin-top: 24px; border: 1px solid var(--line); border-radius: 8px; }
 .badges { display: flex; gap: 8px; margin: 20px 0 0; flex-wrap: wrap; }
 .badges img { height: 20px; display: block; }
 
