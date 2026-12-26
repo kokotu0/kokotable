@@ -9,7 +9,7 @@ name: publish
 # 올리는 법: 버전 커밋 뒤 `git tag v1.5.2 && git push origin v1.5.2`
 #            또는 Actions 탭에서 "publish" > Run workflow.
 #
-# job 을 둘로 나눈다 — 의존성 설치(`npm ci` 의 lifecycle 스크립트)와 테스트는 OIDC 토큰을 받을 수 없는
+# job 을 나눈다 — 의존성 설치(`npm ci` 의 lifecycle 스크립트)와 테스트는 OIDC 토큰을 받을 수 없는
 # `verify` 에서 돌리고, `id-token: write` 는 이미 만든 tarball 만 올리는 `publish` 에만 준다.
 # 의존성 하나가 오염돼도 publish 권한까지 닿지 않게 하려는 것이다.
 
@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,7 +36,9 @@ jobs:
       # 타입체크(코어·뮤·테스트) · 테스트 · 빌드 · pack — 로컬 release:check 와 같은 관문
       - run: npm run release:check
       - name: tarball 만들기
+        id: pack
         run: |
+          echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
           mkdir -p pkg
           # dist 는 release:check 가 방금 만들었다 — prepack 으로 다시 빌드하지 않는다
           npm pack --ignore-scripts --pack-destination pkg
@@ -87,3 +91,24 @@ jobs:
       # tarball 을 그대로 올린다 — lifecycle 스크립트(prepack 등)가 돌지 않는다
       # ./ 가 없으면 npm 이 `pkg/x.tgz` 를 GitHub 줄임말(user/repo)로 읽는다
       - run: npm publish ./pkg/*.tgz
+
+  site:
+    # 문서 사이트는 npm 에서 새 버전을 받을 수 있게 된 다음에 올린다(pages.yml 은 그 전의 버전 커밋에서 멈춘다)
+    needs: [verify, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: write # pages.yml 을 부르는 데만 쓴다. npm 배포 권한과 섞지 않는다
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          for i in $(seq 80); do
+            if curl -sf -o /dev/null "https://registry.npmjs.org/kokotable/$VERSION"; then
+              exec gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref master
+            fi
+            sleep 15
+          done
+          echo "::error::20분을 기다렸지만 kokotable@$VERSION 이 npm 에 없습니다. 나온 뒤 이 job 을 다시 돌리거나 Actions 탭 > pages > Run workflow 로 사이트를 올리세요."
+          exit 1

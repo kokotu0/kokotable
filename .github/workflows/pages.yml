@@ -22,7 +22,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 새 버전의 커밋이면 npm 에 나온 다음에 올린다 — 사이트의 설치 명령이 아직 없는 버전을 가리키지 않게.
+  # 그때는 여기서 멈추고, publish.yml 의 마지막 job 이 npm 을 확인한 뒤 이 워크플로를 다시 부른다.
+  # 손으로 돌리면(Actions 탭 > pages > Run workflow) 묻지 않고 올린다. npm 이 404 라고 답할 때만 멈추고, 답을 못 받으면 올린다.
+  ready:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      go: ${{ steps.npm.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: npm
+        run: |
+          version=$(jq -r .version package.json)
+          status=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 "https://registry.npmjs.org/kokotable/$version" || true)
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$status" = 404 ]; then
+            echo "::notice::kokotable@$version 이 아직 npm 에 없어 사이트를 올리지 않습니다. 배포가 끝나면 publish 가 올립니다."
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: ready
+    if: needs.ready.outputs.go == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
