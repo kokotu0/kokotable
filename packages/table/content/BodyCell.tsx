@@ -103,9 +103,12 @@ function BodyCellInner<T extends RowData>({ cell, row, indent, rowEditing, editi
   // 편집기가 사라지며 초점이 문서로 떨어지면 그 칸으로 돌려준다 — 이어서 Enter · Tab 을 쓸 수 있게
   const cellRef = useRef<HTMLTableCellElement>(null);
   const wasEditing = useRef(false);
+  /** 다른 곳을 누르거나 Tab 으로 칸을 떠나는 중 — 초점이 옮겨 가는 사이에도 문서에 있어, 돌려주면 누른 곳의 초점을 뺏는다 */
+  const leaving = useRef(false);
   useLayoutEffect(() => {
-    if (wasEditing.current && !state.isEditing && document.activeElement === document.body) cellRef.current?.focus({ preventScroll: true });
+    if (wasEditing.current && !state.isEditing && !leaving.current && document.activeElement === document.body) cellRef.current?.focus({ preventScroll: true });
     wasEditing.current = state.isEditing;
+    leaving.current = false;
   }, [state.isEditing]);
   // 폭은 `<colgroup>` 이 들 때 칸에 박지 않는다 — 폭 조절마다 모든 칸의 style 이 바뀌지 않게
   const width = widthsFromColgroup ? undefined : explicitWidth(column, table);
@@ -151,6 +154,9 @@ function BodyCellInner<T extends RowData>({ cell, row, indent, rowEditing, editi
       onMouseEnter={event => { if (clipped && !title && !tip) titleWhenCut(event.currentTarget); }}
       onClick={event => { onClick?.(event); if (!event.defaultPrevented) state.onClick?.(event); }}
       onDoubleClick={state.onDoubleClick}
+      // 창을 바꿀 때의 blur 는 초점이 입력에 그대로 있다. 편집기가 연 목록으로 간 초점은 다시 칸 안의 일이다
+      onBlurCapture={event => { leaving.current = document.activeElement !== event.target; }}
+      onFocusCapture={() => { leaving.current = false; }}
       style={{ ...style, ...slotClass.style, ...cellStyle }}
       className={slotClass(
         state.className, className,

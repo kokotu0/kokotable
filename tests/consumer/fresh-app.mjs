@@ -1,6 +1,6 @@
 // 시작하기 글대로 만든 새 앱을 **배포용으로 빌드해** 브라우저에서 눌러 본다. 개발 서버와 문서 사이트에서는 보이지 않는 것을 잡는다 —
 // 빌드 도구가 바꿔 적은 색(투명한 메뉴), 키트의 스타일에 지는 class(돋보기가 글자를 덮음), 앱이 정하지 않은 글꼴과 테두리 색.
-//   npm run build && node tests/consumer/fresh-app.mjs [kokotable 설치 대상]     (playwright 는 NODE_PATH 에서 찾는다. ONLY=mui 로 일부만 돌린다)
+//   npm run build && node tests/consumer/fresh-app.mjs [kokotable 설치 대상]     (playwright 는 NODE_PATH 에서 찾는다. ONLY=mui 로 일부만, ENGINE=webkit 으로 다른 브라우저에서 돌린다)
 import assert from "node:assert/strict";
 import { execFileSync, execFile } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
+const { [process.env.ENGINE ?? "chromium"]: engine } = createRequire(import.meta.url)("playwright");
 const root = resolve(import.meta.dirname, "../..");
 const work = mkdtempSync(join(tmpdir(), "koko-fresh-"));
 const shots = process.env.SHOTS;
@@ -93,10 +93,13 @@ function Switch({ children }: { children: React.ReactNode }) {
   }).map(([kit, [imports, open, close, toast]]) => ({ name: kit + "-dialog", kit, dialog: true,
     edit: main => wrap(main, `import { useState } from "react";\n${imports}\nfunction InDialog({ children }: { children: React.ReactNode }) {\n  const [open, setOpen] = useState(false), close = () => setOpen(false);\n  return <><button id="open" onClick={() => setOpen(true)}>열기</button>${open}{children}${close}${toast}</>;\n}`, kit === "mantine" ? "<MantineProvider><InDialog>" : "<InDialog>", kit === "mantine" ? "</InDialog></MantineProvider>" : "</InDialog>"),
     page: page => page.replace("rows: ORDERS, columns }", 'rows: ORDERS, columns, edit: { mode: "modal", onSave: async () => {} } }').replace('filter: "multiSelect" }', 'filter: "multiSelect", edit: true }') })),
-  // 저장이 거부되는 칸 편집 — 초점이 돌아온 칸에서도 오류 표시가 보여야 한다
-  ...Object.keys(kits).map(kit => ({ name: kit + "-reject", kit, reject: true, page: page => page
-    .replace('header: "주문번호"', 'header: "주문번호", edit: true')
-    .replace("rows: ORDERS, columns }", 'rows: ORDERS, columns, edit: { mode: "cell", activate: "doubleClick", onCommit: async () => { throw new Error("거부됨"); } } }') })),
+  // 칸 편집 — 저장이 거부된 칸의 오류 표시, 편집을 끝낸 뒤의 초점
+  ...Object.keys(kits).map(kit => ({ name: kit + "-edit", kit, cellEdit: true, page: page => page
+    .replaceAll(/(key: "(?:order_no|customer.name|status|amount|ordered_at)", header: "[^"]+")/g, "$1, edit: true")
+    .replace("rows: ORDERS, columns }", `rows: ORDERS, columns, rowId: row => String(row.idx), edit: { mode: "cell", activate: "doubleClick", onCommit: (value) => {
+      if (value === "바로 거부") return Promise.reject(new Error("거부됨"));
+      return new Promise<void>((done, fail) => setTimeout(value === "늦게 거부" ? () => fail(new Error("거부됨")) : done, 300));
+    } } }`) })),
   // 밝은 표와 어두운 표를 한 페이지에 둔다
   { name: "mui-both", kit: "mui", popup: "light", both: true, edit: main => main.replace(STYLES, STYLES + '\nimport { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });')
     .replace("<OrdersPage />", '<div id="first"><OrdersPage /></div><ThemeProvider theme={dark}><OrdersPage /></ThemeProvider>') },
@@ -129,7 +132,7 @@ const server = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 await new Promise(done => server.listen(0, "127.0.0.1", done));
-const browser = await chromium.launch();
+const browser = await engine.launch();
 
 async function check({ name, os = "light", popup, pivot, placed, toggle, compact, both, boundary }, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme: os });
@@ -306,7 +309,7 @@ async function checkDialog({ name }, width) {
 }
 
 /** 고른 다음의 Esc, 저장이 거부된 칸 */
-async function checkReject({ name }, width) {
+async function checkCellEdit({ name }, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
   page.setDefaultTimeout(8000);
   const problems = [];
@@ -324,7 +327,7 @@ async function checkReject({ name }, width) {
     if (await list.count()) problems.push("컬럼 목록에서 고른 뒤 Esc 로 닫히지 않는다");
     const cell = page.locator('tbody td[data-column-id="order_no"]').first();
     await cell.dblclick();
-    await cell.locator("input").fill("바꾼 값");
+    await cell.locator("input").fill("늦게 거부");
     await page.keyboard.press("Enter");
     await page.locator('td[aria-invalid="true"]').waitFor();
     await cell.hover();
@@ -343,12 +346,66 @@ async function checkReject({ name }, width) {
     if (!look.focused) problems.push("거부된 칸으로 초점이 돌아오지 않는다");
     if (look.outline !== look.wanted) problems.push(`초점 테두리가 오류 표시를 덮는다: ${look.outline} / ${look.wanted}`);
     if (look.backgroundColor !== look.back) problems.push(`마우스를 올리면 오류 바탕이 사라진다: ${look.backgroundColor} / ${look.back}`);
+    if (width === 1440) await checkFocus(page, problems);
   } catch (error) { problems.push(error.message.split("\n")[0]); }
   await page.close();
   return problems.map(problem => `${name} ${width}px — ${problem}`);
 }
 
-const results = await Promise.all(apps.map(async app => { const run = app.dialog ? checkDialog : app.reject ? checkReject : check; return [...await run(app, 1440), ...await run(app, 390)]; }));
+/** 편집을 끝낸 뒤의 초점 — 떠난 곳의 것을 뺏지 않고, 키로 끝냈을 때만 칸으로 돌아온다 */
+async function checkFocus(page, problems) {
+  const cell = (id, row = 1) => page.locator(`tbody tr[data-row-id="${row}"] td[data-column-id="${id}"]`);
+  const search = page.locator('input[type="search"]').first(), filter = page.locator("[data-filter-field] input").first();
+  const at = () => page.evaluate(() => {
+    const node = document.activeElement, td = node.closest("td");
+    return (td ? td.parentElement.dataset.rowId + ":" + td.dataset.columnId + (node === td ? "" : " 입력") : node.matches("input") ? "입력칸 " + node.value : node.tagName);
+  });
+  const typed = target => async () => { await target.click(); await page.keyboard.type("abc"); };
+  const key = name => () => page.keyboard.press(name);
+  const name = "1:customer.name";
+  const ends = {
+    "검색칸 누르기": [typed(search), "입력칸 abc"],
+    "필터 누르기": [typed(filter), "입력칸 abc"],
+    "다른 칸 누르기": [() => cell("amount", 2).click(), "2:amount"],
+    "다른 칸 열기": [() => cell("amount", 2).dblclick(), "2:amount 입력"],
+    "단추 누르기": [() => page.locator('[title="컬럼 표시/숨김"]').first().click(), "입력칸 "],
+    "Tab": [key("Tab"), "1:status"],
+    "Shift+Tab": [key("Shift+Tab"), "1:order_no"],
+    "Enter": [key("Enter"), name],
+    "Escape": [key("Escape"), name],
+  };
+  const run = async (what, id, value, end, wanted, invalid) => {
+    await page.reload({ waitUntil: "load" });
+    await cell(id).dblclick();
+    if (value) await cell(id).locator("input").first().fill(value);
+    await end();
+    const soon = await at();
+    // 저장이 늦게 끝나거나 거부된 뒤에도 그대로여야 한다
+    await page.waitForTimeout(450);
+    const late = await at();
+    if (soon !== wanted || late !== wanted) problems.push(`초점 — ${what}: ${soon} → ${late}, 바란 곳 ${wanted}`);
+    if (invalid !== undefined && invalid !== !!await cell(id).getAttribute("aria-invalid")) problems.push(`${what}: 오류 표시가 ${invalid ? "없다" : "있다"}`);
+  };
+  for (const [what, [end, wanted]] of Object.entries(ends)) {
+    await run(what + " · 그대로", "customer.name", "", end, wanted, false);
+    for (const value of ["바꿈", "바로 거부", "늦게 거부"]) await run(`${what} · ${value}`, "customer.name", value, end, wanted, value !== "바꿈" && what !== "Escape");
+  }
+  for (const [id, value] of [["amount", "7"], ["ordered_at", "2026-01-02"]]) {
+    for (const what of ["검색칸 누르기", "Tab", "Enter", "Escape"]) {
+      const wanted = { "Tab": id === "amount" ? "1:ordered_at" : undefined, "Enter": "1:" + id, "Escape": "1:" + id }[what] ?? ends[what][1];
+      if (id === "ordered_at" && what === "Tab") continue; // 날짜 입력 안의 년 · 월 · 일로 간다
+      await run(`${what} · ${id}`, id, value, ends[what][0], wanted, false);
+    }
+  }
+  // 고르기 — 목록을 열었다가 고르면 칸으로 돌아온다
+  await run("고르기", "status", "", async () => {
+    if (!await page.locator('[role="option"], [role="menuitemradio"]').first().isVisible()) await cell("status").locator('button, input, [role="combobox"]').first().click();
+    await page.locator('[role="option"], [role="menuitemradio"]').filter({ hasText: "취소" }).click();
+    await page.waitForTimeout(400);
+  }, "1:status", false);
+}
+
+const results = await Promise.all(apps.map(async app => { const run = app.dialog ? checkDialog : app.cellEdit ? checkCellEdit : check; return [...await run(app, 1440), ...await run(app, 390)]; }));
 await browser.close();
 server.close();
 if (results.flat().length) { console.error(results.flat().join("\n")); process.exit(1); }
