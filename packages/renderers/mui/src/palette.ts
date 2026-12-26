@@ -35,7 +35,8 @@ export function pageScheme(theme: Theme) {
   // 빈 값은 Emotion 이 버리므로 빈 대체값으로 넘긴다
   const dark = theme.applyStyles("dark", { "--lightningcss-light": "var(--koko-empty,)", "--lightningcss-dark": "initial" });
   // class 로 바꾸는 테마의 선택자(`*:where(.dark) &`)는 조상을 보므로 <html> 자신을 보게 바꾼다
-  return { ":where(:root)": Object.fromEntries(Object.entries(dark).map(([key, value]) => [key.replace(/^\*(:where\(.*\)) &$/, "&$1"), value])) };
+  // 규칙이 비면 Emotion 이 스타일 태그를 없애서, 테마를 바꿀 때 자리를 잃고 insertBefore 오류로 페이지가 빈다 — 늘 한 줄을 남긴다
+  return { ":where(:root)": { "--koko-page": "1", ...Object.fromEntries(Object.entries(dark).map(([key, value]) => [key.replace(/^\*(:where\(.*\)) &$/, "&$1"), value])) } };
 }
 
 // 밝은 주황이나 노랑도 작은 글자로 읽을 수 있게 테마의 본문색을 섞는다.

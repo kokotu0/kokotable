@@ -56,6 +56,15 @@ const apps = [
   { name: "mui-reset", kit: "mui", css: "* { margin: 0; padding: 0; box-sizing: border-box; }", popup: "light" },
   { name: "mui-dark", kit: "mui", popup: "dark", pivot: true, page: page => page.replace("rows: ORDERS, columns }", 'rows: ORDERS, columns, cellErrors: { "1": { amount: "1 이상" } } }'), edit: main => wrap(main, 'import { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });', "<ThemeProvider theme={dark}>", "</ThemeProvider>")
     .replace('import { OrdersPage }', 'import { OrdersAnalysis } from "./OrdersAnalysis";\nimport { OrdersPage }').replace("<OrdersPage />", "<OrdersPage /><OrdersAnalysis rows={[]} />") },
+  // 켠 채로 테마를 여러 번 바꾸고 표를 치웠다 다시 놓아도 페이지가 살아 있어야 한다
+  ...["light", "dark"].map(start => ({ name: "mui-toggle-" + start, kit: "mui", popup: start, toggle: true, edit: main => wrap(main, `import { useState } from "react";
+import { createTheme, ThemeProvider } from "@mui/material";
+const themes = { light: createTheme(), dark: createTheme({ palette: { mode: "dark" } }) };
+function Switch({ children }: { children: React.ReactNode }) {
+  const [mode, setMode] = useState<"light" | "dark">("${start}");
+  const [shown, setShown] = useState(true);
+  return <ThemeProvider theme={themes[mode]}><button id="theme" data-mode={mode} onClick={() => setMode(mode === "light" ? "dark" : "light")}>테마</button><button id="shown" onClick={() => setShown(!shown)}>표</button>{shown && children}</ThemeProvider>;
+}`, "<Switch>", "</Switch>") })),
   // 앱의 `--color-*` 는 MUI 테마가 덮지 않는다
   { name: "mui-tailwind", kit: "mui", popup: "light", edit: main => main.replace(STYLES, 'import "./index.css";'), theme: '@source "../src";\n@theme { --color-secondary: #ff5500; }',
     page: page => page.replace('header: "주문번호"', 'header: "주문번호", cell: ({ value }) => <span id="app-cell" className="bg-secondary">{value}</span>') },
@@ -92,7 +101,7 @@ const server = createServer((req, res) => {
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch();
 
-async function check({ name, os = "light", popup, pivot, placed }, width) {
+async function check({ name, os = "light", popup, pivot, placed, toggle }, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme: os });
   page.setDefaultTimeout(8000);
   const problems = [];
@@ -178,6 +187,22 @@ async function check({ name, os = "light", popup, pivot, placed }, width) {
     "정렬": async () => { await page.locator("th", { hasText: "금액" }).locator(".koko-header-sort").click(); await orders("213"); },
   };
   for (const [step, run] of Object.entries(steps)) await run().catch(error => problems.push(`${step}: ${error.message.split("\n")[0]}`));
+  // 메뉴의 밝기까지 본 다음에 바꾼다. 스타일 태그가 자리를 잃으면 페이지가 통째로 빈다
+  if (toggle) for (const id of ["theme", "theme", "theme", "shown", "shown", "theme", "theme", "theme", "theme"]) {
+    if (!await page.locator("#" + id).count()) { problems.push("테마를 바꾸다가 페이지가 비었다"); break; }
+    await page.click("#" + id);
+    await page.waitForTimeout(80);
+    if (id === "shown") continue;
+    if (!await page.locator("tbody tr").count()) { problems.push("테마를 바꾼 뒤 표가 없다"); break; }
+    const [mode, dark] = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = "var(--lightningcss-light, red) var(--lightningcss-dark, blue)";
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return [document.querySelector("#theme").dataset.mode, color === "rgb(0, 0, 255)"];
+    });
+    if ((mode === "dark") !== dark) { problems.push(`테마는 ${mode} 인데 표의 색이 따라오지 않는다`); break; }
+  }
   await page.close();
   return problems.map(problem => `${name} ${width}px — ${problem}`);
 }
