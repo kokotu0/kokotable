@@ -157,6 +157,8 @@ function BodyCellInner<T extends RowData>({ cell, row, indent, rowEditing, editi
       // 창을 바꿀 때의 blur 는 초점이 입력에 그대로 있다. 편집기가 연 목록으로 간 초점은 다시 칸 안의 일이다
       onBlurCapture={event => { leaving.current = document.activeElement !== event.target; }}
       onFocusCapture={() => { leaving.current = false; }}
+      // 초점을 받지 못하는 항목(Safari 의 단추, 앱이 만든 목록)을 누르면 blur 만 온다 — 편집기 안을 눌렀으니 떠난 것이 아니다
+      onClickCapture={() => { leaving.current = false; }}
       style={{ ...style, ...slotClass.style, ...cellStyle }}
       className={slotClass(
         state.className, className,

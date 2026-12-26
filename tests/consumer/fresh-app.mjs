@@ -96,10 +96,22 @@ function Switch({ children }: { children: React.ReactNode }) {
   // 칸 편집 — 저장이 거부된 칸의 오류 표시, 편집을 끝낸 뒤의 초점
   ...Object.keys(kits).map(kit => ({ name: kit + "-edit", kit, cellEdit: true, page: page => page
     .replaceAll(/(key: "(?:order_no|customer.name|status|amount|ordered_at)", header: "[^"]+")/g, "$1, edit: true")
+    .replace(/^\]\);/m, `  { type: "text", key: "customer.grade", header: "등급", options: ["VIP", "GOLD"], edit: { variant: "chip" } },
+  { type: "text", key: "customer.idx", header: "번호", options: ["1", "2"], edit: { variant: "button" } },\n]);`)
     .replace("rows: ORDERS, columns }", `rows: ORDERS, columns, rowId: row => String(row.idx), edit: { mode: "cell", activate: "doubleClick", onCommit: (value) => {
       if (value === "바로 거부") return Promise.reject(new Error("거부됨"));
       return new Promise<void>((done, fail) => setTimeout(value === "늦게 거부" ? () => fail(new Error("거부됨")) : done, 300));
     } } }`) })),
+  // 앱이 만든 편집기 — 항목이 초점을 받지 못한다. 고객은 칸 안에, 나머지는 포털로 그린다
+  { name: "custom-editor", kit: "tailwind", customEditor: true, edit: main => main.replace(STYLES, STYLES + `
+import { createPortal } from "react-dom";
+import { defineRenderer } from "kokotable/renderers/core";
+function Picker({ value, onCommit }: { value: unknown; onCommit: (value: unknown) => void }) {
+  const list = <div className="picker" style={{ position: "fixed", bottom: 0 }}>{["가", "나"].map(item => <div key={item} onClick={() => onCommit(item)}>{item}</div>)}</div>;
+  return <><input autoFocus readOnly value={String(value)} />{value === "김하늘" ? list : createPortal(list, document.body)}</>;
+}
+const custom = defineRenderer(tailwindRenderer, { parts: { EditInput: Picker } });`).replace("renderer={tailwindRenderer}", "renderer={custom}"),
+    page: page => page.replaceAll(/(key: "(?:order_no|customer.name)", header: "[^"]+")/g, "$1, edit: true").replace("rows: ORDERS, columns }", 'rows: ORDERS, columns, rowId: row => String(row.idx), edit: { mode: "cell", activate: "doubleClick", onCommit: () => {} } }') },
   // 밝은 표와 어두운 표를 한 페이지에 둔다
   { name: "mui-both", kit: "mui", popup: "light", both: true, edit: main => main.replace(STYLES, STYLES + '\nimport { createTheme, ThemeProvider } from "@mui/material";\nconst dark = createTheme({ palette: { mode: "dark" } });')
     .replace("<OrdersPage />", '<div id="first"><OrdersPage /></div><ThemeProvider theme={dark}><OrdersPage /></ThemeProvider>') },
@@ -352,6 +364,32 @@ async function checkCellEdit({ name }, width) {
   return problems.map(problem => `${name} ${width}px — ${problem}`);
 }
 
+/** 마우스로 고르면 칸으로 돌아오고, 이어서 Enter 로 다시 열린다 */
+async function checkPicked(page, id, item, problems) {
+  await page.reload({ waitUntil: "load" });
+  const cell = page.locator(`tbody tr[data-row-id="1"] td[data-column-id="${id}"]`);
+  await cell.dblclick();
+  await item(cell).click();
+  await page.waitForTimeout(400);
+  const back = await cell.evaluate(node => document.activeElement === node ? "" : document.activeElement.tagName);
+  if (back) return problems.push(`초점 — ${id} 에서 고른 뒤: ${back}`);
+  await page.keyboard.press("Enter");
+  if (!await item(cell).isVisible()) problems.push(`${id} 에서 고른 뒤 Enter 로 다시 열리지 않는다`);
+}
+
+async function checkCustomEditor({ name }, width) {
+  const page = await browser.newPage({ viewport: { width, height: 800 } });
+  page.setDefaultTimeout(8000);
+  const problems = [];
+  page.on("pageerror", error => problems.push(error.message));
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/${name}/dist/`, { waitUntil: "networkidle" });
+    for (const id of ["customer.name", "order_no"]) await checkPicked(page, id, () => page.locator(".picker").getByText("나"), problems);
+  } catch (error) { problems.push(error.message.split("\n")[0]); }
+  await page.close();
+  return problems.map(problem => `${name} ${width}px — ${problem}`);
+}
+
 /** 편집을 끝낸 뒤의 초점 — 떠난 곳의 것을 뺏지 않고, 키로 끝냈을 때만 칸으로 돌아온다 */
 async function checkFocus(page, problems) {
   const cell = (id, row = 1) => page.locator(`tbody tr[data-row-id="${row}"] td[data-column-id="${id}"]`);
@@ -403,9 +441,11 @@ async function checkFocus(page, problems) {
     await page.locator('[role="option"], [role="menuitemradio"]').filter({ hasText: "취소" }).click();
     await page.waitForTimeout(400);
   }, "1:status", false);
+  await checkPicked(page, "customer.grade", cell => cell.getByRole("button", { name: "GOLD" }), problems);
+  await checkPicked(page, "customer.idx", cell => cell.getByRole("button", { name: "2" }), problems);
 }
 
-const results = await Promise.all(apps.map(async app => { const run = app.dialog ? checkDialog : app.cellEdit ? checkCellEdit : check; return [...await run(app, 1440), ...await run(app, 390)]; }));
+const results = await Promise.all(apps.map(async app => { const run = app.dialog ? checkDialog : app.cellEdit ? checkCellEdit : app.customEditor ? checkCustomEditor : check; return [...await run(app, 1440), ...await run(app, 390)]; }));
 await browser.close();
 server.close();
 if (results.flat().length) { console.error(results.flat().join("\n")); process.exit(1); }
