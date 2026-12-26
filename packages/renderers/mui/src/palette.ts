@@ -27,6 +27,17 @@ function themeTokens(theme: Theme) {
   };
 }
 
+/**
+ * 어두운 MUI 테마를 표의 light-dark() 색에 알린다. MUI 의 밝기는 CSS 에 없어서, 배포용 빌드가 바꿔 적은 변수(theme.css)가 밝은 쪽에 머문다.
+ * 앱이 층 밖의 CSS 에 적은 color-scheme 은 이것을 이긴다.
+ */
+export function pageScheme(theme: Theme) {
+  // 빈 값은 Emotion 이 버리므로 빈 대체값으로 넘긴다
+  const dark = theme.applyStyles("dark", { "--lightningcss-light": "var(--koko-empty,)", "--lightningcss-dark": "initial" });
+  // class 로 바꾸는 테마의 선택자(`*:where(.dark) &`)는 조상을 보므로 <html> 자신을 보게 바꾼다
+  return { ":where(:root)": Object.fromEntries(Object.entries(dark).map(([key, value]) => [key.replace(/^\*(:where\(.*\)) &$/, "&$1"), value])) };
+}
+
 // 밝은 주황이나 노랑도 작은 글자로 읽을 수 있게 테마의 본문색을 섞는다.
 export function roleColors(theme: Theme) {
   const colors = (theme.vars ?? theme).palette;

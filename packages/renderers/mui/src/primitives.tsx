@@ -1,11 +1,12 @@
 'use client';
 import type { ComponentProps } from "react";
-import { Button as MaterialButton, Divider, MenuItem, Select, Skeleton as MaterialSkeleton, styled } from "@mui/material";
+import { Button as MaterialButton, Divider, GlobalStyles, MenuItem, Select, Skeleton as MaterialSkeleton, styled } from "@mui/material";
 import { cn, badgeVariants, type ButtonProps, type BadgeProps } from "../../core/src/elements/controls";
 import type { SingleSelectProps } from "../../../table/kit";
-import { palette, roleColors } from "./palette";
+import { pageScheme, palette, roleColors } from "./palette";
 
-export const KitBoundary = styled("div")(({ theme }) => ({ display: "contents", ...roleColors(theme) }));
+const Surface = styled("div")(({ theme }) => ({ display: "contents", ...roleColors(theme) }));
+export function KitBoundary(props: ComponentProps<"div">) { return <><GlobalStyles styles={pageScheme} /><Surface {...props} /></>; }
 
 export function SingleSelect({ triggerProps, menuStyle, menuClassName, value, items, onValueChange, label, className, style, disabled }: SingleSelectProps) {
   return (
@@ -60,7 +61,9 @@ export function Skeleton({ className, ...props }: ComponentProps<"div">) {
   return <MaterialSkeleton component="div" variant="rounded" className={cn("w-full", className)} {...props} />;
 }
 export function Separator() { return <Divider />; }
-export const TableHeader = styled("thead")(({ theme }) => ({ backgroundColor: (theme.vars ?? theme).palette.background.paper }));
+const Head = styled("thead")(({ theme }) => ({ backgroundColor: (theme.vars ?? theme).palette.background.paper }));
+// 경계(KitBoundary) 없이 `TableRoot` 로 짠 화면에도 밝기를 알린다
+export function TableHeader(props: ComponentProps<"thead">) { return <><GlobalStyles styles={pageScheme} /><Head {...props} /></>; }
 export const TableBody = styled("tbody")(({ theme }) => {
   const colors = (theme.vars ?? theme).palette;
   return { "--koko-panel-default": colors.background.default, "--koko-panel-paper": colors.background.paper };
