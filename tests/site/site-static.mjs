@@ -55,6 +55,8 @@ const slow = { timeout: 30_000 };
 
 try {
   await open("", async (page) => {
+    // 예시는 소개 영상 아래에 있고, 화면에 들어와야 자료를 받는다
+    await page.locator("#demo").scrollIntoViewIfNeeded();
     await expect(order(page.locator("#demo"))).toBeVisible(slow);
     await expect(page.locator(".nav .demo-settings-open")).toContainText("클라이언트 · MUI");
     await expect(page.locator("#copy-demo")).toContainText(`${origin}${base}demo-data`);
