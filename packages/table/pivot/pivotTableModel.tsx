@@ -85,7 +85,7 @@ export interface PivotTableModelOptions {
   };
   /** 행 단계 이름 — 행 이름 열의 머리. */
   rowLevelNames: string[];
-  /** 행 이름 머리에 둘 깊이 고르기. */
+  /** 행 이름 머리에 둘 경로와 깊이 고르기. */
   depthPicker?: ReactNode;
   refs?: ReadonlyMap<string, PivotColumnRef>;
   /** 열과 값의 순서를 명세에 적을 수 있을 때 — 없으면 표가 순서를 기억한다. */
@@ -99,7 +99,7 @@ export interface PivotTableModelOptions {
   limit: number;
   /** 피벗이 놓인 자리의 폭(px). 아직 모르면 0. */
   room: number;
-  ui: { expand: string; collapse: string; pivotDrill: string };
+  ui: { expand: string; collapse: string; pivotDrill: string; pivotAll: string };
   /** 셀의 글을 바꾸는 것 — 바뀌면 칸을 다시 그린다. */
   formatKey: unknown;
 }
@@ -284,12 +284,13 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
         meta: { align: "left", headerText: name, orderFixed: fixedLeaves, pivotHeader: header },
       };
     };
+    const trail = view?.path.rows.length ? [ui.pivotAll, ...view.path.rows.map(step => step.label), ""].join(" › ") : "";
     const labelLevels = tabular ? pivot.rowLevels.map((_, i) => i) : [0];
     const labelColumn = (level: number): ColumnDef<PivotRowNode> => {
       const id = `${LABEL}-${level}`;
       const name = tabular ? rowLevelNames[level] ?? pivot.rowLevels[level]?.[0]?.source ?? "" : rowLevelNames.join(" › ");
       const own = level === 0 && hasDepth
-        ? (content: ReactNode) => <span className="flex min-w-0 flex-wrap items-center gap-x-1"><span data-pivot-depth="rows" className="flex max-w-48 items-center">{latest.current.depthPicker}</span>{(tabular || corner) && content}</span>
+        ? (content: ReactNode) => <span className="flex min-w-0 flex-wrap items-center gap-x-1"><span data-pivot-depth="rows" className="flex min-w-0 flex-wrap items-center gap-1">{latest.current.depthPicker}</span>{(tabular || corner) && content}</span>
         : undefined;
       const header = tabular ? name : corner ?? name;
       const item: PivotColumnInfo = { kind: "label", leafKey: null, level: tabular ? level : undefined, name };
@@ -301,7 +302,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
         header: typeof header === "string" ? header : PivotHead,
         cell: PivotCell,
         ...(hasFooter && { footer: PivotFoot }),
-        size: clamp(Math.max(widest + 60, textWidth(typeof header === "string" ? header : name) + 84, own ? 200 : 0), 120, labelMax),
+        size: clamp(Math.max(widest + 60, textWidth((own ? trail : "") + (typeof header === "string" ? header : name)) + 84, own ? 200 : 0), 120, labelMax),
         enablePinning: false,
         meta: {
           align: "left", headerText: name, orderFixed: true, header: headerDef(item, own), pivotHeader: header,

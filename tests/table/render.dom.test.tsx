@@ -259,6 +259,27 @@ describe("PivotTable", () => {
       expect(crumbs.getByText("온라인").getAttribute("aria-current")).toBe("location");
       fireEvent.click(crumbs.getByRole("button", { name: "전체" }));
       expect(calls[1]).toEqual(["rows", []]);
+      // 경로는 표 위가 아니라 행 머리에 서고, 이미 들어온 단계(채널)는 그 머리에 다시 적지 않는다
+      const head = container.querySelector("thead [data-pivot-head=corner]")!;
+      expect(head.querySelector("[data-pivot-depth=rows]")!.textContent).toBe("전체›온라인›고객");
+      expect(container.querySelectorAll("[data-pivot-path]")).toHaveLength(1);
+      // 칸 나눔은 열 이름이 이미 '고객' 이라 한 번만 적는다
+      rerender(<PivotTable layout="tabular" pivot={fakePivot(result, { ...view, path: { rows: [{ value: "x", label: "온라인" }], columns: [] } })} />);
+      expect(container.querySelector("[data-pivot-depth=rows]")!.textContent).toBe("전체›온라인›");
+    });
+
+    it("들어간 갈래 아래에 단계가 더 있으면 그 단계만 고른다", () => {
+      const depths: unknown[] = [];
+      const { container } = render(<PivotTable pivot={fakePivot(make(), {
+        depth: { rows: 2, columns: 1 }, levels: { rows: ["채널", "고객", "담당"], columns: ["주문일(월)"] },
+        path: { rows: [{ value: "x", label: "온라인" }], columns: [] }, setDepth: next => { depths.push(next); },
+      })} />);
+      const picker = within(container.querySelector("thead [data-pivot-depth=rows]") as HTMLElement).getByRole("combobox");
+      expect(picker.textContent).toBe("고객");
+      fireEvent.keyDown(picker, { key: "ArrowDown" });
+      expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(["고객", "고객 › 담당"]);
+      fireEvent.click(screen.getByRole("option", { name: "고객 › 담당" }));
+      expect(depths).toEqual([{ rows: 3 }]);
     });
 
     it("onCellClick — 칸 글이 단추가 되고, 행 · 열 키와 값, pivot.cellFilter 의 조건이 온다", () => {

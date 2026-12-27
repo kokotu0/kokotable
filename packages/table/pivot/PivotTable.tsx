@@ -2,6 +2,7 @@
 import { pivotLevelLabels } from "./pivotLevelLabels";
 import { replaceable } from "../replaceable";
 import { Button } from "../ui";
+import { cn } from "../../renderers/core/src/elements/controls";
 // 피벗 표 — 집계 결과를 일반 표의 열과 행으로 바꿔 일반 표 본문(`TableContentBase`)으로 그린다.
 // 접힘 · 글자 · 합계는 kokotable/renderers/core `usePivot`, 열과 칸은 `pivotTableModel`.
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -215,18 +216,38 @@ function PivotContent(props: PivotContentProps) {
   const levelNames = view ? pivotLevelLabels(view.levels.rows, ui.pivotTransformNames) : [];
   const rowLevelNames = [...rowLabels ?? (view ? levelNames.slice(view.path.rows.length, Math.max(view.depth.rows, view.path.rows.length + 1)) : [])];
   const rowDepth = !!view && view.levels.rows.length > 1;
-  const depthSelect = (axis: "rows" | "columns") => {
+  /** 들어간 갈래와 그 아래의 단계 — "전체 › 매장 › [고객 등급 ▾]". 들어온 단계는 경로가 말하므로 고르기에서 뺀다 */
+  const depthPicker = (axis: "rows" | "columns") => {
     if (!view) return null;
-    const names = pivotLevelLabels(view.levels[axis], ui.pivotTransformNames);
-    return (
-      <SingleSelect
-        label={axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth}
-        className={axis === "rows" ? pivotSelectClass : undefined}
-        value={String(view.depth[axis])}
-        onValueChange={value => view.setDepth({ [axis]: Number(value) })}
-        items={names.map((_, index) => ({ value: String(index + 1), label: names.slice(0, index + 1).join(" › ") }))}
-      />
-    );
+    const label = axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth;
+    const path = view.path[axis];
+    const names = pivotLevelLabels(view.levels[axis], ui.pivotTransformNames).slice(path.length);
+    const separator = <span aria-hidden className="text-muted-foreground">›</span>;
+    return <>
+      {path.length > 0 && (
+        <nav aria-label={label} data-pivot-path={axis} className="flex min-w-0 flex-wrap items-center gap-1">
+          {[ui.pivotAll, ...path.map(step => step.label)].map((step, index) => (
+            <span key={index} className="flex min-w-0 items-center gap-1">
+              {index === path.length
+                ? <span aria-current="location" title={step} className="truncate rounded-sm bg-primary/10 px-1.5 font-semibold text-foreground">{step}</span>
+                : <button type="button" title={step} className={cn(crumbClass, "min-w-0 truncate")} onClick={() => view.setPath(axis, path.slice(0, index))}>{step}</button>}
+              {separator}
+            </span>
+          ))}
+        </nav>
+      )}
+      {names.length > 1 || !path.length ? (
+        <span className={axis === "rows" ? "flex max-w-48 items-center" : "contents"}>
+          <SingleSelect
+            label={label}
+            className={axis === "rows" ? pivotSelectClass : undefined}
+            value={String(Math.max(view.depth[axis], path.length + 1))}
+            onValueChange={value => view.setDepth({ [axis]: Number(value) })}
+            items={names.map((_, index) => ({ value: String(path.length + index + 1), label: names.slice(0, index + 1).join(" › ") }))}
+          />
+        </span>
+      ) : (axis === "columns" || layout !== "tabular") && <span className="min-w-0 truncate" title={names[0]}>{names[0]}</span>}
+    </>;
   };
 
   const keys = showAllValues ? result.valueKeys : pivot.valueKey ? [pivot.valueKey] : [];
@@ -234,7 +255,7 @@ function PivotContent(props: PivotContentProps) {
   const complete = !!refs && refs.size === result.leafKeys.length;
   const { table, model } = usePivotTableModel({
     result, pivot, view, keys, rowLevelNames, refs, limit, room, ui, pivotStyles, onCellClick, formatKey: formatValue,
-    depthPicker: rowDepth ? depthSelect("rows") : undefined,
+    depthPicker: rowDepth ? depthPicker("rows") : undefined,
     settings: {
       layout, subtotalPosition, showRowTotal, stickyTotals, heatmap, totalBars, cellAlign, resizable,
       renderLabel, valueLabels, corner, copySelection, renderHeaderActions,
@@ -311,35 +332,15 @@ function PivotContent(props: PivotContentProps) {
       </div>
     );
   }
-  const aboveTable = (["rows", "columns"] as const).filter(axis =>
-    view && (axis === "rows" ? view.path.rows.length > 0 : view.levels.columns.length > 1),
-  );
   return (
     <div ref={root} className={rootClass(undefined, "flex flex-col gap-2", className)} aria-busy={busy || undefined}>
       {pivot.droppedText !== null && (
         <div className="rounded-md border border-sky-500/40 bg-sky-500/5 px-3 py-1.5 text-xs text-sky-800 dark:text-sky-200">{pivot.droppedText}</div>
       )}
-      {view && aboveTable.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          {aboveTable.map(axis => (
-            <div key={axis} className="flex items-center gap-1.5" data-pivot-depth={axis === "columns" ? axis : undefined}>
-              <span className="whitespace-nowrap text-muted-foreground">{axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth}</span>
-              {view.path[axis].length > 0 && (
-                <nav aria-label={axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth} data-pivot-path={axis} className="flex shrink-0 items-center gap-1 whitespace-nowrap">
-                  {[{ value: undefined, label: ui.pivotAll }, ...view.path[axis]].map((step, index, all) => (
-                    <span key={index} className="flex items-center gap-1">
-                      {index > 0 && <span aria-hidden className="text-muted-foreground">›</span>}
-                      {index === all.length - 1
-                        ? <span aria-current="location" className="font-semibold">{step.label}</span>
-                        : <button type="button" className={crumbClass} onClick={() => view.setPath(axis, view.path[axis].slice(0, index))}>{step.label}</button>}
-                    </span>
-                  ))}
-                  {axis === "columns" && <span aria-hidden className="text-muted-foreground">›</span>}
-                </nav>
-              )}
-              {axis === "columns" && depthSelect(axis)}
-            </div>
-          ))}
+      {view && view.levels.columns.length > 1 && (
+        <div className="flex w-fit max-w-full items-center gap-1.5 text-sm" data-pivot-depth="columns">
+          <span className="whitespace-nowrap text-muted-foreground">{ui.pivotColumnDepth}</span>
+          {depthPicker("columns")}
         </div>
       )}
       <Body
