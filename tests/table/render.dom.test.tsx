@@ -299,6 +299,25 @@ describe("PivotTable", () => {
       expect(container.querySelector("[data-pivot-depth=rows]")!.contains(document.activeElement)).toBe(true);
     });
 
+    it("답을 기다리는 사이 다른 칸으로 옮긴 초점은 빼앗지 않는다", () => {
+      const result = make();
+      const view = { depth: { rows: 1, columns: 1 }, levels: { rows: ["채널", "고객"], columns: ["주문일(월)"] } };
+      const screenOf = (rows: PivotState["path"]["rows"]) => <><input aria-label="메모" /><PivotTable pivot={fakePivot(result, { ...view, path: { rows, columns: [] } })} /></>;
+      const { container, rerender } = render(screenOf([]));
+      const drill = container.querySelector<HTMLElement>("[data-pivot-drill=rows]")!;
+      drill.focus();
+      fireEvent.click(drill);
+      screen.getByLabelText("메모").focus();
+      rerender(screenOf([{ value: "x", label: "온라인" }]));
+      expect(document.activeElement).toBe(screen.getByLabelText("메모"));
+    });
+
+    it("열 축의 빈 글자도 머리와 메뉴에서 이름이 있다", () => {
+      const result = runClientPivot(rows.map((row) => ({ ...row, channel: "" })), { axes: [[], [{ source: "channel" }]], values: [{ agg: "SUM", source: "amount" }] });
+      const { container } = render(<PivotTable result={result} />);
+      expect(within(container.querySelector("thead") as HTMLElement).getByRole("button", { name: /^\(비어 있음\).*컬럼 메뉴$/ })).toBeTruthy();
+    });
+
     it("이름 옆에 열의 깊이 고르기가 서도 행 이름을 눌러 정렬한다", () => {
       const spec: PivotSpec = {
         axes: [[{ source: "channel" }], [{ source: "ordered_at", transform: "year" }, { source: "ordered_at", transform: "month" }]],

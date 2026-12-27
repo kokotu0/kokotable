@@ -151,7 +151,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       if (path && view) view.setPath(axis, [...view.path[axis], ...path]);
     };
     /** 빈 글자인 값도 이름이 보인다 — 없으면 돋보기와 칩이 무엇인지 알 수 없다 */
-    const shownLabel = (node: PivotAxisNode) => node.label.trim() ? node.label : ui.emptyOption;
+    const shownLabel = ({ label }: { label: string }) => label.trim() ? label : ui.emptyOption;
     const nodeLabel = (axis: "rows" | "columns", node: PivotAxisNode) => {
       const label = renderLabel?.({ kind: axis === "rows" ? "row" : "column", key: node.key, label: node.label, node }) ?? shownLabel(node);
       if (!drillPath(axis, node)) return label;
@@ -266,7 +266,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
         header: typeof header === "string" ? header : PivotHead,
         cell: PivotCell,
         ...(hasFooter && { footer: PivotFoot }),
-        ...(resizable && { size: valueSize(leafKey, key, typeof header === "string" ? header : node?.label ?? name, linked ? DRILL_WIDTH : 0) }),
+        ...(resizable && { size: valueSize(leafKey, key, typeof header === "string" ? header : node ? shownLabel(node) : name, linked ? DRILL_WIDTH : 0) }),
         // 비교 값은 특정 열로 정렬할 수 없다
         enableSorting: !(compare && leafKey !== null),
         meta: {
@@ -285,7 +285,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       leafKey, key, JSON.stringify([leafKey, key]), valueName(key), `${name} ${valueName(key)}`, undefined, !reorderable && !!view));
     const axisColumn = (node: PivotAxisNode): ColumnDef<PivotRowNode> => {
       const header = nodeLabel("columns", node);
-      const name = steps.columns.get(node.key)!.map(step => step.label).join(" ");
+      const name = steps.columns.get(node.key)!.map(shownLabel).join(" ");
       // 열 축이 비면 하나뿐인 열이 전체라 합계와 같은 정렬 · 조건을 쓴다
       const id = node.key || TOTAL + "-all";
       if (!node.children?.length && !multiple) return valueColumn(node.key, keys[0]!, id, header, name, node, fixedLeaves);
@@ -324,14 +324,19 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       const item: PivotColumnInfo = { kind: "label", leafKey: null, level: tabular ? level : undefined, name };
       info.set(id, item);
       const labelWidth = (node: PivotAxisNode | undefined) => node ? textWidth(shownLabel(node)) + (drillPath("rows", node) ? DRILL_WIDTH : 0) : 0;
-      const widest = Math.max(0, ...sample.map(({ row, path }) => tabular ? labelWidth(path[level]) : labelWidth(row) + row.depth * 16));
+      const widest = Math.max(0, ...sample.map(({ row, path, role }) => {
+        const node = tabular ? path[level] : row;
+        // 아래에 서는 소계는 이름 뒤에 "합계" 가 붙는다
+        const suffix = node === row && role === "subtotal" && subtotalPosition === "bottom" ? textWidth(pivot.totalLabel) + 4 : 0;
+        return labelWidth(node) + suffix + (tabular ? 0 : row.depth * 16);
+      }));
       return {
         id,
         accessorFn: (row, index) => tabular ? lines[index]?.path[level]?.value : row.value,
         header: typeof header === "string" ? header : PivotHead,
         cell: PivotCell,
         ...(hasFooter && { footer: PivotFoot }),
-        size: clamp(Math.max(widest + 60, textWidth((own ? rowTrail : "") + (typeof header === "string" ? header : name)) + (own && rowTrail ? 120 : 84), own ? Math.max(200, textWidth(columnText) + 72) : 0), 120, labelMax),
+        size: clamp(Math.max(widest + 68, textWidth((own ? rowTrail : "") + (typeof header === "string" ? header : name)) + (own && rowTrail ? 120 : 84), own ? Math.max(200, textWidth(columnText) + 72) : 0), 120, labelMax),
         enablePinning: false,
         meta: {
           align: "left", headerText: name, orderFixed: true, header: headerDef(item, own), pivotHeader: header,

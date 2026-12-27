@@ -72,6 +72,10 @@ describe("그룹 이름", () => {
     expect(names()[0]).toBe("16GB(1)");
     view.rerender(<Screen cell={({ value }) => <b>{String(value)} 기가</b>} />);
     expect(names()[0]).toBe("16 기가(1)");
+    // 훅이 다른 cell 로 바꿔도 새로 시작한다
+    view.rerender(<Screen cell={function Unit({ value }) { const [unit] = useState("단위"); return `${value}${unit}`; }} />);
+    expect(names()[0]).toBe("16단위(1)");
+    expect(error).not.toHaveBeenCalled();
   });
 
   it("묶은 값만 읽는 cell 은 그대로 그린다 — value · 자기 칸 · 점이 있는 경로 · 훅", () => {

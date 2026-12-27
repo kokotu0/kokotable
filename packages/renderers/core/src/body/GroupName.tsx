@@ -66,11 +66,11 @@ function Drawn(props: GroupNameProps): ReactNode {
  * 그룹 이름 — 열의 `cell` 로 그리되, 그룹에 없는 칸을 읽었으면 값의 글자로 바꾼다.
  * `cell` 이 돌려준 컴포넌트는 나중에 그려지므로, 그 안에서 읽은 것은 화면에 나오기 전(커밋 때) 확인하고 오류는 여기서 잡는다.
  */
-export class GroupName extends Component<GroupNameProps, { failed: boolean; source?: unknown }> {
-  override state = { failed: false, source: this.props.source };
+export class GroupName extends Component<GroupNameProps, { failed: boolean; source: unknown; version: number }> {
+  override state = { failed: false, source: this.props.source, version: 0 };
 
-  static getDerivedStateFromProps(props: GroupNameProps, state: { source?: unknown }) {
-    return props.source === state.source ? null : { failed: false, source: props.source };
+  static getDerivedStateFromProps(props: GroupNameProps, state: { source: unknown; version: number }) {
+    return props.source === state.source ? null : { failed: false, source: props.source, version: state.version + 1 };
   }
 
   static getDerivedStateFromError() { return { failed: true }; }
@@ -85,5 +85,5 @@ export class GroupName extends Component<GroupNameProps, { failed: boolean; sour
     this.setState({ failed: true });
   }
 
-  override render() { return this.state.failed ? this.props.fallback : <Drawn {...this.props} />; }
+  override render() { return this.state.failed ? this.props.fallback : <Drawn key={this.state.version} {...this.props} />; }
 }

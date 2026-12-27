@@ -216,14 +216,18 @@ function PivotContent(props: PivotContentProps) {
   const rowPath = JSON.stringify(view?.path.rows);
   const columnPath = JSON.stringify(view?.path.columns);
   const seenPaths = useRef({ rowPath, columnPath });
-  const pathClicked = useRef(false);
+  /** 누른 돋보기나 칩 */
+  const pressed = useRef<Element | null>(null);
   useEffect(() => {
     const seen = seenPaths.current;
     const axis = seen.rowPath !== rowPath ? "rows" : seen.columnPath !== columnPath ? "columns" : undefined;
     seenPaths.current = { rowPath, columnPath };
-    // 표 밖에서 바꾼 경우(주소 · 앱의 단추)에는 초점을 빼앗지 않는다
-    if (!axis || !pathClicked.current) return;
-    pathClicked.current = false;
+    if (!axis) return;
+    const button = pressed.current;
+    pressed.current = null;
+    // 답을 기다리는 사이 다른 곳으로 옮긴 초점은 빼앗지 않는다. 누른 단추에 남았거나 그 단추가 사라져 잃었을 때만 옮긴다
+    const active = document.activeElement;
+    if (!button || active !== button && active !== document.body) return;
     const place = root.current?.querySelector(`[data-pivot-depth="${axis}"]`);
     const chips = place?.querySelectorAll<HTMLElement>("[data-pivot-path] button");
     (chips?.length ? chips[chips.length - 1] : place?.querySelector<HTMLElement>("button, [role=combobox], select"))?.focus({ preventScroll: true });
@@ -359,7 +363,7 @@ function PivotContent(props: PivotContentProps) {
     );
   }
   return (
-    <div ref={root} onClickCapture={event => { pathClicked.current = !!(event.target as Element).closest("[data-pivot-drill], [data-pivot-path] button"); }}
+    <div ref={root} onClickCapture={event => { pressed.current = (event.target as Element).closest("[data-pivot-drill], [data-pivot-path] button"); }}
       className={rootClass(undefined, "flex flex-col gap-2", className)} aria-busy={busy || undefined}>
       {pivot.droppedText !== null && (
         <div className="rounded-md border border-sky-500/40 bg-sky-500/5 px-3 py-1.5 text-xs text-sky-800 dark:text-sky-200">{pivot.droppedText}</div>
