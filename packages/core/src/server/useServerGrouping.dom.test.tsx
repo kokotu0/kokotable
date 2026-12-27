@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { defineColumns } from "../columns/defineColumns";
 import type { TableColumnDefs, TableRequest, TableResponse } from "kokotable";
-import type { GroupPath, GroupsResult } from "kokotable/engine";
+import type { GroupPath, GroupsResult, GroupTreeNode } from "kokotable/engine";
 import { RequestCache } from "./requestCache";
 import { useServerGrouping } from "./useServerGrouping";
 import { useServerTableData } from "./useServerTableData";
@@ -743,8 +743,8 @@ describe("조건을 바꿔 다시 받을 때의 요청 — 상한 · 동시 수 
   interface Props { search?: string; by?: string[]; batchSize?: number; scope?: string; keep?: boolean }
 
   /** 배포한 서버처럼 `limit` 이 상한을 넘으면 거절한다. `manual` 이면 하위 응답을 손으로 보낸다 */
-  function setup(first: Props = {}, cap = 8) {
-    const server = { manual: false, fail: false, running: 0, most: 0, aborted: 0, limits: [] as number[], waiting: [] as Array<() => void>, hold: undefined as Promise<void> | undefined };
+  function setup(first: Props = {}, cap = 8, strict = false) {
+    const server = { manual: false, fail: false, failFrom: Infinity, saved: 0, sent: 0, running: 0, most: 0, aborted: 0, limits: [] as number[], waiting: [] as Array<() => void>, hold: undefined as Promise<void> | undefined };
     const queryFn = async (request: TableRequest, context?: { signal?: AbortSignal }): Promise<TableResponse<Row>> => {
       const grouping = request.grouping as Array<"status" | "region">;
       const path = request.groupExpansion?.path ?? [];
@@ -752,7 +752,9 @@ describe("조건을 바꿔 다시 받을 때의 요청 — 상한 · 동시 수 
         && path.every((step) => String(r[step.key as "status"]) === step.value));
       if (path.length > 0) {
         const { offset, limit } = request.groupExpansion!;
+        const saved = server.saved;
         server.limits.push(limit!);
+        server.sent += 1;
         server.running += 1;
         server.most = Math.max(server.most, server.running);
         context?.signal?.addEventListener("abort", () => { server.aborted += 1; });
@@ -761,8 +763,8 @@ describe("조건을 바꿔 다시 받을 때의 요청 — 상한 · 동시 수 
           else await new Promise((resolve) => setTimeout(resolve, 2));
         } finally { server.running -= 1; }
         if (limit! > cap) throw new Error("400 max_group_expansion_limit");
-        if (server.fail) throw new Error("끊김");
-        if (path.length === grouping.length) return { data: own.slice(offset, (offset ?? 0) + limit!), meta: { total_count: own.length }, groups: null };
+        if (server.fail || offset! >= server.failFrom) throw new Error("끊김");
+        if (path.length === grouping.length) return { data: own.slice(offset, (offset ?? 0) + limit!).map((row) => ({ ...row, amount: saved })), meta: { total_count: own.length }, groups: null };
       } else await server.hold;
       const key = grouping[path.length]!;
       const values = [...new Set(own.map((r) => r[key]))].sort();
@@ -781,7 +783,7 @@ describe("조건을 바꿔 다시 받을 때의 요청 — 상한 · 동시 수 
         request, queryFn, grouping: request.grouping!, columns, cache, batchSize, queryKey, keepPreviousData: keep,
         headers: data.groups, dataUpdatedAt: data.updatedAt,
       });
-    }, { initialProps: first });
+    }, { initialProps: first, wrapper: wrap(strict) });
     const group = () => view.result.current;
     const status = (value: string): GroupPath => [{ key: "status", value }];
     const settled = () => waitFor(() => {
@@ -871,6 +873,100 @@ describe("조건을 바꿔 다시 받을 때의 요청 — 상한 · 동시 수 
     await waitFor(() => expect(group().tree).toHaveLength(5));
     await settled();
     expect(group().tree.slice(0, 2).map((node) => node.rows?.length)).toEqual([6, 6]);
+  });
+
+  /** 그룹 안의 행이 저장 앞의 것인가(0) 뒤의 것인가(1) */
+  const versions = (node: GroupTreeNode<Row>) => node.rows!.map((row) => row.amount).join("");
+  const flush = (server: { waiting: Array<() => void> }) => act(async () => { for (const finish of server.waiting.splice(0)) finish(); });
+
+  it("저장 뒤 다시 받기를 기다리는 그룹에서 더 보기를 눌러도 앞의 행까지 새로 받는다", async () => {
+    const { server, group, status, settled, cache } = setup();
+    await settled();
+    act(() => group().expand.expandAll());
+    await settled();
+    server.manual = true;
+    server.saved = 1;
+    act(() => cache.invalidate());
+    await waitFor(() => expect(server.waiting).toHaveLength(4));
+    act(() => group().loadMore(status("G9")));
+    server.manual = false;
+    await flush(server);
+    await settled();
+    await waitFor(() => expect(versions(group().tree[9]!)).toBe("1".repeat(8)));
+    expect(group().tree.slice(0, 9).map(versions)).toEqual(Array.from({ length: 9 }, () => "1111"));
+  });
+
+  it("다시 받는 동안 저장하면 그 그룹을 한 번 더 받는다 — 여러 쪽을 받는 중이어도", async () => {
+    const { server, group, status, settled, rerender, cache } = setup();
+    await settled();
+    act(() => group().expand.toggle(status("G0")));
+    await settled();
+    act(() => group().loadMore(status("G0")));
+    await settled();
+    server.manual = true;
+    rerender({ search: "0" });
+    await waitFor(() => expect(server.waiting).toHaveLength(1));
+    await flush(server);
+    await waitFor(() => expect(server.waiting).toHaveLength(1));
+    server.saved = 1;
+    act(() => cache.invalidate());
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    server.manual = false;
+    await flush(server);
+    await waitFor(() => expect(versions(group().tree[0]!)).toBe("1".repeat(8)));
+    await settled();
+    const sent = server.sent;
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(server.sent).toBe(sent);
+  });
+
+  it.each([false, true])("화면이 사라지면 남은 쪽을 받지 않는다 (StrictMode %s)", async (strict) => {
+    const { server, group, status, settled, rerender, unmount } = setup({}, 8, strict);
+    await settled();
+    act(() => group().expand.toggle(status("G0")));
+    await settled();
+    for (let i = 0; i < 2; i += 1) { act(() => group().loadMore(status("G0"))); await settled(); }
+    server.manual = true;
+    rerender({ search: "0" });
+    await waitFor(() => expect(server.waiting).toHaveLength(1));
+    const sent = server.sent;
+    server.manual = false;
+    unmount();
+    await flush(server);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(server.sent).toBe(sent);
+  });
+
+  it("여러 쪽을 받다 끊기면 받은 데까지 보이고, 다시 시도하면 앞의 길이까지 잇는다", async () => {
+    const { server, group, status, settled, rerender } = setup();
+    await settled();
+    act(() => group().expand.toggle(status("G0")));
+    await settled();
+    for (let i = 0; i < 2; i += 1) { act(() => group().loadMore(status("G0"))); await settled(); }
+    server.failFrom = 8;
+    rerender({ search: "0" });
+    await waitFor(() => expect(group().isGroupFailed(status("G0"))).toBe(true));
+    expect(group().tree[0]!.rows).toHaveLength(8);
+    server.failFrom = Infinity;
+    act(() => group().retry(status("G0")));
+    await settled();
+    expect(group().tree[0]!.rows!.map((row) => row.idx)).toEqual(DB.filter((row) => row.status === "G0").slice(0, 12).map((row) => row.idx));
+  });
+
+  it("저장 뒤 조용히 다시 받는 중에 누른 더 보기는 그 받기에 더한다", async () => {
+    const { server, group, status, settled, cache } = setup();
+    await settled();
+    act(() => group().expand.toggle(status("G0")));
+    await settled();
+    server.manual = true;
+    act(() => cache.invalidate());
+    await waitFor(() => expect(server.waiting).toHaveLength(1));
+    act(() => group().loadMore(status("G0")));
+    expect(group().tree[0]!.isPending).toBe(true);
+    server.manual = false;
+    await flush(server);
+    await settled();
+    expect(group().tree[0]!.rows).toHaveLength(8);
   });
 
   it("하위 펼치기는 접어 둔 그룹 속에서 앞서 접은 하위 그룹도 펼친다", async () => {

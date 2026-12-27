@@ -41,6 +41,17 @@ interface LoadedLevel<T> {
   failedOffset?: number;
 }
 
+/** 나가 있는 하위 요청 하나 */
+interface Flight {
+  key: string;
+  epoch: number;
+  /** 지금 받는 쪽의 기억 키 — 끊을 때 쓴다 */
+  request?: string;
+  silent?: boolean;
+  /** 이만큼 찰 때까지 받는다 — 받는 사이 "더 보기" 를 누르면 는다 */
+  upTo: number;
+}
+
 interface FetchLevelOptions {
   /** 이만큼 찰 때까지 배치 크기씩 이어 받는다 — 서버가 한 번에 주는 수에 상한이 있어 한 요청으로 받지 않는다 */
   upTo?: number;
@@ -217,7 +228,17 @@ export function useServerGrouping<T extends RowData>(
    * 상태(`levels[key].pending`)는 다음 렌더에야 보이므로 같은 렌더의 두 effect 가 따로 4개씩 쏘지 않게 ref 로 둔다.
    * 앞 세대의 것도 끝날 때까지 센다 — 끊는 신호를 듣지 않는 조회 함수면 서버에서 아직 돌고 있다.
    */
-  const inFlightRef = useRef(new Set<{ key: string; epoch: number; request?: string }>());
+  const inFlightRef = useRef(new Set<Flight>());
+  /** 같은 조건의 새 최상위가 온 횟수(저장 뒤 등) — 받는 사이에 오르면 그 응답은 옛 것이다 */
+  const dataRevRef = useRef(0);
+  /** 최상위를 마지막으로 받은 세대 */
+  const rootEpochRef = useRef<number | undefined>(undefined);
+  /** 화면에 있는가 — 사라진 표가 남은 쪽을 이어 받지 않게 한다 */
+  const aliveRef = useRef(false);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; };
+  }, []);
   /** 앞 세대의 요청이 끝나 자리가 났다 — 상태를 바꾸지 않는 끝이라 메우기를 따로 깨운다 */
   const [woken, wake] = useState(0);
   const isInFlight = (key: string) => [...inFlightRef.current].some((item) => item.key === key && item.epoch === epochRef.current);
@@ -339,8 +360,8 @@ export function useServerGrouping<T extends RowData>(
     async (path: GroupPath, offset: number, fetchOptions: FetchLevelOptions = {}) => {
       const key = pathKey(path);
       const epoch = epochRef.current;
-      const rootVersionAtStart = rootVersionRef.current;
-      const flight: { key: string; epoch: number; request?: string } = { key, epoch };
+      const dataRev = dataRevRef.current;
+      const flight: Flight = { key, epoch, silent: fetchOptions.silent, upTo: fetchOptions.upTo ?? 0 };
       inFlightRef.current.add(flight);
       const startedRequest = requestRef.current;
       if (!fetchOptions.silent) {
@@ -352,13 +373,41 @@ export function useServerGrouping<T extends RowData>(
       // 조건·배치가 바뀌는 사이에 끝난 응답은 버린다 — 비운 상태에 옛 조건의 하위가 다시 들어간다
       const outdated = () => epochRef.current !== epoch;
 
+      const nodes: Array<GroupTreeNode<T>> = [];
+      const rows: T[] = [];
+      let loaded = offset;
+      let total: number | undefined;
+      let hasMore = false;
+      let received = 0;
+      const unfilled = () => hasMore && received > 0 && loaded < flight.upTo;
+      /** 받은 것을 레벨에 넣는다 */
+      const commit = (extra: Partial<LoadedLevel<T>>) => setLevels((prev) => {
+        const before = prev[key];
+        // 이어받기는 받아 둔 끝에서 시작한 응답만 붙인다 — 같은 배치가 두 번 와도 한 벌만 남는다
+        if (offset > 0 && (before?.loaded ?? 0) !== offset) return prev;
+        // offset 0 은 그 레벨의 첫 배치다 — 이어붙이면 안 되고 **교체**해야 한다.
+        // 펼치기 토글과 단계 펼치기 effect 가 둘 다 `!levels[key]` 로만 막는데
+        // `setLevels` 가 비동기라 상태 반영 전에 둘 다 통과할 수 있고, 그러면
+        // 같은 노드가 한 벌 더 쌓인다(실측: 2단계 그룹이 제조 ×2 · 수동조정 ×6).
+        // 교체로 두면 중복 요청이 나도 멱등이라 경쟁을 따로 막지 않아도 된다.
+        // 빈 응답도 그대로 교체한다 — 재조회에서 그룹이 비었는데 옛 행을 남기면 저장 결과가 안 보인다.
+        const allNodes = offset === 0 ? nodes : [...(before?.nodes ?? []), ...nodes];
+        const allRows = offset === 0 ? rows : [...(before?.rows ?? []), ...rows];
+        // 받는 사이 저장됐거나, 앞의 행이 다시 받기를 기다리던 중이거나, 화면이 사라져 다 받지 못했으면 한 번 더 받는다
+        const again = dataRevRef.current !== dataRev || (offset > 0 && !!before?.refresh) || (!extra.failed && unfilled());
+        return {
+          ...prev,
+          [key]: {
+            nodes: allNodes.length > 0 ? allNodes : undefined,
+            rows: allRows.length > 0 ? allRows : undefined,
+            loaded, total, hasMore, pending: false,
+            ...(again && { refresh: true, refill: Math.max(loaded, flight.upTo) }),
+            ...extra,
+          },
+        };
+      });
+
       try {
-        const nodes: Array<GroupTreeNode<T>> = [];
-        const rows: T[] = [];
-        let loaded = offset;
-        let total: number | undefined;
-        let hasMore = false;
-        let received = 0;
         do {
           // 백엔드 `GroupExpansion` — path 깊이로 노드/말단을 가른다.
           const wire = toWireRequest({
@@ -395,46 +444,17 @@ export function useServerGrouping<T extends RowData>(
           // 노드/행 수, 그룹 노드는 `_total` 윈도우 값)로 판정하고, 없으면 배치가 가득 찼는지로 추정한다
           total = response.meta?.total_count ?? undefined;
           hasMore = total != null ? loaded < total : received === batchSize;
-        } while (hasMore && received > 0 && loaded < (fetchOptions.upTo ?? 0));
-
-        setLevels((prev) => {
-          const before = prev[key];
-          // 이어받기는 받아 둔 끝에서 시작한 응답만 붙인다 — 같은 배치가 두 번 와도 한 벌만 남는다
-          if (offset > 0 && (before?.loaded ?? 0) !== offset) return prev;
-          return {
-            ...prev,
-            [key]: {
-              // offset 0 은 그 레벨의 첫 배치다 — 이어붙이면 안 되고 **교체**해야 한다.
-              // 펼치기 토글과 단계 펼치기 effect 가 둘 다 `!levels[key]` 로만 막는데
-              // `setLevels` 가 비동기라 상태 반영 전에 둘 다 통과할 수 있고, 그러면
-              // 같은 노드가 한 벌 더 쌓인다(실측: 2단계 그룹이 제조 ×2 · 수동조정 ×6).
-              // 교체로 두면 중복 요청이 나도 멱등이라 경쟁을 따로 막지 않아도 된다.
-              // 빈 응답도 그대로 교체한다 — 재조회에서 그룹이 비었는데 옛 행을 남기면 저장 결과가 안 보인다.
-              nodes:
-                offset === 0
-                  ? nodes.length > 0 ? nodes : undefined
-                  : nodes.length > 0
-                    ? [...(before?.nodes ?? []), ...nodes]
-                    : before?.nodes,
-              rows:
-                offset === 0
-                  ? rows.length > 0 ? rows : undefined
-                  : rows.length > 0
-                    ? [...(before?.rows ?? []), ...rows]
-                    : before?.rows,
-              loaded,
-              total,
-              hasMore,
-              pending: false,
-              // 조용히 받는 사이에 최상위가 또 새로 왔으면 이 응답도 옛 것이다 — 한 번 더 받는다
-              ...(fetchOptions.silent && !Object.is(rootVersionRef.current, rootVersionAtStart) && { refresh: true, refill: loaded }),
-            },
-          };
-        });
+        } while (unfilled() && aliveRef.current);
+        commit({});
       } catch (error) {
         if (outdated()) return;
         // 실패는 빈 결과가 아니다 — 받아 둔 것(재조회 실패면 옛 하위)은 그대로 두고 실패만 적는다.
         // 펼침 상태도 유지한다: 접혀 버리면 사용자가 뭘 눌렀는지 잃는다
+        // 여러 쪽 가운데 앞의 것은 받았으면 그것까지 보이고, 다시 시도는 거기서 이어 앞의 길이까지 받는다
+        if (loaded > offset && !fetchOptions.silent) {
+          commit({ refresh: false, refill: flight.upTo, failed: true, error, failedOffset: loaded });
+          return;
+        }
         setLevels((prev) => ({
           ...prev,
           [key]: {
@@ -442,6 +462,7 @@ export function useServerGrouping<T extends RowData>(
             ...(prev[key] && !prev[key].stale ? prev[key] : { loaded: 0, hasMore: false }),
             pending: false,
             refresh: false,
+            refill: flight.upTo,
             failed: true,
             error,
             failedOffset: offset,
@@ -474,7 +495,7 @@ export function useServerGrouping<T extends RowData>(
       const level = levels[key];
       // 처음 펼치는 경로면 그때 받아 오고, 실패했던 경로면 다시 펼칠 때 다시 시도한다
       if (!level) void fetchLevel(path, 0);
-      else if (level.failed && !level.pending) void fetchLevel(path, level.failedOffset ?? 0);
+      else if (level.failed && !level.pending) void fetchLevel(path, level.failedOffset ?? 0, { upTo: level.refill });
     },
     [expandedKeys, levels, fetchLevel],
   );
@@ -483,11 +504,19 @@ export function useServerGrouping<T extends RowData>(
     (path: GroupPath) => {
       const key = pathKey(path);
       // 받는 중에 또 누르면 같은 offset 을 한 번 더 받는다 — 상태(`pending`)는 다음 렌더에야 보여 ref 로 막는다
-      if (isInFlight(key)) return;
+      const flight = [...inFlightRef.current].find((item) => item.key === key && item.epoch === epochRef.current);
       const level = levels[key];
+      if (flight) {
+        // 저장 뒤 조용히 다시 받는 중이면 그 받기를 한 배치 늘린다
+        if (flight.silent && level && !level.pending) {
+          flight.upTo = Math.max(flight.upTo, level.loaded + batchSize);
+          setLevels((prev) => (prev[key] ? { ...prev, [key]: { ...prev[key], pending: true } } : prev));
+        }
+        return;
+      }
       void fetchLevel(path, level?.loaded ?? 0);
     },
-    [levels, fetchLevel],
+    [levels, fetchLevel, batchSize],
   );
 
   const retry = useCallback(
@@ -496,7 +525,7 @@ export function useServerGrouping<T extends RowData>(
       const level = levels[key];
       if (level?.pending) return;
       setExpandedKeys((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
-      void fetchLevel(path, level?.failed ? (level.failedOffset ?? 0) : 0);
+      void fetchLevel(path, level?.failed ? (level.failedOffset ?? 0) : 0, { upTo: level?.refill });
     },
     [levels, fetchLevel],
   );
@@ -524,11 +553,15 @@ export function useServerGrouping<T extends RowData>(
    * 다시 펼칠 때 새로 받게 한다. 다시 받기는 levels 만 바꾸고 최상위 응답은 건드리지 않으므로 되돌아 돌지 않는다.
    */
   useEffect(() => {
+    const rootEpoch = rootEpochRef.current;
+    if (rootVersion) rootEpochRef.current = epochRef.current;
     if (Object.is(rootVersionRef.current, rootVersion)) return;
     rootVersionRef.current = rootVersion;
     // 0·null 은 아직 응답이 없다(조건이 바뀌어 이전 응답을 잠시 보이는 중 포함)
     if (!enabled || !rootVersion) return;
     freshAfterRef.current = typeof rootVersion === "number" ? rootVersion : Date.now();
+    // 같은 조건에서 새로 왔다 — 받는 중인 하위도 끝나면 한 번 더 받는다(`commit`)
+    if (rootEpoch === epochRef.current) dataRevRef.current += 1;
 
     const keep = new Set<string>();
     const walk = (nodes: Array<GroupTreeNode<T>>) => {
@@ -543,9 +576,9 @@ export function useServerGrouping<T extends RowData>(
     setLevels((prev) => {
       const next: Record<string, LoadedLevel<T>> = {};
       for (const [key, level] of Object.entries(prev)) {
-        // 받는 중인 것은 그 응답을 기다린다. 앞 조건의 것(`stale`)은 어차피 다시 받는다
+        // 받는 중인 것은 끝난 뒤 다시 받는다. 앞 조건의 것(`stale`)은 어차피 다시 받는다
         if (level.pending || level.stale) next[key] = level;
-        else if (keep.has(key)) next[key] = { ...level, refresh: true, refill: level.loaded };
+        else if (keep.has(key)) next[key] = { ...level, refresh: true, refill: Math.max(level.loaded, level.failed ? level.refill ?? 0 : 0) };
       }
       return next;
     });
