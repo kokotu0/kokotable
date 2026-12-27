@@ -256,7 +256,7 @@ export const PivotConfigPanel = replaceable("PivotConfigPanel", function PivotCo
       className={cn("koko-pivot-panel flex w-full min-w-0 shrink-0 flex-col rounded-lg border bg-background text-foreground shadow-xs md:w-80", className)}
     >
       <header className="flex items-center gap-1 pt-2.5 pr-2 pb-1.5 pl-4">
-        <h3 className="m-0 flex flex-1 items-center gap-2 text-[15px] font-semibold">{heading}{busy && mode === "auto" && <Spinner />}</h3>
+        <h3 className="m-0! flex flex-1 items-center gap-2 text-[15px]! font-semibold">{heading}{busy && mode === "auto" && <Spinner />}</h3>
         <IconButton className="size-8" label={ui.pivotReset} disabled={config.pristine} onClick={() => { setOpen(undefined); config.reset(); }}><RotateCcwIcon size={15} /></IconButton>
         {collapsible && (
           <IconButton className="size-8" label={ui.pivotConfigCollapse} aria-expanded aria-controls={bodyId} onClick={() => setCollapsed(true)}>

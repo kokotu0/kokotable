@@ -140,8 +140,8 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
 
   // 모서리 칸 — 지금 보이는 단계 이름. 빈 축은 머리에 이미 전체가 있어 생략한다.
   const visible = (axis: "rows" | "columns") => pivotLevelLabels(pivot.levels[axis].slice(pivot.path[axis].length, pivot.depth[axis]), ui.pivotTransformNames).join(" › ");
-  // 자동으로 펼친 열 이름은 표 위 깊이 선택기에 이미 있다. 고정 모서리가 월별 칸을 가리지 않게 한다.
-  const expanded = spec && pivot.levels.columns.length > spec.axes[1].length;
+  // 열이 여러 단계면 그 이름은 모서리의 깊이 고르기에 이미 있다
+  const expanded = pivot.levels.columns.length > 1;
   const columnName = expanded && pivot.levels.rows.length ? "" : visible("columns");
   const corner = !pivot.levels.rows.length ? columnName : spec
     ? (pivot.levels.rows.length > 1 ? "" : visible("rows")) + (columnName ? ` ＼ ${columnName}` : "")
@@ -232,7 +232,7 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
     <section ref={region} style={full ? { position: "fixed", inset: 0, background: "Canvas", color: "CanvasText", padding: 16, overflow: "auto", zIndex: 1200 } : undefined} className={cn("koko-pivot-view @container flex min-w-0 flex-1 flex-col gap-3", className)} data-koko-pivot-view={view} aria-label={title == null ? ui.pivotResult : undefined}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-h-8 min-w-0 flex-auto flex-wrap items-center gap-x-3 gap-y-2">
-          {title != null && <h3 className="m-0 text-[15px] font-semibold">{title}</h3>}
+          {title != null && <h3 className="m-0! text-[15px]! font-semibold">{title}</h3>}
           {keys.length > 1 && valueKey ? (
             <div className="max-w-full min-w-0 text-base font-semibold">
               <SingleSelect
@@ -245,7 +245,7 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
                 }}
               />
             </div>
-          ) : valueKey ? <h3 className="m-0 truncate text-base font-semibold">{nameOf.get(valueKey) ?? valueKey}</h3> : null}
+          ) : valueKey ? <h3 className="m-0! truncate text-base! font-semibold">{nameOf.get(valueKey) ?? valueKey}</h3> : null}
           {showAsPicker && !allValues && !spec?.compare && valueKey && pivot.setShowAs && (
             <SingleSelect label={ui.pivotShowAs} className={pivotSelectClass} items={Object.entries(ui.pivotShowAsModes).map(([value, label]) => ({ value, label }))}
               value={pivot.result?.showAs?.[valueKey] ?? "value"}

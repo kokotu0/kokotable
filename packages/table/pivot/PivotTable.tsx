@@ -215,6 +215,7 @@ function PivotContent(props: PivotContentProps) {
   const levelNames = view ? pivotLevelLabels(view.levels.rows, ui.pivotTransformNames) : [];
   const rowLevelNames = [...rowLabels ?? (view ? levelNames.slice(view.path.rows.length, Math.max(view.depth.rows, view.path.rows.length + 1)) : [])];
   const rowDepth = !!view && view.levels.rows.length > 1;
+  const columnDepth = !!view && view.levels.columns.length > 1;
   /** 자세히 보는 갈래와 그 아래의 단계 — "채널 [매장] › 고객 등급 ▾". 칩을 누르면 그 갈래에서 나간다 */
   const depthPicker = (axis: "rows" | "columns") => {
     if (!view) return null;
@@ -222,30 +223,39 @@ function PivotContent(props: PivotContentProps) {
     const path = view.path[axis];
     const all = pivotLevelLabels(view.levels[axis], ui.pivotTransformNames);
     const names = all.slice(path.length);
+    const separator = <span aria-hidden className="mr-1 text-muted-foreground">›</span>;
     return <>
       {path.length > 0 && (
         <nav aria-label={label} data-pivot-path={axis} className="flex min-w-0 flex-wrap items-center gap-1">
           {path.map((step, index) => (
-            <span key={index} className="flex min-w-0 items-center gap-1">
-              <span className="whitespace-nowrap">{all[index]}</span>
+            <span key={index} className="flex min-w-0 flex-wrap items-center gap-1">
+              <span className="whitespace-nowrap text-foreground">{index > 0 && separator}{all[index]}</span>
               <button type="button" aria-current={index === path.length - 1 ? "location" : undefined} title={`${step.label} · ${ui.pivotDrillUp}`} className={chipClass} onClick={() => view.setPath(axis, path.slice(0, index))}>{step.label}</button>
-              <span aria-hidden className="text-muted-foreground">›</span>
             </span>
           ))}
         </nav>
       )}
+      {path.length > 0 && <span className="-mr-1">{separator}</span>}
       {names.length > 1 || !path.length ? (
-        <span className={axis === "rows" ? "flex max-w-48 items-center" : "contents"}>
+        <span className="flex max-w-48 items-center">
           <SingleSelect
             label={label}
-            className={axis === "rows" ? pivotSelectClass : undefined}
+            className={pivotSelectClass}
             value={String(Math.max(view.depth[axis], path.length + 1))}
             onValueChange={value => view.setDepth({ [axis]: Number(value) })}
             items={names.map((_, index) => ({ value: String(path.length + index + 1), label: names.slice(0, index + 1).join(" › ") }))}
           />
         </span>
-      ) : (axis === "columns" || layout !== "tabular") && <span className="min-w-0 truncate" title={names[0]}>{names[0]}</span>}
+      ) : (axis === "columns" || layout !== "tabular") && <span className="min-w-0 truncate text-foreground" title={names[0]}>{names[0]}</span>}
     </>;
+  };
+
+  /** 폭을 어림할 글 — 머리에 보이는 갈래와 단계 이름 */
+  const depthText = (axis: "rows" | "columns", trail = false) => {
+    const { [axis]: path } = view!.path;
+    const all = pivotLevelLabels(view!.levels[axis], ui.pivotTransformNames);
+    return path.map((step, index) => `${all[index]} ${step.label} › `).join("")
+      + (trail ? "" : all.slice(path.length, Math.max(view!.depth[axis], path.length + 1)).join(" › "));
   };
 
   const keys = showAllValues ? result.valueKeys : pivot.valueKey ? [pivot.valueKey] : [];
@@ -253,7 +263,7 @@ function PivotContent(props: PivotContentProps) {
   const complete = !!refs && refs.size === result.leafKeys.length;
   const { table, model } = usePivotTableModel({
     result, pivot, view, keys, rowLevelNames, refs, limit, room, ui, pivotStyles, onCellClick, formatKey: formatValue,
-    depthPicker: rowDepth ? depthPicker("rows") : undefined,
+    depthPicker: rowDepth ? depthPicker("rows") : undefined, columnPicker: columnDepth ? depthPicker("columns") : undefined, columnText: columnDepth ? depthText("columns") : "", rowTrail: rowDepth ? depthText("rows", true) : "",
     settings: {
       layout, subtotalPosition, showRowTotal, stickyTotals, heatmap, totalBars, cellAlign, resizable,
       renderLabel, valueLabels, corner, copySelection, renderHeaderActions,
@@ -334,12 +344,6 @@ function PivotContent(props: PivotContentProps) {
     <div ref={root} className={rootClass(undefined, "flex flex-col gap-2", className)} aria-busy={busy || undefined}>
       {pivot.droppedText !== null && (
         <div className="rounded-md border border-sky-500/40 bg-sky-500/5 px-3 py-1.5 text-xs text-sky-800 dark:text-sky-200">{pivot.droppedText}</div>
-      )}
-      {view && view.levels.columns.length > 1 && (
-        <div className="flex w-fit max-w-full items-center gap-1.5 text-sm" data-pivot-depth="columns">
-          <span className="whitespace-nowrap text-muted-foreground">{ui.pivotColumnDepth}</span>
-          {depthPicker("columns")}
-        </div>
       )}
       <Body
         {...body}

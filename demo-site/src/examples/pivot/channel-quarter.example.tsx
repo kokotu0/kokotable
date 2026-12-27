@@ -50,7 +50,7 @@ export default function Orders({ source, opts }: ExampleProps<OrderRow>) {
   return (
     <>
       <KokoTable table={table} filterProps={{ gridCols: { xs: 1, sm: 2, md: 2, lg: 2, xl: 2 } }} />
-      <PivotTable pivot={pivot} showTotal={opts.total} maxHeight={360} corner={pivot.depth.columns === 1 ? "채널 \\ 연도" : opts.period === "quarter" ? "채널 \\ 분기" : "채널 \\ 월"} />
+      <PivotTable pivot={pivot} showTotal={opts.total} maxHeight={360} corner="채널" />
     </>
   );
 }

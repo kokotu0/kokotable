@@ -279,6 +279,19 @@ describe("PivotTable", () => {
       expect(container.querySelector("[data-pivot-depth=rows]")!.textContent).toBe("채널온라인›");
     });
 
+    it("열의 깊이 고르기는 모서리의 맨 위 줄에, 머리가 한 줄이면 행의 것과 한 칸에 선다", () => {
+      const axes = (columns: { source: string; transform: "year" | "month" }[]) => runClientPivot(rows, {
+        axes: [[{ source: "channel" }, { source: "customer" }], columns], values: [{ agg: "SUM", source: "amount" }],
+      });
+      const year = { source: "ordered_at", transform: "year" as const }, month = { source: "ordered_at", transform: "month" as const };
+      const view = { depth: { rows: 2, columns: 2 }, levels: { rows: ["채널", "고객"], columns: ["주문일(연도)", "주문일(월)"] } };
+      const { container, rerender } = render(<PivotTable pivot={fakePivot(axes([year, month]), view)} />);
+      const lines = () => Array.from(container.querySelectorAll("thead tr"), line => Array.from(line.querySelectorAll("[data-pivot-depth]"), item => item.getAttribute("data-pivot-depth")));
+      expect(lines()).toEqual([["columns"], ["rows"]]);
+      rerender(<PivotTable pivot={fakePivot(axes([year]), { ...view, depth: { rows: 2, columns: 1 } })} />);
+      expect(lines()).toEqual([["columns", "rows"]]);
+    });
+
     it("들어간 갈래 아래에 단계가 더 있으면 그 단계만 고른다", () => {
       const depths: unknown[] = [];
       const { container } = render(<PivotTable pivot={fakePivot(make(), {

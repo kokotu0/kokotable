@@ -86,6 +86,11 @@ export interface PivotTableModelOptions {
   rowLevelNames: string[];
   /** 행 이름 머리에 둘 경로와 깊이 고르기. */
   depthPicker?: ReactNode;
+  /** 모서리 맨 위에 둘 열의 경로와 깊이 고르기. */
+  columnPicker?: ReactNode;
+  /** 이름 열의 폭을 어림할 글 — 열 고르기에 보이는 글, 행 고르기 앞의 경로. */
+  columnText: string;
+  rowTrail: string;
   refs?: ReadonlyMap<string, PivotColumnRef>;
   /** 열과 값의 순서를 명세에 적을 수 있을 때 — 없으면 표가 순서를 기억한다. */
   onReorder?: (leafKeys: string[], valueKeys: string[]) => void;
@@ -112,16 +117,17 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
   latest.current = options;
 
   // `status` — 앞 결과가 남은 동안에는 칸 조건(`cellFilter`)이 없어져 단추가 글이 된다
-  const labelsKey = JSON.stringify([settings.valueLabels, rowLevelNames, keys, view && [view.levels, view.path, view.status]]);
+  const labelsKey = JSON.stringify([settings.valueLabels, rowLevelNames, keys, view && [view.levels, view.path, view.status], options.columnText, options.rowTrail]);
   const clickable = !!options.onCellClick;
   const hasActions = !!settings.renderHeaderActions;
   const reorderable = !!onReorder;
   const hasDepth = !!options.depthPicker;
+  const hasColumnDepth = !!options.columnPicker;
   // 휴대폰에서 이름 열이 화면을 다 차지하지 않게
-  const labelMax = room ? clamp(room * 0.45, 120, 280) : 280;
+  const labelMax = room ? clamp(room * 0.54, 120, 280) : 280;
 
   const model = useMemo(() => {
-    const { pivot, view, settings } = latest.current;
+    const { pivot, view, settings, columnText, rowTrail } = latest.current;
     const tabular = layout === "tabular";
     const multiple = keys.length > 1;
     const lines = pivot.bodyRows.slice(0, limit);
@@ -231,13 +237,13 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       </> };
     };
     /** 이름 자체가 단추인 머리는 정렬 단추 안에 넣지 않는다 */
-    const headerDef = (item: PivotColumnInfo, own?: (content: ReactNode) => ReactNode) => {
+    const headerDef = (item: PivotColumnInfo, own?: (content: ReactNode, header: Header<PivotRowNode, unknown>) => ReactNode) => {
       const slots = actions(item);
       if (!own && !slots) return undefined;
       return defineHeader<PivotRowNode>({
         id: "pivot", ...(slots && { slots }),
         ...(own && { render: (ctx: HeaderRenderContext<PivotRowNode>, all: HeaderSlots<PivotRowNode>) =>
-          renderDefaultHeader(ctx, all, ctx.header.isPlaceholder ? undefined : own(ctx.defaultContent)) }),
+          renderDefaultHeader(ctx, all, own(ctx.defaultContent, ctx.header)) }),
       });
     };
     const sample = lines.slice(0, 50);
@@ -249,7 +255,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
     const valueColumn = (leafKey: string | null, key: string, id: string, header: ReactNode, name: string, node?: PivotAxisNode, fixed = false): ColumnDef<PivotRowNode> => {
       const item: PivotColumnInfo = { kind: leafKey === null ? "total" : "leaf", leafKey, valueKey: key, node, name };
       info.set(id, item);
-      const linked = node && drillPath("columns", node) ? (content: ReactNode) => content : undefined;
+      const linked = node && drillPath("columns", node) ? (content: ReactNode, header: Header<PivotRowNode, unknown>) => header.isPlaceholder ? undefined : content : undefined;
       return {
         id,
         accessorFn: (row, index) => lines[index]?.role === "header" ? undefined : cellValue(row, leafKey, key),
@@ -260,7 +266,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
         // 비교 값은 특정 열로 정렬할 수 없다
         enableSorting: !(compare && leafKey !== null),
         meta: {
-          align: cellAlign, ellipsis: true, headerText: name, orderFixed: fixed, header: headerDef(item, linked), pivotHeader: header,
+          align: cellAlign, headerAlign: "center", ellipsis: true, headerText: name, orderFixed: fixed, header: headerDef(item, linked), pivotHeader: header,
           pivotCell: row => lines[row.index]?.role === "header" ? null : pickable(key, row.original, leafKey, cellValue(row.original, leafKey, key),
             leafKey === null ? latest.current.pivot.rowTotalText(row.original, key) : latest.current.pivot.cellText(row.original, leafKey, key)),
           pivotFooter: () => {
@@ -283,16 +289,29 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       return {
         id, header: typeof header === "string" ? header : PivotHead,
         columns: node.children?.length ? node.children.map(axisColumn) : valueColumns(node.key, name),
-        meta: { align: "left", headerText: name, orderFixed: fixedLeaves, pivotHeader: header },
+        meta: { align: "center", headerText: name, orderFixed: fixedLeaves, pivotHeader: header },
       };
     };
-    const trail = view?.path.rows.length ? view.path.rows.map((step, index) => `${view.levels.rows[index]} ${step.label} › `).join("") : "";
     const labelLevels = tabular ? pivot.rowLevels.map((_, i) => i) : [0];
     const labelColumn = (level: number): ColumnDef<PivotRowNode> => {
       const id = `${LABEL}-${level}`;
       const name = tabular ? rowLevelNames[level] ?? pivot.rowLevels[level]?.[0]?.source ?? "" : rowLevelNames.join(" › ");
-      const own = level === 0 && hasDepth
-        ? (content: ReactNode) => <span className="flex min-w-0 flex-wrap items-center gap-x-1"><span data-pivot-depth="rows" className="flex min-w-0 flex-wrap items-center gap-1">{latest.current.depthPicker}</span>{(tabular || corner) && content}</span>
+      // 모서리: 열의 깊이는 맨 위 줄, 행의 깊이는 이름 줄. 머리가 한 줄이면 한 칸에 위아래로 선다
+      const own = level === 0 && (hasDepth || hasColumnDepth)
+        ? (content: ReactNode, header: Header<PivotRowNode, unknown>) => {
+            const { depthPicker, columnPicker } = latest.current;
+            const columns = header.headerGroup.depth === 0 && columnPicker
+              ? <span data-pivot-depth="columns" className="flex max-w-full min-w-0 flex-wrap items-center gap-1">{columnPicker}</span> : undefined;
+            if (header.isPlaceholder) return columns;
+            if (!columns && !hasDepth) return undefined;
+            return <span className="flex min-w-0 flex-col items-start gap-1">
+              {columns}
+              <span className="flex max-w-full min-w-0 flex-wrap items-center gap-x-1">
+                {hasDepth && <span data-pivot-depth="rows" className="flex max-w-full min-w-0 flex-wrap items-center gap-1">{depthPicker}</span>}
+                {(!hasDepth || tabular || corner) && content}
+              </span>
+            </span>;
+          }
         : undefined;
       const header = tabular ? name : corner ?? name;
       const item: PivotColumnInfo = { kind: "label", leafKey: null, level: tabular ? level : undefined, name };
@@ -305,7 +324,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
         header: typeof header === "string" ? header : PivotHead,
         cell: PivotCell,
         ...(hasFooter && { footer: PivotFoot }),
-        size: clamp(Math.max(widest + 60, textWidth((own ? trail : "") + (typeof header === "string" ? header : name)) + (own && trail ? 120 : 84), own ? 200 : 0), 120, labelMax),
+        size: clamp(Math.max(widest + 60, textWidth((own ? rowTrail : "") + (typeof header === "string" ? header : name)) + (own && rowTrail ? 120 : 84), own ? Math.max(200, textWidth(columnText) + 72) : 0), 120, labelMax),
         enablePinning: false,
         meta: {
           align: "left", headerText: name, orderFixed: true, header: headerDef(item, own), pivotHeader: header,
@@ -370,6 +389,15 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
         };
       },
     };
+    // 고정 열 사이에 보이는 폭. 처음부터 절반 넘게 보이는 묶음은 그 보이는 만큼만 잡아야 이름이 가운데에 선다
+    const groupWidth = (header: Header<PivotRowNode, unknown>) => {
+      const { room } = latest.current;
+      if (!room) return "fit-content";
+      const { table } = header.getContext();
+      const visible = room - table.getLeftTotalSize() - table.getRightTotalSize();
+      const shown = visible - (header.getStart() - table.getLeftTotalSize());
+      return `calc(${shown > visible / 2 ? shown : visible}px - 2 * var(--koko-cell-px, 8px))`;
+    };
     const headerCellProps = (header: Header<PivotRowNode, unknown>): ThHTMLAttributes<HTMLTableCellElement> => {
       const item = info.get(header.column.id);
       const group = header.subHeaders.length > 0;
@@ -380,9 +408,10 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       return {
         ...(kind && { "data-pivot-head": kind, scope: group ? "colgroup" : "col" }),
         ...(multiple && !group && item?.kind === "total" && { "data-pivot-total-value": "" }),
-        // 여러 열을 덮는 이름은 옆으로 넘겨도 고정 열 바로 옆에 남는다
-        className: cn("font-semibold", kind === "group" && "*:first:sticky *:first:left-(--koko-pivot-group-left) *:first:w-fit", own.className),
-        style: { ...(kind === "group" && { "--koko-pivot-group-left": `calc(${header.getContext().table.getLeftTotalSize()}px + var(--koko-cell-px, 8px))` }), ...(item?.kind === "total" && { borderLeft: totalEdge }), ...own.style },
+        // 여러 열을 덮는 이름은 옆으로 넘겨도 고정 열 사이, 보이는 자리의 가운데에 선다
+        className: cn("font-semibold", kind === "group" && "*:first:sticky *:first:left-(--koko-pivot-group-left) *:first:w-(--koko-pivot-group-width) *:first:max-w-full", own.className),
+        style: { ...(kind === "group" && { "--koko-pivot-group-left": `calc(${header.getContext().table.getLeftTotalSize()}px + var(--koko-cell-px, 8px))`,
+          "--koko-pivot-group-width": groupWidth(header) }), ...(item?.kind === "total" && { borderLeft: totalEdge }), ...own.style },
       } as ThHTMLAttributes<HTMLTableCellElement>;
     };
     const rowProps = (row: Row<PivotRowNode>): RowProps => {
@@ -405,7 +434,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, pivot.levels, pivot.visibleRows, pivot.showTotal, pivot.showTotalRow, pivot.totalLabel, labelsKey, layout, subtotalPosition, showRowTotal, stickyTotals,
     heatmap, totalBars, cellAlign, resizable, renderLabel, corner, copySelection, clickable, hasActions, reorderable, fixedLeaves, compare, pivotStyles, labelMax, limit,
-    hasDepth, components.Button, pivotSlot, formatKey]);
+    hasDepth, hasColumnDepth, components.Button, pivotSlot, formatKey]);
 
   // ── 고정: 첫 이름 열은 늘 왼쪽, 합계는 `stickyTotals` 면 오른쪽. 휴대폰에서 본문이 가려질 만큼 좁으면 합계는 함께 스크롤한다 ──
   const { labelId, totalIds, columns } = model;

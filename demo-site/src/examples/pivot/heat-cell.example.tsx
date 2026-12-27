@@ -54,7 +54,7 @@ export default function Orders({ source, opts }: ExampleProps<OrderRow>) {
         spec={spec}
         table={table}
         detailTable={detailTable}
-        tableProps={{ heatmap: opts.heat, totalBars: opts.bars, maxHeight: 300, corner: "채널 ＼ 분기" }}
+        tableProps={{ heatmap: opts.heat, totalBars: opts.bars, maxHeight: 300, corner: "채널" }}
       />
     </>
   );

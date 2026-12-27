@@ -68,7 +68,7 @@ export function Section({ label, actions, area, dropping, children, ref }: {
   return (
     <div ref={ref} role="group" aria-label={label} data-pivot-area={area} data-koko-pivot-section={label} className="flex min-w-0 flex-col gap-1">
       <div className="flex h-7 items-center">
-        <h4 className="m-0 flex-1 text-[13px] font-semibold">{label}</h4>
+        <h4 className="m-0! flex-1 text-[13px]! font-semibold">{label}</h4>
         {actions}
       </div>
       {children && <ol className={cn("m-0 flex list-none flex-col gap-1 rounded-md p-0", dropping && "ring-2 ring-primary")}>{children}</ol>}
