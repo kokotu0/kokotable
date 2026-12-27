@@ -621,6 +621,119 @@ describe("저장 뒤 무효화 — 펼친 그룹 하위도 다시 받는다", ()
   });
 });
 
+describe("필터 · 정렬을 바꿔도 펼침을 지킨다", () => {
+  const DB: Row[] = [
+    { idx: 1, status: "S1", region: "서울", amount: 100 },
+    { idx: 2, status: "S1", region: "부산", amount: 200 },
+    { idx: 3, status: "S3", region: "서울", amount: 300 },
+    { idx: 4, status: "S5", region: "부산", amount: 400 },
+  ];
+  const BASE: TableRequest = { pagination: { pageIndex: 0, pageSize: 100 }, grouping: ["status"] };
+  const DESC: TableRequest = { ...BASE, sorting: [{ id: "idx", desc: true }] };
+  /** globalFilter 를 지역 이름으로 쓴다 */
+  const only = (region: string): TableRequest => ({ ...BASE, globalFilter: region });
+
+  function setup(initialExpandDepth = 0) {
+    const server = { failRows: false, hold: undefined as Promise<void> | undefined };
+    const queryFn = vi.fn(async (request: TableRequest): Promise<TableResponse<Row>> => {
+      const key = request.grouping![0] as "status" | "region";
+      const rows = DB.filter((r) => !request.globalFilter || r.region === request.globalFilter);
+      if (request.sorting?.[0]?.desc) rows.reverse();
+      const path = request.groupExpansion?.path ?? [];
+      if (path.length === 0) {
+        const values = [...new Set(rows.map((r) => r[key]))].sort();
+        return { data: [], meta: { total_count: values.length }, groups: { nodes: values.map((v) => ({
+          group_key: key, group_value: v, count: rows.filter((r) => r[key] === v).length, aggregates: {},
+        })) } };
+      }
+      await server.hold;
+      if (server.failRows) throw new Error("끊김");
+      const own = rows.filter((r) => r[key] === path[0]!.value);
+      return { data: own, meta: { total_count: own.length }, groups: null };
+    });
+    const cache = new RequestCache();
+    const view = renderHook(({ request }: { request: TableRequest }) => {
+      const data = useServerTableData<Row>({ request, queryFn, cache, queryKey: ["orders"] });
+      return useServerGrouping<Row>({
+        request, queryFn, grouping: request.grouping!, columns, cache, initialExpandDepth,
+        headers: data.groups, dataUpdatedAt: data.updatedAt, queryKey: ["orders"],
+      });
+    }, { initialProps: { request: BASE } });
+    /** 펼친 그룹과 그 안의 행 번호 */
+    const open = () => Object.fromEntries(view.result.current.tree
+      .filter((node) => view.result.current.expand.isExpanded(node.path))
+      .map((node) => [String(node.groupValue), node.rows?.map((r) => r.idx)]));
+    const toggle = (value: string) => act(() => view.result.current.expand.toggle([{ key: "status", value }]));
+    return { ...view, server, queryFn, open, toggle };
+  }
+
+  it("정렬을 바꾸면 펼친 그룹은 그대로고 안의 행만 새 순서로 온다. 받는 동안 앞의 행이 보인다", async () => {
+    const { result, rerender, server, queryFn, open, toggle } = setup();
+    await waitFor(() => expect(result.current.tree).toHaveLength(3));
+    toggle("S1");
+    await waitFor(() => expect(open()).toEqual({ S1: [1, 2] }));
+
+    let release = () => {};
+    server.hold = new Promise((resolve) => { release = resolve; });
+    const before = queryFn.mock.calls.length;
+    rerender({ request: DESC });
+    await waitFor(() => expect(result.current.tree[0]!.isPending).toBe(true));
+    expect(open()).toEqual({ S1: [1, 2] });
+    await act(async () => release());
+    await waitFor(() => expect(open()).toEqual({ S1: [2, 1] }));
+    // 최상위 한 번 · 펼친 그룹 한 번
+    await new Promise((r) => setTimeout(r, 30));
+    expect(queryFn.mock.calls.length).toBe(before + 2);
+    expect(result.current.expand.isLoading).toBe(false);
+  });
+
+  it("필터로 사라진 그룹의 행은 남지 않고, 필터를 풀면 펼친 채 돌아온다", async () => {
+    const { result, rerender, open, toggle } = setup();
+    await waitFor(() => expect(result.current.tree).toHaveLength(3));
+    toggle("S1");
+    toggle("S3");
+    await waitFor(() => expect(open()).toEqual({ S1: [1, 2], S3: [3] }));
+    rerender({ request: only("부산") });
+    await waitFor(() => expect(open()).toEqual({ S1: [2] }));
+    await waitFor(() => expect(result.current.rows.map((r) => r.idx)).toEqual([2]));
+    rerender({ request: BASE });
+    await waitFor(() => expect(open()).toEqual({ S1: [1, 2], S3: [3] }));
+  });
+
+  it("처음부터 펼친 표는 접은 그룹만 접힌 채고 새로 나온 그룹은 펼친다. 모두 접은 뒤에는 접힌 채다", async () => {
+    const { result, rerender, open, toggle } = setup(1);
+    rerender({ request: only("서울") });
+    await waitFor(() => expect(open()).toEqual({ S1: [1], S3: [3] }));
+    toggle("S1");
+    rerender({ request: BASE });
+    await waitFor(() => expect(open()).toEqual({ S3: [3], S5: [4] }));
+    act(() => result.current.expand.collapseAll());
+    rerender({ request: DESC });
+    await waitFor(() => expect(result.current.expand.isLoading).toBe(false));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(open()).toEqual({});
+  });
+
+  it("새 조건의 하위를 받지 못하면 앞 조건의 행을 남기지 않는다", async () => {
+    const { result, rerender, server, toggle } = setup();
+    await waitFor(() => expect(result.current.tree).toHaveLength(3));
+    toggle("S1");
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+    server.failRows = true;
+    rerender({ request: only("부산") });
+    await waitFor(() => expect(result.current.tree[0]!.isFailed).toBe(true));
+    expect(result.current.rows).toEqual([]);
+  });
+
+  it("묶는 기준을 바꾸면 처음 상태로 돌아간다", async () => {
+    const { result, rerender, open, toggle } = setup(1);
+    await waitFor(() => expect(open()).toEqual({ S1: [1, 2], S3: [3], S5: [4] }));
+    toggle("S1");
+    rerender({ request: { ...BASE, grouping: ["region"] } });
+    await waitFor(() => expect(open()).toEqual({ 부산: [2, 4], 서울: [1, 3] }));
+  });
+});
+
 describe("하위 받기 실패 — 빈 결과가 아니라 실패로 남는다", () => {
   const subNodes = (): TableResponse<Row> => ({
     data: [],

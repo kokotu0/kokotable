@@ -144,6 +144,8 @@ async function captureRequests(): Promise<Captured[]> {
     result.current.group.expand.toggle(result.current.group.tree[0]!.children![0]!.path);
   });
 
+  // 펼친 그룹은 조건이 바뀌면 하위도 다시 받는다 — 아래는 최상위 요청만 본다
+  act(() => result.current.group.expand.collapseAll());
   await step("10-aggregation-explicit", () => {
     // 중간값은 서버가 계산하지 않아 요청에서 빠진다(덤프는 sum·avg 만)
     result.current.search.patchParams({ aggregation: { amount: ["sum", "avg", "median"], status: ["count_distinct"] } });

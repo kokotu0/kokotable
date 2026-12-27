@@ -31,6 +31,8 @@ interface LoadedLevel<T> {
    */
   failed?: boolean;
   error?: unknown;
+  /** 앞 조건에서 받은 것 — 새 최상위가 온 뒤 다시 받을 때까지만 보인다 */
+  stale?: boolean;
   /** 실패한 받기의 offset — 다시 시도가 첫 배치인지 "더 보기" 인지 가른다 */
   failedOffset?: number;
 }
@@ -76,7 +78,7 @@ export interface UseServerGroupingOptions<T extends RowData> {
    * 마운트 뒤 첫 응답이 오면 이 깊이까지 펼쳐 받아 온다. 0·미지정이면 전부 접힌 채 시작한다.
    *
    * 단계 펼치기와 같은 경로(`targetDepth`)를 쓰므로 동시 요청 수 제한도 같다. **한 번만** 돈다 —
-   * 사용자가 접은 뒤 재조회가 와도 다시 펼치지 않는다(조건이 바뀌면 `requestRef` 가 상태를 비우고 그때 다시 한 번).
+   * 사용자가 접은 뒤 재조회가 와도 다시 펼치지 않는다. 필터 · 정렬이 바뀌면 새로 나온 그룹만 이 깊이까지 펼친다.
    */
   initialExpandDepth?: number;
   /**
@@ -182,16 +184,22 @@ export function useServerGrouping<T extends RowData>(
    * 첫 응답이 오면 `initialExpandDepth` 까지 펼친다.
    *
    * **한 번만** 돈다 — 사용자가 접은 뒤 백그라운드 재조회가 와도 다시 펼치지 않는다. 조건이 바뀌면
-   * `requestRef` 가 상태를 비우므로 그때 이 ref 도 풀어 다시 한 번 펼친다.
+   * 이 ref 를 풀어 새로 나온 그룹도 펼친다(사용자가 접은 그룹은 `closedRef` 가 막는다).
    */
   const initialExpandDone = useRef(false);
+  /** 모든 그룹에 적용할 깊이 — 모두 펼치기 · 모두 접기 · 단계 펼치기로 바뀐다. 없으면 `initialExpandDepth` */
+  const baseDepthRef = useRef<number | undefined>(undefined);
+  /** 그 깊이 안에서 사용자가 접은 그룹 — 조건이 바뀌어도 다시 펼치지 않는다 */
+  const closedRef = useRef(new Set<string>());
 
-  // 요청이 바뀌면(필터·정렬) 받아 둔 하위는 전부 무효다 — 안 버리면 새 조건에
-  // 맞지 않는 행이 펼친 그룹 아래 그대로 남는다
+  // 요청이 바뀌면(필터·정렬) 받아 둔 하위는 앞 조건의 것이다. 묶는 기준이 그대로면 펼침은 두고 하위만 다시 받는다
   const requestRef = useRef(request);
   // 아무것도 바꾸지 않고 '조회' 를 눌러도 요청은 새 객체다 — 맨 위 요청처럼 내용으로 본다. 접어 둔 그룹이 다시 펼쳐지지 않게
   const requestKey = useMemo(() => stableKey(request), [request]);
   const requestKeyRef = useRef(requestKey);
+  /** 같은 자료를 같은 기준으로 묶는가 — 바뀌면 펼침도 처음으로 돌아간다 */
+  const groupingKey = useMemo(() => stableKey([scope, grouping, transforms ?? null]), [scope, grouping, transforms]);
+  const groupingKeyRef = useRef(groupingKey);
   /** 진행 중인 재조회 묶음의 번호 — 바뀌면 남은 재조회를 멈춘다 */
   const refreshGeneration = useRef(0);
   /**
@@ -207,8 +215,22 @@ export function useServerGrouping<T extends RowData>(
     inFlightRef.current = new Set();
     // 조건이 바뀌면 초기 펼침도 다시 한 번
     initialExpandDone.current = false;
-    if (Object.keys(levels).length > 0) setLevels({});
-    if (expandedKeys.size > 0) setExpandedKeys(new Set());
+    if (groupingKeyRef.current !== groupingKey) {
+      groupingKeyRef.current = groupingKey;
+      baseDepthRef.current = undefined;
+      closedRef.current = new Set();
+      if (Object.keys(levels).length > 0) setLevels({});
+      if (expandedKeys.size > 0) setExpandedKeys(new Set());
+    } else if (Object.keys(levels).length > 0) {
+      // 펼친 하위는 새 것이 올 때까지 보인다 — 비우면 표가 줄었다 늘면서 보던 자리를 잃는다
+      const kept: Record<string, LoadedLevel<T>> = {};
+      for (const [key, level] of Object.entries(levels)) {
+        if (expandedKeys.has(key) && (level.nodes || level.rows)) {
+          kept[key] = { nodes: level.nodes, rows: level.rows, loaded: level.loaded, total: level.total, hasMore: false, pending: false, stale: true };
+        }
+      }
+      setLevels(kept);
+    }
     // 하던 단계 펼치기도 앞 조건의 것이다 — 남기면 새 그룹을 건너뛰거나, 새 최상위를 받지 못했을 때 끝나지 않는다
     if (targetDepth !== null) setTargetDepth(null);
     if (targetScope !== null) setTargetScope(null);
@@ -373,7 +395,8 @@ export function useServerGrouping<T extends RowData>(
         setLevels((prev) => ({
           ...prev,
           [key]: {
-            ...(prev[key] ?? { loaded: 0, hasMore: false }),
+            // 앞 조건의 행은 남기지 않는다 — 새 조건에 맞지 않는 행이 계속 보인다
+            ...(prev[key] && !prev[key].stale ? prev[key] : { loaded: 0, hasMore: false }),
             pending: false,
             failed: true,
             error,
@@ -387,6 +410,12 @@ export function useServerGrouping<T extends RowData>(
     [queryFn, batchSize, resolveLabel, cache, scope, staleTime],
   );
 
+  /** 앞 조건에서 "더 보기" 로 늘린 만큼 한 번에 받는다 — 펼친 길이를 지킨다 */
+  const refillLimit = useCallback(
+    (path: GroupPath) => Math.max(batchSize, levels[pathKey(path)]?.loaded ?? 0),
+    [batchSize, levels],
+  );
+
   const toggle = useCallback(
     (path: GroupPath) => {
       const key = pathKey(path);
@@ -394,6 +423,8 @@ export function useServerGrouping<T extends RowData>(
       // 업데이터를 두 번 부르면서 같은 경로를 offset 0 으로 두 번 받아 오고,
       // 그 두 응답이 이어붙어 하위 그룹이 한 벌씩 더 쌓인다(실측).
       const willExpand = !expandedKeys.has(key);
+      if (willExpand) closedRef.current.delete(key);
+      else closedRef.current.add(key);
       setExpandedKeys((prev) => {
         const next = new Set(prev);
         if (next.has(key)) next.delete(key);
@@ -471,7 +502,8 @@ export function useServerGrouping<T extends RowData>(
         if (!level || !expandedKeys.has(key)) continue;
         keep.add(key);
         // 받는 중인 것은 그 응답을 기다린다. "더 보기" 로 늘린 만큼 한 번에 다시 받아 펼친 길이를 지킨다
-        if (!level.pending) queue.push({ path: node.path, limit: Math.max(batchSize, level.loaded) });
+        // 앞 조건의 것(`stale`)은 아래 메우기 effect 가 받는다
+        if (!level.pending && !level.stale) queue.push({ path: node.path, limit: Math.max(batchSize, level.loaded) });
         if (node.children) walk(node.children);
       }
     };
@@ -500,12 +532,13 @@ export function useServerGrouping<T extends RowData>(
   const rootsPending = dataUpdatedAt === 0;
 
   useEffect(() => {
-    if (!enabled || rootsPending || initialExpandDepth <= 0) return;
+    const depth = baseDepthRef.current ?? initialExpandDepth;
+    if (!enabled || rootsPending || depth <= 0) return;
     if (initialExpandDone.current) return;
     if (roots.length === 0) return;
     initialExpandDone.current = true;
     setTargetScope(null);
-    setTargetDepth(Math.min(initialExpandDepth, grouping.length));
+    setTargetDepth(Math.min(depth, grouping.length));
   }, [enabled, rootsPending, request, initialExpandDepth, roots.length, grouping.length]);
 
   useEffect(() => {
@@ -522,9 +555,10 @@ export function useServerGrouping<T extends RowData>(
           continue;
         }
         const key = pathKey(node.path);
+        if (closedRef.current.has(key)) continue;
         need.add(key);
         const level = levels[key];
-        if (!level) toFetch.push(node.path);
+        if (!level || (level.stale && !level.pending)) toFetch.push(node.path);
         else if (level.pending) pending = true;
         else if (node.children) walk(node.children);
       }
@@ -538,30 +572,34 @@ export function useServerGrouping<T extends RowData>(
     });
     if (toFetch.length > 0) {
       // 한 번에 너무 많이 쏘지 않는다 — 받는 중인 것까지 세어 동시 4개, 나머지는 하나가 끝날 때 다음 effect 가 이어 받는다
-      for (const path of takeExpansionSlots(toFetch)) void fetchLevel(path, 0);
+      for (const path of takeExpansionSlots(toFetch)) void fetchLevel(path, 0, { limit: refillLimit(path) });
       return;
     }
     if (!pending) { setTargetDepth(null); setTargetScope(null); }
-  }, [targetDepth, targetScope, enabled, rootsPending, tree, levels, fetchLevel, takeExpansionSlots]);
+  }, [targetDepth, targetScope, enabled, rootsPending, tree, levels, fetchLevel, takeExpansionSlots, refillLimit]);
 
   /**
-   * 펼쳐져 있는데 레벨이 없는 경로를 받아 온다 — 배치 변경으로 레벨을 비웠을 때, 또는
-   * 외부에서 expandedKeys 만 바뀐 경우를 메운다(동시 4개).
+   * 펼쳐져 있는데 레벨이 없거나 앞 조건의 것인 경로를 받아 온다 — 필터 · 정렬이 바뀌었거나 배치 변경으로
+   * 레벨을 비웠을 때, 또는 외부에서 expandedKeys 만 바뀐 경우를 메운다(동시 4개).
    */
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || rootsPending) return;
     const toFetch: GroupPath[] = [];
     const walk = (nodes: Array<GroupTreeNode<T>>) => {
       for (const node of nodes) {
         if (!expandedKeys.has(pathKey(node.path))) continue;
         const level = levels[pathKey(node.path)];
-        if (!level) toFetch.push(node.path);
+        if (!level || level.stale) toFetch.push(node.path);
         else if (node.children) walk(node.children);
       }
     };
     walk(tree);
-    for (const path of takeExpansionSlots(toFetch)) void fetchLevel(path, 0);
-  }, [enabled, tree, levels, expandedKeys, fetchLevel, takeExpansionSlots]);
+    for (const path of takeExpansionSlots(toFetch)) void fetchLevel(path, 0, { limit: refillLimit(path) });
+    // 새 조건에서 사라진 그룹의 하위는 받을 일이 없다 — 남기면 `rows` 에 앞 조건의 행이 섞인다
+    if (toFetch.length === 0 && inFlightRef.current.size === 0 && Object.values(levels).some((level) => level.stale)) {
+      setLevels((prev) => Object.fromEntries(Object.entries(prev).filter(([, level]) => !level.stale)));
+    }
+  }, [enabled, rootsPending, tree, levels, expandedKeys, fetchLevel, takeExpansionSlots, refillLimit]);
 
   const isLoading = useMemo(
     () => targetDepth != null || Object.values(levels).some((level) => level.pending),
@@ -587,14 +625,21 @@ export function useServerGrouping<T extends RowData>(
     return depth;
   }, [tree, expandedKeys, grouping.length]);
 
+  /** 모든 그룹의 깊이를 새로 정한다 — 하나씩 접은 것은 잊는다 */
+  const setBaseDepth = useCallback((depth: number) => {
+    baseDepthRef.current = depth;
+    closedRef.current = new Set();
+  }, []);
+
   const expand = useMemo(
     (): ExpandState => ({
       isExpanded: (path) => expandedKeys.has(pathKey(path)),
       toggle,
       // 서버 모드의 "모두 펼치기" 는 모든 레벨을 받아 온다 — 배치(기본 100) 단위라 큰 트리는 여러 요청이 나간다
-      expandAll: () => { setTargetScope(null); setTargetDepth(grouping.length); },
-      collapseAll: () => { setTargetDepth(null); setTargetScope(null); setExpandedKeys(new Set()); },
+      expandAll: () => { setBaseDepth(grouping.length); setTargetScope(null); setTargetDepth(grouping.length); },
+      collapseAll: () => { setBaseDepth(0); setTargetDepth(null); setTargetScope(null); setExpandedKeys(new Set()); },
       expandToDepth: (depth) => {
+        setBaseDepth(Math.max(0, depth));
         setTargetScope(null);
         if (depth <= 0) { setTargetDepth(null); setExpandedKeys(new Set()); return; }
         const clamped = Math.min(depth, grouping.length);
@@ -616,6 +661,16 @@ export function useServerGrouping<T extends RowData>(
       },
       expandNodeToDepth: (path, depth) => {
         const clamped = Math.min(depth, grouping.length);
+        const mark = (nodes: Array<GroupTreeNode<T>>) => {
+          for (const node of nodes) {
+            if (isPathWithin(node.path, path)) {
+              if (node.depth >= clamped) closedRef.current.add(pathKey(node.path));
+              else closedRef.current.delete(pathKey(node.path));
+            }
+            if (node.children) mark(node.children);
+          }
+        };
+        mark(tree);
         // 범위 안에서 목표보다 깊은 키만 걷어내고, 얕은 것은 아래 effect 가 받아 오며 켠다. 범위 밖은 그대로
         setExpandedKeys((prev) => {
           const next = new Set(prev);
@@ -637,7 +692,7 @@ export function useServerGrouping<T extends RowData>(
       isLoading,
       levels: grouping,
     }),
-    [expandedKeys, toggle, tree, grouping, currentDepth, isLoading],
+    [expandedKeys, toggle, tree, grouping, currentDepth, isLoading, setBaseDepth],
   );
 
   const items = useMemo(
