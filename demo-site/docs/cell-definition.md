@@ -55,8 +55,25 @@ React Router 같은 라우터로 이동하려면 `<KokoTable contentProps={{ onN
 |---|---|
 | `renderedValue` | 이름과 형식을 적용한 내용. 감싸기만 할 때 씁니다. |
 | `value` | 원래 값 |
-| `row` | 행 전체 |
+| `row` | 행 전체. [그룹 이름](#그룹-이름)을 그릴 때는 묶은 열의 값만 있습니다. |
 | `rowIndex` · `columnId` | 행의 순서(0부터)와 열 ID |
+
+<a id="그룹-이름"></a>
+
+#### 그룹 이름도 이 함수가 그립니다
+
+이 열로 묶으면 그룹 줄의 이름도 같은 함수로 그립니다. 그룹은 여러 행을 모은 것이라 `row`에 묶은 열의 값만 있습니다. 그러니 **그 열의 값(`value`나 `renderedValue`)으로 그리세요.**
+
+```tsx no-check
+// 좋음: 셀도 그룹 이름도 16GB
+{ type: "number", key: "ramGB", header: "RAM", group: true, cell: { format: { unit: "GB" } } },
+{ type: "number", key: "ramGB", header: "RAM", group: true, cell: ({ value }) => <b>{value}GB</b> },
+
+// 나쁨: 옆 칸 row.ram은 그룹에 없습니다
+{ type: "number", key: "ramGB", header: "RAM", group: true, cell: ({ row }) => <b>{row.ram || "-"}</b> },
+```
+
+묶지 않은 칸을 읽거나 빈 내용을 돌려주면 그룹 이름은 `renderedValue`로 보이고, 개발 중에는 콘솔에 어느 칸을 읽었는지 나옵니다. 그룹 이름만 다르게 그리려면 `<KokoTable contentProps={{ renderGroupValue: ({ label, node }) => … }}>`를 쓰세요.
 
 <a id="칸이-값을-그리는-차례"></a>
 

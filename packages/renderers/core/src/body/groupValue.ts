@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { flexRender, type Column, type RowData } from "@tanstack/react-table";
+import { createElement, type ReactNode } from "react";
+import type { Column, RowData } from "@tanstack/react-table";
 import type {
   AggregateResult, AggregateValues, AggregationDef, AggregationId,
 } from "../../../../core/src/grouping/aggregate";
@@ -7,11 +7,13 @@ import { aggregations as defaultAggregations } from "../../../../core/src/groupi
 import type { OptionLabels } from "../../../../core/src/columns/optionLabels";
 import { localizeOptions } from "../../../../core/src/columns/optionLabels";
 import { aggRenderOf } from "../../../../core/src/columns/composite";
+import { cellText } from "../../../../core/src/columns/cellDecor";
 import { aggregationOf, columnDataType, columnValueKind, selectOptionsOf } from "../../../../core/src/columns/read";
 import type { Registry } from "../../../../core/src/registry";
 import type { GroupTreeNode } from "../../../../core/src/grouping/grouping";
 import { relabelBucket, type BucketLabel } from "../../../../core/src/grouping/transforms";
 import { groupColumnLabel } from "./columns";
+import { GroupName, groupedRow } from "./GroupName";
 
 /** depth 1단계당 들여쓰기 (MUI spacing 단위 — 8px). 그룹값 셀과 집계 셀에 같이 적용한다 */
 export const GROUP_DEPTH_INDENT = 2;
@@ -31,11 +33,10 @@ function isBooleanColumn<T extends RowData>(column: Column<T, unknown>): boolean
 }
 
 /**
- * 그룹값 라벨 — `node.label`(코어가 `selectOptions` 로 해석, `optionLabels` 로 코어 문구를 바꿈) → 컬럼 `cell` 렌더러 → 문자열.
+ * 그룹값 라벨 — `node.label`(코어가 `selectOptions` 로 해석, `optionLabels` 로 코어 문구를 바꿈) → 컬럼 `cell` 렌더러 → 값의 글자(`cellText`).
  *
- * `cell` 렌더러는 TanStack 셀 컨텍스트를 기대하므로 최소한의 모조 컨텍스트로 부른다 —
- * `row.original` 에는 현재 값과 조상 그룹 값을 넣어 상위 필드를 참조하는 렌더러도 동작한다.
- * 렌더러가 던지면 문자열로 물러선다.
+ * 그룹에는 행이 없다. `cell` 이 받는 `row` 에는 이 그룹과 조상 그룹의 값만 있고, 그 밖의 칸을 읽거나 던지거나
+ * 빈 내용을 돌려주면 값의 글자로 물러서고 개발 콘솔에 한 번 알린다(`GroupName`).
  *
  * @param node - 대상 그룹 노드.
  * @param column - 대상 열.
@@ -57,25 +58,21 @@ export function resolveGroupValue<T extends RowData>(
   }
   if (value === null || value === undefined || value === "") return optionLabels?.emptyOption ?? "(비어 있음)";
   const cellDef = column?.columnDef.cell;
-  if (column && typeof cellDef === "function") {
-    try {
-      const original = Object.fromEntries(node.path.map((step) => [step.key, step.value]));
-      original[node.groupKey] = value;
-      const ctx = {
-        getValue: () => value,
-        renderValue: () => value,
-        row: { original, index: 0, id: `group:${node.groupKey}` },
-        column,
-        cell: undefined,
-        table: undefined,
-      };
-      const rendered = flexRender(cellDef, ctx as never);
-      if (rendered !== null && rendered !== undefined && rendered !== "") return rendered;
-    } catch {
-      // 렌더러가 행 인스턴스를 요구하는 경우 — 문자열로 물러선다
-    }
-  }
-  return String(value);
+  const text = (column && cellText(column.columnDef, value, optionLabels)) || String(value);
+  if (!column || typeof cellDef !== "function") return text;
+  const missed = new Set<string>();
+  const context = {
+    getValue: () => value,
+    renderValue: () => value,
+    row: { original: groupedRow(node.path, missed), index: 0, id: `group:${node.groupKey}` },
+    column,
+    cell: undefined,
+    table: undefined,
+  };
+  return createElement(GroupName, {
+    key: column.id, columnId: column.id, missed, fallback: text,
+    draw: () => (cellDef as (ctx: unknown) => ReactNode)(context),
+  });
 }
 
 /** `aggRender`(`composite`, `aggRenderOf`) 가 받는 값 */

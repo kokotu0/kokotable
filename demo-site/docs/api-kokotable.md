@@ -116,7 +116,7 @@ interface CellRenderProps<T extends RowData, V = unknown>
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `value` | `V` | 해당 없음 (필수) | 셀에서 읽은 값. |
-| `row` | `T` | 해당 없음 (필수) | 셀에 해당하는 원본 행. |
+| `row` | `T` | 해당 없음 (필수) | 셀에 해당하는 원본 행. 그룹 이름을 그릴 때는 묶은 열의 값만 있다 — 다른 칸을 읽으면 그 이름은 `renderedValue` 로 보인다. |
 | `rowIndex` | `number` | 해당 없음 (필수) | 행의 0부터 시작하는 인덱스. |
 | `columnId` | `string` | 해당 없음 (필수) | 대상 열의 ID. |
 | `renderedValue` | `ReactNode` | 해당 없음 (필수) | 라벨과 포맷을 거친 글자 — 감싸기만 하는 렌더러는 이것을 그대로 쓴다 |

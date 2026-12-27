@@ -80,6 +80,10 @@ useKokoTable({ rows, columns, features: { group: true }, columnDefaults: { group
 - <a id="금액을-일정한-간격으로-묶기"></a>사용자는 그룹 설정(톱니 버튼)의 **묶는 단위**에서 바꿀 수 있습니다. 날짜 열에는 날짜 단위가 모두 나오고, 숫자 열에는 `transforms`에 적은 단위만 나옵니다. 알맞은 간격은 열마다 다르기 때문입니다. 원래 값과 간격을 오가게 하려면 `transform` 없이 `group: { transforms: ["range:5000", "range_100k"] }`처럼 적습니다.
 - `transforms`에 적은 `range_10k` ~ `range_100m`은 [피벗 설정 패널](pivot-panel.md#선택할-열-지정하기)에서도 고를 수 있습니다. `range:5000`처럼 직접 정한 간격은 피벗에서 쓸 수 없습니다.
 
+## 그룹 이름
+
+그룹 이름은 그 열의 셀과 같은 모양으로 나옵니다. `cell`을 직접 그렸다면 그룹 이름도 그 함수가 그립니다. 그룹에는 묶은 열의 값만 있으므로 `row`의 다른 칸이 아니라 `value`로 그리세요([셀 정의](../cell-definition.md#그룹-이름)).
+
 <a id="펼치기"></a>
 
 ## 그룹 펼치기
@@ -96,7 +100,7 @@ useKokoTable({ rows, columns, features: { group: true }, columnDefaults: { group
 
 그룹을 펼치는 순간 그 안의 행을 서버에서 받습니다. 한 번에 한 페이지 크기만큼 받고, 더 있으면 **더 보기** 줄이 나옵니다. 개수를 따로 정하려면 `<KokoProvider defaults={{ groupBatchSize: 50 }}>`을 쓰세요.
 
-필터나 정렬을 바꾸면 펼쳤던 그룹은 처음 상태로 돌아갑니다.
+필터나 정렬을 바꿔도 펼친 그룹은 펼친 채로 남고, 안의 행만 새 조건으로 다시 받습니다. 묶는 열이나 단위를 바꾸면 처음 상태로 돌아갑니다.
 
 <a id="펼침-상태-expandstate"></a>
 

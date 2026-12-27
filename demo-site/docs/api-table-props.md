@@ -111,7 +111,7 @@ interface CellContext<T extends RowData = any> extends CellRenderProps<T>
 | `href?` | `string` | 미기재 | `link` 슬롯에만 — `meta.link.to()` 결과를 `safeLinkHref` 로 거른 값. 안전하지 않은 주소면 `undefined` 다 (커스텀 `link` 슬롯은 이때 `<a>` 없이 글자만 그린다). |
 | `onNavigate?` | `(href: string, row: T, event: MouseEvent<HTMLAnchorElement>) => void` | 미기재 | `link` 슬롯에만 — `TableContent onNavigate` (SPA 라우터 연결). 없으면 일반 `<a href>` |
 | `value` | `unknown` | 해당 없음 (필수) | 셀에서 읽은 값. |
-| `row` | `T` | 해당 없음 (필수) | 셀에 해당하는 원본 행. |
+| `row` | `T` | 해당 없음 (필수) | 셀에 해당하는 원본 행. 그룹 이름을 그릴 때는 묶은 열의 값만 있다 — 다른 칸을 읽으면 그 이름은 `renderedValue` 로 보인다. |
 | `rowIndex` | `number` | 해당 없음 (필수) | 행의 0부터 시작하는 인덱스. |
 | `columnId` | `string` | 해당 없음 (필수) | 대상 열의 ID. |
 | `renderedValue` | `ReactNode` | 해당 없음 (필수) | 라벨과 포맷을 거친 글자 — 감싸기만 하는 렌더러는 이것을 그대로 쓴다 |

@@ -25,7 +25,7 @@ import { isBlank } from "../utils/getValue";
 export interface CellRenderProps<T extends RowData, V = unknown> {
   /** 셀에서 읽은 값. */
   value: V;
-  /** 셀에 해당하는 원본 행. */
+  /** 셀에 해당하는 원본 행. 그룹 이름을 그릴 때는 묶은 열의 값만 있다 — 다른 칸을 읽으면 그 이름은 `renderedValue` 로 보인다. */
   row: T;
   /** 행의 0부터 시작하는 인덱스. */
   rowIndex: number;

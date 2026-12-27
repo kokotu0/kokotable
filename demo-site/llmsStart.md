@@ -60,7 +60,7 @@ export default function App() {
 
 ### 그룹핑으로 원래 행 펼치기
 
-표 옵션에 `initial: { groupBy: ["state"] }`를 더하면 상태별로 묶여 시작합니다. 그룹을 펼치면 책이 보이고, 쪽수 열의 소계는 열의 `agg: "sum"`으로 정합니다. 그룹을 펼쳐 두려면 `initial.expand: 1`을 더합니다.
+표 옵션에 `initial: { groupBy: ["state"] }`를 더하면 상태별로 묶여 시작합니다. 그룹을 펼치면 책이 보이고, 쪽수 열의 소계는 열의 `agg: "sum"`으로 정합니다. 그룹을 펼쳐 두려면 `initial.expand: 1`을 더합니다. 그룹 이름도 그 열의 `cell` 함수가 그리는데 이때 `row`에는 묶은 열의 값만 있으니, `cell`은 `row`의 다른 칸이 아니라 `value`나 `renderedValue`로 그리세요([셀 정의](llms/cell-definition.md)).
 
 ### 피벗 표 만들기
 
