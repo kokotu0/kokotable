@@ -63,7 +63,7 @@ export default function Orders({ source, opts }: ExampleProps<OrderRow>) {
         <PresetBar presets={presets} scopes={["user"]} saveVariant="button" messages={{ empty: "피벗 보기만 저장합니다" }} />
       </div>
       <PivotConfigPanel table={table} spec={spec} onSpecChange={setSpec} pivot={pivot} mode={opts.mode} defaultFiltersOpen />
-      <PivotView exportable layoutPicker showAsPicker pivot={pivot} spec={spec} table={table} defaultView={opts.view} tableProps={{ maxHeight: 420 }} />
+      <PivotView exportable layoutPicker showAsPicker pivot={pivot} spec={spec} table={table} defaultView={opts.view} tableProps={{ maxHeight: 720 }} />
       <details style={{ width: "100%", minWidth: 0 }}>
         <summary>피벗 설정 · 결과{table.mode === "server" ? " · 마지막 서버 요청과 응답" : ""} JSON</summary>
         <pre style={{ maxHeight: 360, overflow: "auto" }}>
