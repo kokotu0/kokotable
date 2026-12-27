@@ -1,9 +1,9 @@
-import { StrictMode, createElement, type ReactNode } from "react";
+import { StrictMode, createElement, useMemo, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { defineColumns } from "../columns/defineColumns";
 import type { TableColumnDefs, TableRequest, TableResponse } from "kokotable";
-import type { GroupsResult } from "kokotable/engine";
+import type { GroupPath, GroupsResult } from "kokotable/engine";
 import { RequestCache } from "./requestCache";
 import { useServerGrouping } from "./useServerGrouping";
 import { useServerTableData } from "./useServerTableData";
@@ -731,6 +731,180 @@ describe("필터 · 정렬을 바꿔도 펼침을 지킨다", () => {
     toggle("S1");
     rerender({ request: { ...BASE, grouping: ["region"] } });
     await waitFor(() => expect(open()).toEqual({ 부산: [2, 4], 서울: [1, 3] }));
+  });
+});
+
+describe("조건을 바꿔 다시 받을 때의 요청 — 상한 · 동시 수 · 표시", () => {
+  const GROUPS = 10;
+  const PER_GROUP = 14;
+  const DB: Row[] = Array.from({ length: GROUPS * PER_GROUP }, (_, i) => ({
+    idx: i, status: `G${i % GROUPS}`, region: i % 2 ? "서울" : "부산", amount: i,
+  }));
+  interface Props { search?: string; by?: string[]; batchSize?: number; scope?: string; keep?: boolean }
+
+  /** 배포한 서버처럼 `limit` 이 상한을 넘으면 거절한다. `manual` 이면 하위 응답을 손으로 보낸다 */
+  function setup(first: Props = {}, cap = 8) {
+    const server = { manual: false, fail: false, running: 0, most: 0, aborted: 0, limits: [] as number[], waiting: [] as Array<() => void>, hold: undefined as Promise<void> | undefined };
+    const queryFn = async (request: TableRequest, context?: { signal?: AbortSignal }): Promise<TableResponse<Row>> => {
+      const grouping = request.grouping as Array<"status" | "region">;
+      const path = request.groupExpansion?.path ?? [];
+      const own = DB.filter((r) => (!request.globalFilter || r.idx % 2 === Number(request.globalFilter))
+        && path.every((step) => String(r[step.key as "status"]) === step.value));
+      if (path.length > 0) {
+        const { offset, limit } = request.groupExpansion!;
+        server.limits.push(limit!);
+        server.running += 1;
+        server.most = Math.max(server.most, server.running);
+        context?.signal?.addEventListener("abort", () => { server.aborted += 1; });
+        try {
+          if (server.manual) await new Promise<void>((resolve) => { server.waiting.push(resolve); });
+          else await new Promise((resolve) => setTimeout(resolve, 2));
+        } finally { server.running -= 1; }
+        if (limit! > cap) throw new Error("400 max_group_expansion_limit");
+        if (server.fail) throw new Error("끊김");
+        if (path.length === grouping.length) return { data: own.slice(offset, (offset ?? 0) + limit!), meta: { total_count: own.length }, groups: null };
+      } else await server.hold;
+      const key = grouping[path.length]!;
+      const values = [...new Set(own.map((r) => r[key]))].sort();
+      return { data: [], meta: { total_count: values.length }, groups: { nodes: values.map((v) => ({
+        group_key: key, group_value: v, count: own.filter((r) => r[key] === v).length, aggregates: {},
+      })) } };
+    };
+    const cache = new RequestCache();
+    const view = renderHook(({ search, by = ["status"], batchSize = 4, scope = "orders", keep }: Props) => {
+      const request = useMemo((): TableRequest => (
+        { pagination: { pageIndex: 0, pageSize: 100 }, grouping: by, ...(search && { globalFilter: search }) }
+      ), [search, by.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+      const queryKey = useMemo(() => [scope], [scope]);
+      const data = useServerTableData<Row>({ request, queryFn, cache, queryKey, keepPreviousData: keep });
+      return useServerGrouping<Row>({
+        request, queryFn, grouping: request.grouping!, columns, cache, batchSize, queryKey, keepPreviousData: keep,
+        headers: data.groups, dataUpdatedAt: data.updatedAt,
+      });
+    }, { initialProps: first });
+    const group = () => view.result.current;
+    const status = (value: string): GroupPath => [{ key: "status", value }];
+    const settled = () => waitFor(() => {
+      expect(group().tree.length).toBeGreaterThan(0);
+      expect(group().expand.isLoading).toBe(false);
+      expect(server.running).toBe(0);
+    });
+    return { ...view, server, group, status, settled, cache };
+  }
+
+  it("더 보기로 늘린 그룹도 배치 크기씩 나눠 받아 길이를 지킨다 — 조건을 바꿀 때와 저장 뒤 모두", async () => {
+    const { server, group, status, settled, rerender, cache } = setup();
+    await settled();
+    act(() => group().expand.toggle(status("G0")));
+    await settled();
+    for (let i = 0; i < 2; i += 1) { act(() => group().loadMore(status("G0"))); await settled(); }
+    expect(group().tree[0]!.rows).toHaveLength(12);
+
+    act(() => cache.invalidate());
+    await waitFor(() => expect(server.limits).toHaveLength(6));
+    await settled();
+    expect(group().tree[0]!.rows).toHaveLength(12);
+
+    rerender({ search: "0" });
+    await waitFor(() => expect(group().tree).toHaveLength(5));
+    await settled();
+    expect(group().isGroupFailed(status("G0"))).toBe(false);
+    expect(group().tree[0]!.rows).toHaveLength(12);
+    expect(group().tree[0]!.hasMore).toBe(true);
+    expect(new Set(server.limits)).toEqual(new Set([4]));
+  });
+
+  it("조건을 빠르게 이어 바꿔도 하위 요청은 끊지 못한 것까지 세어 4개를 넘지 않고, 앞의 것이 끝나면 이어 받는다", async () => {
+    const { server, group, settled, rerender } = setup();
+    await settled();
+    act(() => group().expand.expandAll());
+    await settled();
+    server.manual = true;
+    server.most = 0;
+    for (const search of ["0", "1", "0", "1", undefined]) {
+      rerender({ search });
+      await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    }
+    expect(server.most).toBe(4);
+    expect(server.aborted).toBeGreaterThan(0);
+    await waitFor(async () => {
+      await act(async () => { for (const finish of server.waiting.splice(0)) finish(); });
+      expect(group().expand.isLoading).toBe(false);
+    });
+    expect(server.most).toBe(4);
+    expect(group().tree.map((node) => node.rows?.length)).toEqual(Array.from({ length: GROUPS }, () => 4));
+  });
+
+  it("새 최상위 아래의 앞 행은 모두 받는 중으로 보이고 고를 수 없는 행으로 알린다", async () => {
+    const { server, group, settled, rerender } = setup();
+    await settled();
+    act(() => group().expand.expandAll());
+    await settled();
+    expect(group().staleRows.size).toBe(0);
+    server.manual = true;
+    rerender({ search: "0" });
+    await waitFor(() => expect(group().tree).toHaveLength(5));
+    expect(group().tree.every((node) => node.isPending)).toBe(true);
+    expect(group().rows.every((row) => group().staleRows.has(row))).toBe(true);
+    expect(group().expand.isLoading).toBe(true);
+    server.manual = false;
+    await act(async () => { for (const finish of server.waiting.splice(0)) finish(); });
+    await settled();
+    expect(group().staleRows.size).toBe(0);
+  });
+
+  it("쪽 크기가 바뀌거나 앞서 실패한 그룹도, 새 최상위를 기다리는 동안 비어 보이지 않는다", async () => {
+    const { server, group, status, settled, rerender } = setup();
+    await settled();
+    act(() => group().expand.toggle(status("G0")));
+    await settled();
+    server.fail = true;
+    act(() => group().expand.toggle(status("G2")));
+    await waitFor(() => expect(group().isGroupFailed(status("G2"))).toBe(true));
+    server.fail = false;
+    let release = () => {};
+    server.hold = new Promise((resolve) => { release = resolve; });
+    rerender({ search: "0", batchSize: 6 });
+    expect(group().tree[0]!.rows).toHaveLength(4);
+    expect(group().items.filter((item) => item.type === "pending").map((item) => item.path)).toEqual([status("G2")]);
+    await act(async () => release());
+    await waitFor(() => expect(group().tree).toHaveLength(5));
+    await settled();
+    expect(group().tree.slice(0, 2).map((node) => node.rows?.length)).toEqual([6, 6]);
+  });
+
+  it("하위 펼치기는 접어 둔 그룹 속에서 앞서 접은 하위 그룹도 펼친다", async () => {
+    const by = ["status", "region"];
+    const { group, status, settled, rerender } = setup({ by });
+    await settled();
+    act(() => group().expand.toggle(status("G0")));
+    await settled();
+    const inner = group().tree[0]!.children![0]!.path;
+    act(() => group().expand.toggle(inner));
+    await settled();
+    act(() => group().expand.toggle(inner));
+    act(() => group().expand.toggle(status("G0")));
+    rerender({ by, search: "0" });
+    await waitFor(() => expect(group().tree).toHaveLength(5));
+    await settled();
+    act(() => group().expand.expandNodeToDepth!(status("G0"), 2));
+    await settled();
+    expect(group().expand.isExpanded(inner)).toBe(true);
+  });
+
+  it.each<[string, Props]>([
+    ["범위가 바뀌면", { scope: "other" }],
+    ["keepPreviousData 가 false 면", { search: "0", keep: false }],
+  ])("%s 앞 행을 보이지 않는다 — 하위를 받지 못해도", async (_name, next) => {
+    const { server, group, status, settled, rerender } = setup({ keep: next.keep });
+    await settled();
+    act(() => group().expand.toggle(status("G0")));
+    await settled();
+    server.fail = true;
+    rerender(next);
+    expect(group().rows).toEqual([]);
+    await waitFor(() => expect(group().isGroupFailed(status("G0"))).toBe(true));
+    expect(group().rows).toEqual([]);
   });
 });
 

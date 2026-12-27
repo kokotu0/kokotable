@@ -1,3 +1,4 @@
+import { toggleAllRows } from "../rows/rowModel";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { defineColumns } from "../columns/defineColumns";
@@ -405,6 +406,35 @@ it("펼친 두 그룹에 함께 나온 행을 고르면 고른 행은 한 번만
   await waitFor(() => expect(result.current.tanstack.getCoreRowModel().rows).toHaveLength(2));
   act(() => { result.current.selection.set(["1"]); });
   expect(result.current.selection.rows).toEqual([ALL[0]]);
+});
+
+it("새 조건의 그룹 아래에 남은 앞 조건의 행은 고르지 않는다 — 모두 선택해도 사라질 행의 id 가 남지 않는다", async () => {
+  let release: (() => void) | undefined;
+  let manual = false;
+  const getRows = async (request: TableRequest): Promise<TableResponse<Row>> => {
+    if (request.groupExpansion?.path.length) {
+      if (manual) await new Promise<void>((resolve) => { release = resolve; });
+      return { data: request.globalFilter ? [ALL[1]!] : [ALL[0]!], meta: { total_count: 1 } };
+    }
+    return { data: [], meta: { total_count: 1 }, groups: { nodes: [
+      { group_key: "status", group_value: "의자", count: request.globalFilter ? 2 : 1, aggregates: {} },
+    ] } };
+  };
+  const { result } = renderHook(() => useKokoTable<Row>({
+    getRows, columns, select: true, features: { group: true }, apply: "instant", initial: { groupBy: ["status"], expand: 1 },
+  }));
+  const rows = () => result.current.tanstack.getCoreRowModel().rows.map((row) => row.original);
+  await waitFor(() => expect(rows()).toEqual([ALL[0]]));
+  manual = true;
+  act(() => { result.current.search.set("가"); });
+  await waitFor(() => expect(release).toBeDefined());
+  expect(rows()).toEqual([ALL[0]]);
+  act(() => { toggleAllRows(result.current.tanstack, true); });
+  expect(result.current.selection.ids).toEqual([]);
+  await act(async () => release!());
+  await waitFor(() => expect(rows()).toEqual([ALL[1]]));
+  act(() => { toggleAllRows(result.current.tanstack, true); });
+  expect(result.current.selection.ids).toHaveLength(1);
 });
 
 describe("하위 펼치기와 조건 변경", () => {

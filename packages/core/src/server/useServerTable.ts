@@ -169,6 +169,7 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
     // 하위 펼치기도 루트와 같은 관리자 · 키 공간을 쓴다
     cache,
     queryKey,
+    keepPreviousData: server.keepPreviousData,
   });
 
   // 그룹 노드 응답은 `data` 가 비어 있다 — 펼쳐서 받아 온 말단 행을 3층에 실어야
@@ -178,7 +179,7 @@ export function useServerTable<T extends RowData>(definition: TableDefinition<T>
     [serverData, grouped, group.rows],
   );
 
-  const { table, tableColumns, setTableColumns } = useDefinitionTable({ definition, search, data });
+  const { table, tableColumns, setTableColumns } = useDefinitionTable({ definition, search, data, lockedRows: grouped && group.staleRows.size > 0 ? group.staleRows : undefined });
 
   // 적은 줄 알면 전처럼 한 번에 묻는다. 묶은 표의 건수는 그룹 수라 행이 얼마인지 모른다
   const many = grouped || (!hasUnknownTotal(serverData.meta) && serverData.total > FETCH_ALL_BLOCK);

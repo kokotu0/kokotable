@@ -33,13 +33,17 @@ interface LoadedLevel<T> {
   error?: unknown;
   /** 앞 조건에서 받은 것 — 새 최상위가 온 뒤 다시 받을 때까지만 보인다 */
   stale?: boolean;
+  /** 같은 조건의 새 최상위가 와서 조용히 다시 받을 것 */
+  refresh?: boolean;
+  /** 다시 받을 때 채울 개수 — "더 보기" 로 늘린 길이를 지킨다. 없으면 한 배치 */
+  refill?: number;
   /** 실패한 받기의 offset — 다시 시도가 첫 배치인지 "더 보기" 인지 가른다 */
   failedOffset?: number;
 }
 
 interface FetchLevelOptions {
-  /** 한 번에 받을 개수. 미지정이면 배치 크기 */
-  limit?: number;
+  /** 이만큼 찰 때까지 배치 크기씩 이어 받는다 — 서버가 한 번에 주는 수에 상한이 있어 한 요청으로 받지 않는다 */
+  upTo?: number;
   /** 재조회용 — pending 을 켜지 않아 받아 둔 하위가 새 것이 올 때까지 그대로 보인다 */
   silent?: boolean;
 }
@@ -89,6 +93,8 @@ export interface UseServerGroupingOptions<T extends RowData> {
    */
   cache?: RequestCache;
   queryKey?: readonly unknown[];
+  /** 조건이 바뀌어 다시 받는 동안 펼친 그룹의 앞 행을 보인다 (루트 조회의 `keepPreviousData` 와 같은 값) @default true */
+  keepPreviousData?: boolean;
   /** 하위 레벨 결과의 신선도. 미지정이면 루트 조회와 같은 기본값 */
   staleTime?: number;
 }
@@ -107,6 +113,8 @@ export interface ServerGroupingResult<T extends RowData> {
    * 행이 조용히 빈 채로 남는다.
    */
   rows: T[];
+  /** `rows` 가운데 앞 조건의 것 — 새 최상위 아래에서 다시 받는 중이라 곧 바뀐다. 고를 수 없게 한다 */
+  staleRows: ReadonlySet<T>;
   /** 그룹 펼침 상태와 단계별 펼침 API. */
   expand: ExpandState;
   /** "더 보기" — 그 경로의 하위를 배치만큼 더 받는다 */
@@ -153,7 +161,7 @@ export function useServerGrouping<T extends RowData>(
 ): ServerGroupingResult<T> {
   const {
     request, queryFn, grouping, columns, labelOf, headers, dataUpdatedAt, batchSize = DEFAULT_BATCH,
-    queryKey, staleTime = DEFAULT_TABLE_STALE_TIME, initialExpandDepth = 0,
+    queryKey, staleTime = DEFAULT_TABLE_STALE_TIME, initialExpandDepth = 0, keepPreviousData = true,
   } = options;
   const ownCache = useRequestCache();
   const cache = options.cache ?? ownCache;
@@ -189,60 +197,78 @@ export function useServerGrouping<T extends RowData>(
   const initialExpandDone = useRef(false);
   /** 모든 그룹에 적용할 깊이 — 모두 펼치기 · 모두 접기 · 단계 펼치기로 바뀐다. 없으면 `initialExpandDepth` */
   const baseDepthRef = useRef<number | undefined>(undefined);
-  /** 그 깊이 안에서 사용자가 접은 그룹 — 조건이 바뀌어도 다시 펼치지 않는다 */
-  const closedRef = useRef(new Set<string>());
+  /** 그 깊이 안에서 사용자가 접은 그룹(키 → 경로) — 조건이 바뀌어도 다시 펼치지 않는다 */
+  const closedRef = useRef(new Map<string, GroupPath>());
 
   // 요청이 바뀌면(필터·정렬) 받아 둔 하위는 앞 조건의 것이다. 묶는 기준이 그대로면 펼침은 두고 하위만 다시 받는다
   const requestRef = useRef(request);
   // 아무것도 바꾸지 않고 '조회' 를 눌러도 요청은 새 객체다 — 맨 위 요청처럼 내용으로 본다. 접어 둔 그룹이 다시 펼쳐지지 않게
   const requestKey = useMemo(() => stableKey(request), [request]);
   const requestKeyRef = useRef(requestKey);
-  /** 같은 자료를 같은 기준으로 묶는가 — 바뀌면 펼침도 처음으로 돌아간다 */
-  const groupingKey = useMemo(() => stableKey([scope, grouping, transforms ?? null]), [scope, grouping, transforms]);
+  /** 같은 기준으로 묶는가 — 바뀌면 펼침도 처음으로 돌아간다 */
+  const groupingKey = useMemo(() => stableKey([grouping, transforms ?? null]), [grouping, transforms]);
   const groupingKeyRef = useRef(groupingKey);
-  /** 진행 중인 재조회 묶음의 번호 — 바뀌면 남은 재조회를 멈춘다 */
-  const refreshGeneration = useRef(0);
+  const scopeRef = useRef(scope);
+  const batchRef = useRef(batchSize);
+  /** 조건 · 범위 · 배치가 바뀔 때마다 오른다 — 앞 세대의 응답은 버린다 */
+  const epochRef = useRef(0);
   /**
-   * 지금 받는 중인 경로 — 단계 펼치기 · 빈 레벨 메우기가 "동시 4개" 를 지키려고 센다.
+   * 나가 있는 하위 요청 — 단계 펼치기 · 메우기가 "동시 4개" 를 지키려고 센다.
    * 상태(`levels[key].pending`)는 다음 렌더에야 보이므로 같은 렌더의 두 effect 가 따로 4개씩 쏘지 않게 ref 로 둔다.
-   * 레벨을 비울 때는 새 것으로 바꾼다 — 옛 요청의 경로가 남으면 새 조건의 같은 경로를 받지 않는다.
+   * 앞 세대의 것도 끝날 때까지 센다 — 끊는 신호를 듣지 않는 조회 함수면 서버에서 아직 돌고 있다.
    */
-  const inFlightRef = useRef(new Set<string>());
-  if (requestKeyRef.current !== requestKey) {
+  const inFlightRef = useRef(new Set<{ key: string; epoch: number; request?: string }>());
+  /** 앞 세대의 요청이 끝나 자리가 났다 — 상태를 바꾸지 않는 끝이라 메우기를 따로 깨운다 */
+  const [woken, wake] = useState(0);
+  const isInFlight = (key: string) => [...inFlightRef.current].some((item) => item.key === key && item.epoch === epochRef.current);
+
+  /** 펼친 하위를 앞 조건의 것으로 표시해 남긴다 — 비우면 표가 줄었다 늘면서 보던 자리를 잃는다. 접힌 것은 버린다 */
+  const markStale = (refill: boolean) => {
+    const kept: Record<string, LoadedLevel<T>> = {};
+    for (const [key, level] of Object.entries(levels)) {
+      if (!expandedKeys.has(key)) continue;
+      kept[key] = {
+        nodes: level.nodes, rows: level.rows, loaded: level.loaded, total: level.total, hasMore: false, pending: false, stale: true,
+        refill: refill ? Math.max(level.refill ?? 0, level.loaded) : undefined,
+      };
+    }
+    return kept;
+  };
+  const requestChanged = requestKeyRef.current !== requestKey;
+  const scopeChanged = scopeRef.current !== scope;
+  // 배치 크기가 바뀌면 받아 둔 레벨은 옛 배치로 잘린 것이다 — 새 배치 하나로 다시 받는다(즉시 반영)
+  const batchChanged = batchRef.current !== batchSize;
+  if (requestChanged || scopeChanged || batchChanged) {
     requestKeyRef.current = requestKey;
     requestRef.current = request;
-    refreshGeneration.current += 1;
-    inFlightRef.current = new Set();
-    // 조건이 바뀌면 초기 펼침도 다시 한 번
-    initialExpandDone.current = false;
-    if (groupingKeyRef.current !== groupingKey) {
-      groupingKeyRef.current = groupingKey;
-      baseDepthRef.current = undefined;
-      closedRef.current = new Set();
-      if (Object.keys(levels).length > 0) setLevels({});
-      if (expandedKeys.size > 0) setExpandedKeys(new Set());
-    } else if (Object.keys(levels).length > 0) {
-      // 펼친 하위는 새 것이 올 때까지 보인다 — 비우면 표가 줄었다 늘면서 보던 자리를 잃는다
-      const kept: Record<string, LoadedLevel<T>> = {};
-      for (const [key, level] of Object.entries(levels)) {
-        if (expandedKeys.has(key) && (level.nodes || level.rows)) {
-          kept[key] = { nodes: level.nodes, rows: level.rows, loaded: level.loaded, total: level.total, hasMore: false, pending: false, stale: true };
-        }
-      }
-      setLevels(kept);
-    }
-    // 하던 단계 펼치기도 앞 조건의 것이다 — 남기면 새 그룹을 건너뛰거나, 새 최상위를 받지 못했을 때 끝나지 않는다
-    if (targetDepth !== null) setTargetDepth(null);
-    if (targetScope !== null) setTargetScope(null);
-  }
-  // 배치 크기가 바뀌면 받아 둔 레벨은 옛 배치로 잘린 것이다 — 비우고, 펼쳐진 경로는 아래 effect 가 새 배치로 다시 받는다(즉시 반영)
-  const batchRef = useRef(batchSize);
-  if (batchRef.current !== batchSize) {
+    scopeRef.current = scope;
     batchRef.current = batchSize;
-    refreshGeneration.current += 1;
-    inFlightRef.current = new Set();
-    if (Object.keys(levels).length > 0) setLevels({});
+    epochRef.current += 1;
+    const regrouped = groupingKeyRef.current !== groupingKey;
+    groupingKeyRef.current = groupingKey;
+    // 범위가 바뀌면 다른 자료다 — 앞 행을 보이지 않는다
+    const drop = regrouped || scopeChanged || !keepPreviousData;
+    if (Object.keys(levels).length > 0) setLevels(drop ? {} : markStale(!batchChanged));
+    if (regrouped) {
+      baseDepthRef.current = undefined;
+      closedRef.current = new Map();
+      if (expandedKeys.size > 0) setExpandedKeys(new Set());
+    }
+    if (requestChanged || scopeChanged) {
+      // 조건이 바뀌면 초기 펼침도 다시 한 번
+      initialExpandDone.current = false;
+      // 하던 단계 펼치기도 앞 조건의 것이다 — 남기면 새 그룹을 건너뛰거나, 새 최상위를 받지 못했을 때 끝나지 않는다
+      if (targetDepth !== null) setTargetDepth(null);
+      if (targetScope !== null) setTargetScope(null);
+    }
   }
+  // 앞 세대의 하위 요청을 끊는다 — 아래의 받기 effect 보다 먼저 돈다
+  useEffect(() => {
+    for (const item of inFlightRef.current) if (item.epoch !== epochRef.current && item.request) cache.abort(item.request);
+  }, [cache, requestKey, scope, batchSize]);
+
+  /** 조건이 바뀌어 이전 최상위를 잠시 보이는 중 — 곧 사라질 그룹의 하위를 받지 않고, 새 최상위가 오면 펼친다 */
+  const rootsPending = dataUpdatedAt === 0;
 
   /** 서버 응답 `groups.nodes` → 최상위 노드 */
   const roots = useMemo((): Array<GroupTreeNode<T>> => {
@@ -281,11 +307,12 @@ export function useServerGrouping<T extends RowData>(
         hasMore: level.hasMore,
         loadedCount: level.loaded,
         totalCount: level.total,
-        isPending: level.pending,
+        // 새 최상위 아래의 앞 행은 모두 받는 중으로 보인다. 최상위를 기다리는 동안은 표 전체가 받는 중이다
+        isPending: level.pending || (!!level.stale && (!rootsPending || (!level.nodes && !level.rows))),
         isFailed: level.failed,
       };
     },
-    [levels],
+    [levels, rootsPending],
   );
 
   const tree = useMemo(() => (enabled ? roots.map(attach) : []), [enabled, roots, attach]);
@@ -294,6 +321,8 @@ export function useServerGrouping<T extends RowData>(
    * 이 시각보다 먼저 받은 하위 결과는 staleTime 안이어도 다시 받는다 — 최상위가 새로 왔는데 하위만
    * 옛 결과로 그리면 그룹 머리의 개수·집계와 그 아래 행이 어긋난다.
    */
+  const rootVersion: unknown = dataUpdatedAt !== undefined ? dataUpdatedAt : headers;
+  const rootVersionRef = useRef(rootVersion);
   const freshAfterRef = useRef(typeof dataUpdatedAt === "number" ? dataUpdatedAt : 0);
   // 하위 요청도 맨 위 요청과 같이 서버가 모르는 집계를 뺀다(같은 레지스트리)
   const aggregationRegistry = useAggregationRegistry();
@@ -302,17 +331,17 @@ export function useServerGrouping<T extends RowData>(
 
   /** 받는 중인 것을 빼고 새로 보낼 경로 — 동시 요청이 `EXPANSION_CONCURRENCY` 를 넘지 않게 자른다 */
   const takeExpansionSlots = useCallback((paths: GroupPath[]): GroupPath[] => {
-    const inFlight = inFlightRef.current;
-    const free = Math.max(0, EXPANSION_CONCURRENCY - inFlight.size);
-    return paths.filter((path) => !inFlight.has(pathKey(path))).slice(0, free);
+    const free = Math.max(0, EXPANSION_CONCURRENCY - inFlightRef.current.size);
+    return paths.filter((path) => !isInFlight(pathKey(path))).slice(0, free);
   }, []);
 
   const fetchLevel = useCallback(
     async (path: GroupPath, offset: number, fetchOptions: FetchLevelOptions = {}) => {
       const key = pathKey(path);
-      const limit = fetchOptions.limit ?? batchSize;
-      const inFlight = inFlightRef.current;
-      inFlight.add(key);
+      const epoch = epochRef.current;
+      const rootVersionAtStart = rootVersionRef.current;
+      const flight: { key: string; epoch: number; request?: string } = { key, epoch };
+      inFlightRef.current.add(flight);
       const startedRequest = requestRef.current;
       if (!fetchOptions.silent) {
         setLevels((prev) => ({
@@ -321,44 +350,57 @@ export function useServerGrouping<T extends RowData>(
         }));
       }
       // 조건·배치가 바뀌는 사이에 끝난 응답은 버린다 — 비운 상태에 옛 조건의 하위가 다시 들어간다
-      const outdated = () => requestRef.current !== startedRequest || batchRef.current !== batchSize;
+      const outdated = () => epochRef.current !== epoch;
 
       try {
-        // 백엔드 `GroupExpansion` — path 깊이로 노드/말단을 가른다.
-        const wire = toWireRequest({
-          ...startedRequest,
-          groupExpansion: { path: [...path], offset, limit },
-        }, { aggregations: aggregationRegistryRef.current });
-        // 루트와 **같은 키 모양**으로 관리자를 태운다 — 같은 경로 · offset 의 동시 요청이 합쳐지고,
-        // 언마운트하면 관리자가 받는 중인 것을 끊는다. 최상위가 새로 온 뒤(freshAfter)에는 앞서 받은 것을 쓰지 않는다
-        const fullKey = stableKey([scope, wire]);
-        const cached = cache.peek<TableResponse<T>>(fullKey);
-        const fresh = cached?.data !== undefined && !cached.promise && cached.updatedAt > freshAfterRef.current
-          && Date.now() - cached.updatedAt < staleTime;
-        const response = fresh ? cached.data! : await cache.fetch(fullKey, (signal) => queryFn(wire, { signal }));
-        if (outdated()) return;
+        const nodes: Array<GroupTreeNode<T>> = [];
+        const rows: T[] = [];
+        let loaded = offset;
+        let total: number | undefined;
+        let hasMore = false;
+        let received = 0;
+        do {
+          // 백엔드 `GroupExpansion` — path 깊이로 노드/말단을 가른다.
+          const wire = toWireRequest({
+            ...startedRequest,
+            groupExpansion: { path: [...path], offset: loaded, limit: batchSize },
+          }, { aggregations: aggregationRegistryRef.current });
+          // 루트와 **같은 키 모양**으로 관리자를 태운다 — 같은 경로 · offset 의 동시 요청이 합쳐지고,
+          // 언마운트하면 관리자가 받는 중인 것을 끊는다. 최상위가 새로 온 뒤(freshAfter)에는 앞서 받은 것을 쓰지 않는다
+          const fullKey = stableKey([scope, wire]);
+          const cached = cache.peek<TableResponse<T>>(fullKey);
+          const fresh = cached?.data !== undefined && !cached.promise && cached.updatedAt > freshAfterRef.current
+            && Date.now() - cached.updatedAt < staleTime;
+          flight.request = fullKey;
+          const response = fresh ? cached.data! : await cache.fetch(fullKey, (signal) => queryFn(wire, { signal }));
+          if (outdated()) return;
 
-        const nodes = (response.groups?.nodes ?? []).map((node): GroupTreeNode<T> => ({
-          groupKey: node.group_key,
-          groupValue: node.group_value,
-          label: resolveLabel(node.group_key, node.group_value),
-          transform: transforms?.[node.group_key],
-          count: node.count,
-          aggregates: toAggregates(node.aggregates),
-          path: [...path, { key: node.group_key, value: node.group_value }],
-          depth: path.length,
-        }));
-        const rows = response.data ?? [];
-        const received = nodes.length > 0 ? nodes.length : rows.length;
-        // 백엔드는 has_more 를 주지 않는다 — `meta.total_count`(그 레벨의 전체
-        // 노드/행 수, 그룹 노드는 `_total` 윈도우 값)로 판정하고, 없으면 배치 크기로 추정한다
-        const total = response.meta?.total_count ?? undefined;
+          const levelNodes = response.groups?.nodes ?? [];
+          for (const node of levelNodes) {
+            nodes.push({
+              groupKey: node.group_key,
+              groupValue: node.group_value,
+              label: resolveLabel(node.group_key, node.group_value),
+              transform: transforms?.[node.group_key],
+              count: node.count,
+              aggregates: toAggregates(node.aggregates),
+              path: [...path, { key: node.group_key, value: node.group_value }],
+              depth: path.length,
+            });
+          }
+          rows.push(...(response.data ?? []));
+          received = levelNodes.length > 0 ? levelNodes.length : (response.data ?? []).length;
+          loaded += received;
+          // 백엔드는 has_more 를 주지 않는다 — `meta.total_count`(그 레벨의 전체
+          // 노드/행 수, 그룹 노드는 `_total` 윈도우 값)로 판정하고, 없으면 배치가 가득 찼는지로 추정한다
+          total = response.meta?.total_count ?? undefined;
+          hasMore = total != null ? loaded < total : received === batchSize;
+        } while (hasMore && received > 0 && loaded < (fetchOptions.upTo ?? 0));
 
         setLevels((prev) => {
           const before = prev[key];
           // 이어받기는 받아 둔 끝에서 시작한 응답만 붙인다 — 같은 배치가 두 번 와도 한 벌만 남는다
           if (offset > 0 && (before?.loaded ?? 0) !== offset) return prev;
-          const loaded = offset + received;
           return {
             ...prev,
             [key]: {
@@ -381,10 +423,11 @@ export function useServerGrouping<T extends RowData>(
                     ? [...(before?.rows ?? []), ...rows]
                     : before?.rows,
               loaded,
-              total: total ?? undefined,
-              // 총 개수를 모르면 배치가 가득 찼는지로 판단한다
-              hasMore: total != null ? loaded < total : received === limit,
+              total,
+              hasMore,
               pending: false,
+              // 조용히 받는 사이에 최상위가 또 새로 왔으면 이 응답도 옛 것이다 — 한 번 더 받는다
+              ...(fetchOptions.silent && !Object.is(rootVersionRef.current, rootVersionAtStart) && { refresh: true, refill: loaded }),
             },
           };
         });
@@ -398,22 +441,18 @@ export function useServerGrouping<T extends RowData>(
             // 앞 조건의 행은 남기지 않는다 — 새 조건에 맞지 않는 행이 계속 보인다
             ...(prev[key] && !prev[key].stale ? prev[key] : { loaded: 0, hasMore: false }),
             pending: false,
+            refresh: false,
             failed: true,
             error,
             failedOffset: offset,
           },
         }));
       } finally {
-        inFlight.delete(key);
+        inFlightRef.current.delete(flight);
+        if (outdated()) wake((n) => n + 1);
       }
     },
     [queryFn, batchSize, resolveLabel, cache, scope, staleTime],
-  );
-
-  /** 앞 조건에서 "더 보기" 로 늘린 만큼 한 번에 받는다 — 펼친 길이를 지킨다 */
-  const refillLimit = useCallback(
-    (path: GroupPath) => Math.max(batchSize, levels[pathKey(path)]?.loaded ?? 0),
-    [batchSize, levels],
   );
 
   const toggle = useCallback(
@@ -424,7 +463,7 @@ export function useServerGrouping<T extends RowData>(
       // 그 두 응답이 이어붙어 하위 그룹이 한 벌씩 더 쌓인다(실측).
       const willExpand = !expandedKeys.has(key);
       if (willExpand) closedRef.current.delete(key);
-      else closedRef.current.add(key);
+      else closedRef.current.set(key, path);
       setExpandedKeys((prev) => {
         const next = new Set(prev);
         if (next.has(key)) next.delete(key);
@@ -444,7 +483,7 @@ export function useServerGrouping<T extends RowData>(
     (path: GroupPath) => {
       const key = pathKey(path);
       // 받는 중에 또 누르면 같은 offset 을 한 번 더 받는다 — 상태(`pending`)는 다음 렌더에야 보여 ref 로 막는다
-      if (inFlightRef.current.has(key)) return;
+      if (isInFlight(key)) return;
       const level = levels[key];
       void fetchLevel(path, level?.loaded ?? 0);
     },
@@ -484,8 +523,6 @@ export function useServerGrouping<T extends RowData>(
    * 새 것이 올 때까지 그대로 둬서 비었다가 차는 깜빡임이 없다), 접혀 안 보이는 경로의 하위는 버려
    * 다시 펼칠 때 새로 받게 한다. 다시 받기는 levels 만 바꾸고 최상위 응답은 건드리지 않으므로 되돌아 돌지 않는다.
    */
-  const rootVersion: unknown = dataUpdatedAt !== undefined ? dataUpdatedAt : headers;
-  const rootVersionRef = useRef(rootVersion);
   useEffect(() => {
     if (Object.is(rootVersionRef.current, rootVersion)) return;
     rootVersionRef.current = rootVersion;
@@ -494,42 +531,25 @@ export function useServerGrouping<T extends RowData>(
     freshAfterRef.current = typeof rootVersion === "number" ? rootVersion : Date.now();
 
     const keep = new Set<string>();
-    const queue: Array<{ path: GroupPath; limit: number }> = [];
     const walk = (nodes: Array<GroupTreeNode<T>>) => {
       for (const node of nodes) {
         const key = pathKey(node.path);
-        const level = levels[key];
-        if (!level || !expandedKeys.has(key)) continue;
+        if (!levels[key] || !expandedKeys.has(key)) continue;
         keep.add(key);
-        // 받는 중인 것은 그 응답을 기다린다. "더 보기" 로 늘린 만큼 한 번에 다시 받아 펼친 길이를 지킨다
-        // 앞 조건의 것(`stale`)은 아래 메우기 effect 가 받는다
-        if (!level.pending && !level.stale) queue.push({ path: node.path, limit: Math.max(batchSize, level.loaded) });
         if (node.children) walk(node.children);
       }
     };
     walk(tree);
-    if (Object.keys(levels).some((key) => !keep.has(key))) {
-      setLevels((prev) => {
-        const next: Record<string, LoadedLevel<T>> = {};
-        for (const [key, level] of Object.entries(prev)) if (keep.has(key) || level.pending) next[key] = level;
-        return next;
-      });
-    }
-
-    const generation = ++refreshGeneration.current;
-    const worker = async () => {
-      while (queue.length > 0 && refreshGeneration.current === generation) {
-        const item = queue.shift()!;
-        await fetchLevel(item.path, 0, { limit: item.limit, silent: true });
+    setLevels((prev) => {
+      const next: Record<string, LoadedLevel<T>> = {};
+      for (const [key, level] of Object.entries(prev)) {
+        // 받는 중인 것은 그 응답을 기다린다. 앞 조건의 것(`stale`)은 어차피 다시 받는다
+        if (level.pending || level.stale) next[key] = level;
+        else if (keep.has(key)) next[key] = { ...level, refresh: true, refill: level.loaded };
       }
-    };
-    for (let i = 0; i < EXPANSION_CONCURRENCY; i += 1) void worker();
-  }, [rootVersion, enabled, tree, levels, expandedKeys, batchSize, fetchLevel]);
-
-  useEffect(() => () => { refreshGeneration.current += 1; }, []);
-
-  /** 조건이 바뀌어 이전 최상위를 잠시 보이는 중 — 곧 사라질 그룹의 하위를 받지 않고, 새 최상위가 오면 펼친다 */
-  const rootsPending = dataUpdatedAt === 0;
+      return next;
+    });
+  }, [rootVersion, enabled, tree, levels, expandedKeys]);
 
   useEffect(() => {
     const depth = baseDepthRef.current ?? initialExpandDepth;
@@ -572,11 +592,11 @@ export function useServerGrouping<T extends RowData>(
     });
     if (toFetch.length > 0) {
       // 한 번에 너무 많이 쏘지 않는다 — 받는 중인 것까지 세어 동시 4개, 나머지는 하나가 끝날 때 다음 effect 가 이어 받는다
-      for (const path of takeExpansionSlots(toFetch)) void fetchLevel(path, 0, { limit: refillLimit(path) });
+      for (const path of takeExpansionSlots(toFetch)) void fetchLevel(path, 0, { upTo: levels[pathKey(path)]?.refill });
       return;
     }
     if (!pending) { setTargetDepth(null); setTargetScope(null); }
-  }, [targetDepth, targetScope, enabled, rootsPending, tree, levels, fetchLevel, takeExpansionSlots, refillLimit]);
+  }, [targetDepth, targetScope, enabled, rootsPending, tree, levels, fetchLevel, takeExpansionSlots, woken]);
 
   /**
    * 펼쳐져 있는데 레벨이 없거나 앞 조건의 것인 경로를 받아 온다 — 필터 · 정렬이 바뀌었거나 배치 변경으로
@@ -589,21 +609,24 @@ export function useServerGrouping<T extends RowData>(
       for (const node of nodes) {
         if (!expandedKeys.has(pathKey(node.path))) continue;
         const level = levels[pathKey(node.path)];
-        if (!level || level.stale) toFetch.push(node.path);
-        else if (node.children) walk(node.children);
+        if (!level || level.stale || level.refresh) toFetch.push(node.path);
+        if (level && !level.stale && node.children) walk(node.children);
       }
     };
     walk(tree);
-    for (const path of takeExpansionSlots(toFetch)) void fetchLevel(path, 0, { limit: refillLimit(path) });
+    for (const path of takeExpansionSlots(toFetch)) {
+      const level = levels[pathKey(path)];
+      void fetchLevel(path, 0, { upTo: level?.refill, silent: level?.refresh });
+    }
     // 새 조건에서 사라진 그룹의 하위는 받을 일이 없다 — 남기면 `rows` 에 앞 조건의 행이 섞인다
-    if (toFetch.length === 0 && inFlightRef.current.size === 0 && Object.values(levels).some((level) => level.stale)) {
+    if (toFetch.length === 0 && ![...inFlightRef.current].some((item) => item.epoch === epochRef.current) && Object.values(levels).some((level) => level.stale)) {
       setLevels((prev) => Object.fromEntries(Object.entries(prev).filter(([, level]) => !level.stale)));
     }
-  }, [enabled, rootsPending, tree, levels, expandedKeys, fetchLevel, takeExpansionSlots, refillLimit]);
+  }, [enabled, rootsPending, tree, levels, expandedKeys, fetchLevel, takeExpansionSlots, woken]);
 
   const isLoading = useMemo(
-    () => targetDepth != null || Object.values(levels).some((level) => level.pending),
-    [targetDepth, levels],
+    () => targetDepth != null || Object.values(levels).some((level) => level.pending || (level.stale && !rootsPending)),
+    [targetDepth, levels, rootsPending],
   );
 
   /** 현재 펼침 깊이 — 그 깊이보다 얕은 노드가 전부 펼쳐져 있는 최대 d */
@@ -628,7 +651,7 @@ export function useServerGrouping<T extends RowData>(
   /** 모든 그룹의 깊이를 새로 정한다 — 하나씩 접은 것은 잊는다 */
   const setBaseDepth = useCallback((depth: number) => {
     baseDepthRef.current = depth;
-    closedRef.current = new Set();
+    closedRef.current = new Map();
   }, []);
 
   const expand = useMemo(
@@ -661,22 +684,17 @@ export function useServerGrouping<T extends RowData>(
       },
       expandNodeToDepth: (path, depth) => {
         const clamped = Math.min(depth, grouping.length);
-        const mark = (nodes: Array<GroupTreeNode<T>>) => {
-          for (const node of nodes) {
-            if (isPathWithin(node.path, path)) {
-              if (node.depth >= clamped) closedRef.current.add(pathKey(node.path));
-              else closedRef.current.delete(pathKey(node.path));
-            }
-            if (node.children) mark(node.children);
-          }
-        };
-        mark(tree);
+        // 지금 트리에 없는 하위(접어 둔 그룹의 것)도 앞서 접은 것을 잊는다
+        for (const [key, closed] of closedRef.current) if (isPathWithin(closed, path) && closed.length <= clamped) closedRef.current.delete(key);
         // 범위 안에서 목표보다 깊은 키만 걷어내고, 얕은 것은 아래 effect 가 받아 오며 켠다. 범위 밖은 그대로
         setExpandedKeys((prev) => {
           const next = new Set(prev);
           const walk = (nodes: Array<GroupTreeNode<T>>) => {
             for (const node of nodes) {
-              if (isPathWithin(node.path, path) && node.depth >= clamped) next.delete(pathKey(node.path));
+              if (isPathWithin(node.path, path) && node.depth >= clamped) {
+                next.delete(pathKey(node.path));
+                closedRef.current.set(pathKey(node.path), node.path);
+              }
               if (node.children) walk(node.children);
             }
           };
@@ -700,13 +718,16 @@ export function useServerGrouping<T extends RowData>(
     [enabled, tree, expandedKeys],
   );
 
-  const rows = useMemo(() => {
+  const { rows, staleRows } = useMemo(() => {
     const collected: T[] = [];
+    const stale = new Set<T>();
     for (const level of Object.values(levels)) {
-      if (level.rows) collected.push(...level.rows);
+      if (!level.rows) continue;
+      collected.push(...level.rows);
+      if (level.stale && !rootsPending) for (const row of level.rows) stale.add(row);
     }
-    return collected;
-  }, [levels]);
+    return { rows: collected, staleRows: stale };
+  }, [levels, rootsPending]);
 
-  return { tree, items, rows, expand, loadMore, isGroupFailed, getGroupError, retry, enabled };
+  return { tree, items, rows, staleRows, expand, loadMore, isGroupFailed, getGroupError, retry, enabled };
 }

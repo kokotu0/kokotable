@@ -377,6 +377,8 @@ export interface UseDefinitionTableOptions<T extends RowData> {
   search: TableSearch<T>;
   /** 조회 상태와 결과 행. */
   data: TableData<T>;
+  /** 지금은 고를 수 없는 행 — 곧 새 조건의 행으로 바뀔 앞 조건의 행. 고르면 사라진 행의 id 가 선택에 남는다 */
+  lockedRows?: ReadonlySet<T>;
 }
 
 /**
@@ -405,7 +407,7 @@ type RegisteredColumns<T extends RowData> =
  * `withDisplayColumns(...)` 결과를 넣고, 직접 조립하는 화면은 원하는 목록을 넣는다.
  */
 export function useDefinitionTable<T extends RowData>(options: UseDefinitionTableOptions<T>): DefinitionTable<T> {
-  const { definition, search, data } = options;
+  const { definition, search, data, lockedRows } = options;
   const [registered, setRegistered] = useState<RegisteredColumns<T> | null>(null);
   // 변환은 **렌더 중에** 적용한다 — 정의 컬럼이 렌더마다 새 배열이어도(인라인 정의) 상태를 다시 쓰지 않는다.
   // 예전에는 렌더러가 완성된 목록을 effect 로 상태에 넣어, 인라인 컬럼이면 effect → setState → 렌더 → 새 목록 →
@@ -434,9 +436,13 @@ export function useDefinitionTable<T extends RowData>(options: UseDefinitionTabl
   const selectionOptions = useRowSelectionOptions(definition);
   const tableOptions = useMemo((): Partial<TableOptions<T>> => {
     const base = definitionTableOptions(definition);
+    const can = base.enableRowSelection;
+    if (can && lockedRows?.size) {
+      base.enableRowSelection = (row) => !lockedRows.has(row.original) && (typeof can === "function" ? can(row) : true);
+    }
     if (!selectionOptions) return base;
     return { ...base, ...selectionOptions, state: { ...base.state, ...selectionOptions.state } };
-  }, [definition, selectionOptions]);
+  }, [definition, selectionOptions, lockedRows]);
   const table = useDataTable<T>({
     columns: tableColumns,
     search,
