@@ -13,7 +13,7 @@ import {
   RendererBoundary, RendererProvider, resolvePivotProps, usePivot, useTableDefaults, useTableLabels, type ColumnMenuItemsFn, type KokoPivotDefaults, type MenuPosition, type RendererComponents, type RendererPivotStyles, type PivotFormatContext,
 } from "kokotable/renderers/core";
 import { afterMenu, SingleSelect, useSlotClass, type KokoPivotSlotProps } from "../kit";
-import { AlertCircleIcon, FilterIcon } from "../icons";
+import { AlertCircleIcon, ChevronLeftIcon, FilterIcon } from "../icons";
 import { TableContentBase, type TableContentInternalProps, type TableContentProps } from "../content/TableContent";
 import { PivotConditions } from "./PivotConditions";
 import { pivotSelectClass } from "./pivotSelect";
@@ -179,7 +179,7 @@ interface PivotContentProps extends Omit<PivotTableInternalProps, "pivot" | "res
   ownSpec: boolean;
 }
 
-const crumbClass = "cursor-pointer rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const crumbClass = "cursor-pointer rounded-sm text-primary underline decoration-dotted decoration-current/40 underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const sameColumn = (a: PivotColumnRef | undefined, b: PivotColumnRef | undefined) =>
   a && b ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(name => a[name] === b[name]) : !a && !b;
 
@@ -226,6 +226,7 @@ function PivotContent(props: PivotContentProps) {
     return <>
       {path.length > 0 && (
         <nav aria-label={label} data-pivot-path={axis} className="flex min-w-0 flex-wrap items-center gap-1">
+          <Button variant="outline" size="icon" className="size-6 shrink-0" title={ui.pivotDrillUp} aria-label={ui.pivotDrillUp} onClick={() => view.setPath(axis, path.slice(0, -1))}><ChevronLeftIcon /></Button>
           {[ui.pivotAll, ...path.map(step => step.label)].map((step, index) => (
             <span key={index} className="flex min-w-0 items-center gap-1">
               {index === path.length

@@ -259,6 +259,12 @@ describe("PivotTable", () => {
       expect(crumbs.getByText("온라인").getAttribute("aria-current")).toBe("location");
       fireEvent.click(crumbs.getByRole("button", { name: "전체" }));
       expect(calls[1]).toEqual(["rows", []]);
+      // 앞의 단추는 한 단계만 되돌린다
+      const online = { value: "x", label: "온라인" };
+      rerender(<PivotTable pivot={fakePivot(result, { ...view, path: { rows: [online, { value: "y", label: "도담" }], columns: [] } })} />);
+      fireEvent.click(screen.getByRole("button", { name: "한 단계 위로" }));
+      expect(calls[2]).toEqual(["rows", [online]]);
+      rerender(<PivotTable pivot={fakePivot(result, { ...view, path: { rows: [online], columns: [] } })} />);
       // 경로는 표 위가 아니라 행 머리에 서고, 이미 들어온 단계(채널)는 그 머리에 다시 적지 않는다
       const head = container.querySelector("thead [data-pivot-head=corner]")!;
       expect(head.querySelector("[data-pivot-depth=rows]")!.textContent).toBe("전체›온라인›고객");

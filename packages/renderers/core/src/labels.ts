@@ -693,6 +693,8 @@ export interface KokoUiLabels {
   /** 피벗 축을 비웠을 때의 안내 */
   pivotAxisEmpty: string;
   pivotDrill: string;
+  /** 들어간 갈래에서 한 단계 되돌아가는 단추. */
+  pivotDrillUp: string;
   /** 임베드 모양 맨 아래 링크 — 새 창에서 원본 표를 연다 */
   embedOpen: string;
   /** 피벗에 값 열이 없을 때 문구. */
@@ -1218,6 +1220,7 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
   pivotAll: "전체",
   pivotAxisEmpty: "전체로 셉니다",
   pivotDrill: "눌러서 안으로",
+  pivotDrillUp: "한 단계 위로",
   embedOpen: "원본에서 열기",
   pivotNoValue: "표시할 집계 값이 없습니다",
   pivotColumnsDropped: (n) => `열이 많아 ${n}개를 제외했습니다 — 상한을 올리거나 조건을 좁혀 주세요`,

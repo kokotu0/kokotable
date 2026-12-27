@@ -421,6 +421,7 @@ export const EN_UI_LABELS: KokoUiLabels = {
   pivotAll: "All",
   pivotAxisEmpty: "Grouped as All",
   pivotDrill: "Drill in",
+  pivotDrillUp: "Up one level",
   embedOpen: "Open original",
   pivotNoValue: "No aggregate value to show",
   pivotColumnsDropped: (n) => `${n} columns were left out because there are too many — raise the limit or narrow the conditions`,
