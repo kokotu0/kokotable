@@ -135,7 +135,7 @@ function Legend({ model, pivot, x = "rows", onSwap }: Pick<PivotChartProps, "piv
   if (pivot && (!pivot.levels.rows.length || !pivot.levels.columns.length)) return null;
   if (!swatches && !onSwap) return null;
   const field = (axis: "rows" | "columns") =>
-    (pivot?.status === "ready" && pivotLevelLabels(pivot.levels[axis].slice(pivot.path[axis].length, pivot.depth[axis]), ui.pivotTransformNames).join(" › "))
+    (pivot?.status === "ready" && pivotLevelLabels(pivot.levels[axis].slice(pivot.path[axis].length, pivot.depth[axis]), ui).join(" › "))
     || (axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth);
   return (
     <div className="flex items-center gap-3 overflow-x-auto text-xs whitespace-nowrap text-muted-foreground" data-koko-chart-legend={swatches ? "" : undefined}>

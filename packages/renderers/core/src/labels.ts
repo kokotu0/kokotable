@@ -1303,7 +1303,7 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
     value: "값 그대로", grand: "전체 대비 %", row: "행 대비 %", column: "열 대비 %",
     parent: "상위 그룹 대비 %", running: "누계", difference: "이전 대비 차이", rank: "순위",
   },
-  pivotTransformNames: { ...TRANSFORM_LABELS, none: "그대로" },
+  pivotTransformNames: { ...TRANSFORM_LABELS, none: "그대로", date: "연-월-일" },
   pivotHavingOperators: { gte: "이상", gt: "초과", lte: "이하", lt: "미만", eq: "같음", ne: "다름" },
   pivotResult: "집계 결과",
   pivotValuePick: "집계값",

@@ -232,15 +232,16 @@ export function pivotAggOptions(field: PivotField): Array<Lowercase<PivotAggFunc
   return field.type === "date" || field.type === "datetime" ? base.filter((agg) => agg !== "min" && agg !== "max") : [...base];
 }
 
-/** 필드에 허용할 축 변환 — `"none"` 이 맨 앞
+/** 필드에 허용할 축 변환 — `"none"` 이 맨 앞. 날짜 · 시각은 `date` 가 하루 단위라 `"none"` 을 두지 않는다
  * @param field - 피벗 필드.
  */
 export function pivotTransformOptions(field: PivotField): ColumnTransform[] {
   if (field.transforms) return [...field.transforms];
-  return ["none", ...(TRANSFORMS_BY_TYPE[field.type] ?? [])];
+  const transforms = TRANSFORMS_BY_TYPE[field.type] ?? [];
+  return field.type === "date" || field.type === "datetime" ? [...transforms] : ["none", ...transforms];
 }
 
-/** 새로 축에 놓을 때의 변환 — 날짜는 해를 담은 달(연-월), 그 외는 그대로 */
+/** 새로 축에 놓을 때의 변환 — 날짜는 해를 담은 달(연-월), 그 외는 원래 값 */
 function defaultTransform(field: PivotField, taken: ReadonlySet<string>): ColumnTransform | undefined {
   const options = pivotTransformOptions(field);
   const preferred: ColumnTransform[] = field.type === "date" || field.type === "datetime"

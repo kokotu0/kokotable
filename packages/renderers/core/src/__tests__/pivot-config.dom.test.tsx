@@ -122,8 +122,13 @@ describe("usePivotConfig — 축", () => {
     expect(changes).toHaveLength(before);
     run((c) => c.setTransform("columns", 1, "month"));
     expect(result.current.spec.axes[1]![1]).toEqual({ source: "ordered_at", transform: "month" });
+    // 날짜는 '연-월-일' 이 하루 단위라 원래 값은 고르지 않는다 — 저장된 명세가 원래 값이면 그것도 보인다
+    const names = () => result.current.columns[1]!.transformOptions.map((o) => o.label);
+    expect(names()).toContain("연-월-일");
+    expect(names()).not.toContain("그대로");
     run((c) => c.setTransform("columns", 1, "none"));
     expect(result.current.spec.axes[1]![1]).toEqual({ source: "ordered_at" });
+    expect(names()[0]).toBe("그대로");
   });
 
   it("축을 바꾸면 들어간 갈래(path)와 깊이(depth)를 지운다", () => {

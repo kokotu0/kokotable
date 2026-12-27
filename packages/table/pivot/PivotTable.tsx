@@ -212,7 +212,7 @@ function PivotContent(props: PivotContentProps) {
     return () => observer.disconnect();
   }, []);
 
-  const levelNames = view ? pivotLevelLabels(view.levels.rows, ui.pivotTransformNames) : [];
+  const levelNames = view ? pivotLevelLabels(view.levels.rows, ui) : [];
   const rowLevelNames = [...rowLabels ?? (view ? levelNames.slice(view.path.rows.length, Math.max(view.depth.rows, view.path.rows.length + 1)) : [])];
   const rowDepth = !!view && view.levels.rows.length > 1;
   const columnDepth = !!view && view.levels.columns.length > 1;
@@ -221,7 +221,7 @@ function PivotContent(props: PivotContentProps) {
     if (!view) return null;
     const label = axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth;
     const path = view.path[axis];
-    const all = pivotLevelLabels(view.levels[axis], ui.pivotTransformNames);
+    const all = pivotLevelLabels(view.levels[axis], ui);
     const names = all.slice(path.length);
     const separator = <span aria-hidden className="mr-1 text-muted-foreground">›</span>;
     return <>
@@ -253,7 +253,7 @@ function PivotContent(props: PivotContentProps) {
   /** 폭을 어림할 글 — 머리에 보이는 갈래와 단계 이름 */
   const depthText = (axis: "rows" | "columns", trail = false) => {
     const { [axis]: path } = view!.path;
-    const all = pivotLevelLabels(view!.levels[axis], ui.pivotTransformNames);
+    const all = pivotLevelLabels(view!.levels[axis], ui);
     return path.map((step, index) => `${all[index]} ${step.label} › `).join("")
       + (trail ? "" : all.slice(path.length, Math.max(view!.depth[axis], path.length + 1)).join(" › "));
   };

@@ -4103,7 +4103,7 @@ function pivotSpecKey(spec: PivotSpec): string
 
 함수 · `packages/renderers/core/src/grouping/usePivotConfig.ts`
 
-필드에 허용할 축 변환 — `"none"` 이 맨 앞
+필드에 허용할 축 변환 — `"none"` 이 맨 앞. 날짜 · 시각은 `date` 가 하루 단위라 `"none"` 을 두지 않는다
 
 ```ts
 function pivotTransformOptions(field: PivotField): ColumnTransform[]

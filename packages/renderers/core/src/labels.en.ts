@@ -506,7 +506,7 @@ export const EN_UI_LABELS: KokoUiLabels = {
   },
   pivotTransformNames: {
     none: "As is", month: "Month", quarter: "Quarter", year: "Year", week: "Week",
-    day_of_week: "Weekday", date: "Date", year_month: "Year-month", year_quarter: "Year-quarter",
+    day_of_week: "Weekday", date: "Year-month-day", year_month: "Year-month", year_quarter: "Year-quarter",
     range_10k: "Per 10K", range_100k: "Per 100K", range_1m: "Per 1M", range_10m: "Per 10M", range_100m: "Per 100M",
   },
   pivotHavingOperators: { gte: "at least", gt: "more than", lte: "at most", lt: "less than", eq: "equal to", ne: "not equal to" },

@@ -1080,7 +1080,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`pivotChartColor`](api-renderers-core.md#pivotchartcolor) | 함수 | 계열 순서의 기본 색 — `--koko-chart-1`…`8` 을 먼저 보고, 없으면 밝은 · 어두운 화면에 맞춘 기본 색. | [피벗 색칠 · 차트 › 차트 라이브러리로 직접 그리기 — pivot.chart()](guides/pivot-visuals.md#차트-라이브러리로-직접-그리기--pivotchart) |
 | [`pivotFieldsFromColumns`](api-renderers-core.md#pivotfieldsfromcolumns) | 함수 | 표의 열 정의 → 피벗 필드. | [피벗 설정 패널 › 고를 수 있는 열](guides/pivot-panel.md#고를-수-있는-열) |
 | [`pivotSpecKey`](api-renderers-core.md#pivotspeckey) | 함수 | 명세 비교용 글 — 축 · 값 · 조건 · 깊이 · 상한 |  |
-| [`pivotTransformOptions`](api-renderers-core.md#pivottransformoptions) | 함수 | 필드에 허용할 축 변환 — `"none"` 이 맨 앞 |  |
+| [`pivotTransformOptions`](api-renderers-core.md#pivottransformoptions) | 함수 | 필드에 허용할 축 변환 — `"none"` 이 맨 앞. |  |
 | [`quickRanges`](api-renderers-core.md#quickranges) | 함수 | 빠른 기간 — 범위 달력 위의 칩. |  |
 | [`reconcileTableMemory`](api-renderers-core.md#reconciletablememory) | 함수 | 기억을 **지금 컬럼 구성에 맞춘다** — 같은 key 로 컬럼이 바뀌는 화면(컬럼 정의가 사용자 데이터라 수시로 바뀌는 경우)에서 저장된 기억이 새 열의 설정을 덮어쓰지 않게 한다. |  |
 | [`renderCellContent`](api-renderers-core.md#rendercellcontent) | 함수 | 셀 값 렌더 — 칸이 값을 그리는 차례 하나(`demo-site/docs/cell-definition.md`): 빈 값(`null` · `undefined` · `""`)이고 빈 값 글자(`cellPlaceholderOf` — 준 것, 링크 열이… |  |
