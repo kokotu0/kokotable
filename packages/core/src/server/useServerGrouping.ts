@@ -229,10 +229,8 @@ export function useServerGrouping<T extends RowData>(
    * 앞 세대의 것도 끝날 때까지 센다 — 끊는 신호를 듣지 않는 조회 함수면 서버에서 아직 돌고 있다.
    */
   const inFlightRef = useRef(new Set<Flight>());
-  /** 같은 조건의 새 최상위가 온 횟수(저장 뒤 등) — 받는 사이에 오르면 그 응답은 옛 것이다 */
+  /** 새 최상위가 온 횟수(저장 뒤 등) — 받는 사이에 오르면 그 응답은 옛 것이다 */
   const dataRevRef = useRef(0);
-  /** 최상위를 마지막으로 받은 세대 */
-  const rootEpochRef = useRef<number | undefined>(undefined);
   /** 화면에 있는가 — 사라진 표가 남은 쪽을 이어 받지 않게 한다 */
   const aliveRef = useRef(false);
   useEffect(() => {
@@ -418,7 +416,8 @@ export function useServerGrouping<T extends RowData>(
           // 언마운트하면 관리자가 받는 중인 것을 끊는다. 최상위가 새로 온 뒤(freshAfter)에는 앞서 받은 것을 쓰지 않는다
           const fullKey = stableKey([scope, wire]);
           const cached = cache.peek<TableResponse<T>>(fullKey);
-          const fresh = cached?.data !== undefined && !cached.promise && cached.updatedAt > freshAfterRef.current
+          // 조용한 다시 받기는 받아 둔 것이 옛 것이라 하는 일이다 — 최상위보다 늦게 끝난 옛 응답을 새 것으로 보지 않는다
+          const fresh = !fetchOptions.silent && cached?.data !== undefined && !cached.promise && cached.updatedAt > freshAfterRef.current
             && Date.now() - cached.updatedAt < staleTime;
           flight.request = fullKey;
           const response = fresh ? cached.data! : await cache.fetch(fullKey, (signal) => queryFn(wire, { signal }));
@@ -448,11 +447,18 @@ export function useServerGrouping<T extends RowData>(
         commit({});
       } catch (error) {
         if (outdated()) return;
+        // 화면이 숨으며 끊긴 것은 실패가 아니다 — 다시 보이면(`Activity`) 메우기가 다시 받는다
+        if (!aliveRef.current) {
+          setLevels(({ [key]: level, ...others }) => (level?.nodes || level?.rows
+            ? { ...others, [key]: { ...level, pending: false, refresh: !level.stale, refill: Math.max(level.loaded, flight.upTo) } }
+            : others));
+          return;
+        }
         // 실패는 빈 결과가 아니다 — 받아 둔 것(재조회 실패면 옛 하위)은 그대로 두고 실패만 적는다.
         // 펼침 상태도 유지한다: 접혀 버리면 사용자가 뭘 눌렀는지 잃는다
         // 여러 쪽 가운데 앞의 것은 받았으면 그것까지 보이고, 다시 시도는 거기서 이어 앞의 길이까지 받는다
         if (loaded > offset && !fetchOptions.silent) {
-          commit({ refresh: false, refill: flight.upTo, failed: true, error, failedOffset: loaded });
+          commit({ refill: flight.upTo, failed: true, error, failedOffset: loaded });
           return;
         }
         setLevels((prev) => ({
@@ -461,8 +467,9 @@ export function useServerGrouping<T extends RowData>(
             // 앞 조건의 행은 남기지 않는다 — 새 조건에 맞지 않는 행이 계속 보인다
             ...(prev[key] && !prev[key].stale ? prev[key] : { loaded: 0, hasMore: false }),
             pending: false,
-            refresh: false,
-            refill: flight.upTo,
+            // 이어받기가 실패했어도 앞의 행이 저장 앞의 것이면 처음부터 다시 받는다. 첫 쪽의 실패는 다시 시도가 처음부터 받는다
+            refresh: offset > 0 && (dataRevRef.current !== dataRev || !!prev[key]?.refresh),
+            refill: Math.max(flight.upTo, offset),
             failed: true,
             error,
             failedOffset: offset,
@@ -553,15 +560,13 @@ export function useServerGrouping<T extends RowData>(
    * 다시 펼칠 때 새로 받게 한다. 다시 받기는 levels 만 바꾸고 최상위 응답은 건드리지 않으므로 되돌아 돌지 않는다.
    */
   useEffect(() => {
-    const rootEpoch = rootEpochRef.current;
-    if (rootVersion) rootEpochRef.current = epochRef.current;
     if (Object.is(rootVersionRef.current, rootVersion)) return;
     rootVersionRef.current = rootVersion;
     // 0·null 은 아직 응답이 없다(조건이 바뀌어 이전 응답을 잠시 보이는 중 포함)
     if (!enabled || !rootVersion) return;
     freshAfterRef.current = typeof rootVersion === "number" ? rootVersion : Date.now();
-    // 같은 조건에서 새로 왔다 — 받는 중인 하위도 끝나면 한 번 더 받는다(`commit`)
-    if (rootEpoch === epochRef.current) dataRevRef.current += 1;
+    // 받는 중인 하위는 이 최상위보다 앞의 것일 수 있다 — 끝나면 한 번 더 받는다(`commit`)
+    dataRevRef.current += 1;
 
     const keep = new Set<string>();
     const walk = (nodes: Array<GroupTreeNode<T>>) => {
@@ -754,13 +759,19 @@ export function useServerGrouping<T extends RowData>(
   const { rows, staleRows } = useMemo(() => {
     const collected: T[] = [];
     const stale = new Set<T>();
-    for (const level of Object.values(levels)) {
-      if (!level.rows) continue;
+    // 트리에 있는 그룹의 것만 — 받는 사이에 사라진 그룹의 행이 남으면 모두 고르기에 들어간다
+    const shown = new Set<string>();
+    const walk = (nodes: Array<GroupTreeNode<T>>) => {
+      for (const node of nodes) { shown.add(pathKey(node.path)); if (node.children) walk(node.children); }
+    };
+    walk(tree);
+    for (const [key, level] of Object.entries(levels)) {
+      if (!level.rows || !shown.has(key)) continue;
       collected.push(...level.rows);
       if (level.stale && !rootsPending) for (const row of level.rows) stale.add(row);
     }
     return { rows: collected, staleRows: stale };
-  }, [levels, rootsPending]);
+  }, [tree, levels, rootsPending]);
 
   return { tree, items, rows, staleRows, expand, loadMore, isGroupFailed, getGroupError, retry, enabled };
 }
