@@ -2,7 +2,6 @@
 import { pivotLevelLabels } from "./pivotLevelLabels";
 import { replaceable } from "../replaceable";
 import { Button } from "../ui";
-import { cn } from "../../renderers/core/src/elements/controls";
 // 피벗 표 — 집계 결과를 일반 표의 열과 행으로 바꿔 일반 표 본문(`TableContentBase`)으로 그린다.
 // 접힘 · 글자 · 합계는 kokotable/renderers/core `usePivot`, 열과 칸은 `pivotTableModel`.
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -43,7 +42,7 @@ export type PivotTableBodyProps = Pick<TableContentProps<PivotRowNode>,
 export interface PivotTableProps extends PivotTableBodyProps, KokoPivotDefaults {
   /**
    * `usePivot` 의 결과 그대로 — `<PivotTable pivot={pivot} />`. 표(`<KokoTable table={table} />`)와 같은 꼴이다.
-   * 세는 중 · 오류와 '다시 시도', 단계가 둘 이상인 축의 깊이 고르기와 빵 부스러기("전체 › 서울"), 머리를 눌러 들어가기,
+   * 세는 중 · 오류와 '다시 시도', 단계가 둘 이상인 축의 깊이 고르기와 한 갈래만 자세히 보기("지역 [서울] › 구"),
    * 칸 조건(`onCellClick` 의 `filter`)을 피벗이 맡는다.
    */
   pivot?: PivotState;
@@ -179,7 +178,7 @@ interface PivotContentProps extends Omit<PivotTableInternalProps, "pivot" | "res
   ownSpec: boolean;
 }
 
-const crumbClass = "cursor-pointer rounded-sm text-primary underline decoration-dotted decoration-current/40 underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const chipClass = "min-w-0 cursor-pointer truncate rounded-sm bg-primary/10 px-1.5 font-semibold text-foreground hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const sameColumn = (a: PivotColumnRef | undefined, b: PivotColumnRef | undefined) =>
   a && b ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(name => a[name] === b[name]) : !a && !b;
 
@@ -216,22 +215,21 @@ function PivotContent(props: PivotContentProps) {
   const levelNames = view ? pivotLevelLabels(view.levels.rows, ui.pivotTransformNames) : [];
   const rowLevelNames = [...rowLabels ?? (view ? levelNames.slice(view.path.rows.length, Math.max(view.depth.rows, view.path.rows.length + 1)) : [])];
   const rowDepth = !!view && view.levels.rows.length > 1;
-  /** 들어간 갈래와 그 아래의 단계 — "전체 › 매장 › [고객 등급 ▾]". 들어온 단계는 경로가 말하므로 고르기에서 뺀다 */
+  /** 자세히 보는 갈래와 그 아래의 단계 — "채널 [매장] › 고객 등급 ▾". 칩을 누르면 그 갈래에서 나간다 */
   const depthPicker = (axis: "rows" | "columns") => {
     if (!view) return null;
     const label = axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth;
     const path = view.path[axis];
-    const names = pivotLevelLabels(view.levels[axis], ui.pivotTransformNames).slice(path.length);
-    const separator = <span aria-hidden className="text-muted-foreground">›</span>;
+    const all = pivotLevelLabels(view.levels[axis], ui.pivotTransformNames);
+    const names = all.slice(path.length);
     return <>
       {path.length > 0 && (
         <nav aria-label={label} data-pivot-path={axis} className="flex min-w-0 flex-wrap items-center gap-1">
-          {[ui.pivotAll, ...path.map(step => step.label)].map((step, index) => (
+          {path.map((step, index) => (
             <span key={index} className="flex min-w-0 items-center gap-1">
-              {index === path.length
-                ? <button type="button" aria-current="location" title={`${step} · ${ui.pivotDrillUp}`} className="min-w-0 cursor-pointer truncate rounded-sm bg-primary/10 px-1.5 font-semibold text-foreground hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => view.setPath(axis, path.slice(0, -1))}>{step}</button>
-                : <button type="button" title={step} className={cn(crumbClass, "min-w-0 truncate")} onClick={() => view.setPath(axis, path.slice(0, index))}>{step}</button>}
-              {separator}
+              <span className="whitespace-nowrap">{all[index]}</span>
+              <button type="button" aria-current={index === path.length - 1 ? "location" : undefined} title={`${step.label} · ${ui.pivotDrillUp}`} className={chipClass} onClick={() => view.setPath(axis, path.slice(0, index))}>{step.label}</button>
+              <span aria-hidden className="text-muted-foreground">›</span>
             </span>
           ))}
         </nav>

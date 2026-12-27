@@ -839,7 +839,7 @@ interface PivotState
 | `depth` | `{ readonly rows: number; readonly columns: number }` | 해당 없음 (필수) | 축마다 지금 보이는 깊이(1 부터) — 처음은 명세의 `depth`, 없으면 축 전부 |
 | `levels` | `{ readonly rows: readonly string[]; readonly columns: readonly string[] }` | 해당 없음 (필수) | 축마다 단계 이름(열 머리 + 변환, "주문일(연도)") — 깊이 고르기가 읽는다 |
 | `setDepth` | `(depth: PivotDepth) => void` | 해당 없음 (필수) | 깊이를 바꾼다 — 바뀐 깊이로 다시 센다. 준 축만 바뀐다. 경로보다 얕게 고르면 경로를 그만큼 거슬러 오른다 |
-| `path` | `{ readonly rows: readonly PivotStep[]; readonly columns: readonly PivotStep[] }` | 해당 없음 (필수) | 축마다 들어간 갈래 — 위 단계부터 `{ value, label }`. 빵 부스러기("전체 › 서울")가 읽는다 |
+| `path` | `{ readonly rows: readonly PivotStep[]; readonly columns: readonly PivotStep[] }` | 해당 없음 (필수) | 축마다 들어간 갈래 — 위 단계부터 `{ value, label }`. 행 · 열 머리의 칩이 읽는다 |
 | `setPath` | `(axis: "rows" \| "columns", path: readonly PivotStep[]) => void` | 해당 없음 (필수) | 한 축의 갈래를 통째로 정한다(빈 배열이면 전체). 깊이는 경로보다 한 단계 깊게 맞춘다 |
 | `cellFilter` | `(rowKey: string \| null, leafKey: string \| null) => FilterStage[] \| null` | 해당 없음 (필수) | 칸 하나의 원본 행 조건 — 표의 지금 조건 뒤에 걸 `filterStages`(두 모드 같은 행). 행 키 · 열 leaf 키(합계 칸이면 `null`). 해 없는 월처럼 조건으로 못 적는 칸과, 표의 조건이 바뀌었는데 아직 앞 조건의 결과가 보이는 동안은 `null`. 칸을 눌러 그 칸의 주문 목록을 보일 때 쓴다. |
 | `chart` | `(valueKey?: string, options?: PivotChartOptions) => PivotChartPlan \| undefined` | 해당 없음 (필수) | 지금 보이는 깊이 · 갈래의 차트 모양과 긴 꼴 자료(`planChart`). 결과가 아직 없으면 `undefined` |
@@ -2049,7 +2049,7 @@ function usePagedPivot(options: PagedPivotOptions): { pivot: PivotState; activeS
 
 ```tsx
 const pivot = usePivot(table, spec, { getPivot: askPivot });
-return <PivotTable pivot={pivot} />; // 세는 중 · 오류와 다시 시도 · 깊이 · 들어가기까지
+return <PivotTable pivot={pivot} />; // 세는 중 · 오류와 다시 시도 · 깊이 · 자세히 보기까지
 ```
 
 ```ts

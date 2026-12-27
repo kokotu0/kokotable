@@ -645,7 +645,7 @@ function PivotTable(props: PivotTableInternalProps): JSX.Element
 | `props` | `PivotTableInternalProps` | 해당 없음 (필수) | 설명 미기재 |
 | `props.slotProps?` | `Partial<Record<"cell" \| "row" \| "headerCell" \| "totalRow", RendererAppearance>> \| undefined` | 미기재 | 피벗의 자리마다 더할 속성. |
 | `props.components?` | `Partial<Pick<RendererComponents, "Button" \| "Cell" \| "Table" \| "HeaderCell" \| "Row">> \| undefined` | 미기재 | 이 피벗에서만 바꿀 표, 행, 칸, 열 머리, 접기 단추. |
-| `props.pivot?` | `PivotState \| undefined` | 미기재 | `usePivot` 의 결과 그대로 — `<PivotTable pivot={pivot} />`. 표(`<KokoTable table={table} />`)와 같은 꼴이다. 세는 중 · 오류와 '다시 시도', 단계가 둘 이상인 축의 깊이 고르기와 빵 부스러기("전체 › 서울"), 머리를 눌러 들어가기, 칸 조건(`onCellClick` 의 `filter`)을 피벗이 맡는다. |
+| `props.pivot?` | `PivotState \| undefined` | 미기재 | `usePivot` 의 결과 그대로 — `<PivotTable pivot={pivot} />`. 표(`<KokoTable table={table} />`)와 같은 꼴이다. 세는 중 · 오류와 '다시 시도', 단계가 둘 이상인 축의 깊이 고르기와 한 갈래만 자세히 보기("지역 [서울] › 구"), 칸 조건(`onCellClick` 의 `filter`)을 피벗이 맡는다. |
 | `props.result?` | `PivotResult \| undefined` | 미기재 | 이미 센 교차표 — 배열을 `runClientPivot` 으로 센 것처럼 `usePivot` 없이 그릴 때. `pivot` 을 주면 쓰지 않는다 |
 
 반환: `JSX.Element`

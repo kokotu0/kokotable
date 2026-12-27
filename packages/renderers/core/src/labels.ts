@@ -688,12 +688,12 @@ export interface KokoUiLabels {
   /** 피벗 깊이 고르기 — 행 축 · 열 축 이름 */
   pivotRowDepth: string;
   pivotColumnDepth: string;
-  /** 피벗 들어가기 — 빵 부스러기 맨 앞 · 머리를 누르면 안으로 */
+  /** 피벗 축의 전체 · 한 갈래만 자세히 보는 돋보기 단추 */
   pivotAll: string;
   /** 피벗 축을 비웠을 때의 안내 */
   pivotAxisEmpty: string;
   pivotDrill: string;
-  /** 지금 보는 갈래를 눌러 한 단계 되돌아갈 때의 도움말. */
+  /** 자세히 보는 갈래의 칩을 눌러 나갈 때의 도움말. */
   pivotDrillUp: string;
   /** 임베드 모양 맨 아래 링크 — 새 창에서 원본 표를 연다 */
   embedOpen: string;
@@ -1219,8 +1219,8 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
   pivotColumnDepth: "열",
   pivotAll: "전체",
   pivotAxisEmpty: "전체로 셉니다",
-  pivotDrill: "눌러서 안으로",
-  pivotDrillUp: "한 단계 위로",
+  pivotDrill: "자세히 보기",
+  pivotDrillUp: "자세히 보기 끝내기",
   embedOpen: "원본에서 열기",
   pivotNoValue: "표시할 집계 값이 없습니다",
   pivotColumnsDropped: (n) => `열이 많아 ${n}개를 제외했습니다 — 상한을 올리거나 조건을 좁혀 주세요`,

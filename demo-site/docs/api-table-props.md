@@ -1026,7 +1026,7 @@ interface PivotTableProps extends PivotTableBodyProps, KokoPivotDefaults
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `pivot?` | `PivotState` | 미기재 | `usePivot` 의 결과 그대로 — `<PivotTable pivot={pivot} />`. 표(`<KokoTable table={table} />`)와 같은 꼴이다. 세는 중 · 오류와 '다시 시도', 단계가 둘 이상인 축의 깊이 고르기와 빵 부스러기("전체 › 서울"), 머리를 눌러 들어가기, 칸 조건(`onCellClick` 의 `filter`)을 피벗이 맡는다. |
+| `pivot?` | `PivotState` | 미기재 | `usePivot` 의 결과 그대로 — `<PivotTable pivot={pivot} />`. 표(`<KokoTable table={table} />`)와 같은 꼴이다. 세는 중 · 오류와 '다시 시도', 단계가 둘 이상인 축의 깊이 고르기와 한 갈래만 자세히 보기("지역 [서울] › 구"), 칸 조건(`onCellClick` 의 `filter`)을 피벗이 맡는다. |
 | `result?` | `PivotResult` | 미기재 | 이미 센 교차표 — 배열을 `runClientPivot` 으로 센 것처럼 `usePivot` 없이 그릴 때. `pivot` 을 주면 쓰지 않는다 |
 | `valueKey?` | `string` | 미기재 | 칸에 보일 값 열 — 없으면 결과의 첫 값 |
 | `showAllValues?` | `boolean` | 미기재 | 각 열 아래에 모든 값을 나란히 표시한다. |

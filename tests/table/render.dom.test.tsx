@@ -238,7 +238,7 @@ describe("PivotTable", () => {
       values: [{ agg: "SUM", source: "amount" }],
     });
 
-    it("pivot 을 주면 더 들어갈 수 있는 행 머리를 눌러 그 갈래로, 빵 부스러기 '전체' 로 돌아온다", () => {
+    it("pivot 을 주면 돋보기로 그 갈래만 자세히 보고, 머리의 칩을 눌러 나온다", () => {
       const result = make();
       const calls: unknown[][] = [];
       const view = {
@@ -252,26 +252,31 @@ describe("PivotTable", () => {
       const drills = container.querySelectorAll<HTMLButtonElement>("[data-pivot-drill=rows]");
       // 채널(첫 단계)만 누를 수 있다 — 고객은 축 마지막 단계
       expect(drills).toHaveLength(result.rows.length);
-      fireEvent.click(drills[0]!);
+      // 이름은 단추가 아니다 — 펼치기와 자세히 보기는 제 단추만 맡는다
+      fireEvent.click(screen.getByText(result.rows[0]!.label));
+      expect(calls).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: `${result.rows[0]!.label} 자세히 보기` }));
       expect(calls[0]).toEqual(["rows", [{ value: result.rows[0]!.value, label: result.rows[0]!.label }]]);
       rerender(<PivotTable pivot={fakePivot(result, { ...view, path: { rows: [{ value: "x", label: "온라인" }], columns: [] } })} />);
       const crumbs = within(container.querySelector("[data-pivot-path=rows]") as HTMLElement);
       expect(crumbs.getByText("온라인").getAttribute("aria-current")).toBe("location");
-      fireEvent.click(crumbs.getByRole("button", { name: "전체" }));
+      fireEvent.click(crumbs.getByRole("button", { name: "온라인" }));
       expect(calls[1]).toEqual(["rows", []]);
-      // 지금 보는 갈래를 누르면 한 단계만 되돌린다
+      // 칩은 저와 그 아래만 푼다
       const online = { value: "x", label: "온라인" };
       rerender(<PivotTable pivot={fakePivot(result, { ...view, path: { rows: [online, { value: "y", label: "도담" }], columns: [] } })} />);
       fireEvent.click(screen.getByRole("button", { name: "도담" }));
       expect(calls[2]).toEqual(["rows", [online]]);
+      fireEvent.click(screen.getByRole("button", { name: "온라인" }));
+      expect(calls[3]).toEqual(["rows", []]);
       rerender(<PivotTable pivot={fakePivot(result, { ...view, path: { rows: [online], columns: [] } })} />);
-      // 경로는 표 위가 아니라 행 머리에 서고, 이미 들어온 단계(채널)는 그 머리에 다시 적지 않는다
+      // 경로는 표 위가 아니라 행 머리에 서고, 머리의 이름은 그대로 둔 채 고른 갈래만 끼운다
       const head = container.querySelector("thead [data-pivot-head=corner]")!;
-      expect(head.querySelector("[data-pivot-depth=rows]")!.textContent).toBe("전체›온라인›고객");
+      expect(head.querySelector("[data-pivot-depth=rows]")!.textContent).toBe("채널온라인›고객");
       expect(container.querySelectorAll("[data-pivot-path]")).toHaveLength(1);
       // 칸 나눔은 열 이름이 이미 '고객' 이라 한 번만 적는다
       rerender(<PivotTable layout="tabular" pivot={fakePivot(result, { ...view, path: { rows: [{ value: "x", label: "온라인" }], columns: [] } })} />);
-      expect(container.querySelector("[data-pivot-depth=rows]")!.textContent).toBe("전체›온라인›");
+      expect(container.querySelector("[data-pivot-depth=rows]")!.textContent).toBe("채널온라인›");
     });
 
     it("들어간 갈래 아래에 단계가 더 있으면 그 단계만 고른다", () => {

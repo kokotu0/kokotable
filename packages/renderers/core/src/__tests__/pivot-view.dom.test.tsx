@@ -167,7 +167,7 @@ describe("PivotView — 중첩", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(body.queryAllByText(child)).toHaveLength(count - 1);
     fireEvent.click(toggle);
-    fireEvent.click(body.getByText(parent));
+    fireEvent.click(body.getByRole("button", { name: `${parent} 자세히 보기` }));
     await waitFor(() => expect(container.querySelector('[data-pivot-path="rows"]')?.textContent).toContain(parent));
     expect(container.querySelector('[data-pivot-depth="columns"]')).toBeTruthy();
   });

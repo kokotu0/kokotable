@@ -1,6 +1,6 @@
 'use client';
 // 피벗 결과를 일반 표의 열과 행으로 바꾼다. 머리 · 열 메뉴 · 끌기 · 폭 · 고정 · 정렬 표시는 일반 표 본문이 그대로 그리고,
-// 여기에는 피벗에만 있는 것(행 펼치기 · 들어가기 · 소계와 합계 · 칸 색칠 · 칸 누르기)만 둔다.
+// 여기에는 피벗에만 있는 것(행 펼치기 · 자세히 보기 · 소계와 합계 · 칸 색칠 · 칸 누르기)만 둔다.
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type ThHTMLAttributes } from "react";
 import { getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header, type Row, type Table } from "@tanstack/react-table";
 import type { PivotAxisNode, PivotColumnRef, PivotResult, PivotRowNode, PivotState, PivotStep } from "kokotable";
@@ -9,7 +9,7 @@ import {
 } from "kokotable/renderers/core";
 import { cn } from "../../renderers/core/src/elements/controls";
 import type { KokoTableSlotProps } from "../kit";
-import { ChevronDownIcon, ChevronRightIcon } from "../icons";
+import { ChevronDownIcon, ChevronRightIcon, ZoomInIcon } from "../icons";
 import { Button } from "../ui";
 import { defaultHeaderSlots, renderDefaultHeader } from "../headers/defaultHeader";
 import type { RowProps } from "../content/TableContent";
@@ -43,7 +43,6 @@ const LABEL = "koko-pivot-label";
 const TOTAL = "koko-pivot-total";
 const NO_ORDER: string[] = [];
 
-const drillClass = "cursor-pointer rounded-sm text-inherit underline decoration-dotted decoration-current/40 underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const cellButtonClass = "-mx-1 w-[calc(100%+0.5rem)] cursor-pointer overflow-hidden rounded-sm px-1 text-right text-ellipsis whitespace-nowrap tabular-nums text-inherit hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const paper = "var(--koko-panel-paper, var(--background, var(--color-background, Canvas)))";
@@ -99,7 +98,7 @@ export interface PivotTableModelOptions {
   limit: number;
   /** 피벗이 놓인 자리의 폭(px). 아직 모르면 0. */
   room: number;
-  ui: { expand: string; collapse: string; pivotDrill: string; pivotAll: string };
+  ui: { expand: string; collapse: string; pivotDrill: string; };
   /** 셀의 글을 바꾸는 것 — 바뀌면 칸을 다시 그린다. */
   formatKey: unknown;
 }
@@ -146,8 +145,11 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
     const nodeLabel = (axis: "rows" | "columns", node: PivotAxisNode) => {
       const label = renderLabel?.({ kind: axis === "rows" ? "row" : "column", key: node.key, label: node.label, node }) ?? node.label;
       if (!drillPath(axis, node)) return label;
-      return <button type="button" className={drillClass} title={ui.pivotDrill} data-pivot-drill={axis}
-        onClick={event => { event.stopPropagation(); drill(axis, node); }}>{label}</button>;
+      return <span className="inline-flex max-w-full items-center gap-1">
+        <span className="min-w-0 overflow-hidden text-ellipsis">{label}</span>
+        <Toggle type="button" className="size-6 shrink-0 text-muted-foreground" title={ui.pivotDrill} aria-label={`${node.label} ${ui.pivotDrill}`} data-pivot-drill={axis}
+          onClick={event => { event.stopPropagation(); drill(axis, node); }}><ZoomInIcon /></Toggle>
+      </span>;
     };
 
     // ── 칸 색칠 · 막대: 같은 깊이의 행끼리만 견준다 ──
@@ -239,10 +241,10 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       });
     };
     const sample = lines.slice(0, 50);
-    const valueSize = (leafKey: string | null, key: string, name: string) => {
+    const valueSize = (leafKey: string | null, key: string, name: string, extra: number) => {
       const total = leafKey === null ? pivot.grandTotalText(key) : pivot.columnTotalText(leafKey, key);
       const texts = sample.map(({ row }) => leafKey === null ? pivot.rowTotalText(row, key) : pivot.cellText(row, leafKey, key));
-      return clamp(Math.max(textWidth(name) + 80, ...[total, ...texts].map(text => textWidth(text) + 38)), 96, 280);
+      return clamp(Math.max(textWidth(name) + 80 + extra, ...[total, ...texts].map(text => textWidth(text) + 38)), 96, 280);
     };
     const valueColumn = (leafKey: string | null, key: string, id: string, header: ReactNode, name: string, node?: PivotAxisNode, fixed = false): ColumnDef<PivotRowNode> => {
       const item: PivotColumnInfo = { kind: leafKey === null ? "total" : "leaf", leafKey, valueKey: key, node, name };
@@ -254,7 +256,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
         header: typeof header === "string" ? header : PivotHead,
         cell: PivotCell,
         ...(hasFooter && { footer: PivotFoot }),
-        ...(resizable && { size: valueSize(leafKey, key, typeof header === "string" ? header : node?.label ?? name) }),
+        ...(resizable && { size: valueSize(leafKey, key, typeof header === "string" ? header : node?.label ?? name, linked ? 28 : 0) }),
         // 비교 값은 특정 열로 정렬할 수 없다
         enableSorting: !(compare && leafKey !== null),
         meta: {
@@ -284,7 +286,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
         meta: { align: "left", headerText: name, orderFixed: fixedLeaves, pivotHeader: header },
       };
     };
-    const trail = view?.path.rows.length ? [ui.pivotAll, ...view.path.rows.map(step => step.label), ""].join(" › ") : "";
+    const trail = view?.path.rows.length ? view.path.rows.map((step, index) => `${view.levels.rows[index]} ${step.label} › `).join("") : "";
     const labelLevels = tabular ? pivot.rowLevels.map((_, i) => i) : [0];
     const labelColumn = (level: number): ColumnDef<PivotRowNode> => {
       const id = `${LABEL}-${level}`;
@@ -295,7 +297,8 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       const header = tabular ? name : corner ?? name;
       const item: PivotColumnInfo = { kind: "label", leafKey: null, level: tabular ? level : undefined, name };
       info.set(id, item);
-      const widest = Math.max(0, ...sample.map(({ row, path }) => tabular ? textWidth(path[level]?.label ?? "") : textWidth(row.label) + row.depth * 16));
+      const labelWidth = (node: PivotAxisNode | undefined) => node ? textWidth(node.label) + (drillPath("rows", node) ? 28 : 0) : 0;
+      const widest = Math.max(0, ...sample.map(({ row, path }) => tabular ? labelWidth(path[level]) : labelWidth(row) + row.depth * 16));
       return {
         id,
         accessorFn: (row, index) => tabular ? lines[index]?.path[level]?.value : row.value,

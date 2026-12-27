@@ -161,7 +161,7 @@ const presets = usePresets({ table, store, pivot: spec, setPivot: setSpec });
 return <PresetBar presets={presets} />;
 ```
 
-프리셋에는 표의 검색 조건도 함께 저장됩니다. 검색 조건은 그대로 두고 피벗만 바꾸려면 `pivotOnly: true`를 더하세요. 점선 이름을 눌러 들어간 위치는 저장하지 않습니다.
+프리셋에는 표의 검색 조건도 함께 저장됩니다. 검색 조건은 그대로 두고 피벗만 바꾸려면 `pivotOnly: true`를 더하세요. 돋보기로 자세히 보던 그룹은 저장하지 않습니다.
 
 ## 패널을 직접 만들기
 

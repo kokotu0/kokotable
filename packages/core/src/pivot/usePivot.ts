@@ -92,7 +92,7 @@ export interface PivotState {
   readonly levels: { readonly rows: readonly string[]; readonly columns: readonly string[] };
   /** 깊이를 바꾼다 — 바뀐 깊이로 다시 센다. 준 축만 바뀐다. 경로보다 얕게 고르면 경로를 그만큼 거슬러 오른다 */
   setDepth(depth: PivotDepth): void;
-  /** 축마다 들어간 갈래 — 위 단계부터 `{ value, label }`. 빵 부스러기("전체 › 서울")가 읽는다 */
+  /** 축마다 들어간 갈래 — 위 단계부터 `{ value, label }`. 행 · 열 머리의 칩이 읽는다 */
   readonly path: { readonly rows: readonly PivotStep[]; readonly columns: readonly PivotStep[] };
   /** 한 축의 갈래를 통째로 정한다(빈 배열이면 전체). 깊이는 경로보다 한 단계 깊게 맞춘다 */
   setPath(axis: "rows" | "columns", path: readonly PivotStep[]): void;
@@ -132,7 +132,7 @@ interface ViewState {
  *
  * ```tsx
  * const pivot = usePivot(table, spec, { getPivot: askPivot });
- * return <PivotTable pivot={pivot} />; // 세는 중 · 오류와 다시 시도 · 깊이 · 들어가기까지
+ * return <PivotTable pivot={pivot} />; // 세는 중 · 오류와 다시 시도 · 깊이 · 자세히 보기까지
  * ```
  * @param table - `useKokoTable` 의 표.
  * @param spec - 피벗 명세(축 · 값). 모듈 상수로 두거나 메모한다.
