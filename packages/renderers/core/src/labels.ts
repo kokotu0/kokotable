@@ -693,7 +693,7 @@ export interface KokoUiLabels {
   /** 피벗 축을 비웠을 때의 안내 */
   pivotAxisEmpty: string;
   pivotDrill: string;
-  /** 들어간 갈래에서 한 단계 되돌아가는 단추. */
+  /** 지금 보는 갈래를 눌러 한 단계 되돌아갈 때의 도움말. */
   pivotDrillUp: string;
   /** 임베드 모양 맨 아래 링크 — 새 창에서 원본 표를 연다 */
   embedOpen: string;

@@ -13,7 +13,7 @@ import {
   RendererBoundary, RendererProvider, resolvePivotProps, usePivot, useTableDefaults, useTableLabels, type ColumnMenuItemsFn, type KokoPivotDefaults, type MenuPosition, type RendererComponents, type RendererPivotStyles, type PivotFormatContext,
 } from "kokotable/renderers/core";
 import { afterMenu, SingleSelect, useSlotClass, type KokoPivotSlotProps } from "../kit";
-import { AlertCircleIcon, ChevronLeftIcon, FilterIcon } from "../icons";
+import { AlertCircleIcon, FilterIcon } from "../icons";
 import { TableContentBase, type TableContentInternalProps, type TableContentProps } from "../content/TableContent";
 import { PivotConditions } from "./PivotConditions";
 import { pivotSelectClass } from "./pivotSelect";
@@ -226,11 +226,10 @@ function PivotContent(props: PivotContentProps) {
     return <>
       {path.length > 0 && (
         <nav aria-label={label} data-pivot-path={axis} className="flex min-w-0 flex-wrap items-center gap-1">
-          <Button variant="outline" size="icon" className="size-6 shrink-0" title={ui.pivotDrillUp} aria-label={ui.pivotDrillUp} onClick={() => view.setPath(axis, path.slice(0, -1))}><ChevronLeftIcon /></Button>
           {[ui.pivotAll, ...path.map(step => step.label)].map((step, index) => (
             <span key={index} className="flex min-w-0 items-center gap-1">
               {index === path.length
-                ? <span aria-current="location" title={step} className="truncate rounded-sm bg-primary/10 px-1.5 font-semibold text-foreground">{step}</span>
+                ? <button type="button" aria-current="location" title={`${step} · ${ui.pivotDrillUp}`} className="min-w-0 cursor-pointer truncate rounded-sm bg-primary/10 px-1.5 font-semibold text-foreground hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => view.setPath(axis, path.slice(0, -1))}>{step}</button>
                 : <button type="button" title={step} className={cn(crumbClass, "min-w-0 truncate")} onClick={() => view.setPath(axis, path.slice(0, index))}>{step}</button>}
               {separator}
             </span>

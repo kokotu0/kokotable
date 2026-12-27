@@ -302,7 +302,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
         header: typeof header === "string" ? header : PivotHead,
         cell: PivotCell,
         ...(hasFooter && { footer: PivotFoot }),
-        size: clamp(Math.max(widest + 60, textWidth((own ? trail : "") + (typeof header === "string" ? header : name)) + (own && trail ? 112 : 84), own ? 200 : 0), 120, labelMax),
+        size: clamp(Math.max(widest + 60, textWidth((own ? trail : "") + (typeof header === "string" ? header : name)) + (own && trail ? 120 : 84), own ? 200 : 0), 120, labelMax),
         enablePinning: false,
         meta: {
           align: "left", headerText: name, orderFixed: true, header: headerDef(item, own), pivotHeader: header,
