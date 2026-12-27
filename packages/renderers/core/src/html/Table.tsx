@@ -11,6 +11,7 @@ import { useTableScreen, usePagination, type TableScreenContentWiring } from "..
 import { useLoadedText } from "../screen/pagination";
 import { columnHeaderText, useColumnMenu, useHeaderCell, columnPinOffset, headerGroupPinOffset } from "../columns";
 import { rendererTextInputProps, useTextFilter, useFilterInput, useGlobalSearch } from "../filters";
+import { resolveCellAlign } from "../cellAlign";
 import { useTableLabels } from "../provider";
 import { operatorLabel } from "../labels";
 import {
@@ -223,7 +224,7 @@ function Screen<T>({ bundle, caption }: { bundle: TableBundle<T>; caption?: Reac
         {body.hasFooter && <tfoot>{table.getFooterGroups().map(group => <tr key={group.id}>
           {body.arrangeHeaders(group.headers).map(header => <td key={header.id} colSpan={header.colSpan}
             {...styled("koko-footer-cell", renderer.slot("footerCell", { columnId: header.column.id, pinned: !!header.column.getIsPinned() }),
-              { ...padding, ...pinStyle(headerGroupPinOffset(header) ?? columnPinOffset(header.column)) })}>
+              { ...padding, textAlign: resolveCellAlign(header.column.columnDef, body.resolved.cellAlign), ...pinStyle(headerGroupPinOffset(header) ?? columnPinOffset(header.column)) })}>
             {flexRender(header.column.columnDef.footer, body.footerContext(header))}
           </td>)}
         </tr>)}</tfoot>}

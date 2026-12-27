@@ -6,6 +6,7 @@ import {
   createRegistry, defineCellRenderer, isModifiedClick, layerRegistry, useKokoHeadlessConfig,
   type CellContext, type CellRendererDef, type Registry,
 } from "kokotable/renderers/core";
+import { titleWhenCut } from "../kit";
 
 const passthrough = (ctx: CellContext): ReactNode => ctx.renderedValue;
 
@@ -19,7 +20,7 @@ export const BUILTIN_CELL_RENDERERS: readonly CellRendererDef[] = [
   defineCellRenderer({
     id: "chip",
     render: (ctx) => (
-      <span className="inline-flex h-5 max-w-full items-center truncate rounded-full border px-2 text-xs">{ctx.renderedValue}</span>
+      <span className="inline-flex h-5 max-w-full items-center rounded-full border px-2 text-xs"><span className="min-w-0 truncate" onMouseEnter={event => titleWhenCut(event.currentTarget)}>{ctx.renderedValue}</span></span>
     ),
   }),
   defineCellRenderer({

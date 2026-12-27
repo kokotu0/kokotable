@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineColumns } from "kokotable";
+import { HtmlTable } from "kokotable/renderers/core";
 import { FilterModalButton, KokoTable, Pagination, TableContent, TableRoot, useKokoTable, useTableRoot } from "kokotable/table";
 
 interface Row { idx: number; name: string }
@@ -111,4 +112,21 @@ describe("FilterModalButton — 다른 부품처럼 Root 안에서는 prop 없�
     expect(screen.getByText("안 필터").closest("button")).toBeTruthy();
     expect(screen.getByText("밖 필터").closest("button")).toBeTruthy();
   });
+});
+
+it("합계 줄은 제 열과 같은 쪽에 맞춘다 — 숫자는 오른쪽, 열이 정한 쪽이 있으면 그쪽", () => {
+  const totals = defineColumns<Row>([
+    { type: "text", key: "name", header: "품명" },
+    { type: "number", key: "idx", header: "번호", total: "sum" },
+    { type: "number", id: "twice", value: (row) => row.idx * 2, header: "두 배", align: "left", total: "sum" },
+  ]);
+  function Screen() {
+    const table = useKokoTable({ key: "root-total", columns: totals, rows: A });
+    return <><KokoTable table={table} /><HtmlTable table={table} /></>;
+  }
+  const { container } = render(<Screen />);
+  const [kit, html] = [...container.querySelectorAll("tfoot tr")].map((row) => [...row.children] as HTMLElement[]);
+  expect(kit!.map((cell) => cell.textContent)).toEqual(["", "3", "6"]);
+  expect(kit!.map((cell) => /text-(left|center|right)/.exec(cell.className)?.[1])).toEqual(["center", "right", "left"]);
+  expect(html!.map((cell) => cell.style.textAlign)).toEqual(["center", "right", "left"]);
 });

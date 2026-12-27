@@ -86,7 +86,8 @@ function NumberListInput({ field }: { field: FilterField }) {
           </Badge>
         ))}
         <input
-          className="h-6 min-w-16 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          // 테두리와 높이는 바깥 상자가 그린다 — 입력칸 모양(variant · size)이 여기에도 걸려 상자가 두 겹이 된다
+          className="h-6! border-0! min-w-16 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           disabled={field.disabled} inputMode="numeric" value={list.text} placeholder={list.selected.length ? undefined : list.placeholder}
           aria-label={typeof field.header === "string" ? field.header : field.id}
           onChange={(event) => list.changeText(event.target.value, true)}

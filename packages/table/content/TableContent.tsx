@@ -26,6 +26,7 @@ import {
   explicitWidth,
   groupRowState,
   isDisplayColumnId,
+  resolveCellAlign,
   resolveTableProps,
   useRenderer,
   useAggregations,
@@ -61,7 +62,7 @@ import { StepExpandButton } from "../grouping/StepExpandButton";
 import { SkeletonCell, TableEmptyState, TableErrorState } from "./TableErrorFallback";
 import { PointMenu } from "./menuItems";
 import { cellRenderers, useCellRenderers } from "./cellRenderers";
-import { UNIT, padding, pinStyle, PadCell, BodyCell, type BodyCellConfig } from "./BodyCell";
+import { ALIGN, UNIT, padding, pinStyle, PadCell, BodyCell, type BodyCellConfig } from "./BodyCell";
 import { LeafRow, type LeafRowConfig } from "./LeafRow";
 import { GROUP_ROW_BG, groupTint, renderGroupRow } from "../grouping/groupRow";
 
@@ -575,7 +576,9 @@ function Content<T extends RowData>(rawProps: TableContentInternalProps<T>) {
         ...footerClass.style, ...extra?.style,
       }}
       className={footerClass(
-        body.classNames.footerCell, extra?.className,
+        body.classNames.footerCell,
+        // 합계도 제 열과 같은 쪽에 맞춘다 — 숫자의 자릿수를 위의 칸과 견줄 수 있게
+        ALIGN[resolveCellAlign(header.column.columnDef, cellAlign)], extra?.className,
         header.column.getIsPinned() && "koko-pinned bg-muted",
         "border-t-2 font-semibold whitespace-nowrap text-foreground",
       )}

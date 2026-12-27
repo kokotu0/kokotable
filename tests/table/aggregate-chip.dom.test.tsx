@@ -32,4 +32,14 @@ describe("AggregateChip", () => {
     act(() => { fireEvent.click(readonly); });
     expect(screen.queryByRole("menuitem")).toBeNull();
   });
+
+  it("좁은 칸에서 잘려도 값 전체를 읽을 수 있다 — 숫자 칸이 이름과 따로 줄고, 제목에 값이 있다", () => {
+    const { container, rerender } = render(<AggregateChip aggFn="sum" value={1234567} columnLabel="금액" />);
+    const chip = () => container.querySelector("[data-agg-fn]")!;
+    // flex 상자에 바로 둔 글자는 … 없이 잘린다(합계:1,71) — 글자마다 제 상자가 있어야 한다
+    expect([...chip().childNodes].map((node) => [node.nodeName, node.textContent])).toEqual([["SPAN", "합계: "], ["SPAN", "1,234,567"]]);
+    expect(chip().getAttribute("title")).toBe("금액 합계: 1,234,567");
+    rerender(<AggregateChip aggFn="sum" value={1234567} columnLabel="금액" options={["sum", "avg"]} onChangeAggFn={() => {}} />);
+    expect(chip().getAttribute("title")).toBe("금액 합계: 1,234,567 · 합계 변경");
+  });
 });

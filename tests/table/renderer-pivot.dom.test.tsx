@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { defineColumns, type PivotSpec } from "kokotable";
 import { runClientPivot } from "kokotable/engine";
+import { useKokoTable, usePivot } from "kokotable/table";
 import { HtmlPivot, RendererProvider, type RendererComponents } from "kokotable/renderers/core";
 import { renderers } from "./rendererKits";
 
@@ -11,6 +13,10 @@ const result = runClientPivot([
   axes: [[{ source: "region" }, { source: "product" }], [{ source: "year" }, { source: "month" }]],
   values: [{ source: "amount", agg: "SUM" }],
 });
+const viewColumns = defineColumns<{ region: string; amount: number }>([
+  { type: "text", key: "region", header: "지역" }, { type: "number", key: "amount", header: "금액" },
+]);
+const viewSpec: PivotSpec = { axes: [[{ source: "region" }], []], values: [{ source: "amount", agg: "sum" }] };
 const pivots = [...renderers.map(({ kit, view }) => ({ kit, Pivot: view.PivotTable })), { kit: "HTML", Pivot: HtmlPivot }];
 
 const replacements = {
@@ -218,4 +224,24 @@ it("머리의 비율 조건을 지울 때 같은 값의 다른 열과 합계 조
   fireEvent.click(screen.getByRole("button", { name: "적용" }));
   expect(change.mock.calls[0][0].valueFilters).toEqual(rest);
   expect(change.mock.calls[0][0].prioritySort).toEqual(spec.prioritySort);
+});
+
+it("전체 화면의 Esc 는 열린 메뉴부터 닫고, 한 번 더 누르면 전체 화면에서 나온다", async () => {
+  const { PivotView } = renderers[0].view;
+  function View() {
+    const table = useKokoTable({ rows: [{ region: "서울", amount: 100 }], columns: viewColumns });
+    const pivot = usePivot(table, viewSpec);
+    return <PivotView table={table} pivot={pivot} spec={viewSpec} fullscreen layoutPicker />;
+  }
+  render(<View />);
+  fireEvent.click(screen.getByRole("button", { name: "전체 화면" }));
+  const leave = () => screen.queryByRole("button", { name: "전체 화면 닫기" });
+  expect(leave()).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "표 모양" }));
+  const panel = await screen.findByRole("dialog");
+  fireEvent.keyDown(panel, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(leave()).toBeTruthy();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(leave()).toBeNull();
 });

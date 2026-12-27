@@ -35,19 +35,23 @@ export const AggregateChip = replaceable("AggregateChip", function AggregateChip
   const slotClass = useSlotClass("aggregationChip");
   const chip = useAggregateChip({ aggFn, value, onChangeAggFn, options, columnLabel, registry, column });
   const shown: ReactNode = chip.valueText ?? value;
-  const body = shown === "" ? chip.fnLabel : <>{chip.fnLabel}: <span className="tabular-nums">{shown}</span></>;
+  // 잘린 숫자는 다른 값으로 읽힌다. 좁으면 값이 다음 줄로 내려가고, 한 줄 높이의 칩은 그 줄만 보인다(이름은 title 에 있다)
+  const body = shown === "" ? <span className="min-w-0 truncate">{chip.fnLabel}</span> : <>
+    <span>{chip.fnLabel}: </span>
+    <span className="min-w-0 truncate tabular-nums">{shown}</span>
+  </>;
   const base = cn(
-    "inline-flex h-6 max-w-full items-center truncate rounded-full border px-2 text-xs font-medium tabular-nums",
+    "inline-flex h-6 max-w-full flex-wrap content-end justify-end gap-x-1 overflow-hidden whitespace-nowrap rounded-full border px-2 text-xs leading-[1.375rem] font-medium tabular-nums",
     CHIP_TONE[chip.color],
   );
   if (!chip.interactive) {
-    return <span className={slotClass(undefined, base, className)} aria-label={chip.ariaLabel} data-agg-fn={aggFn}>{body}</span>;
+    return <span className={slotClass(undefined, base, className)} title={chip.ariaLabel} aria-label={chip.ariaLabel} data-agg-fn={aggFn}>{body}</span>;
   }
   return (
     <DropdownMenu open={chip.menuOpen} onOpenChange={(open) => { if (!open) chip.closeMenu(); }}>
       <DropdownMenuTrigger
         aria-label={chip.ariaLabel}
-        title={chip.changeTooltip}
+        title={`${chip.ariaLabel} · ${chip.changeTooltip}`}
         data-agg-fn={aggFn}
         // 그룹 행의 펼침 누름으로 번지지 않게 openMenu 가 끊는다
         onClick={chip.openMenu}

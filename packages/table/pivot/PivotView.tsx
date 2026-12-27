@@ -177,7 +177,8 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
   useEffect(() => {
     if (!full) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") expand(false);
+      // 열린 메뉴가 먼저 닫히며 막아 둔 Esc 는 건너뛴다
+      if (event.key === "Escape" && !event.defaultPrevented) expand(false);
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
