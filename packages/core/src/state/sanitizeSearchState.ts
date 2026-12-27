@@ -44,7 +44,7 @@ import { isGroupingTransform, type GroupingTransform } from "../grouping/transfo
 import { sanitizePagination } from "../pagination/restore";
 import { isValidFilterStages } from "../filters/filterStages";
 import { columnKey, deriveOperators, resolveVariant } from "../filters/deriveOperators";
-import { aggregationOf, flattenColumnDefs, groupTransformOptionsOf, isGroupableColumn, isNeverVisible } from "../columns/read";
+import { acceptedGroupTransformsOf, aggregationOf, flattenColumnDefs, isGroupableColumn, isNeverVisible } from "../columns/read";
 import { cascadeLevelsOf } from "../columns/cascade";
 import { PERIODS } from "../filters/date";
 import { resolveFilterKind } from "../filters/kind";
@@ -228,7 +228,7 @@ function indexColumns<T extends RowData>(columns: TableColumnDefs<T>): ColumnInd
     if (flags.enableSorting !== false) index.sortable.add(key);
     if (isGroupableColumn(column as { enableGrouping?: boolean })) {
       index.groupable.add(key);
-      const transforms = groupTransformOptionsOf(column);
+      const transforms = acceptedGroupTransformsOf(column);
       if (transforms.length > 0) index.transformable.set(key, new Set(transforms));
       if ((cascadeLevelsOf(column)?.length ?? 0) > 1) index.cascadeGroupable.add(key);
     }

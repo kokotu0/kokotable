@@ -4,8 +4,9 @@ import { useState } from "react";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runClientPivot } from "kokotable/engine";
+import type { GroupProp } from "../../../../core/src/columns/props";
 import { defineColumns, type KokoTableInstance, type PivotSpec } from "kokotable";
-import { pivotSpecKey, usePivotConfig, DEFAULT_LABELS, type PivotField, type UsePivotConfigOptions } from "kokotable/renderers/core";
+import { pivotFieldsFromColumns, pivotSpecKey, pivotTransformOptions, usePivotConfig, DEFAULT_LABELS, type PivotField, type UsePivotConfigOptions } from "kokotable/renderers/core";
 import { PivotConfigPanel, PivotView, useKokoTable, usePivot, type PivotConfigPanelProps } from "kokotable/table";
 
 afterEach(() => {
@@ -39,6 +40,15 @@ function setup(initial: PivotSpec, options: Partial<UsePivotConfigOptions> = {})
   const run = (fn: (config: typeof hook.result.current) => void) => act(() => fn(hook.result.current));
   return { ...hook, changes, run };
 }
+
+it("숫자 필드는 열이 적은 단위만 고른다 — 직접 정한 간격은 피벗에 없다", () => {
+  const units = (group: GroupProp) => pivotFieldsFromColumns(defineColumns<{ amount: number }>([
+    { type: "number", key: "amount", header: "금액", group },
+  ])).map(pivotTransformOptions)[0];
+  expect(units(true)).toEqual(["none"]);
+  expect(units({ transforms: ["range:10"] })).toEqual(["none"]);
+  expect(units({ transforms: ["range_1m", "range_100k", "range:10"] })).toEqual(["none", "range_100k", "range_1m"]);
+});
 
 it("보기 방식은 값마다 따로 저장하며 순서를 바꿔도 따라간다", () => {
   const { result, run } = setup(BASE);

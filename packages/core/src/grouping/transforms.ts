@@ -28,7 +28,7 @@ export type GroupingTransforms = Record<string, GroupingTransform>;
 export const DATE_GROUPING_TRANSFORMS: readonly GroupingTransform[] = ["date", "year_month", "year_quarter", "year"];
 /** 시각 열에 고를 수 있는 단위 — 초 · 분 · 시 위에 날짜 단위. 원래 값(밀리초까지)으로는 묶지 않는다 */
 export const DATETIME_GROUPING_TRANSFORMS: readonly GroupingTransform[] = ["second", "minute", "hour", ...DATE_GROUPING_TRANSFORMS];
-/** 숫자 열에 고를 수 있는 단위 — 작은 단위부터 */
+/** 이름이 정해진 숫자 단위 — 작은 단위부터. 기본 선택지가 아니다. 쓸 열이 `group: { transforms }` 에 적는다 */
 export const NUMBER_GROUPING_TRANSFORMS: readonly GroupingTransform[] = [
   "range_10k", "range_100k", "range_1m", "range_10m", "range_100m",
 ];
@@ -178,10 +178,9 @@ export function groupingTransformName(
   return unit !== undefined ? format?.range?.(unit) ?? formatKoreanAmount(unit) : transform;
 }
 
-/** 열 데이터 종류에 맞는 단위 목록 — 날짜도 숫자도 아니면 빈 목록 */
+/** 열이 단위를 적지 않았을 때의 선택지 — 날짜 · 시각만 있다. 숫자는 알맞은 간격이 열마다 달라 앱이 적는다 */
 export function groupingTransformsFor(dataKind: string | undefined): readonly GroupingTransform[] {
   if (dataKind === "datetime") return DATETIME_GROUPING_TRANSFORMS;
   if (dataKind === "date") return DATE_GROUPING_TRANSFORMS;
-  if (dataKind === "number") return NUMBER_GROUPING_TRANSFORMS;
   return [];
 }

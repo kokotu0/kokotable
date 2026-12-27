@@ -4,7 +4,7 @@ import { reorderList } from "./useGroupingBar";
 import { useRef } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { TableColumnDefs } from "../../../../core/src/types/column";
-import { columnValueKind, flattenColumnDefs } from "../../../../core/src/columns/read";
+import { columnValueKind, flattenColumnDefs, groupTransformOptionsOf } from "../../../../core/src/columns/read";
 import { columnKey } from "../../../../core/src/filters/deriveOperators";
 import { contractAggOf, valueKeyOf } from "../../../../core/src/pivot/axes";
 import {
@@ -37,7 +37,7 @@ export interface PivotField {
   value?: boolean;
   /** 이 필드에 허용할 집계 — 없으면 값 종류의 기본(날짜는 최솟값 · 최댓값 제외) */
   aggs?: ReadonlyArray<Lowercase<PivotAggFunc>>;
-  /** 이 필드에 허용할 축 변환(`"none"` 포함) — 없으면 `"none"` + 값 종류의 변환 */
+  /** 이 필드에 허용할 축 변환(`"none"` 포함) — 없으면 날짜는 날짜 단위 모두, 그 외는 `"none"`(원래 값)뿐. 숫자 단위는 적은 것만 고를 수 있다 */
   transforms?: readonly ColumnTransform[];
 }
 
@@ -206,6 +206,7 @@ function fieldTypeOf(kind: string): PivotFieldType {
 
 /**
  * 표의 열 정의 → 피벗 필드. 값을 읽는 열(접근자가 있는 열)만 — 선택 · 행 번호 같은 표시 열은 뺀다.
+ * 숫자 열이 `group` 에 적은 단위는 피벗에서도 고를 수 있다. 직접 정한 간격(`range:5000`)은 피벗에 없는 단위라 뺀다.
  * @param columns - 표의 열 정의.
  */
 export function pivotFieldsFromColumns<T extends RowData>(columns: TableColumnDefs<T>): PivotField[] {
@@ -218,7 +219,10 @@ export function pivotFieldsFromColumns<T extends RowData>(columns: TableColumnDe
     const header = c.filterLabel ?? c.header;
     const label = typeof header === "string" ? header
       : header && typeof (header as { label?: unknown }).label === "string" ? (header as { label: string }).label : id;
-    out.push({ id, label, type: fieldTypeOf(columnValueKind(column)) });
+    const type = fieldTypeOf(columnValueKind(column));
+    const declared: readonly string[] = type === "number" ? groupTransformOptionsOf(column) : [];
+    const units = TRANSFORMS_BY_TYPE.number!.filter((t) => declared.includes(t));
+    out.push({ id, label, type, ...(units.length > 0 && { transforms: ["none", ...units] }) });
   }
   return out;
 }
@@ -232,13 +236,12 @@ export function pivotAggOptions(field: PivotField): Array<Lowercase<PivotAggFunc
   return field.type === "date" || field.type === "datetime" ? base.filter((agg) => agg !== "min" && agg !== "max") : [...base];
 }
 
-/** 필드에 허용할 축 변환 — `"none"` 이 맨 앞. 날짜 · 시각은 `date` 가 하루 단위라 `"none"` 을 두지 않는다
+/** 필드에 허용할 축 변환 — 적은 것이 없으면 날짜 · 시각은 날짜 단위(`date` 가 하루라 `"none"` 은 없다), 그 외는 `"none"` 뿐
  * @param field - 피벗 필드.
  */
 export function pivotTransformOptions(field: PivotField): ColumnTransform[] {
   if (field.transforms) return [...field.transforms];
-  const transforms = TRANSFORMS_BY_TYPE[field.type] ?? [];
-  return field.type === "date" || field.type === "datetime" ? [...transforms] : ["none", ...transforms];
+  return field.type === "date" || field.type === "datetime" ? [...TRANSFORMS_BY_TYPE[field.type]!] : ["none"];
 }
 
 /** 새로 축에 놓을 때의 변환 — 날짜는 해를 담은 달(연-월), 그 외는 원래 값 */

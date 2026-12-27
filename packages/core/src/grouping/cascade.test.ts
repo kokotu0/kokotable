@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { defineColumns } from "../columns/defineColumns";
-import { cascade } from "../columns/props";
+import { cascade, type GroupProp } from "../columns/props";
 import { createLabelResolver } from "../columns/labels";
 import { sanitizeSearchState } from "../state/sanitizeSearchState";
 import { cascadeGroupLabels, cascadeGroupLevels, cascadeLeafAmbiguous, expandCascadeGrouping } from "./cascade";
@@ -80,6 +80,21 @@ describe("열 기본 묶는 방식 · 직접 정한 단위", () => {
       options: cascade({ levels: ["region", "city"], items: [{ value: "경북", label: "경상북도" }] }),
     }])[0]!;
     expect(groupCascadeOf(region)).toBe("leaf");
+  });
+});
+
+describe("숫자 열의 단위는 적은 것만 고른다", () => {
+  const amountOf = (group: GroupProp) => defineColumns<Row>([{ type: "number", key: "amount", header: "금액", group }])[0]!;
+
+  it("적지 않으면 선택지가 없고, 기본 단위만 적으면 그것뿐이다", () => {
+    expect(groupTransformOptionsOf(amountOf(true))).toEqual([]);
+    expect(groupTransformOptionsOf(amountOf({ transform: "range:5000" }))).toEqual(["range:5000"]);
+  });
+
+  it("전에 저장한 단위는 선택지에 없어도 살리고, 목록을 적은 열은 그 목록만 받는다", () => {
+    const saved = { grouping: ["amount"], groupingTransforms: { amount: "range_10k" } };
+    expect(sanitizeSearchState(saved, [amountOf(true)])).toEqual(saved);
+    expect(sanitizeSearchState(saved, [amountOf({ transforms: ["range_1m"] })]).groupingTransforms).toBeUndefined();
   });
 });
 

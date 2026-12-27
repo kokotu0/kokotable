@@ -12,6 +12,8 @@ export interface Field {
   label: string;
   type: "text" | "date" | "number";
   axis?: boolean;
+  /** 숫자를 묶을 단위 — 적은 것만 고를 수 있다 */
+  units?: ColumnTransform[];
 }
 
 export interface Config extends PivotSpec {
@@ -64,7 +66,7 @@ export function aggOptions(field: Field): Lowercase<PivotAggFunc>[] {
 }
 
 export function transformOptions(field: Field): ColumnTransform[] {
-  return ["none", ...TRANSFORMS_BY_TYPE[field.type]];
+  return ["none", ...(field.type === "number" ? field.units ?? [] : TRANSFORMS_BY_TYPE[field.type])];
 }
 
 function filterValue(value: Cell) {

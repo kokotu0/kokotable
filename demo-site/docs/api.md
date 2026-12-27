@@ -340,7 +340,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`MAX_TEXT_LOGIC_TERMS`](api-engine.md#max_text_logic_terms) | 값 | 항 수 상한 — 서버 파서와 같은 값. |  |
 | [`MatchContext`](api-engine.md#matchcontext) | 타입 | 필터 판정에 쓰는 바깥 문맥 — 지금은 상대 기간 기준 시각(`now`) 하나다. |  |
 | [`MemoryPresetStoreOptions`](api-engine.md#memorypresetstoreoptions) | 타입 | `createMemoryPresetStore` 의 옵션이다 |  |
-| [`NUMBER_GROUPING_TRANSFORMS`](api-engine.md#number_grouping_transforms) | 값 | 숫자 열에 고를 수 있는 단위 — 작은 단위부터 |  |
+| [`NUMBER_GROUPING_TRANSFORMS`](api-engine.md#number_grouping_transforms) | 값 | 이름이 정해진 숫자 단위 — 작은 단위부터. |  |
 | [`NUMBER_OPERATORS`](api-engine.md#number_operators) | 값 | 백엔드가 받는 숫자 연산자 목록 — 검증용이며 순서는 UI 노출 순서가 아니다. |  |
 | [`NUMERIC_AGG_KEYS`](api-engine.md#numeric_agg_keys) | 값 | 숫자 컬럼에 뜨는 집계 (내장 세트 기준 — 동적 조회는 `aggregationKeysFor("number", registry)`) |  |
 | [`NumberBound`](api-engine.md#numberbound) | 타입 | 숫자 범위의 한쪽 끝 — `null` 이면 그쪽이 열린 범위다. |  |
@@ -546,7 +546,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`groupingRangeUnit`](api-engine.md#groupingrangeunit) | 함수 | 구간 단위 — 날짜 단위 · 모르는 이름이면 `undefined` |  |
 | [`groupingTransformLabel`](api-engine.md#groupingtransformlabel) | 함수 | 변환한 그룹 값의 라벨 — `202611` → "2026년 11월", `100000`(10만 단위) → "10만~20만" |  |
 | [`groupingTransformName`](api-engine.md#groupingtransformname) | 함수 | 단위 이름 — 화면 문구(`names`)에 있으면 그것, 직접 정한 구간은 `format` 의 문구(없으면 금액 표기 "5만"). |  |
-| [`groupingTransformsFor`](api-engine.md#groupingtransformsfor) | 함수 | 열 데이터 종류에 맞는 단위 목록 — 날짜도 숫자도 아니면 빈 목록 |  |
+| [`groupingTransformsFor`](api-engine.md#groupingtransformsfor) | 함수 | 열이 단위를 적지 않았을 때의 선택지 — 날짜 · 시각만 있다. |  |
 | [`hasLogicGlyph`](api-engine.md#haslogicglyph) | 함수 | 문자열에 논리식 글리프(∨ · ∧ · ¬)가 하나라도 있는지 본다. |  |
 | [`hasSelectOptions`](api-engine.md#hasselectoptions) | 함수 | 선택지가 선언돼 있는가 — 빈 배열도, 아직 불러오는 중인 `load(fn)` 도 "선언됨"이다 |  |
 | [`headerMetaOf`](api-engine.md#headermetaof) | 함수 | 헤더 슬라이스 읽기 — 없으면 빈 객체 |  |
@@ -1080,7 +1080,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`pivotChartColor`](api-renderers-core.md#pivotchartcolor) | 함수 | 계열 순서의 기본 색 — `--koko-chart-1`…`8` 을 먼저 보고, 없으면 밝은 · 어두운 화면에 맞춘 기본 색. | [피벗 색칠 · 차트 › 차트 라이브러리로 직접 그리기 — pivot.chart()](guides/pivot-visuals.md#차트-라이브러리로-직접-그리기--pivotchart) |
 | [`pivotFieldsFromColumns`](api-renderers-core.md#pivotfieldsfromcolumns) | 함수 | 표의 열 정의 → 피벗 필드. | [피벗 설정 패널 › 고를 수 있는 열](guides/pivot-panel.md#고를-수-있는-열) |
 | [`pivotSpecKey`](api-renderers-core.md#pivotspeckey) | 함수 | 명세 비교용 글 — 축 · 값 · 조건 · 깊이 · 상한 |  |
-| [`pivotTransformOptions`](api-renderers-core.md#pivottransformoptions) | 함수 | 필드에 허용할 축 변환 — `"none"` 이 맨 앞. |  |
+| [`pivotTransformOptions`](api-renderers-core.md#pivottransformoptions) | 함수 | 필드에 허용할 축 변환 — 적은 것이 없으면 날짜 · 시각은 날짜 단위(`date` 가 하루라 `"none"` 은 없다), 그 외는 `"none"` 뿐 |  |
 | [`quickRanges`](api-renderers-core.md#quickranges) | 함수 | 빠른 기간 — 범위 달력 위의 칩. |  |
 | [`reconcileTableMemory`](api-renderers-core.md#reconciletablememory) | 함수 | 기억을 **지금 컬럼 구성에 맞춘다** — 같은 key 로 컬럼이 바뀌는 화면(컬럼 정의가 사용자 데이터라 수시로 바뀌는 경우)에서 저장된 기억이 새 열의 설정을 덮어쓰지 않게 한다. |  |
 | [`renderCellContent`](api-renderers-core.md#rendercellcontent) | 함수 | 셀 값 렌더 — 칸이 값을 그리는 차례 하나(`demo-site/docs/cell-definition.md`): 빈 값(`null` · `undefined` · `""`)이고 빈 값 글자(`cellPlaceholderOf` — 준 것, 링크 열이… |  |

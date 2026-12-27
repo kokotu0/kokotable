@@ -104,7 +104,7 @@ export const columns = defineColumns<Order>([
 | `filter: { … }` | 입력 방식(`variant`), 고를 수 있는 연산자(`operators`), 처음 값(`defaultValue`), 적용 시점(`apply`) 등. 전체 목록은 [필터 개요](guides/filters.md)에 있습니다. |
 | `sort: { descFirst: true }` | 헤더를 처음 누를 때 내림차순으로 정렬합니다. |
 | `sort: { expandsTo: ["province", "city"] }` | 이 열로 정렬할 때 다른 필드들을 차례로 비교합니다([정렬](guides/sorting.md)). |
-| `group: { transform: "year_month" }` | 날짜나 금액을 구간으로 묶습니다. 사용자가 고를 구간은 `transforms`에 적습니다. |
+| `group: { transform: "year_month" }` | 날짜나 금액을 구간으로 묶습니다. 사용자가 고를 구간은 `transforms`에 적습니다. 숫자 열은 적은 구간만 고를 수 있습니다. |
 | `header: { label, tooltip }` | 헤더에 설명을 붙입니다. 마우스를 올리면 보입니다. |
 | `align: { cell, header }` | 셀과 헤더를 따로 맞춥니다. 하나만 적으면 헤더는 셀을 따릅니다. |
 | `agg: false` | 사용자가 메뉴에서 집계를 고르지 못하게 합니다. `total`과 함께 쓸 수 없습니다. |

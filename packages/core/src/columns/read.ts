@@ -10,7 +10,7 @@ import type {
 } from "../types/column";
 // 타입만 — `grouping/aggregate` 가 이 모듈의 `aggregationOf` 를 쓰므로 런타임 import 는 순환이다
 import type { AggregationId } from "../grouping/aggregate";
-import { groupingTransformsFor, isGroupingTransform, type GroupingTransform } from "../grouping/transforms";
+import { groupingTransformsFor, isGroupingTransform, NUMBER_GROUPING_TRANSFORMS, type GroupingTransform } from "../grouping/transforms";
 import type { CascadeGrouping } from "../grouping/cascade";
 import { loadedSelectOptions } from "./options";
 
@@ -159,13 +159,22 @@ export function groupTransformOf(column: ColumnMetaSource): GroupingTransform | 
 }
 
 /**
- * 그룹 설정에서 고를 단위 목록 — 열이 정한 목록, 없으면 열 타입의 기본 목록(글자 · 선택 열은 빈 목록).
+ * 그룹 설정에서 고를 단위 목록 — 열이 정한 목록, 없으면 날짜 · 시각 열만 기본 목록이 있다(숫자 · 글자 열은 빈 목록).
  * 기본 단위가 목록에 없으면 앞에 붙인다 — 그래야 설정에서 기본으로 돌아올 수 있고 저장 상태 정리가 기본을 버리지 않는다.
  */
 export function groupTransformOptionsOf(column: ColumnMetaSource): readonly GroupingTransform[] {
   const options = metaOf(column)?.groupTransforms?.filter(isGroupingTransform) ?? groupingTransformsFor(columnDataType(column));
   const fallback = groupTransformOf(column);
   return isGroupingTransform(fallback) && !options.includes(fallback) ? [fallback, ...options] : options;
+}
+
+/**
+ * 저장한 보기 · 주소에서 받을 단위. 단위를 적지 않은 숫자 열은 선택지가 없어도 `range_10k` ~ `range_100m` 을 받는다 —
+ * 1.8 전에는 기본 선택지였으므로 그때 저장한 보기가 원래 값 묶기로 바뀌지 않게 한다.
+ */
+export function acceptedGroupTransformsOf(column: ColumnMetaSource): readonly GroupingTransform[] {
+  const options = groupTransformOptionsOf(column);
+  return metaOf(column)?.groupTransforms || columnDataType(column) !== "number" ? options : [...options, ...NUMBER_GROUPING_TRANSFORMS];
 }
 
 /** 통합 열의 기본 묶는 방식 — 정하지 않았으면 `undefined`(= `levels`) */

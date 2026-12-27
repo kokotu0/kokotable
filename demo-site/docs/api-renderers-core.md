@@ -4068,6 +4068,7 @@ function pivotChartColor(index: number): string
 함수 · `packages/renderers/core/src/grouping/usePivotConfig.ts` · 안내: [피벗 설정 패널 › 고를 수 있는 열](guides/pivot-panel.md#고를-수-있는-열)
 
 표의 열 정의 → 피벗 필드. 값을 읽는 열(접근자가 있는 열)만 — 선택 · 행 번호 같은 표시 열은 뺀다.
+숫자 열이 `group` 에 적은 단위는 피벗에서도 고를 수 있다. 직접 정한 간격(`range:5000`)은 피벗에 없는 단위라 뺀다.
 
 ```ts
 function pivotFieldsFromColumns<T extends RowData>(columns: TableColumnDefs<T>): PivotField[]
@@ -4103,7 +4104,7 @@ function pivotSpecKey(spec: PivotSpec): string
 
 함수 · `packages/renderers/core/src/grouping/usePivotConfig.ts`
 
-필드에 허용할 축 변환 — `"none"` 이 맨 앞. 날짜 · 시각은 `date` 가 하루 단위라 `"none"` 을 두지 않는다
+필드에 허용할 축 변환 — 적은 것이 없으면 날짜 · 시각은 날짜 단위(`date` 가 하루라 `"none"` 은 없다), 그 외는 `"none"` 뿐
 
 ```ts
 function pivotTransformOptions(field: PivotField): ColumnTransform[]

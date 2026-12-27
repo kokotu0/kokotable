@@ -2791,7 +2791,7 @@ interface MemoryPresetStoreOptions
 
 값 · `packages/core/src/grouping/transforms.ts`
 
-숫자 열에 고를 수 있는 단위 — 작은 단위부터
+이름이 정해진 숫자 단위 — 작은 단위부터. 기본 선택지가 아니다. 쓸 열이 `group: { transforms }` 에 적는다
 
 ```ts
 const NUMBER_GROUPING_TRANSFORMS: readonly GroupingTransform[]
@@ -6470,7 +6470,7 @@ function groupingTransformName(transform: GroupingTransform, names?: Partial<Rec
 
 함수 · `packages/core/src/grouping/transforms.ts`
 
-열 데이터 종류에 맞는 단위 목록 — 날짜도 숫자도 아니면 빈 목록
+열이 단위를 적지 않았을 때의 선택지 — 날짜 · 시각만 있다. 숫자는 알맞은 간격이 열마다 달라 앱이 적는다
 
 ```ts
 function groupingTransformsFor(dataKind: string | undefined): readonly GroupingTransform[]

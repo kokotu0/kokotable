@@ -158,11 +158,12 @@ export interface SizingProps {
 /**
  * 그룹 선언 — `true` 는 원래 값으로 묶는다. 객체는 그룹 설정(톱니)의 기본값과 고를 거리를 정한다.
  * 날짜 열은 `date` · `year_month` · `year_quarter` · `year`, 숫자 열은 `range_10k` ~ `range_100m` 과 직접 정한 `range:<정수>`.
+ * 숫자 열은 적은 단위만 고를 수 있다. 이름이 정해진 단위는 피벗 설정에도 나온다(`range:<정수>` 는 피벗에 없다).
  */
 export type GroupProp = boolean | {
   /** 기본 묶는 단위 — `null` 이면 원래 값 그대로(날짜 · 시각 열의 기본 `date` 를 끈다) */
   transform?: GroupingTransform | null;
-  /** 그룹 설정에서 고를 단위 목록 — 없으면 열 타입의 기본 목록. 예: `["range:5000", "range:50000"]` */
+  /** 그룹 설정에서 고를 단위 목록 — 없으면 날짜 · 시각 열만 기본 목록이 있다. 예: `["range:5000", "range:50000"]` */
   transforms?: readonly GroupingTransform[];
   /** 통합 열(`cascade({ levels })`)의 기본 묶는 방식 — `levels`(단계별, 기본) · `leaf`(하나로) */
   cascade?: CascadeGrouping;

@@ -31,7 +31,7 @@ const columns = defineColumns<OrderRow>([
   { type: "text", key: "order_no", header: "주문번호", filter: false },
   { type: "text", key: "channel", header: "채널", options: CHANNELS },
   { type: "text", key: "customer.grade", header: "고객 등급", options: GRADES, filter: "multiSelect" },
-  { type: "number", key: "amount", header: "금액" },
+  { type: "number", key: "amount", header: "금액", group: { transforms: ["range_100k", "range_1m"] } },
   { type: "date", key: "ordered_at", header: "주문일" },
 ]);
 

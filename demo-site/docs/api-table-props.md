@@ -939,7 +939,7 @@ interface PivotField
 | `axis?` | `boolean` | `true` | 행 · 열 축에 둘 수 있는가. |
 | `value?` | `boolean` | `true` | 값(집계)으로 쓸 수 있는가. |
 | `aggs?` | `ReadonlyArray<Lowercase<PivotAggFunc>>` | 미기재 | 이 필드에 허용할 집계 — 없으면 값 종류의 기본(날짜는 최솟값 · 최댓값 제외) |
-| `transforms?` | `readonly ColumnTransform[]` | 미기재 | 이 필드에 허용할 축 변환(`"none"` 포함) — 없으면 `"none"` + 값 종류의 변환 |
+| `transforms?` | `readonly ColumnTransform[]` | 미기재 | 이 필드에 허용할 축 변환(`"none"` 포함) — 없으면 날짜는 날짜 단위 모두, 그 외는 `"none"`(원래 값)뿐. 숫자 단위는 적은 것만 고를 수 있다 |
 
 관련: [`PivotFieldType`](api-renderers-core.md#pivotfieldtype) · [`PivotAggFunc`](api-kokotable.md#pivotaggfunc) · [`ColumnTransform`](api-engine.md#columntransform)
 

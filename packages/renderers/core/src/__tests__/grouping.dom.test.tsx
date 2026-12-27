@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../../../core/src/columns/defineColumns";
-import { useGrouping, type AggregationSpec, type ExpandState } from "kokotable/engine";
+import type { GroupProp } from "../../../../core/src/columns/props";
+import { useGrouping, type AggregationSpec, type ExpandState, type GroupingTransforms } from "kokotable/engine";
 import { runClientPivot } from "../../../../core/src/pivot/runClientPivot";
 import {
   GROUP_DRAG_COLUMN_TYPE, GROUP_REJECTED_MESSAGE, KokoHeadlessProvider, EN_LABELS,
@@ -268,6 +269,16 @@ describe("useGroupingSettings", () => {
     expect(root.dataset.mode).toBe("false");
     fireEvent.click(screen.getByText("본문에서 빼기"));
     expect(modes).toEqual(["remove"]);
+  });
+
+  it("묶는 단위 줄은 고를 것이 있는 열만 — 숫자 열은 단위를 적거나 저장한 단위가 있을 때", () => {
+    const rowsOf = (group: GroupProp, transforms?: GroupingTransforms) => renderHook(() => useGroupingSettings({
+      columns: defineColumns<Row>([{ type: "number", key: "amount", header: "금액", group }]), value: {}, transforms, onTransformChange: () => {},
+    })).result.current.transformRows.map(({ value, options, allowRaw }) => ({ value, options, allowRaw }));
+    expect(rowsOf(true)).toEqual([]);
+    expect(rowsOf({ transform: "range_100k" })).toEqual([]);
+    expect(rowsOf({ transforms: ["range_100k"] })).toEqual([{ value: null, options: ["range_100k"], allowRaw: true }]);
+    expect(rowsOf(true, { amount: "range_10k" })).toEqual([{ value: "range_10k", options: ["range_10k"], allowRaw: true }]);
   });
 });
 

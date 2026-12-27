@@ -60,7 +60,7 @@ export interface GroupingCascadeRow {
   options: readonly CascadeGrouping[];
 }
 
-/** 묶는 단위 칸의 한 줄 — 묶을 수 있는 날짜 · 숫자 열 */
+/** 묶는 단위 칸의 한 줄 — 날짜 열과 단위를 적은 숫자 열 */
 export interface GroupingTransformRow {
   id: string;
   label: string;
@@ -132,14 +132,19 @@ export function useGroupingSettings<T extends RowData>({
   const showAggregation = !!onChange && aggregatableColumns(columns, { serverOnly, registry }).length > 0;
   const showMode = !!onGroupedColumnModeChange;
   const showBatch = !!onBatchSizeChange;
-  // 묶을 수 있는 날짜 · 숫자 열만 — 글자 · 선택 열은 값이 끊어져 있어 단위가 없다
+  // 고를 것이 둘 이상인 열만 — 날짜 · 시각 열과 단위를 적은 숫자 열
   const transformRows: GroupingTransformRow[] = !onTransformChange ? [] : flattenColumnDefs(columns).flatMap((column) => {
     const id = columnKey(column);
-    const options = groupTransformOptionsOf(column);
-    if (!id || !isGroupableColumn(column) || options.length === 0) return [];
+    if (!id || !isGroupableColumn(column)) return [];
+    const fallback = groupTransformOf(column) ?? null;
+    const allowRaw = fallback === null;
+    const value = transforms?.[id] ?? fallback;
+    const listed = groupTransformOptionsOf(column);
+    // 저장한 보기의 단위가 지금 선택지에 없어도 보여 준다 — 그래야 바꿀 수 있다
+    const options = value === null || listed.includes(value) ? listed : [value, ...listed];
+    if (options.length + (allowRaw ? 1 : 0) < 2) return [];
     const header = column.filterLabel ?? column.header;
-    const allowRaw = !groupTransformOf(column);
-    return [{ id, label: typeof header === "string" ? header : id, value: transforms?.[id] ?? (allowRaw ? null : groupTransformOf(column)!), options, allowRaw }];
+    return [{ id, label: typeof header === "string" ? header : id, value, options, allowRaw }];
   });
   // 단계 필드를 가진 통합 열 — 단계마다 한 겹으로 묶을지, 가장 깊은 단계 하나("경상북도 / 안동시")로 묶을지
   const levels = onCascadeChange ? cascadeGroupLevels(columns) : new Map<string, string[]>();

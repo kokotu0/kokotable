@@ -157,7 +157,10 @@ function Result({ config, action: externalAction, memory: memoryProvided, data, 
   const [more, setMore] = useState(previous?.more ?? false);
   const dataset = useMemo<Dataset>(() => ({
     id: "real." + name, label: title, rows: [],
-    fields: fields.map(({ key, header, type }) => ({ id: key, label: header, type: type === "boolean" ? "text" : type })),
+    fields: fields.map(({ key, header, type }) => ({
+      id: key, label: header, type: type === "boolean" ? "text" : type,
+      ...(key === "price" && { units: ["range_10k", "range_100k"] }),   // 만원 — 1억 · 10억
+    })),
     initial: { ...pivot.spec, filters: [], having: [], sort: [] },
     validate: next => validatePivot(name, next),
   }), [name, title, fields, pivot]);

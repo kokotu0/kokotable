@@ -63,9 +63,11 @@ export function OrdersAnalysis({ rows }: { rows: Order[] }) {
 ```tsx no-check
 <PivotConfigPanel fields={[
   { id: "channel", label: "채널", type: "text" },
-  { id: "amount", label: "금액", type: "number" },
+  { id: "amount", label: "금액", type: "number", transforms: ["none", "range_100k", "range_1m"] },
 ]} />
 ```
+
+숫자는 적은 단위로만 묶을 수 있습니다. `fields`를 쓰지 않는다면 열 정의에 `group: { transforms: ["range_100k", "range_1m"] }`를 적으세요. 적지 않은 숫자 열은 원래 값으로만 놓입니다.
 
 열 정의에서 만든 기본 목록이 필요하면 `kokotable/renderers/core`의 `pivotFieldsFromColumns`를 쓰세요.
 

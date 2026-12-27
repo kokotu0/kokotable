@@ -67,7 +67,7 @@ export default function Example({ source, opts }: ExampleProps<OrderRow>) {
       cell: { render: ({ row }) => `${row.customer.region} › ${row.customer.city}` },
     },
     { type: "date", key: "ordered_at", group: true, header: "주문일" },
-    { type: "number", key: "amount", header: "금액", agg: "sum", group: true },
+    { type: "number", key: "amount", header: "금액", agg: "sum", group: { transforms: ["range_100k", "range_1m"] } },
   ]), [opts.status]);
   const table = useKokoTable({
     ...source,
