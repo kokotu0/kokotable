@@ -6,10 +6,11 @@ name: publish
 # 한 번 등록해 두면, 여기서 나가는 publish 는 토큰도 OTP 도 필요 없다(만료될 것이 없다).
 #
 # 어느 자리를 올리는지: CHANGELOG.md "버전 번호의 뜻". 화면과 네 서버가 이 태그 하나로 함께 나간다.
-# 올리는 법: 버전 커밋 뒤 `git tag v1.5.2 && git push origin v1.5.2`
+# 시험은 여기서 다시 돌리지 않는다: 같은 커밋의 ci 가 통과했어야 하고, 여기서는 만들고 새 앱에 설치해 보기만 한다.
+# 올리는 법: 버전 커밋의 ci 가 통과한 뒤 `git tag v1.5.2 && git push origin v1.5.2`
 #            또는 Actions 탭에서 "publish" > Run workflow.
 #
-# job 을 나눈다 — 의존성 설치(`npm ci` 의 lifecycle 스크립트)와 테스트는 OIDC 토큰을 받을 수 없는
+# job 을 나눈다 — 의존성 설치(`npm ci` 의 lifecycle 스크립트)와 빌드는 OIDC 토큰을 받을 수 없는
 # `verify` 에서 돌리고, `id-token: write` 는 이미 만든 tarball 만 올리는 `publish` 에만 준다.
 # 의존성 하나가 오염돼도 publish 권한까지 닿지 않게 하려는 것이다.
 
@@ -24,23 +25,33 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read # 같은 커밋의 ci 결과를 읽는다
     outputs:
       version: ${{ steps.pack.outputs.version }}
     steps:
+      - name: 이 커밋의 ci 가 통과했는지
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request")] | length')
+          if [ "$green" -eq 0 ]; then
+            echo "::error::$GITHUB_SHA 에서 통과한 ci 가 없습니다. ci 가 끝난 뒤 이 job 을 다시 돌리세요."
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      # 타입체크(코어·뮤·테스트) · 테스트 · 빌드 · pack — 로컬 release:check 와 같은 관문
-      - run: npm run release:check
+      - run: npm run build
       - name: tarball 만들기
         id: pack
         run: |
           echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
           mkdir -p pkg
-          # dist 는 release:check 가 방금 만들었다 — prepack 으로 다시 빌드하지 않는다
+          # dist 는 위에서 방금 만들었다 — prepack 으로 다시 빌드하지 않는다
           npm pack --ignore-scripts --pack-destination pkg
           ls -la pkg
       - uses: actions/upload-artifact@v4
