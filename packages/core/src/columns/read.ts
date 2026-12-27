@@ -169,12 +169,12 @@ export function groupTransformOptionsOf(column: ColumnMetaSource): readonly Grou
 }
 
 /**
- * 저장한 보기 · 주소에서 받을 단위. 단위를 적지 않은 숫자 열은 선택지가 없어도 `range_10k` ~ `range_100m` 을 받는다 —
- * 1.8 전에는 기본 선택지였으므로 그때 저장한 보기가 원래 값 묶기로 바뀌지 않게 한다.
+ * 저장한 보기 · 주소에서 받을 단위. 숫자 열은 선택지에 없어도 `range_10k` ~ `range_100m` 을 받는다 —
+ * 1.8 전에는 기본 선택지였으므로, 그때 저장한 보기가 단위를 새로 적은 뒤에 원래 값 묶기로 바뀌지 않게 한다.
  */
 export function acceptedGroupTransformsOf(column: ColumnMetaSource): readonly GroupingTransform[] {
   const options = groupTransformOptionsOf(column);
-  return metaOf(column)?.groupTransforms || columnDataType(column) !== "number" ? options : [...options, ...NUMBER_GROUPING_TRANSFORMS];
+  return columnDataType(column) === "number" ? [...options, ...NUMBER_GROUPING_TRANSFORMS] : options;
 }
 
 /** 통합 열의 기본 묶는 방식 — 정하지 않았으면 `undefined`(= `levels`) */

@@ -141,8 +141,7 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
   // 모서리 칸 — 지금 보이는 단계 이름. 빈 축은 머리에 이미 전체가 있어 생략한다.
   const visible = (axis: "rows" | "columns") => pivotLevelLabels(pivot.levels[axis].slice(pivot.path[axis].length, pivot.depth[axis]), ui).join(" › ");
   // 열이 여러 단계면 그 이름은 모서리의 깊이 고르기에 이미 있다
-  const expanded = pivot.levels.columns.length > 1;
-  const columnName = expanded && pivot.levels.rows.length ? "" : visible("columns");
+  const columnName = pivot.levels.columns.length > 1 ? "" : visible("columns");
   const corner = !pivot.levels.rows.length ? columnName : spec
     ? (pivot.levels.rows.length > 1 ? "" : visible("rows")) + (columnName ? ` ＼ ${columnName}` : "")
     : undefined;

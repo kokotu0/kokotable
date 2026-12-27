@@ -33,6 +33,8 @@ export function groupedRow(path: GroupPath, missed: Set<string>): object {
 
 interface GroupNameProps {
   columnId: string;
+  /** 열의 `cell` — 바뀌면 물러선 이름을 버리고 다시 그려 본다 */
+  source: unknown;
   /** 열의 `cell` 을 부른다 */
   draw: () => ReactNode;
   /** `draw` 가 읽었지만 그룹에는 없는 칸 */
@@ -53,7 +55,7 @@ function Drawn(props: GroupNameProps): ReactNode {
     content = props.draw();
   } catch (error) {
     // 없는 칸 아래를 읽었거나(`row.customer.name`) 행 인스턴스를 요구하는 렌더러. 그 밖의 오류와 Suspense 는 넘긴다
-    if (!(error instanceof TypeError)) throw error;
+    if (props.missed.size === 0 && !(error instanceof TypeError)) throw error;
   }
   if (props.missed.size === 0 && content !== undefined && content !== null && content !== "" && typeof content !== "boolean") return content;
   warn(props);
@@ -64,8 +66,12 @@ function Drawn(props: GroupNameProps): ReactNode {
  * 그룹 이름 — 열의 `cell` 로 그리되, 그룹에 없는 칸을 읽었으면 값의 글자로 바꾼다.
  * `cell` 이 돌려준 컴포넌트는 나중에 그려지므로, 그 안에서 읽은 것은 화면에 나오기 전(커밋 때) 확인하고 오류는 여기서 잡는다.
  */
-export class GroupName extends Component<GroupNameProps, { failed: boolean }> {
-  override state = { failed: false };
+export class GroupName extends Component<GroupNameProps, { failed: boolean; source?: unknown }> {
+  override state = { failed: false, source: this.props.source };
+
+  static getDerivedStateFromProps(props: GroupNameProps, state: { source?: unknown }) {
+    return props.source === state.source ? null : { failed: false, source: props.source };
+  }
 
   static getDerivedStateFromError() { return { failed: true }; }
 

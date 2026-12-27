@@ -70,7 +70,7 @@ export function resolveGroupValue<T extends RowData>(
     table: undefined,
   };
   return createElement(GroupName, {
-    key: column.id, columnId: column.id, missed, fallback: text,
+    key: column.id, columnId: column.id, source: cellDef, missed, fallback: text,
     draw: () => (cellDef as (ctx: unknown) => ReactNode)(context),
   });
 }

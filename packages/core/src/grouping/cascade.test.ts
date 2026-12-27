@@ -91,10 +91,10 @@ describe("숫자 열의 단위는 적은 것만 고른다", () => {
     expect(groupTransformOptionsOf(amountOf({ transform: "range:5000" }))).toEqual(["range:5000"]);
   });
 
-  it("전에 저장한 단위는 선택지에 없어도 살리고, 목록을 적은 열은 그 목록만 받는다", () => {
+  it("전에 저장한 단위는 선택지에 없어도 살린다 — 그 뒤에 다른 단위를 적은 열도 같다", () => {
     const saved = { grouping: ["amount"], groupingTransforms: { amount: "range_10k" } };
     expect(sanitizeSearchState(saved, [amountOf(true)])).toEqual(saved);
-    expect(sanitizeSearchState(saved, [amountOf({ transforms: ["range_1m"] })]).groupingTransforms).toBeUndefined();
+    expect(sanitizeSearchState(saved, [amountOf({ transforms: ["range_1m"] })])).toEqual(saved);
   });
 });
 

@@ -1,6 +1,7 @@
 // 그룹 이름은 열의 cell 로 그리지만 그룹에는 행이 없다 — 옆 칸을 읽는 cell 이 빈 이름이나 틀린 이름을 만들지 않는다.
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
 import { render } from "@testing-library/react";
 import { defineColumns, type KokoTableInstance } from "kokotable";
 import { KokoTable, useKokoTable } from "kokotable/table";
@@ -59,6 +60,18 @@ describe("그룹 이름", () => {
     const said = warn.mock.calls.map(([text]) => String(text)).filter((text) => text.includes('"id" 열의 cell'));
     expect(said).toHaveLength(1);
     expect(said[0]).toContain("row.ram 칸을 읽었습니다");
+  });
+
+  it("서버가 그릴 때도 물러선다 — 없는 칸을 읽고 던진 오류의 종류를 가리지 않는다", () => {
+    const cell: Cell = ({ row }) => { if (!row.ram) throw new Error("ram 이 없다"); return row.ram; };
+    expect(renderToString(<Screen cell={cell} />)).toContain("16GB");
+  });
+
+  it("cell 을 바로잡으면 다시 그린다", () => {
+    const view = render(<Screen cell={({ row }) => <Ram row={row} />} />);
+    expect(names()[0]).toBe("16GB(1)");
+    view.rerender(<Screen cell={({ value }) => <b>{String(value)} 기가</b>} />);
+    expect(names()[0]).toBe("16 기가(1)");
   });
 
   it("묶은 값만 읽는 cell 은 그대로 그린다 — value · 자기 칸 · 점이 있는 경로 · 훅", () => {

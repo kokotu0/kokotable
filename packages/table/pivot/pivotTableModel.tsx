@@ -5,7 +5,7 @@ import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type ThH
 import { getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header, type Row, type Table } from "@tanstack/react-table";
 import type { PivotAxisNode, PivotColumnRef, PivotResult, PivotRowNode, PivotState, PivotStep } from "kokotable";
 import {
-  defineHeader, useRenderer, type HeaderRenderContext, type HeaderSlots, type RendererComponents, type RendererPivotStyles, type RendererState, type UsePivotReturn,
+  defineHeader, headerSortHandlers, useRenderer, type HeaderRenderContext, type HeaderSlots, type RendererComponents, type RendererPivotStyles, type RendererState, type UsePivotReturn,
 } from "kokotable/renderers/core";
 import { cn } from "../../renderers/core/src/elements/controls";
 import type { KokoTableSlotProps } from "../kit";
@@ -42,6 +42,8 @@ const PivotFoot = ({ column }: { column: Column<PivotRowNode, unknown> }) => met
 const LABEL = "koko-pivot-label";
 const TOTAL = "koko-pivot-total";
 const NO_ORDER: string[] = [];
+/** 돋보기 단추와 간격의 폭(px) — 가장 넓은 키트(MUI)의 단추 32 에 맞춘다 */
+const DRILL_WIDTH = 36;
 
 const cellButtonClass = "-mx-1 w-[calc(100%+0.5rem)] cursor-pointer overflow-hidden rounded-sm px-1 text-right text-ellipsis whitespace-nowrap tabular-nums text-inherit hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -103,7 +105,7 @@ export interface PivotTableModelOptions {
   limit: number;
   /** 피벗이 놓인 자리의 폭(px). 아직 모르면 0. */
   room: number;
-  ui: { expand: string; collapse: string; pivotDrill: string; };
+  ui: { expand: string; collapse: string; pivotDrill: string; emptyOption: string; };
   /** 셀의 글을 바꾸는 것 — 바뀌면 칸을 다시 그린다. */
   formatKey: unknown;
 }
@@ -123,8 +125,8 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
   const reorderable = !!onReorder;
   const hasDepth = !!options.depthPicker;
   const hasColumnDepth = !!options.columnPicker;
-  // 휴대폰에서 이름 열이 화면을 다 차지하지 않게
-  const labelMax = room ? clamp(room * 0.54, 120, 280) : 280;
+  // 휴대폰에서 이름 열이 화면을 다 차지하지 않게. 절반에 닿으면 `narrowPinOffsets` 가 고정을 푼다(테두리 2px 까지 뺀 절반)
+  const labelMax = room ? clamp(room * 0.48, 120, 280) : 280;
 
   const model = useMemo(() => {
     const { pivot, view, settings, columnText, rowTrail } = latest.current;
@@ -148,12 +150,14 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       const { view } = latest.current;
       if (path && view) view.setPath(axis, [...view.path[axis], ...path]);
     };
+    /** 빈 글자인 값도 이름이 보인다 — 없으면 돋보기와 칩이 무엇인지 알 수 없다 */
+    const shownLabel = (node: PivotAxisNode) => node.label.trim() ? node.label : ui.emptyOption;
     const nodeLabel = (axis: "rows" | "columns", node: PivotAxisNode) => {
-      const label = renderLabel?.({ kind: axis === "rows" ? "row" : "column", key: node.key, label: node.label, node }) ?? node.label;
+      const label = renderLabel?.({ kind: axis === "rows" ? "row" : "column", key: node.key, label: node.label, node }) ?? shownLabel(node);
       if (!drillPath(axis, node)) return label;
       return <span className="inline-flex max-w-full items-center gap-1">
         <span className="min-w-0 overflow-hidden text-ellipsis">{label}</span>
-        <Toggle type="button" className="size-6 shrink-0 text-muted-foreground" title={ui.pivotDrill} aria-label={`${node.label} ${ui.pivotDrill}`} data-pivot-drill={axis}
+        <Toggle type="button" className="size-6 shrink-0 text-muted-foreground" title={ui.pivotDrill} aria-label={`${shownLabel(node)} ${ui.pivotDrill}`} data-pivot-drill={axis}
           onClick={event => { event.stopPropagation(); drill(axis, node); }}><ZoomInIcon /></Toggle>
       </span>;
     };
@@ -219,7 +223,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
               {own && collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
             </Toggle>
           ) : !tabular && hasTree && <span className="w-6 shrink-0" />}
-          <span className="min-w-0 overflow-hidden text-ellipsis" title={node.label}>{nodeLabel("rows", node)}</span>
+          <span className="min-w-0 overflow-hidden text-ellipsis" title={shownLabel(node)}>{nodeLabel("rows", node)}</span>
           {own && footer && pivot.totalLabel}
         </div>
       );
@@ -237,13 +241,13 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       </> };
     };
     /** 이름 자체가 단추인 머리는 정렬 단추 안에 넣지 않는다 */
-    const headerDef = (item: PivotColumnInfo, own?: (content: ReactNode, header: Header<PivotRowNode, unknown>) => ReactNode) => {
+    const headerDef = (item: PivotColumnInfo, own?: (content: ReactNode, ctx: HeaderRenderContext<PivotRowNode>) => ReactNode) => {
       const slots = actions(item);
       if (!own && !slots) return undefined;
       return defineHeader<PivotRowNode>({
         id: "pivot", ...(slots && { slots }),
         ...(own && { render: (ctx: HeaderRenderContext<PivotRowNode>, all: HeaderSlots<PivotRowNode>) =>
-          renderDefaultHeader(ctx, all, own(ctx.defaultContent, ctx.header)) }),
+          renderDefaultHeader(ctx, all, own(ctx.defaultContent, ctx)) }),
       });
     };
     const sample = lines.slice(0, 50);
@@ -255,14 +259,14 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
     const valueColumn = (leafKey: string | null, key: string, id: string, header: ReactNode, name: string, node?: PivotAxisNode, fixed = false): ColumnDef<PivotRowNode> => {
       const item: PivotColumnInfo = { kind: leafKey === null ? "total" : "leaf", leafKey, valueKey: key, node, name };
       info.set(id, item);
-      const linked = node && drillPath("columns", node) ? (content: ReactNode, header: Header<PivotRowNode, unknown>) => header.isPlaceholder ? undefined : content : undefined;
+      const linked = node && drillPath("columns", node) ? (content: ReactNode, { header }: HeaderRenderContext<PivotRowNode>) => header.isPlaceholder ? undefined : content : undefined;
       return {
         id,
         accessorFn: (row, index) => lines[index]?.role === "header" ? undefined : cellValue(row, leafKey, key),
         header: typeof header === "string" ? header : PivotHead,
         cell: PivotCell,
         ...(hasFooter && { footer: PivotFoot }),
-        ...(resizable && { size: valueSize(leafKey, key, typeof header === "string" ? header : node?.label ?? name, linked ? 28 : 0) }),
+        ...(resizable && { size: valueSize(leafKey, key, typeof header === "string" ? header : node?.label ?? name, linked ? DRILL_WIDTH : 0) }),
         // 비교 값은 특정 열로 정렬할 수 없다
         enableSorting: !(compare && leafKey !== null),
         meta: {
@@ -298,7 +302,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       const name = tabular ? rowLevelNames[level] ?? pivot.rowLevels[level]?.[0]?.source ?? "" : rowLevelNames.join(" › ");
       // 모서리: 열의 깊이는 맨 위 줄, 행의 깊이는 이름 줄. 머리가 한 줄이면 한 칸에 위아래로 선다
       const own = level === 0 && (hasDepth || hasColumnDepth)
-        ? (content: ReactNode, header: Header<PivotRowNode, unknown>) => {
+        ? (content: ReactNode, { header, sort, can, column }: HeaderRenderContext<PivotRowNode>) => {
             const { depthPicker, columnPicker } = latest.current;
             const columns = header.headerGroup.depth === 0 && columnPicker
               ? <span data-pivot-depth="columns" className="flex max-w-full min-w-0 flex-wrap items-center gap-1">{columnPicker}</span> : undefined;
@@ -308,7 +312,10 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
               {columns}
               <span className="flex max-w-full min-w-0 flex-wrap items-center gap-x-1">
                 {hasDepth && <span data-pivot-depth="rows" className="flex max-w-full min-w-0 flex-wrap items-center gap-1">{depthPicker}</span>}
-                {(!hasDepth || tabular || corner) && content}
+                {!hasDepth
+                  // 이 이름은 단추가 아니라 정렬 단추 밖에 선 글이다 — 눌러도 정렬한다(키보드는 옆의 정렬 단추)
+                  ? <span className={sort && can.canSort ? "cursor-pointer" : undefined} onClick={sort && can.canSort ? headerSortHandlers(sort, column.id).onClick : undefined}>{content}</span>
+                  : (tabular || corner) && content}
               </span>
             </span>;
           }
@@ -316,7 +323,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
       const header = tabular ? name : corner ?? name;
       const item: PivotColumnInfo = { kind: "label", leafKey: null, level: tabular ? level : undefined, name };
       info.set(id, item);
-      const labelWidth = (node: PivotAxisNode | undefined) => node ? textWidth(node.label) + (drillPath("rows", node) ? 28 : 0) : 0;
+      const labelWidth = (node: PivotAxisNode | undefined) => node ? textWidth(shownLabel(node)) + (drillPath("rows", node) ? DRILL_WIDTH : 0) : 0;
       const widest = Math.max(0, ...sample.map(({ row, path }) => tabular ? labelWidth(path[level]) : labelWidth(row) + row.depth * 16));
       return {
         id,

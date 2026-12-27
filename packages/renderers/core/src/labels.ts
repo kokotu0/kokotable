@@ -694,7 +694,7 @@ export interface KokoUiLabels {
   pivotAxisEmpty: string;
   pivotDrill: string;
   /** 자세히 보는 갈래의 칩을 눌러 나갈 때의 도움말. */
-  pivotDrillUp: string;
+  pivotDrillUp?: string;
   /** 임베드 모양 맨 아래 링크 — 새 창에서 원본 표를 연다 */
   embedOpen: string;
   /** 피벗에 값 열이 없을 때 문구. */
@@ -1390,10 +1390,10 @@ export function periodLabel(ui: Partial<KokoUiLabels>, token: string): string {
   return typeof label === "string" ? label : token;
 }
 
-/** 1.1 · 1.2 에 더한 문구 — 앱이 1.0 에서 만든 묶음에는 없을 수 있어 `KokoUiLabels` 에서는 빼도 된다 */
+/** 1.1 · 1.2 · 1.8 에 더한 문구 — 앱이 1.0 에서 만든 묶음에는 없을 수 있어 `KokoUiLabels` 에서는 빼도 된다 */
 const ADDED_UI_KEYS = [
   "loadedRows", "loadMoreRows", "loadMoreFailed", "allRowsLoaded",
-  "exportPage", "exportAll", "exportFailed", "bucketLabel",
+  "exportPage", "exportAll", "exportFailed", "bucketLabel", "pivotDrillUp",
 ] as const;
 type ResolvedUiLabels = KokoUiLabels & Required<Pick<KokoUiLabels, (typeof ADDED_UI_KEYS)[number]>>;
 

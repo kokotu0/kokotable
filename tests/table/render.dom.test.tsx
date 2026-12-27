@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { useMemo } from "react";
-import { type PivotResult, type PivotState, type TableColumnDefs } from "kokotable";
+import { useMemo, useState } from "react";
+import { type PivotResult, type PivotSpec, type PivotState, type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, paginationSource, runClientPivot, sortSource } from "kokotable/engine";
@@ -277,6 +277,49 @@ describe("PivotTable", () => {
       // 칸 나눔은 열 이름이 이미 '고객' 이라 한 번만 적는다
       rerender(<PivotTable layout="tabular" pivot={fakePivot(result, { ...view, path: { rows: [{ value: "x", label: "온라인" }], columns: [] } })} />);
       expect(container.querySelector("[data-pivot-depth=rows]")!.textContent).toBe("채널온라인›");
+    });
+
+    it("빈 글자인 갈래도 이름이 보여 들어가고 나올 수 있고, 누른 뒤 초점은 칩과 깊이 고르기로 옮긴다", () => {
+      const result = runClientPivot(rows.map((row) => ({ ...row, channel: "" })), {
+        axes: [[{ source: "channel" }, { source: "customer" }], []], values: [{ agg: "SUM", source: "amount" }],
+      });
+      function Screen() {
+        const [path, setPath] = useState<PivotState["path"]>({ rows: [], columns: [] });
+        return <PivotTable pivot={fakePivot(result, {
+          depth: { rows: 1, columns: 1 }, levels: { rows: ["채널", "고객"], columns: [] },
+          path, setPath: (axis, next) => setPath((prev) => ({ ...prev, [axis]: next })),
+        })} />;
+      }
+      const { container } = render(<Screen />);
+      fireEvent.click(screen.getByRole("button", { name: "(비어 있음) 자세히 보기" }));
+      const chip = screen.getByRole("button", { name: "(비어 있음)" });
+      expect(document.activeElement).toBe(chip);
+      fireEvent.click(chip);
+      expect(container.querySelector("[data-pivot-path]")).toBeNull();
+      expect(container.querySelector("[data-pivot-depth=rows]")!.contains(document.activeElement)).toBe(true);
+    });
+
+    it("이름 옆에 열의 깊이 고르기가 서도 행 이름을 눌러 정렬한다", () => {
+      const spec: PivotSpec = {
+        axes: [[{ source: "channel" }], [{ source: "ordered_at", transform: "year" }, { source: "ordered_at", transform: "month" }]],
+        values: [{ agg: "SUM", source: "amount" }],
+      };
+      const changes: PivotSpec[] = [];
+      const { container } = render(<PivotTable spec={spec} onSpecChange={(next) => changes.push(next)} pivot={fakePivot(
+        runClientPivot(rows, { ...spec, axes: [spec.axes[0], spec.axes[1].slice(0, 1)] }),
+        { spec, levels: { rows: ["채널"], columns: ["주문일(연도)", "주문일(월)"] } },
+      )} corner="채널" />);
+      fireEvent.click(within(container.querySelector("thead [data-pivot-head=corner]") as HTMLElement).getByText("채널"));
+      expect(changes).toHaveLength(1);
+    });
+
+    it("휴대폰 폭에서도 깊이 고르기가 있는 이름 열은 왼쪽에 고정된다", () => {
+      const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(330);
+      vi.stubGlobal("ResizeObserver", class { constructor(private run: () => void) {} observe() { this.run(); } unobserve() {} disconnect() {} });
+      try {
+        const { container } = render(<PivotTable pivot={fakePivot(make(), { depth: { rows: 2, columns: 1 }, levels: { rows: ["채널", "고객"], columns: ["주문일(월)"] } })} />);
+        expect(container.querySelector<HTMLElement>("tbody td")!.style.position).toBe("sticky");
+      } finally { width.mockRestore(); vi.unstubAllGlobals(); }
     });
 
     it("열의 깊이 고르기는 모서리의 맨 위 줄에, 머리가 한 줄이면 행의 것과 한 칸에 선다", () => {

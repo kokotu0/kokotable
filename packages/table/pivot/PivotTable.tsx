@@ -212,6 +212,23 @@ function PivotContent(props: PivotContentProps) {
     return () => observer.disconnect();
   }, []);
 
+  // 돋보기도 칩도 누르면 사라진다 — 초점을 잃지 않게 지금 갈래의 칩으로, 갈래가 없으면 깊이 고르기로 옮긴다
+  const rowPath = JSON.stringify(view?.path.rows);
+  const columnPath = JSON.stringify(view?.path.columns);
+  const seenPaths = useRef({ rowPath, columnPath });
+  const pathClicked = useRef(false);
+  useEffect(() => {
+    const seen = seenPaths.current;
+    const axis = seen.rowPath !== rowPath ? "rows" : seen.columnPath !== columnPath ? "columns" : undefined;
+    seenPaths.current = { rowPath, columnPath };
+    // 표 밖에서 바꾼 경우(주소 · 앱의 단추)에는 초점을 빼앗지 않는다
+    if (!axis || !pathClicked.current) return;
+    pathClicked.current = false;
+    const place = root.current?.querySelector(`[data-pivot-depth="${axis}"]`);
+    const chips = place?.querySelectorAll<HTMLElement>("[data-pivot-path] button");
+    (chips?.length ? chips[chips.length - 1] : place?.querySelector<HTMLElement>("button, [role=combobox], select"))?.focus({ preventScroll: true });
+  }, [rowPath, columnPath]);
+
   const levelNames = view ? pivotLevelLabels(view.levels.rows, ui) : [];
   const rowLevelNames = [...rowLabels ?? (view ? levelNames.slice(view.path.rows.length, Math.max(view.depth.rows, view.path.rows.length + 1)) : [])];
   const rowDepth = !!view && view.levels.rows.length > 1;
@@ -223,6 +240,7 @@ function PivotContent(props: PivotContentProps) {
     const path = view.path[axis];
     const all = pivotLevelLabels(view.levels[axis], ui);
     const names = all.slice(path.length);
+    const shown = (label: string) => label.trim() ? label : ui.emptyOption;
     const separator = <span aria-hidden className="mr-1 text-muted-foreground">›</span>;
     return <>
       {path.length > 0 && (
@@ -230,7 +248,7 @@ function PivotContent(props: PivotContentProps) {
           {path.map((step, index) => (
             <span key={index} className="flex min-w-0 flex-wrap items-center gap-1">
               <span className="whitespace-nowrap text-foreground">{index > 0 && separator}{all[index]}</span>
-              <button type="button" aria-current={index === path.length - 1 ? "location" : undefined} title={`${step.label} · ${ui.pivotDrillUp}`} className={chipClass} onClick={() => view.setPath(axis, path.slice(0, index))}>{step.label}</button>
+              <button type="button" aria-current={index === path.length - 1 ? "location" : undefined} title={`${shown(step.label)} · ${ui.pivotDrillUp}`} className={chipClass} onClick={() => view.setPath(axis, path.slice(0, index))}>{shown(step.label)}</button>
             </span>
           ))}
         </nav>
@@ -341,7 +359,8 @@ function PivotContent(props: PivotContentProps) {
     );
   }
   return (
-    <div ref={root} className={rootClass(undefined, "flex flex-col gap-2", className)} aria-busy={busy || undefined}>
+    <div ref={root} onClickCapture={event => { pathClicked.current = !!(event.target as Element).closest("[data-pivot-drill], [data-pivot-path] button"); }}
+      className={rootClass(undefined, "flex flex-col gap-2", className)} aria-busy={busy || undefined}>
       {pivot.droppedText !== null && (
         <div className="rounded-md border border-sky-500/40 bg-sky-500/5 px-3 py-1.5 text-xs text-sky-800 dark:text-sky-200">{pivot.droppedText}</div>
       )}
