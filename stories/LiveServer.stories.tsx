@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Alert, Box, Stack, TextField, Typography } from "#story-controls";
+import { Alert, Box, Button, Stack, TextField, Typography } from "#story-controls";
 import { defineColumns } from "kokotable";
 import { KokoTable, useKokoTable, type GetRows } from "#kit";
 
@@ -53,15 +53,20 @@ function LiveScreen({ base }: { base: string }) {
 
 export const 실서버_연결: Story = {
   render: () => {
-    const [base, setBase] = useState("http://localhost:8765");
+    const [draft, setDraft] = useState("http://localhost:8765");
+    // 공개 Storybook 에서도 열린다 — 읽는 사람의 컴퓨터(localhost)로 먼저 요청하지 않고, 누른 뒤에만 보낸다
+    const [base, setBase] = useState<string | null>(null);
     return (
       <Box sx={{ p: 2 }}>
         <Alert severity="info" sx={{ mb: 1 }}>
           kokotable-server 데모를 먼저 띄운다: <code>cd servers/python && .venv/bin/python -m uvicorn examples.demo_app:app --port 8765</code>.
           필터·정렬·쪽·묶기(status → region)·집계가 전부 서버(sqlite, 300건)에서 계산된다.
         </Alert>
-        <TextField size="small" label="서버 주소" value={base} onChange={(e) => setBase(e.target.value)} sx={{ mb: 1, width: 360 }} />
-        <LiveScreen base={base} />
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+          <TextField size="small" label="서버 주소" value={draft} onChange={(e) => setDraft(e.target.value)} sx={{ width: 360 }} />
+          <Button variant="contained" onClick={() => setBase(draft)}>연결</Button>
+        </Stack>
+        {base && <LiveScreen base={base} />}
       </Box>
     );
   },

@@ -153,6 +153,11 @@ function toAggregates(raw: Record<string, Record<string, unknown>> | undefined):
   return raw as AggregateResult | undefined;
 }
 
+/** 최상위 그룹의 경로 한 칸 */
+function rootStep(node: { group_key: string; group_value?: unknown }, grouping: readonly string[]) {
+  return { key: node.group_key || grouping[0] || "", value: node.group_value ?? null };
+}
+
 /**
  * 서버 그룹핑 — 최상위 그룹 노드를 먼저 받고, 펼칠 때 하위를 가져온다.
  *
@@ -293,7 +298,8 @@ export function useServerGrouping<T extends RowData>(
   const roots = useMemo((): Array<GroupTreeNode<T>> => {
     const nodes = headers?.nodes ?? [];
     return nodes.map((node) => {
-      const key = node.group_key || grouping[0] || "";
+      const step = rootStep(node, grouping);
+      const { key } = step;
       return {
         groupKey: key,
         groupValue: node.group_value ?? null,
@@ -301,7 +307,7 @@ export function useServerGrouping<T extends RowData>(
         transform: transforms?.[key],
         count: node.count,
         aggregates: toAggregates(node.aggregates),
-        path: [{ key, value: node.group_value ?? null }],
+        path: [step],
         depth: 0,
       } satisfies GroupTreeNode<T>;
     });
@@ -760,18 +766,22 @@ export function useServerGrouping<T extends RowData>(
     const collected: T[] = [];
     const stale = new Set<T>();
     // 트리에 있는 그룹의 것만 — 받는 사이에 사라진 그룹의 행이 남으면 모두 고르기에 들어간다
+    // `tree` 는 이름표까지 담아 `columns` 를 렌더마다 새로 만드는 앱에서 늘 새것이다. 거기에 기대면 `table.rows` 를 보는 effect 가 렌더마다 돈다
     const shown = new Set<string>();
-    const walk = (nodes: Array<GroupTreeNode<T>>) => {
-      for (const node of nodes) { shown.add(pathKey(node.path)); if (node.children) walk(node.children); }
+    const walk = (paths: GroupPath[]) => {
+      for (const key of paths.map(pathKey)) {
+        shown.add(key);
+        walk((levels[key]?.nodes ?? []).map((node) => node.path));
+      }
     };
-    walk(tree);
+    if (enabled) walk((headers?.nodes ?? []).map((node) => [rootStep(node, grouping)]));
     for (const [key, level] of Object.entries(levels)) {
       if (!level.rows || !shown.has(key)) continue;
       collected.push(...level.rows);
       if (level.stale && !rootsPending) for (const row of level.rows) stale.add(row);
     }
     return { rows: collected, staleRows: stale };
-  }, [tree, levels, rootsPending]);
+  }, [enabled, headers, grouping, levels, rootsPending]);
 
   return { tree, items, rows, staleRows, expand, loadMore, isGroupFailed, getGroupError, retry, enabled };
 }

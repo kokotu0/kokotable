@@ -408,6 +408,17 @@ it("펼친 두 그룹에 함께 나온 행을 고르면 고른 행은 한 번만
   expect(result.current.selection.rows).toEqual([ALL[0]]);
 });
 
+it("columns 를 렌더마다 새로 만들어도 묶은 표의 rows 는 같은 배열이다", async () => {
+  const getRows = fakeServer([]);
+  const { result, rerender } = renderHook(() => useKokoTable<Row>({
+    getRows, columns: [...columns], features: { group: true }, initial: { groupBy: ["status"], expand: 1 },
+  }));
+  await waitFor(() => expect(result.current.rows).toHaveLength(ALL.length));
+  const before = result.current.rows;
+  rerender();
+  expect(result.current.rows).toBe(before);
+});
+
 it("새 조건의 그룹 아래에 남은 앞 조건의 행은 고르지 않는다 — 모두 선택해도 사라질 행의 id 가 남지 않는다", async () => {
   let release: (() => void) | undefined;
   let manual = false;
