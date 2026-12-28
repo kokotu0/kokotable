@@ -10,6 +10,8 @@ import type { DataTable, DataTableOptions } from "../types/table";
 import type { TableColumnDefs } from "../types/column";
 import { columnKey } from "../filters/deriveOperators";
 import { mergeDeclaredTree } from "../columns/declaredTree";
+import { FILTER_LABELS } from "../columns/labels";
+import { useFilterLabels } from "../state/useTableSearch";
 import { rememberSelectedRows } from "../sources";
 import { sourceRowOf } from "../formulaColumns/evaluate";
 import { idFieldOrIndex, isPositionalRow, rowIdField } from "../rows/rowId";
@@ -245,8 +247,19 @@ export function useDataTable<T extends RowData>(
   rememberSelectedRows(table);
   useDeselectMoved(table);
 
+  // 한 검색 상태를 여러 표가 함께 쓸 수 있으므로 묶음 이름은 이 표에만 붙인다.
+  const labels = useFilterLabels(search.columns, effectiveColumns);
+  const boundSearch = useMemo(() => {
+    if (!labels.size) return search;
+    const current = (search as { [FILTER_LABELS]?: typeof labels })[FILTER_LABELS];
+    if (current?.size === labels.size && [...labels].every(([id, label]) => current.get(id) === label)) return search;
+    return {
+      ...search, [FILTER_LABELS]: labels,
+      getFilterFields: () => search.getFilterFields().map(field => ({ ...field, header: labels.get(field.id) ?? field.header })),
+    };
+  }, [search, labels]);
   return useMemo(
-    () => Object.assign(table, { search, data, fieldErrors }) as DataTable<T>,
-    [table, search, data, fieldErrors],
+    () => Object.assign(table, { search: boundSearch, data, fieldErrors }) as DataTable<T>,
+    [table, boundSearch, data, fieldErrors],
   );
 }

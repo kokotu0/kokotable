@@ -541,6 +541,27 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(screen.getByRole("option", { name: "고정 / 이름 표시" }).getAttribute("aria-checked")).toBe("false");
   });
 
+  it("하위 열이 바뀌어도 명시한 그룹 ID에 키보드 선택을 유지한다", () => {
+    function Menu({ swap }: { swap: boolean }) {
+      const columns = ["A", "B"].map((id, index) => ({
+        id, header: id, columns: [{ id: (index === 0) !== swap ? "x" : "y", header: "수량" }],
+      }));
+      const table = useReactTable<Row>({ data: [], columns, getCoreRowModel: getCoreRowModel() });
+      return <ColumnVisibilityMenu table={table} />;
+    }
+    const { rerender } = render(<Menu swap={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "Home" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(screen.getByRole("option", { selected: true }).textContent).toBe("A");
+    rerender(<Menu swap />);
+    expect(screen.getByRole("option", { selected: true }).textContent).toBe("A");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByRole("option", { name: "A / 수량 표시" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("option", { name: "B / 수량 표시" }).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("같은 이름의 그룹을 재정렬해도 Enter는 선택한 그룹에 적용한다", () => {
     function Menu({ reverse }: { reverse: boolean }) {
       const columns = (reverse ? ["b", "a"] : ["a", "b"]).map(id => ({ header: "매출", columns: [{ id, header: "수량" }] }));

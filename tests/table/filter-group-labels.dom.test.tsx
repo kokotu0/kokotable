@@ -5,7 +5,7 @@ import { createTable, getCoreRowModel } from "@tanstack/react-table";
 import { defineColumns, useKokoTable, type KokoColumnInput, type TableColumnDefs } from "kokotable";
 import { filterSourceFromTable, useDataTable, useTableData, useTableSearch } from "kokotable/engine";
 import { summarizeSearch } from "kokotable/renderers/core";
-import { FilterArea, KokoTable } from "#kit";
+import { AppliedFiltersButton, FilterArea, KokoTable } from "#kit";
 
 interface Row { idx: number; name: string; q1_qty: number; q2_qty: number; total_qty: number }
 
@@ -159,6 +159,11 @@ describe("평탄한 열에 묶음 머리만 얹은 표의 필터 이름표", () 
     expect(fields.map((field) => field.header)).toEqual(LABELS);
     act(() => fields[1]!.onChange(7));
     expect(search.draft.columnFilters).toEqual([{ id: "q1_qty", value: 7 }]);
+    act(() => search.apply());
+    render(<AppliedFiltersButton search={result.current.search} />);
+    fireEvent.click(screen.getByRole("button", { name: "적용 조건 보기" }));
+    expect(conditionNames()).toEqual(["분기별 / 1분기 / 수량"]);
+    expect(search.getFilterFields()[1]!.header).toBe("수량");
   });
 
   it("묶음 선언을 렌더마다 새로 써도 검색 상태는 같은 참조다", () => {

@@ -1,6 +1,5 @@
 import type { Row, RowData, RowModel, RowSelectionState, Table } from "@tanstack/react-table";
 import { filterLabelOf } from "./columns/headerMeta";
-import { groupedFilterLabels } from "./columns/labels";
 import { isFilterHidden } from "./columns/read";
 import type { FilterField, FilterRender } from "./filters/filter";
 import type {
@@ -8,7 +7,7 @@ import type {
   SelectionSource,
 } from "./types/sources";
 import type { FilterOperator } from "./filters/operators";
-import type { TableColumnDef, TableColumnDefs } from "./types/column";
+import type { TableColumnDef } from "./types/column";
 import type { TableSearch } from "./state/search";
 import type { TableData } from "./types/data";
 import type {
@@ -64,13 +63,7 @@ function hasSearch<T extends RowData>(value: unknown): value is DataTable<T> {
  * @param table - 표 상태와 행·열 API를 제공하는 TanStack Table 인스턴스.
  */
 export function filterSourceFromTable<T extends RowData>(table: Table<T>): FilterSource {
-  if (hasSearch<T>(table)) {
-    const { search } = table;
-    // 검색 상태를 따로 만든 화면은 `tableOptions.columns` 의 묶음을 모른다 — 이름표만 표의 묶음으로 바꾼다
-    const labels = groupedFilterLabels(search.columns, table.options.columns as TableColumnDefs<T>);
-    if (labels.size === 0) return search;
-    return { getFilterFields: () => search.getFilterFields().map((field) => ({ ...field, header: labels.get(field.id) ?? field.header })) };
-  }
+  if (hasSearch<T>(table)) return table.search;
 
   return {
     getFilterFields(): FilterField[] {

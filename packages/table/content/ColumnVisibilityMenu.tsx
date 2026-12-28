@@ -40,6 +40,7 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
   type Option = { item: Item; score: number; name: string; ariaLabel: string };
   const groups: { heading: string; parents: Item["column"][]; items: Option[] }[] = [];
   const groupPaths = new Map<Item["column"], string>();
+  const explicitIds = new Map<string, number>();
   const counts = new Map<string, number>();
   const show = (name: string) => ui.showColumn(name).trim().replace(/\s+/g, " ");
   for (const [index, item] of v.columns.entries()) {
@@ -52,6 +53,7 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
         heading = (heading ? `${heading} / ` : "") + columnHeaderText({ column });
         if (!groupPaths.has(column)) {
           groupPaths.set(column, heading);
+          if (column.columnDef.id != null) explicitIds.set(column.id, (explicitIds.get(column.id) ?? 0) + 1);
           counts.set(heading, (counts.get(heading) ?? 0) + 1);
         }
       }
@@ -103,9 +105,10 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
       const mixed = !checked && count > 0;
       const run = runs.get(parent) ?? 0;
       runs.set(parent, run + 1);
-      const ids = leaves.map(leaf => leaf.id).sort();
-      const key = `group:${JSON.stringify([depth, ids, run])}`;
-      const label = counts.get(path)! > 1 ? `${path} (${ids[0]})` : path;
+      const explicit = parent.columnDef.id != null && explicitIds.get(parent.id) === 1;
+      const identity = explicit ? parent.id : [depth, leaves.map(leaf => leaf.id).sort()];
+      const key = `group:${JSON.stringify([identity, run])}`;
+      const label = counts.get(path)! > 1 ? `${path} (${explicit ? parent.id : leaves[0]!.id})` : path;
       return (
         <CommandItem key={key} value={key} aria-label={label} disabled={!parent.getCanHide()}
           aria-checked={mixed ? "mixed" : checked} className="font-medium"

@@ -44,7 +44,7 @@ export const RESTART: unique symbol = Symbol("kokotable.restart");
 export type Restart = (initial: Partial<SearchState> | undefined, filtersFromUrl: boolean) => void;
 
 /** 이름표가 그대로면 앞의 것을 돌려준다 — 묶음 선언을 렌더마다 새로 써도 검색 상태가 새 참조가 되지 않게 */
-function useFilterLabels<T extends RowData>(columns: TableColumnDefs<T>, declared: TableColumnDefs<T> | undefined): ReadonlyMap<string, ReactNode> {
+export function useFilterLabels<T extends RowData>(columns: TableColumnDefs<T>, declared: TableColumnDefs<T> | undefined): ReadonlyMap<string, ReactNode> {
   const labels = useMemo(() => groupedFilterLabels(columns, declared), [columns, declared]);
   const kept = useRef(labels);
   const prev = kept.current;
