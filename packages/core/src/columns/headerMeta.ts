@@ -4,6 +4,7 @@
  * 열의 `header: { label, tooltip, def }`와 `align: { cell, header }`의 값을
  * 렌더러가 `headerMetaOf`로 읽어 헤더 정의와 정렬을 결정한다.
  */
+import type { ReactNode } from "react";
 import type { CellAlign } from "../types/column";
 import type { ColumnMetaSource } from "./read";
 
@@ -40,4 +41,25 @@ export function headerMetaOf(column: ColumnMetaSource): HeaderMeta {
     ...(meta?.headerText !== undefined ? { headerText: meta.headerText } : {}),
     ...(meta?.orderFixed !== undefined ? { orderFixed: meta.orderFixed } : {}),
   };
+}
+
+/** 이름표를 만드는 데 읽는 열 선언의 칸 */
+type LabelSource = { id?: string; header?: unknown; filterLabel?: ReactNode; meta?: unknown };
+
+/**
+ * 필터 이름표 — 묶음 안 열은 "분기별 / 1분기 / 수량" 처럼 묶음 이름부터 적어 같은 이름의 열을 가른다.
+ *
+ * 앱이 정한 `filterLabel` 과 글자가 아닌 머리글은 그대로 둔다. 글자가 아닌 묶음 머리는
+ * 열 표시 메뉴처럼 `headerText`, 없으면 id 로 적는다.
+ *
+ * @param column - 필터를 그릴 열의 선언.
+ * @param parents - 그 열을 감싼 묶음 선언(바깥 → 안쪽).
+ */
+export function filterLabelOf(column: LabelSource, parents: readonly LabelSource[]): ReactNode {
+  if (column.filterLabel != null) return column.filterLabel;
+  const header = column.header;
+  if (typeof header !== "string") return header as ReactNode;
+  const path = parents.map((parent) =>
+    headerMetaOf(parent).headerText ?? (typeof parent.header === "string" ? parent.header : parent.id));
+  return [...path, header].filter(Boolean).join(" / ");
 }

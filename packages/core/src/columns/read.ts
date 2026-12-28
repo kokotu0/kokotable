@@ -247,14 +247,21 @@ export function isColumnGroupDef(column: unknown): boolean {
  */
 export function flattenColumnDefs<T extends RowData>(columns: TableColumnDefs<T>): TableColumnDefs<T> {
   if (!columns.some((column) => isColumnGroupDef(column))) return columns;
-  const out: Array<TableColumnDef<T, any>> = [];
-  const walk = (list: TableColumnDefs<T>): void => {
+  return leafColumnDefs(columns).map((leaf) => leaf.column);
+}
+
+/** 선언의 leaf 와 그 위 묶음들(바깥 → 안쪽) — 묶음 이름까지 읽는 쪽이 쓴다. 묶음이 없으면 `parents` 는 빈 배열 */
+export function leafColumnDefs<T extends RowData>(
+  columns: TableColumnDefs<T>,
+): Array<{ column: TableColumnDef<T, any>; parents: TableColumnDefs<T> }> {
+  const out: Array<{ column: TableColumnDef<T, any>; parents: TableColumnDefs<T> }> = [];
+  const walk = (list: TableColumnDefs<T>, parents: TableColumnDefs<T>): void => {
     for (const column of list) {
       const children = childColumnDefs<T>(column);
-      if (children) walk(children);
-      else out.push(column);
+      if (children) walk(children, [...parents, column]);
+      else out.push({ column, parents });
     }
   };
-  walk(columns);
+  walk(columns, []);
   return out;
 }

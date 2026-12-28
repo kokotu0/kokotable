@@ -1,8 +1,7 @@
 'use client';
 import { useState, type ReactNode } from "react";
 import { flexRender, type Column, type RowData, type Table } from "@tanstack/react-table";
-import { isNeverVisible } from "../../../../core/src/columns/read";
-import { isDisplayColumnId } from "./displayColumnIds";
+import { canToggleColumn } from "./columnOrder";
 
 /**
  * 열 목록에 보일 이름 — 헤더가 문자열이면 그것, 없으면 id, 함수면 헤더 문맥으로 그린 것.
@@ -83,9 +82,7 @@ export function useColumnVisibility<T extends RowData>(
   const { onReset } = options;
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
-  const leaves = table.getAllLeafColumns().filter((column) =>
-    column.getCanHide() && !isDisplayColumnId(column.id) && !isNeverVisible(column.columnDef),
-  );
+  const leaves = table.getAllLeafColumns().filter(canToggleColumn);
   const visibleCount = leaves.filter((column) => column.getIsVisible()).length;
   const setAll = (visible: boolean) => {
     table.setColumnVisibility((prev) => {

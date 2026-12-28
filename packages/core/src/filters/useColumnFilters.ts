@@ -7,7 +7,8 @@ import type { KindMap } from "./request";
 import type { SearchState, TableSearch } from "../state/search";
 import { useAppDefaults } from "../options/appDefaults";
 import { useSameList } from "../options/instance";
-import { flattenColumnDefs, isFilterHidden } from "../columns/read";
+import { filterLabelOf } from "../columns/headerMeta";
+import { flattenColumnDefs, isFilterHidden, leafColumnDefs } from "../columns/read";
 import { isOptionsCurrent, loadedItemsOf, subscribeOptionsLoad } from "../columns/options";
 import { columnKey, columnMap, resolveOperatorOptions, resolveVariant } from "./deriveOperators";
 import { dependentFilterOf } from "./dependentFilter";
@@ -181,7 +182,7 @@ export function useColumnFilters<T extends RowData>({
     const fields: FilterField[] = [];
     // 다단 헤더의 그룹 안 컬럼도 필터 패널에 올린다. 평탄화하지 않으면 그룹 노드가 필드로 잡히고
     // (id 가 그룹 id 다) 그 안의 leaf 는 통째로 빠진다
-    for (const column of flattenColumnDefs(columns)) {
+    for (const { column, parents } of leafColumnDefs(columns)) {
       const id = columnKey(column);
       if (!id) continue;
       const spec = column.filter;
@@ -191,7 +192,7 @@ export function useColumnFilters<T extends RowData>({
       const narrowed = cascadeOptions.get(id);
       fields.push({
         id,
-        header: column.filterLabel ?? (column.header as FilterField["header"]),
+        header: filterLabelOf(column, parents),
         variant: resolveVariant(column),
         kind: kindsById.get(id),
         // cascade 컬럼은 상위 선택에 따라 선택지가 줄어든다

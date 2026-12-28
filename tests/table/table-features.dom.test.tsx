@@ -451,7 +451,8 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     ]);
     openVisibilityMenu(columns);
     const list = screen.getByRole("listbox");
-    expect(list.textContent).toContain("거래처주문 / 온라인종류금액배송종류날짜");
+    expect(list.textContent).toContain("거래처주문온라인종류금액배송종류날짜");
+    expect(within(list).getByRole("option", { name: "주문 / 온라인" }).textContent).toBe("온라인");
     const shipping = () => screen.getByRole("option", { name: "배송 / 종류 표시" });
     fireEvent.click(shipping());
     expect(screen.getByRole("option", { name: "주문 / 온라인 / 종류 표시" }).getAttribute("aria-checked")).toBe("true");
@@ -460,6 +461,46 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(shipping().getAttribute("aria-checked")).toBe("false");
     fireEvent.click(shipping());
     expect(shipping().getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("상위 그룹은 모든 하위 열을, 안쪽 그룹은 자기 열만 한 번에 바꾼다", () => {
+    const columns = defineColumns<Row>([
+      { header: "분기별", columns: [
+        { header: "1분기", columns: [
+          { type: "text", key: "customer", header: "고객" },
+          { type: "number", key: "amount", header: "금액" },
+          { type: "text", key: "channel", header: "고정", props: { enableHiding: false } },
+          { type: "number", key: "idx", header: "내부", hidden: "always" },
+        ] },
+        { header: "2분기", columns: [{ type: "text", key: "memo", header: "메모" }] },
+      ] },
+      { type: "date", key: "ordered_at", header: "날짜" },
+    ]);
+    function Menu() {
+      const { table } = useScreen({ columns });
+      return <><ColumnVisibilityMenu table={table} /><output>{table.getVisibleLeafColumns().map(c => c.id).join(",")}</output></>;
+    }
+    const { container } = render(<Menu />);
+    const visible = () => container.querySelector("output")!.textContent;
+    fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+    const group = (name: string) => screen.getByRole("option", { name });
+    const root = () => group("분기별");
+    const first = () => group("분기별 / 1분기");
+    expect(root().getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(first());
+    expect(visible()).toBe("channel,memo,ordered_at");
+    expect(root().getAttribute("aria-checked")).toBe("mixed");
+    expect(first().getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(root());
+    expect(visible()).toBe("customer,amount,channel,memo,ordered_at");
+    fireEvent.click(root());
+    expect(visible()).toBe("channel,ordered_at");
+    expect(root().getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(group("분기별 / 1분기 / 금액 표시"));
+    expect(first().getAttribute("aria-checked")).toBe("mixed");
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "1분기" } });
+    fireEvent.click(first());
+    expect(visible()).toBe("customer,amount,channel,ordered_at");
   });
 
   it("그룹 경로와 열 id를 이은 글이 같아도 Enter는 선택한 열만 바꾼다", () => {
@@ -500,7 +541,7 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
       { type: "text", id: "매출 /  메모", header: "기타", value: (row) => row.memo },
     ]));
     const names = screen.getAllByRole("option", { name: /^매출/ }).map((option) => option.ariaLabel!.replace(/\s+/g, " "));
-    expect(new Set(names).size).toBe(5);
+    expect(new Set(names).size).toBe(6); // 그룹 하나와 하위·단독 열 다섯 개
     expect(screen.getByRole("option", { name: "매출 / 금액 (gross) 표시" }).textContent).toBe("금액 (gross)");
   });
 

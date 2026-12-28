@@ -7,8 +7,8 @@ import { cn } from "../../renderers/core/src/elements/controls";
 import { useState, type ReactNode } from "react";
 import { defaultFilter } from "cmdk";
 import type { RowData, Table } from "@tanstack/react-table";
-import { columnHeaderText, useColumnVisibility, useTableLabels } from "kokotable/renderers/core";
-import { CheckIcon, ColumnsIcon, RotateCcwIcon } from "../icons";
+import { columnHeaderText, setColumnGroupVisibility, useColumnVisibility, useTableLabels } from "kokotable/renderers/core";
+import { CheckIcon, ColumnsIcon, MinusIcon, RotateCcwIcon } from "../icons";
 
 /** `ColumnVisibilityMenu` 의 props — 표와 단추 글, "기본값으로 초기화" 처리. */
 export interface ColumnVisibilityMenuProps<T extends RowData> {
@@ -38,23 +38,22 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
   // 열을 옮긴 순서와 묶음 밖 열의 자리를 지키려면 같은 부모가 이어질 때만 묶는다.
   type Item = (typeof v.columns)[number];
   type Option = { item: Item; score: number; name: string; ariaLabel: string };
-  const groups: { key: string; heading: string; items: Option[] }[] = [];
+  const groups: { key: string; heading: string; parents: Item["column"][]; items: Option[] }[] = [];
   const runs = new Map<string | undefined, number>();
   const counts = new Map<string, number>();
   const show = (name: string) => ui.showColumn(name).trim().replace(/\s+/g, " ");
   for (const [index, item] of v.columns.entries()) {
     let group = groups.at(-1);
     if (!group || v.columns[index - 1]?.column.parent !== item.column.parent) {
-      const path: string[] = [];
-      for (let column = item.column.parent; column; column = column.parent) {
-        path.unshift(columnHeaderText({ column }));
-      }
+      const parents: Item["column"][] = [];
+      for (let column = item.column.parent; column; column = column.parent) parents.unshift(column);
+      const heading = parents.map(column => columnHeaderText({ column })).join(" / ");
       // 첫 열이나 부모의 이름에서 얻은 자동 id가 바뀌어도 같은 구간의 선택은 유지한다.
       const parent = item.column.parent;
       const parentKey = parent && (parent.columnDef.id == null ? `depth:${parent.depth}` : `id:${parent.id}`);
       const run = runs.get(parentKey) ?? 0;
       runs.set(parentKey, run + 1);
-      group = { key: JSON.stringify([parentKey, run]), heading: path.join(" / "), items: [] };
+      group = { key: JSON.stringify([parentKey, run]), heading, parents, items: [] };
       groups.push(group);
     }
     const label = textOf(item.label, item.id);
@@ -79,13 +78,14 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
 
   // 이름이 바뀌어도 선택한 열을 다시 마운트하지 않는다. 묶음 순위는 cmdk처럼 최고점으로 정한다.
   const sections: { score: number; node: ReactNode }[] = [];
-  function section(key: string, heading: string, items: { score: number; node: ReactNode }[]) {
+  function section(key: string, heading: string, items: { score: number; node: ReactNode }[], controls?: ReactNode) {
     const matches = query ? items.filter(item => item.score > 0).sort((a, b) => b.score - a.score) : items;
     if (!matches.length) return;
     sections.push({ score: matches[0]!.score, node: (
       <CommandGroup key={key} heading={heading && (
         <span className="block px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{heading}</span>
       )}>
+        {controls}
         {matches.map(item => item.node)}
       </CommandGroup>
     ) });
@@ -95,13 +95,34 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
     { score: score("__hide_all"), node: <CommandItem key="hide" value="__hide_all" disabled={v.noneVisible} onSelect={v.hideAll}>{ui.hideAllColumns}</CommandItem> },
   ]);
   if (!query) sections.push({ score: 1, node: <CommandSeparator key="after-all" /> });
-  for (const { key, heading, items } of groups) {
-    section(`:${key}`, heading, items.map(({ item: column, score, ariaLabel }) => ({ score, node: (
+  const eligible = new Set(v.columns.map(item => item.column));
+  for (const [index, { key, heading, parents, items }] of groups.entries()) {
+    const previous = groups[index - 1]?.parents;
+    const controls = parents.map((parent, depth) => {
+      if (previous?.[depth] === parent) return null;
+      const path = parents.slice(0, depth + 1).map(column => columnHeaderText({ column })).join(" / ");
+      if (!score(path)) return null;
+      const leaves = parent.getLeafColumns().filter(leaf => eligible.has(leaf));
+      const count = leaves.filter(leaf => leaf.getIsVisible()).length;
+      const checked = count === leaves.length;
+      const mixed = !checked && count > 0;
+      return (
+        <CommandItem key={depth} value={`group:${key}:${depth}`} aria-label={path}
+          aria-checked={mixed ? "mixed" : checked} className="font-medium"
+          onSelect={() => setColumnGroupVisibility(table, parent.id, !checked)}>
+          <span className="truncate" style={{ paddingInlineStart: query ? 0 : depth * 12 }}>
+            {query ? path : columnHeaderText({ column: parent })}
+          </span>
+          {mixed ? <MinusIcon className="ml-auto" /> : <CheckIcon className={cn("ml-auto", !checked && "opacity-0")} />}
+        </CommandItem>
+      );
+    });
+    section(`:${key}`, query && !score(heading) ? heading : "", items.map(({ item: column, score, ariaLabel }) => ({ score, node: (
       <CommandItem key={column.id} value={`:${column.id}:`} aria-checked={column.visible} aria-label={ariaLabel} onSelect={column.toggle}>
-        <span className={cn("truncate", heading && "ps-3")}>{column.label}</span>
+        <span className="truncate" style={{ paddingInlineStart: (query ? Math.min(1, parents.length) : parents.length) * 12 }}>{column.label}</span>
         <CheckIcon className={cn("ml-auto", column.visible ? "opacity-100" : "opacity-0")} />
       </CommandItem>
-    ) })));
+    ) })), controls);
   }
   if (v.reset) {
     if (!query) sections.push({ score: 1, node: <CommandSeparator key="before-reset" /> });

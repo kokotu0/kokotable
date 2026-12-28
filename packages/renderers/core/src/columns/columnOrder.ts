@@ -1,5 +1,6 @@
 import type { Column, RowData, Table } from "@tanstack/react-table";
 import { headerMetaOf } from "../../../../core/src/columns/headerMeta";
+import { isNeverVisible } from "../../../../core/src/columns/read";
 import { isDisplayColumnId } from "./displayColumnIds";
 
 // ── 컬럼 그룹(다단 헤더) ──
@@ -17,7 +18,7 @@ function parentOf<T extends RowData>(column: Column<T, unknown> | undefined): Co
  * 그룹 단위 조작(고정·표시)의 대상 — 가장 바깥 그룹, 없으면 그 컬럼 자신.
  *
  * leaf 로 불리면 그 leaf 가 속한 **최상위 그룹**이고(중첩이면 맨 위까지 올라간다),
- * **그룹 헤더로 불리면 그 그룹 자신**이다(최상위 그룹이면 부모가 없으므로).
+ * 중첩 그룹의 고정도 가장 바깥 그룹까지 함께 처리한다.
  * 그룹이 없는 표에서는 그 컬럼 하나다 — `getLeafColumns()` 가 `[자기]` 를 준다.
  */
 function groupTargetOf<T extends RowData>(column: Column<T, unknown>): Column<T, unknown> {
@@ -41,9 +42,13 @@ export function columnBlockIds<T extends RowData>(table: Table<T>, columnId: str
   return leaves.length > 0 ? leaves.map((leaf) => leaf.id) : [column.id];
 }
 
+export function canToggleColumn<T extends RowData>(column: Column<T, unknown>): boolean {
+  return column.getCanHide() && !isDisplayColumnId(column.id) && !isNeverVisible(column.columnDef);
+}
+
 /**
- * 컬럼 그룹을 통째로 숨기거나 되살린다 — 그룹 헤더 메뉴의 "이 그룹 숨기기".
- * 그룹이 없으면 그 컬럼 하나다. `pinColumnGroup` 과 같은 단위(가장 바깥 그룹)를 쓴다.
+ * 지정한 그룹에서 표시를 바꿀 수 있는 열만 숨기거나 되살린다.
+ * 말단 열의 id를 주면 기존처럼 가장 바깥 그룹에 적용한다.
  *
  * @param table - 표 상태와 행·열 API를 제공하는 TanStack Table 인스턴스.
  * @param columnId - 대상 열의 ID.
@@ -54,7 +59,8 @@ export function setColumnGroupVisibility<T extends RowData>(
 ): void {
   const column = table.getColumn(columnId);
   if (!column) return;
-  const ids = groupTargetOf(column).getLeafColumns().map((leaf) => leaf.id);
+  const group = column.columns.length ? column : groupTargetOf(column);
+  const ids = group.getLeafColumns().filter(canToggleColumn).map((leaf) => leaf.id);
   table.setColumnVisibility((prev) => {
     const next = { ...prev };
     for (const id of ids) next[id] = visible;

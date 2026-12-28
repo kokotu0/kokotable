@@ -1,4 +1,5 @@
 import type { Row, RowData, RowModel, RowSelectionState, Table } from "@tanstack/react-table";
+import { filterLabelOf } from "./columns/headerMeta";
 import { isFilterHidden } from "./columns/read";
 import type { FilterField, FilterRender } from "./filters/filter";
 import type {
@@ -71,10 +72,12 @@ export function filterSourceFromTable<T extends RowData>(table: Table<T>): Filte
         if (!column.getCanFilter()) continue;
         const def = column.columnDef as TableColumnDef<T, unknown>;
         if (isFilterHidden(def)) continue;
+        const parents: TableColumnDef<T, unknown>[] = [];
+        for (let parent = column.parent; parent; parent = parent.parent) parents.unshift(parent.columnDef as TableColumnDef<T, unknown>);
 
         fields.push({
           id: column.id,
-          header: def.filterLabel ?? (def.header as FilterField["header"]),
+          header: filterLabelOf(def, parents),
           variant: resolveVariant(def),
           kind: resolveFilterKind(def),
           meta: def.meta,
