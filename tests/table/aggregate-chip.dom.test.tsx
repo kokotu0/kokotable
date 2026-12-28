@@ -37,7 +37,7 @@ describe("AggregateChip", () => {
     const { container, rerender } = render(<AggregateChip aggFn="sum" value={1234567} columnLabel="금액" />);
     const chip = () => container.querySelector("[data-agg-fn]")!;
     // flex 상자에 바로 둔 글자는 … 없이 잘린다(합계:1,71) — 글자마다 제 상자가 있어야 한다
-    expect([...chip().childNodes].map((node) => [node.nodeName, node.textContent])).toEqual([["SPAN", "합계: "], ["SPAN", "1,234,567"]]);
+    expect(Array.from(chip().childNodes, (node) => [node.nodeName, node.textContent])).toEqual([["SPAN", "합계: "], ["SPAN", "1,234,567"]]);
     expect(chip().getAttribute("title")).toBe("금액 합계: 1,234,567");
     rerender(<AggregateChip aggFn="sum" value={1234567} columnLabel="금액" options={["sum", "avg"]} onChangeAggFn={() => {}} />);
     expect(chip().getAttribute("title")).toBe("금액 합계: 1,234,567 · 합계 변경");

@@ -125,7 +125,7 @@ it("합계 줄은 제 열과 같은 쪽에 맞춘다 — 숫자는 오른쪽, �
     return <><KokoTable table={table} /><HtmlTable table={table} /></>;
   }
   const { container } = render(<Screen />);
-  const [kit, html] = [...container.querySelectorAll("tfoot tr")].map((row) => [...row.children] as HTMLElement[]);
+  const [kit, html] = Array.from(container.querySelectorAll("tfoot tr"), (row) => Array.from(row.children) as HTMLElement[]);
   expect(kit!.map((cell) => cell.textContent)).toEqual(["", "3", "6"]);
   expect(kit!.map((cell) => /text-(left|center|right)/.exec(cell.className)?.[1])).toEqual(["center", "right", "left"]);
   expect(html!.map((cell) => cell.style.textAlign)).toEqual(["center", "right", "left"]);
