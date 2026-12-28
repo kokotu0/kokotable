@@ -561,6 +561,31 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(screen.getByRole("option", { name: "b 표시" }).getAttribute("aria-checked")).toBe("false");
   });
 
+  it.each(["첫 열", "부모"])("%s의 자동 id가 바뀌어도 검색 결과에 남은 열의 키보드 선택을 유지한다", (changed) => {
+    function Menu({ header }: { header: string }) {
+      const b = { id: "b", header: "매출 B" };
+      const table = useReactTable<Row>({
+        data: [], getCoreRowModel: getCoreRowModel(), columns: [
+          { header: "매출", columns: [{ id: "a", header: "매출 A" }] },
+          ...(changed === "첫 열" ? [{ accessorFn: (row: Row) => row.memo, header }, b] : [{ header, columns: [b] }]),
+        ],
+      });
+      return <ColumnVisibilityMenu table={table} />;
+    }
+    const { rerender } = render(<Menu header="메모" />);
+    fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "매출" } });
+    fireEvent.keyDown(input, { key: "End" });
+    const selected = screen.getByRole("option", { selected: true });
+    expect(selected.textContent).toBe("매출 B");
+    rerender(<Menu header="비고" />);
+    expect(screen.getByRole("option", { selected: true })).toBe(selected);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByRole("option", { name: "매출 / 매출 A 표시" }).getAttribute("aria-checked")).toBe("true");
+    expect(selected.getAttribute("aria-checked")).toBe("false");
+  });
+
   // 고정 레이아웃에서 한 열만 바꾸면 브라우저가 모든 열을 비례로 다시 나눠 왼쪽 열까지 움직였다
   describe('columnResizeSpill="right" — 끄는 열의 오른쪽만 내준다', () => {
     const START = { customer: 100, channel: 100, amount: 100, ordered_at: 100, memo: 100, ref_idx: 100 };

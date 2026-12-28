@@ -39,6 +39,7 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
   type Item = (typeof v.columns)[number];
   type Option = { item: Item; score: number; name: string; ariaLabel: string };
   const groups: { key: string; heading: string; items: Option[] }[] = [];
+  const runs = new Map<string | undefined, number>();
   const counts = new Map<string, number>();
   const show = (name: string) => ui.showColumn(name).trim().replace(/\s+/g, " ");
   for (const [index, item] of v.columns.entries()) {
@@ -48,7 +49,12 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
       for (let column = item.column.parent; column; column = column.parent) {
         path.unshift(columnHeaderText({ column }));
       }
-      group = { key: item.id, heading: path.join(" / "), items: [] };
+      // 첫 열이나 부모의 이름에서 얻은 자동 id가 바뀌어도 같은 구간의 선택은 유지한다.
+      const parent = item.column.parent;
+      const parentKey = parent && (parent.columnDef.id == null ? `depth:${parent.depth}` : `id:${parent.id}`);
+      const run = runs.get(parentKey) ?? 0;
+      runs.set(parentKey, run + 1);
+      group = { key: JSON.stringify([parentKey, run]), heading: path.join(" / "), items: [] };
       groups.push(group);
     }
     const label = textOf(item.label, item.id);
