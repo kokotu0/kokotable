@@ -427,6 +427,36 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(thead().getByText("메모")).toBeTruthy();
   });
 
+  it("열 표시 메뉴는 같은 이름의 열을 묶음별로 구분하고 숨긴 열도 묶음 이름으로 찾는다", () => {
+    const columns = defineColumns<Row>([
+      { type: "text", key: "customer", header: "거래처" },
+      { header: "주문", columns: [
+        { header: "온라인", columns: [
+          { type: "text", key: "channel", header: "종류" },
+          { type: "number", key: "amount", header: "금액" },
+        ] },
+      ] },
+      { header: "배송", columns: [{ type: "text", key: "memo", header: "종류" }] },
+      { type: "date", key: "ordered_at", header: "날짜" },
+    ]);
+    function WithGroups() {
+      const { table } = useScreen({ columns });
+      return <ColumnVisibilityMenu table={table} />;
+    }
+    render(<WithGroups />);
+    fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+    const list = screen.getByRole("listbox");
+    expect(list.textContent).toContain("거래처주문 / 온라인종류금액배송종류날짜");
+    const shipping = () => screen.getByRole("option", { name: "배송 / 종류 표시" });
+    fireEvent.click(shipping());
+    expect(screen.getByRole("option", { name: "주문 / 온라인 / 종류 표시" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "배송" } });
+    expect(screen.queryByRole("option", { name: "주문 / 온라인 / 종류 표시" })).toBeNull();
+    expect(shipping().getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(shipping());
+    expect(shipping().getAttribute("aria-checked")).toBe("true");
+  });
+
   // 고정 레이아웃에서 한 열만 바꾸면 브라우저가 모든 열을 비례로 다시 나눠 왼쪽 열까지 움직였다
   describe('columnResizeSpill="right" — 끄는 열의 오른쪽만 내준다', () => {
     const START = { customer: 100, channel: 100, amount: 100, ordered_at: 100, memo: 100, ref_idx: 100 };

@@ -6,7 +6,7 @@ import { cn } from "../../renderers/core/src/elements/controls";
 // src/components/data-table/data-table-view-options.tsx 를 본떴다. 상태는 kokotable/renderers/core 훅.
 import type { ReactNode } from "react";
 import type { RowData, Table } from "@tanstack/react-table";
-import { useColumnVisibility, useTableLabels } from "kokotable/renderers/core";
+import { columnHeaderText, useColumnVisibility, useTableLabels } from "kokotable/renderers/core";
 import { CheckIcon, ColumnsIcon, RotateCcwIcon } from "../icons";
 
 /** `ColumnVisibilityMenu` 의 props — 표와 단추 글, "기본값으로 초기화" 처리. */
@@ -32,6 +32,21 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
   const v = useColumnVisibility(table, { onReset });
   const buttonLabel = label === undefined ? ui.columnsButton : label;
 
+  // 열을 옮긴 순서와 묶음 밖 열의 자리를 지키려면 같은 부모가 이어질 때만 묶는다.
+  const groups: { heading: string; items: typeof v.columns }[] = [];
+  for (const item of v.columns) {
+    const last = groups.at(-1);
+    if (last && last.items[0]!.column.parent === item.column.parent) {
+      last.items.push(item);
+      continue;
+    }
+    const path: string[] = [];
+    for (let column = item.column.parent; column; column = column.parent) {
+      path.unshift(columnHeaderText({ column }));
+    }
+    groups.push({ heading: path.join(" / "), items: [item] });
+  }
+
   // 팝오버가 자리를 스스로 잡으므로 훅의 닻(anchor)은 열림 표시로만 쓴다
   return (
     <Popover open={v.open} onOpenChange={(open) => (open ? v.openMenu(document.body) : v.closeMenu())}>
@@ -53,20 +68,28 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
               <CommandItem value="__hide_all" disabled={v.noneVisible} onSelect={v.hideAll}>{ui.hideAllColumns}</CommandItem>
             </CommandGroup>
             <CommandSeparator />
-            <CommandGroup>
-              {v.columns.map((column) => (
-                <CommandItem
-                  key={column.id}
-                  value={`${textOf(column.label, column.id)} ${column.id}`}
-                  aria-checked={column.visible}
-                  aria-label={ui.showColumn(column.id)}
-                  onSelect={column.toggle}
-                >
-                  <span className="truncate">{column.label}</span>
-                  <CheckIcon className={cn("ml-auto", column.visible ? "opacity-100" : "opacity-0")} />
-                </CommandItem>
-              ))}
-            </CommandGroup>
+            {groups.map(({ heading, items }) => (
+              <CommandGroup key={items[0]!.id} heading={heading && (
+                <span className="block px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{heading}</span>
+              )}>
+                {items.map((column) => {
+                  const name = textOf(column.label, column.id);
+                  const label = heading ? `${heading} / ${name}` : name;
+                  return (
+                    <CommandItem
+                      key={column.id}
+                      value={`${label} ${column.id}`}
+                      aria-checked={column.visible}
+                      aria-label={ui.showColumn(heading ? label : column.id)}
+                      onSelect={column.toggle}
+                    >
+                      <span className={cn("truncate", heading && "ps-3")}>{column.label}</span>
+                      <CheckIcon className={cn("ml-auto", column.visible ? "opacity-100" : "opacity-0")} />
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            ))}
             {v.reset && (
               <>
                 <CommandSeparator />
