@@ -427,6 +427,15 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(thead().getByText("메모")).toBeTruthy();
   });
 
+  function openVisibilityMenu(columns: TableColumnDefs<Row>) {
+    function Menu() {
+      const { table } = useScreen({ columns });
+      return <ColumnVisibilityMenu table={table} />;
+    }
+    render(<Menu />);
+    fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+  }
+
   it("열 표시 메뉴는 같은 이름의 열을 묶음별로 구분하고 숨긴 열도 묶음 이름으로 찾는다", () => {
     const columns = defineColumns<Row>([
       { type: "text", key: "customer", header: "거래처" },
@@ -439,12 +448,7 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
       { header: "배송", columns: [{ type: "text", key: "memo", header: "종류" }] },
       { type: "date", key: "ordered_at", header: "날짜" },
     ]);
-    function WithGroups() {
-      const { table } = useScreen({ columns });
-      return <ColumnVisibilityMenu table={table} />;
-    }
-    render(<WithGroups />);
-    fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+    openVisibilityMenu(columns);
     const list = screen.getByRole("listbox");
     expect(list.textContent).toContain("거래처주문 / 온라인종류금액배송종류날짜");
     const shipping = () => screen.getByRole("option", { name: "배송 / 종류 표시" });
@@ -455,6 +459,33 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(shipping().getAttribute("aria-checked")).toBe("false");
     fireEvent.click(shipping());
     expect(shipping().getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("그룹 경로와 열 id를 이은 글이 같아도 Enter는 선택한 열만 바꾼다", () => {
+    const columns = defineColumns<Row>([
+      { header: "매출", columns: [
+        { type: "number", id: "total", header: "순액 USD", value: (row) => row.amount },
+      ] },
+      { type: "number", id: "USD total", header: "매출 / 순액", value: (row) => row.amount },
+    ]);
+    openVisibilityMenu(columns);
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "End" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByRole("option", { name: "USD total 표시" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("option", { name: "매출 / 순액 USD 표시" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("같은 그룹에서 이름이 겹친 열은 읽어 주는 이름에 id를 붙인다", () => {
+    const columns = defineColumns<Row>([
+      { header: "매출", columns: [
+        { type: "number", id: "gross", header: "금액", value: (row) => row.amount },
+        { type: "number", id: "net", header: "금액", value: (row) => row.amount },
+      ] },
+    ]);
+    openVisibilityMenu(columns);
+    expect(screen.getByRole("option", { name: "매출 / 금액 (gross) 표시" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "매출 / 금액 (net) 표시" })).toBeTruthy();
   });
 
   // 고정 레이아웃에서 한 열만 바꾸면 브라우저가 모든 열을 비례로 다시 나눠 왼쪽 열까지 움직였다

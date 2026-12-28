@@ -33,18 +33,23 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
   const buttonLabel = label === undefined ? ui.columnsButton : label;
 
   // 열을 옮긴 순서와 묶음 밖 열의 자리를 지키려면 같은 부모가 이어질 때만 묶는다.
-  const groups: { heading: string; items: typeof v.columns }[] = [];
-  for (const item of v.columns) {
-    const last = groups.at(-1);
-    if (last && last.items[0]!.column.parent === item.column.parent) {
-      last.items.push(item);
-      continue;
+  type Item = (typeof v.columns)[number];
+  const groups: { key: string; heading: string; items: { item: Item; label: string }[] }[] = [];
+  const counts = new Map<string, number>();
+  for (const [index, item] of v.columns.entries()) {
+    let group = groups.at(-1);
+    if (!group || v.columns[index - 1]?.column.parent !== item.column.parent) {
+      const path: string[] = [];
+      for (let column = item.column.parent; column; column = column.parent) {
+        path.unshift(columnHeaderText({ column }));
+      }
+      group = { key: item.id, heading: path.join(" / "), items: [] };
+      groups.push(group);
     }
-    const path: string[] = [];
-    for (let column = item.column.parent; column; column = column.parent) {
-      path.unshift(columnHeaderText({ column }));
-    }
-    groups.push({ heading: path.join(" / "), items: [item] });
+    const name = textOf(item.label, item.id);
+    const label = group.heading ? `${group.heading} / ${name}` : name;
+    group.items.push({ item, label });
+    counts.set(label, (counts.get(label) ?? 0) + 1);
   }
 
   // 팝오버가 자리를 스스로 잡으므로 훅의 닻(anchor)은 열림 표시로만 쓴다
@@ -68,19 +73,19 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
               <CommandItem value="__hide_all" disabled={v.noneVisible} onSelect={v.hideAll}>{ui.hideAllColumns}</CommandItem>
             </CommandGroup>
             <CommandSeparator />
-            {groups.map(({ heading, items }) => (
-              <CommandGroup key={items[0]!.id} heading={heading && (
+            {groups.map(({ key, heading, items }) => (
+              <CommandGroup key={key} heading={heading && (
                 <span className="block px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{heading}</span>
               )}>
-                {items.map((column) => {
-                  const name = textOf(column.label, column.id);
-                  const label = heading ? `${heading} / ${name}` : name;
+                {items.map(({ item: column, label }) => {
+                  const name = counts.get(label)! > 1 ? `${label} (${column.id})` : label;
                   return (
                     <CommandItem
                       key={column.id}
-                      value={`${label} ${column.id}`}
+                      value={`:${column.id}:`}
+                      keywords={[label]}
                       aria-checked={column.visible}
-                      aria-label={ui.showColumn(heading ? label : column.id)}
+                      aria-label={ui.showColumn(heading ? name : column.id)}
                       onSelect={column.toggle}
                     >
                       <span className={cn("truncate", heading && "ps-3")}>{column.label}</span>
