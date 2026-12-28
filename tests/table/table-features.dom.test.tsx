@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState } from "react";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../packages/core/src/columns/defineColumns";
 import { type ContentSource, type FieldErrors } from "kokotable/engine";
@@ -486,6 +487,48 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     openVisibilityMenu(columns);
     expect(screen.getByRole("option", { name: "매출 / 금액 (gross) 표시" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "매출 / 금액 (net) 표시" })).toBeTruthy();
+  });
+
+  it("읽어 주는 이름은 묶음 밖 id와 구별용 id가 이미 들어간 헤더까지 구분한다", () => {
+    openVisibilityMenu(defineColumns<Row>([
+      { header: "매출", columns: [
+        { type: "number", id: "gross", header: "금액", value: (row) => row.amount },
+        { type: "number", id: "net", header: "금액", value: (row) => row.amount },
+        { type: "number", id: "adjusted", header: "금액 (gross)", value: (row) => row.amount },
+        { type: "text", key: "memo", header: "메모" },
+      ] },
+      { type: "text", id: "매출 /  메모", header: "기타", value: (row) => row.memo },
+    ]));
+    const names = screen.getAllByRole("option", { name: /^매출/ }).map((option) => option.ariaLabel!.replace(/\s+/g, " "));
+    expect(new Set(names).size).toBe(5);
+    expect(screen.getByRole("option", { name: "매출 / 금액 (gross) 표시" }).textContent).toBe("금액 (gross)");
+  });
+
+  it("선택값의 구분자는 검색하지 않고 그룹명 다음에 id를 검색한다", () => {
+    openVisibilityMenu(defineColumns<Row>([
+      { header: "매출", columns: [{ type: "number", key: "amount", header: "금액" }] },
+    ]));
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "매출 amount" } });
+    expect(screen.getByRole("option", { name: "매출 / 금액 표시" })).toBeTruthy();
+    fireEvent.change(input, { target: { value: ":" } });
+    expect(screen.queryByRole("option")).toBeNull();
+  });
+
+  it("메뉴가 열린 채 헤더가 바뀌면 현재 검색에도 새 이름을 적용한다", () => {
+    function Menu({ header }: { header: string }) {
+      const table = useReactTable<Row>({ data: [], columns: [{ id: "amount", header }], getCoreRowModel: getCoreRowModel() });
+      return <ColumnVisibilityMenu table={table} />;
+    }
+    const { rerender } = render(<Menu header="금액" />);
+    fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "금액" } });
+    expect(screen.getByRole("option").textContent).toBe("금액");
+    rerender(<Menu header="매출" />);
+    expect(screen.queryByRole("option")).toBeNull();
+    fireEvent.change(input, { target: { value: "매출" } });
+    expect(screen.getByRole("option").textContent).toBe("매출");
   });
 
   // 고정 레이아웃에서 한 열만 바꾸면 브라우저가 모든 열을 비례로 다시 나눠 왼쪽 열까지 움직였다
