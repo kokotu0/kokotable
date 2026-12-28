@@ -51,16 +51,18 @@ export function canToggleColumn<T extends RowData>(column: Column<T, unknown>): 
  * 말단 열의 id를 주면 기존처럼 가장 바깥 그룹에 적용한다.
  *
  * @param table - 표 상태와 행·열 API를 제공하는 TanStack Table 인스턴스.
- * @param columnId - 대상 열의 ID.
+ * @param target - 대상 열 또는 ID. 같은 이름에서 자동으로 만든 ID가 겹치면 열을 직접 넘긴다.
  * @param visible - 묶음 안 열을 표시할지 여부.
  */
 export function setColumnGroupVisibility<T extends RowData>(
-  table: Table<T>, columnId: string, visible: boolean,
+  table: Table<T>, target: string | Column<T, unknown>, visible: boolean,
 ): void {
-  const column = table.getColumn(columnId);
+  const column = typeof target === "string" ? table.getColumn(target) : target;
   if (!column) return;
   const group = column.columns.length ? column : groupTargetOf(column);
+  if (!group.getCanHide()) return;
   const ids = group.getLeafColumns().filter(canToggleColumn).map((leaf) => leaf.id);
+  if (!ids.length) return;
   table.setColumnVisibility((prev) => {
     const next = { ...prev };
     for (const id of ids) next[id] = visible;

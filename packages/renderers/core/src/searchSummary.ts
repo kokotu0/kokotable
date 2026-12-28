@@ -7,7 +7,9 @@
  * `kind.operators[op].describe`, 없으면 `describeFilterValue` 의 일반 규칙(값 모양 추정).
  * JSX 가 없으므로 모달 밖(툴팁·로그) 에서도 쓴다.
  */
+import type { ReactNode } from "react";
 import type { RowData } from "@tanstack/react-table";
+import { groupedFilterLabels } from "../../../core/src/columns/labels";
 import { localizeOptions, type OptionLabels } from "../../../core/src/columns/optionLabels";
 import { describeColumns, type ColumnDescription } from "../../../core/src/addons/describeColumns";
 import { filterKindMap } from "../../../core/src/filters/codec";
@@ -194,6 +196,16 @@ const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.
 
 /** `search.params`(+`draft`) 를 표 데이터로 요약한다 */
 export function summarizeSearch<T extends RowData>(options: SummarizeSearchOptions<T>): SearchSummary {
+  return summarizeLabeledSearch(options, groupedFilterLabels(options.columns));
+}
+
+/**
+ * `summarizeSearch` 의 본체 — 조건의 열 이름을 필터 칸과 같은 이름표로 적는다. 글자가 아닌 이름표는 열 이름으로 적는다.
+ * @param filterLabels - 묶음 안 열의 이름표(`groupedFilterLabels`).
+ */
+export function summarizeLabeledSearch<T extends RowData>(
+  options: SummarizeSearchOptions<T>, filterLabels: ReadonlyMap<string, ReactNode>,
+): SearchSummary {
   const { columns, params, draft, includeInactive = false, labels, optionLabels, uiLabels = DEFAULT_UI_LABELS } = options;
   const emptyText = labels?.empty ?? EMPTY_VALUE_TEXT;
   const operators = options.operators ?? params.columnFilterFns;
@@ -232,9 +244,10 @@ export function summarizeSearch<T extends RowData>(options: SummarizeSearchOptio
     const format = (value: unknown, operator: FilterOperator) =>
       formatConditionValue(value, { operator, column, kind: kinds.get(id), labels });
 
+    const label = filterLabels.get(id);
     const summary: ConditionSummary = {
       id,
-      header: headerOf(id),
+      header: typeof label === "string" ? label : headerOf(id),
       operator: status === "added" ? draftOperator : appliedOperator,
       operatorLabel: operatorLabel(status === "added" ? draftOperator : appliedOperator, labels?.operators, column?.variant),
       value: status === "added" ? emptyText : format(applied?.value, appliedOperator),

@@ -17,7 +17,7 @@ import { DEFAULT_GROUP_BATCH_SIZE, PAGE_SIZE_ALL, getTableDefaults } from "../de
 import { useClientInfinite, useClientMore } from "../pagination/infinite";
 import { useLastPage } from "../pagination/usePagination";
 import { useAppDefaults } from "../options/appDefaults";
-import { FILTERS_FROM_URL, RESTART, useTableSearch, type Restart } from "../state/useTableSearch";
+import { FILTERS_FROM_URL, LABEL_COLUMNS, RESTART, useTableSearch, type Restart } from "../state/useTableSearch";
 import { useTableData } from "../hooks/useTableData";
 import { useHydrating } from "../hooks/useHydrating";
 import { useColumnLoads } from "../hooks/useColumnLoads";
@@ -134,7 +134,8 @@ export function useDefinitionSearch<T extends RowData>(definition: TableDefiniti
   };
   if (initialRef.current === null) initialRef.current = readInitial(hydrating ? undefined : definition.urlSync);
 
-  const searchOptions: TableSearchOptions<T> & { debounceMs?: number; [FILTERS_FROM_URL]?: boolean } = {
+  const searchOptions: TableSearchOptions<T> & { debounceMs?: number; [FILTERS_FROM_URL]?: boolean; [LABEL_COLUMNS]?: TableColumnDefs<T> } = {
+    [LABEL_COLUMNS]: definition.tableOptions?.columns as TableColumnDefs<T> | undefined,
     [FILTERS_FROM_URL]: initialRef.current.filtersFromUrl,
     columns: definition.columns,
     initial: initialRef.current.value,

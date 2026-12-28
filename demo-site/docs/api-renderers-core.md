@@ -4601,17 +4601,17 @@ function sameEditValue(a: unknown, b: unknown): boolean
 
 함수 · `packages/renderers/core/src/columns/columnOrder.ts`
 
-컬럼 그룹을 통째로 숨기거나 되살린다 — 그룹 헤더 메뉴의 "이 그룹 숨기기".
-그룹이 없으면 그 컬럼 하나다. `pinColumnGroup` 과 같은 단위(가장 바깥 그룹)를 쓴다.
+지정한 그룹에서 표시를 바꿀 수 있는 열만 숨기거나 되살린다.
+말단 열의 id를 주면 기존처럼 가장 바깥 그룹에 적용한다.
 
 ```ts
-function setColumnGroupVisibility<T extends RowData>(table: Table<T>, columnId: string, visible: boolean): void
+function setColumnGroupVisibility<T extends RowData>(table: Table<T>, target: string | Column<T, unknown>, visible: boolean): void
 ```
 
 | 인자 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `table` | `Table<T>` | 해당 없음 (필수) | 표 상태와 행·열 API를 제공하는 TanStack Table 인스턴스. |
-| `columnId` | `string` | 해당 없음 (필수) | 대상 열의 ID. |
+| `target` | `string \| Column<T, unknown>` | 해당 없음 (필수) | 대상 열 또는 ID. 같은 이름에서 자동으로 만든 ID가 겹치면 열을 직접 넘긴다. |
 | `visible` | `boolean` | 해당 없음 (필수) | 묶음 안 열을 표시할지 여부. |
 
 ### `slotClass`

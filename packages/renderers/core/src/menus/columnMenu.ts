@@ -1,7 +1,7 @@
 import type { RowData } from "@tanstack/react-table";
 import { headerMetaOf } from "../../../../core/src/columns/headerMeta";
 import { createRegistry, type MenuItemDef, type MenuPatch, type Registry } from "../registry";
-import { canMoveColumn, moveColumn, pinColumnGroup, setColumnGroupVisibility } from "../columns/columnOrder";
+import { canMoveColumn, canToggleColumn, moveColumn, pinColumnGroup, setColumnGroupVisibility } from "../columns/columnOrder";
 import { aggregationLabel, aggregations, type AggregationDef, type AggregationSpec } from "../../../../core/src/grouping/aggregate";
 import type { DataTable } from "../../../../core/src/types/table";
 import type { TableColumnDefs } from "../../../../core/src/types/column";
@@ -86,8 +86,8 @@ export const headlessColumnMenuDefs: Array<ColumnMenuItemDef<any>> = [
   {
     id: "columnGroup.hide", group: COLUMN_MENU_GROUP.columnGroup, order: 1,
     label: (ctx) => ctx.labels.ui.columnGroupHide,
-    when: (ctx) => ctx.isGroup && ctx.can.canHide,
-    run: (ctx) => setColumnGroupVisibility(ctx.table, ctx.column.id, false),
+    when: (ctx) => ctx.isGroup && ctx.can.canHide && ctx.column.getLeafColumns().some(canToggleColumn),
+    run: (ctx) => setColumnGroupVisibility(ctx.table, ctx.column, false),
   },
   {
     id: "columnGroup.pinLeft", group: COLUMN_MENU_GROUP.columnGroup, order: 2,

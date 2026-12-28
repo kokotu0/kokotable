@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { createTable, getCoreRowModel } from "@tanstack/react-table";
 import { defineColumns, useKokoTable, type KokoColumnInput, type TableColumnDefs } from "kokotable";
-import { filterSourceFromTable, useTableSearch } from "kokotable/engine";
+import { filterSourceFromTable, useDataTable, useTableData, useTableSearch } from "kokotable/engine";
+import { summarizeSearch } from "kokotable/renderers/core";
 import { FilterArea, KokoTable } from "#kit";
 
 interface Row { idx: number; name: string; q1_qty: number; q2_qty: number; total_qty: number }
@@ -90,5 +91,93 @@ describe("묶음 안 열의 필터 이름표", () => {
     const heads = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim());
     expect(heads.filter((text) => text === "수량")).toHaveLength(3);
     expect(heads.some((text) => text?.includes(" / "))).toBe(false);
+  });
+});
+
+/** 열은 평탄하게 두고 머리만 `tanstack.columns`(안쪽 `tableOptions.columns`)로 묶은 표 */
+describe("평탄한 열에 묶음 머리만 얹은 표의 필터 이름표", () => {
+  const flat = defineColumns<Row>([
+    { type: "text", key: "name", header: "이름", props: { filterLabel: "사람" } },
+    { type: "number", key: "q1_qty", header: "수량" },
+    { type: "number", key: "q2_qty", header: "수량", props: { filterLabel: "둘째 수량" } },
+    { type: "number", key: "total_qty", header: "수량" },
+  ]);
+  const [name, q1, q2, total] = flat as [TableColumnDefs<Row>[number], TableColumnDefs<Row>[number], TableColumnDefs<Row>[number], TableColumnDefs<Row>[number]];
+  const declare = () => [
+    name,
+    { id: "byQuarter", header: "분기별", columns: [
+      { id: "q1", header: "1분기", columns: [q1] }, { id: "q2", header: "2분기", columns: [q2] },
+    ] },
+    total,
+  ] as unknown as TableColumnDefs<Row>;
+  const LABELS = ["사람", "분기별 / 1분기 / 수량", "둘째 수량", "수량"];
+  const filters = { name: "가", q1_qty: 1, q2_qty: 2, total_qty: 3 };
+  const conditionNames = () => within(screen.getByRole("table", { name: "적용 조건" })).getAllByRole("row").slice(1)
+    .map((row) => within(row).getAllByRole("cell")[0]!.textContent);
+
+  it.each(["rows", "getRows"] as const)("필터 칸과 적용 조건 창이 묶음 이름부터 적고 요청은 그대로다 (%s)", async (mode) => {
+    const requests: Record<string, unknown[]> = { plain: [], grouped: [] };
+    function Harness({ grouped }: { grouped: boolean }) {
+      const source = mode === "rows" ? { rows } : { getRows: async (request: unknown) => {
+        requests[grouped ? "grouped" : "plain"]!.push(request);
+        return { data: rows, meta: { total_count: 1 } };
+      } };
+      const table = useKokoTable<Row>({
+        ...source, columns: flat, rowId: (row: Row) => String(row.idx), initial: { filters }, features: { appliedFilters: true },
+        ...(grouped ? { tanstack: { columns: declare() as never } } : {}),
+      } as never);
+      return <KokoTable table={table} />;
+    }
+    const labels = (root: HTMLElement) => Array.from(root.querySelectorAll("[data-filter-field]"), (el) => el.getAttribute("aria-label"));
+
+    const plain = render(<Harness grouped={false} />);
+    await act(async () => {});
+    expect(labels(plain.container)).toEqual(["사람", "수량", "둘째 수량", "수량"]);
+    fireEvent.click(screen.getByRole("button", { name: "적용 조건 보기" }));
+    // 묶지 않은 열의 조건 이름은 전처럼 머리글이다
+    expect(conditionNames()).toEqual(["이름", "수량", "수량", "수량"]);
+    plain.unmount();
+
+    const grouped = render(<Harness grouped />);
+    await act(async () => {});
+    expect(labels(grouped.container)).toEqual(LABELS);
+    fireEvent.click(screen.getByRole("button", { name: "적용 조건 보기" }));
+    expect(conditionNames()).toEqual(["이름", "분기별 / 1분기 / 수량", "둘째 수량", "수량"]);
+    expect(requests.grouped).toEqual(requests.plain);
+    expect(requests.grouped).toHaveLength(mode === "rows" ? 0 : 1);
+  });
+
+  it("직접 조립한 표도 표를 필터 소스로 넘기면 묶음 이름부터 적고, 값은 같은 검색 상태에 쌓인다", () => {
+    let search!: ReturnType<typeof useTableSearch<Row>>;
+    const declared = declare();
+    const { result } = renderHook(() => {
+      search = useTableSearch<Row>({ columns: flat });
+      const data = useTableData<Row>({ columns: flat, request: search.request, data: rows });
+      return useDataTable<Row>({ columns: flat, search, data, tableOptions: { columns: declared as never } });
+    });
+    const fields = filterSourceFromTable(result.current).getFilterFields();
+    expect(fields.map((field) => field.header)).toEqual(LABELS);
+    act(() => fields[1]!.onChange(7));
+    expect(search.draft.columnFilters).toEqual([{ id: "q1_qty", value: 7 }]);
+  });
+
+  it("묶음 선언을 렌더마다 새로 써도 검색 상태는 같은 참조다", () => {
+    const { result, rerender } = renderHook(() => useKokoTable<Row>({ rows, columns: flat, tanstack: { columns: declare() as never } }).tanstack.search);
+    const before = result.current;
+    rerender();
+    expect(result.current).toBe(before);
+  });
+});
+
+describe("적용 조건 요약의 열 이름", () => {
+  it("묶음 안 열은 필터 칸과 같은 이름이고, 글자가 아닌 머리글은 전처럼 열 id 다", () => {
+    const defs = [...columns, { id: "g", header: "묶음", columns: [
+      { id: "icon", accessorKey: "q1_qty", header: () => null }, { id: "named", accessorKey: "q2_qty", header: "수량", filterLabel: "내 수량" },
+    ] }] as unknown as TableColumnDefs<Row>;
+    const ids = ["name", "q1_qty", "q2_qty", "total_qty", "icon", "named"];
+    const summary = summarizeSearch({ columns: defs, params: {
+      columnFilters: ids.map((id) => ({ id, value: 1 })), columnFilterFns: {}, globalFilter: "", sorting: [], pagination: { pageIndex: 0, pageSize: 10 },
+    } });
+    expect(summary.conditions.map((condition) => condition.header)).toEqual([...PATHS, "icon", "내 수량"]);
   });
 });

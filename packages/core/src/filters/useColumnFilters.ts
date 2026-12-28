@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode, type RefObject } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { ColumnFilterEntry, FilterField, FilterRender } from "./filter";
 import type { FilterOperator } from "./operators";
@@ -8,7 +8,7 @@ import type { SearchState, TableSearch } from "../state/search";
 import { useAppDefaults } from "../options/appDefaults";
 import { useSameList } from "../options/instance";
 import { filterLabelOf } from "../columns/headerMeta";
-import { flattenColumnDefs, isFilterHidden, leafColumnDefs } from "../columns/read";
+import { flattenColumnDefs, isFilterHidden } from "../columns/read";
 import { isOptionsCurrent, loadedItemsOf, subscribeOptionsLoad } from "../columns/options";
 import { columnKey, columnMap, resolveOperatorOptions, resolveVariant } from "./deriveOperators";
 import { dependentFilterOf } from "./dependentFilter";
@@ -37,6 +37,8 @@ interface FilterOptions<T extends RowData> extends Pick<TableSearch<T>,
   "columns" | "draft" | "draftOperators" | "setDraft" | "apply" | "searchMode"
 > {
   draftRef: RefObject<SearchState>;
+  /** 묶음 안 열의 이름표 (`groupedFilterLabels`) */
+  labels: ReadonlyMap<string, ReactNode>;
   derived: Record<string, FilterOperator>;
   kindsById: KindMap;
   scheduleApply: (ms: number) => void;
@@ -45,7 +47,7 @@ interface FilterOptions<T extends RowData> extends Pick<TableSearch<T>,
 }
 
 export function useColumnFilters<T extends RowData>({
-  columns, draft, draftRef, draftOperators, derived, kindsById, setDraft, apply,
+  columns, labels, draft, draftRef, draftOperators, derived, kindsById, setDraft, apply,
   scheduleApply, searchMode, debounceMs, debounceOption,
 }: FilterOptions<T>) {
   const columnsById = useMemo(() => columnMap(columns), [columns]);
@@ -182,7 +184,7 @@ export function useColumnFilters<T extends RowData>({
     const fields: FilterField[] = [];
     // 다단 헤더의 그룹 안 컬럼도 필터 패널에 올린다. 평탄화하지 않으면 그룹 노드가 필드로 잡히고
     // (id 가 그룹 id 다) 그 안의 leaf 는 통째로 빠진다
-    for (const { column, parents } of leafColumnDefs(columns)) {
+    for (const column of flattenColumnDefs(columns)) {
       const id = columnKey(column);
       if (!id) continue;
       const spec = column.filter;
@@ -192,7 +194,7 @@ export function useColumnFilters<T extends RowData>({
       const narrowed = cascadeOptions.get(id);
       fields.push({
         id,
-        header: filterLabelOf(column, parents),
+        header: labels.get(id) ?? filterLabelOf(column, []),
         variant: resolveVariant(column),
         kind: kindsById.get(id),
         // cascade 컬럼은 상위 선택에 따라 선택지가 줄어든다
@@ -214,7 +216,7 @@ export function useColumnFilters<T extends RowData>({
       });
     }
     return fields;
-  }, [columns, draft.columnFilters, draftOperators, cascadeOptions, kindsById, setFilter, setOperator, apply, searchMode]);
+  }, [columns, labels, draft.columnFilters, draftOperators, cascadeOptions, kindsById, setFilter, setOperator, apply, searchMode]);
 
   return { setFilter, setOperator, getFilterFields };
 }

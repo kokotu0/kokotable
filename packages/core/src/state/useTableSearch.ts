@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { FilterOperator } from "../filters/operators";
 import type { ColumnFilterEntry, SortEntry, TableRequest } from "../contract";
@@ -19,7 +19,7 @@ import { deriveAggregation } from "../grouping/aggregate";
 import { isGroupingTransform, type GroupingTransform } from "../grouping/transforms";
 import { groupCascadeOf, groupTransformOf } from "../columns/read";
 import { cascadeGroupLabels, cascadeGroupLevels, cascadeLeafAmbiguous, expandCascadeGrouping, type CascadeGrouping } from "../grouping/cascade";
-import { createLabelResolver } from "../columns/labels";
+import { createLabelResolver, FILTER_LABELS, groupedFilterLabels } from "../columns/labels";
 import { defaultPagination, getTableDefaults } from "../defaults";
 import { applySearchStatePatch } from "./searchStatePatch";
 
@@ -36,9 +36,21 @@ function baseState(): SearchState {
 /** 표 조립 안쪽의 옵션 — `initial.columnFilters` 가 주소에 적힌 목록이다(빈 목록도). 지운 처음 값을 되살리지 않는다. 공개하지 않는다 */
 export const FILTERS_FROM_URL: unique symbol = Symbol("kokotable.filtersFromUrl");
 
+/** 표 조립 안쪽의 옵션 — 머리만 묶은 선언(`tableOptions.columns`). 이름표에만 쓰고 조건 · 요청에는 쓰지 않는다. 공개하지 않는다 */
+export const LABEL_COLUMNS: unique symbol = Symbol("kokotable.labelColumns");
+
 /** 표 조립 안쪽의 함수 — 처음 상태를 다시 정하고 거기서 시작한다. 서버가 그린 화면을 이어받은 뒤 주소의 조건을 건다. 공개하지 않는다 */
 export const RESTART: unique symbol = Symbol("kokotable.restart");
 export type Restart = (initial: Partial<SearchState> | undefined, filtersFromUrl: boolean) => void;
+
+/** 이름표가 그대로면 앞의 것을 돌려준다 — 묶음 선언을 렌더마다 새로 써도 검색 상태가 새 참조가 되지 않게 */
+function useFilterLabels<T extends RowData>(columns: TableColumnDefs<T>, declared: TableColumnDefs<T> | undefined): ReadonlyMap<string, ReactNode> {
+  const labels = useMemo(() => groupedFilterLabels(columns, declared), [columns, declared]);
+  const kept = useRef(labels);
+  const prev = kept.current;
+  if (labels.size !== prev.size || [...labels].some(([id, label]) => prev.get(id) !== label)) kept.current = labels;
+  return kept.current;
+}
 
 /**
  * 초기 상태.
@@ -313,8 +325,9 @@ export function useTableSearch<T extends RowData>(
   const restartRef = useRef(restart);
   restartRef.current = restart;
 
+  const labels = useFilterLabels(columns, (options as { [LABEL_COLUMNS]?: TableColumnDefs<T> })[LABEL_COLUMNS]);
   const { setFilter, setOperator, getFilterFields } = useColumnFilters<T>({
-    columns, draft, draftRef, draftOperators, derived, kindsById, setDraft, apply,
+    columns, labels, draft, draftRef, draftOperators, derived, kindsById, setDraft, apply,
     scheduleApply, searchMode, debounceMs, debounceOption,
   });
   const setGlobalFilter = useGlobalFilter(setDraft, globalFilterApplyOnChange, scheduleApply, debounceMs);
@@ -456,7 +469,8 @@ export function useTableSearch<T extends RowData>(
   }, [params, searching, searchFields, requestGrouping, requestOperators, requestFilters, requestSorting, derivedAggregation, alwaysSendAggregation, groupingTransforms]);
 
   return useMemo(
-    (): TableSearch<T> & { [MOVE_PAGE]: MovePage; [RESTART]: Restart } => ({
+    (): TableSearch<T> & { [MOVE_PAGE]: MovePage; [RESTART]: Restart; [FILTER_LABELS]: ReadonlyMap<string, ReactNode> } => ({
+      [FILTER_LABELS]: labels,
       [MOVE_PAGE]: movePage,
       [RESTART]: (given, fromUrl) => restartRef.current(given, fromUrl),
       columns,
@@ -492,7 +506,7 @@ export function useTableSearch<T extends RowData>(
       getFilterFields,
     }),
     [
-      searchMode, columns, draft, params, operators, draftOperators, setFilter, setOperator,
+      searchMode, columns, labels, draft, params, operators, draftOperators, setFilter, setOperator,
       setGlobalFilter, setSorting, setGrouping, setGroupingTransform, groupingTransforms, setGroupingCascade, groupingCascade, groupLabelOf,
       setPagination, setPageIndex,
       setPageSize, setDraft, setParams, patchParams, patchImmediate, patchDraft, movePage, apply, pendingApply, reset, isDirty,

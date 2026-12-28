@@ -503,6 +503,63 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(visible()).toBe("customer,amount,channel,ordered_at");
   });
 
+  it.each(["열 표시", "머리글"])("%s 메뉴는 같은 이름의 다른 연도 분기를 숨기지 않는다", (menu) => {
+    const columns = defineColumns<Row>(["2025", "2026"].map(year => ({
+      header: year, columns: [{ header: "1분기", columns: [
+        { type: "number", id: `qty${year}`, header: "수량", value: (row: Row) => row.amount },
+      ] }],
+    })));
+    function Menu() {
+      const { table, data } = useScreen({ columns });
+      return <><ColumnVisibilityMenu table={table} /><TableContent table={table} content={contentSource(data)} /></>;
+    }
+    const { container } = render(<Menu />);
+    if (menu === "열 표시") {
+      fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+      fireEvent.click(screen.getByRole("option", { name: "2025 / 1분기" }));
+    } else {
+      fireEvent.click(screen.getAllByRole("button", { name: "1분기 컬럼 메뉴" })[0]!);
+      fireEvent.click(screen.getByText("이 그룹 숨기기"));
+    }
+    expect(container.querySelector('th[data-column-id="qty2025"]')).toBeNull();
+    expect(container.querySelector('th[data-column-id="qty2026"]')).toBeTruthy();
+  });
+
+  it("그룹 표시를 잠그면 그룹 조작만 막고 숨길 수 있는 열은 따로 둔다", () => {
+    function Menu() {
+      const table = useReactTable<Row>({ data: [], getCoreRowModel: getCoreRowModel(), columns: [
+        { header: "고정", enableHiding: false, columns: [{ header: "이름", id: "customer" }] },
+        { header: "보호", columns: [{ header: "내부", id: "memo", enableHiding: false }] },
+      ] });
+      return <ColumnVisibilityMenu table={table} />;
+    }
+    render(<Menu />);
+    fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+    expect(screen.getByRole("option", { name: "고정" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByRole("option", { name: "보호" })).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: "고정 / 이름 표시" }));
+    expect(screen.getByRole("option", { name: "고정 / 이름 표시" }).getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("같은 이름의 그룹을 재정렬해도 Enter는 선택한 그룹에 적용한다", () => {
+    function Menu({ reverse }: { reverse: boolean }) {
+      const columns = (reverse ? ["b", "a"] : ["a", "b"]).map(id => ({ header: "매출", columns: [{ id, header: "수량" }] }));
+      const table = useReactTable<Row>({ data: [], columns, getCoreRowModel: getCoreRowModel() });
+      return <ColumnVisibilityMenu table={table} />;
+    }
+    const { rerender } = render(<Menu reverse={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "End" });
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    const selected = screen.getByRole("option", { name: "매출 (b)", selected: true });
+    rerender(<Menu reverse />);
+    expect(screen.getByRole("option", { selected: true })).toBe(selected);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByRole("option", { name: "매출 (a)" }).getAttribute("aria-checked")).toBe("true");
+    expect(selected.getAttribute("aria-checked")).toBe("false");
+  });
+
   it("그룹 경로와 열 id를 이은 글이 같아도 Enter는 선택한 열만 바꾼다", () => {
     const columns = defineColumns<Row>([
       { header: "매출", columns: [
@@ -602,13 +659,15 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(screen.getByRole("option", { name: "b 표시" }).getAttribute("aria-checked")).toBe("false");
   });
 
-  it.each(["첫 열", "부모"])("%s의 자동 id가 바뀌어도 검색 결과에 남은 열의 키보드 선택을 유지한다", (changed) => {
+  it.each(["첫 열", "부모", "저장된 순서의 첫 열"])("%s의 자동 id가 바뀌어도 검색 결과에 남은 열의 키보드 선택을 유지한다", (changed) => {
     function Menu({ header }: { header: string }) {
       const b = { id: "b", header: "매출 B" };
       const table = useReactTable<Row>({
-        data: [], getCoreRowModel: getCoreRowModel(), columns: [
+        data: [], getCoreRowModel: getCoreRowModel(),
+        initialState: changed === "저장된 순서의 첫 열" ? { columnOrder: ["메모", "a", "b"] } : {},
+        columns: [
           { header: "매출", columns: [{ id: "a", header: "매출 A" }] },
-          ...(changed === "첫 열" ? [{ accessorFn: (row: Row) => row.memo, header }, b] : [{ header, columns: [b] }]),
+          ...(changed === "부모" ? [{ header, columns: [b] }] : [{ accessorFn: (row: Row) => row.memo, header }, b]),
         ],
       });
       return <ColumnVisibilityMenu table={table} />;

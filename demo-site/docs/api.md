@@ -1104,7 +1104,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`rowNumberOf`](api-renderers-core.md#rownumberof) | 함수 | 행 번호 — 페이지 오프셋을 반영한다(`pagination.pageIndex * pageSize + row.index + 1`). |  |
 | [`rowNumberText`](api-renderers-core.md#rownumbertext) | 함수 | 행 번호 글자 — `rowNumberOf` 를 지역 숫자 꼴로 (`1,234`) |  |
 | [`sameEditValue`](api-renderers-core.md#sameeditvalue) | 함수 | 두 편집 값이 같은 뜻인가 — 빈 값(`null` · `undefined` · `""`)끼리 같고, 날짜는 시각으로 본다 |  |
-| [`setColumnGroupVisibility`](api-renderers-core.md#setcolumngroupvisibility) | 함수 | 컬럼 그룹을 통째로 숨기거나 되살린다 |  |
+| [`setColumnGroupVisibility`](api-renderers-core.md#setcolumngroupvisibility) | 함수 | 지정한 그룹에서 표시를 바꿀 수 있는 열만 숨기거나 되살린다. |  |
 | [`slotClass`](api-renderers-core.md#slotclass) | 함수 | 자리 class 와 상태 class 를 한 문자열로 — 렌더러가 `className` 에 그대로 쓴다. |  |
 | [`slotClassName`](api-renderers-core.md#slotclassname) | 함수 | 자리 이름 → 늘 붙는 class (`"headerCell"` → `"koko-header-cell"`) |  |
 | [`summarizeSearch`](api-renderers-core.md#summarizesearch) | 함수 | `search.params`(+`draft`) 를 표 데이터로 요약한다 |  |

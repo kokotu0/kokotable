@@ -1,12 +1,13 @@
 'use client';
 import { useMemo, useState, type ReactNode } from "react";
 import type { RowData } from "@tanstack/react-table";
+import { FILTER_LABELS, groupedFilterLabels } from "../../../../core/src/columns/labels";
 import type { TableColumnDefs } from "../../../../core/src/types/column";
 import type { TableSearch } from "../../../../core/src/state/search";
 import { useTableLabels } from "../provider";
 import type { KokoUiLabels } from "../labels";
 import {
-  countActiveConditions, describeLabelsFromUi, summarizeSearch, type ConditionStatus, type SearchSummary,
+  countActiveConditions, describeLabelsFromUi, summarizeLabeledSearch, type ConditionStatus, type SearchSummary,
 } from "../searchSummary";
 
 // ── 적용 조건 보기 ──
@@ -36,6 +37,9 @@ export function useFilterStatusSummary<T extends RowData>(
   compareDraft = true,
 ): SearchSummary {
   const resolved = columns ?? search.columns;
+  // 열을 따로 주지 않으면 필터 칸과 같은 이름표 — 평탄한 열에 묶음 머리만 얹은 표도 묶음 이름부터 적는다
+  const given = columns ? undefined : (search as { [FILTER_LABELS]?: ReadonlyMap<string, ReactNode> })[FILTER_LABELS];
+  const filterLabels = useMemo(() => given ?? groupedFilterLabels(resolved), [given, resolved]);
   // Provider 의 연산자 라벨·값 문구를 kind describe 에도 흘린다 (다국어 통로 하나)
   const providerLabels = useTableLabels();
   const labels = useMemo(
@@ -43,7 +47,7 @@ export function useFilterStatusSummary<T extends RowData>(
     [providerLabels.ui, providerLabels.operators],
   );
   return useMemo(
-    () => summarizeSearch({
+    () => summarizeLabeledSearch({
       columns: resolved,
       params: search.params,
       draft: compareDraft ? search.draft : undefined,
@@ -52,8 +56,8 @@ export function useFilterStatusSummary<T extends RowData>(
       labels,
       optionLabels: providerLabels.ui,
       uiLabels: providerLabels.ui,
-    }),
-    [resolved, search.params, search.draft, search.operators, search.draftOperators, compareDraft, labels, providerLabels.ui],
+    }, filterLabels),
+    [resolved, filterLabels, search.params, search.draft, search.operators, search.draftOperators, compareDraft, labels, providerLabels.ui],
   );
 }
 
