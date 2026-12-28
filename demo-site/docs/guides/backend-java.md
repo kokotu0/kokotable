@@ -24,7 +24,7 @@ mvn install
 <dependency>
   <groupId>io.kokotable</groupId>
   <artifactId>kokotable-server</artifactId>
-  <version>1.8.2</version>
+  <version>1.9.0</version>
 </dependency>
 ```
 
