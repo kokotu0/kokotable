@@ -34,13 +34,28 @@ export function jobsFor(files) {
   return JOBS.filter((job) => picked.has(job));
 }
 
-/** 우리 패키지의 번호만 달라졌나. 설정 · lock 에서는 우리 이름 바로 다음 줄의 번호만 친다 — 남의 패키지가 같은 번호일 수 있다. */
+/** 설치할 번호를 적는 파일. 여기 없는 파일(시험 · 제품 코드)은 번호 한 글자만 바뀌어도 바뀐 것이다. */
+const RELEASE_FILES = new RegExp(`^(${[
+  "README\\.md", "package(-lock)?\\.json", "packages/registry/shadcn/README\\.md",
+  "demo-site/(README\\.md|llmsStart\\.md|llms\\.ts|docs/.+\\.md|src/(Landing|SiteDocs)\\.tsx|src/examples/_frame/appCode\\.ts)",
+  "servers/(python|node|java|rust)/(README\\.md|package(-lock)?\\.json|pom\\.xml|Cargo\\.(toml|lock)|pyproject\\.toml|uv\\.lock)",
+  "servers/python/(examples/app|src/kokotable_server/__init__)\\.py",
+].join("|")})$`);
+
+/** 우리 이름 없이 번호만 적는 자리 */
+const NAMELESS = {
+  "demo-site/llms.ts": 'return { version: "',
+  "demo-site/docs/server/README.md": "`@v",
+  "servers/python/src/kokotable_server/__init__.py": '__version__ = "',
+};
+
+/** 우리 패키지의 번호만 달라졌나. 우리 이름 뒤에 처음 나오는 번호와 바로 다음 줄의 `version` 만 친다 — 남의 패키지가 같은 번호일 수 있다. */
 export function onlyVersion(file, before, after, from, to) {
-  if (from === to) return false;
-  const old = from.replaceAll(".", "\\.");
-  const pattern = /\.(json|toml|lock|xml)$/.test(file)
-    ? new RegExp(`(\\bkokotable(?:-server)?\\b[^\\n]*\\n[^\\n]*\\bversion\\b[^\\n\\d]*)${old}(?![\\d.])`, "g")
-    : new RegExp(`((?<![\\d.]))${old}(?![\\d.]\\d)`, "g");
+  if (from === to || !RELEASE_FILES.test(file)) return false;
+  const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const heads = ["\\bkokotable(?:-server)?\\b[^\\n\\d]*", "\\bkokotable(?:-server)?\\b[^\\n]*\\n[^\\n]*\\bversion\\b[^\\n\\d]*"];
+  if (NAMELESS[file]) heads.push(escape(NAMELESS[file]));
+  const pattern = new RegExp(`(${heads.join("|")})${escape(from)}(?![\\d.]*\\d)`, "gi");
   return before.replace(pattern, (_, head) => head + to) === after;
 }
 
