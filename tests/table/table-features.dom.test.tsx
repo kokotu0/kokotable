@@ -515,6 +515,16 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(screen.queryByRole("option")).toBeNull();
   });
 
+  it("검색 점수가 높은 열이 전체 숨김보다 먼저 선택된다", () => {
+    openVisibilityMenu(defineColumns<Row>([
+      { type: "number", key: "amount", header: "Amount" },
+      { type: "text", key: "memo", header: "Memo" },
+    ]));
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "a" } });
+    expect(screen.getByRole("option", { selected: true }).textContent).toBe("Amount");
+  });
+
   it("메뉴가 열린 채 헤더가 바뀌면 현재 검색에도 새 이름을 적용한다", () => {
     function Menu({ header }: { header: string }) {
       const table = useReactTable<Row>({ data: [], columns: [{ id: "amount", header }], getCoreRowModel: getCoreRowModel() });
@@ -529,6 +539,26 @@ describe("컬럼 메뉴 — 고정 / 이동 / 숨기기", () => {
     expect(screen.queryByRole("option")).toBeNull();
     fireEvent.change(input, { target: { value: "매출" } });
     expect(screen.getByRole("option").textContent).toBe("매출");
+  });
+
+  it("검색 결과에 남은 열은 이름이 바뀌어도 키보드 선택과 Enter 대상을 유지한다", () => {
+    function Menu({ header }: { header: string }) {
+      const table = useReactTable<Row>({
+        data: [], columns: [{ id: "a", header: "매출 A" }, { id: "b", header }], getCoreRowModel: getCoreRowModel(),
+      });
+      return <ColumnVisibilityMenu table={table} />;
+    }
+    const { rerender } = render(<Menu header="매출 B" />);
+    fireEvent.click(screen.getByRole("button", { name: "컬럼 표시/숨김" }));
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "매출" } });
+    fireEvent.keyDown(input, { key: "End" });
+    expect(screen.getByRole("option", { selected: true }).textContent).toBe("매출 B");
+    rerender(<Menu header="매출 C" />);
+    expect(screen.getByRole("option", { selected: true }).textContent).toBe("매출 C");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByRole("option", { name: "a 표시" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("option", { name: "b 표시" }).getAttribute("aria-checked")).toBe("false");
   });
 
   // 고정 레이아웃에서 한 열만 바꾸면 브라우저가 모든 열을 비례로 다시 나눠 왼쪽 열까지 움직였다

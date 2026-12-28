@@ -4,7 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger, Command, CommandEmpty, Command
 import { cn } from "../../renderers/core/src/elements/controls";
 // 모양은 tablecn(MIT, Copyright (c) 2024 Sadman Sakib, https://github.com/sadmann7/tablecn)의
 // src/components/data-table/data-table-view-options.tsx 를 본떴다. 상태는 kokotable/renderers/core 훅.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { defaultFilter } from "cmdk";
 import type { RowData, Table } from "@tanstack/react-table";
 import { columnHeaderText, useColumnVisibility, useTableLabels } from "kokotable/renderers/core";
@@ -32,10 +32,12 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
   const ui = useTableLabels().ui;
   const v = useColumnVisibility(table, { onReset });
   const buttonLabel = label === undefined ? ui.columnsButton : label;
+  const [query, setQuery] = useState("");
+  const score = (text: string) => query ? defaultFilter(text, query) : 1;
 
   // 열을 옮긴 순서와 묶음 밖 열의 자리를 지키려면 같은 부모가 이어질 때만 묶는다.
   type Item = (typeof v.columns)[number];
-  type Option = { item: Item; search: string; name: string; ariaLabel: string };
+  type Option = { item: Item; score: number; name: string; ariaLabel: string };
   const groups: { key: string; heading: string; items: Option[] }[] = [];
   const counts = new Map<string, number>();
   const show = (name: string) => ui.showColumn(name).trim().replace(/\s+/g, " ");
@@ -53,7 +55,7 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
     const path = group.heading ? `${group.heading} / ${label}` : label;
     const name = group.heading ? path : item.id;
     const ariaLabel = show(name);
-    group.items.push({ item, search: `${path} ${item.id}`, name, ariaLabel });
+    group.items.push({ item, score: score(`${path} ${item.id}`), name, ariaLabel });
     counts.set(ariaLabel, (counts.get(ariaLabel) ?? 0) + 1);
   }
 
@@ -69,9 +71,49 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
     }
   }
 
-  // 팝오버가 자리를 스스로 잡으므로 훅의 닻(anchor)은 열림 표시로만 쓴다
+  // 이름이 바뀌어도 선택한 열을 다시 마운트하지 않는다. 묶음 순위는 cmdk처럼 최고점으로 정한다.
+  const sections: { score: number; node: ReactNode }[] = [];
+  function section(key: string, heading: string, items: { score: number; node: ReactNode }[]) {
+    const matches = query ? items.filter(item => item.score > 0).sort((a, b) => b.score - a.score) : items;
+    if (!matches.length) return;
+    sections.push({ score: matches[0]!.score, node: (
+      <CommandGroup key={key} heading={heading && (
+        <span className="block px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{heading}</span>
+      )}>
+        {matches.map(item => item.node)}
+      </CommandGroup>
+    ) });
+  }
+  section("all", "", [
+    { score: score("__show_all"), node: <CommandItem key="show" value="__show_all" disabled={v.allVisible} onSelect={v.showAll}>{ui.showAllColumns}</CommandItem> },
+    { score: score("__hide_all"), node: <CommandItem key="hide" value="__hide_all" disabled={v.noneVisible} onSelect={v.hideAll}>{ui.hideAllColumns}</CommandItem> },
+  ]);
+  if (!query) sections.push({ score: 1, node: <CommandSeparator key="after-all" /> });
+  for (const { key, heading, items } of groups) {
+    section(`:${key}`, heading, items.map(({ item: column, score, ariaLabel }) => ({ score, node: (
+      <CommandItem key={column.id} value={`:${column.id}:`} aria-checked={column.visible} aria-label={ariaLabel} onSelect={column.toggle}>
+        <span className={cn("truncate", heading && "ps-3")}>{column.label}</span>
+        <CheckIcon className={cn("ml-auto", column.visible ? "opacity-100" : "opacity-0")} />
+      </CommandItem>
+    ) })));
+  }
+  if (v.reset) {
+    if (!query) sections.push({ score: 1, node: <CommandSeparator key="before-reset" /> });
+    section("reset", "", [{ score: score("__reset"), node: (
+      <CommandItem key="reset" value="__reset" data-menu-key="reset" onSelect={v.reset}>
+        <RotateCcwIcon />
+        {ui.resetColumns}
+      </CommandItem>
+    ) }]);
+  }
+  if (query) sections.sort((a, b) => b.score - a.score);
+
   return (
-    <Popover open={v.open} onOpenChange={(open) => (open ? v.openMenu(document.body) : v.closeMenu())}>
+    <Popover open={v.open} onOpenChange={(open) => {
+      setQuery("");
+      if (open) v.openMenu(document.body);
+      else v.closeMenu();
+    }}>
       <PopoverTrigger
         aria-label={ui.columnVisibility}
         title={ui.columnVisibility}
@@ -81,46 +123,11 @@ export const ColumnVisibilityMenu = replaceable("ColumnVisibilityMenu", function
         {buttonLabel}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-56 p-0">
-        <Command filter={(value, search, keywords) => defaultFilter(keywords?.[0] ?? value, search)}>
-          <CommandInput placeholder={ui.columnVisibility} />
+        <Command shouldFilter={false}>
+          <CommandInput placeholder={ui.columnVisibility} value={query} onValueChange={setQuery} />
           <CommandList>
             <CommandEmpty>{ui.empty}</CommandEmpty>
-            <CommandGroup>
-              <CommandItem value="__show_all" disabled={v.allVisible} onSelect={v.showAll}>{ui.showAllColumns}</CommandItem>
-              <CommandItem value="__hide_all" disabled={v.noneVisible} onSelect={v.hideAll}>{ui.hideAllColumns}</CommandItem>
-            </CommandGroup>
-            <CommandSeparator />
-            {groups.map(({ key, heading, items }) => (
-              <CommandGroup key={key} heading={heading && (
-                <span className="block px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{heading}</span>
-              )}>
-                {/* cmdk는 value가 그대로면 keywords를 갱신하지 않으므로 검색 문구가 바뀔 때 다시 등록한다. */}
-                {items.map(({ item: column, search, ariaLabel }) => (
-                  <CommandItem
-                    key={JSON.stringify([column.id, search])}
-                    value={`:${column.id}:`}
-                    keywords={[search]}
-                    aria-checked={column.visible}
-                    aria-label={ariaLabel}
-                    onSelect={column.toggle}
-                  >
-                    <span className={cn("truncate", heading && "ps-3")}>{column.label}</span>
-                    <CheckIcon className={cn("ml-auto", column.visible ? "opacity-100" : "opacity-0")} />
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ))}
-            {v.reset && (
-              <>
-                <CommandSeparator />
-                <CommandGroup>
-                  <CommandItem value="__reset" data-menu-key="reset" onSelect={v.reset}>
-                    <RotateCcwIcon />
-                    {ui.resetColumns}
-                  </CommandItem>
-                </CommandGroup>
-              </>
-            )}
+            {sections.map(section => section.node)}
           </CommandList>
         </Command>
       </PopoverContent>
