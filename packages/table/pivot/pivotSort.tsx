@@ -52,8 +52,11 @@ export function pivotSortSource({ spec, applied, targets, multi, write }: {
     for (const [id, target] of targets) if (matches(entry, target)) return id;
     return JSON.stringify(entry);
   };
+  // 이전 날짜 열처럼 단일 정렬로만 복원 가능한 기준은 Shift로 추가할 때도 잃지 않는다.
+  const singleOnly = entries.length === 1 && entries[0]!.leafKey !== undefined
+    && !Array.from(targets.values()).some(target => target.column && matches(entries[0]!, target));
   return {
-    multi,
+    multi: multi && !singleOnly,
     getSort: () => entries.map(entry => ({ id: idOf(entry), desc: entry.direction === "desc" })),
     getColumnSort: id => {
       const index = indexOf(id);
@@ -61,7 +64,7 @@ export function pivotSortSource({ spec, applied, targets, multi, write }: {
     },
     toggleSort: (id, options = {}) => {
       const target = targets.get(id);
-      if (!target || !write) return;
+      if (!target || !write || (options.multi && singleOnly)) return;
       const at = indexOf(id);
       const first = target.valueKey === undefined ? "asc" : "desc";
       const opposite = first === "asc" ? "desc" : "asc";

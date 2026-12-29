@@ -51,6 +51,19 @@ describe("pivotSortSource", () => {
     expect(patch.prioritySort).toEqual([{ direction: "asc" }]);
   });
 
+  it("다중 정렬로 옮길 수 없는 기존 날짜 열은 Shift로 덮어쓰지 않고 일반 클릭으로 교체한다", () => {
+    for (const column of [undefined, { day: "2026-01-01T00:00:00.000Z" }]) {
+      const rowSort = { valueKey: "amount_SUM", direction: "desc" as const, leafKey: "저장된 날짜|undefined", column };
+      let spec: PivotSpec = { ...base, rowSort };
+      const source = pivotSortSource({ spec, targets, multi: true, write: entries => { spec = { ...spec, ...pivotSortPatch(entries) }; } });
+      source.toggleSort("name", { multi: true });
+      expect(spec.rowSort).toEqual(rowSort);
+      expect(source.multi).toBe(false);
+      source.toggleSort("name");
+      expect(spec.rowSort).toEqual({ direction: "asc" });
+    }
+  });
+
   it("여러 기준을 끄면 Shift 도 한 기준으로 바꾼다", () => {
     const table = setup(false);
     table.source().toggleSort("total");
