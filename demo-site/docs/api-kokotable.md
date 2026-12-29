@@ -1917,7 +1917,7 @@ function orderPivotColumns(result: PivotResult, spec: PivotSpec): PivotResult
 
 ### `pivotColumnRef`
 
-함수 · `packages/core/src/pivot/analysis.ts` · 안내: [피벗 분석 › 특정 열에만 조건 걸기](guides/pivot-analysis.md#특정-열에만-조건-걸기)
+함수 · `packages/core/src/pivot/analysis.ts` · 안내: [피벗 분석 › 필요한 그룹만 남기기](guides/pivot-analysis.md#필요한-그룹만-남기기)
 
 화면의 열 키에서 저장할 원본 경로를 얻는다.
 

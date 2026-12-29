@@ -111,7 +111,7 @@ export function SortSection({ spec, onSpecChange, result, valueLabels, multi, fi
       }} />}>
       {entries.length > 0 && entries.map((sort, index) => {
         const label = targets.find(item => item.value === optionOf(sort))?.label ?? sort.axis ?? sort.valueKey ?? "";
-        const column = sort.leafKey !== undefined && !sort.column ? ui.pivotColumnMissing : columnText(columns, sort.column, ui.pivotColumnMissing);
+        const column = sort.leafKey !== undefined && (!sort.column || leaf === null) ? ui.pivotColumnMissing : columnText(columns, sort.column, ui.pivotColumnMissing);
         const name = `${ui.pivotRowSort} ${index + 1}`;
         return (
           <Row key={index} index={index} total={entries.length} name={name} label={label}
@@ -132,7 +132,7 @@ export function SortSection({ spec, onSpecChange, result, valueLabels, multi, fi
                 }} />
             </Field>
             {(multi && sort.valueKey !== undefined && columns.length > 0 || sort.column) &&
-              <ColumnSelect name={name} columns={columns} column={sort.column ?? (sort.leafKey !== undefined ? {} : undefined)} disabled={!!spec.compare}
+              <ColumnSelect name={name} columns={columns} column={leaf === null ? {} : sort.column ?? (sort.leafKey !== undefined ? {} : undefined)} disabled={!!spec.compare}
                 onChange={next => { if (!taken({ valueKey: sort.valueKey, column: next }, index)) update(index, { valueKey: sort.valueKey, ...(next && { column: next, leafKey: columns.find(item => item.column === next)?.key }), direction: sort.direction }); }} />}
             <Field label={ui.pivotSortDirection}>
               <SingleSelect label={`${name} ${ui.pivotSortDirection}`} className={control} value={sort.direction}

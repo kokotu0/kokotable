@@ -399,3 +399,18 @@ it("결과에 없는 열도 합계로 바꾸거나 감추지 않고 재선택과
   click(/매장 · 매출 10 이상 빼기$/);
   expect(spec()).toEqual(base);
 });
+
+
+it("원본 날짜 객체를 포함해 경로를 저장할 수 없는 열은 순위 기준으로 제시하지 않는다", () => {
+  const day = new Date("2026-01-01");
+  const spec: PivotSpec = { ...base, axes: [[{ source: "region" }], [{ source: "day" }, { source: "channel" }]],
+    topN: { valueKey: "sales", count: 1 } };
+  const result = runClientPivot([{ day, region: "A", channel: "null", amount: 100 }, { day, region: "B", amount: 150 }], spec);
+  expect(result.leafKeys).toHaveLength(2);
+  const props = { spec, result, fields: [...fields, { id: "day", type: "date" as const, label: "날짜" }], onSpecChange: vi.fn() };
+  const view = render(<PivotConfigPanel {...props} />);
+  expect(screen.queryByRole("combobox", { name: "표시 개수 열" })).toBeNull();
+  view.rerender(<PivotResultConditions {...props} />);
+  click(/상위 1개$/);
+  expect(screen.queryByRole("combobox", { name: "기준 열" })).toBeNull();
+});

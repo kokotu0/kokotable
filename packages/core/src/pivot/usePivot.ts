@@ -19,7 +19,7 @@ import { bundleOf, useSameList } from "../options/instance";
 import type { KokoTableInstance } from "../options/types";
 import { withValueFormats } from "./finishPivot";
 import { displayPivot } from "./displayFormat";
-import { withoutDisplay, axisKeyOf, valueKeyOf, contractAggOf, expandPivotSpec, pivotAxisLabel, underParent, valuesByKey } from "./axes";
+import { PIVOT_SEPARATOR, withoutDisplay, axisKeyOf, valueKeyOf, contractAggOf, expandPivotSpec, pivotAxisLabel, underParent, valuesByKey } from "./axes";
 import {
   type PivotDisplay, type PivotShowAs, pivotSpecAtDepth, runClientPivot, type PivotAggFunc, type PivotColumnSpec, type PivotDepth, type PivotPath, type PivotResult, type PivotSpec,
 } from "./runClientPivot";
@@ -485,10 +485,11 @@ export function toServerSpec(spec: PivotSpec): PivotSpec {
     .map((condition) => ({ source: condition.source, agg: condition.agg }));
   const sorted = rest.values.find(v => valueKeyOf(v) === rowSort?.valueKey);
   const colNames = rest.axes[1].map(axisKeyOf);
-  const column = rowSort?.leafKey === undefined ? undefined : rowSort.column;
+  const column = rowSort?.column;
+  const savedDepth = rowSort?.leafKey?.split(PIVOT_SEPARATOR).length ?? 0;
   // 깊이 변경으로 더는 없는 열, 열 키만 적은 정렬(빈 칸의 키는 글자 "null" 이라 서버가 열 타입으로 읽지 못한다), 계산 값, 라벨순은 응답을 받은 뒤 정렬한다.
-  const sort = rest.axes[0].length > 0 && sorted && rowSort && (rowSort.leafKey === undefined ||
-    (column && Object.keys(column).length === colNames.length && colNames.every(name => Object.hasOwn(column, name))))
+  const sort = rest.axes[0].length > 0 && sorted && rowSort && ((!column && rowSort.leafKey === undefined) ||
+    (column && savedDepth <= colNames.length && Object.keys(column).length === colNames.length && colNames.every(name => Object.hasOwn(column, name))))
     ? { value: sorted.source, agg: contractAggOf(sorted.agg), direction: rowSort.direction, ...(column && { column }) }
     : undefined;
   // 서버는 같은 원본을 한 번만 집계하고, 이전 서버는 첫 선언만 읽는다. 선언마다 다른 aggs와 having이 쓰는 집계를 원본별로 합쳐 싣는다.

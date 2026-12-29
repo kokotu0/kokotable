@@ -103,16 +103,17 @@ export function resolvePivotLeaf(result: PivotResult, spec: PivotSpec, target: {
   if (!column) return key === undefined || (key !== null && result.leafKeys.includes(key)) ? key : null;
 
   const names = Object.keys(column);
+  // 누락 값이 JSON에서 빠지면 자식의 경로가 접힌 부모와 같아 보여도, 저장한 키는 더 깊다.
+  const steps = leafKey?.split(PIVOT_SEPARATOR) ?? [];
   const refs = pivotColumnRefs(result, spec);
   const matches = (ref: PivotColumnRef) => names.every(name => Object.hasOwn(ref, name) && ref[name] === column[name]);
   for (const [current, ref] of refs) {
-    if (names.length === Object.keys(ref).length && matches(ref)) return current;
+    if (steps.length <= names.length && names.length === Object.keys(ref).length && matches(ref)) return current;
   }
   // 1.11.0의 JSON은 undefined였던 단계만 빼고 저장한다. 남은 좌표까지 맞아야 복구한다.
   if (key == null || !leafKey || !keys || !Object.hasOwn(keys, leafKey)) return null;
   const ref = refs.get(key);
   if (!ref || !matches(ref)) return null;
-  const steps = leafKey.split(PIVOT_SEPARATOR);
   const prefix = result.columnPath?.length ?? 0;
   const entries = Object.entries(ref);
   if (entries.length !== prefix + steps.length) return null;

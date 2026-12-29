@@ -124,9 +124,9 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
     conditions.push({ target: last, origin: "having", index, operator: h.operator, input: String(h.value), valueKey: h.valueKey ?? valueKey });
   });
   const columnOf = (c: Condition) => {
-    if (!c.column && c.leafKey !== undefined && result) {
+    if (c.leafKey !== undefined && result) {
       const key = resolvePivotLeaf(result, spec, c);
-      return columns.find(item => item.key === key);
+      return columns.find(item => item.key === key && item.column);
     }
     if (!c.column) return;
     const id = columnId(c.column);
@@ -212,7 +212,7 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
     const name = isName(operator), rank = isRank(operator);
     const metric = config.values.find(v => v.key === c.valueKey);
     const byColumn = origin === "topN" || (target.first && !name && !rank && origin !== "having");
-    const choices = columns.filter(item => origin === "topN" || item.column);
+    const choices = columns.filter(item => item.column);
     const selected = columnOf(c);
     const stale = c.base !== pivotSpecKey(spec);
     const number = numericInput(input);

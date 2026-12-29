@@ -314,7 +314,7 @@ function PivotContent(props: PivotContentProps) {
   const targets = new Map<string, PivotSortTarget>();
   for (const [id, item] of model.info) {
     if (item.kind === "label") targets.set(id, item.level === undefined || !axisNames ? {} : { axis: axisNames[(view?.path.rows.length ?? 0) + item.level] });
-    else if (item.valueKey) targets.set(id, { valueKey: item.valueKey, ...(item.leafKey && { leafKey: item.leafKey, column: refs?.get(item.leafKey) }) });
+    else if (item.valueKey && (!item.leafKey || !refs || refs.has(item.leafKey))) targets.set(id, { valueKey: item.valueKey, ...(item.leafKey && { leafKey: item.leafKey, column: refs?.get(item.leafKey) }) });
   }
   const setRowSort = view?.setRowSort;
   const canSort = sortable && (!!onSpecChange || !!setRowSort || !!view);
@@ -343,7 +343,7 @@ function PivotContent(props: PivotContentProps) {
     if (item?.node && model.drillPath("columns", item.node)) {
       extra.push({ key: "pivot.drill", label: ui.pivotDrill, onClick: () => model.drill("columns", item.node!) });
     }
-    if (criteria && spec && onSpecChange && item?.valueKey && !(spec.compare && targets.get(ctx.column.id)?.column)) {
+    if (criteria && spec && onSpecChange && item?.valueKey && targets.has(ctx.column.id) && !(spec.compare && targets.get(ctx.column.id)?.column)) {
       const count = filtersOf(ctx.column.id).length;
       extra.push({
         key: "pivot.having", label: count ? `${ui.pivotHaving} (${count})` : ui.pivotHaving,
@@ -406,7 +406,7 @@ function PivotContent(props: PivotContentProps) {
           {ui.loadMore(limit, pivot.visibleRows.length)}
         </Button>
       )}
-      {conditions && openInfo?.valueKey && spec && onSpecChange && (
+      {conditions && openInfo?.valueKey && targets.has(conditions.id) && spec && onSpecChange && (
         <PivotConditions
           key={conditions.id} spec={spec} result={result} name={openInfo.name} position={conditions.position}
           started={filtersOf(conditions.id).length > 0}

@@ -105,6 +105,28 @@ describe("1.11.0에서 저장한 열별 순위와 정렬", () => {
     expect(restore("east").rows.map(r => r.value)).toEqual(["B", "A"]);
     expect(restore("west").rowSort).toBeUndefined();
   });
+  it("하위 열의 짧아진 JSON 경로는 접으면 쉬고 다시 펼치면 복구한다", () => {
+    const data = [{ region: "A", zone: "east", customer: null, amount: 100 },
+      { region: "B", zone: "east", customer: null, amount: 1 },
+      { region: "B", zone: "east", customer: { grade: "gold" }, amount: 200 }];
+    const nested: PivotSpec = { ...base, axes: [base.axes[0], [{ source: "zone" }, ...base.axes[1]]] };
+    const rowSort = { valueKey: "amount_SUM", direction: "desc" as const, leafKey: "east|undefined", column: { zone: "east" } };
+    const by = (columns: number, leafKey = rowSort.leafKey) => runClientPivot(data, { ...nested, depth: { columns }, rowSort: { ...rowSort, leafKey } });
+    expect(by(2).rows[0]?.value).toBe("A");
+    expect(by(1).rowSort).toBeUndefined();
+    expect(by(1).rows[0]?.value).toBe("A");
+    expect(by(1, "east").rows[0]?.value).toBe("B");
+    expect(by(2).rowSort?.column).toEqual({ zone: "east", "customer.grade": null });
+  });
+  it("복원한 정렬을 결과에서 다시 저장해도 대상이 바뀌지 않는다", () => {
+    for (const [leafKey, winner] of [["undefined", "B"], ["null", "A"]] as const) {
+      const result = runClientPivot(rows, { ...base, rowSort: { valueKey: "amount_SUM", leafKey, direction: "desc" } });
+      expect(result.rows[0]?.value).toBe(winner);
+      const restored = sanitizePivotSpec(JSON.parse(JSON.stringify({ ...base, rowSort: result.rowSort })))!;
+      expect(runClientPivot(rows, restored).rows[0]?.value).toBe(winner);
+      expect(restored.rowSort?.column).toEqual({ "customer.grade": winner === "A" ? "null" : null });
+    }
+  });
   it("대상 열이 없으면 다른 열이나 앞 행을 임의로 뽑지 않는다", () => {
     expect(restore("없음")).toEqual([["A", "B"], ["A", "B"]]);
     expect(restore("null", { "customer.grade": "없음" })).toEqual([["A", "B"], ["A", "B"]]);

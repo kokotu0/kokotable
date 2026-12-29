@@ -145,7 +145,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`invalidateTables`](api-kokotable.md#invalidatetables) | 함수 | 마운트된 표를 다시 받게 한다 | [서버 모드 › 저장 뒤 다시 받기](guides/server-mode.md#저장-뒤-다시-받기) |
 | [`load`](api-kokotable.md#load) | 함수 | 목록을 돌려주는 함수를 선택지로 — 앱이 쓰는 데이터 도구(fetch · react-query)를 그대로 부른다 | [선택 · 목록 필터 › 서버에서 선택지 받기 — load](guides/filters-list.md#서버에서-선택지-받기--load) |
 | [`orderPivotColumns`](api-kokotable.md#orderpivotcolumns) | 함수 | 집계·셀·행은 그대로 두고 형제 열만 재배치한다. | [피벗 분석 › 결과 열의 순서 — columnOrder](guides/pivot-analysis.md#결과-열의-순서--columnorder) |
-| [`pivotColumnRef`](api-kokotable.md#pivotcolumnref-1) | 함수 | 화면의 열 키에서 저장할 원본 경로를 얻는다. | [피벗 분석 › 특정 열에만 조건 걸기](guides/pivot-analysis.md#특정-열에만-조건-걸기) |
+| [`pivotColumnRef`](api-kokotable.md#pivotcolumnref-1) | 함수 | 화면의 열 키에서 저장할 원본 경로를 얻는다. | [피벗 분석 › 필요한 그룹만 남기기](guides/pivot-analysis.md#필요한-그룹만-남기기) |
 | [`pivotColumnRefs`](api-kokotable.md#pivotcolumnrefs) | 함수 | 전체 머리 메뉴에 사용할 열 경로를 한 번에 만든다. | [피벗 분석 › 결과 열의 순서 — columnOrder](guides/pivot-analysis.md#결과-열의-순서--columnorder) |
 | [`planChart`](api-kokotable.md#planchart) | 함수 | 피벗 결과 → 차트 추천 모양 + 긴 꼴 자료. | [피벗 색칠 · 차트 › 차트 라이브러리로 직접 그리기 — pivot.chart()](guides/pivot-visuals.md#차트-라이브러리로-직접-그리기--pivotchart) |
 | [`safeLinkHref`](api-kokotable.md#safelinkhref) | 함수 | 링크 셀 href 검사 — 행 값(서버 데이터)으로 만든 주소가 스크립트 실행·외부 이동이 되지 않게 한다. | [셀 정의 › 링크](cell-definition.md#링크) |

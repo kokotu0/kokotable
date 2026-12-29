@@ -93,3 +93,12 @@ it("앱 전용 조건·표시 순서·비교를 공통 서버에 전송하지 �
   });
   expect(Object.keys(wire).sort()).toEqual(["axes", "values"]);
 });
+
+it("접은 자식 열의 정렬은 부모의 서버 정렬로 바꾸지 않는다", () => {
+  const rowSort = { valueKey: "amount_SUM", direction: "desc" as const, column: { zone: "east" } };
+  const wire = (leafKey?: string) => toServerSpec({ axes: [[{ source: "region" }], [{ source: "zone" }]],
+    values: [{ source: "amount", agg: "sum" }], rowSort: { ...rowSort, leafKey } });
+  expect(wire("east|undefined")).not.toHaveProperty("sort");
+  expect(wire("east")).toMatchObject({ sort: { column: rowSort.column } });
+  expect(wire()).toMatchObject({ sort: { column: rowSort.column } });
+});

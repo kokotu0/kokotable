@@ -268,7 +268,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
         ...(hasFooter && { footer: PivotFoot }),
         ...(resizable && { size: valueSize(leafKey, key, typeof header === "string" ? header : node ? shownLabel(node) : name, linked ? DRILL_WIDTH : 0) }),
         // 비교 값은 특정 열로 정렬할 수 없다
-        enableSorting: !(compare && leafKey !== null),
+        enableSorting: !leafKey || (!compare && (!options.refs || options.refs.has(leafKey))),
         meta: {
           align: cellAlign, headerAlign: "center", ellipsis: true, headerText: name, orderFixed: fixed, header: headerDef(item, linked), pivotHeader: header,
           pivotCell: row => lines[row.index]?.role === "header" ? null : pickable(key, row.original, leafKey, cellValue(row.original, leafKey, key),
@@ -445,7 +445,7 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
     // `pivot` 은 렌더마다 새 객체라 그 안에서 뜻이 바뀌는 것만 본다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, pivot.levels, pivot.visibleRows, pivot.showTotal, pivot.showTotalRow, pivot.totalLabel, labelsKey, layout, subtotalPosition, showRowTotal, stickyTotals,
-    heatmap, totalBars, cellAlign, resizable, renderLabel, corner, copySelection, clickable, hasActions, reorderable, fixedLeaves, compare, pivotStyles, labelMax, limit,
+    heatmap, totalBars, cellAlign, resizable, renderLabel, corner, copySelection, clickable, hasActions, reorderable, fixedLeaves, compare, options.refs, pivotStyles, labelMax, limit,
     hasDepth, hasColumnDepth, components.Button, pivotSlot, formatKey]);
 
   // ── 고정: 첫 이름 열은 늘 왼쪽, 합계는 `stickyTotals` 면 오른쪽. 휴대폰에서 본문이 가려질 만큼 좁으면 합계는 함께 스크롤한다 ──

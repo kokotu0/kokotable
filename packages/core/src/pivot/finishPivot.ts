@@ -1,4 +1,4 @@
-import { calendarComparison, orderPivotColumns, pivotCriteria, resolvePivotLeaf, visibleAnalysis } from "./analysis";
+import { calendarComparison, orderPivotColumns, pivotColumnRef, pivotCriteria, resolvePivotLeaf, visibleAnalysis } from "./analysis";
 import { columnKey } from "../filters/deriveOperators";
 import { cellText, formatNumberText, hasNumberFormat, numberFormatOf } from "../columns/cellDecor";
 import { columnDataType, flattenColumnDefs, type ColumnMetaSource } from "../columns/read";
@@ -35,7 +35,12 @@ export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: Ta
   function resolve<Target extends { leafKey?: string; column?: Record<string, unknown> }>(target?: Target) {
     if (!target) return;
     const key = resolvePivotLeaf(result, request, target);
-    if (key !== null) return key === target.leafKey ? target : { ...target, leafKey: key };
+    if (key === null) return;
+    if (key === undefined) return target;
+    // 현재 키만 돌려주면 다음 복원에서 이전 판의 키로 다시 해석할 수 있다.
+    const column = pivotColumnRef(result, request, key);
+    if (column) return { ...target, leafKey: key, column };
+    if (key === target.leafKey) return target;
   }
   const sort = spec.prioritySort?.length ? undefined : resolve(spec.rowSort);
   if (sort) result.rowSort = sort;
