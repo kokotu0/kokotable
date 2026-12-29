@@ -143,9 +143,10 @@ export function sanitizePivotSpec(raw: unknown): PivotSpec | undefined {
     if (isName(v.alias)) value.alias = v.alias;
     if (modes.includes(v.showAs as PivotShowAs)) value.showAs = v.showAs as PivotShowAs;
     if (isPlainRecord(v.format)) {
-      const { unit, decimals, percent, scale } = v.format;
+      const { unit, currency, decimals, percent, scale } = v.format;
       const format = {
         ...(typeof unit === "string" && { unit }),
+        ...(typeof currency === "string" && /^[a-z]{3}$/i.test(currency) && { currency }),
         ...(isSize(decimals) && Number.isInteger(decimals) && decimals <= 20 && { decimals }),
         ...(isBoolean(percent) && { percent }),
         ...(typeof scale === "number" && Number.isFinite(scale) && scale > 0 && { scale }),

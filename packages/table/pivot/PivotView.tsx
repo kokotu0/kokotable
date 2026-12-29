@@ -18,7 +18,7 @@ import { SingleSelect, Spinner } from "../kit";
 import { pivotSelectClass } from "./pivotSelect";
 import { ChartBarIcon, TableIcon } from "../icons";
 import { PivotTable, type PivotTableProps, type PivotCellClick } from "./PivotTable";
-import { PivotResultConditions } from "./PivotResultConditions";
+import { PivotResultConditions, positionedConditions } from "./PivotResultConditions";
 import { PivotChart, type PivotChartProps } from "./PivotChart";
 
 /** 피벗 결과를 무엇으로 볼지 — 표 · 차트 */
@@ -342,14 +342,7 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
         </div>
       </header>
       {resultConditions && spec && changeSpec && <PivotResultConditions
-        spec={{ ...spec, depth: pivot.depth, path: {
-          rows: pivot.path.rows.map(step => step.value), columns: pivot.path.columns.map(step => step.value),
-        } }}
-        onSpecChange={next => {
-          // 갈래와 깊이는 화면의 현재 위치이다. 조건을 바꿔도 프리셋의 시작 위치에 덮어쓰지 않는다.
-          const { path: _path, depth: _depth, ...changes } = next;
-          changeSpec({ ...changes, ...(spec.path && { path: spec.path }), ...(spec.depth && { depth: spec.depth }) });
-        }}
+        {...positionedConditions(spec, changeSpec, pivot)}
         result={pivot.result} fields={labels.fields} valueLabels={Object.fromEntries(nameOf)} />}
       {pivot.result?.hasHaving && <small>{ui.pivotBeforeHaving}</small>}
       {view === "table"

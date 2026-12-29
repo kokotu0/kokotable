@@ -58,14 +58,14 @@ return <PivotView pivot={pivot} spec={spec} fields={fields} />;
 TypeScript 앱 서버에서는 다음 순서로 작성할 수 있습니다. `loadAuthorizedPivot`는 앱이 사용자별 접근 범위를 적용해 **백엔드의 전체 집계**를 받는 함수입니다. 요청을 받으면 먼저 필드·집계·접근 권한과 페이지 크기 상한을 검사하세요. 이 코드는 브라우저에 전체 집계를 전송하지 않습니다.
 
 ```ts
-import { pivotSpecAtDepth, serverPivotPageFromLong, toServerSpec } from "kokotable/engine";
+import { serverPivotPageFromLong, toServerPageSpec } from "kokotable/engine";
 
-const wire = toServerSpec(pivotSpecAtDepth(spec));
+const wire = toServerPageSpec(spec);
 const response = await loadAuthorizedPivot(wire); // group_pagination 없이 조회
 return serverPivotPageFromLong(response, spec, { page, pageSize });
 ```
 
-`page`는 0부터 시작합니다. 전체 집계에서 조건과 정렬을 적용한 후 첫 행 단계의 그룹만 자르고, 숨겨진 항목을 포함한 전체 합계를 유지합니다. 한 쪽만 담긴 응답, 필요한 소계가 빠진 응답, 열 상한 때문에 잘린 결과는 거부합니다. 이 방식은 DB가 아닌 **앱 서버에서** 전체 집계를 처리합니다. 집계 결과 자체가 너무 크다면 DB에서 같은 순서로 조건·순위·총계를 적용한 뒤 쪽을 나누는 `getPage`를 제공하세요.
+`page`는 0부터 시작합니다. `toServerPageSpec`은 `subtotals: true`로 모든 소계와 총계를 원본에서 다시 계산하도록 요청합니다. 주문 1건이 품목 3개에 걸쳐 있으면 세 칸에 나타나지만, 주문 금액은 전체에서 한 번만 셉니다. 전체 집계에서 조건과 정렬을 적용한 후 첫 행 단계의 그룹만 자르고, 숨겨진 항목을 포함한 전체 합계를 유지합니다. 한 쪽만 담긴 응답, 필요한 소계가 빠진 응답, 열 상한 때문에 잘린 결과는 거부합니다. 이 방식은 DB가 아닌 **앱 서버에서** 전체 집계를 처리합니다. 집계 결과 자체가 너무 크다면 DB에서 같은 순서로 조건·순위·총계를 적용한 뒤 쪽을 나누는 `getPage`를 제공하세요.
 
 ## 서버가 돌려줄 것
 

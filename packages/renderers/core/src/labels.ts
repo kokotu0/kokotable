@@ -798,6 +798,16 @@ export interface KokoUiLabels {
   pivotNumberFormat?: string;
   pivotCalculation?: string;
   pivotScale?: string;
+  /** 집계한 결과를 거르는 편집기와 적용 중인 조건의 설명. */
+  pivotConditions?: {
+    target: string; by: string; condition: string; operator: string; input: string; column: string;
+    raw: string; rawHint: string; stale: string; selectValue: string; selectColumn: string; search: string; count: string;
+    scope(parent: string, child: string): string;
+    name(field: string): string;
+    rank(operator: string, count: string): string;
+    compare(value: string, operator: string): string;
+    beforeCalculation(metric: string): string;
+  };
   pivotShowAs: string;
   pivotShowAsModes: Record<NonNullable<PivotValueSpec["showAs"]>, string>;
   pivotTransformNames: Record<ColumnTransform, string>;
@@ -1310,6 +1320,15 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
   pivotNumberFormat: "숫자 서식",
   pivotCalculation: "추가 계산",
   pivotScale: "표시 배수",
+  pivotConditions: {
+    target: "조건 대상", by: "조건 기준", condition: "조건", operator: "조건 연산", input: "조건 입력", column: "기준 열",
+    raw: "원래 값", rawHint: "표시 단위나 백분율로 바꾸기 전의 원래 값을 입력하세요.",
+    stale: "조건이 바뀌었습니다. 취소한 뒤 다시 열어 주세요.", selectValue: "기준 값을 다시 선택하세요.",
+    selectColumn: "기준 열을 다시 선택하세요.", search: "검색어를 입력하세요.", count: "개수는 1 이상의 정수로 입력하세요.",
+    scope: (parent, child) => `${parent}별 ${child}`, name: field => `${field} 이름`,
+    rank: (op, count) => `${op} ${count}개`, compare: (value, op) => `${value} ${op}`,
+    beforeCalculation: metric => `추가 계산 전의 ${metric} 기준입니다.`,
+  },
   pivotShowAs: "표시 방식",
   pivotShowAsModes: {
     value: "값 그대로", grand: "전체 대비 %", row: "행 대비 %", column: "열 대비 %",
@@ -1404,7 +1423,7 @@ export function periodLabel(ui: Partial<KokoUiLabels>, token: string): string {
 
 /** 1.1 · 1.2 · 1.8 에 더한 문구 — 앱이 1.0 에서 만든 묶음에는 없을 수 있어 `KokoUiLabels` 에서는 빼도 된다 */
 const ADDED_UI_KEYS = [
-  "pivotDisplay", "pivotDisplayDefault", "pivotDisplayCustom", "pivotNumberFormat", "pivotCalculation", "pivotScale",
+  "pivotDisplay", "pivotDisplayDefault", "pivotDisplayCustom", "pivotNumberFormat", "pivotCalculation", "pivotScale", "pivotConditions",
   "loadedRows", "loadMoreRows", "loadMoreFailed", "allRowsLoaded",
   "exportPage", "exportAll", "exportFailed", "bucketLabel", "pivotDrillUp",
 ] as const;

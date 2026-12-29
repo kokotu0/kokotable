@@ -295,11 +295,10 @@ export function usePivot<T extends RowData>(
     };
     try {
       if (asked) {
-        // 페이지의 상위 N개를 전체의 상위 N개로 보여 주지 않는다.
+        // 조건이 없어도 쪽 하나만으로는 전체 비중 · 순위 · 합계를 낼 수 없다.
         const { response, view: requested } = asked;
-        if (response.total_row_groups != null && (requested.topN || requested.having?.length || requested.valueFilters?.length ||
-          requested.axes.some(axis => axis.some(a => a.filter?.text || a.filter?.topN)))) {
-          throw new Error("[kokotable] usePivot: 결과 조건에는 페이지로 나누지 않은 전체 집계가 필요합니다. 서버에서 조건을 처리하고 쪽을 나누려면 usePagedPivot을 사용하세요.");
+        if (response.total_row_groups != null) {
+          throw new Error("[kokotable] usePivot: 페이지로 나누지 않은 전체 집계가 필요합니다. 서버에서 쪽을 나누려면 usePagedPivot을 사용하세요.");
         }
         return { data: { result: serverPivotResultFromLong(response, requested, labels), where: asked.where, view: requested, steps: asked.steps } };
       }
@@ -312,10 +311,11 @@ export function usePivot<T extends RowData>(
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, rows, edits, recounts, columns, optionLists, viewKey, seen, bucketLabel]);
-  // 다시 세는 동안이나 세지 못했을 때는 같은 표의 앞 결과를 둔다
-  const last = useRef<{ scope: string; data: Counted }>(undefined);
-  if (counted.data) last.current = { scope, data: counted.data };
-  const shown = counted.data ?? (last.current?.scope === scope ? last.current.data : undefined);
+  // 요청 캐시에도 앞 응답이 남는다. 별칭이 같아도 집계가 다르면 앞 결과와 그때의 서식을 함께 유지한다.
+  const current = counted.data && (!server || stableKey(counted.data.view) === stableKey(view)) ? counted.data : undefined;
+  const last = useRef<{ scope: string; data: Counted; presented: PivotResult; result: PivotResult }>(undefined);
+  const previous = !current && last.current?.scope === scope ? last.current : undefined;
+  const shown = current ?? previous?.data;
   const shownView = shown?.view ?? view;
   // 앞 조건의 결과가 남은 동안(다시 세는 중 · 실패) — 그 칸의 수는 표의 지금 조건으로 거른 행과 다르다
   const outdated = !!shown && stableKey(shown.where) !== stableKey(where);
@@ -333,15 +333,17 @@ export function usePivot<T extends RowData>(
   // 열 순서는 다시 세지 않고 받은 결과만 재배치한다. 명세를 렌더마다 새로 만드는 앱에서도 같은 결과 객체를 준다
   const displayKey = stableKey([input.axes.map(axis => axis.map(a => a.display)), input.values.map(v => v.format)]);
   const presented = useMemo(() => {
-    if (!shown) return undefined;
-    if (shown.view.values.length !== input.values.length || shown.view.values.some((v, i) => valueKeyOf(v) !== valueKeyOf(input.values[i]!))) return shown.result;
-    const formatted = withValueFormats(shown.result, input, columns);
+    if (!current) return previous?.presented;
+    const formatted = withValueFormats(current.result, { ...current.view, values: input.values }, columns);
     return options.fields ? displayPivot(formatted, input, options.fields) : formatted;
-  }, [shown, displayKey, columns, options.fields]);
+  }, [current, previous, displayKey, columns, options.fields]);
   if (chartMemo.current.data !== presented) chartMemo.current = { data: presented, plans: new Map() };
   const orderKey = stableKey(input.columnOrder);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const result = useMemo(() => presented && orderPivotColumns(presented, { ...spec, columnOrder: input.columnOrder }), [presented, orderKey]);
+  const result = useMemo(() => previous?.result ?? (presented && orderPivotColumns(presented, { ...spec, columnOrder: input.columnOrder })), [previous, presented, orderKey]);
+  useLayoutEffect(() => {
+    if (current && presented && result) last.current = { scope, data: current, presented, result };
+  }, [scope, current, presented, result]);
   const error = (query.error ?? counted.error) as Error | undefined;
   const status = error !== undefined ? "error" : shown === undefined ? "loading" : query.isFetching || !ready ? "refreshing" : "ready";
   return {
@@ -444,7 +446,7 @@ function headerOf(columns: ReadonlyArray<unknown>, source: string): string | und
 /**
  * 서버 계약의 피벗 명세 — 백엔드 넷은 `max_pivot_values` 로 열 상한을 읽고(프론트 이름 그대로면 무시돼 상한이 50 으로 돌아갔다),
  * 집계는 대문자 계약 이름(`"SUM"`)만 받는다. 명세의 `agg: "sum"` 은 여기서 바꾼다.
- * 값 · having 에 고유 개수가 있으면 `subtotals: true` 를 실어 소계 · 총계 꼭짓점 fact 도 받는다. having 만 쓰는 원본은 값으로 함께 묻는다.
+ * 관계 축을 쓰거나 값 · having 에 고유 개수가 있으면 `subtotals: true` 를 실어 소계 · 총계 꼭짓점 fact 도 받는다. having 만 쓰는 원본은 값으로 함께 묻는다.
  */
 export function toServerSpec(spec: PivotSpec): PivotSpec {
   // 경로는 서버에 싣지 않는다 — 경로 단계도 축에 둔 채 묻고, 받은 fact 를 갈래로 거른다(serverPivotResultFromLong)
@@ -460,6 +462,8 @@ export function toServerSpec(spec: PivotSpec): PivotSpec {
   // 고유 개수는 칸끼리 접을 수 없다 — 소계 · 총계 꼭짓점을 원본에서 다시 세어 받는다
   // 행 거르기(having)도 고유 개수면 행마다 원본에서 다시 센 값이 있어야 클라이언트와 같은 행이 남는다
   const distinct = [...rest.values, ...(rest.having ?? [])].some((item) => contractAggOf(item.agg) === "COUNT_DISTINCT");
+  // 관계 축은 한 원본이 여러 그룹에 속할 수 있다. 주문 금액 등은 말단 칸의 합이 아니다.
+  const related = rest.axes.some(axis => axis.some(step => step.source.includes(".")));
   // having 만 쓰는 원본도 받아야 거를 수 있다 — 값으로 함께 묻는다(결과의 값 열은 명세의 values 만)
   const extra = (rest.having ?? [])
     .filter((condition) => !rest.values.some((value) => value.source === condition.source && contractAggOf(value.agg) === contractAggOf(condition.agg)))
@@ -475,7 +479,14 @@ export function toServerSpec(spec: PivotSpec): PivotSpec {
   const wire = {
     ...(sort && { sort }),
     ...rest, values: [...rest.values.map(({ showAs: _, format: _format, ...v }) => v), ...extra].map(upper),
-    ...(rest.having && { having: rest.having.map(upper) }), ...(distinct && { subtotals: true }),
+    ...(rest.having && { having: rest.having.map(upper) }), ...((distinct || related) && { subtotals: true }),
   };
   return (maxPivotValues === undefined ? wire : { ...wire, max_pivot_values: maxPivotValues }) as PivotSpec;
+}
+
+/** 앱 서버에서 페이지를 나누기 전에 요청할 전체 집계. 여러 그룹에 겹치는 원본의 소계도 DB에서 다시 센다. */
+export function toServerPageSpec(spec: PivotSpec): PivotSpec & { subtotals: true } {
+  const wire = toServerSpec(pivotSpecAtDepth(spec));
+  const { group_pagination: _page, ...whole } = wire as PivotSpec & { group_pagination?: unknown };
+  return { ...whole, subtotals: true };
 }

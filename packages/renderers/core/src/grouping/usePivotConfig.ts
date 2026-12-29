@@ -270,7 +270,7 @@ const sameAgg = (a: PivotAggFunc, b: PivotAggFunc) => contractAggOf(a) === contr
 export function pivotSpecKey(spec: PivotSpec): string {
   return JSON.stringify([
     spec.axes.map((axis) => axis.map((s) => [s.source, s.transform ?? "none", s.alias ?? null, s.hierarchy !== false, s.filter ?? null, s.display?.id, s.display?.template])),
-    spec.values.map((v) => [v.source, contractAggOf(v.agg), v.alias ?? null, v.showAs ?? "value", v.ratio ?? null, v.format?.unit, v.format?.decimals, v.format?.percent, v.format?.scale]),
+    spec.values.map((v) => [v.source, contractAggOf(v.agg), v.alias ?? null, v.showAs ?? "value", v.ratio ?? null, v.format?.unit, v.format?.currency, v.format?.decimals, v.format?.percent, v.format?.scale]),
     (spec.having ?? []).map((h) => [h.source, contractAggOf(h.agg), h.operator, h.value, h.valueKey ?? null]),
     spec.rowSort ?? null, spec.topN ?? null,
     spec.prioritySort ?? [], spec.valueFilters ?? [], spec.compare ?? null, spec.columnOrder ?? [],

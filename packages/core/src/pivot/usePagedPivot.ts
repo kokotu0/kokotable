@@ -109,7 +109,7 @@ export function usePagedPivot(options: PagedPivotOptions) {
   const labeled = useMemo(() => received && relabelPivot(orderPivotColumns(received, spec), bucketLabel, splitPivotPath(view).view.axes), [received, orderKey, bucketLabel]);
   const displayKey = stableKey([spec.axes.map(axis => axis.map(step => step.display)), spec.values.map(v => v.format)]);
   const present = (data: PivotResult) => {
-    const formatted = withValueFormats(data, spec);
+    const formatted = withValueFormats(data, view);
     return options.fields ? displayPivot(formatted, spec, options.fields) : formatted;
   };
   const result = useMemo(() => labeled && present(labeled), [labeled, options.fields, displayKey]);

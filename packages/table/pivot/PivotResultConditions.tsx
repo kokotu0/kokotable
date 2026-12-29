@@ -1,7 +1,7 @@
 'use client';
-import { useMemo, useState } from "react";
-import { pivotColumnRefs, type PivotColumnRef, type PivotResult, type PivotSpec, type PivotValueFilter, type PivotValueFormat } from "kokotable";
-import { expandPivotSpec } from "kokotable/engine";
+import { useContext, useMemo, useState } from "react";
+import { pivotColumnRefs, type PivotColumnRef, type PivotResult, type PivotSpec, type PivotState, type PivotValueFilter, type PivotValueFormat } from "kokotable";
+import { expandPivotSpec, formatLocaleNumber, KokoAppContext, pivotSpecAtDepth } from "kokotable/engine";
 import { pivotSpecKey, usePivotConfig, useTableLabels, type PivotField } from "kokotable/renderers/core";
 import { cn } from "../../renderers/core/src/elements/controls";
 import { FilterIcon, XIcon } from "../icons";
@@ -19,8 +19,22 @@ export interface PivotResultConditionsProps {
   className?: string;
 }
 
+// 현재 갈래와 깊이로 편집하되, 조건을 바꿔도 프리셋의 시작 위치에 덮어쓰지 않는다.
+export function positionedConditions(spec: PivotSpec, onSpecChange: (next: PivotSpec) => void, pivot?: PivotState) {
+  if (!pivot) return { spec, onSpecChange };
+  return {
+    spec: { ...spec, depth: pivot.depth, path: {
+      rows: pivot.path.rows.map(step => step.value), columns: pivot.path.columns.map(step => step.value),
+    } },
+    onSpecChange(next: PivotSpec) {
+      const { path: _path, depth: _depth, ...changes } = next;
+      onSpecChange({ ...changes, ...(spec.path && { path: spec.path }), ...(spec.depth && { depth: spec.depth }) });
+    },
+  };
+}
+
 type Operator = PivotValueFilter["operator"] | "top" | "bottom" | "contains" | "startsWith";
-type Target = { id: string; axis: 0 | 1; index: number; name: string; scope: string; first: boolean; last: boolean };
+type Target = { id: string; axis: 0 | 1; index: number; name: string; scope: string; first: boolean; last: boolean; hidden?: boolean };
 type Condition = {
   target: Target; operator: Operator; input: string; valueKey: string;
   column?: PivotColumnRef; leafKey?: string;
@@ -60,6 +74,8 @@ function replaceAt<T>(list: T[] = [], index: number | undefined, item?: T) {
 /** 이름 · 개수 · 수치 조건을 한 자리에서 고친다. 적용하기 전에는 표 명세를 건드리지 않는다. */
 export function PivotResultConditions({ spec, onSpecChange, result, fields, valueLabels, className }: PivotResultConditionsProps) {
   const ui = useTableLabels().ui;
+  const text = ui.pivotConditions;
+  const locale = useContext(KokoAppContext)?.defaults?.locale;
   const expanded = expandPivotSpec(spec);
   const config = usePivotConfig({ spec: expanded, onChange: onSpecChange, fields });
   const [draft, setDraft] = useState<(Condition & { base: string })>();
@@ -69,28 +85,34 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
     top: ui.pivotTop, bottom: ui.pivotBottom, ...ui.pivotHavingOperators,
     top_pct: `${ui.pivotTop} %`, bottom_pct: `${ui.pivotBottom} %`, contains: ui.pivotContains, startsWith: ui.pivotStartsWith,
   };
+  const view = pivotSpecAtDepth(expanded);
   const targets: Target[] = [];
+  const rows: Target[] = [];
   const conditions: Condition[] = [];
   for (const axis of [0, 1] as const) {
     const key = axis === 0 ? "rows" : "columns";
     const levels = config[key];
-    const start = Math.min(spec.path?.[key]?.length ?? 0, levels.length - 1);
-    const depth = spec.depth?.[key];
-    const end = Math.max(start, Math.min(levels.length, Number.isFinite(depth) ? Math.floor(depth!) : levels.length) - 1);
+    const start = view.path?.[key]?.length ?? 0;
     levels.forEach(({ label: name, spec: { filter } }, index) => {
       const parent = levels[index - 1];
-      const target = { id: `${axis}:${index}`, axis, index, name, scope: parent ? `${parent.label}별 ${name}` : name,
-        first: axis === 0 && index === start, last: axis === 0 && index === end };
-      // 이미 걸어 둔 조건은 지울 수 있게 두되 새 조건은 현재 보이는 단계에만 건다.
-      if (index >= start && index <= end) targets.push(target);
+      // 갈래 안에서 한 단계만 보여도 첫 행 조건은 원래 첫 단계에, 집계 조건은 실제 말단에만 추가한다.
+      const target = { id: `${axis}:${index}`, axis, index, name, scope: parent ? text.scope(parent.label, name) : name,
+        first: axis === 0 && index === 0, last: axis === 0 && index === levels.length - 1,
+        hidden: index < start || index >= view.axes[axis].length };
+      if (axis === 0) rows.push(target);
+      if (!target.hidden) targets.push(target);
       if (filter?.text) conditions.push({ target, origin: "name", operator: filter.operator ?? "contains", input: filter.text, valueKey: "" });
       const rank = filter?.topN;
       if (rank) conditions.push({ target, origin: "rank", operator: rank.bottom ? "bottom" : "top", input: String(rank.count), valueKey: rank.valueKey });
     });
   }
   const all: Target = { id: "all", axis: 0, index: -1, name: ui.pivotAll, scope: ui.pivotAll, first: true, last: true };
-  const first = targets.find(t => t.first) ?? all;
-  const last = targets.find(t => t.last) ?? all;
+  // 엔진은 기존 조건을 보이는 첫 단계·마지막 단계에서 평가한다. 원래 대상과 다르면 둘 다 밝히고 삭제만 허용한다.
+  const scoped = (target: Target = all, current?: Target) => target.hidden && current
+    ? { ...target, scope: `${target.scope} (${ui.pivotResult}: ${current.scope})` } : target;
+  const visibleFirst = rows[view.path?.rows?.length ?? 0];
+  const first = scoped(rows[0], visibleFirst);
+  const last = scoped(rows[rows.length - 1], rows[view.axes[0].length - 1]);
   const top = spec.topN;
   if (top) conditions.push({ target: first, origin: "topN", operator: top.bottom ? "bottom" : "top", input: String(top.count), valueKey: top.valueKey, leafKey: top.leafKey });
   spec.valueFilters?.forEach(({ operator, value, valueKey, column }, index) => {
@@ -114,15 +136,15 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
     const { target, operator, input } = c;
     const axis = target.axis === 0 ? ui.pivotRowDepth : ui.pivotColumnDepth;
     const prefix = `${axis} · ${target.scope}`;
-    if (isName(operator)) return `${prefix} 이름 “${input}” ${operators[operator]}`;
+    if (isName(operator)) return `${text.name(prefix)} ${text.compare(`“${input}”`, operators[operator])}`;
     const column = hasColumn(c) ? `${columnOf(c)?.label ?? missingColumn(c)} · ` : "";
     const subject = `${prefix} · ${column}${metricLabel(c)}`;
-    if (isRank(operator)) return `${subject} ${operators[operator]} ${input}개`;
+    if (isRank(operator)) return `${subject} ${text.rank(operators[operator], input)}`;
     if (isPercent(operator)) return `${subject} ${operator === "top_pct" ? ui.pivotTop : ui.pivotBottom} ${input}%`;
     const format = config.values.find(v => v.key === c.valueKey)?.spec.format ?? result?.formats?.[c.valueKey];
-    const number = numericInput(input).toLocaleString("ko-KR", { maximumSignificantDigits: 17 });
-    const threshold = rawValue(format) ? `원래 값 ${number}` : `${number}${format?.unit ?? ""}`;
-    return `${subject} ${threshold} ${operators[operator]}`;
+    const number = formatLocaleNumber(numericInput(input), { maximumSignificantDigits: 17 }, locale);
+    const threshold = rawValue(format) ? `${text.raw} ${number}` : `${number}${format?.unit ?? ""}`;
+    return `${subject} ${text.compare(threshold, operators[operator])}`;
   }
 
   function commit(c: Condition, remove = false) {
@@ -165,7 +187,7 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
     onSpecChange(next);
   }
 
-  const rankTaken = (t: Target) => !!expanded.axes[t.axis][t.index]?.filter?.topN || (t.first && !!top);
+  const rankTaken = (t: Target) => !!expanded.axes[t.axis][t.index]?.filter?.topN || (t.id === visibleFirst?.id && !!top);
   const nameTaken = (t: Target) => !!expanded.axes[t.axis][t.index]?.filter?.text;
   const defaults = (target: Target) => {
     const valueKey = values[0]?.value;
@@ -186,13 +208,13 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
     const stale = c.base !== pivotSpecKey(spec);
     const number = numericInput(input);
     const raw = !name && !rank && !isPercent(operator) && rawValue(metric?.spec.format ?? result?.formats?.[c.valueKey]);
-    const error = stale ? "조건이 바뀌었습니다. 취소한 뒤 다시 열어 주세요."
-      : !name && !metric && !(origin === "having" && spec.having?.[c.index!]?.valueKey === undefined) ? "기준 값을 다시 선택하세요."
-      : hasColumn(c) && (!selected || spec.compare) ? "기준 열을 다시 선택하세요."
-      : !input.trim() ? (name ? "검색어를 입력하세요." : ui.pivotNumberRequired)
+    const error = stale ? text.stale
+      : !name && !metric && !(origin === "having" && spec.having?.[c.index!]?.valueKey === undefined) ? text.selectValue
+      : hasColumn(c) && (!selected || spec.compare) ? text.selectColumn
+      : !input.trim() ? (name ? text.search : ui.pivotNumberRequired)
       : name ? undefined
       : !Number.isFinite(number) ? ui.pivotNumberRequired
-      : rank && (!Number.isSafeInteger(number) || number < 1) ? "개수는 1 이상의 정수로 입력하세요."
+      : rank && (!Number.isSafeInteger(number) || number < 1) ? text.count
       : isPercent(operator) && (number <= 0 || number > 100) ? ui.pivotPercentRange : undefined;
     const update = (patch: Partial<Condition>) => setDraft({ ...c, ...patch });
     const ops = (Object.keys(operators) as Operator[]).filter(op => {
@@ -203,7 +225,7 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
       return target.first || target.last;
     });
     return (
-      <div role="group" aria-label="조건 편집" className="flex min-w-0 max-w-sm flex-col gap-2" onKeyDown={event => {
+      <div role="group" aria-label={ui.compactFilterEdit} className="flex min-w-0 max-w-sm flex-col gap-2" onKeyDown={event => {
         if (event.nativeEvent.isComposing || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
         if (event.key === "Escape") { event.stopPropagation(); setDraft(undefined); }
         if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
@@ -211,8 +233,8 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
           if (!error) commit(c);
         }
       }}>
-        <Field label="대상">
-          <SingleSelect label="조건 대상" className={control} value={target.id} disabled={!!origin || stale}
+        <Field label={ui.linearTarget}>
+          <SingleSelect label={text.target} className={control} value={target.id} disabled={!!origin || stale}
             items={(origin || stale ? [target] : targets).map(t => ({ value: t.id,
               label: `${t.axis === 0 ? ui.pivotRowDepth : ui.pivotColumnDepth} · ${t.scope}`, disabled: !origin && !defaults(t) }))}
             onValueChange={id => {
@@ -222,35 +244,35 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
             }} />
         </Field>
         <Field label={ui.pivotLimitValue}>
-          <SingleSelect label="조건 기준" className={control} value={name ? "name" : `value:${c.valueKey}`} disabled={!!origin && name}
+          <SingleSelect label={text.by} className={control} value={name ? "name" : `value:${c.valueKey}`} disabled={!!origin && name}
             items={[
               ...(!name && !metric ? [{ value: `value:${c.valueKey}`, label: metricLabel(c) }] : []),
               ...values.map(v => ({ value: `value:${v.value}`, label: v.label, disabled: !!origin ? name : !target.first && !target.last && rankTaken(target) })),
-              { value: "name", label: `${target.name} 이름`, disabled: origin ? !name : nameTaken(target) },
+              { value: "name", label: text.name(target.name), disabled: origin ? !name : nameTaken(target) },
             ]}
             onValueChange={key => {
               if (key === "name") update({ operator: "contains", input: "", column: undefined, valueKey: "" });
               else update({ ...(name && defaults(target)), valueKey: key.slice(6) });
             }} />
         </Field>
-        <Field label="조건">
+        <Field label={text.condition}>
           <div className="flex min-w-0 flex-wrap gap-1.5">
-            <SingleSelect className={cn(control, "flex-1 basis-22")} label="조건 연산" value={operator}
+            <SingleSelect className={cn(control, "flex-1 basis-22")} label={text.operator} value={operator}
               items={ops.map(value => ({ value, label: operators[value] }))}
               onValueChange={key => {
                 const op = key as Operator;
                 update({ operator: op, input: isRank(op) !== rank ? isRank(op) ? "2" : "" : input,
                   ...(isRank(op) && { column: undefined }) });
               }} />
-            <Input aria-label="조건 입력" autoFocus value={input} placeholder={name ? "검색어" : rank ? ui.pivotLimitCount : raw ? "원래 값" : "숫자"}
+            <Input aria-label={text.input} autoFocus value={input} placeholder={name ? ui.textPlaceholder : rank ? ui.pivotLimitCount : raw ? text.raw : ui.numberPlaceholder}
               className="h-8 min-w-0 flex-1 basis-20" inputMode={name ? "text" : rank ? "numeric" : "decimal"}
               aria-invalid={!!error && !!input} onFocus={e => e.currentTarget.select()}
               onChange={e => update({ input: e.target.value })} />
           </div>
         </Field>
         {byColumn && (hasColumn(c) || (!spec.compare && choices.length > 0)) && (
-          <Field label="기준 열">
-            <SingleSelect label="기준 열" className={control} value={selected ? `key:${selected.key}` : hasColumn(c) ? "missing" : "total"}
+          <Field label={text.column}>
+            <SingleSelect label={text.column} className={control} value={selected ? `key:${selected.key}` : hasColumn(c) ? "missing" : "total"}
               items={[{ value: "total", label: ui.pivotRowTotal },
                 ...(hasColumn(c) && !selected ? [{ value: "missing", label: missingColumn(c), disabled: true }] : []),
                 ...choices.map(item => ({ value: `key:${item.key}`, label: item.label, disabled: !!spec.compare }))]}
@@ -262,9 +284,9 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
         )}
         {error ? (input || stale) && <small role="alert" className="text-xs text-destructive">{error}</small>
           : <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{summary(c)}</span>}
-        {raw && <small className="text-xs text-muted-foreground">표시 단위나 백분율로 바꾸기 전의 원래 값을 입력하세요.</small>}
+        {raw && <small className="text-xs text-muted-foreground">{text.rawHint}</small>}
         {!name && (spec.compare || metric?.spec.showAs && metric.spec.showAs !== "value") &&
-          <small className="text-xs text-muted-foreground">추가 계산 전의 {metricLabel(c)} 기준입니다.</small>}
+          <small className="text-xs text-muted-foreground">{text.beforeCalculation(metricLabel(c))}</small>}
         <div className="flex justify-end gap-2">
           <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(undefined)}>{ui.cancel}</Button>
           <Button type="button" size="sm" disabled={!!error} onClick={() => commit(c)}>{ui.pivotApply}</Button>
@@ -281,14 +303,14 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
           const label = summary(c);
           return (
             <div key={`${c.target.id}:${c.origin}:${c.index ?? ""}`} className="flex min-w-0 max-w-full items-center rounded-md bg-muted">
-              <button type="button" className="min-w-0 cursor-pointer rounded-md px-2 py-1 text-left text-sm [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                disabled={!!draft} onClick={() => begin(c)}>{label}</button>
+              <button type="button" className="min-w-0 rounded-md px-2 py-1 text-left text-sm [overflow-wrap:anywhere] enabled:cursor-pointer enabled:hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                disabled={!!draft || c.target.hidden} onClick={() => begin(c)}>{label}</button>
               <IconButton label={ui.pivotRemove(label)} disabled={!!draft} className="hover:text-destructive" onClick={() => commit(c, true)}><XIcon size={14} /></IconButton>
             </div>
           );
         })}
         {!draft && initial && <Button type="button" size="sm" variant="ghost" onClick={() => begin(initial)}>
-          <span className="inline-flex items-center gap-1.5"><FilterIcon size={15} />조건 추가</span>
+          <span className="inline-flex items-center gap-1.5"><FilterIcon size={15} />{ui.compactFilterPlaceholder}</span>
         </Button>}
       </div>
       {draft && editor(draft)}

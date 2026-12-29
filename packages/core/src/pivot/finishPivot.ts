@@ -227,11 +227,11 @@ function applyValueFormats<T>(spec: PivotSpec, result: PivotResult, columns?: Ta
   }
 }
 
-/** 열·행과 숫자는 다시 만들지 않고 표시 단위만 적용한다. JSON에는 서식 함수가 없으므로 페이지 응답에도 쓴다. */
-export function withValueFormats<T>(result: PivotResult, spec: PivotSpec, columns?: TableColumnDefs<T>): PivotResult {
-  if (!spec.values.some(v => v.format) && (result.formatValue || !result.formats)) return result;
+/** 실제 집계 깊이에서 유효한 분석만 서식에 반영한다. JSON에는 서식 함수가 없으므로 페이지 응답에도 쓴다. */
+export function withValueFormats<T>(result: PivotResult, view: PivotSpec, columns?: TableColumnDefs<T>): PivotResult {
+  if (!view.values.some(v => v.format) && (result.formatValue || !result.formats)) return result;
   const copy = { ...result };
-  const values = spec.values.map((v, i) => ({ ...v, format: v.format ?? result.formats?.[result.valueKeys[i]!] }));
-  applyValueFormats({ ...spec, values }, copy, columns);
+  const values = view.values.map((v, i) => ({ ...v, format: v.format ?? result.formats?.[result.valueKeys[i]!] }));
+  applyValueFormats({ ...sanitizePivotAnalysis(view), values }, copy, columns);
   return copy;
 }

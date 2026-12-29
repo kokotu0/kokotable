@@ -31,7 +31,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | 진입점 | 이름 수 | 참조 |
 |---|---|---|
 | [`kokotable`](#kokotable) | 112 | [api-kokotable.md](api-kokotable.md) |
-| [`kokotable/engine`](#kokotableengine) | 531 | [api-engine.md](api-engine.md) |
+| [`kokotable/engine`](#kokotableengine) | 532 | [api-engine.md](api-engine.md) |
 | [`kokotable/table`](#kokotabletable) | 127 | [api-table.md](api-table.md) |
 | [`kokotable/table/virtual`](#kokotabletablevirtual) | 6 | [api-table-virtual.md](api-table-virtual.md) |
 | [`kokotable/renderers/core`](#kokotablerendererscore) | 364 | [api-renderers-core.md](api-renderers-core.md) |
@@ -624,7 +624,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`pivotCellStages`](api-engine.md#pivotcellstages) | 함수 | 피벗 칸 하나의 원본 행 조건 — 행 · 열 축의 맨 위 단계부터의 값으로 요청 꼴 `filterStages` 를 만든다. | [피벗 색칠 · 차트 › 셀을 눌렀을 때 할 일을 직접 정하기](guides/pivot-visuals.md#셀을-눌렀을-때-할-일을-직접-정하기) |
 | [`pivotMatrix`](api-engine.md#pivotmatrix) | 함수 | 표의 머리와 표시 행을 같은 순서로 추출한다. |  |
 | [`pivotParamKey`](api-engine.md#pivotparamkey) | 값 | 표 `urlSync` 의 파라미터 이름 → 피벗 보기 파라미터 이름(`tp` 면 `pv`) |  |
-| [`pivotSpecAtDepth`](api-engine.md#pivotspecatdepth) | 함수 | `depth` 를 적용한 명세 — 축을 그 깊이까지 자르고 `depth` 는 뗀다(두 번 불러도 같다). | [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기) |
+| [`pivotSpecAtDepth`](api-engine.md#pivotspecatdepth) | 함수 | `depth` 를 적용한 명세 — 축을 그 깊이까지 자르고 `depth` 는 뗀다(두 번 불러도 같다). |  |
 | [`pivotToCsv`](api-engine.md#pivottocsv) | 함수 | 피벗의 머리 단계와 표시 행을 CSV로 내보낸다. | [피벗 설정 패널 › CSV와 복사](guides/pivot-panel.md#csv와-복사) |
 | [`postRequest`](api-engine.md#postrequest) | 함수 | JSON 꼴 `<KokoTable options={{ endpoint: "/api/…" }}>` 의 전송 — 함수를 못 싣는 직렬화 옵션만 주소를 받는다. |  |
 | [`presetToSearchInitial`](api-engine.md#presettosearchinitial) | 함수 | `useTableSearch({ initial })` 에 넘길 검색 초기값 — 마운트 시점에 기본 프리셋을 적용할 때 쓴다. |  |
@@ -659,7 +659,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`selectionSourceFromTable`](api-engine.md#selectionsourcefromtable) | 함수 | TanStack 테이블 인스턴스에서 `SelectionSource` 를 만든다 |  |
 | [`serializeFilterValue`](api-engine.md#serializefiltervalue) | 함수 | 요청에 실을 값 — `operators[op].serialize`, 없으면 그대로 |  |
 | [`serverAggregationKeys`](api-engine.md#serveraggregationkeys) | 함수 | 백엔드가 계산할 수 있는 집계 키 |  |
-| [`serverPivotPageFromLong`](api-engine.md#serverpivotpagefromlong) | 함수 | 앱 서버에서 `toServerSpec(pivotSpecAtDepth(spec))`로 받은 전체 long 응답을 `usePagedPivot`의 한 쪽으로 바꾼다. | [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기) |
+| [`serverPivotPageFromLong`](api-engine.md#serverpivotpagefromlong) | 함수 | 앱 서버에서 `toServerPageSpec(spec)`으로 원본 소계까지 받은 전체 long 응답을 `usePagedPivot`의 한 쪽으로 바꾼다. | [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기) |
 | [`serverPivotResult`](api-engine.md#serverpivotresult) | 함수 | 서버 피벗 응답 → 렌더러가 쓰는 `PivotResult`. |  |
 | [`serverPivotResultFromLong`](api-engine.md#serverpivotresultfromlong) | 함수 | long 형식 서버 피벗 응답 → `PivotResult`. | [서버 피벗 › usePivot 없이 요청하기](guides/pivot-server.md#usepivot-없이-요청하기) |
 | [`sortExpandsToOf`](api-engine.md#sortexpandstoof) | 함수 | 정렬 대체 필드 읽기 — 없으면 `undefined` |  |
@@ -678,6 +678,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`toPaginationSource`](api-engine.md#topaginationsource) | 함수 | 테이블 인스턴스나 `PaginationSource` 를 받아 `PaginationSource` 로 맞춘다 |  |
 | [`toRegistry`](api-engine.md#toregistry) | 함수 | 배열 · 레지스트리 · undefined 를 모두 레지스트리로 (배열은 `base` 위에 add) |  |
 | [`toSelectionSource`](api-engine.md#toselectionsource) | 함수 | 테이블 인스턴스나 `SelectionSource` 를 받아 `SelectionSource` 로 맞춘다 |  |
+| [`toServerPageSpec`](api-engine.md#toserverpagespec) | 함수 | 앱 서버에서 페이지를 나누기 전에 요청할 전체 집계. | [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기) |
 | [`toServerSpec`](api-engine.md#toserverspec) | 함수 | 서버 계약의 피벗 명세 — 백엔드 넷은 `max_pivot_values` 로 열 상한을 읽고(프론트 이름 그대로면 무시돼 상한이 50 으로 돌아갔다), 집계는 대문자 계약 이름(`"SUM"`)만 받는다. | [서버 피벗 › usePivot 없이 요청하기](guides/pivot-server.md#usepivot-없이-요청하기) |
 | [`toSortSource`](api-engine.md#tosortsource) | 함수 | 테이블 인스턴스나 `SortSource` 를 받아 `SortSource` 로 맞춘다 |  |
 | [`toWireRequest`](api-engine.md#towirerequest) | 함수 | 서버에 실제로 보내는 본문 — 백엔드 `servers/python/src/kokotable_server/request.py` 의 `TableRequest` 모양으로 맞춘다. |  |

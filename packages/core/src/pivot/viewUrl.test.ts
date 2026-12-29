@@ -27,6 +27,14 @@ describe("피벗 보기 링크 — 남이 만든 값", () => {
   });
 });
 
+it("링크의 통화와 소수 자리 0은 보존하고 형식이 틀린 통화는 제외한다", () => {
+  const saved = (currency: string) => decodePivotView(b64({ s: { axes: [[{ source: "item" }], []],
+    values: [{ source: "amount", agg: "sum", format: { currency, decimals: 0 } }] } }))?.spec?.values[0]?.format;
+  expect(saved("USD")).toEqual({ currency: "USD", decimals: 0 });
+  expect(saved("KRW")).toEqual({ currency: "KRW", decimals: 0 });
+  expect(saved("invalid")).toEqual({ decimals: 0 });
+});
+
 it("링크로 받은 축과 값은 프리셋처럼 검사한다", () => {
   const spec = { axes: [[{ source: "a" }], []], values: [{ source: "x", agg: "sum" }] };
   expect(decodePivotView(b64({ s: { ...spec, path: { rows: ["x"] }, extra: "ignored" } }))?.spec).toEqual(spec);

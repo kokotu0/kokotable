@@ -40,6 +40,73 @@ it("표시만 바꾸면 서버에 다시 묻지 않고 원래 셀과 합계를 �
   expect(requests.map(s => s.axes)).toEqual([base.axes]);
 });
 
+const sales = [{ item: "2025-01-01", amount: 40 }, { item: "2025-02-01", amount: 60 }];
+const monthly: PivotSpec = {
+  axes: [[{ source: "item", transform: "year_month" }], []],
+  values: [{ source: "amount", agg: "sum", format: { unit: "원" } }],
+  compare: { period: "month", mode: "pct" },
+};
+
+it("월별 증감률을 연도까지 접으면 금액으로, 다시 펼치면 증감률로 표시한다", () => {
+  const { result } = renderHook(() => usePivot(useKokoTable({ columns, rows: sales }), monthly));
+  const february = () => {
+    const pivot = result.current.result!;
+    const amount = pivot.rows[0]!.children![1]!.total.amount_SUM;
+    expect(pivot.formatValue?.("amount_SUM", amount, "ko-KR")).toBe("50%");
+  };
+  february();
+  act(() => result.current.setDepth({ rows: 1 }));
+  const annual = result.current.result!;
+  expect(annual.rows[0]!.total.amount_SUM).toBe(100);
+  expect(annual.formatValue?.("amount_SUM", annual.rows[0]!.total.amount_SUM, "ko-KR")).toBe("100원");
+  act(() => result.current.setDepth({ rows: 2 }));
+  february();
+});
+
+it("월별 증감률을 접은 페이지와 전체 내보내기 모두 연도 금액을 표시한다", async () => {
+  const getPage = async ({ spec }: { spec: PivotSpec }) => ({ result: runClientPivot(sales, spec), groupCount: 1 });
+  const { result } = renderHook(() => usePagedPivot({ key: "year", spec: { ...monthly, depth: { rows: 1 } },
+    onSpecChange: vi.fn(), getPage, getAll: getPage,
+  }));
+  await waitFor(() => expect(result.current.pivot.status).toBe("ready"));
+  const all = await result.current.pivot.paging!.fetchAll!(new AbortController().signal);
+  for (const pivot of [result.current.pivot.result!, all]) {
+    expect(pivot.grandTotal.amount_SUM).toBe(100);
+    expect(pivot.formatValue?.("amount_SUM", pivot.grandTotal.amount_SUM, "ko-KR")).toBe("100원");
+  }
+});
+
+it("같은 별칭의 개수를 기다리거나 조회에 실패해도 앞 매출 합계는 금액으로 남는다", async () => {
+  const sum: PivotSpec = { ...code, values: [{ source: "amount", agg: "sum", alias: "metric", format: { scale: 10000, unit: "만원" } }] };
+  const count: PivotSpec = { ...base, values: [{ source: "amount", agg: "count", alias: "metric", format: { unit: "건" } }] };
+  let fail!: (reason: Error) => void;
+  const pending = new Promise<never>((_, reject) => { fail = reject; });
+  const getPivot = vi.fn().mockResolvedValueOnce(response).mockReturnValueOnce(pending).mockResolvedValueOnce({
+    ...response, facts: rows.map(r => ({ dim_values: { item: r.item }, values: { "amount@@COUNT": 1 } })),
+  });
+  const { result, rerender } = renderHook((spec: PivotSpec) => usePivot(useKokoTable({ columns, getRows }), spec, { fields, getPivot }), { initialProps: sum });
+  await waitFor(() => expect(result.current.status).toBe("ready"));
+  const expectSales = () => {
+    const pivot = result.current.result!;
+    expect(pivot.grandTotal.metric).toBe(96000);
+    expect(pivot.formatValue?.("metric", pivot.grandTotal.metric, "ko-KR")).toBe("9.6만원");
+    expect(pivot.rows[0]!.label).toBe("S-1");
+  };
+  expectSales();
+  rerender(count);
+  await waitFor(() => expect(getPivot).toHaveBeenCalledTimes(2));
+  expect(result.current.status).toBe("refreshing");
+  expectSales();
+  fail(new Error("조회 실패"));
+  await waitFor(() => expect(result.current.status).toBe("error"));
+  expectSales();
+  act(() => result.current.refetch());
+  await waitFor(() => expect(result.current.status).toBe("ready"));
+  const pivot = result.current.result!;
+  expect(pivot.formatValue?.("metric", pivot.grandTotal.metric, "ko-KR")).toBe("2건");
+  expect(pivot.rows[0]!.label).toBe("동명");
+});
+
 it("페이지 일부에만 상위 개수를 적용해 전체 결과인 것처럼 보여주지 않는다", async () => {
   const { result } = renderHook(() => usePivot(useKokoTable({ columns, getRows }), { ...code, topN: { valueKey: "amount_SUM", count: 1 } }, {
     fields, getPivot: async () => ({ ...response, total_row_groups: 20 }),

@@ -25,11 +25,9 @@ function checkFacts(response: ServerPivotLongResponse, spec: PivotSpec) {
   if (new Set(keys).size !== keys.length || keys.includes("__proto__")) invalid("집계 값 키가 올바르지 않거나 중복됩니다.");
 
   const required = new Set<string>();
-  let subtotals = facts.some(f => f.rolled_up?.length);
   const having = spec.having?.filter(h => h.valueKey === undefined) ?? [];
   for (const item of [...spec.values.filter(v => !v.ratio), ...having]) {
     const agg = contractAggOf(item.agg);
-    if (agg === "COUNT_DISTINCT") subtotals = true;
     // 여러 칸을 합칠 때 평균의 평균이 아니라 원본의 가중 평균이 필요하다.
     for (const fn of agg === "AVG" ? [agg, "SUM", "COUNT"] : [agg]) required.add(`${item.source}@@${fn}`);
   }
@@ -62,11 +60,12 @@ function checkFacts(response: ServerPivotLongResponse, spec: PivotSpec) {
     if (set.has(key)) invalid("같은 피벗 칸이나 소계가 중복됩니다.");
     set.add(key);
     // 네 백엔드 모두 행·열 앞부분의 모든 조합을 보낸다. 각 칸에서 한 단계씩 접으면 총계까지 빠짐없이 확인된다.
-    if (subtotals && row.length) parents.add(JSON.stringify([row.slice(0, -1), column]));
-    if (subtotals && column.length) parents.add(JSON.stringify([row, column.slice(0, -1)]));
+    if (row.length) parents.add(JSON.stringify([row.slice(0, -1), column]));
+    if (column.length) parents.add(JSON.stringify([row, column.slice(0, -1)]));
   }
+  // 한 주문의 여러 품목은 서로 다른 칸을 만든다. 원본의 수는 칸 수의 상한이 아니다.
   if (total_source_rows != null && (!Number.isSafeInteger(total_source_rows) || total_source_rows < 0 ||
-      (total_source_rows > 0 && !leaves.size) || (names.length && leaves.size > total_source_rows))) {
+      (total_source_rows > 0 && !leaves.size) || (names.length && total_source_rows === 0 && leaves.size))) {
     invalid("전체 피벗 칸과 원본 행 수가 맞지 않습니다.");
   }
   for (const values of unseen.values()) if (values.size) invalid("축 값에 해당하는 피벗 칸이 없습니다.");
@@ -75,7 +74,7 @@ function checkFacts(response: ServerPivotLongResponse, spec: PivotSpec) {
 }
 
 /**
- * 앱 서버에서 `toServerSpec(pivotSpecAtDepth(spec))`로 받은 전체 long 응답을 `usePagedPivot`의 한 쪽으로 바꾼다.
+ * 앱 서버에서 `toServerPageSpec(spec)`으로 원본 소계까지 받은 전체 long 응답을 `usePagedPivot`의 한 쪽으로 바꾼다.
  * 조건 · 순위 · 정렬 · 합계는 전체에서 계산하고 첫 행 축의 그룹만 자른다. `page`는 0부터다.
  */
 export function serverPivotPageFromLong<T = unknown>(

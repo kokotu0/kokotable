@@ -100,7 +100,7 @@ export { pivotCellStages } from "./pivot/cellFilter";
 export { decodePivotView, encodePivotView, pivotParamKey, type PivotView } from "./pivot/viewUrl";
 // 서버 계약 변환 — 보낼 요청 본문 · 서버 피벗 명세 · 서버 피벗 응답 → 교차표
 export { toWireRequest, type WireRequestOptions } from "./server/wire";
-export { toServerSpec } from "./pivot/usePivot";
+export { toServerSpec, toServerPageSpec } from "./pivot/usePivot";
 export {
   serverPivotResult, serverPivotResultFromLong,
   type ServerPivotLongOptions, type ServerPivotLongResponse, type ServerPivotOptions, type ServerPivotResponse,

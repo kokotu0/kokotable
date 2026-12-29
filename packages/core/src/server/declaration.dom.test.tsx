@@ -491,6 +491,18 @@ describe("usePivot — 표와 같은 조건의 교차표", () => {
     await waitFor(() => expect(total()).toBe(7));
   });
 
+  it.each(["value", "grand", "rank"] as const)("결과 조건 없이도 쪽으로 자른 응답을 전체로 쓰지 않는다 — %s", async showAs => {
+    const { result } = renderHook(() => {
+      const table = useKokoTable<Row>({ getRows: serverFn, columns });
+      return usePivot(table, { ...spec, values: [{ ...spec.values[0]!, showAs }] }, {
+        getPivot: async () => ({ ...longOf(20), total_row_groups: 2 }),
+      });
+    });
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current.error?.message).toContain("usePagedPivot");
+    expect(result.current.result).toBeUndefined();
+  });
+
   it("같은 표에 명세가 같은 피벗이 둘이어도 저마다 자기 getPivot 의 답을 보인다", async () => {
     const { result } = renderHook(() => {
       const table = useKokoTable<Row>({ getRows: serverFn, columns });

@@ -1,6 +1,6 @@
 'use client';
 import { sanitizePivotAnalysis, type PivotResult } from "kokotable";
-import { PivotResultConditions } from "./PivotResultConditions";
+import { PivotResultConditions, positionedConditions } from "./PivotResultConditions";
 import { CompareField, ConditionSection, SortSection } from "./PivotCriteria";
 import { AddMenu, control, Field, IconButton, NumberInput, Row, Section } from "./panelParts";
 import { replaceable } from "../replaceable";
@@ -83,6 +83,14 @@ export interface PivotConfigPanelProps<T extends RowData = unknown> {
   className?: string;
 }
 
+// 표시 형식과 조건은 바뀌어도 축의 경로는 그대로다.
+function sameAxis(a: PivotSpec["axes"][number], b: PivotSpec["axes"][number]) {
+  return a.length === b.length && a.every((step, index) => {
+    const other = b[index]!;
+    return step.source === other.source && step.alias === other.alias && step.transform === other.transform && step.hierarchy === other.hierarchy;
+  });
+}
+
 // 머리에서 새 기준을 추가한 경우 이미 편집하던 조건 뒤에 합친다. 같은 조건을 직접 고치거나 지웠으면 실행한 쪽이 우선한다.
 function mergeCriteria<T>(before: T[] = [], applied: T[] = [], draft: T[] = []) {
   if (applied.length > before.length && JSON.stringify(applied.slice(0, before.length)) === JSON.stringify(before)) {
@@ -105,16 +113,16 @@ function mergeHeaderChanges(before: PivotSpec, applied: PivotSpec, draft: PivotS
     return modes.has(key) ? { ...item, showAs: modes.get(key) } : item;
   });
   const next = { ...draft, values };
+  const sameColumns = sameAxis(applied.axes[1], draft.axes[1]);
   const sort = applied.rowSort;
   if (JSON.stringify(before.rowSort) !== JSON.stringify(sort)) {
     if (!sort) delete next.rowSort;
     else if ((sort.valueKey === undefined || values.some(v => valueKeyOf(v) === sort.valueKey))
-      && ((!sort.column && sort.leafKey === undefined) || JSON.stringify(draft.axes[1]) === JSON.stringify(applied.axes[1]))) {
+      && ((!sort.column && sort.leafKey === undefined) || sameColumns)) {
       next.rowSort = sort;
     }
   }
   // 결과에서 고친 항목만 덮고 다른 초안은 유지한다. 다른 열 축에 옛 경로를 재사용하지 않는다.
-  const sameColumns = JSON.stringify(applied.axes[1]) === JSON.stringify(draft.axes[1]);
   if (sameColumns && JSON.stringify(before.columnOrder) !== JSON.stringify(applied.columnOrder)) next.columnOrder = applied.columnOrder;
   if (JSON.stringify(before.prioritySort) !== JSON.stringify(applied.prioritySort)) {
     next.prioritySort = mergeCriteria(before.prioritySort, applied.prioritySort, draft.prioritySort).filter(s => sameColumns || !s.column);
@@ -186,7 +194,11 @@ export const PivotConfigPanel = replaceable("PivotConfigPanel", function PivotCo
     if (specDirty) onSpecChange(draft);
   };
 
-  const options = (!pivot || pivot.status === "ready") && JSON.stringify(spec.axes[1]) === JSON.stringify(draft.axes[1]) ? result ?? pivot?.result : undefined;
+  const sameColumns = sameAxis(spec.axes[1], draft.axes[1]);
+  const options = (!pivot || pivot.status === "ready") && sameColumns ? result ?? pivot?.result : undefined;
+  // 축을 바꾼 초안은 실행할 때 시작 위치로 돌아가므로 이전 결과의 갈래를 가져오지 않는다.
+  const position = sameColumns && sameAxis(spec.axes[0], draft.axes[0])
+    && JSON.stringify([spec.path, spec.depth]) === JSON.stringify([draft.path, draft.depth]) ? pivot : undefined;
   const heading = title ?? ui.pivotConfigTitle;
   const vertical = collapsedDirection === "vertical" ? "flex-col" : collapsedDirection === "horizontal" ? "flex-row" : "flex-row md:flex-col";
   if (collapsed) {
@@ -326,7 +338,7 @@ export const PivotConfigPanel = replaceable("PivotConfigPanel", function PivotCo
           actions={<IconButton label={ui.pivotSwap} onClick={() => { setOpen(undefined); config.swap(); }}><ArrowUpDownIcon size={15} /></IconButton>} />
         <ValuesSection simple={simple} config={config} state={list("values")} />
         <div className="flex flex-col gap-3 border-t pt-3">
-          {conditions === "panel" && <PivotResultConditions spec={draft} onSpecChange={setDraft} result={options} fields={config.fields} valueLabels={valueLabels} />}
+          {conditions === "panel" && <PivotResultConditions {...positionedConditions(draft, setDraft, position)} result={options} fields={config.fields} valueLabels={valueLabels} />}
           {simple ? <details>
             <summary className="cursor-pointer text-[13px] font-semibold">{ui.pivotRowSort}{criteria && ` · ${ui.pivotCompare}`}</summary>
             <div className="flex flex-col gap-3 pt-2">
@@ -538,7 +550,9 @@ function NumberFields({ config, index }: { config: UsePivotConfigReturn; index: 
   const { format, ratio, showAs = "value" } = item.spec;
   const options = !ratio && !item.spec.agg.toLowerCase().startsWith("count") && item.field?.numberFormats;
   const percent = config.spec.compare?.mode === "pct" || ["row", "column", "parent", "grand"].includes(showAs);
-  const selected = options && options.findIndex(o => o.format.scale === format?.scale && o.format.unit === format?.unit && o.format.percent === format?.percent);
+  const selected = options && format ? options.findIndex(({ format: candidate }) =>
+    candidate.scale === format.scale && candidate.unit === format.unit && candidate.percent === format.percent
+    && candidate.decimals === format.decimals && candidate.currency === format.currency) : -1;
   return <>
     {options && options.length > 0 && !percent && showAs !== "rank" && <Field label={ui.pivotDisplay}>
       <SingleSelect label={`${item.label} ${ui.pivotDisplay}`} className={control} value={String(selected)}

@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { configureTableDefaults, getTableDefaults } from "../../packages/core/src/defaults";
 import { tableOptions } from "../../packages/core/src/definition/types";
 import { useClientTable } from "../../packages/core/src/definition/useDefinition";
 import { KokoProvider } from "#kit";
 import { DEFAULT_UI_LABELS, EN_LABELS, EN_UI_LABELS } from "kokotable/renderers/core";
+import { PivotResultConditions } from "kokotable/table";
 import { KokoTableScreen } from "../../packages/table/KokoTable";
 import { makeColumns, makeRows, type Row } from "./fixture";
 
@@ -39,3 +40,16 @@ describe("EN_LABELS · locale", () => {
   });
 });
 
+
+it("영문 피벗은 조건 설명 · 입력 · 검증 문구까지 같은 언어로 표시한다", () => {
+  const { container } = render(<KokoProvider labels={EN_LABELS}>
+    <PivotResultConditions fields={[{ id: "item", label: "Product", type: "text" }]}
+      spec={{ axes: [[{ source: "item" }], []], values: [{ source: "amount", agg: "sum" }] }}
+      valueLabels={{ amount_SUM: "Sales" }} onSpecChange={() => {}} />
+  </KokoProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
+  expect(screen.getByText(/Sales Top 2$/)).toBeTruthy();
+  fireEvent.change(screen.getByRole("textbox", { name: "Condition value" }), { target: { value: "0" } });
+  expect(screen.getByRole("alert").textContent).toBe("Enter a positive whole number.");
+  expect(container.textContent).not.toMatch(/[가-힣]/);
+});

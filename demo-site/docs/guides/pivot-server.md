@@ -124,7 +124,8 @@ koko 백엔드를 쓰지 않는다면 아래 형식으로 요청을 받고 응�
 - <a id="빈-축-처리하기"></a>**빈 배열**(`[]`)로 온 행이나 열은 나누지 않습니다. 둘 다 비면 전체를 하나로 집계합니다.
 - <a id="열-수-상한-설정하기"></a>**열 수 상한**은 `max_pivot_values`라는 이름으로 옵니다. 결과를 자르지 말고 모두 돌려주세요. 화면이 자르고 몇 열이 빠졌는지 알립니다.
 - **값 정렬**은 `rowSort`가 아니라 `sort`라는 이름으로 `value`, `agg`, `direction`, `column`이 옵니다.
-- **소계 요청**으로 `subtotals: true`가 오기도 합니다. `COUNT_DISTINCT`처럼 셀을 더해 소계를 낼 수 없을 때입니다.
+- **소계 요청**(`subtotals: true`)은 고유 개수, `lines.product` 같은 관계 축, [앱 서버의 그룹 페이지](pivot-pages.md)에 사용합니다. 같은 주문이 여러 품목에 속할 때는 품목별 금액을 더하지 말고 원본 주문에서 소계와 총계를 다시 계산하세요.
+- `usePivot`에는 `group_pagination` 없이 집계한 전체 응답을 줍니다. `total_row_groups`가 설정된 페이지 응답은 비율과 순위가 달라질 수 있어 거부합니다.
 - **`having`에만 쓴 값**도 `values`에 더해져 옵니다.
 - **브라우저가 계산하는 설정은 오지 않습니다.** `showAs`, `ratio`, `format`, `topN`, `valueFilters`, `prioritySort`, `compare`, `columnOrder`, 펼친 단계 등입니다.
 

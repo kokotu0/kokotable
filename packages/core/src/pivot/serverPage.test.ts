@@ -4,7 +4,7 @@ import { axisKeyOf } from "./axes";
 import { pivotSpecAtDepth, type PivotSpec } from "./runClientPivot";
 import { serverPivotPageFromLong } from "./serverPage";
 import { serverPivotResultFromLong, type ServerPivotFact, type ServerPivotLongResponse } from "./serverPivot";
-import { toServerSpec } from "./usePivot";
+import { toServerPageSpec, toServerSpec } from "./usePivot";
 
 // 네 서버의 공통 시험 자료에서 누락한 축은 NULL이 아니라 소계로 접은 축이다.
 type Cell = { dims: ServerPivotFact["dim_values"]; values: ServerPivotFact["values"] };
@@ -29,6 +29,15 @@ function fixture(title: string) {
 }
 const first = { page: 0, pageSize: 1 };
 const sum = fixture("지역 × 상태 — 금액 합계");
+// 이 시험 자료는 주문마다 지역과 상태가 하나씩이다. DB가 보낸 원본 소계와 총계.
+for (const [axis, totals] of [
+  ["region", [[null, 500], ["대구", 4200], ["부산", 6800], ["서울", 28700]]],
+  ["status", [["취소", 500], ["완료", 19200], ["대기", 7000], ["진행", 13500]]],
+] as const) {
+  for (const [value, amount] of totals) sum.response.facts.push({ dim_values: { [axis]: value },
+    values: { "amount@@SUM": amount }, rolled_up: [axis === "region" ? "status" : "region"] });
+}
+sum.response.facts.push({ dim_values: {}, values: { "amount@@SUM": 40200 }, rolled_up: ["region", "status"] });
 const distinct = fixture("지역 › 입금 × 상태 — 고유 개수");
 
 it("전체 행에 HAVING · 열 조건 · 비율 순위 · 정렬을 적용한 뒤 한 쪽만 보낸다", () => {
@@ -71,6 +80,8 @@ it("SQL에 보낸 깊이로 계산하고 쪽 밖의 동명 값과도 키를 구�
   expect(toServerSpec(pivotSpecAtDepth(spec))).toEqual(sum.spec);
   const response = structuredClone(sum.response);
   response.facts.push({ dim_values: { region: "null", status: "완료" }, values: { "amount@@SUM": 1 } });
+  response.facts.push({ dim_values: { region: "null" }, rolled_up: ["status"], values: { "amount@@SUM": 1 } });
+  for (const f of response.facts) if (f.rolled_up?.includes("region") && (f.dim_values.status === "완료" || f.rolled_up.includes("status"))) f.values["amount@@SUM"]!++;
   const all = serverPivotPageFromLong(response, spec, { ...first, pageSize: 100 });
   for (const value of ["null", null]) {
     const page = all.result.rows.findIndex(row => row.value === value);
@@ -111,4 +122,30 @@ it("쪽 번호와 크기는 안전한 정수만 받고 마지막 쪽을 넘으�
   }
   expect(serverPivotPageFromLong(sum.response, sum.spec, { page: 2, pageSize: 2 }))
     .toMatchObject({ groupCount: 4, result: { rows: [], grandTotal: { amount_SUM: 40200 } } });
+});
+
+it("서로 겹치는 품목의 주문 금액은 원본에서 다시 세며 상위 그룹 조건도 이 금액을 쓴다", () => {
+  const spec: PivotSpec = { axes: [[{ source: "status" }], [{ source: "lines.product" }]], values: [{ source: "amount", agg: "sum" }] };
+  expect(toServerPageSpec(spec)).toMatchObject({ subtotals: true });
+  expect(toServerSpec(spec)).toMatchObject({ subtotals: true });
+  expect(toServerPageSpec(sum.spec)).toMatchObject({ subtotals: true });
+  const cell = (status: string | undefined, product: string | undefined, amount: number): ServerPivotFact => ({
+    dim_values: { ...(status && { status }), ...(product && { "lines.product": product }) },
+    rolled_up: [...(status ? [] : ["status"]), ...(product ? [] : ["lines.product"])], values: { "amount@@SUM": amount },
+  });
+  const dimension = (source: string, keys: string[]) => ({ source, label: source, values: keys.map(raw => ({ raw, label: raw })) });
+  const response = { dimensions: [dimension("status", ["완료", "대기"]), dimension("lines.product", ["의자", "책상", "선반"])],
+    values_meta: [{ source: "amount", label: "금액" }], total_source_rows: 3, facts: [
+      cell("완료", "의자", 3), cell("완료", "책상", 1), cell("대기", "선반", 7),
+      cell("완료", undefined, 3), cell("대기", undefined, 7), cell(undefined, "의자", 3),
+      cell(undefined, "책상", 1), cell(undefined, "선반", 7), cell(undefined, undefined, 10),
+    ] };
+  expect(serverPivotPageFromLong(response, { ...spec, valueFilters: [{ valueKey: "amount_SUM", operator: "lte", value: 3 }] }, first))
+    .toMatchObject({ groupCount: 1, result: { rows: [{ label: "완료", total: { amount_SUM: 3 } }], grandTotal: { amount_SUM: 10 } } });
+  expect(() => serverPivotPageFromLong({ ...response, facts: response.facts.slice(0, 3) }, spec, first)).toThrow(/소계/);
+  const products = ["의자", "책상", "선반"];
+  const many = { ...response, total_source_rows: 1, dimensions: [dimension("status", ["완료"]), response.dimensions[1]!],
+    facts: [...products.flatMap(name => [cell("완료", name, 1), cell(undefined, name, 1)]),
+      cell("완료", undefined, 1), cell(undefined, undefined, 1)] };
+  expect(serverPivotPageFromLong(many, spec, first).result).toMatchObject({ grandTotal: { amount_SUM: 1 }, rows: [{ count: 3 }] });
 });

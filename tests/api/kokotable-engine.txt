@@ -514,6 +514,7 @@ toNumber
 toPaginationSource
 toRegistry
 toSelectionSource
+toServerPageSpec
 toServerSpec
 toSortSource
 toWireRequest

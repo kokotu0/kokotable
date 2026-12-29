@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { defineColumns, useKokoTable, usePivot, type PivotSpec } from "kokotable";
-import { PivotView } from "kokotable/table";
+import { PivotConfigPanel, PivotView } from "kokotable/table";
 import { runClientPivot } from "kokotable/engine";
 import { PivotResultConditions } from "../../packages/table/pivot/PivotResultConditions";
 
@@ -61,6 +61,71 @@ it("지역 안에서 추가한 조건은 보이는 상품에 걸리고 시작 �
   type("1");
   click("적용");
   expect(container.querySelector("output")?.textContent).toBe(JSON.stringify([null, ["서울"], ["홍차"]]));
+});
+
+it.each(["panel", "result"])("%s: 서울에서 상품 순위와 수치 조건을 걸고 나가도 지역 조건으로 바뀌지 않는다", mode => {
+  const columns = defineColumns<typeof data[number]>([
+    { key: "region", header: "지역", type: "text" }, { key: "item", header: "상품", type: "text" },
+  ]);
+  const initial: PivotSpec = { ...base, depth: { rows: 2 }, path: { rows: [] } };
+  let applied = initial;
+  function Report() {
+    const table = useKokoTable({ rows: data, columns });
+    const pivot = usePivot(table, initial);
+    applied = pivot.spec!;
+    return <>
+      <button onClick={() => pivot.setPath("rows", [{ value: "서울", label: "서울" }])}>서울만 보기</button>
+      <button onClick={() => pivot.setPath("rows", [])}>지역으로</button>
+      <button onClick={() => pivot.setDepth({ rows: 1 })}>지역만 보기</button>
+      <output>{JSON.stringify(pivot.result?.rows.map(row => [row.label, row.children?.map(child => child.label)]))}</output>
+      {mode === "panel" ? <PivotConfigPanel spec={applied} onSpecChange={pivot.setSpec!} pivot={pivot} mode="manual" conditions="panel" fields={fields} />
+        : <PivotView pivot={pivot} fields={fields} resultConditions />}
+    </>;
+  }
+  const { container } = render(<Report />);
+  const run = () => { if (mode === "panel") click("실행"); };
+  click("서울만 보기");
+  click("조건 추가");
+  type("1");
+  click("적용");
+  if (mode === "panel") expect(applied).toEqual(initial);
+  run();
+  expect(applied.axes[0][0]?.filter).toBeUndefined();
+  expect(applied.axes[0][1]?.filter?.topN?.count).toBe(1);
+  expect(container.querySelector("output")?.textContent).toBe(JSON.stringify([["홍차", null]]));
+  click("조건 추가");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "조건 연산" }), { key: "ArrowDown" });
+  expect(screen.queryByRole("option", { name: "상위 %" })).toBeNull();
+  fireEvent.keyDown(screen.getByRole("option", { name: "이상" }), { key: "Enter" });
+  expect(screen.queryByRole("combobox", { name: "기준 열" })).toBeNull();
+  type("55");
+  click("적용");
+  run();
+  expect(applied.having?.[0]).toMatchObject({ valueKey: "sales", value: 55, operator: "gte" });
+  expect(applied.valueFilters).toBeUndefined();
+  expect(applied.path).toEqual(initial.path);
+  expect(applied.depth).toEqual(initial.depth);
+  expect(container.querySelector("output")?.textContent).toBe("[]");
+  click("지역으로");
+  expect(container.querySelector("output")?.textContent).toBe(JSON.stringify([["부산", ["녹차"]]]));
+  click("지역만 보기");
+  expect(button(/지역별 상품 \(집계 결과: 지역\).*55 이상$/).disabled).toBe(true);
+  click(/55 이상 빼기$/);
+  run();
+  expect(applied.having).toBeUndefined();
+});
+
+it("갈래 안의 중간 단계에는 이름과 순위만 허용하고 기존 첫 단계 조건은 삭제만 허용한다", () => {
+  const { spec } = setup({ ...base, axes: [[...base.axes[0], { source: "channel" }], []],
+    path: { rows: ["서울"] }, depth: { rows: 2 }, valueFilters: [{ valueKey: "sales", operator: "gte", value: 20 }] });
+  expect(button(/지역 \(집계 결과: 지역별 상품\).*20 이상$/).disabled).toBe(true);
+  click("조건 추가");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "조건 연산" }), { key: "ArrowDown" });
+  expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(["상위", "하위"]);
+  fireEvent.keyDown(screen.getByRole("option", { name: "상위" }), { key: "Escape" });
+  click("취소");
+  click(/20 이상 빼기$/);
+  expect(spec().valueFilters).toBeUndefined();
 });
 
 it("각 지역 안에서 상품을 매출 순으로 남기고 개수와 순위를 고치거나 취소한다", () => {
@@ -199,6 +264,56 @@ it("열에서도 판매처마다 따로 매출 상위 상품을 고른다", () =
   expect(result().columns.map(c => [c.label, c.children?.map(child => child.label)])).toEqual([
     ["매장", ["홍차"]], ["온라인", ["녹차"]],
   ]);
+});
+
+it("열 표시 변경의 자동 적용을 기다리는 동안 고른 특정 열 조건과 정렬을 유지한다", () => {
+  const display = { options: [{ id: "brackets", label: "괄호", template: "[{label}]" }] };
+  const choices = fields.map(field => field.id === "channel" ? { ...field, display } : field);
+  const change = vi.fn<(next: PivotSpec) => void>();
+  const panel = (spec: PivotSpec) => <PivotConfigPanel spec={spec} fields={choices} result={runClientPivot(data, spec)}
+    conditions="panel" criteria delay={350} onSpecChange={change} />;
+  const column = { shop: "온라인" };
+  const sorted: PivotSpec = { ...base, rowSort: { column, direction: "desc", valueKey: "sales" } };
+  const filtered: PivotSpec = { ...sorted, valueFilters: [{ column, valueKey: "sales", operator: "gte", value: 20 }],
+    prioritySort: [{ column, valueKey: "sales", direction: "asc" }], columnOrder: [column] };
+  vi.useFakeTimers();
+  try {
+    const view = render(panel(base));
+    click("판매처");
+    choose("판매처 표시 형식", "괄호");
+    view.rerender(panel(sorted));
+    view.rerender(panel(filtered));
+    expect(button(/온라인 · .*20 이상$/)).toBeTruthy();
+    expect(change).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(350); });
+    expect(change).toHaveBeenCalledExactlyOnceWith({ ...filtered, axes: [base.axes[0], [{ ...base.axes[1][0], display: { id: "brackets" } }]] });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("숫자 서식의 기본값과 소수 0·2자리, 같은 자릿수의 서로 다른 통화를 구분한다", () => {
+  const numberFormats = [
+    { label: "정수", format: { decimals: 0 } }, { label: "소수 둘째 자리", format: { decimals: 2 } },
+    { label: "달러", format: { decimals: 2, currency: "USD" } }, { label: "유로", format: { decimals: 2, currency: "EUR" } },
+  ];
+  const choices = fields.map(field => field.id === "amount" ? { ...field, numberFormats } : field);
+  const change = vi.fn<(next: PivotSpec) => void>();
+  const panel = (spec: PivotSpec) => <PivotConfigPanel mode="manual" spec={spec} fields={choices} onSpecChange={change} />;
+  const view = render(panel(base));
+  click("금액 합계");
+  const label = "금액 합계 표시 형식";
+  const selected = () => screen.getByRole("combobox", { name: label }).textContent;
+  expect(selected()).toBe("기본");
+  for (const option of [...numberFormats, { label: "기본", format: undefined }]) {
+    choose(label, option.label);
+    expect(selected()).toBe(option.label);
+    click("실행");
+    const next = change.mock.lastCall![0];
+    expect(next.values[0]?.format).toEqual(option.format);
+    view.rerender(panel(next));
+  }
+  expect(change).toHaveBeenCalledTimes(5);
 });
 
 it("편집 중 외부에서 바뀐 조건은 이전 초안으로 덮어쓰지 않는다", () => {

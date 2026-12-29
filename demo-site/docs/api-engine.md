@@ -1,6 +1,6 @@
 # API 참조 — `kokotable/engine`
 
-`kokotable/engine`에서 가져오는 이름 531개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
+`kokotable/engine`에서 가져오는 이름 532개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
 
 렌더러를 만들거나 표를 손으로 조립할 때 쓰는 이름입니다. 조립 훅(`useTableSearch` · `useTableData` · `useGrouping` · `useUrlSync`), 상태 codec, 필터 엔진, 연산자 표, 클라이언트 파이프라인, 소스 어댑터, meta 접근자(`…Of`)가 여기 있습니다. 배열로 [피벗 교차표](guides/pivot.md)를 만들 때는 여기서 `runClientPivot`을 가져옵니다. 안내: [확장 계약 설계](extension-design.md).
 
@@ -7885,7 +7885,7 @@ function pivotParamKey(tableParamKey?: string): string
 
 ### `pivotSpecAtDepth`
 
-함수 · `packages/core/src/pivot/runClientPivot.ts` · 안내: [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기)
+함수 · `packages/core/src/pivot/runClientPivot.ts`
 
 `depth` 를 적용한 명세 — 축을 그 깊이까지 자르고 `depth` 는 뗀다(두 번 불러도 같다).
 클라이언트 계산 · 서버 요청 · 서버 응답 풀이가 모두 이것을 거쳐 두 모드가 같은 축을 센다.
@@ -8591,7 +8591,7 @@ function serverAggregationKeys(registry?: Registry<AggregationDef>): Aggregation
 
 함수 · `packages/core/src/pivot/serverPage.ts` · 안내: [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기)
 
-앱 서버에서 `toServerSpec(pivotSpecAtDepth(spec))`로 받은 전체 long 응답을 `usePagedPivot`의 한 쪽으로 바꾼다.
+앱 서버에서 `toServerPageSpec(spec)`으로 원본 소계까지 받은 전체 long 응답을 `usePagedPivot`의 한 쪽으로 바꾼다.
 조건 · 순위 · 정렬 · 합계는 전체에서 계산하고 첫 행 축의 그룹만 자른다. `page`는 0부터다.
 
 ```ts
@@ -8946,13 +8946,31 @@ function toSelectionSource<T extends RowData>(src: AnySelectionSource<T>): Selec
 
 관련: [`AnySelectionSource`](api-engine.md#anyselectionsource) · [`SelectionSource`](api-engine.md#selectionsource)
 
+### `toServerPageSpec`
+
+함수 · `packages/core/src/pivot/usePivot.ts` · 안내: [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기)
+
+앱 서버에서 페이지를 나누기 전에 요청할 전체 집계. 여러 그룹에 겹치는 원본의 소계도 DB에서 다시 센다.
+
+```ts
+function toServerPageSpec(spec: PivotSpec): PivotSpec & { subtotals: true }
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `spec` | `PivotSpec` | 해당 없음 (필수) | 속성은 [`PivotSpec`](api-kokotable.md#pivotspec) |
+
+반환: `PivotSpec & { subtotals: true }`
+
+관련: [`PivotSpec`](api-kokotable.md#pivotspec)
+
 ### `toServerSpec`
 
 함수 · `packages/core/src/pivot/usePivot.ts` · 안내: [서버 피벗 › usePivot 없이 요청하기](guides/pivot-server.md#usepivot-없이-요청하기)
 
 서버 계약의 피벗 명세 — 백엔드 넷은 `max_pivot_values` 로 열 상한을 읽고(프론트 이름 그대로면 무시돼 상한이 50 으로 돌아갔다),
 집계는 대문자 계약 이름(`"SUM"`)만 받는다. 명세의 `agg: "sum"` 은 여기서 바꾼다.
-값 · having 에 고유 개수가 있으면 `subtotals: true` 를 실어 소계 · 총계 꼭짓점 fact 도 받는다. having 만 쓰는 원본은 값으로 함께 묻는다.
+관계 축을 쓰거나 값 · having 에 고유 개수가 있으면 `subtotals: true` 를 실어 소계 · 총계 꼭짓점 fact 도 받는다. having 만 쓰는 원본은 값으로 함께 묻는다.
 
 ```ts
 function toServerSpec(spec: PivotSpec): PivotSpec
