@@ -1,4 +1,4 @@
-import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { defineColumns, useKokoTable, usePagedPivot, usePivot, type PivotSpec } from "kokotable";
 import { PivotView } from "kokotable/table";
@@ -179,10 +179,11 @@ it("같은 별칭을 재사용하는 중에는 이전 합계의 제목을 유지
   let fail!: (reason: Error) => void;
   const pending = new Promise<never>((_, reject) => { fail = reject; });
   const getPivot = vi.fn().mockResolvedValueOnce(response).mockReturnValueOnce(pending);
+  const onSpecChange = vi.fn();
   function Report({ spec }: { spec: PivotSpec }) {
     const table = useKokoTable({ columns, getRows });
     const pivot = usePivot(table, spec, { fields, getPivot });
-    return <PivotView table={table} fields={fields} spec={spec} pivot={pivot} exportable resultConditions />;
+    return <PivotView table={table} fields={fields} spec={spec} pivot={pivot} exportable resultConditions tableProps={{ spec, onSpecChange, sortable: true, columnDrag: true }} />;
   }
   const view = render(<Report spec={sum} />);
   await screen.findByRole("button", { name: "CSV 내보내기" });
@@ -193,9 +194,53 @@ it("같은 별칭을 재사용하는 중에는 이전 합계의 제목을 유지
     expect(screen.getByText("9.6만원")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "CSV 내보내기" })).toBeNull();
     expect(screen.getByRole("button", { name: /상위 1개 빼기$/ })).toBeTruthy();
+    const table = view.container.querySelector("table")!;
+    expect(table.closest("[inert]")).toBeTruthy();
+    expect(table.querySelector(".koko-header-sort, [draggable=true]")).toBeNull();
+    fireEvent.click(table.querySelector("th")!);
+    expect(onSpecChange).not.toHaveBeenCalled();
   };
   previous();
   fail(new Error("조회 실패"));
   await screen.findByRole("alert");
   previous();
+  fireEvent.click(screen.getByRole("button", { name: /상위 1개 빼기$/ }));
+  expect(onSpecChange).toHaveBeenCalledWith(count);
+});
+
+it("원본 조건만 바뀌어도 앞 결과의 CSV · 복사를 막고 새 조건으로 조회한다", async () => {
+  let fail!: (reason: Error) => void;
+  const pending = new Promise<never>((_, reject) => { fail = reject; });
+  const getPivot = vi.fn().mockResolvedValueOnce(response).mockReturnValueOnce(pending);
+  function Report() {
+    const table = useKokoTable({ columns, getRows });
+    const pivot = usePivot(table, base, { fields, getPivot });
+    return <><button onClick={() => { table.filters.set("item", "2", "equals"); table.apply(); }}>품목 변경</button>
+      <PivotView table={table} fields={fields} pivot={pivot} exportable /></>;
+  }
+  const view = render(<Report />);
+  await screen.findByRole("button", { name: "CSV 내보내기" });
+  fireEvent.click(screen.getByRole("button", { name: "품목 변경" }));
+  await waitFor(() => expect(getPivot).toHaveBeenCalledTimes(2));
+  const locked = () => {
+    expect(view.container.querySelector("table")?.closest("[inert]")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /CSV 내보내기|셀 선택/ })).toBeNull();
+  };
+  locked();
+  fail(new Error("조회 실패"));
+  await screen.findByRole("alert");
+  locked();
+});
+
+it("새 축을 기다리는 동안 앞 표의 축과 깊이는 유지하고 편집 대상만 바꾼다", async () => {
+  const getPivot = vi.fn().mockResolvedValueOnce(response).mockReturnValueOnce(new Promise<never>(() => {}));
+  const { result, rerender } = renderHook((spec: PivotSpec) => usePivot(useKokoTable({ columns, getRows }), spec, { fields, getPivot }), { initialProps: base });
+  await waitFor(() => expect(result.current.status).toBe("ready"));
+  const first = result.current.levels;
+  rerender({ ...base, axes: [[{ source: "region" }, { source: "category" }], []] });
+  await waitFor(() => expect(getPivot).toHaveBeenCalledTimes(2));
+  expect(result.current.levels).toEqual(first);
+  expect(result.current.depth.rows).toBe(1);
+  expect(result.current.requestedPosition?.depth?.rows).toBe(2);
+  expect(result.current.spec?.axes[0][0]?.source).toBe("region");
 });

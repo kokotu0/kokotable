@@ -1,3 +1,4 @@
+import { visibleAnalysis } from "./analysis";
 import { PIVOT_SEPARATOR, contractAggOf, valueKeyOf } from "./axes";
 import { pivotSpecAtDepth, splitPivotPath, type PivotColumnSpec, type PivotResult, type PivotRowNode, type PivotSpec } from "./runClientPivot";
 import type { ColumnTransform } from "./transforms";
@@ -68,11 +69,12 @@ const transformOf = (axis: readonly PivotColumnSpec[]) => (axis[axis.length - 1]
  * @param options - 그릴 값 키(없으면 첫 값) · 모양 · 가로축 · 채운 기간의 이름(결과에 준 `bucketLabel` 과 같은 것).
  */
 export function planChart(result: PivotResult, spec: PivotSpec, options: PivotChartOptions & { valueKey?: string; bucketLabel?: BucketLabel } = {}): PivotChartPlan {
-  const { view } = splitPivotPath(pivotSpecAtDepth(spec));
+  const request = pivotSpecAtDepth(spec);
+  const { view } = splitPivotPath(request);
   const valueKey = options.valueKey ?? result.valueKeys[0]!;
   const value = spec.values.find((v) => valueKeyOf(v) === valueKey) ?? spec.values[0]!;
   const agg = contractAggOf(value.agg);
-  const derived = !!spec.compare || !!value.ratio || (!!value.showAs && value.showAs !== "value");
+  const derived = !!visibleAnalysis(request).compare || !!value.ratio || (!!value.showAs && value.showAs !== "value");
   const additive = !derived && (agg === "SUM" || agg === "COUNT");
 
   // 두 축의 잎 — 행은 트리의 잎(지금 깊이), 열은 leaf 키

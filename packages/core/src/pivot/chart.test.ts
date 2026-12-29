@@ -57,3 +57,12 @@ describe("planChart — 피벗 → 차트 추천", () => {
     }
   });
 });
+
+it("비교 기간을 지나 들어간 갈래에서는 합계 차트의 나머지 계열도 기타에 포함한다", () => {
+  const rows = Array.from({ length: 11 }, (_, i) => ({ at: "2025-01-01", item: "상품", category: `c${i}`, amount: i + 1 }));
+  const spec: PivotSpec = { axes: [[{ source: "at", transform: "year" }, { source: "item" }], [{ source: "category" }]],
+    values: [{ source: "amount", agg: "sum" }], compare: { period: "year", mode: "pct" }, path: { rows: [2025] } };
+  const plan = planChart(runClientPivot(rows, spec), spec);
+  expect(plan.rows.find(row => row.color === "__other__")?.value).toBe(3);
+  expect(plan.rows.reduce((sum, row) => sum + (row.value ?? 0), 0)).toBe(66);
+});

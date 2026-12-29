@@ -58,6 +58,8 @@ def test_conditional_subtotals_follow_axis_cardinality(db: Session) -> None:
     assert facts(db, ["lines.parts.code"], ["amount"], **hint)[()] == [10]
     assert () not in facts(db, ["buyer.name", "lines.qty:sum"], ["lines.qty"], **hint)
     assert () in facts(db, ["buyer.name"], ["amount"], agg="COUNT_DISTINCT", **hint)
+    avg = facts(db, ["buyer.name"], ["amount"], agg="AVG", **hint)
+    assert avg[()] == facts(db, ["buyer.name"], ["amount"], agg="AVG", subtotals=True)[()]
 
 
 def test_conditional_subtotals_keep_the_limit_only_for_actual_rollups(db: Session) -> None:

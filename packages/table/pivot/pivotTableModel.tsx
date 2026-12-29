@@ -143,12 +143,12 @@ export function usePivotTableModel(options: PivotTableModelOptions) {
 
     const drillPath = (axis: "rows" | "columns", node: PivotAxisNode) => {
       const relative = steps[axis].get(node.key);
-      return view && relative && view.path[axis].length + node.depth < view.levels[axis].length - 1 ? relative : undefined;
+      return view && !view.retainedSpec && relative && view.path[axis].length + node.depth < view.levels[axis].length - 1 ? relative : undefined;
     };
     const drill = (axis: "rows" | "columns", node: PivotAxisNode) => {
       const path = drillPath(axis, node);
       const { view } = latest.current;
-      if (path && view) view.setPath(axis, [...view.path[axis], ...path]);
+      if (path && view && !view.retainedSpec) view.setPath(axis, [...view.path[axis], ...path]);
     };
     /** 빈 글자인 값도 이름이 보인다 — 없으면 돋보기와 칩이 무엇인지 알 수 없다 */
     const shownLabel = ({ label }: { label: string }) => label.trim() ? label : ui.emptyOption;

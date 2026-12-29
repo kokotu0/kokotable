@@ -1,4 +1,4 @@
-import { calendarComparison, orderPivotColumns, pivotCriteria, sanitizePivotAnalysis } from "./analysis";
+import { calendarComparison, orderPivotColumns, pivotCriteria, visibleAnalysis } from "./analysis";
 import { columnKey } from "../filters/deriveOperators";
 import { cellText, formatNumberText, hasNumberFormat, numberFormatOf } from "../columns/cellDecor";
 import { columnDataType, flattenColumnDefs, type ColumnMetaSource } from "../columns/read";
@@ -19,18 +19,6 @@ function matches(node: PivotAxisNode, axis: PivotColumnSpec[], format: BucketLab
   const text = filter.text.toLowerCase();
   const shown = relabelBucket(node.label, node.value, node.transform ?? "none", format, underParent(axis[node.depth], axis[node.depth - 1]));
   return [node.label, shown].some((label) => filter.operator === "startsWith" ? label.toLowerCase().startsWith(text) : label.toLowerCase().includes(text));
-}
-
-/** 갈래로 들어가 비교할 기간이 사라지면 계산과 서식에서 함께 뺀다. 원래 설정은 돌아갈 때 쓴다. */
-function visibleAnalysis(view: PivotSpec) {
-  const analysis = sanitizePivotAnalysis(view);
-  if (analysis.compare) {
-    const period = analysis.compare.period === "year" ? "year" : "year_month";
-    const visible = view.axes.some((axis, i) => axis.slice(view.path?.[i === 0 ? "rows" : "columns"]?.length ?? 0)
-      .some(step => step.transform === period));
-    if (!visible) delete analysis.compare;
-  }
-  return analysis;
 }
 
 /** 두 엔진이 막 만든 결과만 고친다. 분모가 바뀌기 전에 자식부터 처리한다. */

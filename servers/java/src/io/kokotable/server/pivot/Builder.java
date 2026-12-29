@@ -52,7 +52,13 @@ public final class Builder {
         if (!spec.path("subtotals_if_many").asBoolean()) return true;
         for (var value : spec.path("values")) {
             if (value.path("agg").asText().equals("COUNT_DISTINCT")) return true;
-            for (var agg : value.path("aggs")) if (agg.asText().equals("COUNT_DISTINCT")) return true;
+            boolean sum = false, count = false;
+            for (var agg : value.path("aggs")) {
+                if (agg.asText().equals("COUNT_DISTINCT")) return true;
+                sum |= agg.asText().equals("SUM");
+                count |= agg.asText().equals("COUNT");
+            }
+            if (value.path("agg").asText().equals("AVG") && value.hasNonNull("aggs") && !(sum && count)) return true;
         }
         for (var condition : spec.path("having")) if (condition.path("agg").asText().equals("COUNT_DISTINCT")) return true;
         return spec.path("sort").path("agg").asText().equals("COUNT_DISTINCT");

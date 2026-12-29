@@ -33,6 +33,10 @@ describe("usePivot — 서버로 보내는 명세", () => {
     const wire = toServerSpec(spec);
     expect(wire).toMatchObject({ subtotals: true, subtotals_if_many: true });
     expect(toServerSpec(wire)).toEqual(wire);
+    const disabled = { ...spec, subtotals: false };
+    expect(toServerSpec(disabled)).toEqual(wire);
+    const avg = { ...spec, values: [{ source: "amount", agg: "avg" as const, aggs: ["AVG"] }] };
+    expect(toServerSpec(avg).values).toEqual([{ source: "amount", agg: "AVG", aggs: ["AVG", "SUM", "COUNT"] }]);
     const strict = { ...spec, subtotals: true };
     expect(toServerSpec(strict)).toEqual({ ...strict, values: [{ source: "amount", agg: "SUM" }] });
     const distinct = toServerSpec({ ...wire, values: [{ source: "amount", agg: "count_distinct" }] });

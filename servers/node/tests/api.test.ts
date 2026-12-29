@@ -385,6 +385,14 @@ describe("피벗", () => {
     const run = (patch: object) => runPivot(seeded.db, orders, { spec: { ...deep, ...patch } });
     expect(await run({ subtotals_if_many: true })).toEqual(await run({ subtotals: false }));
     expect(await detailOf(run({}))).toContain("41개, 최대 35");
+    const avg = (aggs: string[]) => run({ subtotals_if_many: true, axes: [axis("r", 1), []], values: [{ source: "amount", agg: "AVG", aggs }] });
+    const totals = (await avg(["AVG"])).facts.filter(fact => fact.rolled_up?.length);
+    expect(totals).toHaveLength(1);
+    const cells = (await avg(["AVG", "SUM", "COUNT"])).facts;
+    expect(cells.length).toBeGreaterThan(1);
+    expect(cells.every(fact => !fact.rolled_up?.length)).toBe(true);
+    const sum = (key: string) => cells.reduce((total, fact) => total + Number(fact.values[`amount@@${key}`]), 0);
+    expect(totals[0]!.values["amount@@AVG"]).toBeCloseTo(sum("SUM") / sum("COUNT"));
     expect(await detailOf(run({ subtotals_if_many: true, values: [{ agg: "COUNT_DISTINCT", source: "amount" }] }))).toContain("41개, 최대 35");
     expect(await detailOf(run({ subtotals_if_many: true, axes: [[{ source: "items.qty" }], []] }))).toContain("items.qty");
   });

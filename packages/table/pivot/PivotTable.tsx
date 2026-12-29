@@ -132,7 +132,8 @@ export interface PivotTableInternalProps extends PivotTableProps {
 export const PivotTable = replaceable("PivotTable", function PivotTable({ slotProps, components, pivot, result, ...props }: PivotTableInternalProps) {
   const raw = pivot ? pivot.result : result;
   // 앱이 명세를 직접 다루면 그것을, 아니면 `usePivot` 이 든 명세를 쓴다
-  const change = props.onSpecChange ?? pivot?.setSpec;
+  const retained = !!pivot?.retainedSpec;
+  const change = retained ? undefined : props.onSpecChange ?? pivot?.setSpec;
   const latest = pivot?.retainedSpec ?? (props.onSpecChange ? props.spec : pivot?.spec ?? props.spec);
   // 축이 바뀌어 다시 세는 동안에는 앞 결과의 열을 새 명세로 읽을 수 없다. 정렬 · 조건만 바뀌었으면 그대로 쓴다
   const axes = latest && JSON.stringify(expandPivotSpec(latest).axes);
@@ -148,7 +149,9 @@ export const PivotTable = replaceable("PivotTable", function PivotTable({ slotPr
       <RendererBoundary>
         {pivot?.status === "error" && <PivotStatus pivot={pivot} />}
         {shown
-          ? <PivotContent {...props} spec={spec} onSpecChange={spec && change} result={shown} view={pivot} busy={pivot?.status === "refreshing"} ownSpec={!!props.onSpecChange} />
+          ? <PivotContent {...props}
+              {...(retained && { sortable: false, columnDrag: false, onCellClick: undefined, renderHeaderActions: undefined })}
+              spec={spec} onSpecChange={spec && change} result={shown} view={pivot} busy={pivot?.status === "refreshing"} ownSpec={!!props.onSpecChange} />
           : pivot?.status !== "error" && <PivotStatus pivot={pivot} />}
       </RendererBoundary>
     </RendererProvider>
@@ -243,6 +246,7 @@ function PivotContent(props: PivotContentProps) {
     const label = axis === "rows" ? ui.pivotRowDepth : ui.pivotColumnDepth;
     const path = view.path[axis];
     const all = pivotLevelLabels(view.levels[axis], ui);
+    if (view.retainedSpec) return <span>{depthText(axis)}</span>;
     const names = all.slice(path.length);
     const shown = (label: string) => label.trim() ? label : ui.emptyOption;
     const separator = <span aria-hidden className="mr-1 text-muted-foreground">›</span>;
@@ -363,7 +367,7 @@ function PivotContent(props: PivotContentProps) {
     );
   }
   return (
-    <div ref={root} onClickCapture={event => { pressed.current = (event.target as Element).closest("[data-pivot-drill], [data-pivot-path] button"); }}
+    <div ref={root} inert={view?.retainedSpec ? true : undefined} onClickCapture={event => { pressed.current = (event.target as Element).closest("[data-pivot-drill], [data-pivot-path] button"); }}
       className={rootClass(undefined, "flex flex-col gap-2", className)} aria-busy={busy || undefined}>
       {pivot.droppedText !== null && (
         <div className="rounded-md border border-sky-500/40 bg-sky-500/5 px-3 py-1.5 text-xs text-sky-800 dark:text-sky-200">{pivot.droppedText}</div>

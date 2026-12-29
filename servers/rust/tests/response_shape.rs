@@ -156,7 +156,11 @@ async fn pivot_conditional_subtotals_skip_only_scalar_additive_axes() {
     use serde::Deserialize;
     let mut wire = serde_json::to_value(&spec(false, "SUM").spec).unwrap();
     wire["subtotals_if_many"] = json!(true);
-    assert_eq!(kokotable_server::PivotSpec::deserialize(wire).unwrap(), body.spec);
+    assert_eq!(kokotable_server::PivotSpec::deserialize(wire.clone()).unwrap(), body.spec);
+    wire["values"][0] = json!({"source":"amount", "agg":"AVG", "aggs":["AVG"]});
+    assert!(kokotable_server::PivotSpec::deserialize(wire.clone()).unwrap().subtotals);
+    wire["values"][0]["aggs"] = json!(["AVG", "SUM", "COUNT"]);
+    assert!(!kokotable_server::PivotSpec::deserialize(wire).unwrap().subtotals);
     let result = run_pivot(&db, &orders, &body.spec, None).await.unwrap();
     assert!(!result.facts.is_empty() && result.facts.iter().all(|f| f.rolled_up.is_empty()));
     for strict in [spec(false, "SUM"), spec(true, "COUNT_DISTINCT")] {

@@ -160,6 +160,12 @@ class TableQueryTest {
         JsonNode facts = json.valueToTree(TableQuery.pivot(db,table,body,options)).get("facts");
         assertFalse(facts.isEmpty());
         for (var fact : facts) assertFalse(fact.has("rolled_up"));
+        value.put("agg", "AVG");
+        var aggs = value.putArray("aggs").add("AVG");
+        assertThrows(IllegalArgumentException.class, () -> TableQuery.pivot(db,table,body,options));
+        aggs.add("SUM").add("COUNT");
+        assertDoesNotThrow(() -> TableQuery.pivot(db,table,body,options));
+        value.remove("aggs");
         for (boolean conditional : List.of(false,true)) {
             spec.put("subtotals_if_many",conditional);
             value.put("agg",conditional ? "COUNT_DISTINCT" : "SUM");

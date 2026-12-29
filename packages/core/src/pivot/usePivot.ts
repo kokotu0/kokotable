@@ -78,6 +78,8 @@ export interface PivotState {
   readonly spec?: PivotSpec;
   /** 다른 명세로 센 이전 결과가 남아 있을 때 그 결과의 제목과 단위를 결정한 명세. */
   readonly retainedSpec?: PivotSpec;
+  /** 앞 결과를 보여 주는 동안 조건 편집에 사용할 새 요청의 위치. */
+  readonly requestedPosition?: Pick<PivotSpec, "path" | "depth">;
   /** 명세를 바꾼다. 훅에 `onSpecChange` 를 줬으면 그리로 나가고, 없으면 훅이 기억한다. */
   setSpec?(next: PivotSpec): void;
   /** 행 정렬을 바꾼다. `undefined` 면 푼다. */
@@ -314,8 +316,9 @@ export function usePivot<T extends RowData>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, rows, edits, recounts, columns, optionLists, viewKey, seen, bucketLabel]);
   // 요청 캐시에도 앞 응답이 남는다. 별칭이 같아도 집계가 다르면 앞 결과와 그때의 서식을 함께 유지한다.
-  const current = counted.data && (!server || stableKey(counted.data.view) === stableKey(view)) ? counted.data : undefined;
-  const last = useRef<{ scope: string; data: Counted; input: PivotSpec; presented: PivotResult; result: PivotResult }>(undefined);
+  const current = counted.data && (!server || (stableKey(counted.data.view) === stableKey(view)
+    && stableKey(counted.data.where) === stableKey(where))) ? counted.data : undefined;
+  const last = useRef<{ scope: string; data: Counted; input: PivotSpec; levels: PivotState["levels"]; presented: PivotResult; result: PivotResult }>(undefined);
   const previous = !current && last.current?.scope === scope ? last.current : undefined;
   const shown = current ?? previous?.data;
   const shownView = shown?.view ?? view;
@@ -343,9 +346,12 @@ export function usePivot<T extends RowData>(
   const orderKey = stableKey(input.columnOrder);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const result = useMemo(() => previous?.result ?? (presented && orderPivotColumns(presented, { ...spec, columnOrder: input.columnOrder })), [previous, presented, orderKey]);
+  const levels = previous?.levels ?? {
+    rows: spec.axes[0].map(axis => levelName(columns, axis)), columns: spec.axes[1].map(axis => levelName(columns, axis)),
+  };
   useLayoutEffect(() => {
-    if (current && presented && result) last.current = { scope, data: current, input, presented, result };
-  }, [scope, current, input, presented, result]);
+    if (current && presented && result) last.current = { scope, data: current, input, levels, presented, result };
+  }, [scope, current, input, levels, presented, result]);
   const error = (query.error ?? counted.error) as Error | undefined;
   const status = error !== undefined ? "error" : shown === undefined ? "loading" : query.isFetching || !ready ? "refreshing" : "ready";
   return {
@@ -365,8 +371,9 @@ export function usePivot<T extends RowData>(
     }),
     spec: input, setSpec: change, retainedSpec: previous?.input,
     result, status, error, refetch: server ? query.refetch : recount,
-    depth: { rows: view.axes[0].length, columns: view.axes[1].length },
-    levels: { rows: spec.axes[0].map((axis) => levelName(columns, axis)), columns: spec.axes[1].map((axis) => levelName(columns, axis)) },
+    requestedPosition: previous && { path: view.path, depth: { rows: view.axes[0].length, columns: view.axes[1].length } },
+    depth: { rows: shownView.axes[0].length, columns: shownView.axes[1].length },
+    levels,
     path: { rows: renamed(0, shownSteps.rows.slice(0, shownLength.rows)), columns: renamed(1, shownSteps.columns.slice(0, shownLength.columns)) },
     chart: (valueKey, options = {}) => {
       if (!shown) return undefined;
@@ -467,7 +474,7 @@ export function toServerSpec(spec: PivotSpec): PivotSpec {
   // 점만으로는 N:1과 1:N을 구별할 수 없다. 관계를 아는 서버만 소계를 생략하고, 힌트를 모르는 서버는 원본에서 다시 센다.
   const { subtotals_if_many: conditional, ...base } = rest as PivotSpec & { subtotals?: boolean; subtotals_if_many?: boolean };
   const related = rest.axes.some(axis => axis.some(step => step.source.includes(".")));
-  const ifMany = related && !distinct && (base.subtotals === undefined || conditional === true);
+  const ifMany = related && !distinct && (base.subtotals !== true || conditional === true);
   // having 만 쓰는 원본도 받아야 거를 수 있다 — 값으로 함께 묻는다(결과의 값 열은 명세의 values 만)
   const extra = (rest.having ?? [])
     .filter((condition) => !rest.values.some((value) => value.source === condition.source && contractAggOf(value.agg) === contractAggOf(condition.agg)))
@@ -480,9 +487,14 @@ export function toServerSpec(spec: PivotSpec): PivotSpec {
     (column && Object.keys(column).length === colNames.length && colNames.every(name => Object.hasOwn(column, name))))
     ? { value: sorted.source, agg: contractAggOf(sorted.agg), direction: rowSort.direction, ...(column && { column }) }
     : undefined;
+  // 앱이 서버용 aggs를 지정한 평균도 여러 칸에서 가중 평균을 낼 수 있어야 한다.
+  const wireValues = [...rest.values.map(({ showAs: _, format: _format, ...v }) => v), ...extra].map(upper).map(value => {
+    if (value.agg !== "AVG" || !("aggs" in value) || !Array.isArray(value.aggs)) return value;
+    return { ...value, aggs: [...new Set([...value.aggs, "SUM", "COUNT"])] };
+  });
   const wire = {
     ...(sort && { sort }),
-    ...base, values: [...rest.values.map(({ showAs: _, format: _format, ...v }) => v), ...extra].map(upper),
+    ...base, values: wireValues,
     ...(rest.having && { having: rest.having.map(upper) }),
     ...(distinct && { subtotals: true }), ...(ifMany && { subtotals: true, subtotals_if_many: true }),
   };

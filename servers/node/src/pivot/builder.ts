@@ -102,9 +102,10 @@ function validatePivotBody(body: unknown): { request: SourceRequest; spec: Pivot
   validateSpec ??= new Ajv2020({ strict: false }).compile(pivotSpecSchema);
   if (!validateSpec(spec)) throw badRequest("spec: 피벗 스펙이 올바르지 않습니다");
   const input = spec as PivotSpec;
-  // 아래에서 목록을 펼치는 축은 거절한다. 따라서 조건부 소계는 고유 개수에만 필요하다.
+  // 목록 축은 아래에서 거절한다. 고유 개수와 가중치를 모르는 평균은 원본 소계가 필요하다.
   const skip = input.subtotals && input.subtotals_if_many && input.sort?.agg !== "COUNT_DISTINCT"
-    && !input.values.some(v => v.agg === "COUNT_DISTINCT" || v.aggs?.includes("COUNT_DISTINCT"))
+    && !input.values.some(v => v.agg === "COUNT_DISTINCT" || v.aggs?.includes("COUNT_DISTINCT")
+      || (v.agg === "AVG" && v.aggs && (!v.aggs.includes("SUM") || !v.aggs.includes("COUNT"))))
     && !input.having?.some(h => h.agg === "COUNT_DISTINCT");
   const typed = skip ? { ...input, subtotals: false } : input;
   enforcePivotLimits(typed);

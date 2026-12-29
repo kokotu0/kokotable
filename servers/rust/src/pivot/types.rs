@@ -196,14 +196,18 @@ struct WirePivotSpec {
 
 impl From<WirePivotSpec> for PivotSpec {
     fn from(spec: WirePivotSpec) -> Self {
-        // 목록을 펼치는 축은 피벗 빌더에서 거절한다. 고유 개수만 원본 소계가 필요하다.
+        // 목록 축은 빌더에서 거절한다. 고유 개수와 가중치를 모르는 평균은 원본 소계가 필요하다.
         let distinct = AggFunc::CountDistinct;
         let subtotals = spec.subtotals
             && (!spec.subtotals_if_many
-                || spec
-                    .values
-                    .iter()
-                    .any(|v| v.agg == distinct || v.aggs.as_deref().unwrap_or_default().contains(&distinct))
+                || spec.values.iter().any(|v| {
+                    v.agg == distinct
+                        || v.aggs.as_ref().is_some_and(|aggs| {
+                            aggs.contains(&distinct)
+                                || (v.agg == AggFunc::Avg
+                                    && !(aggs.contains(&AggFunc::Sum) && aggs.contains(&AggFunc::Count)))
+                        })
+                })
                 || spec.having.iter().any(|h| h.agg == distinct)
                 || spec.sort.as_ref().is_some_and(|s| s.agg == distinct));
         Self {

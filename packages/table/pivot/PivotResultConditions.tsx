@@ -23,7 +23,7 @@ export interface PivotResultConditionsProps {
 export function positionedConditions(spec: PivotSpec, onSpecChange: (next: PivotSpec) => void, pivot?: PivotState) {
   if (!pivot) return { spec, onSpecChange };
   return {
-    spec: { ...spec, depth: pivot.depth, path: {
+    spec: pivot.requestedPosition ? { ...spec, ...pivot.requestedPosition } : { ...spec, depth: pivot.depth, path: {
       rows: pivot.path.rows.map(step => step.value), columns: pivot.path.columns.map(step => step.value),
     } },
     onSpecChange(next: PivotSpec) {

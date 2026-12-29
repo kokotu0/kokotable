@@ -56,6 +56,18 @@ export function sanitizePivotAnalysis(spec: PivotSpec): PivotSpec {
   return next;
 }
 
+/** 갈래로 들어가 비교할 기간이 사라지면 계산과 서식에서 함께 뺀다. 원래 설정은 돌아갈 때 쓴다. */
+export function visibleAnalysis(view: PivotSpec) {
+  const analysis = sanitizePivotAnalysis(view);
+  if (analysis.compare) {
+    const period = analysis.compare.period === "year" ? "year" : "year_month";
+    const visible = view.axes.some((axis, i) => axis.slice(view.path?.[i === 0 ? "rows" : "columns"]?.length ?? 0)
+      .some(step => step.transform === period));
+    if (!visible) delete analysis.compare;
+  }
+  return analysis;
+}
+
 function columnRefs(result: PivotResult, names: string[]) {
   const refs = new Map<string, PivotColumnRef>();
   function visit(nodes: PivotAxisNode[], path: unknown[]) {
