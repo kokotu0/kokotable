@@ -77,6 +77,48 @@ def test_conditional_subtotals_keep_the_limit_only_for_actual_rollups(db: Sessio
         assert exc.value.status_code == 400 and "41개, 최대 35" in exc.value.detail
 
 
+def test_one_source_counts_what_every_declaration_needs(db: Session) -> None:
+    def run(values, source="amount", **more):
+        values = [{"source": source, "agg": agg, **({"aggs": aggs} if aggs else {}), "alias": agg} for agg, *aggs in values]
+        spec = PivotSpec.model_validate({"axes": [[{"source": "status"}], []], "values": values, **more})
+        return SHIPMENTS.pivot(db, spec)
+
+    def aggs(*args, **more):
+        (meta,) = run(*args, **more).values_meta
+        assert meta.label == args[0][0][0]
+        return [agg.value for agg in meta.available_aggs]
+
+    assert aggs([("SUM", "SUM", "AVG"), ("AVG", "AVG")]) == ["SUM", "AVG", "COUNT"]
+    assert aggs([("SUM", "SUM"), ("MAX",)]) == aggs([("SUM",)])
+    having = [{"source": source, "agg": "MIN", "operator": "gt", "value": 0} for source in ("amount", "buyer.balance")]
+    assert aggs([("SUM", "SUM")], having=having) == ["SUM", "MIN"]
+    # 최솟값은 완료 1 · 대기 3 이다. 정렬이 쓰는 집계가 칸에 없으면 모두 0 으로 같아져 축 값 순서(대기 먼저)가 됐다
+    ordered = run([("SUM", "SUM")], sort={"value": "amount", "agg": "MIN", "direction": "asc"})
+    assert [fact.dim_values["status"] for fact in ordered.facts] == ["완료", "대기"]
+    # 대기 주문에는 구매자가 없다 — 평균은 0 이지만 건수로 실제 0 과 구별한다
+    empty = {fact.dim_values["status"]: fact.values for fact in run([("AVG", "AVG")], "buyer.balance").facts}
+    assert empty["대기"] == {"buyer.balance@@AVG": 0, "buyer.balance@@COUNT": 0}
+    assert empty["완료"]["buyer.balance@@COUNT"] == 2
+
+
+def test_conditional_subtotals_use_the_weights_of_the_whole_source(db: Session) -> None:
+    def run(*values, **more):
+        values = [{"source": "amount", "agg": agg, **({"aggs": aggs} if aggs else {})} for agg, *aggs in values]
+        axes = [[{"source": "buyer.name", "alias": f"{key}{i}"} for i in range(n)] for key, n in (("r", 6), ("c", 5))]
+        hint = {"subtotals": True, "subtotals_if_many": True}
+        return SHIPMENTS.pivot(db, PivotSpec.model_validate({"axes": axes, "values": values, **hint, **more})).facts
+
+    having = [{"source": "amount", "agg": "AVG", "operator": "gt", "value": 0}]
+    for found in (run(("SUM",), ("AVG", "AVG")), run(("AVG", "AVG"), ("SUM", "SUM")), run(("SUM", "SUM"), having=having)):
+        assert found and not any(fact.rolled_up for fact in found)
+    for values, more in [
+        ([("AVG", "AVG"), ("MAX", "MAX")], {}), ([("MAX", "MAX")], {"having": having}), ([("SUM",), ("SUM", "COUNT_DISTINCT")], {}),
+    ]:
+        with pytest.raises(HTTPException) as exc:
+            run(*values, **more)
+        assert "41개, 최대 35" in exc.value.detail
+
+
 # ── 묶기 ──────────────────────────────
 
 

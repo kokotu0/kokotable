@@ -1,14 +1,14 @@
 'use client';
 import { pivotLevelLabels } from "./pivotLevelLabels";
 import { replaceable } from "../replaceable";
-import { Button, useVariants } from "../ui";
+import { useVariants } from "../ui";
 // 피벗 차트 — `pivot.chart()` 의 추천 모양을 CSS · SVG 로 그린다(차트 라이브러리 없음). 값 · 색 · 눈금은 kokotable/renderers/core `usePivotChartModel`.
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { PivotChartMark, PivotChartOptions, PivotChartPlan, PivotResult, PivotState } from "kokotable";
 import { usePivotChartModel, useTableLabels, type PivotChartModel, type PivotChartTick, type PivotSeriesColor } from "kokotable/renderers/core";
 import { cn } from "../../renderers/core/src/elements/controls";
-import { AlertCircleIcon, ArrowUpDownIcon } from "../icons";
-import { PivotTable, type PivotTableProps } from "./PivotTable";
+import { ArrowUpDownIcon } from "../icons";
+import { PivotStatus, PivotTable, type PivotTableProps } from "./PivotTable";
 
 /** `PivotChart` 의 props — `pivot` 이나 이미 만든 추천(`plan`) 하나를 준다. */
 export interface PivotChartProps extends PivotChartOptions {
@@ -61,25 +61,16 @@ export const PivotChart = replaceable("PivotChart", function PivotChart({
   useLayoutEffect(() => {
     onResolvedMark?.(model.mark === "empty" ? undefined : model.mark);
   }, [model.mark, onResolvedMark]);
-  // 오류 — 앞 결과가 있으면 그 위에(표와 같다)
-  const failed = pivot?.status === "error" ? (
-    <div role="alert" data-koko-pivot-status="error" className="flex flex-wrap items-center gap-2 py-3 text-sm">
-      <AlertCircleIcon className="text-destructive" />
-      <span>{ui.loadFailed}{pivot.error?.message ? ` — ${pivot.error.message}` : ""}</span>
-      <Button variant="outline" size="sm" onClick={pivot.refetch}>{ui.retry}</Button>
-    </div>
-  ) : null;
-  if (pivot && !pivot.result) {
-    if (failed) return failed;
-    return <div role="status" data-koko-pivot-status="loading" className="py-10 text-center text-sm text-muted-foreground">{ui.loading}</div>;
-  }
+  if (pivot && !pivot.result) return <PivotStatus pivot={pivot} />;
+  // 원본 표를 쓰는 히트맵은 그 표에서 오류와 복구 수단을 한 번만 그린다.
+  const native = model.mark === "heatmap" && !plan?.explicit && plan?.x.axis === "columns";
   return (
     <figure
       aria-label={ui.pivotChart} data-koko-pivot-chart={model.mark} aria-busy={pivot?.status === "refreshing" || undefined}
       className={cn("relative m-0 flex min-w-0 flex-col gap-3", className)}
     >
-      {failed}
-      <Legend model={model} pivot={pivot} x={plan?.x.axis ?? x} onSwap={onSwap} />
+      {!native && pivot?.status === "error" && <PivotStatus pivot={pivot} />}
+      <Legend model={model} pivot={pivot} x={plan?.x.axis ?? x} onSwap={pivot?.retainedSpec ? undefined : onSwap} />
       <ChartBody model={model} orientation={orientation} pivot={pivot} plan={plan} valueKey={valueKey} height={height} maxHeight={maxHeight} heatmapProps={heatmapProps} />
       {model.notes.length > 0 && (
         <figcaption className="flex flex-col gap-0.5 text-xs text-muted-foreground" data-koko-chart-notes="">
@@ -103,9 +94,15 @@ function ChartBody({ model, pivot, plan, orientation, valueKey, height, maxHeigh
       return <div role="status" className="py-10 text-center text-sm text-muted-foreground">{ui.pivotChartEmpty}</div>;
     case "heatmap":
       // 가로축 눈금을 열로 놓는다. 원래 표와 같은 방향의 자동 히트맵은 단계와 합계도 살린다.
-      return pivot && !plan?.explicit && plan?.x.axis === "columns"
-        ? <PivotTable renderLabel={model.renderLabel} {...heatmapProps} pivot={pivot} valueKey={valueKey} heatmap />
-        : <PivotTable renderLabel={model.renderLabel} {...heatmapProps} result={{ ...heatmapResult(model, valueKey ?? pivot?.result?.valueKeys[0]), formatValue: pivot?.result?.formatValue, showAs: pivot?.result?.showAs }} valueKey={valueKey} heatmap showTotal={false} />;
+      if (pivot && !plan?.explicit && plan?.x.axis === "columns") {
+        return <PivotTable renderLabel={model.renderLabel} {...heatmapProps} pivot={pivot} valueKey={valueKey} heatmap />;
+      }
+      const result = { ...heatmapResult(model, valueKey ?? pivot?.result?.valueKeys[0]),
+        formatValue: pivot?.result?.formatValue, showAs: pivot?.result?.showAs };
+      // 가공한 표에는 pivot을 넘기지 않으므로 이전 결과의 조작을 여기서 막는다.
+      if (pivot?.retainedSpec) return <div inert><PivotTable renderLabel={model.renderLabel} result={result}
+        valueKey={valueKey} heatmap showTotal={false} sortable={false} columnDrag={false} /></div>;
+      return <PivotTable renderLabel={model.renderLabel} {...heatmapProps} result={result} valueKey={valueKey} heatmap showTotal={false} />;
     case "line": case "area": case "stackedArea":
       return <LineChart model={model} height={height} />;
     default:

@@ -695,6 +695,8 @@ export interface KokoUiLabels {
   pivotDrill: string;
   /** 자세히 보는 갈래의 칩을 눌러 나갈 때의 도움말. */
   pivotDrillUp?: string;
+  /** 깊이 · 갈래 조회 실패 시 마지막으로 조회한 위치로 복구. */
+  pivotRestorePosition?: string;
   /** 임베드 모양 맨 아래 링크 — 새 창에서 원본 표를 연다 */
   embedOpen: string;
   /** 피벗에 값 열이 없을 때 문구. */
@@ -832,6 +834,8 @@ export interface KokoUiLabels {
   pivotChartEmpty: string;
   pivotChartHeatmap: string;
   pivotChartFolded: (count: number) => string;
+  /** 더할 수 없어 차트에 표시하지 않은 갈래. */
+  pivotChartOmitted?: (count: number) => string;
   pivotChartOther: string;
   pivotChartNoteNotAdditive: string;
   pivotChartNoteOrdered: string;
@@ -1237,6 +1241,7 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
   pivotAxisEmpty: "전체로 셉니다",
   pivotDrill: "자세히 보기",
   pivotDrillUp: "자세히 보기 끝내기",
+  pivotRestorePosition: "이전 조회 위치로 복구",
   embedOpen: "원본에서 열기",
   pivotNoValue: "표시할 집계 값이 없습니다",
   pivotColumnsDropped: (n) => `열이 많아 ${n}개를 제외했습니다 — 상한을 올리거나 조건을 좁혀 주세요`,
@@ -1356,6 +1361,7 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
   pivotChartEmpty: "그릴 값이 없습니다",
   pivotChartHeatmap: "갈래가 많아 차트 대신 표의 칸 색칠로 보여 줍니다",
   pivotChartFolded: (n) => `작은 갈래 ${n}개는 기타로 접었습니다`,
+  pivotChartOmitted: (n) => `작은 갈래 ${n}개는 합산할 수 없어 차트에서 제외했습니다`,
   pivotChartOther: "기타",
   pivotChartNoteNotAdditive: "이 값은 더할 수 없어 쌓지 않고 나란히 그립니다",
   pivotChartNoteOrdered: "색이 순서 있는 갈래(기간 · 구간)라 쌓지 않고 견주어 그립니다",
@@ -1425,7 +1431,7 @@ export function periodLabel(ui: Partial<KokoUiLabels>, token: string): string {
 const ADDED_UI_KEYS = [
   "pivotDisplay", "pivotDisplayDefault", "pivotDisplayCustom", "pivotNumberFormat", "pivotCalculation", "pivotScale", "pivotConditions",
   "loadedRows", "loadMoreRows", "loadMoreFailed", "allRowsLoaded",
-  "exportPage", "exportAll", "exportFailed", "bucketLabel", "pivotDrillUp",
+  "exportPage", "exportAll", "exportFailed", "bucketLabel", "pivotDrillUp", "pivotRestorePosition", "pivotChartOmitted",
 ] as const;
 type ResolvedUiLabels = KokoUiLabels & Required<Pick<KokoUiLabels, (typeof ADDED_UI_KEYS)[number]>>;
 

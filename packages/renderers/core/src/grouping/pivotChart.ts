@@ -143,7 +143,7 @@ export function usePivotChartModel({ plan, result, valueKey, formatValue, series
   }
   const ticks: PivotChartTick[] = plan.ticks.map((t) => {
     const values = byTick.get(t.key) ?? series.map(() => null);
-    const short = t.key === "__other__" ? ui.pivotChartOther : t.key === "" ? ui.pivotAll : t.label;
+    const short = t.other ? ui.pivotChartOther : t.key === "" ? ui.pivotAll : t.label;
     return {
       key: t.key, short, label: t.band ? `${t.band} ${short}` : short, values,
       total: values.reduce<number>((sum, v) => sum + (v ?? 0), 0),
@@ -187,8 +187,11 @@ export function usePivotChartModel({ plan, result, valueKey, formatValue, series
   else if (plan.noteKind === "stackedNotAdditive") notes.push(ui.pivotChartNoteStackedNotAdditive);
   else if (plan.noteKind === "stackedOrdered") notes.push(ui.pivotChartNoteStackedOrdered);
   else if (plan.note) notes.push(plan.note);
-  const folded = plan.folded.ticks + plan.folded.series;
+  const folded = (plan.ticks.some(t => t.other) ? plan.folded.ticks : 0)
+    + (plan.series.some(s => s.other) ? plan.folded.series : 0);
+  const omitted = plan.folded.ticks + plan.folded.series - folded;
   if (folded > 0) notes.push(ui.pivotChartFolded(folded));
+  if (omitted > 0) notes.push(ui.pivotChartOmitted(omitted));
 
   return {
     mark, series, ticks, domain, axisTicks, legend: series.length > 1, notes, format, formatAxis,

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { defineColumns, useKokoTable, usePagedPivot, usePivot, type PivotSpec } from "kokotable";
-import { PivotView } from "kokotable/table";
+import { PivotChart, PivotTable, PivotView } from "kokotable/table";
 import { runClientPivot, sanitizePivotSpec } from "kokotable/engine";
 import { pivotSpecKey, usePivotConfig, type PivotField } from "kokotable/renderers/core";
 
@@ -243,4 +243,77 @@ it("새 축을 기다리는 동안 앞 표의 축과 깊이는 유지하고 편�
   expect(result.current.depth.rows).toBe(1);
   expect(result.current.requestedPosition?.depth?.rows).toBe(2);
   expect(result.current.spec?.axes[0][0]?.source).toBe("region");
+});
+
+it.each(["깊이", "갈래"])("단독 표에서 %s 조회가 실패하면 이전에 조회한 위치로 복구한다", async kind => {
+  const spec: PivotSpec = { ...base, axes: [[{ source: "item" }, { source: "amount" }], []], depth: { rows: 1 } };
+  const getPivot = vi.fn(async ({ spec }: { spec: PivotSpec }) => {
+    if (spec.axes[0].length === 2) throw new Error("소계 한도");
+    return response;
+  });
+  function Report() {
+    const pivot = usePivot(useKokoTable({ columns, getRows }), spec, { fields, getPivot });
+    return <><button onClick={() => kind === "깊이" ? pivot.setDepth({ rows: 2 })
+      : pivot.setPath("rows", [{ value: "1", label: "동명" }])}>이동</button><PivotTable pivot={pivot} /></>;
+  }
+  const view = render(<Report />);
+  await screen.findByText("96,000");
+  fireEvent.click(screen.getByText("이동"));
+  const restore = await screen.findByRole("button", { name: "이전 조회 위치로 복구" });
+  expect(restore.closest("[inert]")).toBeNull();
+  expect(view.container.querySelector("table")?.closest("[inert]")).toBeTruthy();
+  fireEvent.click(restore);
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  await waitFor(() => expect(view.container.querySelector("table")!.closest("[inert]")).toBeNull());
+  expect(screen.getByText("96,000")).toBeTruthy();
+  expect(getPivot.mock.calls.filter(([body]) => body.spec.axes[0].length === 2)).toHaveLength(1);
+});
+
+it.each([false, true])("원본 조회 중 편집한 조건은 같은 위치의 응답 뒤에도 적용된다 (행 갈래: %s)", async drilled => {
+  const spec: PivotSpec = drilled ? { ...base, axes: [[{ source: "item" }, { source: "amount" }], []], path: { rows: ["1"] } } : base;
+  const data = drilled ? { ...response, dimensions: [...response.dimensions, { source: "amount", label: "매출액", values: [{ raw: 34000, label: "34000" }] }],
+    facts: [{ dim_values: { item: "1", amount: 34000 }, values: { "amount@@SUM": 34000 } }] } : response;
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const getPivot = vi.fn().mockResolvedValueOnce(data).mockImplementationOnce(async () => { await pending; return data; });
+  const onSpecChange = vi.fn();
+  function Report() {
+    const table = useKokoTable({ columns, getRows });
+    const pivot = usePivot(table, spec, { fields, getPivot, onSpecChange });
+    return <><button onClick={() => { table.filters.set("item", "1", "equals"); table.apply(); }}>원본 변경</button>
+      <PivotView table={table} fields={fields} pivot={pivot} exportable resultConditions /></>;
+  }
+  render(<Report />);
+  await screen.findByRole("button", { name: "CSV 내보내기" });
+  fireEvent.click(screen.getByText("원본 변경"));
+  await waitFor(() => expect(getPivot).toHaveBeenCalledTimes(2));
+  fireEvent.click(screen.getByRole("button", { name: "조건 추가" }));
+  await act(async () => release());
+  await screen.findByRole("button", { name: "CSV 내보내기" });
+  fireEvent.click(screen.getByRole("button", { name: "적용" }));
+  expect(onSpecChange).toHaveBeenCalledTimes(1);
+  expect(onSpecChange.mock.calls[0]![0].path).toEqual(spec.path);
+});
+
+it("다음 페이지를 기다리는 가공 히트맵은 이전 셀과 정렬 콜백을 차단한다", async () => {
+  const spec: PivotSpec = { ...base, axes: [[{ source: "item" }], [{ source: "amount" }]] };
+  const all = runClientPivot(rows, spec);
+  const onSpecChange = vi.fn(), onCellClick = vi.fn();
+  const getPage = vi.fn().mockResolvedValueOnce({ result: { ...all, rows: [all.rows[0]] }, groupCount: 2 })
+    .mockReturnValueOnce(new Promise<never>(() => {}));
+  function Report() {
+    const { pivot, setPage } = usePagedPivot({ key: "heatmap", spec, pageSize: 1, onSpecChange, getPage });
+    return <><button onClick={() => setPage(1)}>다음 쪽</button>
+      <PivotChart pivot={pivot} mark="heatmap" heatmapProps={{ onSpecChange, spec, onCellClick }} /></>;
+  }
+  const view = render(<Report />);
+  await screen.findByRole("table");
+  fireEvent.click(screen.getByText("다음 쪽"));
+  await waitFor(() => expect(getPage).toHaveBeenCalledTimes(2));
+  const table = view.container.querySelector("table")!;
+  expect(table.closest("[inert]")).toBeTruthy();
+  fireEvent.click(table.querySelector("td")!);
+  fireEvent.click(table.querySelector("th")!);
+  expect(onSpecChange).not.toHaveBeenCalled();
+  expect(onCellClick).not.toHaveBeenCalled();
 });

@@ -159,7 +159,7 @@ export const PivotTable = replaceable("PivotTable", function PivotTable({ slotPr
 });
 
 /** 결과가 없을 때 — 세는 중, 또는 오류와 '다시 시도'(앞 결과가 있으면 그 위에) */
-function PivotStatus({ pivot }: { pivot?: PivotState }) {
+export function PivotStatus({ pivot }: { pivot?: PivotState }) {
   const ui = useTableLabels().ui;
   if (pivot?.status === "error") {
     return (
@@ -167,6 +167,7 @@ function PivotStatus({ pivot }: { pivot?: PivotState }) {
         <AlertCircleIcon className="text-destructive" />
         <span>{ui.loadFailed}{pivot.error?.message ? ` — ${pivot.error.message}` : ""}</span>
         <Button variant="outline" size="sm" onClick={pivot.refetch}>{ui.retry}</Button>
+        {pivot.restorePosition && <Button variant="outline" size="sm" onClick={pivot.restorePosition}>{ui.pivotRestorePosition}</Button>}
       </div>
     );
   }

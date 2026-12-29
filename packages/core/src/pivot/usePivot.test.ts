@@ -44,6 +44,24 @@ describe("usePivot — 서버로 보내는 명세", () => {
     expect(distinct).not.toHaveProperty("subtotals_if_many");
   });
 
+  it("같은 원본의 선언마다 다른 aggs 와 having 이 쓰는 집계를 합쳐 첫 선언부터 싣는다", () => {
+    const value = (agg: string, aggs?: string[]) => ({ source: "amount", agg, ...(aggs && { aggs }) });
+    const wire = (values: object[], having?: object[]) => {
+      const spec = toServerSpec({ axes: [[{ source: "region" }], []], values: [...values, { source: "idx", agg: "COUNT" }], ...(having && { having }) } as never);
+      expect(toServerSpec(spec)).toEqual(spec);
+      expect(spec.values).toContainEqual({ source: "idx", agg: "COUNT" });
+      return spec.values.filter(v => v.source === "amount");
+    };
+    const all = ["SUM", "AVG", "COUNT"];
+    expect(wire([value("sum", ["SUM", "AVG"]), value("avg", ["AVG"])])).toEqual([value("SUM", all), value("AVG", all)]);
+    const having = [{ source: "amount", agg: "avg", operator: "gt", value: 0 }];
+    expect(wire([value("sum", ["SUM"])], having)).toEqual([value("SUM", all), value("AVG", all)]);
+    // aggs 를 생략한 값이 있으면 첫 선언만 읽는 서버도 모든 집계를 돌려준다
+    expect(wire([value("sum"), value("avg", ["AVG"])])).toEqual([value("SUM"), value("AVG", all)]);
+    expect(wire([value("sum", ["SUM", "COUNT_DISTINCT"]), value("max")])).toEqual([value("SUM"), value("MAX", ["SUM", "COUNT_DISTINCT", "MAX"])]);
+    expect(wire([value("sum")], having)).toEqual([value("SUM"), value("AVG")]);
+  });
+
   it("having 이 고유 개수면 subtotals 를 싣고, having 만 쓰는 원본은 값으로 함께 묻는다", () => {
     const wire = toServerSpec({
       axes: [[{ source: "region" }], [{ source: "status" }]],

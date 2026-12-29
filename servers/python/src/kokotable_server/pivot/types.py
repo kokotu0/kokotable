@@ -331,6 +331,27 @@ class PivotSpec(BaseModel):
     def columns(self) -> List[ColumnSpec]:
         return self.axes[1]
 
+    def value_needs(self) -> Dict[str, Tuple[bool, List[AggFunc]]]:
+        """원본 열마다 셀 집계 — `{열: (그 열이 받는 집계를 모두 세는가, 꼭 셀 집계)}`.
+
+        같은 열의 선언 · HAVING · 정렬이 쓰는 것을 합친다. `aggs` 를 생략한 선언이 하나라도 있으면 모두 센다.
+        """
+        every: Dict[str, bool] = {}
+        needed: Dict[str, Dict[AggFunc, None]] = {}  # 순서를 지키는 집합
+        for v in self.values:
+            every[v.source] = every.get(v.source, False) or v.aggs is None
+            aggs = v.aggs or []
+            needed.setdefault(v.source, {}).update(dict.fromkeys(aggs if v.agg in aggs else [v.agg, *aggs]))
+        used = [(h.source, h.agg) for h in self.having] + ([(self.sort.value, self.sort.agg)] if self.sort else [])
+        for source, agg in used:
+            if source in needed:
+                needed[source][agg] = None
+        for aggs in needed.values():
+            # 값이 모두 NULL 인 칸도 평균을 0 으로 싣는다. 건수가 있어야 화면이 실제 0 과 구별한다
+            if AggFunc.AVG in aggs:
+                aggs[AggFunc.COUNT] = None
+        return {source: (every[source], list(aggs)) for source, aggs in needed.items()}
+
     @model_validator(mode="after")
     def validate_spec(self):
         if not self.values:

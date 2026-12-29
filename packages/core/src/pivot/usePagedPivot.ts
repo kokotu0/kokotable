@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sanitizePivotSpec } from "../addons/preset";
 import { orderPivotColumns, sanitizePivotAnalysis } from "./analysis";
 import { planChart } from "./chart";
@@ -63,14 +63,20 @@ export function usePagedPivot(options: PagedPivotOptions) {
   const page = position.id === id ? position.page : 0;
   const [revision, reload] = useState(0);
   const token = stableKey([id, page, revision]);
-  const [response, setResponse] = useState<{ token: string; shape: string; data?: PivotPage; error?: Error }>();
+  const [response, setResponse] = useState<{ token: string; data?: PivotPage; error?: Error }>();
   const distinct = new Set(spec.values.map(valueKeyOf));
   const allowed = distinct.size > 0 && distinct.size === spec.values.length && Number.isSafeInteger(pageSize) && pageSize > 0 && (can?.("query", spec) ?? true);
   const current = allowed && response?.token === token ? response : undefined;
   // 페이지 · 정렬 · 조건만 바뀌면 일반 표처럼 앞 결과를 둔 채 다시 받는다. 자료나 권한(key), 축과 값이 바뀌면 앞 결과를 보이지 않는다
   const shape = stableKey([key, query.axes, query.values, spec.path, spec.depth, spec.compare]);
-  const shown = current ?? (allowed && response?.shape === shape && response.data ? response : undefined);
-  const count = shown?.data?.groupCount;
+  const last = useRef<{ shape: string; spec: PivotSpec; result: PivotResult; groupCount: number }>(undefined);
+  const retained = !current?.data && allowed && last.current?.shape === shape ? last.current : undefined;
+  // 축 깊이만 바꾼 실패는 표를 잘못된 축으로 다시 그리지 않고 마지막 성공 위치로 돌아갈 수 있게 한다.
+  const { path: _path, depth: _depth, ...unpositioned } = query;
+  const positionKey = stableKey([key, unpositioned]);
+  const lastPosition = useRef<Pick<PivotSpec, "path" | "depth"> & { key: string }>(undefined);
+  const prior = allowed && lastPosition.current?.key === positionKey ? lastPosition.current : undefined;
+  const count = current?.data?.groupCount ?? retained?.groupCount;
   const pageCount = count === undefined ? 0 : Math.ceil(count / pageSize);
   const setPage = (next: number) => {
     if (Number.isInteger(next) && next >= 0 && next < pageCount) move({ id, page: next });
@@ -92,9 +98,9 @@ export function usePagedPivot(options: PagedPivotOptions) {
         if (!data.result.colTotals || !data.result.grandTotal) throw new Error("서버 합계가 필요합니다.");
         if (!Number.isSafeInteger(data.groupCount) || data.groupCount < 0) throw new Error("전체 그룹 수가 올바르지 않습니다.");
         if (page && page * pageSize >= data.groupCount) move({ id, page: 0 });
-        else setResponse({ token, shape, data });
+        else setResponse({ token, data });
       } catch (reason) {
-        if (!signal.aborted) setResponse({ token, shape, error: reason instanceof Error ? reason : new Error(String(reason)) });
+        if (!signal.aborted) setResponse({ token, error: reason instanceof Error ? reason : new Error(String(reason)) });
       }
     }
     void load();
@@ -103,7 +109,7 @@ export function usePagedPivot(options: PagedPivotOptions) {
 
   // 열 순서는 다시 조회하지 않고 받은 결과만 재배치한다
   const orderKey = stableKey(columnOrder);
-  const received = shown?.data?.result;
+  const received = current?.data?.result;
   const view = pivotSpecAtDepth(spec);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const labeled = useMemo(() => received && relabelPivot(orderPivotColumns(received, spec), bucketLabel, splitPivotPath(view).view.axes), [received, orderKey, bucketLabel]);
@@ -112,7 +118,13 @@ export function usePagedPivot(options: PagedPivotOptions) {
     const formatted = withValueFormats(data, view);
     return options.fields ? displayPivot(formatted, spec, options.fields) : formatted;
   };
-  const result = useMemo(() => labeled && present(labeled), [labeled, options.fields, displayKey]);
+  const result = useMemo(() => labeled && present(labeled), [labeled, options.fields, displayKey]) ?? retained?.result;
+  useLayoutEffect(() => {
+    if (current?.data && result) last.current = { shape, spec, result, groupCount: current.data.groupCount };
+    else if (!retained) last.current = undefined;
+    if (current?.data) lastPosition.current = { key: positionKey, path: spec.path, depth: spec.depth };
+    else if (!prior) lastPosition.current = undefined;
+  }, [current, result, shape, spec, retained, prior, positionKey]);
   const axes = expandPivotSpec(spec).axes;
   const path = (values?: readonly unknown[]) => (values ?? []).map(value => ({ value, label: String(value ?? "") }));
   const labels = (index: 0 | 1) => axes[index].map(a => a.alias ?? a.source);
@@ -125,7 +137,9 @@ export function usePagedPivot(options: PagedPivotOptions) {
   const pivot: PivotState = {
     status: error ? "error" : current ? "ready" : result ? "refreshing" : "loading", result, error,
     refetch: () => reload(n => n + 1),
-    spec, setSpec: change,
+    spec, setSpec: change, retainedSpec: retained?.spec,
+    restorePosition: error && prior && stableKey([prior.path, prior.depth]) !== stableKey([spec.path, spec.depth])
+      ? () => change({ ...spec, path: prior.path, depth: prior.depth }) : undefined,
     levels: { rows: labels(0), columns: labels(1) },
     path: { rows: path(view.path?.rows), columns: path(view.path?.columns) },
     depth: { rows: view.axes[0].length, columns: view.axes[1].length },
@@ -141,15 +155,15 @@ export function usePagedPivot(options: PagedPivotOptions) {
       ...spec, values: spec.values.map(value => valueKeyOf(value) === key ? { ...value, showAs } : value),
     }),
     setPath: (axis, steps) => change({ ...spec, path: { ...spec.path, [axis]: steps.map(step => step.value) } }),
-    chart: (valueKey, settings) => result && planChart(result, view, { ...settings, valueKey, bucketLabel }),
+    chart: (valueKey, settings) => result && planChart(result, retained ? pivotSpecAtDepth(retained.spec) : view, { ...settings, valueKey, bucketLabel }),
     cellFilter: (row, leaf) => {
-      if (!result) return null;
+      if (!result || retained) return null;
       const rows = row === null ? [] : valuesByKey(result.rows).get(row);
       const cols = leaf === null ? [] : valuesByKey(result.columns).get(leaf);
       return rows && cols ? pivotCellStages(view.axes, [...view.path?.rows ?? [], ...rows], [...view.path?.columns ?? [], ...cols]) : null;
     },
     paging: {
-      page, pageSize, pageCount, groupCount: count, setPage, setPageSize, can: action => allowed && can?.(action, spec) !== false,
+      page, pageSize, pageCount, groupCount: count, setPage, setPageSize, can: action => allowed && (action === "query" || !!current?.data) && can?.(action, spec) !== false,
       fetchAll: options.getAll && (async signal => {
         if (!allowed || !current?.data) throw new Error("조회가 끝나지 않았습니다.");
         const full = await options.getAll!({ spec: query, signal });

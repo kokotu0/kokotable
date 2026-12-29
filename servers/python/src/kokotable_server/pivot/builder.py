@@ -120,11 +120,11 @@ class PivotBuilder:
             group_exprs.append(self._axis(cs, self._cte.c))
 
         # ── SELECT: dim 컬럼 + value agg 컬럼 ───────────────────────
-        unique_vals = self._unique_values()
+        value_aggs = self._value_aggs()
         if spec.sort:
             self._validate_agg(spec.sort.value, spec.sort.agg)
         sort_column = self._sort_column(self._cte.c)
-        aggs = [(v.source, agg_fn) for v in unique_vals for agg_fn in self._resolve_aggs_for_value(v)]
+        aggs = [(source, agg_fn) for source, agg_fns in value_aggs.items() for agg_fn in agg_fns]
         for source, agg_fn in aggs:
             self._validate_agg(source, agg_fn)
 
@@ -192,7 +192,7 @@ class PivotBuilder:
         rows = fetch(level(list(range(len(group_exprs))), page_cond))
 
         # ── Fact 목록 생성 ────────────────────────────────────────────
-        facts = [self._fact(row, all_col_specs, unique_vals) for row in rows]
+        facts = [self._fact(row, all_col_specs, aggs) for row in rows]
 
         if spec.rows and spec.sort is not None:
             facts = self._sort_facts(facts, page_keys, {name: key for name, (_, key) in sort_column.items()})
@@ -206,7 +206,7 @@ class PivotBuilder:
                 kept_specs = [all_col_specs[i] for i in kept]
                 folded = [cs.result_name for i, cs in enumerate(all_col_specs) if i not in kept]
                 for row in fetch(level(kept, page_cond)):
-                    fact = self._fact(row, kept_specs, unique_vals)
+                    fact = self._fact(row, kept_specs, aggs)
                     fact.rolled_up = folded
                     rolled.append(fact)
 
@@ -264,10 +264,9 @@ class PivotBuilder:
 
         # ── ValueMeta 생성 ────────────────────────────────────────────
         values_meta: List[ValueMeta] = []
-        for v in unique_vals:
-            aggs = self._resolve_aggs_for_value(v)
+        for v in self._unique_values():
             v_label = v.alias or col_display_names.get(v.source, v.source)
-            values_meta.append(ValueMeta(source=v.source, label=v_label, available_aggs=aggs))
+            values_meta.append(ValueMeta(source=v.source, label=v_label, available_aggs=value_aggs[v.source]))
 
         total_source_rows = self._count_total_rows()
 
@@ -298,7 +297,7 @@ class PivotBuilder:
             val = None
         return val
 
-    def _fact(self, row, col_specs, unique_vals) -> Fact:
+    def _fact(self, row, col_specs, aggs: List[Tuple[str, AggFunc]]) -> Fact:
         """SQL 결과 한 줄 → Fact. 축 값은 JSON 에 맞게 고르고, 값은 수(없으면 0)로 싣는다."""
         row_dict = row._mapping if hasattr(row, "_mapping") else dict(zip(row.keys(), row))
         dim_values: Dict[str, Any] = {}
@@ -306,13 +305,12 @@ class PivotBuilder:
             dim_values[cs.result_name] = self._axis_value(val)
 
         values: Dict[str, float] = {}
-        for v in unique_vals:
-            for agg_fn in self._resolve_aggs_for_value(v):
-                key = f"{v.source}@@{agg_fn.value}"
-                raw_val = row_dict.get(key, 0)
-                num = float(raw_val) if raw_val is not None else 0.0
-                # 소스에 NaN 이 있으면 집계 결과도 NaN 으로 전파됨 — JSON 직렬화 불가라 0 처리
-                values[key] = num if math.isfinite(num) else 0.0
+        for source, agg_fn in aggs:
+            key = f"{source}@@{agg_fn.value}"
+            raw_val = row_dict.get(key, 0)
+            num = float(raw_val) if raw_val is not None else 0.0
+            # 소스에 NaN 이 있으면 집계 결과도 NaN 으로 전파됨 — JSON 직렬화 불가라 0 처리
+            values[key] = num if math.isfinite(num) else 0.0
 
         return Fact(dim_values=dim_values, values=values)
 
@@ -430,8 +428,7 @@ class PivotBuilder:
         return sorted(facts, key=sort_key)
 
     def _unique_values(self) -> List[ValueSpec]:
-        """source 기준 dedup. multi-agg 자동 확장이 모든 agg 컬럼을 한 번에 SELECT 하므로
-        같은 source 의 ValueSpec 가 여러 개여도 컬럼이 중복될 뿐이다. 첫 ValueSpec 만 유지."""
+        """source 기준 dedup — 이름과 자리는 첫 ValueSpec 을 따른다. 셀 집계는 `_value_aggs` 가 모든 선언에서 합친다."""
         assert self._spec is not None
         seen: set = set()
         out: List[ValueSpec] = []
@@ -442,23 +439,13 @@ class PivotBuilder:
             out.append(v)
         return out
 
-    def _resolve_aggs_for_value(self, v: ValueSpec) -> List[AggFunc]:
-        """ValueSpec 의 effective agg 목록 결정.
-
-        - v.aggs 가 지정된 경우: 그 목록을 사용 (spec-level 제한).
-        - v.aggs 가 None 인 경우: 컬럼 타입 기반 available_aggs 전체 사용 (multi-agg 자동).
-        두 경우 모두 v.agg (default agg) 는 목록에 반드시 포함되도록 보장한다.
-        """
-        if v.aggs is not None:
-            agg_list = list(v.aggs)
-        else:
-            agg_list = list(self._get_value_aggs(v.source))
-
-        # default agg 가 목록에 없으면 맨 앞에 추가
-        if v.agg not in agg_list:
-            agg_list.insert(0, v.agg)
-
-        return agg_list
+    def _value_aggs(self) -> Dict[str, List[AggFunc]]:
+        """원본 열마다 SELECT 할 집계 — 제한 없는 선언이 있으면 컬럼 타입이 받는 집계 전부에 꼭 셀 집계를 더한다."""
+        assert self._spec is not None
+        return {
+            source: list(dict.fromkeys([*(self._get_value_aggs(source) if every else []), *needed]))
+            for source, (every, needed) in self._spec.value_needs().items()
+        }
 
     def _axis(self, cs: ColumnSpec, columns: Mapping[str, Any]):
         """축의 식 — 원본이나 `Once` 가 다시 고른 열로 만든다."""

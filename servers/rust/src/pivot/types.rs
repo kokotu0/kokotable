@@ -1,5 +1,5 @@
 use crate::SourceRequest;
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -194,21 +194,63 @@ struct WirePivotSpec {
     subtotals_if_many: bool,
 }
 
+/// 원본 열마다 셀 집계 — `every` 면 그 열이 받는 집계를 모두 센다.
+pub(super) struct ValueNeed<'a> {
+    pub first: &'a ValueSpec,
+    pub every: bool,
+    pub aggs: IndexSet<AggFunc>,
+}
+
+/// 같은 열의 선언 · HAVING · 정렬이 쓰는 집계를 합친다. `aggs` 를 생략한 선언이 하나라도 있으면 모두 센다.
+pub(super) fn value_needs<'a>(
+    values: &'a [ValueSpec],
+    having: &[HavingCondition],
+    sort: Option<&PivotSortSpec>,
+) -> IndexMap<&'a str, ValueNeed<'a>> {
+    let mut needs: IndexMap<&str, ValueNeed> = IndexMap::new();
+    for value in values {
+        let need = needs.entry(value.source.as_str()).or_insert_with(|| ValueNeed {
+            first: value,
+            every: false,
+            aggs: IndexSet::new(),
+        });
+        let aggs = value.aggs.as_deref().unwrap_or_default();
+        need.every |= value.aggs.is_none();
+        if !aggs.contains(&value.agg) {
+            need.aggs.insert(value.agg);
+        }
+        need.aggs.extend(aggs);
+    }
+    let used = having.iter().map(|h| (&h.source, h.agg)).chain(sort.map(|s| (&s.value, s.agg)));
+    for (source, agg) in used {
+        if let Some(need) = needs.get_mut(source.as_str()) {
+            need.aggs.insert(agg);
+        }
+    }
+    // 값이 모두 NULL 인 칸도 평균을 0 으로 싣는다. 건수가 있어야 화면이 실제 0 과 구별한다
+    for need in needs.values_mut().filter(|need| need.aggs.contains(&AggFunc::Avg)) {
+        need.aggs.insert(AggFunc::Count);
+    }
+    needs
+}
+
 impl From<WirePivotSpec> for PivotSpec {
     fn from(spec: WirePivotSpec) -> Self {
         // 목록 축은 빌더에서 거절한다. 고유 개수와 가중치를 모르는 평균은 원본 소계가 필요하다.
         let distinct = AggFunc::CountDistinct;
+        let needs = value_needs(&spec.values, &spec.having, spec.sort.as_ref());
+        let unweighted = |source: &str, agg: AggFunc| {
+            agg == AggFunc::Avg
+                && needs.get(source).is_some_and(|need| !need.every && !need.aggs.contains(&AggFunc::Sum))
+        };
         let subtotals = spec.subtotals
             && (!spec.subtotals_if_many
                 || spec.values.iter().any(|v| {
                     v.agg == distinct
-                        || v.aggs.as_ref().is_some_and(|aggs| {
-                            aggs.contains(&distinct)
-                                || (v.agg == AggFunc::Avg
-                                    && !(aggs.contains(&AggFunc::Sum) && aggs.contains(&AggFunc::Count)))
-                        })
+                        || v.aggs.as_ref().is_some_and(|aggs| aggs.contains(&distinct))
+                        || unweighted(&v.source, v.agg)
                 })
-                || spec.having.iter().any(|h| h.agg == distinct)
+                || spec.having.iter().any(|h| h.agg == distinct || unweighted(&h.source, h.agg))
                 || spec.sort.as_ref().is_some_and(|s| s.agg == distinct));
         Self {
             axes: spec.axes,

@@ -116,6 +116,33 @@ it("정상적인 빈 결과와 칸이 잘린 응답을 구별한다", () => {
   expect(() => serverPivotPageFromLong({ ...response, facts }, avg, first)).toThrow(/amount@@COUNT/);
 });
 
+it("같은 원본의 합계와 평균은 합친 집계로 가중 평균을 내고 모두 NULL 인 칸과 실제 0 을 구별한다", () => {
+  const values = [{ source: "amount", agg: "SUM" as const, aggs: ["SUM", "AVG"] }, { source: "amount", agg: "AVG" as const, aggs: ["AVG"] }];
+  const spec: PivotSpec = { axes: [[{ source: "region" }], [{ source: "status" }]], values };
+  // 새 서버는 선언을 합치고 이전 서버는 첫 선언만 읽는다. 첫 선언의 집계만 담은 응답으로 둘 다 본다.
+  const { aggs } = toServerPageSpec(spec).values[0] as unknown as { aggs: string[] };
+  const cell = (dims: Record<string, string>, SUM: number, COUNT: number): ServerPivotFact => {
+    const folded = ["region", "status"].filter(name => !Object.hasOwn(dims, name));
+    const values: Record<string, number> = { SUM, COUNT, AVG: COUNT ? SUM / COUNT : 0 };
+    return { dim_values: dims, ...(folded.length && { rolled_up: folded }), values: Object.fromEntries(aggs.map(fn => [`amount@@${fn}`, values[fn]!])) };
+  };
+  const dimension = (source: string, keys: string[]) => ({ source, label: source, values: keys.map(raw => ({ raw, label: raw })) });
+  const response: ServerPivotLongResponse = {
+    dimensions: [dimension("region", ["가", "나", "다"]), dimension("status", ["완료", "대기"])],
+    values_meta: [{ source: "amount", label: "금액" }], total_source_rows: 6, facts: [
+      cell({ region: "가", status: "완료" }, 30, 3), cell({ region: "가", status: "대기" }, 2, 1),
+      cell({ region: "나", status: "완료" }, 0, 0), cell({ region: "다", status: "완료" }, 0, 1),
+      cell({ region: "가" }, 32, 4), cell({ region: "나" }, 0, 0), cell({ region: "다" }, 0, 1),
+      cell({ status: "완료" }, 30, 4), cell({ status: "대기" }, 2, 1), cell({}, 32, 5),
+    ] };
+  const page = serverPivotPageFromLong(response, spec, { page: 0, pageSize: 10 }).result;
+  expect(page.rows.map(row => row.total.amount_AVG)).toEqual([8, null, 0]);
+  expect(page.grandTotal).toEqual({ amount_SUM: 32, amount_AVG: 6.4 });
+  const leaves = serverPivotResultFromLong({ ...response, facts: response.facts.filter(fact => !fact.rolled_up) }, spec);
+  expect(leaves.rows.map(row => row.total.amount_AVG)).toEqual([8, null, 0]);
+  expect(leaves.grandTotal.amount_AVG).toBe(6.4);
+});
+
 it("쪽 번호와 크기는 안전한 정수만 받고 마지막 쪽을 넘으면 전체 수와 빈 행을 돌려준다", () => {
   for (const [page, pageSize] of [[-1, 1], [0.5, 1], [0, 0], [0, 1.5], [0, Infinity], [Number.MAX_SAFE_INTEGER, 2]]) {
     expect(() => serverPivotPageFromLong(sum.response, sum.spec, { page, pageSize })).toThrow(RangeError);

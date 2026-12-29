@@ -22,10 +22,12 @@ export interface PivotResultConditionsProps {
 // 현재 갈래와 깊이로 편집하되, 조건을 바꿔도 프리셋의 시작 위치에 덮어쓰지 않는다.
 export function positionedConditions(spec: PivotSpec, onSpecChange: (next: PivotSpec) => void, pivot?: PivotState) {
   if (!pivot) return { spec, onSpecChange };
+  // 서버는 빈 경로를 생략한다. 응답 전후 같은 편집 대상을 같은 키로 비교한다.
+  const requested = pivot.requestedPosition;
+  const values = (axis: "rows" | "columns") => requested
+    ? requested.path?.[axis] ?? [] : pivot.path[axis].map(step => step.value);
   return {
-    spec: pivot.requestedPosition ? { ...spec, ...pivot.requestedPosition } : { ...spec, depth: pivot.depth, path: {
-      rows: pivot.path.rows.map(step => step.value), columns: pivot.path.columns.map(step => step.value),
-    } },
+    spec: { ...spec, depth: requested?.depth ?? pivot.depth, path: { rows: values("rows"), columns: values("columns") } },
     onSpecChange(next: PivotSpec) {
       const { path: _path, depth: _depth, ...changes } = next;
       onSpecChange({ ...changes, ...(spec.path && { path: spec.path }), ...(spec.depth && { depth: spec.depth }) });

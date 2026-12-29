@@ -171,6 +171,73 @@ async fn pivot_conditional_subtotals_skip_only_scalar_additive_axes() {
 }
 
 #[tokio::test]
+async fn pivot_counts_what_every_declaration_of_one_source_needs() {
+    let db = seeded().await;
+    let orders = support::tables().into_iter().find(|t| t.name == "orders").unwrap();
+    let run = async |body: serde_json::Value| {
+        let body: PivotBody = serde_json::from_value(body).unwrap();
+        serde_json::to_value(run_pivot(&db, &orders, &body.spec, body.request.as_ref()).await.unwrap()).unwrap()
+    };
+    let axes = json!([[{ "source": "region" }], []]);
+    let sum = json!({ "source": "amount", "agg": "SUM", "aggs": ["SUM"] });
+    let merged = run(json!({ "spec": { "axes": axes, "values": [
+        { "source": "amount", "agg": "SUM", "aggs": ["SUM", "AVG"], "alias": "금액" },
+        { "source": "amount", "agg": "AVG", "aggs": ["AVG"] }
+    ] } }))
+    .await;
+    assert_eq!(
+        merged["values_meta"],
+        json!([{ "source": "amount", "label": "금액", "available_aggs": ["SUM", "AVG", "COUNT"] }])
+    );
+    assert_eq!(merged["facts"][0]["values"].as_object().unwrap().len(), 3);
+    let open = run(json!({ "spec": { "axes": axes, "values": [sum, { "source": "amount", "agg": "MAX" }] } })).await;
+    assert_eq!(open["values_meta"][0]["available_aggs"].as_array().unwrap().len(), 6);
+    let having = run(json!({ "spec": { "axes": axes, "values": [sum], "having": [
+        { "source": "amount", "agg": "MIN", "operator": "gt", "value": 0 },
+        { "source": "idx", "agg": "MAX", "operator": "gt", "value": 0 }
+    ] } }))
+    .await;
+    assert_eq!(having["values_meta"].as_array().unwrap().len(), 1);
+    assert_eq!(having["values_meta"][0]["available_aggs"], json!(["SUM", "MIN"]));
+    // 정렬이 쓰는 집계가 칸에 없으면 모든 행이 0 으로 같아져 축 값 순서가 됐다
+    let sorted = run(json!({ "spec": { "axes": axes, "values": [sum],
+        "sort": { "value": "amount", "agg": "MIN", "direction": "asc" } } }))
+    .await;
+    let regions: Vec<_> = sorted["facts"].as_array().unwrap().iter().map(|f| &f["dim_values"]["region"]).collect();
+    assert_eq!(regions, [&json!(null), &json!("서울"), &json!("부산"), &json!("대구")]);
+    // 7번은 금액이 NULL, 11번은 실제 0
+    let average = run(json!({
+        "request": { "columnFilters": [{ "id": "idx", "value": [7, 11] }], "columnFilterFns": { "idx": "inArray" } },
+        "spec": { "axes": [[{ "source": "idx" }], []], "values": [{ "source": "amount", "agg": "AVG", "aggs": ["AVG"] }] }
+    }))
+    .await;
+    for (i, count) in [0.0, 1.0].into_iter().enumerate() {
+        assert_eq!(average["facts"][i]["values"], json!({ "amount@@AVG": 0.0, "amount@@COUNT": count }));
+    }
+}
+
+#[test]
+fn conditional_subtotals_use_the_weights_of_the_whole_source() {
+    let subtotals = |values: serde_json::Value, having: serde_json::Value| {
+        let spec: kokotable_server::PivotSpec = serde_json::from_value(json!({
+            "axes": [[{ "source": "region" }], []], "values": values, "having": having,
+            "subtotals": true, "subtotals_if_many": true
+        }))
+        .unwrap();
+        spec.subtotals
+    };
+    let open = json!({ "source": "amount", "agg": "SUM" });
+    let only = |agg: &str, listed: &str| json!({ "source": "amount", "agg": agg, "aggs": [listed] });
+    let having = json!([{ "source": "amount", "agg": "AVG", "operator": "gt", "value": 0 }]);
+    assert!(!subtotals(json!([open, only("AVG", "AVG")]), json!([])));
+    assert!(!subtotals(json!([only("AVG", "AVG"), only("SUM", "SUM")]), json!([])));
+    assert!(!subtotals(json!([only("SUM", "SUM")]), having.clone()));
+    assert!(subtotals(json!([only("AVG", "AVG"), only("MAX", "MAX")]), json!([])));
+    assert!(subtotals(json!([only("MAX", "MAX")]), having));
+    assert!(subtotals(json!([open, only("SUM", "COUNT_DISTINCT")]), json!([])));
+}
+
+#[tokio::test]
 async fn pivot_subtotals_add_exact_vertex_facts() {
     let db = seeded().await;
     let tables = support::tables();

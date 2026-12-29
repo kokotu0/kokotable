@@ -11,7 +11,7 @@ import { assertContract, normalizeRequest, type SourceRequest } from "../request
 import { toNumberValue } from "../serialize.js";
 import type { ColumnType, KokoTableOptions } from "../table.js";
 import { TRANSFORMS, dimensionLabel, dimensionValue, transformSql } from "./transforms.js";
-import type { AggFunc, DimensionAttributes, PivotColumnSpec, PivotSpec, PivotRequestBody, PivotFact, PivotLongResult, PivotRunOptions } from "./types.js";
+import type { AggFunc, DimensionAttributes, PivotColumnSpec, PivotSpec, PivotValueSpec, PivotRequestBody, PivotFact, PivotLongResult, PivotRunOptions } from "./types.js";
 
 const AGG_FUNCS: AggFunc[] = ["SUM", "COUNT", "AVG", "MIN", "MAX", "COUNT_DISTINCT"];
 
@@ -95,6 +95,29 @@ function dimensionType(type: ColumnType): string {
   return type === "integer" ? "number" : type;
 }
 
+type ValueNeed = { value: PivotValueSpec; every: boolean; aggs: Set<AggFunc> };
+
+/**
+ * 원본 열마다 셀 집계 — 같은 열의 선언 · HAVING · 정렬이 쓰는 것을 합친다. 이름과 자리는 첫 선언을 따른다.
+ * `aggs` 를 생략한 선언이 하나라도 있으면(`every`) 그 열이 받는 집계를 모두 센다.
+ */
+function valueNeeds(spec: PivotSpec): Map<string, ValueNeed> {
+  const needs = new Map<string, ValueNeed>();
+  for (const value of spec.values) {
+    const { source, agg, aggs } = value;
+    let need = needs.get(source);
+    if (!need) needs.set(source, (need = { value, every: false, aggs: new Set() }));
+    if (!aggs) need.every = true;
+    if (!aggs?.includes(agg)) need.aggs.add(agg);
+    for (const fn of aggs ?? []) need.aggs.add(fn);
+  }
+  for (const { source, agg } of spec.having ?? []) needs.get(source)?.aggs.add(agg);
+  if (spec.sort) needs.get(spec.sort.value)?.aggs.add(spec.sort.agg ?? "SUM");
+  // 값이 모두 NULL 인 칸도 평균을 0 으로 싣는다. 건수가 있어야 화면이 실제 0 과 구별한다
+  for (const { aggs } of needs.values()) if (aggs.has("AVG")) aggs.add("COUNT");
+  return needs;
+}
+
 function validatePivotBody(body: unknown): { request: SourceRequest; spec: PivotSpec } {
   if (body === null || typeof body !== "object" || Array.isArray(body)) throw badRequest("spec: 피벗 스펙이 올바르지 않습니다");
   const { request, spec } = body as { request?: unknown; spec?: unknown };
@@ -103,10 +126,14 @@ function validatePivotBody(body: unknown): { request: SourceRequest; spec: Pivot
   if (!validateSpec(spec)) throw badRequest("spec: 피벗 스펙이 올바르지 않습니다");
   const input = spec as PivotSpec;
   // 목록 축은 아래에서 거절한다. 고유 개수와 가중치를 모르는 평균은 원본 소계가 필요하다.
+  const needs = valueNeeds(input);
+  const unweighted = ({ source, agg }: { source: string; agg: AggFunc }) => {
+    const need = needs.get(source);
+    return agg === "AVG" && need !== undefined && !need.every && !need.aggs.has("SUM");
+  };
   const skip = input.subtotals && input.subtotals_if_many && input.sort?.agg !== "COUNT_DISTINCT"
-    && !input.values.some(v => v.agg === "COUNT_DISTINCT" || v.aggs?.includes("COUNT_DISTINCT")
-      || (v.agg === "AVG" && v.aggs && (!v.aggs.includes("SUM") || !v.aggs.includes("COUNT"))))
-    && !input.having?.some(h => h.agg === "COUNT_DISTINCT");
+    && !input.values.some(v => v.agg === "COUNT_DISTINCT" || v.aggs?.includes("COUNT_DISTINCT") || unweighted(v))
+    && !input.having?.some(h => h.agg === "COUNT_DISTINCT" || unweighted(h));
   const typed = skip ? { ...input, subtotals: false } : input;
   enforcePivotLimits(typed);
   const grouping = typed.row_grouping as { enabled?: boolean; group_columns?: string[] } | null | undefined;
@@ -174,15 +201,12 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
     const transform = axis.transform ?? "none";
     return { axis, transform, field, name: resultName(axis), alias: `d${i}`, sql: transformSql(scope.dialect, axis, field.type, field.sql) };
   });
-  const seenSources = new Set<string>();
-  const uniqueValues = spec.values.filter(({ source }) => !seenSources.has(source) && seenSources.add(source));
-  const valuePlan = uniqueValues.flatMap((value) => {
-    const field = sources.get(value.source)!;
-    const allowed = availableAggs(field.type);
-    const aggs = [...(value.aggs ?? allowed)];
-    if (!aggs.includes(value.agg)) aggs.unshift(value.agg);
+  const needs = valueNeeds(spec);
+  const valuePlan = [...needs].flatMap(([source, need]) => {
+    const field = sources.get(source)!;
+    const aggs = [...new Set([...(need.every ? availableAggs(field.type) : []), ...need.aggs])];
     for (const agg of aggs) checkAgg(field, agg);
-    return aggs.map((agg) => ({ value, agg, key: `${value.source}@@${agg}`, sql: aggSql(agg, field.sql) }));
+    return aggs.map((agg) => ({ value: need.value, agg, key: `${source}@@${agg}`, sql: aggSql(agg, field.sql) }));
   });
 
   if (spec.sort) checkAgg(sources.get(spec.sort.value)!, spec.sort.agg ?? "SUM");
@@ -286,9 +310,9 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
   }
   return {
     dimensions,
-    values_meta: uniqueValues.map((value) => ({
-      source: value.source,
-      label: value.alias || value.source,
+    values_meta: [...needs].map(([source, { value }]) => ({
+      source,
+      label: value.alias || source,
       available_aggs: valuePlan.filter((item) => item.value === value).map((item) => item.agg),
     })),
     facts: [...facts, ...rolled],

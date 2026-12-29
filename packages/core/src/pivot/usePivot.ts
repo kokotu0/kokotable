@@ -80,6 +80,8 @@ export interface PivotState {
   readonly retainedSpec?: PivotSpec;
   /** 앞 결과를 보여 주는 동안 조건 편집에 사용할 새 요청의 위치. */
   readonly requestedPosition?: Pick<PivotSpec, "path" | "depth">;
+  /** 깊이 · 갈래 조회가 실패하면 다른 설정은 그대로 두고 마지막으로 조회한 위치로 복구한다. */
+  restorePosition?(): void;
   /** 명세를 바꾼다. 훅에 `onSpecChange` 를 줬으면 그리로 나가고, 없으면 훅이 기억한다. */
   setSpec?(next: PivotSpec): void;
   /** 행 정렬을 바꾼다. `undefined` 면 푼다. */
@@ -318,7 +320,7 @@ export function usePivot<T extends RowData>(
   // 요청 캐시에도 앞 응답이 남는다. 별칭이 같아도 집계가 다르면 앞 결과와 그때의 서식을 함께 유지한다.
   const current = counted.data && (!server || (stableKey(counted.data.view) === stableKey(view)
     && stableKey(counted.data.where) === stableKey(where))) ? counted.data : undefined;
-  const last = useRef<{ scope: string; data: Counted; input: PivotSpec; levels: PivotState["levels"]; presented: PivotResult; result: PivotResult }>(undefined);
+  const last = useRef<{ scope: string; data: Counted; input: PivotSpec; position: ViewState; levels: PivotState["levels"]; presented: PivotResult; result: PivotResult }>(undefined);
   const previous = !current && last.current?.scope === scope ? last.current : undefined;
   const shown = current ?? previous?.data;
   const shownView = shown?.view ?? view;
@@ -350,8 +352,8 @@ export function usePivot<T extends RowData>(
     rows: spec.axes[0].map(axis => levelName(columns, axis)), columns: spec.axes[1].map(axis => levelName(columns, axis)),
   };
   useLayoutEffect(() => {
-    if (current && presented && result) last.current = { scope, data: current, input, levels, presented, result };
-  }, [scope, current, input, levels, presented, result]);
+    if (current && presented && result) last.current = { scope, data: current, input, position: state, levels, presented, result };
+  }, [scope, current, input, state, levels, presented, result]);
   const error = (query.error ?? counted.error) as Error | undefined;
   const status = error !== undefined ? "error" : shown === undefined ? "loading" : query.isFetching || !ready ? "refreshing" : "ready";
   return {
@@ -371,6 +373,8 @@ export function usePivot<T extends RowData>(
     }),
     spec: input, setSpec: change, retainedSpec: previous?.input,
     result, status, error, refetch: server ? query.refetch : recount,
+    restorePosition: error && previous && previous.position.key === axesKey && stableKey(previous.position) !== stableKey(state)
+      ? () => setViewState(previous.position) : undefined,
     requestedPosition: previous && { path: view.path, depth: { rows: view.axes[0].length, columns: view.axes[1].length } },
     depth: { rows: shownView.axes[0].length, columns: shownView.axes[1].length },
     levels,
@@ -487,10 +491,21 @@ export function toServerSpec(spec: PivotSpec): PivotSpec {
     (column && Object.keys(column).length === colNames.length && colNames.every(name => Object.hasOwn(column, name))))
     ? { value: sorted.source, agg: contractAggOf(sorted.agg), direction: rowSort.direction, ...(column && { column }) }
     : undefined;
-  // 앱이 서버용 aggs를 지정한 평균도 여러 칸에서 가중 평균을 낼 수 있어야 한다.
-  const wireValues = [...rest.values.map(({ showAs: _, format: _format, ...v }) => v), ...extra].map(upper).map(value => {
-    if (value.agg !== "AVG" || !("aggs" in value) || !Array.isArray(value.aggs)) return value;
-    return { ...value, aggs: [...new Set([...value.aggs, "SUM", "COUNT"])] };
+  // 서버는 같은 원본을 한 번만 집계하고, 이전 서버는 첫 선언만 읽는다. 선언마다 다른 aggs와 having이 쓰는 집계를 원본별로 합쳐 싣는다.
+  const asked: { source: string; agg: PivotAggFunc; aggs?: unknown }[] =
+    [...rest.values.map(({ showAs: _, format: _format, ...v }) => v), ...extra].map(upper);
+  const wireValues = asked.map((value, index) => {
+    const same = asked.filter(item => item.source === value.source);
+    if (!same.some(item => Array.isArray(item.aggs))) return value;
+    // aggs를 생략한 값이 하나라도 있으면 첫 선언의 제한을 푼다. having만 쓰는 집계는 제한을 풀지 않는다.
+    if (asked.indexOf(same[0]!) === index && rest.values.some((_, i) => asked[i]!.source === value.source && !Array.isArray(asked[i]!.aggs))) {
+      const { aggs: _aggs, ...open } = value;
+      return open;
+    }
+    const aggs = new Set(same.flatMap(({ agg, aggs }) => !Array.isArray(aggs) ? [agg] : aggs.includes(agg) ? aggs : [agg, ...aggs]));
+    // 평균은 여러 칸에서 가중 평균을 낼 수 있어야 한다.
+    if (same.some(item => item.agg === "AVG")) aggs.add("SUM").add("COUNT");
+    return { ...value, aggs: [...aggs] };
   });
   const wire = {
     ...(sort && { sort }),

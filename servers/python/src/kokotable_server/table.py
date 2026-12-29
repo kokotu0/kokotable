@@ -266,7 +266,8 @@ class TableQuery:
                 or any(h.agg == "COUNT_DISTINCT" for h in spec.having)
                 or (spec.sort and spec.sort.agg == "COUNT_DISTINCT")
             )
-            unweighted = any(v.agg == "AVG" and v.aggs is not None and not {"SUM", "COUNT"}.issubset(v.aggs) for v in spec.values)
+            weightless = {source for source, (every, aggs) in spec.value_needs().items() if not every and "SUM" not in aggs}
+            unweighted = any(v.agg == "AVG" and v.source in weightless for v in [*spec.values, *spec.having])
             if many or distinct or unweighted:
                 enforce_pivot_limits(spec, self.limits)
             else:

@@ -178,6 +178,64 @@ class TableQueryTest {
         assertTrue(error.getMessage().contains("items.amount"));
     }
 
+    private JsonNode pivot(Table table, String axes, String values, String more) throws Exception {
+        var body = json.readTree("{\"spec\":{\"axes\":" + axes + ",\"values\":" + values + more + "}}");
+        return json.valueToTree(TableQuery.pivot(db,table,body,options));
+    }
+
+    @Test void pivotCountsWhatEveryDeclarationOfOneSourceNeeds() throws Exception {
+        try (var stmt = db.createStatement()) {
+            stmt.execute("INSERT INTO orders VALUES(4,2,NULL,'n',NULL,0),(5,2,0,'z',NULL,0),(6,2,5,'b',NULL,0)");
+        }
+        String axes = "[[{\"source\":\"name\"}],[]]", sum = "{\"source\":\"amount\",\"agg\":\"SUM\",\"aggs\":[\"SUM\"]}";
+        JsonNode merged = pivot(orders, axes, """
+            [{"source":"amount","agg":"SUM","aggs":["SUM","AVG"],"alias":"금액"},{"source":"amount","agg":"AVG","aggs":["AVG"]}]
+            """, "");
+        assertEquals(json.readTree("[{\"source\":\"amount\",\"label\":\"금액\",\"available_aggs\":[\"SUM\",\"AVG\",\"COUNT\"]}]"),
+            merged.get("values_meta"));
+        assertEquals(3, merged.at("/facts/0/values").size());
+        assertEquals(6, pivot(orders, axes, "[" + sum + ",{\"source\":\"amount\",\"agg\":\"MAX\"}]", "")
+            .at("/values_meta/0/available_aggs").size());
+        assertEquals("[\"SUM\",\"MIN\"]", pivot(orders, axes, "[" + sum + "]", """
+            ,"having":[{"source":"amount","agg":"MIN","operator":"gt","value":0},{"source":"idx","agg":"MIN","operator":"gt","value":0}]
+            """).at("/values_meta/0/available_aggs").toString());
+        // 정렬이 쓰는 집계가 칸에 없으면 모두 0 으로 같아져 축 값 순서(a 먼저)가 됐다
+        assertEquals("a", pivot(orders, axes, "[" + sum + "]", ",\"sort\":{\"value\":\"amount\",\"agg\":\"MAX\",\"direction\":\"asc\"}")
+            .at("/facts/3/dim_values/name").asText());
+        // n 은 모두 NULL, z 는 실제 0
+        JsonNode average = pivot(orders, axes, "[{\"source\":\"amount\",\"agg\":\"AVG\",\"aggs\":[\"AVG\"]}]", "").get("facts");
+        for (int i : List.of(2,3)) {
+            assertEquals(0, average.get(i).at("/values/amount@@AVG").asDouble());
+            assertEquals(i - 2, average.get(i).at("/values/amount@@COUNT").asInt());
+        }
+    }
+
+    @Test void conditionalSubtotalsUseTheWeightsOfTheWholeSource() throws Exception {
+        var table = Table.builder("orders").column("idx","integer").hidden("tenant","integer").column("amount","integer")
+            .relation("customer",false,orders,"idx","idx","name").build();
+        List<String> sides = new ArrayList<>();
+        for (int n : List.of(6,5)) {
+            List<String> axis = new ArrayList<>();
+            for (int i = 0; i < n; i++) axis.add("{\"source\":\"customer.name\",\"alias\":\"a" + n + i + "\"}");
+            sides.add(axis.toString());
+        }
+        String axes = sides.toString(), hint = ",\"subtotals\":true,\"subtotals_if_many\":true";
+        String having = hint + ",\"having\":[{\"source\":\"amount\",\"agg\":\"AVG\",\"operator\":\"gt\",\"value\":0}]";
+        String open = "{\"source\":\"amount\",\"agg\":\"SUM\"}", only = "{\"source\":\"amount\",\"agg\":\"%s\",\"aggs\":[\"%s\"]}";
+        String sum = only.formatted("SUM","SUM"), avg = only.formatted("AVG","AVG"), max = only.formatted("MAX","MAX");
+        for (var spec : List.of(List.of(open + "," + avg,hint), List.of(avg + "," + sum,hint), List.of(sum,having))) {
+            JsonNode facts = pivot(table, axes, "[" + spec.get(0) + "]", spec.get(1)).get("facts");
+            assertFalse(facts.isEmpty());
+            for (var fact : facts) assertFalse(fact.has("rolled_up"));
+        }
+        for (var spec : List.of(List.of(avg + "," + max,hint), List.of(max,having),
+                List.of(open + "," + only.formatted("SUM","COUNT_DISTINCT"),hint))) {
+            var error = assertThrows(IllegalArgumentException.class,
+                () -> pivot(table, axes, "[" + spec.get(0) + "]", spec.get(1)));
+            assertTrue(error.getMessage().contains("41개, 최대 35"));
+        }
+    }
+
     @Test void pivotSubtotalsRecountEachVertexFromSourceRows() throws Exception {
         try (var stmt = db.createStatement()) {
             stmt.execute("INSERT INTO orders VALUES(4,2,10,'a',NULL,0),(5,2,20,'c',NULL,0)");

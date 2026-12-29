@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planChart } from "./chart";
 import { runClientPivot, type PivotSpec } from "./runClientPivot";
+import { serverPivotResultFromLong, type ServerPivotFact } from "./serverPivot";
 
 const orders = [
   { channel: "온라인", grade: "VIP", at: "2026-01-10", amount: 10 },
@@ -59,10 +60,88 @@ describe("planChart — 피벗 → 차트 추천", () => {
 });
 
 it("비교 기간을 지나 들어간 갈래에서는 합계 차트의 나머지 계열도 기타에 포함한다", () => {
-  const rows = Array.from({ length: 11 }, (_, i) => ({ at: "2025-01-01", item: "상품", category: `c${i}`, amount: i + 1 }));
+  const rows = Array.from({ length: 11 }, (_, i) => ({ at: "2025-01-01", item: "상품", category: i === 10 ? "__other__" : `c${i}`, amount: i + 1 }));
   const spec: PivotSpec = { axes: [[{ source: "at", transform: "year" }, { source: "item" }], [{ source: "category" }]],
     values: [{ source: "amount", agg: "sum" }], compare: { period: "year", mode: "pct" }, path: { rows: [2025] } };
   const plan = planChart(runClientPivot(rows, spec), spec);
-  expect(plan.rows.find(row => row.color === "__other__")?.value).toBe(3);
+  // 가장 큰 갈래의 이름이 "__other__" 여도 접은 기타와 섞이지 않는다
+  expect(plan.rows.find(row => row.color === "__other__")?.value).toBe(11);
+  const other = plan.series.filter(s => s.other);
+  expect(other).toHaveLength(1);
+  expect(plan.rows.find(row => row.color === other[0]!.key)?.value).toBe(3);
+  expect(new Set(plan.series.map(s => s.key)).size).toBe(10);
   expect(plan.rows.reduce((sum, row) => sum + (row.value ?? 0), 0)).toBe(66);
+});
+
+it("눈금의 이름이 __other__ 여도 접은 기타 눈금과 섞이지 않는다", () => {
+  const rows = Array.from({ length: 51 }, (_, i) => ({ item: i === 50 ? "__other__" : `c${i}`, amount: i + 1 }));
+  const spec: PivotSpec = { axes: [[{ source: "item" }], []], values: [{ source: "amount", agg: "sum" }] };
+  const plan = planChart(runClientPivot(rows, spec), spec);
+  const other = plan.ticks.filter(t => t.other);
+  expect(other).toHaveLength(1);
+  expect(new Set(plan.ticks.map(t => t.key)).size).toBe(31);
+  expect(plan.rows.find(r => r.x === "__other__")?.value).toBe(51);
+  expect(plan.rows.find(r => r.x === other[0]!.key)?.value).toBe(231);
+});
+
+describe("관계 축 — 한 주문이 여러 갈래에 든다", () => {
+  /** 2025년 주문을 상태 × 관계 축으로 센 서버 응답. 소계는 겹침 없이 원본에서 센 값 */
+  const pivotOf = (source: string, groups: Record<string, number>, total: number, flip = false) => {
+    const spec: PivotSpec = {
+      axes: flip ? [[{ source: "at", transform: "year" }, { source }], [{ source: "status" }]]
+        : [[{ source: "at", transform: "year" }, { source: "status" }], [{ source }]],
+      values: [{ source: "amount", agg: "sum" }], path: { rows: [2025] },
+    };
+    const fact = (dims: Record<string, unknown>, amount: number, rolled_up?: string[]): ServerPivotFact =>
+      ({ dim_values: { at_year: 2025, ...dims }, values: { "amount@@SUM": amount }, ...(rolled_up && { rolled_up }) });
+    const names = Object.keys(groups);
+    const dimension = (name: string, values: unknown[]) => ({ source: name, label: name, values: values.map(raw => ({ raw, label: String(raw) })) });
+    const result = serverPivotResultFromLong({
+      dimensions: [dimension("at_year", [2025]), dimension("status", ["완료"]), dimension(source, names)], values_meta: [],
+      facts: [
+        ...names.map(name => fact({ status: "완료", [source]: name }, groups[name]!)),
+        ...names.map(name => fact({ [source]: name }, groups[name]!, ["status"])),
+        fact({ status: "완료" }, total, [source]), fact({}, total, ["status", source]),
+      ],
+    }, spec);
+    return { result, spec };
+  };
+
+  it("원본 소계보다 큰 겹친 갈래는 자동으로도, 직접 골라도 쌓지 않는다", () => {
+    const { result, spec } = pivotOf("lines.product", { 의자: 100, 책상: 100 }, 100);
+    expect(result.rows[0]!.total.amount_SUM).toBe(100);
+    expect(planChart(result, spec)).toMatchObject({ mark: "groupedBar", noteKind: "notAdditive" });
+    expect(planChart(result, spec, { mark: "stackedBar" })).toMatchObject({ mark: "groupedBar", noteKind: "notAdditive" });
+    expect(planChart(result, spec, { mark: "stackedArea" })).toMatchObject({ mark: "line", noteKind: "notAdditive" });
+    const mixed = pivotOf("lines.product", { 의자: 100, 반품: -100 }, 0);
+    expect(planChart(mixed.result, mixed.spec, { mark: "stackedBar" }).mark).toBe("groupedBar");
+    const large = pivotOf("lines.product", { 의자: 1e10, 책상: 1 }, 1e10);
+    expect(planChart(large.result, large.spec).mark).toBe("groupedBar");
+    // 축을 바꿔 관계 축이 행에 있어도 같다
+    const flipped = pivotOf("lines.product", { 의자: 100, 책상: 100 }, 100, true);
+    expect(planChart(flipped.result, flipped.spec, { x: "columns" })).toMatchObject({ mark: "groupedBar", noteKind: "notAdditive" });
+  });
+
+  it("겹치지 않는 관계 갈래(N:1)는 그대로 쌓고, 숨긴 열이 있어 확인할 수 없으면 쌓지 않는다", () => {
+    const { result, spec } = pivotOf("customer.grade", { GOLD: 0.1, VIP: 0.2 }, 0.3);
+    expect(planChart(result, spec)).toMatchObject({ mark: "stackedBar" });
+    expect(planChart({ ...result, rows: result.rows.map(r => ({ ...r, total: { amount_SUM: 5 } })) }, spec).mark).toBe("groupedBar");
+  });
+
+  it("겹친 갈래가 넘치면 기타로 더하지 않고 뺀다 — 계열과 눈금 모두", () => {
+    const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, 100]));
+    const series = pivotOf("lines.product", many(11), 100);
+    const plan = planChart(series.result, series.spec);
+    expect(plan.series).toHaveLength(9);
+    expect(plan.series.some(s => s.other)).toBe(false);
+    expect(plan.folded.series).toBe(2);
+    const ticks = pivotOf("lines.product", many(51), 100, true);
+    const byTick = planChart(ticks.result, ticks.spec);
+    expect(byTick.ticks).toHaveLength(30);
+    expect(byTick.ticks.some(t => t.other)).toBe(false);
+    expect(byTick.folded.ticks).toBe(21);
+    // 겹치지 않으면 기타로 접어 합계를 지킨다
+    const safe = pivotOf("customer.grade", many(11), 1100);
+    expect(planChart(safe.result, safe.spec).rows.reduce((a, r) => a + (r.value ?? 0), 0)).toBe(1100);
+  });
 });

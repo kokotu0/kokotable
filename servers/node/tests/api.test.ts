@@ -396,6 +396,44 @@ describe("피벗", () => {
     expect(await detailOf(run({ subtotals_if_many: true, values: [{ agg: "COUNT_DISTINCT", source: "amount" }] }))).toContain("41개, 최대 35");
     expect(await detailOf(run({ subtotals_if_many: true, axes: [[{ source: "items.qty" }], []] }))).toContain("items.qty");
   });
+  it("같은 원본의 선언 · HAVING · 정렬이 쓰는 집계를 합치고 이름은 첫 선언을 따른다", async () => {
+    const value = (agg: string, aggs?: string[], more = {}) => ({ source: "amount", agg, ...(aggs && { aggs }), ...more });
+    const run = (values: object[], more = {}) => runPivot(seeded.db, orders, { spec: { axes: [[{ source: "region" }], []], values, ...more } });
+    const meta = async (...args: Parameters<typeof run>) => (await run(...args)).values_meta;
+    const merged = await run([value("SUM", ["SUM", "AVG"], { alias: "금액" }), value("AVG", ["AVG"], { alias: "평균" })]);
+    expect(merged.values_meta).toEqual([{ source: "amount", label: "금액", available_aggs: ["SUM", "AVG", "COUNT"] }]);
+    expect(Object.keys(merged.facts[0]!.values)).toEqual(["amount@@SUM", "amount@@AVG", "amount@@COUNT"]);
+    expect(await meta([value("SUM", ["SUM"]), value("MAX")])).toEqual(await meta([value("SUM")]));
+    const having = [value("MIN", undefined, { operator: "gt", value: 0 }), { source: "idx", agg: "MAX", operator: "gt", value: 0 }];
+    expect(await meta([value("SUM", ["SUM"])], { having })).toEqual([{ source: "amount", label: "amount", available_aggs: ["SUM", "MIN"] }]);
+    // 정렬이 쓰는 집계가 칸에 없으면 모든 행이 0 으로 같아져 축 값 순서가 됐다
+    const sorted = await run([value("SUM", ["SUM"])], { sort: { value: "amount", agg: "MIN", direction: "asc" } });
+    expect(sorted.facts.map((fact) => fact.dim_values.region)).toEqual([null, "서울", "부산", "대구"]);
+  });
+  it("평균만 요청해도 값이 모두 NULL 인 칸과 실제 0 을 건수로 구별한다", async () => {
+    const result = await runPivot(seeded.db, orders, {
+      request: { columnFilters: [{ id: "idx", value: [7, 11] }], columnFilterFns: { idx: "inArray" } },
+      spec: { axes: [[{ source: "idx" }], []], values: [{ source: "amount", agg: "AVG", aggs: ["AVG"] }] },
+    });
+    expect(result.facts.map((fact) => fact.values)).toEqual([{ "amount@@AVG": 0, "amount@@COUNT": 0 }, { "amount@@AVG": 0, "amount@@COUNT": 1 }]);
+  });
+  it("조건부 소계는 원본별로 합친 집계에 가중치가 없을 때만 남긴다", async () => {
+    const axis = (k: string, n: number) => Array.from({ length: n }, (_, i) => ({ source: "customer.region", alias: k + i }));
+    const amount = (agg: string, aggs?: string[]) => ({ source: "amount", agg, ...(aggs && { aggs }) });
+    const run = (values: object[], more = {}) => runPivot(seeded.db, orders, { spec: { axes: [axis("r", 6), axis("c", 5)], values, subtotals: true, subtotals_if_many: true, ...more } });
+    const having = [{ source: "amount", agg: "AVG", operator: "gt", value: 0 }];
+    for (const result of [
+      await run([amount("SUM"), amount("AVG", ["AVG"])]), await run([amount("AVG", ["AVG"]), amount("SUM", ["SUM"])]),
+      await run([amount("SUM", ["SUM"])], { having }),
+    ]) {
+      expect(result.facts.length).toBeGreaterThan(0);
+      expect(result.facts.every((fact) => !fact.rolled_up)).toBe(true);
+    }
+    for (const strict of [
+      run([amount("AVG", ["AVG"]), amount("MAX", ["MAX"])]), run([amount("MAX", ["MAX"])], { having }),
+      run([amount("SUM"), amount("SUM", ["COUNT_DISTINCT"])]),
+    ]) expect(await detailOf(strict)).toContain("41개, 최대 35");
+  });
   it("subtotals — 꼭짓점마다 원본에서 다시 센 fact 를 rolled_up 과 함께 더 싣는다", async () => {
     const distinct = { axes: spec.axes, values: [{ agg: "COUNT_DISTINCT", source: "status", aggs: ["COUNT_DISTINCT"] }] };
     const plain = await runPivot(seeded.db, orders, { spec: distinct });

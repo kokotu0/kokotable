@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::transforms::{dimension_label, transform_expr, transform_fits};
 use super::types::{
     AggFunc, ColumnSpec, ColumnTransform, DimensionMeta, DimensionValue, Fact, INVALID_SPEC, PivotLongResult,
-    PivotSpec, SortDirection, ValueMeta,
+    PivotSpec, SortDirection, ValueMeta, value_needs,
 };
 use crate::db::{Db, Dialect, Hint};
 use crate::errors::TableError;
@@ -318,21 +318,16 @@ async fn execute(
         // 정수 꼴 실수는 원시값과 레이블에서 모두 정수로 쓴다.
         hints.push(hint.unwrap_or_else(|| if kind.is_numeric() { Hint::Integer } else { hint_for(kind) }));
     }
-    // 같은 열을 값으로 여러 번 주면 첫 것만 — 집계를 한 번에 다 고르므로 칸이 겹칠 뿐이다
-    let mut values: Vec<(&super::types::ValueSpec, Vec<AggFunc>)> = Vec::new();
-    for value in &spec.values {
-        if values.iter().any(|(v, _)| v.source == value.source) {
-            continue;
+    // 같은 열을 값으로 여러 번 주면 한 번만 고른다 — 이름과 자리는 첫 선언을 따르고 집계는 합친다
+    let mut values: Vec<(&super::types::ValueSpec, IndexSet<AggFunc>)> = Vec::new();
+    for (source, need) in value_needs(&spec.values, &spec.having, spec.sort.as_ref()) {
+        let value = need.first;
+        let allowed = available_aggs(resolved[source].1);
+        let mut aggs: IndexSet<AggFunc> = IndexSet::new();
+        if need.every {
+            aggs.extend(allowed);
         }
-        let kind = resolved[&value.source].1;
-        let allowed = available_aggs(kind);
-        let mut aggs: Vec<AggFunc> = match &value.aggs {
-            Some(list) => list.clone(),
-            None => allowed.to_vec(),
-        };
-        if !aggs.contains(&value.agg) {
-            aggs.insert(0, value.agg);
-        }
+        aggs.extend(need.aggs);
         if let Some(bad) = aggs.iter().find(|agg| !allowed.contains(agg)) {
             return Err(TableError::bad_request(format!(
                 "pivot: '{}' 에는 {} 집계를 쓸 수 없다",
@@ -500,7 +495,7 @@ async fn execute(
         .map(|(value, aggs)| ValueMeta {
             source: value.source.clone(),
             label: value.alias.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| value.source.clone()),
-            available_aggs: aggs.clone(),
+            available_aggs: aggs.iter().copied().collect(),
         })
         .collect();
 

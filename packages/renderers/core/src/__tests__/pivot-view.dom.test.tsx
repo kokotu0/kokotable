@@ -106,9 +106,12 @@ describe("PivotChart", () => {
     const plan = planOf(rows, BY_REGION);
     expect(plan.folded).toEqual({ ticks: 0, series: 3 });
     expect(plan.series).toHaveLength(10);
-    const { container } = render(<PivotChart plan={plan} />);
+    const { container, rerender } = render(<PivotChart plan={plan} />);
     expect(notes(container)).toContain(`작은 갈래 ${plan.folded.series}개는 기타로 접었습니다`);
     expect(container.querySelector("[data-koko-chart-legend]")!.textContent).toContain("기타");
+    rerender(<PivotChart plan={planOf(rows, { ...BY_REGION, values: [{ source: "amount", agg: "avg" }] })} />);
+    expect(notes(container)).toContain("작은 갈래 3개는 합산할 수 없어 차트에서 제외했습니다");
+    expect(notes(container)).not.toContain("기타로 접었습니다");
   });
 });
 
@@ -129,6 +132,13 @@ describe("usePivotChartModel", () => {
     expect(model.formatAxis(5)).toBe("5");
     expect(model.span(350)).toEqual([0, 0.5]);
     expect(model.notes).toEqual([]);
+  });
+
+  it("이름이 __other__ 인 눈금은 그 이름으로, 접은 눈금만 기타로 보인다", () => {
+    const rows = Array.from({ length: 51 }, (_, i): Sale => ({ channel: i === 50 ? "__other__" : `c${i}`, region: "서울", kind: "온라인", ordered_at: "2026-01-01", amount: i + 1 }));
+    const { ticks } = renderHook(() => usePivotChartModel({ plan: planOf(rows, BY_REGION) })).result.current;
+    expect(ticks.find((t) => t.key === "__other__")).toMatchObject({ label: "__other__", total: 51 });
+    expect(ticks.filter((t) => t.label === "기타").map((t) => t.total)).toEqual([231]);
   });
 });
 

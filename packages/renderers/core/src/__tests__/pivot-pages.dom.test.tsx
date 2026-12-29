@@ -137,13 +137,52 @@ it("페이지 크기는 처음 값에서 시작해 사용자가 바꾸고, 다�
   await waitFor(() => expect(result.current.pivot.status).toBe("ready"));
   act(() => result.current.setPage(1));
   expect(result.current.pivot.status).toBe("refreshing");
+  expect(result.current.pivot.retainedSpec?.values).toEqual(spec.values);
+  expect(result.current.pivot.cellFilter("가", null)).toBeNull();
+  expect(result.current.pivot.paging!.can("copy")).toBe(false);
   expect(result.current.pivot.result?.rows[0]?.label).toBe("가");
   expect(result.current.pageCount).toBe(2);
   await act(async () => release());
+  expect(result.current.pivot.retainedSpec).toBeUndefined();
+  expect(result.current.pivot.paging!.can("copy")).toBe(true);
   expect(result.current.pivot.result?.rows[0]?.label).toBe("나");
   act(() => result.current.pivot.paging!.setPageSize(2));
   await waitFor(() => expect(result.current.pivot.result?.rows).toHaveLength(2));
   expect([result.current.page, result.current.pageSize, result.current.pageCount]).toEqual([0, 2, 1]);
   rerender({ pageSize: 5 });
   await waitFor(() => expect(sizes.at(-1)).toEqual([0, 5]));
+});
+
+it("결과 조건으로 다시 조회할 때 이전 페이지는 읽기만 허용하고 권한이 바뀌면 숨긴다", async () => {
+  const fetch = vi.fn().mockResolvedValueOnce({ result: all, groupCount: 2 }).mockReturnValue(new Promise<never>(() => {}));
+  const { result, rerender } = renderHook(({ key, active }) => usePagedPivot({ key, spec: active, getPage: fetch, onSpecChange: vi.fn() }),
+    { initialProps: { key: "자료", active: spec } });
+  await waitFor(() => expect(result.current.pivot.status).toBe("ready"));
+  const first = result.current.pivot.result;
+  const next: PivotSpec = { ...spec, topN: { valueKey: "cost_AVG", count: 1 } };
+  rerender({ key: "자료", active: next });
+  expect(result.current.pivot.result).toBe(first);
+  expect(result.current.pivot.retainedSpec?.topN).toBeUndefined();
+  expect(result.current.pivot.spec?.topN).toEqual(next.topN);
+  expect(result.current.pivot.paging!.can("copy")).toBe(false);
+  rerender({ key: "다른 권한", active: next });
+  expect(result.current.pivot.result).toBeUndefined();
+});
+
+it("쪽 조회에서 실패한 깊이는 마지막으로 성공한 위치만 복구한다", async () => {
+  const initial: PivotSpec = { ...spec, axes: [[{ source: "team" }, { source: "item" }], []], depth: { rows: 1 } };
+  const fetch = vi.fn().mockResolvedValueOnce({ result: all, groupCount: 2 }).mockRejectedValueOnce(new Error("소계 한도"))
+    .mockResolvedValueOnce({ result: all, groupCount: 2 });
+  const { result } = renderHook(() => {
+    const [active, set] = useState(initial);
+    return usePagedPivot({ key: "주문", spec: active, onSpecChange: set, getPage: fetch });
+  });
+  await waitFor(() => expect(result.current.pivot.status).toBe("ready"));
+  act(() => result.current.pivot.setDepth({ rows: 2 }));
+  await waitFor(() => expect(result.current.pivot.status).toBe("error"));
+  expect(result.current.pivot.result).toBeUndefined();
+  act(() => { result.current.pivot.restorePosition!(); });
+  await waitFor(() => expect(result.current.pivot.status).toBe("ready"));
+  expect(result.current.activeSpec.depth?.rows).toBe(1);
+  expect(result.current.pivot.restorePosition).toBeUndefined();
 });

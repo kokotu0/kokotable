@@ -46,21 +46,50 @@ public final class Builder {
         };
     }
 
+    /** 원본 열마다 셀 집계. `every` 면 그 열이 받는 집계를 모두 센다. */
+    private record Need(JsonNode first, boolean every, Set<String> aggs) {}
+
+    /** 같은 열의 선언 · HAVING · 정렬이 쓰는 집계를 합친다. `aggs` 를 생략한 선언이 하나라도 있으면 모두 센다. */
+    private static Map<String, Need> needs(JsonNode spec) {
+        Map<String, Need> needs = new LinkedHashMap<>();
+        for (var value : spec.path("values")) {
+            List<String> aggs = new ArrayList<>();
+            for (var agg : value.path("aggs")) aggs.add(agg.asText());
+            String primary = value.path("agg").asText();
+            if (!aggs.contains(primary)) aggs.add(0, primary);
+            var need = new Need(value, !value.hasNonNull("aggs"), new LinkedHashSet<>(aggs));
+            needs.merge(value.path("source").asText(), need, (old, more) -> {
+                old.aggs.addAll(more.aggs);
+                return new Need(old.first, old.every || more.every, old.aggs);
+            });
+        }
+        for (var condition : spec.path("having")) {
+            var need = needs.get(condition.path("source").asText());
+            if (need != null) need.aggs.add(condition.path("agg").asText());
+        }
+        if (spec.path("sort").isObject()) {
+            var need = needs.get(spec.path("sort").path("value").asText());
+            if (need != null) need.aggs.add(spec.path("sort").path("agg").asText("SUM"));
+        }
+        // 값이 모두 NULL 인 칸도 평균을 0 으로 싣는다. 건수가 있어야 화면이 실제 0 과 구별한다
+        for (var need : needs.values()) if (need.aggs.contains("AVG")) need.aggs.add("COUNT");
+        return needs;
+    }
+
     /** 목록을 펼치는 축은 validate에서 거절한다. 상한 검사와 집계가 같은 소계 조건을 쓴다. */
     public static boolean needsSubtotals(JsonNode spec) {
         if (!spec.path("subtotals").asBoolean()) return false;
         if (!spec.path("subtotals_if_many").asBoolean()) return true;
-        for (var value : spec.path("values")) {
-            if (value.path("agg").asText().equals("COUNT_DISTINCT")) return true;
-            boolean sum = false, count = false;
-            for (var agg : value.path("aggs")) {
-                if (agg.asText().equals("COUNT_DISTINCT")) return true;
-                sum |= agg.asText().equals("SUM");
-                count |= agg.asText().equals("COUNT");
+        var needs = needs(spec);
+        for (String part : List.of("values", "having")) {
+            for (var item : spec.path(part)) {
+                if (item.path("agg").asText().equals("COUNT_DISTINCT")) return true;
+                for (var agg : item.path("aggs")) if (agg.asText().equals("COUNT_DISTINCT")) return true;
+                var need = needs.get(item.path("source").asText());
+                if (item.path("agg").asText().equals("AVG") && need != null && !need.every && !need.aggs.contains("SUM"))
+                    return true;
             }
-            if (value.path("agg").asText().equals("AVG") && value.hasNonNull("aggs") && !(sum && count)) return true;
         }
-        for (var condition : spec.path("having")) if (condition.path("agg").asText().equals("COUNT_DISTINCT")) return true;
         return spec.path("sort").path("agg").asText().equals("COUNT_DISTINCT");
     }
 
@@ -76,21 +105,16 @@ public final class Builder {
         }
         List<Metric> metrics = new ArrayList<>();
         List<Object> metadata = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        for (JsonNode value : spec.get("values")) {
-            String name = column(value);
-            if (!seen.add(name)) continue;
+        for (var entry : needs(spec).entrySet()) {
+            String name = entry.getKey();
             Scope.Field field = source(s, name);
-            List<String> functions = new ArrayList<>();
-            if (value.hasNonNull("aggs")) {
-                for (JsonNode fn : value.get("aggs")) functions.add(fn.asText());
-            } else functions.addAll(numeric(field) ? NUMERIC : COUNTS);
-            String primary = value.get("agg").asText();
-            if (!functions.contains(primary)) functions.add(0, primary);
+            Set<String> functions = new LinkedHashSet<>();
+            if (entry.getValue().every) functions.addAll(numeric(field) ? NUMERIC : COUNTS);
+            functions.addAll(entry.getValue().aggs);
             for (String fn : functions)
                 metrics.add(new Metric(name + "@@" + fn, metric(name, field, fn, field.sql()),
                         fn.equals("AVG") ? field.type() : null));
-            String label = value.path("alias").asText("");
+            String label = entry.getValue().first.path("alias").asText("");
             metadata.add(Map.of("source", name, "label", label.isEmpty() ? name : label, "available_aggs", functions));
         }
         var order = new PivotOrder(s, dimensions, spec);

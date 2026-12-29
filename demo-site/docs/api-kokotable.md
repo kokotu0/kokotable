@@ -608,7 +608,7 @@ interface PivotChartPlan
 | `color?` | `{ axis: "rows" \| "columns" }` | 미기재 | 색(계열)이 된 축 — 한 갈래뿐이면 없다 |
 | `note?` | `string` | 미기재 | 쌓지 않은 이유 또는 직접 쌓기를 골랐을 때 주의할 점 |
 | `noteKind?` | `"notAdditive" \| "ordered" \| "stackedNotAdditive" \| "stackedOrdered"` | 미기재 | 더할 수 없는 값 · 순서 있는 계열. 직접 쌓기를 고르면 `stacked` 로 시작한다 |
-| `ticks` | `Array<{ key: string; label: string; band?: string }>` | 해당 없음 (필수) | 가로축 눈금 순서대로 — `band` 는 위 단계 이름(2026년 › 4분기의 "2026년") |
+| `ticks` | `Array<{ key: string; label: string; band?: string; other?: boolean }>` | 해당 없음 (필수) | 가로축 눈금 순서대로 — `band` 는 위 단계 이름(2026년 › 4분기의 "2026년"), `other` 는 넘쳐서 접은 "기타" |
 | `series` | `Array<{ key: string; label: string; other?: boolean }>` | 해당 없음 (필수) | 계열 순서대로 — `other` 는 넘쳐서 접은 "기타" |
 | `rows` | `Array<{ x: string; color?: string; value: number \| null }>` | 해당 없음 (필수) | 긴 꼴 — 눈금 × 계열마다 한 줄. 값이 없으면 `null`(시간 축의 빈 칸은 합계 · 개수면 0) |
 | `folded` | `{ ticks: number; series: number }` | 해당 없음 (필수) | 넘쳐서 기타로 접었거나(더하는 값) 뺀(더할 수 없는 값) 눈금 · 계열 수 |
@@ -873,6 +873,7 @@ interface PivotState
 | `spec?` | `PivotSpec` | 미기재 | 지금 요청한 명세 — 머리에서 바꾼 정렬 · 열 순서 · 조건까지 담는다. |
 | `retainedSpec?` | `PivotSpec` | 미기재 | 다른 명세로 센 이전 결과가 남아 있을 때 그 결과의 제목과 단위를 결정한 명세. |
 | `requestedPosition?` | `Pick<PivotSpec, "path" \| "depth">` | 미기재 | 앞 결과를 보여 주는 동안 조건 편집에 사용할 새 요청의 위치. |
+| `restorePosition?` | `() => void` | 미기재 | 깊이 · 갈래 조회가 실패하면 다른 설정은 그대로 두고 마지막으로 조회한 위치로 복구한다. |
 | `setSpec?` | `(next: PivotSpec) => void` | 미기재 | 명세를 바꾼다. 훅에 `onSpecChange` 를 줬으면 그리로 나가고, 없으면 훅이 기억한다. |
 | `setRowSort?` | `(sort: PivotSpec["rowSort"]) => void` | 미기재 | 행 정렬을 바꾼다. `undefined` 면 푼다. |
 | `setShowAs?` | `(valueKey: string, mode: PivotShowAs) => void` | 미기재 | 값 하나의 보기 방식을 바꾼다. |
@@ -1960,6 +1961,7 @@ function pivotColumnRefs(result: PivotResult, spec: PivotSpec): Map<string, Pivo
 - 가로축: 한 축만 있으면 그 축, 둘이면 행 그룹(`x: "columns"` 면 열 그룹). 색: 남은 축
 - 넘침: 계열 10개 넘으면 상위 9 + 기타, 명목형 가로축 50개 넘으면 상위 30 + 기타, 둘 다 넘치면 히트맵
 - 쌓기 추천: 합계 · 개수이고 색 축이 명목형일 때만(그 외는 `note` 로 안내)
+- 겹치는 관계 갈래(한 주문의 여러 품목): 갈래의 합이 원본 소계와 다르거나 확인할 수 없으면 쌓지도 기타로 더하지도 않는다
 - 모양: 고른 대로, 없으면 추천(순서형 가로축 눈금이 30개 넘으면 선 · 면적)
 - 시간 축(연도 · 연-월 · 연-분기와 그 연도 띠)은 빈 기간을 채운다 — 합계 · 개수는 0
 
