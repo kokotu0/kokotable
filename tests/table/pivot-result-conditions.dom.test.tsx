@@ -115,6 +115,41 @@ it.each(["panel", "result"])("%s: 서울에서 상품 순위와 수치 조건을
   expect(applied.having).toBeUndefined();
 });
 
+it("수동 실행 전에 자동 연도에 순위를 걸고 조건을 더해도 서울 안에서 고른다", () => {
+  const rows = [{ region: "서울", date: "2025-03-01", amount: 10 }, { region: "서울", date: "2026-01-01", amount: 20 }];
+  const columns = defineColumns<typeof rows[number]>([
+    { key: "region", header: "지역", type: "text" }, { key: "date", header: "날짜", type: "date" },
+  ]);
+  const initial: PivotSpec = { ...base, axes: [[{ source: "region" }, { source: "date", transform: "year_month" }], []] };
+  const change = vi.fn<(next: PivotSpec) => void>();
+  function Report() {
+    const table = useKokoTable({ rows, columns });
+    const pivot = usePivot(table, initial);
+    return <>
+      <button onClick={() => pivot.setPath("rows", [{ value: "서울", label: "서울" }])}>서울만 보기</button>
+      <PivotConfigPanel spec={initial} onSpecChange={change} pivot={pivot} mode="manual" conditions="panel"
+        fields={[...fields, { id: "date", label: "날짜", type: "date" }]} />
+    </>;
+  }
+  render(<Report />);
+  click("서울만 보기");
+  click("조건 추가");
+  type("1");
+  click("적용");
+  click("조건 추가");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "조건 대상" }), { key: "ArrowDown" });
+  expect(screen.queryByRole("option", { name: "행 · 지역" })).toBeNull();
+  fireEvent.keyDown(screen.getByRole("option", { name: "행 · 지역별 날짜(연도)" }), { key: "Escape" });
+  type("2026");
+  click("적용");
+  expect(change).not.toHaveBeenCalled();
+  click("실행");
+  const next = change.mock.lastCall![0];
+  expect(next.axes[0][0]?.filter).toBeUndefined();
+  expect(next.axes[0][1]).toMatchObject({ transform: "year", filter: { topN: { count: 1 }, text: "2026" } });
+  expect(next.path).toBeUndefined();
+});
+
 it("갈래 안의 중간 단계에는 이름과 순위만 허용하고 기존 첫 단계 조건은 삭제만 허용한다", () => {
   const { spec } = setup({ ...base, axes: [[...base.axes[0], { source: "channel" }], []],
     path: { rows: ["서울"] }, depth: { rows: 2 }, valueFilters: [{ valueKey: "sales", operator: "gte", value: 20 }] });
@@ -314,6 +349,27 @@ it("숫자 서식의 기본값과 소수 0·2자리, 같은 자릿수의 서로 
     view.rerender(panel(next));
   }
   expect(change).toHaveBeenCalledTimes(5);
+});
+
+it("달러의 소수 자리를 바꾸면 직접 입력으로 표시하고 기본을 고르면 통화까지 지운다", () => {
+  const numberFormats = [{ label: "달러", format: { currency: "USD", decimals: 2 } }];
+  const choices = fields.map(field => field.id === "amount" ? { ...field, numberFormats } : field);
+  const change = vi.fn<(next: PivotSpec) => void>();
+  const panel = (spec: PivotSpec) => <PivotConfigPanel mode="manual" spec={spec} fields={choices} onSpecChange={change} />;
+  const view = render(panel(base));
+  click("금액 합계");
+  const label = "금액 합계 표시 형식";
+  choose(label, "달러");
+  fireEvent.change(screen.getByRole("textbox", { name: "금액 합계 소수 자리" }), { target: { value: "1" } });
+  expect(screen.getByRole("combobox", { name: label }).textContent).toBe("직접 입력");
+  click("실행");
+  const custom = change.mock.lastCall![0];
+  expect(custom.values[0]?.format).toEqual({ currency: "USD", decimals: 1 });
+  view.rerender(panel(custom));
+  choose(label, "기본");
+  expect(screen.getByRole("combobox", { name: label }).textContent).toBe("기본");
+  click("실행");
+  expect(change.mock.lastCall![0].values[0]?.format).toBeUndefined();
 });
 
 it("편집 중 외부에서 바뀐 조건은 이전 초안으로 덮어쓰지 않는다", () => {

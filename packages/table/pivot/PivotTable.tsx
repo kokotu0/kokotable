@@ -133,7 +133,7 @@ export const PivotTable = replaceable("PivotTable", function PivotTable({ slotPr
   const raw = pivot ? pivot.result : result;
   // 앱이 명세를 직접 다루면 그것을, 아니면 `usePivot` 이 든 명세를 쓴다
   const change = props.onSpecChange ?? pivot?.setSpec;
-  const latest = props.onSpecChange ? props.spec : pivot?.spec ?? props.spec;
+  const latest = pivot?.retainedSpec ?? (props.onSpecChange ? props.spec : pivot?.spec ?? props.spec);
   // 축이 바뀌어 다시 세는 동안에는 앞 결과의 열을 새 명세로 읽을 수 없다. 정렬 · 조건만 바뀌었으면 그대로 쓴다
   const axes = latest && JSON.stringify(expandPivotSpec(latest).axes);
   const readAxes = useRef(axes);

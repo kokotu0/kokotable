@@ -55,7 +55,7 @@ final class Limits {
         count(sources.size(), "spec.values", 20);
         for (int i = 0; i < values.size(); i++) count(values.path(i).path("aggs"), "spec.values[" + i + "].aggs", 6);
         int combinations = (rows.size() + 1) * (columns.size() + 1) - 1;
-        if (spec.path("subtotals").asBoolean() && combinations > 35)
+        if (combinations > 35 && io.kokotable.server.pivot.Builder.needsSubtotals(spec))
             throw new IllegalArgumentException("spec.subtotals: 소계 조합이 너무 많다 (" + combinations
                 + "개, 최대 35). 행이나 열의 단계를 줄이세요");
     }

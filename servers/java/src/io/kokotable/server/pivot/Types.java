@@ -48,6 +48,7 @@ final class Types {
         require(axes.isArray() && axes.size() == 2 && values.isArray() && !values.isEmpty());
         require(!spec.has("having") || spec.get("having").isArray());
         require(!spec.has("subtotals") || spec.get("subtotals").isBoolean());
+        require(!spec.has("subtotals_if_many") || spec.get("subtotals_if_many").isBoolean());
         JsonNode max = spec.path("max_pivot_values");
         require(max.isMissingNode() || (max.isNumber() && Double.isFinite(max.asDouble())
             && max.decimalValue().signum() >= 0 && max.decimalValue().stripTrailingZeros().scale() <= 0));

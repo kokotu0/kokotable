@@ -145,6 +145,33 @@ class TableQueryTest {
         assertEquals("2026년 1분기",pivot.at("/dimensions/1/values/0/label").asText());
     }
 
+    @Test void conditionalSubtotalsSkipOnlyScalarAdditiveAxes() throws Exception {
+        var table = Table.builder("orders").column("idx","integer").hidden("tenant","integer").column("amount","integer")
+            .relation("customer",false,orders,"idx","idx","name")
+            .relation("items",true,orders,"idx","idx","amount").build();
+        var body = json.createObjectNode();
+        var spec = body.putObject("spec").put("subtotals",true).put("subtotals_if_many",true);
+        var axes = spec.putArray("axes");
+        for (int n : List.of(6,5)) {
+            var axis = axes.addArray();
+            for (int i = 0; i < n; i++) axis.addObject().put("source","customer.name").put("alias","a" + n + i);
+        }
+        var value = spec.putArray("values").addObject().put("source","amount").put("agg","SUM");
+        JsonNode facts = json.valueToTree(TableQuery.pivot(db,table,body,options)).get("facts");
+        assertFalse(facts.isEmpty());
+        for (var fact : facts) assertFalse(fact.has("rolled_up"));
+        for (boolean conditional : List.of(false,true)) {
+            spec.put("subtotals_if_many",conditional);
+            value.put("agg",conditional ? "COUNT_DISTINCT" : "SUM");
+            var error = assertThrows(IllegalArgumentException.class, () -> TableQuery.pivot(db,table,body,options));
+            assertTrue(error.getMessage().contains("41개, 최대 35"));
+        }
+        value.put("agg","SUM");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) axes.at("/0/0")).put("source","items.amount");
+        var error = assertThrows(IllegalArgumentException.class, () -> TableQuery.pivot(db,table,body,options));
+        assertTrue(error.getMessage().contains("items.amount"));
+    }
+
     @Test void pivotSubtotalsRecountEachVertexFromSourceRows() throws Exception {
         try (var stmt = db.createStatement()) {
             stmt.execute("INSERT INTO orders VALUES(4,2,10,'a',NULL,0),(5,2,20,'c',NULL,0)");

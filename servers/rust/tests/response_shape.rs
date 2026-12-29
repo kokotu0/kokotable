@@ -139,6 +139,34 @@ async fn pivot_attributes_use_page_keys_not_aliases_and_preserve_facts() {
 }
 
 #[tokio::test]
+async fn pivot_conditional_subtotals_skip_only_scalar_additive_axes() {
+    let db = seeded().await;
+    let orders = support::tables().into_iter().find(|t| t.name == "orders").unwrap();
+    let axis = |key: &str, n| {
+        (0..n).map(|i| json!({"source":"customer.region", "alias":format!("{key}{i}")})).collect::<Vec<_>>()
+    };
+    let spec = |conditional, agg| -> PivotBody {
+        serde_json::from_value(json!({"spec": {
+            "axes": [axis("r", 6), axis("c", 5)], "values": [{"source":"amount", "agg":agg}],
+            "subtotals":true, "subtotals_if_many":conditional
+        }}))
+        .unwrap()
+    };
+    let mut body = spec(true, "SUM");
+    use serde::Deserialize;
+    let mut wire = serde_json::to_value(&spec(false, "SUM").spec).unwrap();
+    wire["subtotals_if_many"] = json!(true);
+    assert_eq!(kokotable_server::PivotSpec::deserialize(wire).unwrap(), body.spec);
+    let result = run_pivot(&db, &orders, &body.spec, None).await.unwrap();
+    assert!(!result.facts.is_empty() && result.facts.iter().all(|f| f.rolled_up.is_empty()));
+    for strict in [spec(false, "SUM"), spec(true, "COUNT_DISTINCT")] {
+        assert!(run_pivot(&db, &orders, &strict.spec, None).await.unwrap_err().detail.contains("41개, 최대 35"));
+    }
+    body.spec.axes.0[0].source = "items.qty".into();
+    assert!(run_pivot(&db, &orders, &body.spec, None).await.unwrap_err().detail.contains("items.qty"));
+}
+
+#[tokio::test]
 async fn pivot_subtotals_add_exact_vertex_facts() {
     let db = seeded().await;
     let tables = support::tables();

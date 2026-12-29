@@ -318,6 +318,10 @@ class PivotSpec(BaseModel):
         description="true 면 축 앞부분 조합(꼭짓점)마다 원본에서 다시 센 fact 를 rolled_up 과 함께 더 싣는다 (고유 개수 소계 · 총계용). HAVING 은 걸지 않는다",
     )
 
+    subtotals_if_many: StrictBool = Field(
+        default=False, description="소계를 요청해도 목록을 펼치는 축과 고유 개수가 모두 없으면 생략할 수 있다"
+    )
+
     # ---- 편의 접근자 (legacy 코드 호환을 위해 property 로 노출) ----
     @property
     def rows(self) -> List[ColumnSpec]:

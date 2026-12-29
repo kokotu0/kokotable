@@ -74,8 +74,10 @@ export interface PivotState {
     can(action: import("./usePagedPivot").PivotAction): boolean;
     fetchAll?(signal: AbortSignal): Promise<PivotResult>;
   };
-  /** 지금 결과를 센 명세 — 머리에서 바꾼 정렬 · 열 순서 · 조건까지 담는다. */
+  /** 지금 요청한 명세 — 머리에서 바꾼 정렬 · 열 순서 · 조건까지 담는다. */
   readonly spec?: PivotSpec;
+  /** 다른 명세로 센 이전 결과가 남아 있을 때 그 결과의 제목과 단위를 결정한 명세. */
+  readonly retainedSpec?: PivotSpec;
   /** 명세를 바꾼다. 훅에 `onSpecChange` 를 줬으면 그리로 나가고, 없으면 훅이 기억한다. */
   setSpec?(next: PivotSpec): void;
   /** 행 정렬을 바꾼다. `undefined` 면 푼다. */
@@ -313,7 +315,7 @@ export function usePivot<T extends RowData>(
   }, [asked, rows, edits, recounts, columns, optionLists, viewKey, seen, bucketLabel]);
   // 요청 캐시에도 앞 응답이 남는다. 별칭이 같아도 집계가 다르면 앞 결과와 그때의 서식을 함께 유지한다.
   const current = counted.data && (!server || stableKey(counted.data.view) === stableKey(view)) ? counted.data : undefined;
-  const last = useRef<{ scope: string; data: Counted; presented: PivotResult; result: PivotResult }>(undefined);
+  const last = useRef<{ scope: string; data: Counted; input: PivotSpec; presented: PivotResult; result: PivotResult }>(undefined);
   const previous = !current && last.current?.scope === scope ? last.current : undefined;
   const shown = current ?? previous?.data;
   const shownView = shown?.view ?? view;
@@ -342,8 +344,8 @@ export function usePivot<T extends RowData>(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const result = useMemo(() => previous?.result ?? (presented && orderPivotColumns(presented, { ...spec, columnOrder: input.columnOrder })), [previous, presented, orderKey]);
   useLayoutEffect(() => {
-    if (current && presented && result) last.current = { scope, data: current, presented, result };
-  }, [scope, current, presented, result]);
+    if (current && presented && result) last.current = { scope, data: current, input, presented, result };
+  }, [scope, current, input, presented, result]);
   const error = (query.error ?? counted.error) as Error | undefined;
   const status = error !== undefined ? "error" : shown === undefined ? "loading" : query.isFetching || !ready ? "refreshing" : "ready";
   return {
@@ -361,7 +363,7 @@ export function usePivot<T extends RowData>(
     setShowAs: (key, showAs) => change({
       ...input, values: input.values.map(value => valueKeyOf(value) === key ? { ...value, showAs } : value),
     }),
-    spec: input, setSpec: change,
+    spec: input, setSpec: change, retainedSpec: previous?.input,
     result, status, error, refetch: server ? query.refetch : recount,
     depth: { rows: view.axes[0].length, columns: view.axes[1].length },
     levels: { rows: spec.axes[0].map((axis) => levelName(columns, axis)), columns: spec.axes[1].map((axis) => levelName(columns, axis)) },
@@ -462,8 +464,10 @@ export function toServerSpec(spec: PivotSpec): PivotSpec {
   // 고유 개수는 칸끼리 접을 수 없다 — 소계 · 총계 꼭짓점을 원본에서 다시 세어 받는다
   // 행 거르기(having)도 고유 개수면 행마다 원본에서 다시 센 값이 있어야 클라이언트와 같은 행이 남는다
   const distinct = [...rest.values, ...(rest.having ?? [])].some((item) => contractAggOf(item.agg) === "COUNT_DISTINCT");
-  // 관계 축은 한 원본이 여러 그룹에 속할 수 있다. 주문 금액 등은 말단 칸의 합이 아니다.
+  // 점만으로는 N:1과 1:N을 구별할 수 없다. 관계를 아는 서버만 소계를 생략하고, 힌트를 모르는 서버는 원본에서 다시 센다.
+  const { subtotals_if_many: conditional, ...base } = rest as PivotSpec & { subtotals?: boolean; subtotals_if_many?: boolean };
   const related = rest.axes.some(axis => axis.some(step => step.source.includes(".")));
+  const ifMany = related && !distinct && (base.subtotals === undefined || conditional === true);
   // having 만 쓰는 원본도 받아야 거를 수 있다 — 값으로 함께 묻는다(결과의 값 열은 명세의 values 만)
   const extra = (rest.having ?? [])
     .filter((condition) => !rest.values.some((value) => value.source === condition.source && contractAggOf(value.agg) === contractAggOf(condition.agg)))
@@ -478,8 +482,9 @@ export function toServerSpec(spec: PivotSpec): PivotSpec {
     : undefined;
   const wire = {
     ...(sort && { sort }),
-    ...rest, values: [...rest.values.map(({ showAs: _, format: _format, ...v }) => v), ...extra].map(upper),
-    ...(rest.having && { having: rest.having.map(upper) }), ...((distinct || related) && { subtotals: true }),
+    ...base, values: [...rest.values.map(({ showAs: _, format: _format, ...v }) => v), ...extra].map(upper),
+    ...(rest.having && { having: rest.having.map(upper) }),
+    ...(distinct && { subtotals: true }), ...(ifMany && { subtotals: true, subtotals_if_many: true }),
   };
   return (maxPivotValues === undefined ? wire : { ...wire, max_pivot_values: maxPivotValues }) as PivotSpec;
 }
@@ -487,6 +492,8 @@ export function toServerSpec(spec: PivotSpec): PivotSpec {
 /** 앱 서버에서 페이지를 나누기 전에 요청할 전체 집계. 여러 그룹에 겹치는 원본의 소계도 DB에서 다시 센다. */
 export function toServerPageSpec(spec: PivotSpec): PivotSpec & { subtotals: true } {
   const wire = toServerSpec(pivotSpecAtDepth(spec));
-  const { group_pagination: _page, ...whole } = wire as PivotSpec & { group_pagination?: unknown };
+  const { group_pagination: _page, subtotals_if_many: _hint, ...whole } = wire as PivotSpec & {
+    group_pagination?: unknown; subtotals_if_many?: boolean;
+  };
   return { ...whole, subtotals: true };
 }

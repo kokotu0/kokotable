@@ -21,10 +21,22 @@ function matches(node: PivotAxisNode, axis: PivotColumnSpec[], format: BucketLab
   return [node.label, shown].some((label) => filter.operator === "startsWith" ? label.toLowerCase().startsWith(text) : label.toLowerCase().includes(text));
 }
 
+/** 갈래로 들어가 비교할 기간이 사라지면 계산과 서식에서 함께 뺀다. 원래 설정은 돌아갈 때 쓴다. */
+function visibleAnalysis(view: PivotSpec) {
+  const analysis = sanitizePivotAnalysis(view);
+  if (analysis.compare) {
+    const period = analysis.compare.period === "year" ? "year" : "year_month";
+    const visible = view.axes.some((axis, i) => axis.slice(view.path?.[i === 0 ? "rows" : "columns"]?.length ?? 0)
+      .some(step => step.transform === period));
+    if (!visible) delete analysis.compare;
+  }
+  return analysis;
+}
+
 /** 두 엔진이 막 만든 결과만 고친다. 분모가 바뀌기 전에 자식부터 처리한다. */
 export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: TableColumnDefs<T> | undefined, columnSubtotal: (key: string, depth: number) => Cell, request: PivotSpec, format: BucketLabel = bucketLabel): PivotResult {
   if (request.path?.columns?.length) result.columnPath = request.path.columns;
-  const analysis = sanitizePivotAnalysis(request);
+  const analysis = visibleAnalysis(request);
   spec = { ...analysis, axes: spec.axes };
   applyValueFormats(spec, result, columns);
   if (spec.having?.length || spec.valueFilters?.length) result.hasHaving = true;
@@ -232,6 +244,6 @@ export function withValueFormats<T>(result: PivotResult, view: PivotSpec, column
   if (!view.values.some(v => v.format) && (result.formatValue || !result.formats)) return result;
   const copy = { ...result };
   const values = view.values.map((v, i) => ({ ...v, format: v.format ?? result.formats?.[result.valueKeys[i]!] }));
-  applyValueFormats({ ...sanitizePivotAnalysis(view), values }, copy, columns);
+  applyValueFormats({ ...visibleAnalysis(view), values }, copy, columns);
   return copy;
 }

@@ -9,7 +9,7 @@ import { Button, Input } from "../ui";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { KokoTableInstance, PivotSpec, PivotState } from "kokotable";
-import { bundleOf, toFilterSource, valueKeyOf } from "kokotable/engine";
+import { bundleOf, expandPivotSpec, toFilterSource, valueKeyOf } from "kokotable/engine";
 import {
   GROUP_DRAG_INDEX_TYPE, pivotSpecKey, usePivotConfig, useTableLabels,
   type PivotAxisItem, type PivotAxisName, type PivotField, type UsePivotConfigReturn,
@@ -91,6 +91,14 @@ function sameAxis(a: PivotSpec["axes"][number], b: PivotSpec["axes"][number]) {
   });
 }
 
+// 자동 날짜 단계에 조건을 걸면 그 단계가 초안에만 명시되므로 실제 집계 축끼리 비교한다.
+function compareAxes(applied: PivotSpec, draft: PivotSpec) {
+  if (applied.axes === draft.axes) return { sameRows: true, sameColumns: true };
+  const a = expandPivotSpec(applied).axes;
+  const b = expandPivotSpec(draft).axes;
+  return { sameRows: sameAxis(a[0], b[0]), sameColumns: sameAxis(a[1], b[1]) };
+}
+
 // 머리에서 새 기준을 추가한 경우 이미 편집하던 조건 뒤에 합친다. 같은 조건을 직접 고치거나 지웠으면 실행한 쪽이 우선한다.
 function mergeCriteria<T>(before: T[] = [], applied: T[] = [], draft: T[] = []) {
   if (applied.length > before.length && JSON.stringify(applied.slice(0, before.length)) === JSON.stringify(before)) {
@@ -113,7 +121,7 @@ function mergeHeaderChanges(before: PivotSpec, applied: PivotSpec, draft: PivotS
     return modes.has(key) ? { ...item, showAs: modes.get(key) } : item;
   });
   const next = { ...draft, values };
-  const sameColumns = sameAxis(applied.axes[1], draft.axes[1]);
+  const { sameColumns } = compareAxes(applied, draft);
   const sort = applied.rowSort;
   if (JSON.stringify(before.rowSort) !== JSON.stringify(sort)) {
     if (!sort) delete next.rowSort;
@@ -194,10 +202,10 @@ export const PivotConfigPanel = replaceable("PivotConfigPanel", function PivotCo
     if (specDirty) onSpecChange(draft);
   };
 
-  const sameColumns = sameAxis(spec.axes[1], draft.axes[1]);
+  const { sameRows, sameColumns } = compareAxes(spec, draft);
   const options = (!pivot || pivot.status === "ready") && sameColumns ? result ?? pivot?.result : undefined;
   // 축을 바꾼 초안은 실행할 때 시작 위치로 돌아가므로 이전 결과의 갈래를 가져오지 않는다.
-  const position = sameColumns && sameAxis(spec.axes[0], draft.axes[0])
+  const position = sameColumns && sameRows
     && JSON.stringify([spec.path, spec.depth]) === JSON.stringify([draft.path, draft.depth]) ? pivot : undefined;
   const heading = title ?? ui.pivotConfigTitle;
   const vertical = collapsedDirection === "vertical" ? "flex-col" : collapsedDirection === "horizontal" ? "flex-row" : "flex-row md:flex-col";
@@ -550,14 +558,19 @@ function NumberFields({ config, index }: { config: UsePivotConfigReturn; index: 
   const { format, ratio, showAs = "value" } = item.spec;
   const options = !ratio && !item.spec.agg.toLowerCase().startsWith("count") && item.field?.numberFormats;
   const percent = config.spec.compare?.mode === "pct" || ["row", "column", "parent", "grand"].includes(showAs);
-  const selected = options && format ? options.findIndex(({ format: candidate }) =>
+  const preset = options && format ? options.findIndex(({ format: candidate }) =>
     candidate.scale === format.scale && candidate.unit === format.unit && candidate.percent === format.percent
     && candidate.decimals === format.decimals && candidate.currency === format.currency) : -1;
+  const selected = !format ? "default" : preset < 0 ? "custom" : String(preset);
   return <>
     {options && options.length > 0 && !percent && showAs !== "rank" && <Field label={ui.pivotDisplay}>
-      <SingleSelect label={`${item.label} ${ui.pivotDisplay}`} className={control} value={String(selected)}
-        items={[{ value: "-1", label: ui.pivotDisplayDefault }, ...options.map((o, i) => ({ value: String(i), label: o.label }))]}
-        onValueChange={choice => config.setFormat(index, options[Number(choice)]?.format)} />
+      <SingleSelect label={`${item.label} ${ui.pivotDisplay}`} className={control} value={selected}
+        items={[
+          { value: "default", label: ui.pivotDisplayDefault },
+          ...options.map((o, i) => ({ value: String(i), label: o.label })),
+          ...(selected === "custom" ? [{ value: "custom", label: ui.pivotDisplayCustom, disabled: true }] : []),
+        ]}
+        onValueChange={choice => config.setFormat(index, choice === "default" ? undefined : options[Number(choice)]?.format)} />
     </Field>}
     {!percent && showAs !== "rank" && !!format?.scale && format.scale !== 1 && <Field label={ui.pivotScale}>
       <span className="text-xs tabular-nums">÷ {format.scale.toLocaleString()}</span>

@@ -107,7 +107,8 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
   const defaults = useTableDefaults();
   const { buttonVariants } = useVariants();
   // 머리에서 바꾼 정렬 · 열 순서까지 담긴 명세 — 앱이 직접 다루면 그것을 쓴다
-  const spec = tableProps?.onSpecChange ? tableProps.spec ?? specProp : pivot.spec ?? specProp;
+  const requested = tableProps?.onSpecChange ? tableProps.spec ?? specProp : pivot.spec ?? specProp;
+  const spec = pivot.retainedSpec ?? requested;
   const changeSpec = tableProps?.onSpecChange ?? pivot.setSpec;
   const [ownView, setOwnView] = useState(defaultView);
   const view = viewProp ?? ownView;
@@ -187,11 +188,11 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [full]);
-  const selecting = exportable && can("copy") && view === "table" ? selection : undefined;
+  const selecting = !pivot.retainedSpec && exportable && can("copy") && view === "table" ? selection : undefined;
   const props = resolvePivotProps({ ...tableProps, ...settings }, defaults);
   const shownSpec = spec;
   const result = pivot.result;
-  const outputSettings = result && {
+  const outputSettings = !pivot.retainedSpec && result && {
       valueKeys: (props.showAllValues ?? sideBySide) ? keys : [valueKey],
       valueLabels: props.valueLabels ?? Object.fromEntries(nameOf),
       // 파일에서는 단계마다 열 이름을 붙인다 — 화면처럼 위 단계와 묶어 줄이지 않는다
@@ -250,7 +251,7 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
               />
             </div>
           ) : valueKey ? <h3 className="m-0! truncate text-base! font-semibold">{nameOf.get(valueKey) ?? valueKey}</h3> : null}
-          {showAsPicker && !allValues && !spec?.compare && valueKey && pivot.setShowAs && (
+          {showAsPicker && !pivot.retainedSpec && !allValues && !spec?.compare && valueKey && pivot.setShowAs && (
             <SingleSelect label={ui.pivotShowAs} className={pivotSelectClass} items={Object.entries(ui.pivotShowAsModes).map(([value, label]) => ({ value, label }))}
               value={pivot.result?.showAs?.[valueKey] ?? "value"}
               onValueChange={mode => pivot.setShowAs?.(valueKey, mode as PivotShowAs)} />
@@ -288,8 +289,8 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
         {fullscreen && can("fullscreen") && <ToolButton aria-pressed={!!full} onClick={() => expand(!full)}>{full ? ui.pivotExitFullscreen : ui.pivotFullscreen}</ToolButton>}
         {view === "table" && outputSettings && (output || (exportable && paging)) &&
           <PivotOutput pivot={pivot} spec={shownSpec} settings={{ ...outputSettings, formatValue: props.formatValue ?? format }} output={output ?? {}} />}
-        {exportable && view === "table" && result && !paging && !output && <ToolButton onClick={download}>{ui.pivotCsv}</ToolButton>}
-        {exportable && can("copy") && view === "table" && result && <>
+        {exportable && view === "table" && outputSettings && !paging && !output && <ToolButton onClick={download}>{ui.pivotCsv}</ToolButton>}
+        {!pivot.retainedSpec && exportable && can("copy") && view === "table" && result && <>
           <ToolButton aria-pressed={!!selection}
             onClick={() => { setSelection(selection ? undefined : new Set()); setCopyFailed(false); }}>
             {selection ? ui.cancel : ui.pivotSelectCells}
@@ -341,9 +342,10 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
           })}
         </div>
       </header>
-      {resultConditions && spec && changeSpec && <PivotResultConditions
-        {...positionedConditions(spec, changeSpec, pivot)}
-        result={pivot.result} fields={labels.fields} valueLabels={Object.fromEntries(nameOf)} />}
+      {resultConditions && requested && changeSpec && <PivotResultConditions
+        {...positionedConditions(requested, changeSpec, pivot)}
+        result={pivot.retainedSpec ? undefined : pivot.result} fields={labels.fields}
+        valueLabels={pivot.retainedSpec ? undefined : Object.fromEntries(nameOf)} />}
       {pivot.result?.hasHaving && <small>{ui.pivotBeforeHaving}</small>}
       {view === "table"
         ? <PivotTable renderLabel={renderLabel} showAllValues={sideBySide} valueLabels={Object.fromEntries(nameOf)} corner={corner} formatValue={format} {...tableProps} {...settings} spec={spec}

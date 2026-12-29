@@ -46,6 +46,18 @@ public final class Builder {
         };
     }
 
+    /** 목록을 펼치는 축은 validate에서 거절한다. 상한 검사와 집계가 같은 소계 조건을 쓴다. */
+    public static boolean needsSubtotals(JsonNode spec) {
+        if (!spec.path("subtotals").asBoolean()) return false;
+        if (!spec.path("subtotals_if_many").asBoolean()) return true;
+        for (var value : spec.path("values")) {
+            if (value.path("agg").asText().equals("COUNT_DISTINCT")) return true;
+            for (var agg : value.path("aggs")) if (agg.asText().equals("COUNT_DISTINCT")) return true;
+        }
+        for (var condition : spec.path("having")) if (condition.path("agg").asText().equals("COUNT_DISTINCT")) return true;
+        return spec.path("sort").path("agg").asText().equals("COUNT_DISTINCT");
+    }
+
     public static Object run(Scope s, JsonNode spec) throws SQLException {
         return run(s, spec, null);
     }
@@ -84,7 +96,7 @@ public final class Builder {
         order.sort(facts);
         // 소계 · 총계 꼭짓점 — 쪽 조건은 이미 s 에 걸려 있다. HAVING 은 화면이 말단 행에만 건다
         List<Fact> all = new ArrayList<>(facts);
-        if (spec.path("subtotals").asBoolean() && !facts.isEmpty()) {
+        if (needsSubtotals(spec) && !facts.isEmpty()) {
             int nRows = spec.get("axes").get(0).size(), nCols = dimensions.size() - nRows;
             for (int r = nRows; r >= 0; r--) {
                 for (int c = nCols; c >= 0; c--) {

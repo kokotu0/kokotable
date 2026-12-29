@@ -26,6 +26,20 @@ describe("usePivot — 서버로 보내는 명세", () => {
     expect(toServerSpec(spec("sum"))).not.toHaveProperty("subtotals");
   });
 
+  it("관계 축의 소계는 서버에서 결정하되 명시한 소계와 고유 개수는 반드시 요청한다", () => {
+    const axis = (key: string, n: number) => Array.from({ length: n }, (_, i) => ({ source: "customer.region", alias: key + i }));
+    const spec = { axes: [axis("r", 6), axis("c", 5)] as [ReturnType<typeof axis>, ReturnType<typeof axis>],
+      values: [{ source: "amount", agg: "sum" as const }] };
+    const wire = toServerSpec(spec);
+    expect(wire).toMatchObject({ subtotals: true, subtotals_if_many: true });
+    expect(toServerSpec(wire)).toEqual(wire);
+    const strict = { ...spec, subtotals: true };
+    expect(toServerSpec(strict)).toEqual({ ...strict, values: [{ source: "amount", agg: "SUM" }] });
+    const distinct = toServerSpec({ ...wire, values: [{ source: "amount", agg: "count_distinct" }] });
+    expect(distinct).toMatchObject({ subtotals: true });
+    expect(distinct).not.toHaveProperty("subtotals_if_many");
+  });
+
   it("having 이 고유 개수면 subtotals 를 싣고, having 만 쓰는 원본은 값으로 함께 묻는다", () => {
     const wire = toServerSpec({
       axes: [[{ source: "region" }], [{ source: "status" }]],

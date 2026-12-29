@@ -41,6 +41,8 @@ export interface PivotSpec {
   sort?: { value: string; agg?: AggFunc; column?: Record<string, unknown> | null; direction?: "asc" | "desc" } | null;
   /** true 면 축 앞부분 조합(꼭짓점)마다 원본에서 다시 센 fact 를 `rolled_up` 과 함께 더 싣는다. HAVING 은 걸지 않는다 */
   subtotals?: boolean;
+  /** 목록을 펼치는 축과 고유 개수가 모두 없으면 요청한 소계를 생략할 수 있다. */
+  subtotals_if_many?: boolean;
 }
 
 export interface PivotRequestBody {

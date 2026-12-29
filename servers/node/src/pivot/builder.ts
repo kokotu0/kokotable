@@ -58,6 +58,7 @@ const pivotSpecSchema = {
       properties: { value: { type: "string" }, agg: { enum: AGG_FUNCS }, column: { type: ["object", "null"] }, direction: { enum: ["asc", "desc"] } },
     },
     subtotals: { type: "boolean" },
+    subtotals_if_many: { type: "boolean" },
   },
 };
 
@@ -100,7 +101,12 @@ function validatePivotBody(body: unknown): { request: SourceRequest; spec: Pivot
   if (request !== undefined && request !== null) assertContract(request, "request");
   validateSpec ??= new Ajv2020({ strict: false }).compile(pivotSpecSchema);
   if (!validateSpec(spec)) throw badRequest("spec: 피벗 스펙이 올바르지 않습니다");
-  const typed = spec as PivotSpec;
+  const input = spec as PivotSpec;
+  // 아래에서 목록을 펼치는 축은 거절한다. 따라서 조건부 소계는 고유 개수에만 필요하다.
+  const skip = input.subtotals && input.subtotals_if_many && input.sort?.agg !== "COUNT_DISTINCT"
+    && !input.values.some(v => v.agg === "COUNT_DISTINCT" || v.aggs?.includes("COUNT_DISTINCT"))
+    && !input.having?.some(h => h.agg === "COUNT_DISTINCT");
+  const typed = skip ? { ...input, subtotals: false } : input;
   enforcePivotLimits(typed);
   const grouping = typed.row_grouping as { enabled?: boolean; group_columns?: string[] } | null | undefined;
   if (grouping?.enabled) {

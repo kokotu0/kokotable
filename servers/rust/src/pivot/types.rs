@@ -158,23 +158,65 @@ fn default_sort_agg() -> AggFunc {
 
 /// 피벗 스펙 — `axes[0]` 이 행 자리, `axes[1]` 이 열 자리.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(from = "WirePivotSpec")]
 pub struct PivotSpec {
     pub axes: (Vec<ColumnSpec>, Vec<ColumnSpec>),
     pub values: Vec<ValueSpec>,
-    #[serde(default)]
     pub having: Vec<HavingCondition>,
-    #[serde(default = "default_max_pivot_values", deserialize_with = "crate::request::read_integer")]
     pub max_pivot_values: u64,
     /// 첫 행 축 또는 group_column으로 지정한 열의 그룹 단위로 쪽을 나눈다.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub group_pagination: Option<Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub row_grouping: Option<Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sort: Option<PivotSortSpec>,
     /// true 면 축 앞부분 조합(꼭짓점)마다 원본에서 다시 센 fact 를 `rolled_up` 과 함께 더 싣는다. HAVING 은 걸지 않는다.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub subtotals: bool,
+}
+
+// 공개 구조체에 필수 필드를 늘리지 않고 요청을 읽을 때만 조건부 소계를 푼다.
+#[derive(Deserialize)]
+struct WirePivotSpec {
+    axes: (Vec<ColumnSpec>, Vec<ColumnSpec>),
+    values: Vec<ValueSpec>,
+    #[serde(default)]
+    having: Vec<HavingCondition>,
+    #[serde(default = "default_max_pivot_values", deserialize_with = "crate::request::read_integer")]
+    max_pivot_values: u64,
+    group_pagination: Option<Value>,
+    row_grouping: Option<Value>,
+    sort: Option<PivotSortSpec>,
+    #[serde(default)]
+    subtotals: bool,
+    #[serde(default)]
+    subtotals_if_many: bool,
+}
+
+impl From<WirePivotSpec> for PivotSpec {
+    fn from(spec: WirePivotSpec) -> Self {
+        // 목록을 펼치는 축은 피벗 빌더에서 거절한다. 고유 개수만 원본 소계가 필요하다.
+        let distinct = AggFunc::CountDistinct;
+        let subtotals = spec.subtotals
+            && (!spec.subtotals_if_many
+                || spec
+                    .values
+                    .iter()
+                    .any(|v| v.agg == distinct || v.aggs.as_deref().unwrap_or_default().contains(&distinct))
+                || spec.having.iter().any(|h| h.agg == distinct)
+                || spec.sort.as_ref().is_some_and(|s| s.agg == distinct));
+        Self {
+            axes: spec.axes,
+            values: spec.values,
+            having: spec.having,
+            max_pivot_values: spec.max_pivot_values,
+            group_pagination: spec.group_pagination,
+            row_grouping: spec.row_grouping,
+            sort: spec.sort,
+            subtotals,
+        }
+    }
 }
 
 fn default_max_pivot_values() -> u64 {

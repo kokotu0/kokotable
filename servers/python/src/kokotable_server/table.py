@@ -227,7 +227,10 @@ class TableQuery:
         """
         from kokotable_server.pivot import PivotBuilder
 
-        enforce_pivot_limits(spec, self.limits)
+        # 조건부 소계는 경로를 허가한 뒤 판단한다. 그 전에도 축 · 값 수 상한은 그대로 검사한다.
+        conditional = spec.subtotals and spec.subtotals_if_many
+        leaves = spec.model_copy(update={"subtotals": False}) if conditional else spec
+        enforce_pivot_limits(leaves, self.limits)
         if isinstance(request, TableRequest):  # 화면은 표의 요청을 통째로 보낸다. 쪽 · 정렬 · 묶기는 피벗이 보지 않는다
             blank, drawing = TableRequest(), TableRequest.model_fields.keys() - SourceRequest.model_fields.keys()
             request = request.model_copy(update={name: getattr(blank, name) for name in drawing})
@@ -254,6 +257,19 @@ class TableQuery:
                 status_code=400,
                 detail=f"피벗 스펙이 없는 컬럼을 참조합니다: {missing}",
             )
+
+        if conditional:
+            # 값으로만 펼친 목록이나 주문마다 하나로 줄인 열은 축 그룹을 겹치게 하지 않는다.
+            many = any(builder.column_inspector.analyze_path(col.source).crosses_to_many for axis in spec.axes for col in axis)
+            distinct = (
+                any(v.agg == "COUNT_DISTINCT" or "COUNT_DISTINCT" in (v.aggs or []) for v in spec.values)
+                or any(h.agg == "COUNT_DISTINCT" for h in spec.having)
+                or (spec.sort and spec.sort.agg == "COUNT_DISTINCT")
+            )
+            if many or distinct:
+                enforce_pivot_limits(spec, self.limits)
+            else:
+                spec = leaves
 
         return (
             PivotBuilder(

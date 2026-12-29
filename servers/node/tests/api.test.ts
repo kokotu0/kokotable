@@ -379,6 +379,15 @@ describe("피벗", () => {
       { 20254: "2025년 4분기", 20261: "2026년 1분기" },
     ]);
   });
+  it("N:1 축의 조건부 소계는 생략하지만 명시한 소계와 고유 개수의 상한은 지킨다", async () => {
+    const axis = (k: string, n: number) => Array.from({ length: n }, (_, i) => ({ source: "customer.region", alias: k + i }));
+    const deep = { ...spec, axes: [axis("r", 6), axis("c", 5)], subtotals: true };
+    const run = (patch: object) => runPivot(seeded.db, orders, { spec: { ...deep, ...patch } });
+    expect(await run({ subtotals_if_many: true })).toEqual(await run({ subtotals: false }));
+    expect(await detailOf(run({}))).toContain("41개, 최대 35");
+    expect(await detailOf(run({ subtotals_if_many: true, values: [{ agg: "COUNT_DISTINCT", source: "amount" }] }))).toContain("41개, 최대 35");
+    expect(await detailOf(run({ subtotals_if_many: true, axes: [[{ source: "items.qty" }], []] }))).toContain("items.qty");
+  });
   it("subtotals — 꼭짓점마다 원본에서 다시 센 fact 를 rolled_up 과 함께 더 싣는다", async () => {
     const distinct = { axes: spec.axes, values: [{ agg: "COUNT_DISTINCT", source: "status", aggs: ["COUNT_DISTINCT"] }] };
     const plain = await runPivot(seeded.db, orders, { spec: distinct });

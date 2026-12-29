@@ -127,7 +127,9 @@ it("쪽 번호와 크기는 안전한 정수만 받고 마지막 쪽을 넘으�
 it("서로 겹치는 품목의 주문 금액은 원본에서 다시 세며 상위 그룹 조건도 이 금액을 쓴다", () => {
   const spec: PivotSpec = { axes: [[{ source: "status" }], [{ source: "lines.product" }]], values: [{ source: "amount", agg: "sum" }] };
   expect(toServerPageSpec(spec)).toMatchObject({ subtotals: true });
-  expect(toServerSpec(spec)).toMatchObject({ subtotals: true });
+  expect(toServerSpec(spec)).toMatchObject({ subtotals: true, subtotals_if_many: true });
+  expect(toServerPageSpec(spec)).not.toHaveProperty("subtotals_if_many");
+  expect(toServerPageSpec(toServerSpec(spec))).not.toHaveProperty("subtotals_if_many");
   expect(toServerPageSpec(sum.spec)).toMatchObject({ subtotals: true });
   const cell = (status: string | undefined, product: string | undefined, amount: number): ServerPivotFact => ({
     dim_values: { ...(status && { status }), ...(product && { "lines.product": product }) },

@@ -47,6 +47,34 @@ def pivot(session: Session, rows, values, columns=(), agg="SUM", request=None, *
     return SHIPMENTS.pivot(session, spec, request)
 
 
+def test_conditional_subtotals_follow_axis_cardinality(db: Session) -> None:
+    hint = {"subtotals": True, "subtotals_if_many": True}
+    args = (db, ["status"], ["amount"], ["lines.product"])
+    plain = facts(*args)
+    assert facts(*args, subtotals=False, subtotals_if_many=True) == plain
+    assert sum(v[0] for v in plain.values()) == 11  # 의자와 책상을 함께 산 주문이 겹친다
+    assert facts(*args, **hint) == facts(*args, subtotals=True)
+    assert facts(*args, **hint)[()] == [10]
+    assert facts(db, ["lines.parts.code"], ["amount"], **hint)[()] == [10]
+    assert () not in facts(db, ["buyer.name", "lines.qty:sum"], ["lines.qty"], **hint)
+    assert () in facts(db, ["buyer.name"], ["amount"], agg="COUNT_DISTINCT", **hint)
+
+
+def test_conditional_subtotals_keep_the_limit_only_for_actual_rollups(db: Session) -> None:
+    def axis(source, key, size):
+        return [{"source": source, "alias": f"{key}{i}"} for i in range(size)]
+
+    def deep(source, conditional):
+        return pivot(db, [], ["amount"], axes=[axis(source, "r", 6), axis("status", "c", 5)],
+                     subtotals=True, subtotals_if_many=conditional)
+
+    assert sum(f.values["amount@@SUM"] for f in deep("buyer.name", True).facts) == 10
+    for source, conditional in [("buyer.name", False), ("lines.product", True)]:
+        with pytest.raises(HTTPException) as exc:
+            deep(source, conditional)
+        assert exc.value.status_code == 400 and "41개, 최대 35" in exc.value.detail
+
+
 # ── 묶기 ──────────────────────────────
 
 

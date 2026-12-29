@@ -1,6 +1,7 @@
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { defineColumns, useKokoTable, usePagedPivot, usePivot, type PivotSpec } from "kokotable";
+import { PivotView } from "kokotable/table";
 import { runClientPivot, sanitizePivotSpec } from "kokotable/engine";
 import { pivotSpecKey, usePivotConfig, type PivotField } from "kokotable/renderers/core";
 
@@ -153,4 +154,48 @@ it("금액을 수량이나 개수로 바꿀 때 만원 단위가 넘어가지 �
   result.current.setValueField(0, "quantity");
   result.current.setValueAgg(0, "count");
   expect(change.mock.calls.map(([next]) => next.values[0].format)).toEqual([undefined, undefined]);
+});
+
+it("비교할 연도를 지나 상품으로 들어가면 일반·페이지·전체 내보내기 모두 금액을 표시한다", async () => {
+  const spec: PivotSpec = { ...monthly, axes: [[{ source: "item", transform: "year" }, { source: "product" }], []],
+    compare: { period: "year", mode: "pct" }, path: { rows: [2025] } };
+  const items = sales.map(row => ({ ...row, product: "선반" }));
+  const getPage = async ({ spec }: { spec: PivotSpec }) => JSON.parse(JSON.stringify({ result: runClientPivot(items, spec), groupCount: 1 }));
+  const { result } = renderHook(() => ({
+    local: usePivot(useKokoTable({ columns, rows: items }), spec),
+    paged: usePagedPivot({ key: "year-path", spec, onSpecChange: vi.fn(), getPage, getAll: getPage }).pivot,
+  }));
+  await waitFor(() => expect(result.current.paged.status).toBe("ready"));
+  const all = await result.current.paged.paging!.fetchAll!(new AbortController().signal);
+  for (const pivot of [runClientPivot(items, spec), result.current.local.result!, result.current.paged.result!, all]) {
+    expect(pivot.rows[0]!.total.amount_SUM).toBe(100);
+    expect(pivot.formatValue?.("amount_SUM", 100, "ko-KR")).toBe("100원");
+  }
+});
+
+it("같은 별칭을 재사용하는 중에는 이전 합계의 제목을 유지하고 CSV를 내보내지 않는다", async () => {
+  const sum: PivotSpec = { ...base, values: [{ source: "amount", agg: "sum", alias: "metric", format: { scale: 10000, unit: "만원" } }] };
+  const count: PivotSpec = { ...base, values: [{ source: "amount", agg: "count", alias: "metric", format: { unit: "건" } }] };
+  let fail!: (reason: Error) => void;
+  const pending = new Promise<never>((_, reject) => { fail = reject; });
+  const getPivot = vi.fn().mockResolvedValueOnce(response).mockReturnValueOnce(pending);
+  function Report({ spec }: { spec: PivotSpec }) {
+    const table = useKokoTable({ columns, getRows });
+    const pivot = usePivot(table, spec, { fields, getPivot });
+    return <PivotView table={table} fields={fields} spec={spec} pivot={pivot} exportable resultConditions />;
+  }
+  const view = render(<Report spec={sum} />);
+  await screen.findByRole("button", { name: "CSV 내보내기" });
+  view.rerender(<Report spec={{ ...count, topN: { valueKey: "metric", count: 1 } }} />);
+  await waitFor(() => expect(getPivot).toHaveBeenCalledTimes(2));
+  const previous = () => {
+    expect(screen.getByRole("heading", { name: "매출액 합계" })).toBeTruthy();
+    expect(screen.getByText("9.6만원")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "CSV 내보내기" })).toBeNull();
+    expect(screen.getByRole("button", { name: /상위 1개 빼기$/ })).toBeTruthy();
+  };
+  previous();
+  fail(new Error("조회 실패"));
+  await screen.findByRole("alert");
+  previous();
 });

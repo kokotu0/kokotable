@@ -870,7 +870,8 @@ interface PivotState
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `paging?` | `{ page: number; /** 한 페이지에 담는 첫 행 그룹 수. */ pageSize: number; pageCount: number; groupCount?: number; setPage(page: number): void; setPageSize(pageSize: number): void; can(action: import("./usePagedPivot").PivotAction): boolean; fetchAll?(signal: AbortSignal): Promise<PivotResult>; }` | 미기재 | 앱이 그룹 단위로 자른 결과만 설정한다. |
-| `spec?` | `PivotSpec` | 미기재 | 지금 결과를 센 명세 — 머리에서 바꾼 정렬 · 열 순서 · 조건까지 담는다. |
+| `spec?` | `PivotSpec` | 미기재 | 지금 요청한 명세 — 머리에서 바꾼 정렬 · 열 순서 · 조건까지 담는다. |
+| `retainedSpec?` | `PivotSpec` | 미기재 | 다른 명세로 센 이전 결과가 남아 있을 때 그 결과의 제목과 단위를 결정한 명세. |
 | `setSpec?` | `(next: PivotSpec) => void` | 미기재 | 명세를 바꾼다. 훅에 `onSpecChange` 를 줬으면 그리로 나가고, 없으면 훅이 기억한다. |
 | `setRowSort?` | `(sort: PivotSpec["rowSort"]) => void` | 미기재 | 행 정렬을 바꾼다. `undefined` 면 푼다. |
 | `setShowAs?` | `(valueKey: string, mode: PivotShowAs) => void` | 미기재 | 값 하나의 보기 방식을 바꾼다. |
