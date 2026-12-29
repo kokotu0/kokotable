@@ -126,7 +126,7 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
   const columnOf = (c: Condition) => {
     if (c.leafKey !== undefined && result) {
       const key = resolvePivotLeaf(result, spec, c);
-      return columns.find(item => item.key === key && item.column);
+      return columns.find(item => item.key === key);
     }
     if (!c.column) return;
     const id = columnId(c.column);
@@ -161,7 +161,7 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
       else {
         const selected = columnOf(c);
         next.topN = { valueKey, count: value, bottom: operator === "bottom",
-          ...(selected && { leafKey: selected.key, column: selected.column }) };
+          ...(selected && (selected.column ? { leafKey: selected.key, column: selected.column } : { leafKey: c.leafKey, column: c.column })) };
       }
     } else if (isName(operator) || isRank(operator)) {
       const { axis, index: level } = target;
@@ -283,6 +283,7 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
           <Field label={text.column}>
             <SingleSelect label={text.column} className={control} value={selected ? `key:${selected.key}` : hasColumn(c) ? "missing" : "total"}
               items={[{ value: "total", label: ui.pivotRowTotal },
+                ...(selected && !selected.column ? [{ value: `key:${selected.key}`, label: selected.label, disabled: true }] : []),
                 ...(hasColumn(c) && !selected ? [{ value: "missing", label: missingColumn(c), disabled: true }] : []),
                 ...choices.map(item => ({ value: `key:${item.key}`, label: item.label, disabled: !!spec.compare }))]}
               onValueChange={key => {

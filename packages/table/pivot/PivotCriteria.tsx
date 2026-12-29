@@ -53,8 +53,8 @@ function resultColumns(result: PivotResult | undefined, spec: PivotSpec): Result
 }
 
 /** 값 하나를 볼 열 고르기 — 고르지 않으면 행 합계 */
-function ColumnSelect({ name, columns, column, disabled, onChange }: {
-  name: string; columns: ResultColumn[]; column?: PivotColumnRef; disabled?: boolean; onChange: (column: PivotColumnRef | undefined) => void;
+function ColumnSelect({ name, columns, column, disabled, savedLabel, onChange }: {
+  name: string; columns: ResultColumn[]; savedLabel?: string; column?: PivotColumnRef; disabled?: boolean; onChange: (column: PivotColumnRef | undefined) => void;
 }) {
   const ui = useTableLabels().ui;
   const at = columns.findIndex(item => id(item.column) === id(column));
@@ -62,7 +62,7 @@ function ColumnSelect({ name, columns, column, disabled, onChange }: {
     <Field label={ui.pivotByColumn}>
       <SingleSelect label={`${name} ${ui.pivotByColumn}`} className={control} disabled={disabled} value={column ? at < 0 ? "missing" : String(at) : "total"}
         items={[
-          ...(column && at < 0 ? [{ value: "missing", label: ui.pivotColumnMissing, disabled: true }] : []),
+          ...(column && at < 0 ? [{ value: "missing", label: savedLabel ?? ui.pivotColumnMissing, disabled: true }] : []),
           { value: "total", label: ui.pivotRowTotal }, ...columns.map((item, i) => ({ value: String(i), label: item.label })),
         ]}
         onValueChange={next => onChange(next === "total" ? undefined : columns[Number(next)]?.column)} />
@@ -86,7 +86,9 @@ export function SortSection({ spec, onSpecChange, result, valueLabels, multi, fi
   const columns = resultColumns(result, spec);
   const single = spec.rowSort as Sort | undefined;
   const leaf = single && result && resolvePivotLeaf(result, spec, single);
-  const entry = single && leaf != null ? { ...single, leafKey: leaf, column: columns.find(item => item.key === leaf)?.column ?? single.column } : single;
+  const current = leaf != null && columns.find(item => item.key === leaf);
+  const savedLabel = leaf != null && !current ? result?.leafLabels[leaf]?.join(" › ") || leaf : undefined;
+  const entry = single && current ? { ...single, leafKey: current.key, column: current.column } : single;
   const entries: Sort[] = spec.prioritySort?.length ? spec.prioritySort : entry ? [entry] : [];
   const axes = expandPivotSpec(spec).axes[0].map(item => ({
     axis: axisKeyOf(item), label: [fieldLabel(item.source), item.transform && item.transform !== "none" && ui.pivotTransformNames[item.transform]].filter(Boolean).join(" "),
@@ -103,7 +105,7 @@ export function SortSection({ spec, onSpecChange, result, valueLabels, multi, fi
   const direction = (target: Target): Sort["direction"] => target.valueKey === undefined ? "asc" : "desc";
   const free = targets.filter(item => !taken(item.target));
   return (
-    <Section ref={root} label={ui.pivotRowSort} actions={(!entries.length || (multi && leaf !== null && !entries.some(item => item.leafKey !== undefined && !item.column))) &&
+    <Section ref={root} label={ui.pivotRowSort} actions={(!entries.length || (multi && leaf !== null && !savedLabel && !entries.some(item => item.leafKey !== undefined && !item.column))) &&
       <AddMenu focusAfter={() => Array.from(root.current?.querySelectorAll<HTMLElement>("[data-koko-pivot-toggle-item]") ?? []).at(-1)}
         label={ui.pivotAddTo(ui.pivotRowSort)} options={free} onAdd={value => {
         const { target } = targets.find(item => item.value === value)!;
@@ -111,7 +113,7 @@ export function SortSection({ spec, onSpecChange, result, valueLabels, multi, fi
       }} />}>
       {entries.length > 0 && entries.map((sort, index) => {
         const label = targets.find(item => item.value === optionOf(sort))?.label ?? sort.axis ?? sort.valueKey ?? "";
-        const column = sort.leafKey !== undefined && (!sort.column || leaf === null) ? ui.pivotColumnMissing : columnText(columns, sort.column, ui.pivotColumnMissing);
+        const column = savedLabel ?? (sort.leafKey !== undefined && (!sort.column || leaf === null) ? ui.pivotColumnMissing : columnText(columns, sort.column, ui.pivotColumnMissing));
         const name = `${ui.pivotRowSort} ${index + 1}`;
         return (
           <Row key={index} index={index} total={entries.length} name={name} label={label}
@@ -131,8 +133,8 @@ export function SortSection({ spec, onSpecChange, result, valueLabels, multi, fi
                   update(index, { ...target, direction: direction(target) });
                 }} />
             </Field>
-            {(multi && sort.valueKey !== undefined && columns.length > 0 || sort.column) &&
-              <ColumnSelect name={name} columns={columns} column={leaf === null ? {} : sort.column ?? (sort.leafKey !== undefined ? {} : undefined)} disabled={!!spec.compare}
+            {(multi && sort.valueKey !== undefined && columns.length > 0 || sort.column || savedLabel) &&
+              <ColumnSelect name={name} columns={columns} savedLabel={savedLabel} column={leaf === null || savedLabel ? {} : sort.column ?? (sort.leafKey !== undefined ? {} : undefined)} disabled={!!spec.compare}
                 onChange={next => { if (!taken({ valueKey: sort.valueKey, column: next }, index)) update(index, { valueKey: sort.valueKey, ...(next && { column: next, leafKey: columns.find(item => item.column === next)?.key }), direction: sort.direction }); }} />}
             <Field label={ui.pivotSortDirection}>
               <SingleSelect label={`${name} ${ui.pivotSortDirection}`} className={control} value={sort.direction}

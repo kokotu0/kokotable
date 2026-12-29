@@ -127,6 +127,24 @@ describe("1.11.0에서 저장한 열별 순위와 정렬", () => {
       expect(restored.rowSort?.column).toEqual({ "customer.grade": winner === "A" ? "null" : null });
     }
   });
+  it("날짜 객체 아래에서 이전 순위와 정렬을 실행하되 다시 저장할 때는 처음 키를 유지한다", () => {
+    const day = new Date("2026-01-01");
+    const data = rows.map(row => ({ ...row, day }));
+    const nested: PivotSpec = { ...base, axes: [base.axes[0], [{ source: "day" }, ...base.axes[1]]] };
+    for (const [suffix, winner] of [["undefined", "B"], ["null", "A"]] as const) {
+      const target = { valueKey: "amount_SUM", leafKey: `${day}|${suffix}` };
+      expect(runClientPivot(data, { ...nested, topN: { ...target, count: 1 } }).rows.map(r => r.value)).toEqual([winner]);
+      for (const column of [undefined, { day: day.toISOString(), ...(suffix === "null" && { "customer.grade": "null" }) }]) {
+        const rowSort = { ...target, column, direction: "desc" as const };
+        const result = runClientPivot(data, { ...nested, rowSort });
+        expect(result.rows[0]?.value).toBe(winner);
+        expect(result.rowSort).toEqual(rowSort);
+        expect(runClientPivot(data, { ...nested, rowSort: result.rowSort }).rows[0]?.value).toBe(winner);
+      }
+    }
+    const wrong = { valueKey: "amount_SUM", leafKey: `${day}|undefined`, column: { day: "다른 날짜" }, count: 1 };
+    expect(runClientPivot(data, { ...nested, topN: wrong }).rows).toHaveLength(2);
+  });
   it("대상 열이 없으면 다른 열이나 앞 행을 임의로 뽑지 않는다", () => {
     expect(restore("없음")).toEqual([["A", "B"], ["A", "B"]]);
     expect(restore("null", { "customer.grade": "없음" })).toEqual([["A", "B"], ["A", "B"]]);

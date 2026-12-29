@@ -205,6 +205,7 @@ export const PivotConfigPanel = replaceable("PivotConfigPanel", function PivotCo
   const { sameRows, sameColumns } = compareAxes(spec, draft);
   const options = (!pivot || pivot.status === "ready") && sameColumns ? result ?? pivot?.result : undefined;
   const rankColumns = options && !draft.compare && draft.topN ? pivotColumnRefs(options, draft) : undefined;
+  const rankKey = options && draft.topN ? resolvePivotLeaf(options, draft, draft.topN) : undefined;
   // 축을 바꾼 초안은 실행할 때 시작 위치로 돌아가므로 이전 결과의 갈래를 가져오지 않는다.
   const position = sameColumns && sameRows
     && JSON.stringify([spec.path, spec.depth]) === JSON.stringify([draft.path, draft.depth]) ? pivot : undefined;
@@ -358,9 +359,11 @@ export const PivotConfigPanel = replaceable("PivotConfigPanel", function PivotCo
           <SortSection multi={criteria} spec={draft} onSpecChange={setDraft} result={options} valueLabels={valueLabels} fieldLabel={config.fieldLabel} />
           {having && <ConditionSection columnFilters={criteria} config={config} spec={draft} onSpecChange={setDraft} result={options} valueLabels={valueLabels} />}
           <TopN strong name="" values={config.values.map(({ key, label }) => ({ value: key, label }))} limit={draft.topN} onChange={config.setTopN}
-            resolved={options && draft.topN ? resolvePivotLeaf(options, draft, draft.topN) : undefined}
+            resolved={rankKey}
             refOf={key => rankColumns?.get(key)}
-            columns={options?.leafKeys.filter(key => key && rankColumns?.has(key)).map(key => ({ value: key, label: options.leafLabels[key]?.join(" › ") || key }))} />
+            columns={options?.leafKeys.filter(key => key && (key === rankKey || rankColumns?.has(key))).map(key => ({
+              value: key, label: options.leafLabels[key]?.join(" › ") || key, disabled: !rankColumns?.has(key),
+            }))} />
           {criteria && <CompareField spec={draft} onSpecChange={setDraft} />}
           </>}
         </div>
@@ -478,7 +481,7 @@ function AxisSection({ config, axis, label, state, actions, simple }: {
 
 /** 값이 큰(작은) 것부터 몇 개만 — 전체 행과 축의 한 단계가 같은 입력을 쓴다 */
 function TopN<L extends NonNullable<PivotSpec["topN"]>>({ name, strong, values, columns, limit, resolved, refOf, onChange }: {
-  name: string; strong?: boolean; values: { value: string; label: string }[]; columns?: { value: string; label: string }[];
+  name: string; strong?: boolean; values: { value: string; label: string }[]; columns?: { value: string; label: string; disabled?: boolean }[];
   resolved?: string | null; refOf?: (key: string) => PivotColumnRef | undefined;
   limit: L | undefined; onChange: (limit: L | undefined) => void;
 }) {

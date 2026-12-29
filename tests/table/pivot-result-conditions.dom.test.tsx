@@ -414,3 +414,50 @@ it("원본 날짜 객체를 포함해 경로를 저장할 수 없는 열은 순�
   click(/상위 1개$/);
   expect(screen.queryByRole("combobox", { name: "기준 열" })).toBeNull();
 });
+
+it.each([false, true])("기존 날짜 열 기준은 편집과 행 총계 전환만 허용한다 (중첩: %s)", nested => {
+  const day = new Date("2026-01-01");
+  const leafKey = nested ? `${day}|undefined` : String(day);
+  const spec: PivotSpec = { ...base, axes: [[{ source: "region" }], [{ source: "day" }, ...(nested ? [{ source: "channel" }] : [])]],
+    topN: { valueKey: "sales", count: 1, leafKey } };
+  const rows = [{ day, region: "A", channel: "null", amount: 100 }, { day, region: "B", amount: 150 }];
+  const result = runClientPivot(rows, spec);
+  const onSpecChange = vi.fn();
+  const props = { spec, result, fields: [...fields, { id: "day", type: "date" as const, label: "날짜" }], onSpecChange };
+  const view = render(<PivotConfigPanel mode="manual" {...props} />);
+  expect(screen.getByRole("combobox", { name: "표시 개수 열" }).textContent).toContain("2026");
+  choose("표시 개수 열", "행 총계");
+  click("실행");
+  expect(onSpecChange).toHaveBeenCalledTimes(1);
+  expect(onSpecChange.mock.lastCall?.[0].topN.leafKey).toBeUndefined();
+  view.rerender(<PivotResultConditions {...props} />);
+  click(/2026.*상위 1개$/);
+  expect(screen.getByRole("combobox", { name: "기준 열" }).textContent).toContain("2026");
+  type("2");
+  click("적용");
+  expect(onSpecChange.mock.lastCall?.[0].topN).toMatchObject({ count: 2, leafKey });
+  click(/2026.*상위 1개$/);
+  choose("기준 열", "행 총계");
+  click("적용");
+  expect(onSpecChange.mock.lastCall?.[0].topN.leafKey).toBeUndefined();
+});
+
+it("날짜 열을 복원한 정렬은 방향만 바꿔도 원래 키를 지키고 합계로 전환할 수 있다", () => {
+  const day = new Date("2026-01-01");
+  const leafKey = `${day}|undefined`;
+  const spec: PivotSpec = { ...base, axes: [[{ source: "region" }], [{ source: "day" }, { source: "channel" }]],
+    rowSort: { valueKey: "sales", direction: "desc", leafKey } };
+  const result = runClientPivot([{ day, region: "A", channel: "null", amount: 100 }, { day, region: "B", amount: 150 }], spec);
+  const change = vi.fn();
+  render(<PivotConfigPanel mode="manual" criteria spec={spec} result={result} onSpecChange={change}
+    fields={[...fields, { id: "day", type: "date", label: "날짜" }]} />);
+  click(/2026.*내림차순$/);
+  expect(screen.getByRole("combobox", { name: "정렬 1 열" }).textContent).toContain("2026");
+  choose("정렬 1 방향", "오름차순");
+  click("실행");
+  expect(change.mock.lastCall?.[0].rowSort).toMatchObject({ leafKey, direction: "asc" });
+  choose("정렬 1 열", "행 총계");
+  click("실행");
+  expect(change).toHaveBeenCalledTimes(2);
+  expect(change.mock.lastCall?.[0].rowSort.leafKey).toBeUndefined();
+});

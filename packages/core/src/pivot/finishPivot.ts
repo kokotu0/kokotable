@@ -36,15 +36,16 @@ export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: Ta
     if (!target) return;
     const key = resolvePivotLeaf(result, request, target);
     if (key === null) return;
-    if (key === undefined) return target;
-    // 현재 키만 돌려주면 다음 복원에서 이전 판의 키로 다시 해석할 수 있다.
+    if (key === undefined) return { applied: target, saved: target };
     const column = pivotColumnRef(result, request, key);
-    if (column) return { ...target, leafKey: key, column };
-    if (key === target.leafKey) return target;
+    const applied = { ...target, leafKey: key };
+    // 날짜 객체처럼 새 경로를 저장할 수 없는 경우에도 실행은 현재 키로, 재사용은 원래 키로 한다.
+    return { applied, saved: column ? { ...applied, column } : target };
   }
-  const sort = spec.prioritySort?.length ? undefined : resolve(spec.rowSort);
-  if (sort) result.rowSort = sort;
-  const top = resolve(spec.topN);
+  const resolvedSort = spec.prioritySort?.length ? undefined : resolve(spec.rowSort);
+  const sort = resolvedSort?.applied;
+  if (resolvedSort) result.rowSort = resolvedSort.saved;
+  const top = resolve(spec.topN)?.applied;
   function order(rows: PivotRowNode[], by: NonNullable<PivotSpec["rowSort"]>) {
     const { valueKey, leafKey, direction } = by;
     const sign = direction === "asc" ? 1 : -1;

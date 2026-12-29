@@ -70,14 +70,16 @@ export function visibleAnalysis(view: PivotSpec) {
   return analysis;
 }
 
-function columnRefs(result: PivotResult, names: string[]) {
+function columnRefs(result: PivotResult, names: string[], savedKey?: string) {
   const refs = new Map<string, PivotColumnRef>();
   function visit(nodes: PivotAxisNode[], path: unknown[]) {
     for (const node of nodes) {
       const values = [...path, node.value];
       if (node.children?.length) visit(node.children, values);
-      else if (names.length >= values.length && values.every(scalar)) {
-        refs.set(node.key, Object.fromEntries(values.map((value, i) => [names[i]!, value])) as PivotColumnRef);
+      else if (names.length >= values.length) {
+        // 이전 정렬을 JSON으로 저장하면 Date는 ISO 문자열이 된다. 저장 키를 확인할 때만 비교한다.
+        const parts = node.key === savedKey ? values.map(value => value instanceof Date && Number.isFinite(+value) ? value.toISOString() : value) : values;
+        if (parts.every(scalar)) refs.set(node.key, Object.fromEntries(parts.map((value, i) => [names[i]!, value])) as PivotColumnRef);
       }
     }
   }
@@ -105,7 +107,7 @@ export function resolvePivotLeaf(result: PivotResult, spec: PivotSpec, target: {
   const names = Object.keys(column);
   // 누락 값이 JSON에서 빠지면 자식의 경로가 접힌 부모와 같아 보여도, 저장한 키는 더 깊다.
   const steps = leafKey?.split(PIVOT_SEPARATOR) ?? [];
-  const refs = pivotColumnRefs(result, spec);
+  const refs = columnRefs(result, expandPivotSpec(spec).axes[1].map(axisKeyOf), key ?? undefined);
   const matches = (ref: PivotColumnRef) => names.every(name => Object.hasOwn(ref, name) && ref[name] === column[name]);
   for (const [current, ref] of refs) {
     if (steps.length <= names.length && names.length === Object.keys(ref).length && matches(ref)) return current;
