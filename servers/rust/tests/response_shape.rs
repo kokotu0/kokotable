@@ -216,6 +216,32 @@ async fn pivot_counts_what_every_declaration_of_one_source_needs() {
     }
 }
 
+/// 문자열 "None"과 SQL NULL은 정렬 순위와 동점 처리에서 다른 행이다.
+#[tokio::test]
+async fn pivot_sorts_literal_none_separately_from_null() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    db.execute("CREATE TABLE scores (idx INTEGER PRIMARY KEY, region TEXT, amount INTEGER)").await.unwrap();
+    db.execute("INSERT INTO scores VALUES (1,'None',10),(2,NULL,90)").await.unwrap();
+    let table = Table::new("scores")
+        .column("idx", ColumnType::Integer)
+        .column("region", ColumnType::Text)
+        .column("amount", ColumnType::Integer);
+    for agg in ["AVG", "SUM"] {
+        for (direction, expected) in [("desc", json!([null, "None"])), ("asc", json!(["None", null]))] {
+            for paged in [false, true] {
+                let spec = json!({
+                    "axes": [[{"source":"region"}], []], "values": [{"source":"amount", "agg":agg}],
+                    "sort": {"value":"amount", "agg":agg, "direction":direction},
+                    "group_pagination": {"enabled":paged, "page":1, "page_size":2}
+                });
+                let result = run_pivot(&db, &table, &serde_json::from_value(spec).unwrap(), None).await.unwrap();
+                let order: Vec<_> = result.facts.iter().map(|f| &f.dim_values["region"]).collect();
+                assert_eq!(json!(order), expected, "{agg} {direction} paged={paged}");
+            }
+        }
+    }
+}
+
 /// 평균 · 최소 · 최대 · 고유 개수의 정렬은 칸을 더하지 않고 원본에서 다시 센 행의 값을 따른다.
 #[tokio::test]
 async fn pivot_sorts_rows_by_metrics_that_cells_cannot_add_up_to() {

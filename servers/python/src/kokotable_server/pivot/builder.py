@@ -446,7 +446,8 @@ class PivotBuilder:
         sign = -1.0 if sort.direction == "desc" else 1.0
         group_order: Dict[Any, float]
         if page_keys is not None:
-            group_order = {k: i for i, k in enumerate(page_keys)}
+            # SQL 조건에는 원본을 쓰되 순위 키는 fact의 축 값과 같은 형식으로 맞춘다.
+            group_order = {self._axis_value(k): i for i, k in enumerate(page_keys)}
             fallback = len(group_order)
         else:
             # 행별 지표를 순서대로 모아야 sum의 실수 보정과 동점 순서가 유지된다.

@@ -11,12 +11,14 @@ NULL/취소 500.
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Optional
 
 import pytest
 from pydantic import BaseModel
 from sqlalchemy import delete, event
-from sqlmodel import Session, create_engine, select
+from sqlalchemy.orm import registry
+from sqlmodel import Field, Session, SQLModel, create_engine, select
 
 from kokotable_server import (
     AggFunc,
@@ -131,6 +133,34 @@ def test_sort_by_one_terminal_column(session: Session) -> None:
         ),
     )
     assert row_values(result)[0] == "서울"
+
+
+class ScoreBase(SQLModel, registry=registry()):
+    pass
+
+
+class DecimalScore(ScoreBase, table=True):
+    idx: int = Field(primary_key=True)
+    rate: Decimal = Field(max_digits=10, decimal_places=2)
+    amount: int
+
+
+def test_decimal_axis_keeps_the_order_of_facts_with_and_without_pages() -> None:
+    engine = create_engine("sqlite://")
+    ScoreBase.metadata.create_all(engine)
+    scores = TableQuery(select(DecimalScore), response=DecimalScore)
+    with Session(engine) as db:
+        db.add_all([DecimalScore(idx=1, rate=Decimal("0.10"), amount=10), DecimalScore(idx=2, rate=Decimal("0.20"), amount=90)])
+        db.commit()
+        for direction, expected in [("desc", [0.2, 0.1]), ("asc", [0.1, 0.2])]:
+            for paged in (False, True):
+                pivot = PivotSpec(
+                    axes=([ColumnSpec(source="rate")], []),
+                    values=[ValueSpec(agg=AggFunc.AVG, source="amount")],
+                    sort=PivotSortSpec(value="amount", agg=AggFunc.AVG, direction=direction),
+                    group_pagination=GroupPaginationSpec(enabled=paged, page=1, page_size=2),
+                )
+                assert [fact.dim_values["rate"] for fact in scores.pivot(db, pivot).facts] == expected, (direction, paged)
 
 
 @pytest.mark.parametrize("agg", ["AVG", "MIN", "MAX", "COUNT_DISTINCT"])

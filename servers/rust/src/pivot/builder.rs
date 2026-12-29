@@ -455,10 +455,7 @@ async fn execute(
             let mut query_hints = hints[..depth].to_vec();
             query_hints.push(Hint::Float);
             let rows = db.fetch(&query, &query_hints).await?;
-            Ok(rows
-                .iter()
-                .filter_map(|row| Some((row[..depth].iter().map(py_str).collect(), row[depth].as_f64()?)))
-                .collect())
+            Ok(rows.iter().filter_map(|row| Some((row[..depth].to_vec(), row[depth].as_f64()?))).collect())
         };
         // 합과 건수는 칸을 더하면 행의 값이다. 나머지는 더할 수 없다 — 평균 50 인 칸 둘을 더하면 평균 80 인 행을 앞선다
         let exact = if matches!(sort.agg, AggFunc::Sum | AggFunc::Count) {
@@ -552,7 +549,7 @@ fn vertices(n_rows: usize, n_cols: usize) -> Vec<(usize, usize)> {
 }
 
 /// 행 축 값들 → 정렬 지표. 값이 없는 행은 싣지 않는다.
-type RowMetrics = IndexMap<Vec<String>, f64>;
+type RowMetrics = IndexMap<Vec<Value>, f64>;
 
 /// 정렬 기준으로 칸을 세운다 — 쪽을 나누면 SQL의 그룹 순위, 아니면 첫 행 축의 합을 우선한다.
 /// `exact` 는 원본에서 다시 센 (행, 첫 행 축)의 지표다. 없으면 칸을 더한다.
@@ -567,19 +564,17 @@ fn sort_facts(
     let row_names: Vec<String> = spec.axes.0.iter().map(ColumnSpec::result_name).collect();
     let col_names: Vec<String> = spec.axes.1.iter().map(ColumnSpec::result_name).collect();
     let value_key = format!("{}@@{}", sort.value, sort.agg.as_str());
-    let wanted: Vec<(String, String)> = sort
-        .column
-        .iter()
-        .flat_map(|map| map.iter())
-        .filter(|(k, _)| col_names.contains(k))
-        .map(|(k, v)| (k.clone(), py_str(v)))
-        .collect();
-    let dim = |fact: &Fact, name: &str| py_str(fact.dim_values.get(name).unwrap_or(&Value::Null));
+    let wanted: Vec<_> = sort.column.iter().flat_map(|map| map.iter()).filter(|(k, _)| col_names.contains(k)).collect();
+    // 축 값은 표시 문자열로 바꾸지 않는다. SQL NULL과 실제 문자열 "None"은 별도 그룹이다.
+    let dim = |fact: &Fact, name: &str| fact.dim_values.get(name).cloned().unwrap_or(Value::Null);
     let row_key = |fact: &Fact| row_names.iter().map(|n| dim(fact, n)).collect::<Vec<_>>();
     let (metric, totals) = exact.unwrap_or_else(|| {
         let mut metric = RowMetrics::new();
         for fact in facts.iter() {
-            if wanted.iter().all(|(k, v)| dim(fact, k) == *v) {
+            if wanted.iter().all(|(k, v)| {
+                let raw = fact.dim_values.get(*k).unwrap_or(&Value::Null);
+                raw == *v || (!raw.is_null() && !v.is_null() && py_str(raw) == py_str(v))
+            }) {
                 *metric.entry(row_key(fact)).or_insert(0.0) += fact.values.get(&value_key).copied().unwrap_or(0.0);
             }
         }
@@ -594,7 +589,7 @@ fn sort_facts(
     });
     let sign = if sort.direction == SortDirection::Desc { -1.0 } else { 1.0 };
     // 지표가 같은 갈래는 쪽을 고르는 SQL 처럼 축 값 차례다(facts 는 그 차례로 온다). 말단 행의 값으로 섞지 않는다
-    let ties: IndexSet<String> =
+    let ties: IndexSet<Value> =
         if ranks.is_none() { facts.iter().map(|fact| dim(fact, &row_names[0])).collect() } else { IndexSet::new() };
     let key = |fact: &Fact| {
         let row = row_key(fact);
