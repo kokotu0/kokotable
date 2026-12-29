@@ -613,6 +613,7 @@ export function serverPivotResultFromLong<T = unknown>(
     grandTotal: exactOr(response.facts, [], []),
     colTotals: exactCells(response.facts, []),
     droppedColumns,
+    ...(response.total_row_groups != null && { partialRows: true }),
   }, options.columns, (key, depth) => {
     const facts = groups.get(key)!;
     return exactOr(facts, [], colNames.slice(0, depth + 1).map(name => dimValue(facts[0]!, name)));

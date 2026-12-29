@@ -304,14 +304,16 @@ it("다음 페이지를 기다리는 가공 히트맵은 이전 셀과 정렬 �
   function Report() {
     const { pivot, setPage } = usePagedPivot({ key: "heatmap", spec, pageSize: 1, onSpecChange, getPage });
     return <><button onClick={() => setPage(1)}>다음 쪽</button>
-      <PivotChart pivot={pivot} mark="heatmap" heatmapProps={{ onSpecChange, spec, onCellClick }} /></>;
+      <PivotChart pivot={pivot} mark="heatmap" heatmapProps={{ onSpecChange, spec, onCellClick, formatValue: value => `$${(Number(value) / 100).toFixed(2)}` }} /></>;
   }
   const view = render(<Report />);
   await screen.findByRole("table");
+  expect(screen.getByText("$340.00")).toBeTruthy();
   fireEvent.click(screen.getByText("다음 쪽"));
   await waitFor(() => expect(getPage).toHaveBeenCalledTimes(2));
   const table = view.container.querySelector("table")!;
   expect(table.closest("[inert]")).toBeTruthy();
+  expect(screen.getByText("$340.00")).toBeTruthy();
   fireEvent.click(table.querySelector("td")!);
   fireEvent.click(table.querySelector("th")!);
   expect(onSpecChange).not.toHaveBeenCalled();

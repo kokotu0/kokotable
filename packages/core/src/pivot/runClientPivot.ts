@@ -320,6 +320,8 @@ export interface PivotResult {
   colTotals: Record<string, Record<string, unknown>>;
   /** `maxPivotValues` 로 잘려나간 열 leaf 수 — 0 이 아니면 화면에 알려야 한다 */
   droppedColumns: number;
+  /** 첫 행 그룹의 일부만 담은 결과. 관계 축의 합을 원본 소계와 비교할 수 없다. */
+  partialRows?: boolean;
 }
 
 /** `runClientPivot` 의 선택 인자 — 축 라벨을 찾을 컬럼 정의 · 라벨 해석기 · 집계 레지스트리. */

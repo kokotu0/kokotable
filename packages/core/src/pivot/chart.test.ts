@@ -125,7 +125,29 @@ describe("관계 축 — 한 주문이 여러 갈래에 든다", () => {
   it("겹치지 않는 관계 갈래(N:1)는 그대로 쌓고, 숨긴 열이 있어 확인할 수 없으면 쌓지 않는다", () => {
     const { result, spec } = pivotOf("customer.grade", { GOLD: 0.1, VIP: 0.2 }, 0.3);
     expect(planChart(result, spec)).toMatchObject({ mark: "stackedBar" });
+    const stacked = { mark: "stackedBar" as const };
+    expect(planChart({ ...result, partialRows: true }, spec, stacked).mark).toBe("stackedBar");
+    expect(planChart({ ...result, hasHaving: true }, spec, stacked).mark).toBe("stackedBar");
+    expect(planChart(result, { ...spec, topN: { count: 3, valueKey: "amount_SUM" } }, stacked).mark).toBe("stackedBar");
     expect(planChart({ ...result, rows: result.rows.map(r => ({ ...r, total: { amount_SUM: 5 } })) }, spec).mark).toBe("groupedBar");
+  });
+
+  it("일부 관계 갈래만 남으면 합이 우연히 원본 소계와 같아도 쌓지 않는다", () => {
+    const { result, spec } = pivotOf("lines.product", { A: 100, B: 100 }, 200);
+    const grouped = (data: typeof result, request = spec) => {
+      expect(planChart(data, request, { mark: "stackedBar" }).mark).toBe("groupedBar");
+    };
+    grouped({ ...result, droppedColumns: 1 });
+    const flipped = pivotOf("lines.product", { A: 100, B: 100 }, 200, true);
+    const byRow = (data: typeof result, request = flipped.spec) =>
+      planChart(data, request, { x: "columns", mark: "stackedBar" }).mark;
+    expect(byRow({ ...flipped.result, partialRows: true })).toBe("groupedBar");
+    expect(byRow({ ...flipped.result, hasHaving: true })).toBe("groupedBar");
+    expect(byRow(flipped.result, { ...flipped.spec, topN: { count: 2, valueKey: "amount_SUM" } })).toBe("groupedBar");
+    expect(byRow({ ...flipped.result, droppedColumns: 1 })).toBe("stackedBar");
+    grouped(result, { ...spec, axes: [spec.axes[0], [{ source: "lines.product", filter: { text: "ABC" } }]] });
+    const many = pivotOf("lines.product", Object.fromEntries(Array.from({ length: 11 }, (_, n) => [`p${n}`, 100])), 1100);
+    expect(planChart({ ...many.result, droppedColumns: 1 }, many.spec).series.some(s => s.other)).toBe(false);
   });
 
   it("겹친 갈래가 넘치면 기타로 더하지 않고 뺀다 — 계열과 눈금 모두", () => {

@@ -47,7 +47,7 @@ return <PivotView pivot={pivot} spec={spec} fields={fields} />;
 | 자동완성 후보 | `<PivotView paginationProps={{ pageSizeOptions: [10, 20, 50] }}>`. 적지 않으면 `defaults.pageSizeOptions`를 씁니다. |
 | 사용자가 바꾸기 | **페이지당 그룹 수**에서 후보를 고르거나 원하는 수를 입력한 뒤 Enter를 누릅니다. |
 
-정렬이나 조건을 바꾸면 첫 페이지로 돌아갑니다. 다음 페이지를 받는 동안에는 이전 페이지가 그대로 보입니다.
+정렬이나 조건을 바꾸면 첫 페이지부터 다시 요청합니다. 페이지 이동이나 크기 변경을 기다리는 동안과 조회 실패 후에는 이전 자료와 그 자료의 범위·페이지 크기를 함께 표시합니다. **다시 시도**를 누르면 실패한 페이지와 크기로 요청합니다. 깊이 변경에 실패했다면 **이전 조회 위치로 복구**로 같은 축에서 마지막으로 조회한 위치로 돌아갑니다. 그동안 고친 결과 조건은 유지됩니다.
 
 페이지 막대를 다른 곳에 직접 그리려면 `usePagedPivot`이 함께 돌려주는 `page`, `pageCount`, `pageSize`와 `setPage`, `setPageSize`를 쓰세요. `page`는 0부터 셉니다.
 

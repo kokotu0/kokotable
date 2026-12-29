@@ -57,8 +57,9 @@ it("전체 행에 HAVING · 열 조건 · 비율 순위 · 정렬을 적용한 �
     grandTotal: { amount_SUM: 40200 }, colTotals: { 완료: { amount_SUM: 19200 }, 취소: { amount_SUM: 500 } },
   } });
   for (const [page, data] of pages.entries()) {
-    expect(JSON.parse(JSON.stringify(data.result))).toEqual(JSON.parse(JSON.stringify({ ...full, rows: [full.rows[page]] })));
+    expect(JSON.parse(JSON.stringify(data.result))).toEqual(JSON.parse(JSON.stringify({ ...full, partialRows: true, rows: [full.rows[page]] })));
   }
+  expect(serverPivotPageFromLong(sum.response, spec, { page: 0, pageSize: 2 }).result.partialRows).toBeUndefined();
 });
 
 it("고유 개수는 원본 소계로 집계하고 자식 행과 실제 NULL을 보존한다", () => {

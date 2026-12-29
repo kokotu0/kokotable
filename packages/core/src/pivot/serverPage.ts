@@ -93,5 +93,6 @@ export function serverPivotPageFromLong<T = unknown>(
   if (result.droppedColumns) invalid("피벗 열이 잘렸습니다. maxPivotValues를 늘리세요.");
   const groupCount = result.rows.length;
   // 조회 중 그룹이 줄었을 때도 전체 수를 돌려줘야 usePagedPivot이 첫 쪽으로 돌아간다.
-  return { groupCount, result: { ...result, rows: result.rows.slice(start, start + pageSize) } };
+  const rows = result.rows.slice(start, start + pageSize);
+  return { groupCount, result: { ...result, rows, ...(rows.length < groupCount && { partialRows: true }) } };
 }

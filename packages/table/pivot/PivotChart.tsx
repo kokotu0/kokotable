@@ -100,8 +100,10 @@ function ChartBody({ model, pivot, plan, orientation, valueKey, height, maxHeigh
       const result = { ...heatmapResult(model, valueKey ?? pivot?.result?.valueKeys[0]),
         formatValue: pivot?.result?.formatValue, showAs: pivot?.result?.showAs };
       // 가공한 표에는 pivot을 넘기지 않으므로 이전 결과의 조작을 여기서 막는다.
-      if (pivot?.retainedSpec) return <div inert><PivotTable renderLabel={model.renderLabel} result={result}
-        valueKey={valueKey} heatmap showTotal={false} sortable={false} columnDrag={false} /></div>;
+      if (pivot?.retainedSpec) return <div inert><PivotTable renderLabel={model.renderLabel} {...heatmapProps} result={result}
+        valueKey={valueKey} heatmap showTotal={false} sortable={false} columnDrag={false} resizable={false}
+        enableColumnMenu={false} onSpecChange={undefined} onCellClick={undefined} onCollapsedChange={undefined}
+        renderHeaderActions={undefined} copySelection={undefined} rowMenuItems={undefined} columnMenuItems={undefined} /></div>;
       return <PivotTable renderLabel={model.renderLabel} {...heatmapProps} result={result} valueKey={valueKey} heatmap showTotal={false} />;
     case "line": case "area": case "stackedArea":
       return <LineChart model={model} height={height} />;

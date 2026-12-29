@@ -186,3 +186,69 @@ it("쪽 조회에서 실패한 깊이는 마지막으로 성공한 위치만 복
   expect(result.current.activeSpec.depth?.rows).toBe(1);
   expect(result.current.pivot.restorePosition).toBeUndefined();
 });
+
+it("쪽과 크기 변경이 실패해도 표시 범위와 재시도 좌표를 구분한다", async () => {
+  const data = Array.from({ length: 60 }, (_, i) => ({ team: `팀${String(i + 1).padStart(2, "0")}`, item: "X", cost: i }));
+  const full = runClientPivot(data, spec);
+  let fail = true;
+  const fetch = vi.fn<PagedPivotOptions["getPage"]>(async ({ page, pageSize }) => {
+    if (fail && (page || pageSize !== 20)) throw new Error(`실패 ${page}/${pageSize}`);
+    return { result: { ...full, rows: full.rows.slice(page * pageSize, (page + 1) * pageSize) }, groupCount: 60 };
+  });
+  function Report() {
+    const state = usePagedPivot({ key: "주문", spec, onSpecChange: vi.fn(), pageSize: 20, getPage: fetch });
+    return <><span>{`표시 ${state.page}/${state.pageSize}/${state.pageCount}`}</span>
+      <button onClick={() => state.setPageSize(50)}>50개씩</button><PivotView pivot={state.pivot} /></>;
+  }
+  render(<Report />);
+  const first = async () => {
+    expect(await screen.findByText("1–20 / 60개 그룹")).toBeTruthy();
+    expect(screen.getByText("표시 0/20/3")).toBeTruthy();
+    expect(screen.getByText("팀01")).toBeTruthy();
+    expect(screen.queryByText("팀21")).toBeNull();
+  };
+  await first();
+  fireEvent.click(screen.getAllByRole("button", { name: "페이지로 이동 2" })[0]!);
+  await screen.findByText(/실패 1\/20/);
+  await first();
+  fireEvent.click(screen.getByText("50개씩"));
+  await screen.findByText(/실패 0\/50/);
+  await first();
+  fail = false;
+  fireEvent.click(screen.getByText("다시 시도"));
+  await screen.findByText("1–50 / 60개 그룹");
+  expect(screen.getByText("표시 0/50/2")).toBeTruthy();
+  expect(screen.getByText("팀50")).toBeTruthy();
+  expect(fetch.mock.calls.map(([r]) => [r.page, r.pageSize])).toEqual([[0, 20], [1, 20], [0, 50], [0, 50]]);
+});
+
+it("실패한 깊이에서 조건을 고친 뒤에도 같은 축의 복구 위치를 유지한다", async () => {
+  const initial: PivotSpec = { ...spec, axes: [[{ source: "team" }, { source: "item" }], []], depth: { rows: 1 } };
+  const fetch: PagedPivotOptions["getPage"] = async ({ spec }) => {
+    if (spec.depth?.rows === 2) throw new Error("소계 한도");
+    return { result: all, groupCount: 2 };
+  };
+  const { result, rerender } = renderHook(({ key }) => {
+    const [active, set] = useState(initial);
+    return usePagedPivot({ key, spec: active, onSpecChange: set, getPage: fetch });
+  }, { initialProps: { key: "주문" } });
+  await waitFor(() => expect(result.current.pivot.status).toBe("ready"));
+  const failed = async () => { await waitFor(() => expect(result.current.pivot.status).toBe("error")); };
+  act(() => result.current.pivot.setDepth({ rows: 2 }));
+  await failed();
+  const topN = { valueKey: "cost_AVG", count: 1 };
+  for (const condition of [topN, undefined, topN]) {
+    act(() => { result.current.pivot.setSpec!({ ...result.current.activeSpec, topN: condition }); });
+    await failed();
+    expect(result.current.pivot.restorePosition).toBeTypeOf("function");
+  }
+  act(() => { result.current.pivot.restorePosition!(); });
+  await waitFor(() => expect(result.current.pivot.status).toBe("ready"));
+  expect(result.current.activeSpec.topN).toEqual(topN);
+  expect(result.current.activeSpec.depth?.rows).toBe(1);
+  act(() => result.current.pivot.setDepth({ rows: 2 }));
+  await failed();
+  rerender({ key: "다른 권한" });
+  await failed();
+  expect(result.current.pivot.restorePosition).toBeUndefined();
+});

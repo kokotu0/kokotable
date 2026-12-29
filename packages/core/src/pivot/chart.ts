@@ -133,10 +133,17 @@ export function planChart(result: PivotResult, spec: PivotSpec, options: PivotCh
   // 관계 축에서는 한 원본 행이 여러 갈래에 들 수 있다 — 갈래의 합이 원본 소계와 같을 때만 더한다.
   const seriesAxis = xAxis === "rows" ? "columns" : "rows";
   const related = (steps: readonly PivotColumnSpec[]) => steps.some(step => step.source.includes("."));
-  const seriesAdditive = additive && (!hasColor || !related(leafAxes.series) || ticks.every(t =>
-    addsUp(totalOf(xAxis, t.key), series.map(s => at(t.key, s.key)))));
-  const ticksAdditive = additive && (!ticksOver || !related(leafAxes.ticks) || series.every(s =>
-    addsUp(totalOf(seriesAxis, s.key), ticks.map(t => at(t.key, s.key)))));
+  // 빠진 갈래의 값과 중복 금액이 우연히 같으면 합만으로는 겹침을 알 수 없다.
+  // 행을 줄여도 남은 행마다 열은 전부 있을 수 있다. 실제로 더할 축만 검사한다.
+  const complete = {
+    rows: !result.partialRows && !result.hasHaving && !spec.topN && !spec.valueFilters?.length
+      && !spec.having?.length && !view.axes[0].some(step => step.filter?.text || step.filter?.topN),
+    columns: !result.droppedColumns && !view.axes[1].some(step => step.filter?.text || step.filter?.topN),
+  };
+  const seriesAdditive = additive && (!hasColor || !related(leafAxes.series) || (complete[seriesAxis] && ticks.every(t =>
+    addsUp(totalOf(xAxis, t.key), series.map(s => at(t.key, s.key))))));
+  const ticksAdditive = additive && (!ticksOver || !related(leafAxes.ticks) || (complete[xAxis] && series.every(s =>
+    addsUp(totalOf(seriesAxis, s.key), ticks.map(t => at(t.key, s.key))))));
   // 실제 갈래의 이름이 "__other__" 여도 값이 섞이지 않게 비어 있는 키를 쓴다
   const used = new Set([...ticks, ...series].map((leaf) => leaf.key));
   let otherKey = OTHER_KEY;

@@ -757,6 +757,7 @@ interface PivotResult
 | `grandTotal` | `Record<string, unknown>` | 해당 없음 (필수) | 전체 총계 |
 | `colTotals` | `Record<string, Record<string, unknown>>` | 해당 없음 (필수) | 열 합계 — 열 leaf 키 → 값 키 → 집계값. 행 `total`·`grandTotal` 과 같은 규칙으로 **원본 행 기준**으로 계산한다 (행별 셀 값을 다시 집계하지 않는다 — AVG 를 셀 평균의 평균으로 내면 가중치가 사라진다). 원본 행이 없는 열은 키가 없다. |
 | `droppedColumns` | `number` | 해당 없음 (필수) | `maxPivotValues` 로 잘려나간 열 leaf 수 — 0 이 아니면 화면에 알려야 한다 |
+| `partialRows?` | `boolean` | 미기재 | 첫 행 그룹의 일부만 담은 결과. 관계 축의 합을 원본 소계와 비교할 수 없다. |
 
 관련: [`PivotShowAs`](api-kokotable.md#pivotshowas) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotValueFormat`](api-kokotable.md#pivotvalueformat) · [`PivotRowNode`](api-kokotable.md#pivotrownode) · [`PivotAxisNode`](api-kokotable.md#pivotaxisnode)
 
