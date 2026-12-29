@@ -23,6 +23,9 @@ writeFileSync(join(work, "package.json"), '{"private":true,"type":"module"}');
 execFileSync("npm", ["i", "--no-audit", "--no-fund", "--silent", target, "react@19.3.1", "react-dom@19.3.1", "@tanstack/react-table@8.21.3", "@mui/material@7.3.11", "@emotion/react@11.14.0", "@emotion/styled@11.14.1",
   "@mantine/core@9.9.2", "@mantine/hooks@9.9.2", "tailwindcss@4.3.5", "class-variance-authority@0.7.1", "vite@8.4.6", "@vitejs/plugin-react@6.4.0", "@tailwindcss/vite@4.3.5"], { cwd: work, stdio: "inherit" });
 
+// 설치만 한 코딩 도구도 이 버전의 사용 가이드를 읽을 수 있어야 한다.
+assert.equal(readFileSync(join(work, "node_modules/kokotable/llms.txt"), "utf8"), readFileSync(join(root, "llms.txt"), "utf8"));
+
 // 앱 코드는 시작하기 글에서 그대로 가져온다. MUI 가 아닌 키트는 설치 글이 바꾸라는 것(렌더러 · CSS)만 바꾼다
 const guide = readFileSync(join(root, "demo-site/docs/getting-started.md"), "utf8");
 const blockOf = (text, name) => text.match(new RegExp("^```tsx[^\\n]*\\n(// src/" + name + "\\.tsx\\n[^]*?)^```", "m"))[1];

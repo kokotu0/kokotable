@@ -25,6 +25,9 @@ async function documents(root: string, mode = "production") {
     const { defaultRenderer, defaultBackend, DEMO_API, installed, RENDERER_LABEL, BACKEND_LABEL } = site;
     const renderer = RENDERER_LABEL[defaultRenderer];
     const pages = guidePages(root, docs);
+    // 설치본과 웹에서 같은 사용 지침을 읽는다. 웹에서는 함께 배포한 버전의 안내서로 연결한다.
+    pages.set("usage", readFileSync(path.resolve(root, "../llms.txt"), "utf8")
+      .replaceAll("](https://kokotu0.github.io/kokotable/llms/", "]("));
     const start = readFileSync(path.join(root, "llmsStart.md"), "utf8")
       .replace("MUI·shadcn/ui·Tailwind CSS·Mantine", installed.map(key => RENDERER_LABEL[key]).join("·"))
       .replace(/^npm i @mui\/material@7 .*$/m, installCommand(defaultRenderer))
@@ -130,9 +133,10 @@ export function llmsPlugin(root: string): Plugin {
       if (server.config.server.middlewareMode) return;
       const base = server.config.base;
       let cache: ReturnType<typeof documents> | undefined;
-      server.watcher.add(path.resolve(root, "docs"));
+      const usage = path.resolve(root, "../llms.txt");
+      server.watcher.add([path.resolve(root, "docs"), usage]);
       server.watcher.on("all", (_, file) => {
-        if (file.endsWith(".md") || file.startsWith(path.join(root, "src/examples"))) cache = undefined;
+        if (file === usage || file.endsWith(".md") || file.startsWith(path.join(root, "src/examples"))) cache = undefined;
       });
       server.middlewares.use(async (req, res, next) => {
         const url = req.url?.split("?")[0];

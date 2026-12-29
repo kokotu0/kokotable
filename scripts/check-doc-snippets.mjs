@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const referenceKit = demoKits[0] ?? availableKits[0];
 const authoring = "packages/renderers/core/README.md";
-const DOCS = [authoring, "README.md", "demo-site/docs/README.md", "demo-site/docs/getting-started.md", "demo-site/docs/guides/server-quickstart.md"];
+const DOCS = [authoring, "llms.txt", "demo-site/llmsStart.md", "README.md", "demo-site/docs/README.md", "demo-site/docs/getting-started.md", "demo-site/docs/guides/server-quickstart.md"];
 /** 블록마다 `check` 를 달아 고른 것만 컴파일하는 글 — 그런 블록이 있는 글을 모두 찾는다(목록에 적기를 잊으면 `check` 가 말없이 무시된다) */
 const OPT_IN = readdirSync(path.join(root, "demo-site/docs"), { recursive: true })
   .map(file => "demo-site/docs/" + file.replaceAll(path.sep, "/"))

@@ -2,6 +2,8 @@
 
 > React와 TypeScript용 표 라이브러리입니다. 같은 열 정의로 브라우저 배열을 다루거나 서버에 필터·정렬·페이지를 요청합니다. 기본 HTML 표, MUI·shadcn/ui·Tailwind CSS·Mantine 화면, 직접 그리는 화면용 훅이 있습니다.
 
+**코딩 도구**: [표·피벗 선택 기준과 완성 예제](llms/usage.md)를 먼저 읽으세요. 앱에 설치한 버전의 가이드는 `node_modules/kokotable/llms.txt`입니다. `PivotTable`에는 `usePivot(table, spec)`의 `pivot` 또는 `runClientPivot(rows, spec)`의 `result`를 넘깁니다. 서버 표에서는 `usePivot(table, spec, { getPivot })`을 쓰세요. 현재 페이지의 행만 집계하면 전체 합계가 틀립니다.
+
 ### 설치
 
 ```sh

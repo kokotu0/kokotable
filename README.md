@@ -12,6 +12,7 @@
 
 [**라이브 데모**](https://kokotu0.github.io/kokotable/#demo) ·
 [**문서**](https://kokotu0.github.io/kokotable/#/docs/getting-started) ·
+[**AI 사용 가이드**](https://kokotu0.github.io/kokotable/llms/usage.md) ·
 [**Storybook**](https://kokotu0.github.io/kokotable/storybook/) ·
 [CHANGELOG](CHANGELOG.md)
 
@@ -22,6 +23,8 @@
 </div>
 
 ---
+
+**AI 코딩 도구에 건넬 문장**: KokoTable 코드를 작성하기 전에 설치한 패키지의 `node_modules/kokotable/llms.txt`를 읽고, 구현할 기능의 예제와 공개 타입을 확인하세요. 웹에서는 [사용법과 예제 목록](https://kokotu0.github.io/kokotable/llms.txt)에서 Markdown 원문을 읽을 수 있습니다.
 
 ## 무엇을 할 수 있나요?
 

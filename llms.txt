@@ -1,0 +1,86 @@
+# KokoTable 사용 가이드 — 코딩 도구용
+
+앱에 설치된 `kokotable/package.json`의 `version`과 `exports`를 먼저 확인하세요. 이 파일은 설치본의 `node_modules/kokotable/llms.txt`입니다. 웹 문서는 최신 버전입니다. 버전이 다르면 설치본의 공개 타입 선언(`exports`의 `types`)을 우선합니다. 앱이 별칭이나 래퍼를 쓰면 실제로 연결된 패키지와 래퍼의 props도 확인하세요. `dist`나 저장소 내부 파일을 직접 import하지 마세요.
+
+## 어떤 표를 만들 것인가
+
+| 요구 | 사용할 API | 데이터 범위 |
+|---|---|---|
+| 검색·정렬·페이지가 있는 목록 | `useKokoTable({ columns, rows })` → `<KokoTable table={table} />` | 클라이언트가 가진 전체 배열 |
+| 서버에서 한 페이지씩 조회 | `rows` 대신 `getRows(request, { signal })` | `{ rows, total }`의 `total`은 현재 페이지 길이가 아니라 조건에 맞는 전체 건수 |
+| 묶음을 펼쳐 원본 행 보기 | 일반 표에 `initial: { groupBy: ["region"] }`, 숫자 열에 `agg: "sum"` | 같은 열 구조를 유지하고 그룹별 소계 표시 |
+| 행 × 열 교차 집계, 필터와 연동 | `usePivot(table, spec)` → `<PivotTable pivot={pivot} />` | 표에 적용한 검색 조건을 통과한 전체 행. 서버 표는 `getPivot` 필수 |
+| 이미 확보한 배열만 교차 집계 | `runClientPivot(rows, spec)` → `<PivotTable result={result} />` | 넘긴 배열만 계산. 표 필터를 자동으로 읽지 않음 |
+| 피벗 설정·표·차트를 함께 제공 | `PivotConfigPanel`과 `PivotView`가 같은 `spec`과 `pivot` 사용 | 설정 변경은 하나의 `onSpecChange`로 연결 |
+
+## 일반 표와 피벗을 같은 필터로 조회하기
+
+아래는 독립된 React TSX 예제입니다. 기본 HTML 화면을 씁니다. 앱에 이미 `KokoProvider`가 있으면 그 아래에서 렌더링하세요. 키트를 바꾸더라도 화면 컴포넌트는 `kokotable/table`에서 가져옵니다.
+
+```tsx
+import { useState } from "react";
+import { defineColumns, KokoTable, PivotConfigPanel, PivotView,
+  useKokoTable, usePivot, type PivotSpec } from "kokotable/table";
+
+const rows = [
+  { id: 1, region: "서울", month: "3월", amount: 10 },
+  { id: 2, region: "부산", month: "4월", amount: 20 },
+  { id: 3, region: "서울", month: "3월", amount: 30 },
+];
+const columns = defineColumns<(typeof rows)[number]>([
+  { key: "region", type: "text", header: "지역" },
+  { key: "month", type: "text", header: "월" },
+  { key: "amount", type: "number", header: "금액" },
+]);
+const initialSpec: PivotSpec = {
+  axes: [[{ source: "region" }], [{ source: "month" }]],
+  values: [{ source: "amount", agg: "sum" }],
+};
+
+export default function Sales() {
+  const table = useKokoTable({ key: "sales", rows, columns,
+    rowId: row => String(row.id), initial: { pageSize: 2 } });
+  const [spec, setSpec] = useState<PivotSpec>(initialSpec);
+  const pivot = usePivot(table, spec, { onSpecChange: setSpec });
+  return <>
+    <KokoTable table={table} />
+    <PivotConfigPanel table={table} spec={spec} onSpecChange={setSpec}
+      pivot={pivot} filters={false} mode="manual" />
+    <PivotView table={table} pivot={pivot} />
+  </>;
+}
+```
+
+확인: 목록은 첫 페이지에 2건만 표시해도 서울 × 3월은 40, 총합은 60입니다. 다음 페이지로 가도 총합은 60입니다. 지역을 서울로 검색해 적용하면 총합은 40입니다. `filters={false}`는 패널에서 필터 입력을 중복 표시하지 않는 설정입니다. `mode="manual"`은 패널에서 바꾼 명세를 실행 버튼으로 적용합니다.
+
+## PivotTable에서 자주 틀리는 부분
+
+- `axes[0]`은 행 축, `axes[1]`은 열 축입니다. 한 축 안에 여러 단계를 넣을 수 있습니다. `source`는 표시 문구 `"금액"`이 아니라 원본 필드 `"amount"`입니다. `values`에 집계할 필드와 `agg`를 지정합니다. 일반 표의 `columns`와 피벗의 `PivotSpec`은 서로 다른 설정입니다.
+- 표만 필요하면 위 예제에서 `PivotConfigPanel`과 `PivotView` 대신 `kokotable/table`의 `<PivotTable pivot={pivot} />`을 씁니다. `pivot`은 훅이 돌려준 상태이고 `result`는 계산을 마친 `PivotResult`입니다. `PivotTable`에 `rows`, `columns`, `table` 또는 `spec`만 넘겨도 계산되는 것이 아닙니다.
+- `usePivot`의 첫 인자는 `useKokoTable`이 돌려준 표입니다. 배열을 직접 계산하는 `runClientPivot`은 `kokotable/engine`에서 가져옵니다. 서버에서 받은 현재 페이지 배열로 전체 합계를 구하지 마세요.
+- 서버 표에서는 `usePivot(table, spec, { getPivot, onSpecChange: setSpec })`을 씁니다. `getRows`와 `getPivot`은 응답 형식이 다릅니다. 아래 함수는 앱이 제공하는 피벗 주소에 `{ request, spec }`을 그대로 보내고 긴 형식의 피벗 응답을 반환합니다. 일반 목록의 `{ rows, total }`이나 화면용 `PivotResult`를 반환하지 마세요.
+
+```ts
+import type { PivotServerFn } from "kokotable";
+
+export const getPivot: PivotServerFn = async (body, { signal }) => {
+  const response = await fetch("/api/sales/pivot", {
+    method: "POST", signal, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`피벗 조회 실패: ${response.status}`);
+  return response.json();
+};
+```
+
+- 서버가 **집계한 그룹을 페이지로** 돌려주면 `kokotable`의 `usePagedPivot`과 `PivotView`를 씁니다. `getPage`는 `{ result, groupCount }`를 반환합니다. `groupCount`는 첫 행 축의 전체 그룹 수입니다. 일반 표의 `pageSize`를 바꾸는 것과 다릅니다.
+
+## 필요한 원문만 읽기
+
+아래는 브라우저 렌더링이 필요 없는 Markdown입니다. 안내서의 **실행 코드** 링크는 별도 예제 파일입니다. 구현 후 앱의 TypeScript 검사와 실제 필터·페이지·합계 동작을 확인하세요.
+
+- [설치와 첫 표](https://kokotu0.github.io/kokotable/llms/getting-started.md) · [공개 API와 import 경로](https://kokotu0.github.io/kokotable/llms/api.md)
+- [열 정의](https://kokotu0.github.io/kokotable/llms/column-definition.md) · [필터](https://kokotu0.github.io/kokotable/llms/guides/filters.md) · [페이지와 가상화](https://kokotu0.github.io/kokotable/llms/guides/pagination-virtualization.md) · [편집](https://kokotu0.github.io/kokotable/llms/guides/editing.md)
+- [그룹핑](https://kokotu0.github.io/kokotable/llms/guides/grouping.md) · [소계와 합계](https://kokotu0.github.io/kokotable/llms/guides/aggregation.md) · [서버 목록](https://kokotu0.github.io/kokotable/llms/guides/server-mode.md)
+- [피벗 기본](https://kokotu0.github.io/kokotable/llms/guides/pivot.md) · [설정 패널](https://kokotu0.github.io/kokotable/llms/guides/pivot-panel.md) · [분석](https://kokotu0.github.io/kokotable/llms/guides/pivot-analysis.md) · [차트](https://kokotu0.github.io/kokotable/llms/guides/pivot-visuals.md)
+- [서버 피벗 요청·응답](https://kokotu0.github.io/kokotable/llms/guides/pivot-server.md) · [그룹 페이지](https://kokotu0.github.io/kokotable/llms/guides/pivot-pages.md)

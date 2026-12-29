@@ -75,6 +75,7 @@
   "files": [
     "dist",
     "contract",
+    "llms.txt",
     "README.md",
     "LICENSE",
     "theme.css",
