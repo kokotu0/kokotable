@@ -1,6 +1,9 @@
 'use client';
 import { replaceable } from "../replaceable";
-import { Button, Input, Popover, PopoverContent, PopoverTrigger, useVariants } from "../ui";
+import { useState } from "react";
+import { PAGE_SIZE_ALL } from "kokotable";
+import { DEFAULT_MAX_PAGE_SIZE } from "kokotable/engine";
+import { Button, Command, CommandInput, CommandItem, CommandList, Input, Popover, PopoverContent, PopoverTrigger, useVariants } from "../ui";
 import { cn } from "../../renderers/core/src/elements/controls";
 import { useTableSlots, TableSlotsProvider, type KokoTableSlotProps } from "../kit";
 // 모양은 tablecn(MIT, Copyright (c) 2024 Sadman Sakib, https://github.com/sadmann7/tablecn)의
@@ -8,8 +11,8 @@ import { useTableSlots, TableSlotsProvider, type KokoTableSlotProps } from "../k
 import type { RowData } from "@tanstack/react-table";
 import type { TableMore } from "kokotable";
 import { resolveSurroundDensity, useTableDefaults, type Density, useRenderer, useLoadedText, usePagination, useTableLabels, type UsePaginationOptions } from "kokotable/renderers/core";
-import { SingleSelect, Spinner, useSlotClass } from "../kit";
-import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon, EllipsisIcon } from "../icons";
+import { Spinner, useSlotClass } from "../kit";
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon, EllipsisIcon } from "../icons";
 import { useIsNarrow } from "../TableLayout";
 
 /** `Pagination` 의 props — 훅 옵션(소스 · 쪽 크기 후보 · 건수 표시 · 이동)에 건수 글 숨기기와 class 를 더한다. */
@@ -77,6 +80,66 @@ function MoreBody<T extends RowData>({ more, showTotal = true, dense, density, c
   );
 }
 
+function PageSizePicker({ page, width }: { page: ReturnType<typeof usePagination>; width: number }) {
+  const { pageSize, pageSizeItems, pageSizeLabel, setPageSize } = page;
+  const ui = useTableLabels().ui;
+  const { buttonVariants } = useVariants();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const current = pageSizeItems.find(item => item.value === pageSize)!;
+  const text = query.trim();
+  const size = Number(text);
+  // 전체 보기는 선언된 후보로만 허용한다. 숫자를 입력할 때는 기존 후보보다 직접 입력을 먼저 고른다.
+  const exact = pageSizeItems.find(item => item.value === size && size < PAGE_SIZE_ALL);
+  const valid = /^\d+$/.test(text) && size > 0 && (size <= DEFAULT_MAX_PAGE_SIZE || !!exact);
+  const format = page.unit === "groups" ? ui.groupPageSizeOption : ui.pageSizeOption;
+  const matches = pageSizeItems.filter(item => item.value < PAGE_SIZE_ALL && String(item.value).includes(text) && item !== exact);
+  const items = !text ? pageSizeItems : valid ? [exact ?? { value: size, label: format(size) }, ...matches] : [];
+
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    setQuery("");
+  }
+
+  return (
+    <Popover open={open} onOpenChange={changeOpen}>
+      <PopoverTrigger
+        aria-label={pageSizeLabel} aria-description={current.label} style={{ width }}
+        onKeyDown={event => {
+          if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
+          if (event.key !== "ArrowDown" && !/^\d$/.test(event.key)) return;
+          event.preventDefault();
+          setQuery(event.key === "ArrowDown" ? "" : event.key);
+          setOpen(true);
+        }}
+        className={buttonVariants({ variant: "outline", size: "sm", className: "h-8 justify-between px-2 font-normal tabular-nums" })}
+      >
+        <span className="truncate">{current.label}</span><ChevronDownIcon size={16} className="shrink-0 opacity-60" />
+      </PopoverTrigger>
+      <PopoverContent align="start" side="top" className="w-auto min-w-36 p-0" style={{ width }}>
+        <Command label={pageSizeLabel} shouldFilter={false} defaultValue={String(text ? size : pageSize)}>
+          <CommandInput
+            autoFocus placeholder={pageSizeLabel} inputMode="numeric" autoComplete="off"
+            aria-invalid={!!text && !valid} value={query} onValueChange={setQuery}
+          />
+          <CommandList>
+            {!items.length && <div role="status" className="px-3 py-2 text-sm text-muted-foreground">1–{DEFAULT_MAX_PAGE_SIZE}</div>}
+            {items.map(item => (
+              <CommandItem key={item.value} value={String(item.value)} className="tabular-nums" onSelect={() => {
+                changeOpen(false);
+                if (item.value !== pageSize) setPageSize(item.value);
+              }}>
+                {item.label}
+                {item.value === pageSize && <CheckIcon size={14} className="ml-auto" />}
+              </CommandItem>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function PaginationBody<T extends RowData>({ showTotal = true, showEdges = true, dense, density, pageSizeWidth, className, style, more: _more, ...options }: PaginationProps<T>) {
   const pageButton = usePageButton();
   const { buttonVariants } = useVariants();
@@ -102,13 +165,7 @@ function PaginationBody<T extends RowData>({ showTotal = true, showEdges = true,
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center gap-2 text-sm font-medium whitespace-nowrap">
           <span className="hidden sm:inline">{p.pageSizeLabel}</span>
-          <SingleSelect
-            label={p.pageSizeLabel}
-            value={String(p.pageSize)}
-            onValueChange={value => p.setPageSize(Number(value))}
-            className="h-8" style={{ width: pageSizeWidth ?? sizeWidth }}
-            items={p.pageSizeItems.map(item => ({ value: String(item.value), label: item.label }))}
-          />
+          <PageSizePicker page={p} width={pageSizeWidth ?? sizeWidth} />
         </div>
         <div className="flex items-center gap-1">
           {showEdges && !narrow && (

@@ -114,7 +114,7 @@ createRoot(document.getElementById("root")!).render(
 ### 1. 설치하기
 
 ```bash
-pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@v1.9.0#subdirectory=servers/python" uvicorn
+pip install "kokotable-server[fastapi] @ git+https://github.com/kokotu0/kokotable.git@v1.10.0#subdirectory=servers/python" uvicorn
 ```
 
 <a id="예제-파일-작성하기"></a>

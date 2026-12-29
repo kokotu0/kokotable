@@ -15,7 +15,9 @@ useKokoTable({ rows: ORDERS, columns, initial: { pageSize: 50 } });
 
 <!-- example: pagination-virtualization/page-size -->
 
-**해 볼 것**: 다음 페이지로 넘기고 **요청** 탭을 보세요. `pageIndex`가 1로 바뀌고, 첫 행의 번호는 16입니다. 이 예제는 한 페이지가 15행이기 때문입니다.
+**해 볼 것**: 다음 페이지로 넘기고 **요청** 탭을 보세요. `pageIndex`가 1로 바뀌고, 첫 행의 번호는 16입니다. **페이지당 행 수**를 열고 `25`를 입력한 뒤 Enter를 누르면 `pageSize`가 25로 바뀌고 첫 페이지로 돌아갑니다.
+
+숫자를 입력하면 일치하는 기존 후보도 함께 보입니다. 직접 입력은 1부터 1,000까지의 정수만 받습니다. 더 큰 크기나 **전체**는 표에 설정된 후보에서 고를 수 있습니다. Esc를 누르면 바꾸지 않고 닫습니다.
 
 피벗의 페이지 크기는 [피벗 페이지 나누기](pivot-pages.md#페이지-크기-정하기)에서 정합니다.
 
@@ -88,7 +90,7 @@ useKokoTable({ getRows: fetchOrders, columns, features: { page: false } });
 
 | 속성 | 뜻 | 기본값 |
 |---|---|---|
-| `pageSizeOptions` | 고를 수 있는 페이지 크기. `PAGE_SIZE_ALL`을 넣으면 **전체**가 생깁니다. | `[15, 30, 50, 100]` |
+| `pageSizeOptions` | 페이지 크기 자동완성 후보. `PAGE_SIZE_ALL`을 넣으면 **전체**가 생깁니다. | `[15, 30, 50, 100]` |
 | `total` | 건수 표시. `"range"`는 `1–30 / 1,332건`, `"count"`는 `1,332건`입니다. | `"range"` |
 | `showTotal` | 건수를 보여 줄지 | `true` |
 | `showEdges` | 처음과 마지막 페이지로 가는 버튼 | `true` |

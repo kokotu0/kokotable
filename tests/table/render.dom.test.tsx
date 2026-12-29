@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useMemo, useState } from "react";
-import { type PivotResult, type PivotSpec, type PivotState, type TableColumnDefs } from "kokotable";
+import { PAGE_SIZE_ALL, type PivotResult, type PivotSpec, type PivotState, type TableColumnDefs } from "kokotable";
 import { defineColumns } from "../../packages/core/src/columns/defineColumns";
 import { useDataTable, useGrouping, useTableData, useTableSearch } from "kokotable/engine";
 import { contentSource, paginationSource, runClientPivot, sortSource } from "kokotable/engine";
@@ -109,6 +109,62 @@ describe("PaginationArea — 페이지네이션 구역", () => {
     render(<Harness />);
     act(() => { fireEvent.click(screen.getByText("2", { selector: "button" })); });
     expect(screen.getByText("3–3 / 3건")).toBeTruthy();
+  });
+
+  function openSizes(name = "페이지당 행 수") {
+    fireEvent.click(screen.getByRole("button", { name }));
+    return screen.getByRole("combobox", { name });
+  }
+
+  it("입력 중에는 후보만 좁히고 Enter로 직접 입력한 크기를 첫 페이지에 적용한다", () => {
+    function Area() {
+      const { search, data } = useScreen(2);
+      return <Pagination source={paginationSource(search, data)} />;
+    }
+    render(<Area />);
+    fireEvent.click(screen.getByText("2", { selector: "button" }));
+    const input = openSizes();
+    expect(screen.getAllByRole("option").map(item => item.textContent)).toEqual(["2행", "15행", "30행", "50행", "100행"]);
+    fireEvent.change(input, { target: { value: "1" } });
+    expect(screen.getAllByRole("option").map(item => item.textContent)).toEqual(["1행", "15행", "100행"]);
+    expect(screen.getByText("3–3 / 3건")).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByText("1–1 / 3건")).toBeTruthy();
+    expect(openSizes().getAttribute("value")).toBe("");
+    fireEvent.click(screen.getByRole("option", { name: "2행" }));
+    expect(screen.getByText("1–2 / 3건")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("button", { name: "페이지당 행 수" }), { key: "2" });
+    const typed = screen.getByRole<HTMLInputElement>("combobox", { name: "페이지당 행 수" });
+    expect([typed.value, typed.selectionStart, typed.selectionEnd]).toEqual(["2", 1, 1]);
+  });
+
+  it("그룹 크기 후보를 검색하고 방향키로 선택한다. 잘못된 값이나 취소는 요청하지 않는다", () => {
+    const setPageSize = vi.fn();
+    const source = {
+      getPagination: () => ({ pageIndex: 0, pageSize: 20, total: 100, pageCount: 5 }),
+      setPageIndex: vi.fn(), setPageSize,
+    };
+    render(<Pagination source={source} unit="groups" pageSizeOptions={[20, 25, 5000, PAGE_SIZE_ALL]} />);
+    const input = openSizes("페이지당 그룹 수");
+    expect(screen.getByRole("option", { name: "전체" })).toBeTruthy();
+    for (const value of ["0", "-1", "1.5", "2e2", "1001", String(PAGE_SIZE_ALL)]) {
+      fireEvent.change(input, { target: { value } });
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      fireEvent.keyDown(input, { key: "Enter" });
+    }
+    fireEvent.change(input, { target: { value: "17" } });
+    expect(screen.getByRole("option", { name: "17개 그룹" })).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(setPageSize).not.toHaveBeenCalled();
+    const again = openSizes("페이지당 그룹 수");
+    fireEvent.change(again, { target: { value: "2" } });
+    fireEvent.keyDown(again, { key: "End" });
+    fireEvent.keyDown(again, { key: "Enter" });
+    expect(setPageSize.mock.calls).toEqual([[25]]);
+    openSizes("페이지당 그룹 수");
+    fireEvent.click(screen.getByRole("option", { name: "전체" }));
+    expect(setPageSize).toHaveBeenLastCalledWith(PAGE_SIZE_ALL);
   });
 
   // 페이지가 수십 장인 목록에서 화살표로 한 장씩 넘고 있었다

@@ -44,8 +44,8 @@ return <PivotView pivot={pivot} spec={spec} fields={fields} />;
 | 정할 것 | 정하는 곳 |
 |---|---|
 | 처음 크기 | `usePagedPivot`의 `pageSize`. 적지 않으면 `KokoProvider`의 `defaults.pageSize`(기본 30)를 씁니다. |
-| 고를 수 있는 크기 | `<PivotView paginationProps={{ pageSizeOptions: [10, 20, 50] }}>`. 적지 않으면 `defaults.pageSizeOptions`를 씁니다. |
-| 사용자가 바꾸기 | 페이지 막대의 **페이지당 그룹 수** |
+| 자동완성 후보 | `<PivotView paginationProps={{ pageSizeOptions: [10, 20, 50] }}>`. 적지 않으면 `defaults.pageSizeOptions`를 씁니다. |
+| 사용자가 바꾸기 | **페이지당 그룹 수**에서 후보를 고르거나 원하는 수를 입력한 뒤 Enter를 누릅니다. |
 
 정렬이나 조건을 바꾸면 첫 페이지로 돌아갑니다. 다음 페이지를 받는 동안에는 이전 페이지가 그대로 보입니다.
 
