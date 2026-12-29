@@ -123,7 +123,7 @@ public final class Builder {
 
         int maxRows = MAX_CELLS / (dimensions.size() + metrics.size());
         List<Fact> facts = group(s, dimensions, metrics, null, 0, maxRows);
-        order.sort(facts);
+        order.sort(s, facts);
         // 소계 · 총계 꼭짓점 — 쪽 조건은 이미 s 에 걸려 있다. HAVING 은 화면이 말단 행에만 건다
         List<Fact> all = new ArrayList<>(facts);
         if (needsSubtotals(spec) && !facts.isEmpty()) {
@@ -187,7 +187,7 @@ public final class Builder {
 final class PivotOrder {
     private final List<Transforms> rows;
     private final Map<String, JsonNode> wanted = new LinkedHashMap<>();
-    private final String metric, key;
+    private final String metric, function, key;
     private final boolean descending;
     private final Map<Object, Double> rank = new HashMap<>();
     private boolean paged;
@@ -199,11 +199,11 @@ final class PivotOrder {
         JsonNode sort = spec.path("sort");
         descending = sort.path("direction").asText("desc").equals("desc");
         if (!sort.isObject()) {
-            metric = key = null;
+            metric = function = key = null;
             return;
         }
         String source = sort.path("value").asText();
-        String function = sort.path("agg").asText("SUM");
+        function = sort.path("agg").asText("SUM");
         key = source + "@@" + function;
         Scope.Field field = Builder.source(s, source);
         List<String> conditions = new ArrayList<>();
@@ -221,9 +221,11 @@ final class PivotOrder {
             var keys = unknown.stream().map(PivotOrder::quoted).toList();
             throw new IllegalArgumentException("spec: sort.column 의 " + keys + " 이 axes[1] 에 없습니다");
         }
-        String expr = conditions.isEmpty() ? field.sql()
-            : "CASE WHEN " + String.join(" AND ", conditions) + " THEN " + field.sql() + " END";
-        metric = Builder.metric(source, field, function, expr);
+        String chosen = String.join(" AND ", conditions);
+        String expr = chosen.isEmpty() ? field.sql() : "CASE WHEN " + chosen + " THEN " + field.sql() + " END";
+        String present = function.equals("AVG") ? expr : chosen.isEmpty() ? "1" : "CASE WHEN " + chosen + " THEN 1 END";
+        // 고른 열에 칸이 없는 행과 값이 모두 NULL 인 평균은 0 이 아니라 NULL 이다 — 쪽을 나누든 아니든 맨 뒤에 선다
+        metric = "CASE WHEN COUNT(" + present + ") > 0 THEN " + Builder.metric(source, field, function, expr) + " END";
     }
 
     private static String quoted(String key) {
@@ -299,19 +301,49 @@ final class PivotOrder {
         return true;
     }
 
-    void sort(List<Fact> facts) {
-        if (rows.isEmpty() || metric == null) return;
-        Map<List<Object>, Double> totals = new LinkedHashMap<>();
-        for (var fact : facts) {
-            if (matches(fact))
-                totals.merge(coordinates(fact), fact.values().getOrDefault(key, 0).doubleValue(), Double::sum);
+    /** 행 축 앞 `depth` 단계만 묶어 원본에서 다시 센 정렬 지표. 값이 없는 행은 싣지 않는다.
+     *  쪽 조건은 이미 s 에 걸려 있고, 줄 수는 상한을 지난 말단 칸보다 많을 수 없다. */
+    private Map<List<Object>, Double> measure(Scope s, int depth) throws SQLException {
+        List<String> projection = new ArrayList<>(), positions = new ArrayList<>();
+        for (int i = 0; i < depth; i++) {
+            projection.add(rows.get(i).sql() + " AS d" + i);
+            positions.add(Integer.toString(i + 1));
         }
+        projection.add(metric + " AS m");
+        Map<List<Object>, Double> measured = new LinkedHashMap<>();
+        for (var row : s.select(String.join(", ", projection), "GROUP BY " + String.join(", ", positions))) {
+            List<Object> coords = new ArrayList<>();
+            for (int i = 0; i < depth; i++) coords.add(rows.get(i).read(row.get("d" + i)));
+            if (row.get("m") instanceof Number n && Double.isFinite(n.doubleValue())) measured.put(coords, n.doubleValue());
+        }
+        return measured;
+    }
+
+    void sort(Scope s, List<Fact> facts) throws SQLException {
+        if (rows.isEmpty() || metric == null || facts.isEmpty()) return;
         int sign = descending ? -1 : 1;
+        Map<List<Object>, Double> totals;
         // 페이지를 고른 SQL의 순서를 유지하고, 같은 행 축 안에서만 말단 행 지표를 비교한다.
-        if (!paged) totals.forEach((coords, value) -> rank.merge(coords.get(0), sign * value, Double::sum));
+        if (Set.of("SUM", "COUNT").contains(function)) {
+            totals = new LinkedHashMap<>();
+            for (var fact : facts) {
+                if (matches(fact))
+                    totals.merge(coordinates(fact), fact.values().getOrDefault(key, 0).doubleValue(), Double::sum);
+            }
+            if (!paged) totals.forEach((coords, value) -> rank.merge(coords.get(0), sign * value, Double::sum));
+        } else {
+            // 합과 건수가 아니면 칸을 더할 수 없다 — 평균 50 인 칸 둘을 더하면 평균 80 인 행을 앞선다
+            Map<List<Object>, Double> groups = paged ? Map.of() : measure(s, 1);
+            groups.forEach((coords, value) -> rank.put(coords.get(0), sign * value));
+            totals = rows.size() == 1 ? groups : measure(s, rows.size());
+        }
         double fallback = paged ? rank.size() : Double.POSITIVE_INFINITY;
+        // 지표가 같은 갈래는 쪽을 고르는 SQL 처럼 축 값 차례다(facts 는 그 차례로 온다). 말단 행의 값으로 섞지 않는다
+        Map<Object, Integer> ties = new HashMap<>();
+        if (!paged) for (var fact : facts) ties.putIfAbsent(coordinates(fact).get(0), ties.size());
         Comparator<List<Object>> byRow = Comparator
             .<List<Object>>comparingDouble(coords -> rank.getOrDefault(coords.get(groupIndex), fallback) + 0.0)
+            .thenComparingInt(coords -> ties.getOrDefault(coords.get(0), 0))
             .thenComparing(coords -> !totals.containsKey(coords))
             .thenComparingDouble(coords -> sign * totals.getOrDefault(coords, 0.0) + 0.0);
         facts.sort(Comparator.comparing(this::coordinates, byRow));

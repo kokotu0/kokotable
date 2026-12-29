@@ -266,12 +266,36 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
     return { dim_values: dimValues, values };
   };
   let facts: PivotFact[] = rows.map((row) => toFact(row, dims));
-  if (spec.axes[0].length && spec.sort) facts = sortFacts(spec, facts, pageKeys);
+  const nRows = spec.axes[0].length;
+  // 행 축 앞 `depth` 단계만 묶어 원본에서 다시 센 정렬 지표. 줄 수는 이미 상한을 지난 말단 칸보다 많을 수 없다
+  const measure = async (depth: number): Promise<RowMetrics> => {
+    const kept = dims.slice(0, depth);
+    const measured = (await scope
+      .base(pageConditions)
+      .select([...kept.map((dim) => sql`${dim.sql}`.as(dim.alias)), metric!.as("m")])
+      .groupBy(positions.slice(0, depth))
+      .execute()) as Record<string, unknown>[];
+    const out: RowMetrics = new Map();
+    for (const row of measured) {
+      const number = toNumberValue(row.m);
+      if (number !== null && Number.isFinite(number)) out.set(JSON.stringify(kept.map((dim) => dimensionValue(dim.transform, dim.field.type, row[dim.alias]) ?? null)), number);
+    }
+    return out;
+  };
+  if (nRows && spec.sort && facts.length) {
+    // 합과 건수는 칸을 더하면 행의 값이다. 나머지는 더할 수 없다 — 평균 50 인 칸 둘을 더하면 평균 80 인 행을 앞선다
+    let exact: { rows: RowMetrics; groups: RowMetrics } | undefined;
+    if (!["SUM", "COUNT"].includes(spec.sort.agg ?? "SUM")) {
+      // 쪽을 나누면 첫 단계의 순서는 쪽을 고른 SQL 이 정했다
+      const groups: RowMetrics = pageKeys ? new Map() : await measure(1);
+      exact = { rows: nRows === 1 ? groups : await measure(nRows), groups };
+    }
+    facts = sortFacts(spec, facts, pageKeys, exact);
+  }
 
   // 소계 · 총계 꼭짓점 — 같은 소스 · 같은 쪽 조건으로 축 앞부분만 다시 묶는다(HAVING 은 화면이 말단 행에만 건다)
   const rolled: PivotFact[] = [];
   if (spec.subtotals && facts.length) {
-    const nRows = spec.axes[0].length;
     for (const [r, c] of vertices(nRows, spec.axes[1].length)) {
       const kept = dims.filter((_, i) => i < r || (i >= nRows && i < nRows + c));
       const folded = dims.filter((dim) => !kept.includes(dim)).map((dim) => dim.name);
@@ -346,7 +370,10 @@ function sortColumnCondition(scope: Scope, { name, sql: expr, transform, field }
   }
 }
 
-/** 행 정렬의 지표 — 고른 말단 열에만 값을 흘려(CASE) 집계한다. 열 조건이 없으면 행 합계. */
+/**
+ * 행 정렬의 지표 — 고른 말단 열에만 값을 흘려(CASE) 집계한다. 열 조건이 없으면 행 합계.
+ * 고른 열에 칸이 없는 행과 값이 모두 NULL 인 평균은 0 이 아니라 NULL 이다 — 쪽을 나누든 아니든 맨 뒤에 선다.
+ */
 function sortMetric(scope: Scope, spec: PivotSpec, columns: SortColumn[], sources: Map<string, Extract<Field, { kind: "value" }>>): RawBuilder<unknown> | null {
   const sort = spec.sort;
   if (!sort) return null;
@@ -354,12 +381,21 @@ function sortMetric(scope: Scope, spec: PivotSpec, columns: SortColumn[], source
   const conditions = columns
     .filter((dim) => sort.column && Object.hasOwn(sort.column, dim.name))
     .map((dim) => sortColumnCondition(scope, dim, sort.column![dim.name]));
-  if (conditions.length) source = sql`CASE WHEN ${sql.join(conditions, sql` AND `)} THEN ${source} ELSE NULL END`;
-  return aggSql(sort.agg ?? "SUM", source);
+  const chosen = conditions.length ? sql`${sql.join(conditions, sql` AND `)}` : null;
+  if (chosen) source = sql`CASE WHEN ${chosen} THEN ${source} ELSE NULL END`;
+  const metric = aggSql(sort.agg ?? "SUM", source);
+  const present = sort.agg === "AVG" ? source : chosen && sql`CASE WHEN ${chosen} THEN 1 END`;
+  return present ? sql`CASE WHEN COUNT(${present}) > 0 THEN ${metric} END` : metric;
 }
 
-/** facts 를 정렬 기준으로 세운다 — 화면은 facts 의 등장 순서로 행을 세운다(Python `_sort_facts`). */
-function sortFacts(spec: PivotSpec, facts: PivotFact[], pageKeys: unknown[] | null): PivotFact[] {
+/** 행 축 값들의 JSON → 정렬 지표. 값이 없는 행은 싣지 않는다. */
+type RowMetrics = Map<string, number>;
+
+/**
+ * facts 를 정렬 기준으로 세운다 — 화면은 facts 의 등장 순서로 행을 세운다(Python `_sort_facts`).
+ * `exact` 는 원본에서 다시 센 행 · 첫 행 축의 지표다. 없으면 칸을 더한다.
+ */
+function sortFacts(spec: PivotSpec, facts: PivotFact[], pageKeys: unknown[] | null, exact?: { rows: RowMetrics; groups: RowMetrics }): PivotFact[] {
   const sort = spec.sort!;
   const rowNames = spec.axes[0].map(resultName);
   const colNames = new Set(spec.axes[1].map(resultName));
@@ -367,30 +403,40 @@ function sortFacts(spec: PivotSpec, facts: PivotFact[], pageKeys: unknown[] | nu
   const wanted = Object.entries(sort.column ?? {}).filter(([key]) => colNames.has(key));
   const matches = (fact: PivotFact) => wanted.every(([key, value]) => pyStr(fact.dim_values[key]) === pyStr(value));
   const rowKey = (fact: PivotFact) => JSON.stringify(rowNames.map((name) => fact.dim_values[name] ?? null));
-  const metric = new Map<string, number>();
-  for (const fact of facts) {
-    if (!matches(fact)) continue;
-    metric.set(rowKey(fact), (metric.get(rowKey(fact)) ?? 0) + (fact.values[valueKey] ?? 0));
+  const metric: RowMetrics = exact?.rows ?? new Map();
+  const groupTotal: RowMetrics = exact?.groups ?? new Map();
+  if (!exact) {
+    for (const fact of facts) {
+      if (!matches(fact)) continue;
+      metric.set(rowKey(fact), (metric.get(rowKey(fact)) ?? 0) + (fact.values[valueKey] ?? 0));
+    }
+    for (const [key, value] of metric) {
+      const first = JSON.stringify((JSON.parse(key) as unknown[]).slice(0, 1));
+      groupTotal.set(first, (groupTotal.get(first) ?? 0) + value);
+    }
   }
   const sign = (sort.direction ?? "desc") === "desc" ? -1 : 1;
-  const groupTotal = new Map<string, number>();
-  for (const [key, value] of metric) {
-    const first = JSON.stringify((JSON.parse(key) as unknown[])[0]);
-    groupTotal.set(first, (groupTotal.get(first) ?? 0) + value);
-  }
   const rank = new Map((pageKeys ?? []).map((key, i) => [JSON.stringify(key ?? null), i]));
   const pageAxis = spec.axes[0].find((axis) => axis.source === spec.group_pagination?.group_column);
   const groupName = pageKeys && pageAxis ? resultName(pageAxis) : rowNames[0]!;
   const groupKey = (fact: PivotFact) => {
-    const first = JSON.stringify(fact.dim_values[groupName] ?? null);
-    if (pageKeys) return rank.get(first) ?? rank.size;
-    const total = groupTotal.get(first);
+    const first = fact.dim_values[groupName] ?? null;
+    if (pageKeys) return rank.get(JSON.stringify(first)) ?? rank.size;
+    const total = groupTotal.get(JSON.stringify([first]));
     return total === undefined ? Infinity : sign * total;
+  };
+  // 지표가 같은 갈래는 쪽을 고르는 SQL 처럼 축 값 차례다(facts 는 그 차례로 온다). 말단 행의 값으로 섞지 않는다
+  const seen = new Map<unknown, number>();
+  const tieOf = (fact: PivotFact) => {
+    if (pageKeys) return 0;
+    const first = fact.dim_values[groupName] ?? null;
+    if (!seen.has(first)) seen.set(first, seen.size);
+    return seen.get(first)!;
   };
   const keyed = facts.map((fact, index) => {
     const m = metric.get(rowKey(fact));
-    return { fact, index, group: groupKey(fact), missing: m === undefined ? 1 : 0, metric: sign * (m ?? 0) };
+    return { fact, index, group: groupKey(fact), tie: tieOf(fact), missing: m === undefined ? 1 : 0, metric: sign * (m ?? 0) };
   });
-  keyed.sort((a, b) => a.group - b.group || a.missing - b.missing || a.metric - b.metric || a.index - b.index);
+  keyed.sort((a, b) => a.group - b.group || a.tie - b.tie || a.missing - b.missing || a.metric - b.metric || a.index - b.index);
   return keyed.map((item) => item.fact);
 }

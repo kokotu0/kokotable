@@ -15,8 +15,8 @@ from typing import Optional
 
 import pytest
 from pydantic import BaseModel
-from sqlalchemy import event
-from sqlmodel import Session, select
+from sqlalchemy import delete, event
+from sqlmodel import Session, create_engine, select
 
 from kokotable_server import (
     AggFunc,
@@ -131,6 +131,59 @@ def test_sort_by_one_terminal_column(session: Session) -> None:
         ),
     )
     assert row_values(result)[0] == "서울"
+
+
+@pytest.mark.parametrize("agg", ["AVG", "MIN", "MAX", "COUNT_DISTINCT"])
+def test_sort_by_an_aggregate_that_cells_cannot_add_up_to(agg: str) -> None:
+    """평균 · 최소 · 최대 · 고유 개수의 정렬은 칸을 더하지 않고 원본에서 다시 센 행의 값을 따른다."""
+    engine = create_engine("sqlite://")
+    Order.__table__.create(engine)
+    # 평균은 A 80 · B 52.5 · C 10 인데 B 의 칸을 더하면 160 이다
+    seed = [("A", "a", "완료", 70), ("A", "a", "완료", 80), ("A", "a", "완료", 90), ("B", "p", "완료", 50),
+            ("B", "p", "대기", 50), ("B", "q", "취소", 60), ("B", "r", "완료", 50), ("C", "c", "대기", 10)]  # fmt: skip
+
+    def order(direction: str, agg: str = agg, rows=("region", "name"), column=None, page=None) -> str:
+        pivot = PivotSpec(
+            axes=([ColumnSpec(source=source) for source in rows], [ColumnSpec(source="status")]),
+            values=[ValueSpec(agg=AggFunc.SUM, source="amount", aggs=[AggFunc.SUM])],
+            sort=PivotSortSpec(value="amount", agg=AggFunc(agg), direction=direction, column=column),
+            group_pagination=page and GroupPaginationSpec(enabled=True, page=page, page_size=1),
+        )
+        return "".join(dict.fromkeys(fact.dim_values[rows[-1]] for fact in ORDERS.pivot(db, pivot).facts))
+
+    def paged(direction: str, *args, **kw) -> str:
+        return "".join(order(direction, *args, page=page, **kw) for page in (1, 2, 3))
+
+    done = {"status": "완료"}
+    with Session(engine) as db:
+        db.add_all(Order(region=r, name=n, status=OrderStatus(s), amount=a) for r, n, s, a in seed)
+        db.commit()
+        tied = agg == "COUNT_DISTINCT"  # p · q · r 이 모두 1 이면 이름 차례다
+        for direction, regions, names, chosen in [
+            ("desc", "ABC", "apqrc" if tied else "aqprc", "aprqc"),
+            ("asc", "CBA", "cpqra" if tied else "cprqa", "prqac"),
+        ]:
+            assert order(direction, rows=("region",)) == regions
+            assert order(direction) == names
+            # 쪽을 나눠도 같은 차례다
+            assert paged(direction) == names
+            # 고른 열에 칸이 없는 행(q · c)은 방향과 관계없이 뒤다
+            assert order(direction, column=done) == paged(direction, column=done) == chosen
+        assert order("desc", "SUM") == "apqrc"
+        assert order("desc", "COUNT", rows=("region",)) == "BAC"
+        # 합과 건수도 쪽을 나눈 오름차순에서 칸이 없는 C 를 0 으로 치지 않는다
+        for direction, regions in [("desc", "ABC"), ("asc", "BAC")]:
+            for additive in ("SUM", "COUNT"):
+                assert order(direction, additive, ("region",), done) == regions
+                assert paged(direction, additive, ("region",), done) == regions
+        # 합도 평균도 S 와 T 가 같다. 말단 행의 값(l 20 · k 10)이 갈래의 차례를 바꾸거나 섞지 않는다
+        db.exec(delete(Order))
+        tied = [("S", "g", 15), ("S", "h", 15), ("T", "k", 10), ("T", "l", 20)]
+        db.add_all(Order(region=r, name=n, status=OrderStatus.DONE, amount=a) for r, n, a in tied)
+        db.commit()
+        for direction, names in [("desc", "ghlk"), ("asc", "ghkl")]:
+            for fn in ("SUM", "AVG"):
+                assert order(direction, fn) == paged(direction, fn) == names
 
 
 def test_sort_nested_rows_keeps_sum_precision_and_page_priority(session: Session) -> None:

@@ -216,6 +216,99 @@ async fn pivot_counts_what_every_declaration_of_one_source_needs() {
     }
 }
 
+/// 평균 · 최소 · 최대 · 고유 개수의 정렬은 칸을 더하지 않고 원본에서 다시 센 행의 값을 따른다.
+#[tokio::test]
+async fn pivot_sorts_rows_by_metrics_that_cells_cannot_add_up_to() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    // 평균은 A 80 · B 52.5 · C 10 인데 B 의 칸을 더하면 160 이다
+    for sql in [
+        "CREATE TABLE scores (idx INTEGER PRIMARY KEY, region TEXT, name TEXT, status TEXT, amount INTEGER)",
+        "INSERT INTO scores VALUES (1,'A','a','x',70),(2,'A','a','x',80),(3,'A','a','x',90),(4,'B','p','x',50),
+         (5,'B','p','y',50),(6,'B','q','z',60),(7,'B','r','x',50),(8,'C','c','y',10)",
+    ] {
+        db.execute(sql).await.unwrap();
+    }
+    let table = ["region", "name", "status"]
+        .into_iter()
+        .fold(Table::new("scores").column("idx", ColumnType::Integer), |t, name| t.column(name, ColumnType::Text))
+        .column("amount", ColumnType::Integer);
+    let order = async |agg: &str, direction: &str, rows: &[&str], more: serde_json::Value| {
+        let axis: Vec<_> = rows.iter().map(|source| json!({ "source": source })).collect();
+        let spec = json!({
+            "axes": [axis, [{ "source": "status" }]],
+            "values": [{ "source": "amount", "agg": "SUM", "aggs": ["SUM"] }],
+            "sort": { "value": "amount", "agg": agg, "direction": direction, "column": more["column"] },
+            "group_pagination": { "enabled": more["page"].is_u64(), "page": more["page"].as_u64().unwrap_or(1), "page_size": 1 }
+        });
+        let result = run_pivot(&db, &table, &serde_json::from_value(spec).unwrap(), None).await.unwrap();
+        let mut seen = String::new();
+        for fact in result.facts {
+            let name = fact.dim_values[*rows.last().unwrap()].as_str().unwrap();
+            if !seen.contains(name) {
+                seen.push_str(name);
+            }
+        }
+        seen
+    };
+    let paged = async |agg: &str, direction: &str, rows: &[&str], column: serde_json::Value| {
+        let mut pages = String::new();
+        for page in 1..=5 {
+            pages += &order(agg, direction, rows, json!({ "page": page, "column": column })).await;
+        }
+        pages
+    };
+    let nested = ["region", "name"];
+    let x = json!({ "status": "x" });
+    for agg in ["AVG", "MIN", "MAX", "COUNT_DISTINCT"] {
+        let tied = agg == "COUNT_DISTINCT"; // p · q · r 이 모두 1 이면 이름 차례다
+        for (direction, regions, names, chosen) in [
+            ("desc", "ABC", if tied { "apqrc" } else { "aqprc" }, "aprqc"),
+            ("asc", "CBA", if tied { "cpqra" } else { "cprqa" }, "prqac"),
+        ] {
+            assert_eq!(order(agg, direction, &["region"], json!({})).await, regions, "{agg} {direction}");
+            assert_eq!(order(agg, direction, &nested, json!({})).await, names, "{agg} {direction}");
+            // 쪽을 나눠도 같은 차례다
+            assert_eq!(paged(agg, direction, &nested, json!(null)).await, names, "{agg} {direction}");
+            // 고른 열에 칸이 없는 행(q · c)은 방향과 관계없이 뒤다
+            assert_eq!(order(agg, direction, &nested, json!({ "column": x })).await, chosen, "{agg} {direction}");
+            assert_eq!(paged(agg, direction, &nested, x.clone()).await, chosen, "{agg} {direction}");
+        }
+    }
+    assert_eq!(order("SUM", "desc", &nested, json!({})).await, "apqrc");
+    let region = ["region"];
+    assert_eq!(order("COUNT", "desc", &region, json!({})).await, "BAC");
+    // 합과 건수도 쪽을 나눈 오름차순에서 칸이 없는 C 를 0 으로 치지 않는다
+    for agg in ["SUM", "COUNT"] {
+        for (direction, regions) in [("desc", "ABC"), ("asc", "BAC")] {
+            assert_eq!(order(agg, direction, &region, json!({ "column": x })).await, regions, "{agg} {direction}");
+            assert_eq!(paged(agg, direction, &region, x.clone()).await, regions, "{agg} {direction}");
+        }
+    }
+    // 값이 모두 NULL 인 평균(N)은 실제 0(Z)과 달리 뒤에 선다. 칸에 싣는 값은 둘 다 0 이다
+    db.execute("INSERT INTO scores VALUES (9,'N','n','x',NULL),(10,'N','n','y',NULL),(11,'Z','z','x',0)")
+        .await
+        .unwrap();
+    for (direction, regions, chosen) in [("desc", "ABCZN", "ABZCN"), ("asc", "ZCBAN", "ZBACN")] {
+        assert_eq!(order("AVG", direction, &region, json!({})).await, regions, "{direction}");
+        assert_eq!(paged("AVG", direction, &region, json!(null)).await, regions, "{direction}");
+        assert_eq!(order("AVG", direction, &region, json!({ "column": x })).await, chosen, "{direction}");
+        assert_eq!(paged("AVG", direction, &region, x.clone()).await, chosen, "{direction}");
+    }
+    // 합도 평균도 S 와 T 가 같다. 말단 행의 값(l 20 · k 10)이 갈래의 차례를 바꾸거나 섞지 않는다
+    db.execute("DELETE FROM scores").await.unwrap();
+    db.execute(
+        "INSERT INTO scores VALUES (12,'S','g','x',15),(13,'S','h','x',15),(14,'T','k','x',10),(15,'T','l','x',20)",
+    )
+    .await
+    .unwrap();
+    for (direction, names) in [("desc", "ghlk"), ("asc", "ghkl")] {
+        for agg in ["SUM", "AVG"] {
+            assert_eq!(order(agg, direction, &nested, json!({})).await, names, "{agg} {direction}");
+            assert_eq!(paged(agg, direction, &nested, json!(null)).await, names, "{agg} {direction}");
+        }
+    }
+}
+
 #[test]
 fn conditional_subtotals_use_the_weights_of_the_whole_source() {
     let subtotals = |values: serde_json::Value, having: serde_json::Value| {

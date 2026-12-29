@@ -13,7 +13,7 @@ from sqlmodel import Relationship, Session, SQLModel, create_engine, select
 from kokotable_server import Field, GroupAggregation, HTTPException, PivotSpec, TableQuery, response_to_json
 
 from .fields import fields
-from .lists import Note, Shipment, filters, request, shipments_db, shipments_statements  # noqa: F401  fixture `db` · `statements`
+from .lists import Buyer, Note, Shipment, filters, request, shipments_db, shipments_statements  # noqa: F401  fixture `db` · `statements`
 
 PATHS = ["lines.*", "lines.parts.code", "lines.parts.qty", "lines.shipment.amount", "notes.*", "buyer.name", "buyer.balance"]
 LISTED = GroupAggregation(id="listed", types={"number"}, compute=lambda values: sorted(values, key=str))
@@ -375,6 +375,29 @@ def test_a_page_is_chosen_by_the_order_value_once(db: Session) -> None:
     """금액 합의 내림차순 — 줄마다 더하면 의자가 5 로 맨 앞에 온다."""
     first = {"group_pagination": {"enabled": True, "page": 1, "page_size": 1}, "sort": {"value": "amount", "agg": "SUM", "direction": "desc"}}
     assert facts(db, ["lines.product"], ["amount"], **first) == {(None,): [4]}
+
+
+def test_rows_are_sorted_by_the_order_value_once_without_pages(db: Session) -> None:
+    """1번 주문(금액 1)은 의자 칸과 책상 칸에 모두 있다 — 칸을 더하면 2 여서 2번 주문과 같아졌다."""
+    sort = {"value": "amount", "agg": "SUM", "direction": "desc"}
+    found = facts(db, ["amount"], ["amount"], columns=["lines.product"], sort=sort)
+    assert list(dict.fromkeys(amount for amount, _ in found)) == [4, 3, 2, 1]
+
+
+@pytest.mark.parametrize("direction", ["asc", "desc"])
+@pytest.mark.parametrize("columns", [[], ["lines.product"]])
+def test_an_average_of_only_nulls_is_last_unlike_a_real_zero(db: Session, columns: List[str], direction: str) -> None:
+    """대기 주문에는 구매자가 없어 평균도 없다. 완료의 평균은 실제 0 이다. 칸에 싣는 값은 둘 다 0 이다."""
+    for buyer in db.exec(select(Buyer)):
+        buyer.balance = 0
+    db.commit()
+    sort = {"value": "buyer.balance", "agg": "AVG", "direction": direction}
+    args = (db, ["status"], ["buyer.balance"], columns, "AVG")
+    whole = facts(*args, sort=sort)
+    assert set(map(tuple, whole.values())) == {(0,)}
+    pages = [facts(*args, sort=sort, group_pagination={"enabled": True, "page": page, "page_size": 1}) for page in (1, 2)]
+    for found in (whole, pages[0] | pages[1]):
+        assert list(dict.fromkeys(status for status, *_ in found)) == ["완료", "대기"]
 
 
 def test_a_page_sorted_by_one_line_column(db: Session) -> None:

@@ -194,8 +194,16 @@ class PivotBuilder:
         # ── Fact 목록 생성 ────────────────────────────────────────────
         facts = [self._fact(row, all_col_specs, aggs) for row in rows]
 
-        if spec.rows and spec.sort is not None:
-            facts = self._sort_facts(facts, page_keys, {name: key for name, (_, key) in sort_column.items()})
+        if spec.rows and spec.sort is not None and facts:
+            exact = None
+            # 합과 건수는 칸을 더하면 행의 값이다. 나머지는 더할 수 없다 — 평균 50 인 칸 둘을 더하면 평균 80 인 행을 앞선다.
+            # 목록을 펼쳤으면 한 주문이 여러 칸에 들어가 합과 건수도 더할 수 없다
+            if spec.sort.agg not in (AggFunc.SUM, AggFunc.COUNT) or row_keys(self._cte.c):
+                depth = len(spec.rows)
+                # 쪽을 나누면 첫 단계의 순서는 쪽을 고른 SQL 이 정했다
+                groups = {} if page_keys is not None else self._row_metrics(1, group_exprs, sort_column, page_cond)
+                exact = (groups if depth == 1 else self._row_metrics(depth, group_exprs, sort_column, page_cond), groups)
+            facts = self._sort_facts(facts, page_keys, {name: key for name, (_, key) in sort_column.items()}, exact)
 
         # 소계 · 총계 꼭짓점 — 같은 소스 · 같은 페이지 조건으로 축 앞부분만 다시 묶는다 (HAVING 은 화면이 말단 행에만 건다)
         rolled: List[Fact] = []
@@ -372,15 +380,50 @@ class PivotBuilder:
         return out
 
     def _sort_metric(self, src: Any, conds: List[Any]):
-        """정렬 기준 집계식 — 고른 말단 열에만 값을 흘려(CASE) 집계한다. 열 조건이 없으면 행 합계다."""
+        """정렬 기준 집계식 — 고른 말단 열에만 값을 흘려(CASE) 집계한다. 열 조건이 없으면 행 합계다.
+
+        고른 열에 칸이 없는 행과 값이 모두 NULL 인 평균은 0 이 아니라 NULL 이다 — 쪽을 나누든 아니든 맨 뒤에 선다.
+        """
         assert self._spec is not None and self._spec.sort is not None
+        agg, present = self._spec.sort.agg, None
         if conds:
             src = case((and_(*conds), src), else_=None)
-        return self._agg(src, self._spec.sort.agg)
+            present = case((and_(*conds), 1))
+        if agg == AggFunc.AVG:
+            present = src
+        metric = self._agg(src, agg)
+        return metric if present is None else case((func.count(present) > 0, metric))
 
-    def _sort_facts(self, facts: List["Fact"], page_keys, wanted: Dict[str, str]):
-        """facts 를 정렬 기준으로 세운다 — 첫 행 축 그룹은 SQL 이 정한 페이지 순서(있으면)를, 그 아래 행은 파이썬 합으로.
+    def _row_metrics(self, depth: int, group_exprs: List[Any], sort_column: Dict[str, Any], page_cond: Any) -> Dict[tuple, float]:
+        """행 축 앞 `depth` 단계만 묶어 원본에서 다시 센 정렬 지표 — {행 축 값들: 지표}. 값이 없는 행은 싣지 않는다.
 
+        줄 수는 이미 상한을 지난 말단 칸보다 많을 수 없다.
+        """
+        assert self._spec is not None and self._spec.sort is not None and self._cte is not None
+        spec, sort = self._spec, self._spec.sort
+        # 고른 열의 값만 더하므로 그 열도 묶는 값이다 — 쪽을 고르는 문장과 같다
+        chosen = [len(spec.rows) + i for i, cs in enumerate(spec.columns) if cs.result_name in sort_column]
+        once = Once(self._cte, [group_exprs[i] for i in [*range(depth), *chosen]], [sort.value], page_cond)
+        axes = [self._axis(cs, once.columns).label(f"d{i}") for i, cs in enumerate(spec.rows[:depth])]
+        conds = [condition for condition, _ in self._sort_column(once.columns).values()]
+        metric = self._sort_metric(once.value(sort.value), conds)
+        query = select(*axes, metric.label("m")).select_from(once.rows)
+        if page_cond is not None and once.rows is self._cte:
+            query = query.where(page_cond)
+        rows = self.session.execute(query.group_by(*axes)).fetchall()
+        found = {tuple(self._axis_value(value) for value in key): m for *key, m in rows}
+        return {key: float(m) for key, m in found.items() if m is not None and math.isfinite(m)}
+
+    def _sort_facts(
+        self,
+        facts: List["Fact"],
+        page_keys,
+        wanted: Dict[str, str],
+        exact: Optional[Tuple[Dict[tuple, float], Dict[tuple, float]]] = None,
+    ):
+        """facts 를 정렬 기준으로 세운다 — 첫 행 축 그룹은 SQL 이 정한 페이지 순서(있으면)를, 그 아래 행은 지표를 따른다.
+
+        `exact` 는 원본에서 다시 센 (행, 첫 행 축)의 지표다. 없으면 칸을 더한다.
         프론트는 facts 의 등장 순서로 행을 세우므로 여기 순서가 곧 화면 순서다.
         """
         assert self._spec is not None
@@ -393,9 +436,8 @@ class PivotBuilder:
             return all(_dim_key(fact.dim_values.get(k)) == v for k, v in wanted.items())
 
         # 행 조합(전 행 축) 별 지표 — 고른 열(또는 전 열)의 값 합
-        # shortcut: 목록의 열이 열 축이면 주문이 열마다 한 번씩 더해져 행 합계보다 크다 — 그 순서가 문제가 되면 행 축만 묶은 문장으로 센다
-        metric: Dict[tuple, float] = {}
-        for fact in facts:
+        metric: Dict[tuple, float] = {} if exact is None else exact[0]
+        for fact in facts if exact is None else ():
             if not matches(fact):
                 continue
             key = tuple(fact.dim_values.get(n) for n in row_names)
@@ -409,7 +451,7 @@ class PivotBuilder:
         else:
             # 행별 지표를 순서대로 모아야 sum의 실수 보정과 동점 순서가 유지된다.
             grouped: Dict[Any, List[float]] = {}
-            for key, value in metric.items():
+            for key, value in (metric if exact is None else exact[1]).items():
                 grouped.setdefault(key[0], []).append(value)
             group_order = {first: sign * sum(values) for first, values in grouped.items()}
             fallback = float("inf")
@@ -419,11 +461,17 @@ class PivotBuilder:
         if page_keys is not None and page and page.group_column:
             group_index = next(i for i, axis in enumerate(self._spec.rows) if axis.source == page.group_column)
 
+        # 지표가 같은 갈래는 쪽을 고르는 SQL 처럼 축 값 차례다(facts 는 그 차례로 온다). 말단 행의 값으로 섞지 않는다
+        ties: Dict[Any, int] = {}
+        if page_keys is None:
+            for fact in facts:
+                ties.setdefault(fact.dim_values.get(row_names[0]), len(ties))
+
         def sort_key(fact: Fact):
             key = tuple(fact.dim_values.get(n) for n in row_names)
             m = metric.get(key)
             # 지표가 없는 행(고른 열에 값이 없음)은 뒤로
-            return (group_order.get(key[group_index], fallback), m is None, sign * (m or 0.0))
+            return (group_order.get(key[group_index], fallback), ties.get(key[0], 0), m is None, sign * (m or 0.0))
 
         return sorted(facts, key=sort_key)
 

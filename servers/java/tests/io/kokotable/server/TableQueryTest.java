@@ -200,13 +200,93 @@ class TableQueryTest {
             ,"having":[{"source":"amount","agg":"MIN","operator":"gt","value":0},{"source":"idx","agg":"MIN","operator":"gt","value":0}]
             """).at("/values_meta/0/available_aggs").toString());
         // 정렬이 쓰는 집계가 칸에 없으면 모두 0 으로 같아져 축 값 순서(a 먼저)가 됐다
-        assertEquals("a", pivot(orders, axes, "[" + sum + "]", ",\"sort\":{\"value\":\"amount\",\"agg\":\"MAX\",\"direction\":\"asc\"}")
-            .at("/facts/3/dim_values/name").asText());
+        // 값이 모두 NULL 인 n 은 쪽을 나눌 때처럼 맨 뒤다 — 0 으로 치면 맨 앞에 왔다
+        for (String page : List.of("", ",\"group_pagination\":{\"enabled\":true}")) {
+            JsonNode facts = pivot(orders, axes, "[" + sum + "]", ",\"sort\":{\"value\":\"amount\",\"agg\":\"MAX\",\"direction\":\"asc\"}" + page).get("facts");
+            assertEquals(List.of("z","b","a","n"), facts.findValuesAsText("name"));
+        }
         // n 은 모두 NULL, z 는 실제 0
         JsonNode average = pivot(orders, axes, "[{\"source\":\"amount\",\"agg\":\"AVG\",\"aggs\":[\"AVG\"]}]", "").get("facts");
         for (int i : List.of(2,3)) {
             assertEquals(0, average.get(i).at("/values/amount@@AVG").asDouble());
             assertEquals(i - 2, average.get(i).at("/values/amount@@COUNT").asInt());
+        }
+    }
+
+    private String order(Table table, String rows, String sort, String more) throws Exception {
+        String last = rows.contains("name") ? "name" : "region";
+        var seen = new LinkedHashSet<String>();
+        for (var fact : pivot(table, "[[" + rows + "],[{\"source\":\"status\"}]]", "[{\"source\":\"amount\",\"agg\":\"SUM\",\"aggs\":[\"SUM\"]}]",
+                ",\"sort\":{\"value\":\"amount\"," + sort + "}" + more).get("facts"))
+            seen.add(fact.get("dim_values").get(last).asText());
+        return String.join("", seen);
+    }
+
+    private String paged(Table table, String rows, String sort) throws Exception {
+        var pages = new StringBuilder();
+        for (int page = 1; page <= 5; page++)
+            pages.append(order(table, rows, sort, ",\"group_pagination\":{\"enabled\":true,\"page\":" + page + ",\"page_size\":1}"));
+        return pages.toString();
+    }
+
+    /** 평균 · 최소 · 최대 · 고유 개수의 정렬은 칸을 더하지 않고 원본에서 다시 센 행의 값을 따른다. */
+    @Test void pivotSortsRowsByMetricsThatCellsCannotAddUpTo() throws Exception {
+        try (var stmt = db.createStatement()) {
+            stmt.execute("CREATE TABLE scores(idx INTEGER,tenant INTEGER,region TEXT,name TEXT,status TEXT,amount INTEGER)");
+            // 평균은 A 80 · B 52.5 · C 10 인데 B 의 칸을 더하면 160 이다. 다른 tenant 의 9번은 세지 않는다
+            stmt.execute("INSERT INTO scores VALUES(1,2,'A','a','x',70),(2,2,'A','a','x',80),(3,2,'A','a','x',90),(4,2,'B','p','x',50),"
+                + "(5,2,'B','p','y',50),(6,2,'B','q','z',60),(7,2,'B','r','x',50),(8,2,'C','c','y',10),(9,3,'C','c','x',999)");
+        }
+        var table = Table.builder("scores").column("idx","integer").hidden("tenant","integer").column("region","text")
+            .column("name","text").column("status","text").column("amount","integer").build();
+        String region = "{\"source\":\"region\"}", nested = region + ",{\"source\":\"name\"}";
+        String x = ",\"column\":{\"status\":\"x\"}";
+        for (String agg : List.of("AVG","MIN","MAX","COUNT_DISTINCT")) {
+            boolean tied = agg.equals("COUNT_DISTINCT");  // p · q · r 이 모두 1 이면 이름 차례다
+            for (var expected : List.of(List.of("desc","ABC",tied ? "apqrc" : "aqprc","aprqc"),
+                    List.of("asc","CBA",tied ? "cpqra" : "cprqa","prqac"))) {
+                String sort = "\"agg\":\"" + agg + "\",\"direction\":\"" + expected.get(0) + "\"";
+                assertEquals(expected.get(1), order(table, region, sort, ""), sort);
+                assertEquals(expected.get(2), order(table, nested, sort, ""), sort);
+                // 쪽을 나눠도 같은 차례다
+                assertEquals(expected.get(2), paged(table, nested, sort), sort);
+                // 고른 열에 칸이 없는 행(q · c)은 방향과 관계없이 뒤다
+                assertEquals(expected.get(3), order(table, nested, sort + x, ""), sort);
+                assertEquals(expected.get(3), paged(table, nested, sort + x), sort);
+            }
+        }
+        assertEquals("apqrc", order(table, nested, "\"agg\":\"SUM\"", ""));
+        assertEquals("BAC", order(table, region, "\"agg\":\"COUNT\"", ""));
+        // 합과 건수도 쪽을 나눈 오름차순에서 칸이 없는 C 를 0 으로 치지 않는다
+        for (String agg : List.of("SUM","COUNT")) {
+            for (var expected : List.of(List.of("desc","ABC"), List.of("asc","BAC"))) {
+                String sort = "\"agg\":\"" + agg + "\",\"direction\":\"" + expected.get(0) + "\"" + x;
+                assertEquals(expected.get(1), order(table, region, sort, ""), sort);
+                assertEquals(expected.get(1), paged(table, region, sort), sort);
+            }
+        }
+        // 값이 모두 NULL 인 평균(N)은 실제 0(Z)과 달리 뒤에 선다. 칸에 싣는 값은 둘 다 0 이다
+        try (var stmt = db.createStatement()) {
+            stmt.execute("INSERT INTO scores VALUES(10,2,'N','n','x',NULL),(11,2,'N','n','y',NULL),(12,2,'Z','z','x',0)");
+        }
+        for (var expected : List.of(List.of("desc","ABCZN","ABZCN"), List.of("asc","ZCBAN","ZBACN"))) {
+            String sort = "\"agg\":\"AVG\",\"direction\":\"" + expected.get(0) + "\"";
+            assertEquals(expected.get(1), order(table, region, sort, ""), sort);
+            assertEquals(expected.get(1), paged(table, region, sort), sort);
+            assertEquals(expected.get(2), order(table, region, sort + x, ""), sort);
+            assertEquals(expected.get(2), paged(table, region, sort + x), sort);
+        }
+        // 합도 평균도 S 와 T 가 같다. 말단 행의 값(l 20 · k 10)이 갈래의 차례를 바꾸거나 섞지 않는다
+        try (var stmt = db.createStatement()) {
+            stmt.execute("DELETE FROM scores");
+            stmt.execute("INSERT INTO scores VALUES(12,2,'S','g','x',15),(13,2,'S','h','x',15),(14,2,'T','k','x',10),(15,2,'T','l','x',20)");
+        }
+        for (String agg : List.of("SUM","AVG")) {
+            for (var expected : List.of(List.of("desc","ghlk"), List.of("asc","ghkl"))) {
+                String sort = "\"agg\":\"" + agg + "\",\"direction\":\"" + expected.get(0) + "\"";
+                assertEquals(expected.get(1), order(table, nested, sort, ""), sort);
+                assertEquals(expected.get(1), paged(table, nested, sort), sort);
+            }
         }
     }
 

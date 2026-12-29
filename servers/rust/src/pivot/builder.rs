@@ -363,20 +363,23 @@ async fn execute(
     let mut sort_metric = None;
     if let Some(sort) = &spec.sort {
         let mut source = resolved[&sort.value].0.clone();
+        let mut chosen = Expr::cust("1");
         // 열 좌표가 지정되면 그 칸에 들어갈 행만 정렬 지표에 포함한다.
         for (name, raw) in sort.column.iter().flatten() {
             let index = specs
                 .iter()
                 .rposition(|c| c.result_name() == *name)
                 .ok_or_else(|| TableError::bad_request(INVALID_SPEC))?;
-            source = custom(
-                ctx.dialect,
-                "CASE WHEN $1 THEN $2 ELSE NULL END",
-                [match_key(&ctx, &dims[index], raw)?, source],
-            );
+            let only = |matched, value| custom(ctx.dialect, "CASE WHEN $1 THEN $2 ELSE NULL END", [matched, value]);
+            let matched = match_key(&ctx, &dims[index], raw)?;
+            chosen = only(matched.clone(), chosen);
+            source = only(matched, source);
         }
         let order = if sort.direction == SortDirection::Asc { Order::Asc } else { Order::Desc };
-        sort_metric = Some((agg_expr(ctx.dialect, sort.agg, source), order));
+        let present = if sort.agg == AggFunc::Avg { source.clone() } else { chosen };
+        let metric = agg_expr(ctx.dialect, sort.agg, source);
+        // 고른 열에 칸이 없는 행과 값이 모두 NULL 인 평균은 0 이 아니라 NULL 이다 — 쪽을 나누든 아니든 맨 뒤에 선다
+        sort_metric = Some((custom(ctx.dialect, "CASE WHEN COUNT($1) > 0 THEN $2 END", [present, metric]), order));
     }
     let mut total_row_groups = None;
     let mut ranks = None;
@@ -391,8 +394,8 @@ async fn execute(
         let mut count = Query::select();
         count.expr(Expr::cust("COUNT(*)")).from_subquery(keys.clone(), Alias::new("groups"));
         total_row_groups = db.fetch(&count, &[Hint::Integer]).await?.first().and_then(|row| row[0].as_i64());
-        if let Some((metric, order)) = sort_metric {
-            keys.order_by_expr_with_nulls(metric, order, NullOrdering::Last);
+        if let Some((metric, order)) = &sort_metric {
+            keys.order_by_expr_with_nulls(metric.clone(), order.clone(), NullOrdering::Last);
         }
         keys.order_by_expr_with_nulls(Expr::cust("1"), Order::Asc, NullOrdering::Last)
             .limit(page.size)
@@ -434,10 +437,39 @@ async fn execute(
     };
     let all: Vec<usize> = (0..specs.len()).collect();
     let mut facts: Vec<Fact> = rows.into_iter().map(|row| to_fact(row, &all, Vec::new())).collect();
-    if let Some(sort) = &spec.sort
+    if let (Some(sort), Some((metric, _))) = (&spec.sort, &sort_metric)
         && !spec.axes.0.is_empty()
+        && !facts.is_empty()
     {
-        sort_facts(&mut facts, spec, sort, ranks.as_ref());
+        // 행 축 앞 `depth` 단계만 묶어 원본에서 다시 센 정렬 지표. 줄 수는 이미 상한을 지난 말단 칸보다 많을 수 없다
+        let measure = async |depth: usize| -> Result<RowMetrics, TableError> {
+            let mut query = ctx.select_from(&[]);
+            for condition in conditions.iter().chain(page_condition.iter()) {
+                query.and_where(condition.clone());
+            }
+            for (i, dim) in dims[..depth].iter().enumerate() {
+                query.expr_as(dim.0.clone(), Alias::new(format!("d{i}")));
+            }
+            query.expr_as(metric.clone(), Alias::new("m"));
+            query.add_group_by((1..=depth).map(|i| Expr::cust(i.to_string())));
+            let mut query_hints = hints[..depth].to_vec();
+            query_hints.push(Hint::Float);
+            let rows = db.fetch(&query, &query_hints).await?;
+            Ok(rows
+                .iter()
+                .filter_map(|row| Some((row[..depth].iter().map(py_str).collect(), row[depth].as_f64()?)))
+                .collect())
+        };
+        // 합과 건수는 칸을 더하면 행의 값이다. 나머지는 더할 수 없다 — 평균 50 인 칸 둘을 더하면 평균 80 인 행을 앞선다
+        let exact = if matches!(sort.agg, AggFunc::Sum | AggFunc::Count) {
+            None
+        } else {
+            let depth = spec.axes.0.len();
+            // 쪽을 나누면 첫 단계의 순서는 쪽을 고른 SQL 이 정했다
+            let groups = if ranks.is_some() { RowMetrics::new() } else { measure(1).await? };
+            Some((if depth == 1 { groups.clone() } else { measure(depth).await? }, groups))
+        };
+        sort_facts(&mut facts, spec, sort, ranks.as_ref(), exact);
     }
 
     // 소계 · 총계 꼭짓점 — 같은 소스 · 같은 쪽 조건으로 축 앞부분만 다시 묶는다(HAVING 은 화면이 말단 행에만 건다)
@@ -519,13 +551,18 @@ fn vertices(n_rows: usize, n_cols: usize) -> Vec<(usize, usize)> {
         .collect()
 }
 
+/// 행 축 값들 → 정렬 지표. 값이 없는 행은 싣지 않는다.
+type RowMetrics = IndexMap<Vec<String>, f64>;
+
 /// 정렬 기준으로 칸을 세운다 — 쪽을 나누면 SQL의 그룹 순위, 아니면 첫 행 축의 합을 우선한다.
+/// `exact` 는 원본에서 다시 센 (행, 첫 행 축)의 지표다. 없으면 칸을 더한다.
 /// 프론트는 facts 의 등장 순서로 행을 세우므로 여기 순서가 곧 화면 순서다.
 fn sort_facts(
     facts: &mut [Fact],
     spec: &PivotSpec,
     sort: &super::types::PivotSortSpec,
     ranks: Option<&(usize, IndexMap<Value, usize>)>,
+    exact: Option<(RowMetrics, RowMetrics)>,
 ) {
     let row_names: Vec<String> = spec.axes.0.iter().map(ColumnSpec::result_name).collect();
     let col_names: Vec<String> = spec.axes.1.iter().map(ColumnSpec::result_name).collect();
@@ -539,28 +576,34 @@ fn sort_facts(
         .collect();
     let dim = |fact: &Fact, name: &str| py_str(fact.dim_values.get(name).unwrap_or(&Value::Null));
     let row_key = |fact: &Fact| row_names.iter().map(|n| dim(fact, n)).collect::<Vec<_>>();
-    let mut metric: IndexMap<Vec<String>, f64> = IndexMap::new();
-    for fact in facts.iter() {
-        if wanted.iter().all(|(k, v)| dim(fact, k) == *v) {
-            *metric.entry(row_key(fact)).or_insert(0.0) += fact.values.get(&value_key).copied().unwrap_or(0.0);
+    let (metric, totals) = exact.unwrap_or_else(|| {
+        let mut metric = RowMetrics::new();
+        for fact in facts.iter() {
+            if wanted.iter().all(|(k, v)| dim(fact, k) == *v) {
+                *metric.entry(row_key(fact)).or_insert(0.0) += fact.values.get(&value_key).copied().unwrap_or(0.0);
+            }
         }
-    }
-    // 각 행의 지표가 완성된 뒤 같은 순서로 더해야 실수 합산 순서가 유지된다.
-    let mut totals: IndexMap<&str, f64> = IndexMap::new();
-    if ranks.is_none() {
-        for (row, value) in &metric {
-            *totals.entry(row[0].as_str()).or_default() += value;
+        // 각 행의 지표가 완성된 뒤 같은 순서로 더해야 실수 합산 순서가 유지된다.
+        let mut totals = RowMetrics::new();
+        if ranks.is_none() {
+            for (row, value) in &metric {
+                *totals.entry(row[..1].to_vec()).or_default() += value;
+            }
         }
-    }
+        (metric, totals)
+    });
     let sign = if sort.direction == SortDirection::Desc { -1.0 } else { 1.0 };
+    // 지표가 같은 갈래는 쪽을 고르는 SQL 처럼 축 값 차례다(facts 는 그 차례로 온다). 말단 행의 값으로 섞지 않는다
+    let ties: IndexSet<String> =
+        if ranks.is_none() { facts.iter().map(|fact| dim(fact, &row_names[0])).collect() } else { IndexSet::new() };
     let key = |fact: &Fact| {
         let row = row_key(fact);
         let group = match ranks {
             Some((axis, rank)) => rank.get(&fact.dim_values[&row_names[*axis]]).copied().unwrap_or(rank.len()) as f64,
-            None => totals.get(row[0].as_str()).map(|value| sign * value).unwrap_or(f64::INFINITY),
+            None => totals.get(&row[..1]).map(|value| sign * value).unwrap_or(f64::INFINITY),
         };
         let own = metric.get(&row).copied();
-        (group, own.is_none(), sign * own.unwrap_or(0.0))
+        (group, ties.get_index_of(&row[0]), own.is_none(), sign * own.unwrap_or(0.0))
     };
     facts.sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal));
 }
@@ -607,7 +650,7 @@ mod tests {
             cell(Some("서울"), "d", "완료", 4.0),
             cell(Some("부산"), "e", "대기", 100.0),
         ];
-        sort_facts(&mut facts, &spec, spec.sort.as_ref().unwrap(), None);
+        sort_facts(&mut facts, &spec, spec.sort.as_ref().unwrap(), None, None);
         let names: Vec<_> = facts.iter().map(|f| f.dim_values["name"].as_str().unwrap()).collect();
         assert_eq!(names, ["c", "d", "b", "a", "e"]);
     }

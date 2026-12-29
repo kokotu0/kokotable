@@ -366,6 +366,65 @@ describe("피벗", () => {
     const result = await runPivot(seeded.db, orders, { spec: { ...spec, sort: { value: "amount", agg: "SUM", direction: "desc" } } });
     expect([...new Set(result.facts.map((fact) => fact.dim_values.region))]).toEqual(["서울", "부산", "대구", null]);
   });
+  it("평균 · 최소 · 최대 · 고유 개수의 정렬은 칸을 더하지 않고 원본에서 다시 센 행의 값을 따른다", async () => {
+    const db = seeded.db;
+    await sql`CREATE TABLE scores (idx INTEGER PRIMARY KEY, region TEXT, name TEXT, status TEXT, amount INTEGER)`.execute(db);
+    // 평균은 A 80 · B 52.5 · C 10 인데 B 의 칸을 더하면 160 이다
+    await sql`INSERT INTO scores VALUES (1,'A','a','x',70),(2,'A','a','x',80),(3,'A','a','x',90),(4,'B','p','x',50),(5,'B','p','y',50),(6,'B','q','z',60),(7,'B','r','x',50),(8,'C','c','y',10)`.execute(db);
+    const table = defineTable({ name: "scores", columns: { idx: { type: "integer" }, region: { type: "text" }, name: { type: "text" }, status: { type: "text" }, amount: { type: "integer" } } });
+    const order = async (agg: string, direction: string, { rows = ["region", "name"], ...more }: { rows?: string[]; column?: object; page?: object } = {}) => {
+      const { facts } = await runPivot(db, table, { spec: {
+        axes: [rows.map((source) => ({ source })), [{ source: "status" }]], values: [{ source: "amount", agg: "SUM", aggs: ["SUM"] }],
+        sort: { value: "amount", agg, direction, column: more.column }, ...(more.page && { group_pagination: { enabled: true, ...more.page } }),
+      } });
+      return [...new Set(facts.map((fact) => fact.dim_values[rows.at(-1)!]))].join("");
+    };
+    const paged = async (agg: string, direction: string, column?: object, rows?: string[]) =>
+      (await Promise.all([1, 2, 3, 4, 5].map((page) => order(agg, direction, { rows, column, page: { page, page_size: 1 } })))).join("");
+    for (const agg of ["AVG", "MIN", "MAX", "COUNT_DISTINCT"]) {
+      const tied = agg === "COUNT_DISTINCT"; // p · q · r 이 모두 1 이면 이름 차례다
+      for (const [direction, regions, names, chosen] of [["desc", "ABC", tied ? "apqrc" : "aqprc", "aprqc"], ["asc", "CBA", tied ? "cpqra" : "cprqa", "prqac"]] as const) {
+        const by = `${agg} ${direction}`;
+        expect(await order(agg, direction, { rows: ["region"] }), by).toBe(regions);
+        expect(await order(agg, direction), by).toBe(names);
+        // 쪽을 나눠도 같은 차례다
+        expect(await paged(agg, direction), by).toBe(names);
+        // 고른 열에 칸이 없는 행(q · c)은 방향과 관계없이 뒤다
+        const column = { status: "x" };
+        expect(await order(agg, direction, { column }), by).toBe(chosen);
+        expect(await paged(agg, direction, column), by).toBe(chosen);
+      }
+    }
+    // 합과 건수도 쪽을 나눈 오름차순에서 칸이 없는 C 를 0 으로 치지 않는다
+    for (const agg of ["SUM", "COUNT"]) for (const [direction, regions] of [["desc", "ABC"], ["asc", "BAC"]] as const) {
+      const more = { rows: ["region"], column: { status: "x" } };
+      expect(await order(agg, direction, more), `${agg} ${direction}`).toBe(regions);
+      expect(await paged(agg, direction, more.column, more.rows), `${agg} ${direction}`).toBe(regions);
+    }
+    expect(await order("SUM", "desc")).toBe("apqrc");
+    expect(await order("COUNT", "desc", { rows: ["region"] })).toBe("BAC");
+    // 값이 모두 NULL 인 평균(N)은 실제 0(Z)과 달리 뒤에 선다. 칸에 싣는 값은 둘 다 0 이다
+    await sql`INSERT INTO scores VALUES (9,'N','n','x',NULL),(10,'N','n','y',NULL),(11,'Z','z','x',0)`.execute(db);
+    for (const [direction, regions, chosen] of [["desc", "ABCZN", "ABZCN"], ["asc", "ZCBAN", "ZBACN"]] as const) {
+      const rows = ["region"], column = { status: "x" };
+      for (const found of [await order("AVG", direction, { rows }), await paged("AVG", direction, undefined, rows)]) expect(found, direction).toBe(regions);
+      for (const found of [await order("AVG", direction, { rows, column }), await paged("AVG", direction, column, rows)]) expect(found, direction).toBe(chosen);
+    }
+  });
+  it("지표가 같은 갈래는 쪽을 나누든 아니든 축 값 차례이고 말단 행의 값으로 섞이지 않는다", async () => {
+    await sql`CREATE TABLE tied (idx INTEGER PRIMARY KEY, region TEXT, name TEXT, amount INTEGER)`.execute(seeded.db);
+    // 합도 평균도 S 와 T 가 같다. 말단 행의 값(l 20 · k 10)이 갈래의 차례를 바꾸거나 섞지 않는다
+    await sql`INSERT INTO tied VALUES (1,'S','g',15),(2,'S','h',15),(3,'T','k',10),(4,'T','l',20)`.execute(seeded.db);
+    const table = defineTable({ name: "tied", columns: { idx: { type: "integer" }, region: { type: "text" }, name: { type: "text" }, amount: { type: "integer" } } });
+    for (const agg of ["SUM", "AVG"]) for (const [direction, names] of [["desc", "ghlk"], ["asc", "ghkl"]] as const) {
+      const run = async (more: object) => (await runPivot(seeded.db, table, { spec: {
+        axes: [[{ source: "region" }, { source: "name" }], []], values: [{ source: "amount", agg: "SUM", aggs: ["SUM"] }], sort: { value: "amount", agg, direction }, ...more,
+      } })).facts.map((fact) => fact.dim_values.name).join("");
+      const page = (page: number) => run({ group_pagination: { enabled: true, page, page_size: 1 } });
+      expect(await run({}), `${agg} ${direction}`).toBe(names);
+      expect(await page(1) + await page(2), `${agg} ${direction}`).toBe(names);
+    }
+  });
   it("연-월 · 연-분기 — 행 묶기와 같은 값(연*100+월, 연*10+분기) · 라벨", async () => {
     const result = await runPivot(seeded.db, orders, { spec: {
       axes: [[{ source: "created_at", transform: "year_month" }], [{ source: "created_at", transform: "year_quarter" }]],
