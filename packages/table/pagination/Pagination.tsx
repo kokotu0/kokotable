@@ -81,7 +81,8 @@ function MoreBody<T extends RowData>({ more, showTotal = true, dense, density, c
 }
 
 function PageSizePicker({ page, width }: { page: ReturnType<typeof usePagination>; width: number }) {
-  const { pageSize, pageSizeItems, pageSizeLabel, setPageSize } = page;
+  const { pageSize, pageSizeLabel, setPageSize } = page;
+  const pageSizeItems = page.pageSizeItems.filter(item => Number.isFinite(item.value));
   const ui = useTableLabels().ui;
   const { buttonVariants } = useVariants();
   const [open, setOpen] = useState(false);
@@ -131,7 +132,8 @@ function PageSizePicker({ page, width }: { page: ReturnType<typeof usePagination
               // 검색만 가능한 숫자에서 cmdk의 첫 자동 선택을 입력 확정으로 오해하지 않는다.
               if (!text || valid || event.nativeEvent.isComposing) return;
               if (event.key === "Enter" && !navigated) event.preventDefault();
-              if (items.length && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+              const shortcut = event.ctrlKey && ["n", "j", "p", "k"].includes(event.key);
+              if (items.length && (shortcut || ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key))) {
                 setNavigated(true);
               }
             }}

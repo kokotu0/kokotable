@@ -73,7 +73,7 @@ export const getPivot: PivotServerFn = async (body, { signal }) => {
 };
 ```
 
-- 서버가 **집계한 그룹을 페이지로** 돌려주면 `kokotable`의 `usePagedPivot`과 `PivotView`를 씁니다. `getPage`는 `{ result, groupCount }`를 반환합니다. `groupCount`는 첫 행 축의 전체 그룹 수입니다. 일반 표의 `pageSize`를 바꾸는 것과 다릅니다.
+- 서버가 **집계한 그룹을 페이지로** 돌려주면 `usePagedPivot`은 `kokotable`에서, `PivotView`는 `kokotable/table`에서 가져옵니다. `getPage`는 `{ result, groupCount }`를 반환합니다. `groupCount`는 첫 행 축의 전체 그룹 수입니다. 일반 표의 `pageSize`를 바꾸는 것과 다릅니다.
 
 ## 필요한 원문만 읽기
 

@@ -187,15 +187,33 @@ describe("PaginationArea — 페이지네이션 구역", () => {
     expect(setPageSize.mock.calls).toEqual([[15000]]);
   });
 
-  it("외부 소스의 크기가 NaN이어도 정상 후보를 다시 고를 수 있다", () => {
+  it.each(["n", "j", "p", "k"])("검색 후보를 Ctrl+%s로 옮겨 Enter로 고른다", key => {
     const setPageSize = vi.fn();
     render(<Pagination source={{
-      getPagination: () => ({ pageIndex: 0, pageSize: NaN, total: 0, pageCount: 0 }),
+      getPagination: () => ({ pageIndex: 0, pageSize: 15, total: 0, pageCount: 0 }),
       setPageIndex: vi.fn(), setPageSize,
     }} />);
+    const input = openSizes();
+    fireEvent.change(input, { target: { value: "0" } });
+    fireEvent.keyDown(input, { key, ctrlKey: true });
+    const selected = screen.getByRole("option", { selected: true });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(setPageSize.mock.calls).toEqual([[Number(selected.textContent!.replace("행", ""))]]);
+  });
+
+  it("처음 크기가 NaN이어도 정상 크기로 바꾼 뒤 후보에 남지 않는다", () => {
+    let pageSize = NaN;
+    const source = {
+      getPagination: () => ({ pageIndex: 0, pageSize, total: 0, pageCount: 0 }),
+      setPageIndex: vi.fn(), setPageSize: (next: number) => { pageSize = next; },
+    };
+    const { rerender } = render(<Pagination source={source} />);
     openSizes();
     fireEvent.click(screen.getByRole("option", { name: "15행" }));
-    expect(setPageSize).toHaveBeenCalledWith(15);
+    expect(pageSize).toBe(15);
+    rerender(<Pagination source={source} />);
+    openSizes();
+    expect(screen.getAllByRole("option").map(item => item.textContent)).toEqual(["15행", "30행", "50행", "100행"]);
   });
 
   // 페이지가 수십 장인 목록에서 화살표로 한 장씩 넘고 있었다
