@@ -25,7 +25,7 @@ import {
 } from "./runClientPivot";
 import { TRANSFORM_LABELS, transformedLabel, type ColumnTransform } from "./transforms";
 import { createLabelResolver } from "../columns/labels";
-import { orderPivotColumns } from "./analysis";
+import { orderPivotColumns, pivotColumnRef } from "./analysis";
 import { pivotCellStages } from "./cellFilter";
 import { planChart, type PivotChartOptions, type PivotChartPlan } from "./chart";
 import { decodePivotView, encodePivotView, pivotParamKey } from "./viewUrl";
@@ -359,12 +359,9 @@ export function usePivot<T extends RowData>(
   return {
     setRowSort: (rowSort) => {
       if (shown && rowSort?.leafKey !== undefined && !rowSort.column) {
-        const values = keyMaps().columns.get(rowSort.leafKey);
-        if (values) {
-          const path = [...(shownView.path?.columns ?? []), ...values];
-          const column = Object.fromEntries(shownView.axes[1].map((step, i) => [axisKeyOf(step), path[i]]));
-          rowSort = { ...rowSort, column };
-        }
+        // 새로 저장 가능한 좌표만 보완한다. 날짜 객체가 낀 기존 키에는 다른 열의 원본 값을 붙이지 않는다.
+        const column = pivotColumnRef(shown.result, shownView, rowSort.leafKey);
+        if (column) rowSort = { ...rowSort, column };
       }
       change({ ...input, rowSort, prioritySort: undefined });
     },

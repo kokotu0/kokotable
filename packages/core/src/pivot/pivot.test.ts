@@ -145,6 +145,21 @@ describe("1.11.0에서 저장한 열별 순위와 정렬", () => {
     const wrong = { valueKey: "amount_SUM", leafKey: `${day}|undefined`, column: { day: "다른 날짜" }, count: 1 };
     expect(runClientPivot(data, { ...nested, topN: wrong }).rows).toHaveLength(2);
   });
+  it("날짜 객체와 ISO 문자열이 함께 있으면 입력 순서 대신 검증된 저장 키로 구별한다", () => {
+    const day = new Date("2026-01-01"), iso = day.toISOString();
+    const data = [{ region: "B", day: iso, amount: 1 }, { region: "A", day, amount: 100 }];
+    const spec: PivotSpec = { ...base, axes: [base.axes[0], [{ source: "day" }]] };
+    for (const input of [data, [...data].reverse()]) {
+      for (const [leafKey, expected] of [[String(day), "A"], [iso, "B"]] as const) {
+        const target = { valueKey: "amount_SUM", leafKey, column: { day: iso } };
+        const sorted = runClientPivot(input, { ...spec, rowSort: { ...target, direction: "desc" } });
+        expect(sorted.rows[0]?.value).toBe(expected);
+        expect(runClientPivot(input, { ...spec, rowSort: sorted.rowSort }).rows[0]?.value).toBe(expected);
+        expect(runClientPivot(input, { ...spec, topN: { ...target, count: 1 } }).rows.map(r => r.value)).toEqual([expected]);
+        expect(resolvePivotLeaf(sorted, spec, { leafKey, column: { day: "다른 날짜" } })).toBeNull();
+      }
+    }
+  });
   it("대상 열이 없으면 다른 열이나 앞 행을 임의로 뽑지 않는다", () => {
     expect(restore("없음")).toEqual([["A", "B"], ["A", "B"]]);
     expect(restore("null", { "customer.grade": "없음" })).toEqual([["A", "B"], ["A", "B"]]);

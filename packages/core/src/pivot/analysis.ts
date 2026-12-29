@@ -109,9 +109,12 @@ export function resolvePivotLeaf(result: PivotResult, spec: PivotSpec, target: {
   const steps = leafKey?.split(PIVOT_SEPARATOR) ?? [];
   const refs = columnRefs(result, expandPivotSpec(spec).axes[1].map(axisKeyOf), key ?? undefined);
   const matches = (ref: PivotColumnRef) => names.every(name => Object.hasOwn(ref, name) && ref[name] === column[name]);
-  for (const [current, ref] of refs) {
-    if (steps.length <= names.length && names.length === Object.keys(ref).length && matches(ref)) return current;
-  }
+  // Date와 같은 ISO 문자열이 함께 있으면 경로만으로 두 열을 구별할 수 없다.
+  // 저장 키의 경로까지 일치할 때만 그 키를 우선하고, 아니면 원본 경로를 따른다.
+  const exact = (ref: PivotColumnRef) => steps.length <= names.length && names.length === Object.keys(ref).length && matches(ref);
+  const saved = key != null && refs.get(key);
+  if (saved && exact(saved)) return key;
+  for (const [current, ref] of refs) if (exact(ref)) return current;
   // 1.11.0의 JSON은 undefined였던 단계만 빼고 저장한다. 남은 좌표까지 맞아야 복구한다.
   if (key == null || !leafKey || !keys || !Object.hasOwn(keys, leafKey)) return null;
   const ref = refs.get(key);
