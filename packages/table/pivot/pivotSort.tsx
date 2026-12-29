@@ -16,7 +16,9 @@ const refKey = (ref: Record<string, unknown> | undefined) => ref && JSON.stringi
 function matches(entry: Entry, target: PivotSortTarget): boolean {
   if (entry.valueKey !== target.valueKey || entry.axis !== target.axis) return false;
   if (target.leafKey === undefined) return entry.leafKey === undefined && !entry.column;
-  return entry.column ? refKey(entry.column) === refKey(target.column) : entry.leafKey === target.leafKey;
+  // 단일 정렬은 이미 현재 열 키로 복원했다. 경로만 저장하는 다중 정렬에서만 좌표를 비교한다.
+  if (entry.leafKey !== undefined) return entry.leafKey === target.leafKey;
+  return !!entry.column && refKey(entry.column) === refKey(target.column);
 }
 
 /**
@@ -34,7 +36,9 @@ export function pivotSortPatch(entries: Entry[]): Pick<PivotSpec, "rowSort" | "p
  * 피벗의 행 정렬을 일반 표의 정렬 소스로 — 머리 누름 · Shift+누름 · 열 메뉴가 같은 규칙으로 움직인다.
  * 값은 큰 것부터, 이름은 앞 글자부터 시작해 반대 방향, 해제 순서로 돈다.
  */
-export function pivotSortSource({ spec, applied, targets, multi, write }: {
+export function pivotSortSource({ spec, applied, targets, refs, multi, write }: {
+  /** 현재 표시한 값과 무관하게 전체 결과에서 저장할 수 있는 열 경로 */
+  refs?: ReadonlyMap<string, PivotColumnRef>;
   spec?: PivotSpec;
   /** 결과를 센 정렬. 명세를 모를 때 쓴다 */
   applied?: PivotSpec["rowSort"];
@@ -53,8 +57,8 @@ export function pivotSortSource({ spec, applied, targets, multi, write }: {
     return JSON.stringify(entry);
   };
   // 이전 날짜 열처럼 단일 정렬로만 복원 가능한 기준은 Shift로 추가할 때도 잃지 않는다.
-  const singleOnly = entries.length === 1 && entries[0]!.leafKey !== undefined
-    && !Array.from(targets.values()).some(target => target.column && matches(entries[0]!, target));
+  const leaf = entries.length === 1 ? entries[0]?.leafKey : undefined;
+  const singleOnly = leaf !== undefined && !refs?.has(leaf);
   return {
     multi: multi && !singleOnly,
     getSort: () => entries.map(entry => ({ id: idOf(entry), desc: entry.direction === "desc" })),

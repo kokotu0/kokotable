@@ -13,7 +13,7 @@ const base: PivotSpec = { axes: [[{ source: "channel" }], [{ source: "status" }]
 
 function setup(multi = true) {
   let spec = base;
-  const source = () => pivotSortSource({ spec, targets, multi, write: entries => { spec = { ...spec, ...pivotSortPatch(entries) }; } });
+  const source = () => pivotSortSource({ spec, targets, refs: new Map([["완료", done]]), multi, write: entries => { spec = { ...spec, ...pivotSortPatch(entries) }; } });
   return { source, get spec() { return spec; } };
 }
 
@@ -62,6 +62,30 @@ describe("pivotSortSource", () => {
       source.toggleSort("name");
       expect(spec.rowSort).toEqual({ direction: "asc" });
     }
+  });
+
+  it("보이는 값을 금액에서 수량으로 바꾼 뒤에도 금액을 첫 정렬로 두고 수량을 추가한다", () => {
+    const amount = { valueKey: "amount_SUM", direction: "desc" as const, column: done };
+    let spec: PivotSpec = { ...base, values: [...base.values, { source: "quantity", agg: "sum" }], rowSort: { ...amount, leafKey: "완료" } };
+    const quantity = { valueKey: "quantity_SUM", column: done };
+    const source = pivotSortSource({ spec, targets: new Map([["수량", { ...quantity, leafKey: "완료" }]]),
+      refs: new Map([["완료", done]]), multi: true, write: entries => { spec = { ...spec, ...pivotSortPatch(entries) }; } });
+    source.toggleSort("수량", { multi: true });
+    expect(spec.prioritySort).toEqual([amount, { ...quantity, direction: "desc" }]);
+  });
+
+  it("날짜 객체와 같은 ISO 문자열의 머리에는 정렬을 표시하거나 Shift로 넘기지 않는다", () => {
+    const day = new Date("2026-01-01"), iso = day.toISOString(), column = { day: iso };
+    const rowSort = { valueKey: "amount_SUM", direction: "desc" as const, leafKey: String(day), column };
+    let spec: PivotSpec = { ...base, axes: [base.axes[0], [{ source: "day" }]], rowSort };
+    const source = pivotSortSource({ spec, targets: new Map<string, PivotSortTarget>([["이름", {}],
+      ["문자열", { valueKey: "amount_SUM", leafKey: iso, column }]]), refs: new Map([[iso, column]]), multi: true,
+      write: entries => { spec = { ...spec, ...pivotSortPatch(entries) }; } });
+    expect(source.getColumnSort("문자열")).toBeNull();
+    source.toggleSort("이름", { multi: true });
+    expect(spec.rowSort).toEqual(rowSort);
+    source.toggleSort("문자열");
+    expect(spec.rowSort).toEqual({ ...rowSort, leafKey: iso });
   });
 
   it("여러 기준을 끄면 Shift 도 한 기준으로 바꾼다", () => {

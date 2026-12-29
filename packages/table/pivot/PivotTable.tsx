@@ -323,7 +323,7 @@ function PivotContent(props: PivotContentProps) {
     ...spec.rowSort, leafKey: leaf, column: refs?.get(leaf) ?? spec.rowSort.column,
   } } : spec;
   const sort = canSort ? pivotSortSource({
-    spec: sortedSpec, applied: leaf === null ? undefined : result.rowSort, targets, multi: !!onSpecChange && features?.multiSort !== false,
+    spec: sortedSpec, applied: leaf === null ? undefined : result.rowSort, targets, refs, multi: !!onSpecChange && features?.multiSort !== false,
     write: onSpecChange || setRowSort ? entries => {
       const patch = pivotSortPatch(entries);
       if (!ownSpec && setRowSort && !patch.prioritySort) setRowSort(patch.rowSort);
