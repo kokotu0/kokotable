@@ -46,6 +46,26 @@ describe("변환 — 백엔드 transforms 와 값·라벨 일치", () => {
 });
 
 describe("runClientPivot — 다중 축", () => {
+  it("관계가 없는 행과 관계 열이 null인 행은 같은 빈 축으로 묶고 문자열은 구별한다", () => {
+    const rows = [
+      { customer: null, amount: 10 },
+      { customer: { grade: null }, amount: 20 },
+      { customer: { grade: "null" }, amount: 40 },
+      { customer: { grade: "undefined" }, amount: 80 },
+    ];
+    const axis = [{ source: "customer.grade" }];
+    const values = [{ source: "amount", agg: "sum" }] as const;
+    const byRow = runClientPivot(rows, { axes: [axis, []], values: [...values] });
+    expect(byRow.rows.map(r => [r.value, r.count, r.total.amount_SUM])).toEqual([
+      ["null", 1, 40], ["undefined", 1, 80], [null, 2, 30],
+    ]);
+    const byColumn = runClientPivot(rows, { axes: [[], axis], values: [...values] });
+    expect(byColumn.columns.map(c => [c.value, byColumn.rows[0]!.cells[c.key]?.amount_SUM])).toEqual([
+      ["null", 40], ["undefined", 80], [null, 30],
+    ]);
+    expect(byColumn.grandTotal.amount_SUM).toBe(150);
+  });
+
   it("같은 날짜의 분기와 월을 따로 계산하고 편집 뒤에도 축과 합계가 맞는다", () => {
     const data = sales.slice(0, 2).map((row) => ({ ...row, ordered_at: "2025-05-15T00:00:00" }));
     let reads = 0;

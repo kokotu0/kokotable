@@ -391,7 +391,8 @@ function createAxisReader(readValue: RowValueReader): AxisReader {
   // 계산 열은 매번 읽고, 제자리에서 바뀔 수 있는 Date 객체도 매번 변환한다.
   const dates = new Map<ColumnTransform, Map<string, TransformedValue>>();
   return (row, source, transform) => {
-    const raw = readValue(row, source);
+    // 관계가 없을 때도 SQL 외부 조인의 NULL과 같은 축으로 묶는다.
+    const raw = readValue(row, source) ?? null;
     if (transform === "none" || typeof raw !== "string" || raw.length > 64 || !TRANSFORMS_BY_TYPE.date?.includes(transform)) {
       return applyTransform(raw, transform);
     }
