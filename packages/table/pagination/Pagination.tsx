@@ -86,7 +86,8 @@ function PageSizePicker({ page, width }: { page: ReturnType<typeof usePagination
   const { buttonVariants } = useVariants();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const current = pageSizeItems.find(item => item.value === pageSize)!;
+  const [navigated, setNavigated] = useState(false);
+  const current = pageSizeItems.find(item => Object.is(item.value, pageSize))?.label ?? String(pageSize);
   const text = query.trim();
   const size = Number(text);
   // 전체 보기는 선언된 후보로만 허용한다. 숫자를 입력할 때는 기존 후보보다 직접 입력을 먼저 고른다.
@@ -94,17 +95,22 @@ function PageSizePicker({ page, width }: { page: ReturnType<typeof usePagination
   const valid = /^\d+$/.test(text) && size > 0 && (size <= DEFAULT_MAX_PAGE_SIZE || !!exact);
   const format = page.unit === "groups" ? ui.groupPageSizeOption : ui.pageSizeOption;
   const matches = pageSizeItems.filter(item => item.value < PAGE_SIZE_ALL && String(item.value).includes(text) && item !== exact);
-  const items = !text ? pageSizeItems : valid ? [exact ?? { value: size, label: format(size) }, ...matches] : [];
+  const items = !text ? pageSizeItems : valid ? [exact ?? { value: size, label: format(size) }, ...matches] : matches;
+
+  function search(next: string) {
+    setNavigated(false);
+    setQuery(next);
+  }
 
   function changeOpen(next: boolean) {
     setOpen(next);
-    setQuery("");
+    search("");
   }
 
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger
-        aria-label={pageSizeLabel} aria-description={current.label} style={{ width }}
+        aria-label={pageSizeLabel} aria-description={current} style={{ width }}
         onKeyDown={event => {
           if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
           if (event.key !== "ArrowDown" && !/^\d$/.test(event.key)) return;
@@ -114,13 +120,21 @@ function PageSizePicker({ page, width }: { page: ReturnType<typeof usePagination
         }}
         className={buttonVariants({ variant: "outline", size: "sm", className: "h-8 justify-between px-2 font-normal tabular-nums" })}
       >
-        <span className="truncate">{current.label}</span><ChevronDownIcon size={16} className="shrink-0 opacity-60" />
+        <span className="truncate">{current}</span><ChevronDownIcon size={16} className="shrink-0 opacity-60" />
       </PopoverTrigger>
       <PopoverContent align="start" side="top" className="w-auto min-w-36 p-0" style={{ width }}>
         <Command label={pageSizeLabel} shouldFilter={false} defaultValue={String(text ? size : pageSize)}>
           <CommandInput
             autoFocus placeholder={pageSizeLabel} inputMode="numeric" autoComplete="off"
-            aria-invalid={!!text && !valid} value={query} onValueChange={setQuery}
+            aria-invalid={!!text && !valid && !navigated} value={query} onValueChange={search}
+            onKeyDown={event => {
+              // 검색만 가능한 숫자에서 cmdk의 첫 자동 선택을 입력 확정으로 오해하지 않는다.
+              if (!text || valid || event.nativeEvent.isComposing) return;
+              if (event.key === "Enter" && !navigated) event.preventDefault();
+              if (items.length && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+                setNavigated(true);
+              }
+            }}
           />
           <CommandList>
             {!items.length && <div role="status" className="px-3 py-2 text-sm text-muted-foreground">1–{DEFAULT_MAX_PAGE_SIZE}</div>}

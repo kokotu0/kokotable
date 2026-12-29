@@ -167,6 +167,37 @@ describe("PaginationArea — 페이지네이션 구역", () => {
     expect(setPageSize).toHaveBeenLastCalledWith(PAGE_SIZE_ALL);
   });
 
+  it("직접 넣을 수 없는 숫자도 후보를 검색하되 Enter만으로는 적용하지 않는다", () => {
+    const setPageSize = vi.fn();
+    const source = {
+      getPagination: () => ({ pageIndex: 0, pageSize: 30, total: 300, pageCount: 10 }),
+      setPageIndex: vi.fn(), setPageSize,
+    };
+    render(<Pagination source={source} pageSizeOptions={[30, 50, 100, 15000]} />);
+    const input = openSizes();
+    fireEvent.change(input, { target: { value: "0" } });
+    expect(screen.getAllByRole("option").map(item => item.textContent)).toEqual(["30행", "50행", "100행", "15000행"]);
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.change(input, { target: { value: "1500" } });
+    expect(screen.getByRole("option", { name: "15000행" })).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(setPageSize).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(setPageSize.mock.calls).toEqual([[15000]]);
+  });
+
+  it("외부 소스의 크기가 NaN이어도 정상 후보를 다시 고를 수 있다", () => {
+    const setPageSize = vi.fn();
+    render(<Pagination source={{
+      getPagination: () => ({ pageIndex: 0, pageSize: NaN, total: 0, pageCount: 0 }),
+      setPageIndex: vi.fn(), setPageSize,
+    }} />);
+    openSizes();
+    fireEvent.click(screen.getByRole("option", { name: "15행" }));
+    expect(setPageSize).toHaveBeenCalledWith(15);
+  });
+
   // 페이지가 수십 장인 목록에서 화살표로 한 장씩 넘고 있었다
   describe("페이지로 이동 (묶음 5)", () => {
     function Area() {
