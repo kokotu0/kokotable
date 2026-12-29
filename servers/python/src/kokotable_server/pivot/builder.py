@@ -6,6 +6,7 @@ PivotBuilder - Query를 Long format Pivot Query로 변환하는 Builder
 
 import logging
 import math
+from collections import Counter
 from operator import eq
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, Type
 
@@ -27,6 +28,7 @@ from .types import (
     ColumnMetaInfo,
     ColumnSpec,
     ColumnTransform,
+    DimensionAttributes,
     DimensionMeta,
     DimensionValue,
     Fact,
@@ -41,6 +43,7 @@ logger = logging.getLogger(__name__)
 
 #: ``(session, [idx, ...]) -> {idx: display name}`` - resolves common-code values to labels.
 CodeNameLoader = Callable[[Session, List[Any]], Dict[Any, str]]
+DimensionAttributesLoader = Callable[[Session, str, ColumnTransform, List[Any]], Mapping[Any, DimensionAttributes]]
 
 
 class PivotBuilder:
@@ -52,6 +55,7 @@ class PivotBuilder:
         meta: Optional[Dict[str, ColumnMetaInfo]] = None,
         code_name_loader: Optional["CodeNameLoader"] = None,
         max_cells: Optional[int] = None,
+        dimension_attributes_loader: Optional[DimensionAttributesLoader] = None,
     ):
         """
         Args:
@@ -62,10 +66,12 @@ class PivotBuilder:
             code_name_loader: ``type == "common_code"`` 컬럼의 값(idx)을 표시 이름으로 바꾸는
                   콜백 ``(session, [idx, ...]) -> {idx: name}``. 없으면 원래 값을 쓴다.
             max_cells: 응답의 칸 수(줄 × 축 단계와 집계 수) 상한. 넘으면 400. None 이면 없다.
+            dimension_attributes_loader: 차원별로 이번 쪽의 값에 붙일 표시 속성을 한 번에 읽는 앱 콜백.
         """
         self.session = session
         self._max_cells = max_cells
         self._code_name_loader = code_name_loader
+        self._dimension_attributes_loader = dimension_attributes_loader
         self._cte: Optional[CTE] = None
         self._spec: Optional[PivotSpec] = None
         self._model: Optional[Type[SQLModel]] = None
@@ -210,6 +216,7 @@ class PivotBuilder:
         col_display_names = self._get_column_display_names()
 
         dimensions: List[DimensionMeta] = []
+        name_counts = Counter(cs.result_name for cs in all_col_specs)
         for cs in all_col_specs:
             # distinct values for this dimension from facts (삽입 순서 보존)
             seen_raw: Dict[Any, str] = {}
@@ -234,6 +241,11 @@ class PivotBuilder:
 
             raw_to_label = {r: lbl for r, lbl in labeled_pairs}
 
+            # 별칭이 겹치면 fact 의 값이 어느 축 것인지 알 수 없으므로 속성을 조회하지 않는다.
+            attributes: Mapping[Any, DimensionAttributes] = {}
+            if self._dimension_attributes_loader is not None and seen_raw and name_counts[cs.result_name] == 1:
+                attributes = self._dimension_attributes_loader(self.session, cs.source, cs.transform, list(seen_raw))
+
             col_type = self._column_type(cs.source) or "text"
             col_label = cs.alias or col_display_names.get(cs.source, cs.source)
 
@@ -244,7 +256,7 @@ class PivotBuilder:
                     label=col_label,
                     type=col_type,
                     values=[
-                        DimensionValue(raw=r, label=raw_to_label.get(r, str(r) if r is not None else "NULL"))
+                        DimensionValue(raw=r, label=raw_to_label.get(r, seen_raw[r]), attributes=attributes.get(r))
                         for r in seen_raw
                     ],
                 )

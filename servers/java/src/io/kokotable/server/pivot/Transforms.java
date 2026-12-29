@@ -1,6 +1,8 @@
 package io.kokotable.server.pivot;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.sql.SQLException;
 import io.kokotable.server.query.Scope;
 
 import java.util.*;
@@ -50,13 +52,28 @@ record Transforms(String source, String name, String label, String transform, St
         return number.doubleValue() == n ? Long.toString(n) : number.toString();
     }
 
-    private record Value(Object raw, String label) {}
+    private record Value(Object raw, String label,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, ?> attributes) {}
 
-    Object metadata(List<Types.Fact> facts) {
+    private static Map<String, ?> checkedAttributes(Map<String, ?> fields) {
+        if (fields == null) return null;
+        var copy = new LinkedHashMap<>(fields);
+        copy.forEach((key, value) -> {
+            if (key == null || !(value == null || value instanceof String || value instanceof Boolean
+                    || value instanceof Number n && Double.isFinite(n.doubleValue())))
+                throw new IllegalStateException("attributes는 문자열 키와 JSON 스칼라 값만 받습니다");
+        });
+        return copy;
+    }
+
+    Object metadata(List<Types.Fact> facts, DimensionAttributesLoader loader) throws SQLException {
         Set<Object> seen = new LinkedHashSet<>();
         for (var fact : facts) seen.add(fact.dim_values().get(name));
+        // Map.of의 get(null)은 예외이므로 null 축 값도 조회할 수 있는 맵으로 받는다.
+        Map<?, ? extends Map<String, ?>> attributes = loader == null || seen.isEmpty() ? Collections.emptyMap()
+            : new HashMap<>(loader.load(source, transform, seen.stream().toList()));
         return Map.of("source", name, "transform", transform, "label", label,
             "type", type.equals("integer") ? "number" : type,
-            "values", seen.stream().map(raw -> new Value(raw, display(raw))).toList());
+            "values", seen.stream().map(raw -> new Value(raw, display(raw), checkedAttributes(attributes.get(raw)))).toList());
     }
 }

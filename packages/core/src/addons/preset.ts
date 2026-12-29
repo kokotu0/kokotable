@@ -128,6 +128,10 @@ export function sanitizePivotSpec(raw: unknown): PivotSpec | undefined {
     ...(typeof a.transform === "string" && Object.prototype.hasOwnProperty.call(TRANSFORM_LABELS, a.transform) ? { transform: a.transform as keyof typeof TRANSFORM_LABELS } : {}),
     ...(typeof a.hierarchy === "boolean" ? { hierarchy: a.hierarchy } : {}),
     ...(isName(a.alias) ? { alias: a.alias } : {}),
+    ...(isPlainRecord(a.display) && isName(a.display.id) && a.display.id.length <= 128 && { display: {
+      id: a.display.id,
+      ...(a.display.id === "custom" && typeof a.display.template === "string" && a.display.template.length <= 256 && { template: a.display.template }),
+    } }),
     ...axisFilter(a.filter),
   }));
   if (!Array.isArray(raw.axes[0]) || !Array.isArray(raw.axes[1])) return undefined;
@@ -139,11 +143,12 @@ export function sanitizePivotSpec(raw: unknown): PivotSpec | undefined {
     if (isName(v.alias)) value.alias = v.alias;
     if (modes.includes(v.showAs as PivotShowAs)) value.showAs = v.showAs as PivotShowAs;
     if (isPlainRecord(v.format)) {
-      const { unit, decimals, percent } = v.format;
+      const { unit, decimals, percent, scale } = v.format;
       const format = {
         ...(typeof unit === "string" && { unit }),
         ...(isSize(decimals) && Number.isInteger(decimals) && decimals <= 20 && { decimals }),
         ...(isBoolean(percent) && { percent }),
+        ...(typeof scale === "number" && Number.isFinite(scale) && scale > 0 && { scale }),
       };
       if (Object.keys(format).length) value.format = format;
     }

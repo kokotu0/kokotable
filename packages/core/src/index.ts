@@ -60,7 +60,8 @@ export { safeLinkHref } from "./columns/link";
 export { usePivot, type PivotServerFn, type PivotState, type PivotStep, type UsePivotOptions } from "./pivot/usePivot";
 export { planChart, type PivotChartMark, type PivotChartOptions, type PivotChartPlan } from "./pivot/chart";
 export type {
-  PivotAggFunc, PivotAxisNode, PivotColumnSpec, PivotDepth, PivotPath, PivotResult, PivotRowNode, PivotSpec, PivotValueSpec,
+  PivotAggFunc, PivotAxisNode, PivotColumnSpec, PivotDepth, PivotDisplay, PivotDisplayOption,
+  PivotPath, PivotResult, PivotRowNode, PivotSpec, PivotValueSpec,
 } from "./pivot/runClientPivot";
 export type { PivotShowAs, PivotValueFormat } from "./pivot/runClientPivot";
 export type { PivotValueFilter, PivotSort, PivotColumnRef } from "./pivot/runClientPivot";

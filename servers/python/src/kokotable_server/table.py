@@ -43,6 +43,7 @@ from sqlalchemy.orm import RelationshipProperty, raiseload
 from sqlmodel import Session, select
 
 if TYPE_CHECKING:
+    from kokotable_server.pivot.builder import DimensionAttributesLoader
     from kokotable_server.pivot.types import PivotLongResult, PivotSpec
 
 Deletable = Union[bool, Iterable[type]]
@@ -212,11 +213,17 @@ class TableQuery:
         unlock: Iterable[Any] = (),
         meta: Optional[dict] = None,
         code_name_loader: Optional[Callable[[Session, List[Any]], Dict[Any, str]]] = None,
+        dimension_attributes_loader: Optional[DimensionAttributesLoader] = None,
     ) -> "PivotLongResult":
-        """이 표를 피벗한다. 조건과 경계는 `run` 과 같고, 쪽을 나누지 않고 조건에 맞는 행 전체를 집계한다.
+        """이 표를 피벗한다. 조건과 경계는 `run` 과 같고, 표의 쪽 설정은 무시한다.
+        `spec.group_pagination`을 켜면 이번 쪽에 속한 그룹만 집계한다. 소계와 총계도 이번 쪽 기준이다.
 
         `meta`는 라벨과 열거형 등 표시 정보를 담는다. 생략하면 원래 값이 나간다.
         `code_name_loader`는 `type == "common_code"` 컬럼의 값을 이름으로 바꾸는 콜백이다.
+        `dimension_attributes_loader(session, source, transform, raw_values)`는 별칭이 아닌 원본 열 이름과
+        변환 종류, 이번 쪽의 변환된 축 값 목록을 받아 `{축 값: {속성명: 표시 값}}`을 돌려준다.
+        앱이 열과 조회 권한을 확인하고 공개할 속성만 반환해야 한다. 별도 조회에는 `where`가 자동 적용되지 않는다.
+        콜백이 없거나 반환하지 않은 축 값에는 `attributes`가 붙지 않는다.
         """
         from kokotable_server.pivot import PivotBuilder
 
@@ -249,7 +256,18 @@ class TableQuery:
             )
 
         return (
-            PivotBuilder(session, meta=meta, code_name_loader=code_name_loader, max_cells=self.limits.max_pivot_cells)
+            PivotBuilder(
+                session,
+                meta=meta,
+                code_name_loader=code_name_loader,
+                max_cells=self.limits.max_pivot_cells,
+                # 요청이 정의한 가상 열의 값은 앱의 원본 식별자가 아니다.
+                dimension_attributes_loader=(
+                    (lambda db, name, transform, keys: {} if name in builder.request.virtualColumns
+                     else dimension_attributes_loader(db, name, transform, keys))
+                    if dimension_attributes_loader is not None else None
+                ),
+            )
             .from_query(select(source), model=builder.model)
             .pivot(spec)
             .execute_long()

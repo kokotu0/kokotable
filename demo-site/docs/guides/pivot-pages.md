@@ -51,6 +51,22 @@ return <PivotView pivot={pivot} spec={spec} fields={fields} />;
 
 페이지 막대를 다른 곳에 직접 그리려면 `usePagedPivot`이 함께 돌려주는 `page`, `pageCount`, `pageSize`와 `setPage`, `setPageSize`를 쓰세요. `page`는 0부터 셉니다.
 
+## 전체에서 순위를 매긴 후 쪽 나누기
+
+`usePivot`은 한 페이지가 아니라 **조건에 맞는 전체 집계**를 받습니다. SQL에서 이미 `group_pagination`으로 자른 응답에 상위 10개를 적용하면 다른 쪽의 후보가 빠집니다. 쪽으로 나눠야 한다면 `usePagedPivot`에 앱 서버의 `getPage`를 연결하세요.
+
+TypeScript 앱 서버에서는 다음 순서로 작성할 수 있습니다. `loadAuthorizedPivot`는 앱이 사용자별 접근 범위를 적용해 **백엔드의 전체 집계**를 받는 함수입니다. 요청을 받으면 먼저 필드·집계·접근 권한과 페이지 크기 상한을 검사하세요. 이 코드는 브라우저에 전체 집계를 전송하지 않습니다.
+
+```ts
+import { pivotSpecAtDepth, serverPivotPageFromLong, toServerSpec } from "kokotable/engine";
+
+const wire = toServerSpec(pivotSpecAtDepth(spec));
+const response = await loadAuthorizedPivot(wire); // group_pagination 없이 조회
+return serverPivotPageFromLong(response, spec, { page, pageSize });
+```
+
+`page`는 0부터 시작합니다. 전체 집계에서 조건과 정렬을 적용한 후 첫 행 단계의 그룹만 자르고, 숨겨진 항목을 포함한 전체 합계를 유지합니다. 한 쪽만 담긴 응답, 필요한 소계가 빠진 응답, 열 상한 때문에 잘린 결과는 거부합니다. 이 방식은 DB가 아닌 **앱 서버에서** 전체 집계를 처리합니다. 집계 결과 자체가 너무 크다면 DB에서 같은 순서로 조건·순위·총계를 적용한 뒤 쪽을 나누는 `getPage`를 제공하세요.
+
 ## 서버가 돌려줄 것
 
 두 함수 모두 `{ result, groupCount }`를 돌려줍니다. `result`는 피벗 표([`PivotResult`](../api-kokotable.md#pivotresult))이고, `groupCount`는 페이지를 나누기 전의 전체 그룹 수입니다. 채널 × 상태로 금액을 더한 결과의 한 페이지는 이런 모양입니다.

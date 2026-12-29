@@ -64,4 +64,5 @@ export { PivotConfigPanel, type PivotConfigPanelProps } from "./pivot/PivotConfi
 export { PivotView, type PivotViewMode, type PivotViewProps } from "./pivot/PivotView";
 export type { PivotField, PivotSeriesColor } from "kokotable/renderers/core";
 export type { PivotDocument, PivotOutputOptions } from "./pivot/PivotOutput";
+export { PivotResultConditions, type PivotResultConditionsProps } from "./pivot/PivotResultConditions";
 export { PivotCriteria, type PivotCriteriaProps } from "./pivot/PivotCriteria";

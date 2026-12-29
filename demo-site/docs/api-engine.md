@@ -1,6 +1,6 @@
 # API 참조 — `kokotable/engine`
 
-`kokotable/engine`에서 가져오는 이름 528개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
+`kokotable/engine`에서 가져오는 이름 531개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
 
 렌더러를 만들거나 표를 손으로 조립할 때 쓰는 이름입니다. 조립 훅(`useTableSearch` · `useTableData` · `useGrouping` · `useUrlSync`), 상태 codec, 필터 엔진, 연산자 표, 클라이언트 파이프라인, 소스 어댑터, meta 접근자(`…Of`)가 여기 있습니다. 배열로 [피벗 교차표](guides/pivot.md)를 만들 때는 여기서 `runClientPivot`을 가져옵니다. 안내: [확장 계약 설계](extension-design.md).
 
@@ -5661,6 +5661,26 @@ function describeScalar(value: unknown, options?: DescribeOptions): string
 
 관련: [`DescribeOptions`](api-engine.md#describeoptions)
 
+### `displayPivot`
+
+함수 · `packages/core/src/pivot/displayFormat.ts`
+
+집계가 끝난 두 축의 이름과 열 경로만 바꾼다. 키 · 셀 · 합계와 바뀌지 않은 가지는 공유한다.
+
+```ts
+function displayPivot(result: PivotResult, spec: PivotSpec, fields: readonly { id: string; display?: PivotDisplay }[]): PivotResult
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `result` | `PivotResult` | 해당 없음 (필수) | 속성은 [`PivotResult`](api-kokotable.md#pivotresult) |
+| `spec` | `PivotSpec` | 해당 없음 (필수) | 속성은 [`PivotSpec`](api-kokotable.md#pivotspec) |
+| `fields` | `readonly { id: string; display?: PivotDisplay }[]` | 해당 없음 (필수) | 설명 미기재 |
+
+반환: `PivotResult`
+
+관련: [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotDisplay`](api-kokotable.md#pivotdisplay)
+
 ### `editKindOf`
 
 함수 · `packages/core/src/columns/editMeta.ts`
@@ -7863,6 +7883,25 @@ function pivotParamKey(tableParamKey?: string): string
 
 반환: `string`
 
+### `pivotSpecAtDepth`
+
+함수 · `packages/core/src/pivot/runClientPivot.ts` · 안내: [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기)
+
+`depth` 를 적용한 명세 — 축을 그 깊이까지 자르고 `depth` 는 뗀다(두 번 불러도 같다).
+클라이언트 계산 · 서버 요청 · 서버 응답 풀이가 모두 이것을 거쳐 두 모드가 같은 축을 센다.
+
+```ts
+function pivotSpecAtDepth(spec: PivotSpec): PivotSpec
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `spec` | `PivotSpec` | 해당 없음 (필수) | 피벗 명세. |
+
+반환: `PivotSpec`
+
+관련: [`PivotSpec`](api-kokotable.md#pivotspec)
+
 ### `pivotToCsv`
 
 함수 · `packages/core/src/addons/pivotCsv.ts` · 안내: [피벗 설정 패널 › CSV와 복사](guides/pivot-panel.md#csv와-복사)
@@ -8547,6 +8586,27 @@ function serverAggregationKeys(registry?: Registry<AggregationDef>): Aggregation
 반환: `AggregationId[]`
 
 관련: [`Registry`](api-engine.md#registry) · [`AggregationDef`](api-kokotable.md#aggregationdef) · [`AggregationId`](api-kokotable.md#aggregationid)
+
+### `serverPivotPageFromLong`
+
+함수 · `packages/core/src/pivot/serverPage.ts` · 안내: [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기)
+
+앱 서버에서 `toServerSpec(pivotSpecAtDepth(spec))`로 받은 전체 long 응답을 `usePagedPivot`의 한 쪽으로 바꾼다.
+조건 · 순위 · 정렬 · 합계는 전체에서 계산하고 첫 행 축의 그룹만 자른다. `page`는 0부터다.
+
+```ts
+function serverPivotPageFromLong<T = unknown>(response: ServerPivotLongResponse, spec: PivotSpec, options: ServerPivotLongOptions<T> & { page: number; pageSize: number }): PivotPage
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `response` | `ServerPivotLongResponse` | 해당 없음 (필수) | 속성은 [`ServerPivotLongResponse`](api-engine.md#serverpivotlongresponse) |
+| `spec` | `PivotSpec` | 해당 없음 (필수) | 속성은 [`PivotSpec`](api-kokotable.md#pivotspec) |
+| `options` | `ServerPivotLongOptions<T> & { page: number; pageSize: number }` | 해당 없음 (필수) | 속성은 [`ServerPivotLongOptions`](api-engine.md#serverpivotlongoptions) |
+
+반환: `PivotPage`
+
+관련: [`ServerPivotLongResponse`](api-engine.md#serverpivotlongresponse) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`ServerPivotLongOptions`](api-engine.md#serverpivotlongoptions) · [`PivotPage`](api-kokotable.md#pivotpage)
 
 ### `serverPivotResult`
 

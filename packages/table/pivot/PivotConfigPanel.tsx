@@ -1,5 +1,6 @@
 'use client';
 import { sanitizePivotAnalysis, type PivotResult } from "kokotable";
+import { PivotResultConditions } from "./PivotResultConditions";
 import { CompareField, ConditionSection, SortSection } from "./PivotCriteria";
 import { AddMenu, control, Field, IconButton, NumberInput, Row, Section } from "./panelParts";
 import { replaceable } from "../replaceable";
@@ -52,6 +53,8 @@ export interface PivotConfigPanelProps<T extends RowData = unknown> {
   having?: boolean;
   /** 특정 열·합계 조건, 우선순위 정렬과 기간 비교를 편집한다. */
   criteria?: boolean;
+  /** 기본은 기존의 개별 입력. panel은 결과 조건을 한곳에 모으고, result는 PivotView 등의 결과 화면에서 고친다. */
+  conditions?: "classic" | "panel" | "result";
   /** 적용된 결과의 열 선택지. 없으면 pivot.result를 쓴다. */
   result?: PivotResult;
   /** 「초기화」의 목적지 — 없으면 처음 받은 `spec` */
@@ -127,9 +130,10 @@ function mergeHeaderChanges(before: PivotSpec, applied: PivotSpec, draft: PivotS
 export const PivotConfigPanel = replaceable("PivotConfigPanel", function PivotConfigPanel<T extends RowData>({
   table, spec, onSpecChange, fields, mode = "auto", delay = 350, pivot, filters = true, defaultFiltersOpen = false, having = true,
   initialSpec, title, collapsible = true, collapsed: collapsedProp, defaultCollapsed = false, onCollapsedChange,
-  collapsedDirection = "auto", className, criteria, result,
+  collapsedDirection = "auto", className, criteria, result, conditions = "classic",
 }: PivotConfigPanelProps<T>) {
   const ui = useTableLabels().ui;
+  const simple = conditions !== "classic";
   const bodyId = useId();
   const body = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ area: FieldArea; index: number } | null>(null);
@@ -144,7 +148,7 @@ export const PivotConfigPanel = replaceable("PivotConfigPanel", function PivotCo
   const draftKey = pivotSpecKey(draft);
   if (seen.key !== specKey) {
     setSeen({ key: specKey, spec });
-    setDraft((mode === "manual" || criteria) && draftKey !== seen.key && draftKey !== specKey
+    setDraft((mode === "manual" || criteria || simple) && draftKey !== seen.key && draftKey !== specKey
       ? mergeHeaderChanges(seen.spec, spec, draft) : spec);
   }
   const first = useRef(initialSpec ?? spec);
@@ -317,16 +321,25 @@ export const PivotConfigPanel = replaceable("PivotConfigPanel", function PivotCo
             )}
           </div>
         )}
-        <AxisSection config={config} axis="rows" label={ui.pivotRowDepth} state={list("rows")} />
-        <AxisSection config={config} axis="columns" label={ui.pivotColumnDepth} state={list("columns")}
+        <AxisSection simple={simple} config={config} axis="rows" label={ui.pivotRowDepth} state={list("rows")} />
+        <AxisSection simple={simple} config={config} axis="columns" label={ui.pivotColumnDepth} state={list("columns")}
           actions={<IconButton label={ui.pivotSwap} onClick={() => { setOpen(undefined); config.swap(); }}><ArrowUpDownIcon size={15} /></IconButton>} />
-        <ValuesSection config={config} state={list("values")} />
+        <ValuesSection simple={simple} config={config} state={list("values")} />
         <div className="flex flex-col gap-3 border-t pt-3">
+          {conditions === "panel" && <PivotResultConditions spec={draft} onSpecChange={setDraft} result={options} fields={config.fields} valueLabels={valueLabels} />}
+          {simple ? <details>
+            <summary className="cursor-pointer text-[13px] font-semibold">{ui.pivotRowSort}{criteria && ` · ${ui.pivotCompare}`}</summary>
+            <div className="flex flex-col gap-3 pt-2">
+              <SortSection multi={criteria} spec={draft} onSpecChange={setDraft} result={options} valueLabels={valueLabels} fieldLabel={config.fieldLabel} />
+              {criteria && <CompareField spec={draft} onSpecChange={setDraft} />}
+            </div>
+          </details> : <>
           <SortSection multi={criteria} spec={draft} onSpecChange={setDraft} result={options} valueLabels={valueLabels} fieldLabel={config.fieldLabel} />
           {having && <ConditionSection columnFilters={criteria} config={config} spec={draft} onSpecChange={setDraft} result={options} valueLabels={valueLabels} />}
           <TopN strong name="" values={config.values.map(({ key, label }) => ({ value: key, label }))} limit={draft.topN} onChange={config.setTopN}
             columns={draft.compare ? undefined : options?.leafKeys.filter(Boolean).map(key => ({ value: key, label: options.leafLabels[key]?.join(" › ") || key }))} />
           {criteria && <CompareField spec={draft} onSpecChange={setDraft} />}
+          </>}
         </div>
       </div>
       {mode === "manual" && (
@@ -363,7 +376,35 @@ interface RowState {
   row(index: number): Pick<Parameters<typeof Row>[0], "index" | "total" | "open" | "onToggle" | "onMove" | "onRemove" | "draggable" | "drop">;
 }
 
-function AxisSection({ config, axis, label, state, actions }: {
+function AxisDisplay({ item, config, axis, index }: { item: PivotAxisItem; config: UsePivotConfigReturn; axis: PivotAxisName; index: number }) {
+  const ui = useTableLabels().ui;
+  const display = item.field!.display!;
+  const selected = item.spec.display;
+  const options = display.options.filter(o => o.id && o.id !== "custom" && (!o.transforms || o.transforms.includes(item.spec.transform ?? "none")));
+  if (!options.length && !display.customizable) return null;
+  const choice = selected?.id ?? display.default;
+  const custom = display.customizable && choice === "custom";
+  const id = custom ? "custom" : options.find(o => o.id === choice)?.id ?? "\0default";
+  const items = options.map(o => ({ value: o.id, label: o.label }));
+  if (!options.some(o => o.id === display.default) || id === "\0default") items.unshift({ value: "\0default", label: ui.pivotDisplayDefault });
+  if (display.customizable) items.push({ value: "custom", label: ui.pivotDisplayCustom });
+  const select = (value: string) => config.setAxisDisplay(axis, index,
+    value === "custom" ? { id: value, template: options.find(o => o.id === id)?.template ?? "{label}" }
+      : value === "\0default" || value === display.default ? undefined : { id: value });
+  return <>
+    <Field label={ui.pivotDisplay}>
+      <SingleSelect className={control} label={`${item.label} ${ui.pivotDisplay}`} items={items} value={id} onValueChange={select} />
+    </Field>
+    {custom && <Field label={ui.pivotDisplayCustom}>
+      <Input className={cn(control, "h-8")} aria-label={`${item.label} ${ui.pivotDisplayCustom}`} maxLength={256} value={selected?.template ?? ""}
+        onChange={e => config.setAxisDisplay(axis, index, { id: "custom", template: e.target.value })} />
+      <span className="break-words text-xs text-muted-foreground">{[...new Set(options.flatMap(o => o.template.match(/\{[^{}]+\}/g) ?? []))].join(" · ")}</span>
+    </Field>}
+  </>;
+}
+
+function AxisSection({ config, axis, label, state, actions, simple }: {
+  simple: boolean;
   config: UsePivotConfigReturn; axis: PivotAxisName; label: string; state: RowState; actions?: ReactNode;
 }) {
   const ui = useTableLabels().ui;
@@ -379,7 +420,9 @@ function AxisSection({ config, axis, label, state, actions }: {
         return (
           <Row key={index} {...state.row(index)} name={item.label} label={config.fieldLabel(item.spec.source)}
             detail={[
-              transform !== "none" && ui.pivotTransformNames[transform], filter?.text && `“${filter.text}”`,
+              transform !== "none" && ui.pivotTransformNames[transform],
+              item.spec.display?.id === "custom" ? ui.pivotDisplayCustom : item.field?.display?.options.find(o => o.id === (item.spec.display?.id ?? item.field?.display?.default) && (!o.transforms || o.transforms.includes(transform)))?.label,
+              filter?.text && `“${filter.text}”`,
               top && `${top.bottom ? ui.pivotBottom : ui.pivotTop} ${top.count}`,
             ].filter(Boolean).join(" · ")}>
             <Field label={ui.pivotField}>
@@ -392,7 +435,8 @@ function AxisSection({ config, axis, label, state, actions }: {
                   items={item.transformOptions} onValueChange={(next) => config.setTransform(axis, index, next as never)} />
               </Field>
             )}
-            <Field label={ui.pivotLabelFilter}>
+            {item.field?.display && <AxisDisplay config={config} axis={axis} index={index} item={item} />}
+            {!simple && <><Field label={ui.pivotLabelFilter}>
               <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-1.5">
                 <SingleSelect label={`${item.label} ${ui.pivotLabelFilter} ${ui.pivotOperator}`} className={control} value={filter?.operator ?? "contains"}
                   items={[{ value: "contains", label: ui.pivotContains }, { value: "startsWith", label: ui.pivotStartsWith }]}
@@ -401,7 +445,7 @@ function AxisSection({ config, axis, label, state, actions }: {
                   onChange={(event) => update({ text: event.target.value })} />
               </div>
             </Field>
-            <TopN name={`${item.label} `} values={values} limit={top} onChange={(topN) => update({ topN })} />
+            <TopN name={`${item.label} `} values={values} limit={top} onChange={(topN) => update({ topN })} /></>}
           </Row>
         );
       })}
@@ -442,7 +486,7 @@ function TopN<L extends NonNullable<PivotSpec["topN"]>>({ name, strong, values, 
   );
 }
 
-function ValuesSection({ config, state }: { config: UsePivotConfigReturn; state: RowState }) {
+function ValuesSection({ config, state, simple }: { simple: boolean; config: UsePivotConfigReturn; state: RowState }) {
   const ui = useTableLabels().ui;
   const base = config.values.filter((v) => !v.spec.ratio).map((v) => ({ value: v.key, label: v.label }));
   return (
@@ -451,6 +495,7 @@ function ValuesSection({ config, state }: { config: UsePivotConfigReturn; state:
         onAdd={(source) => source === RATIO ? config.addRatio() : config.addValue(source)} />}>
       {config.values.map((item, index) => {
         const { ratio, format, showAs = "value" } = item.spec;
+        const percent = config.spec.compare?.mode === "pct" || ["row", "column", "parent", "grand"].includes(showAs);
         const pick = (label: string, value: string, items: { value: string; label: string; disabled?: boolean }[], change: (next: string) => void, disabled?: boolean) => (
           <Field label={label}>
             <SingleSelect label={`${item.label} ${label}`} value={value} items={items} className={control} disabled={disabled} onValueChange={change} />
@@ -459,37 +504,65 @@ function ValuesSection({ config, state }: { config: UsePivotConfigReturn; state:
         return (
           <Row key={index} {...state.row(index)} name={item.label} canRemove={!!ratio || base.length > 1}
             label={ratio ? item.label : config.fieldLabel(item.spec.source)}
-            detail={[!ratio && item.aggOptions.find((option) => option.value === item.spec.agg.toLowerCase())?.label, showAs !== "value" && ui.pivotShowAsModes[showAs]].filter(Boolean).join(" · ")}>
+            detail={[!ratio && item.aggOptions.find((option) => option.value === item.spec.agg.toLowerCase())?.label, showAs !== "value" && ui.pivotShowAsModes[showAs], simple && !percent && showAs !== "rank" && format?.unit].filter(Boolean).join(" · ")}>
             {ratio ? <>
               {pick(ui.pivotNumerator, ratio.numerator, base, (numerator) => config.setRatio(index, { numerator }))}
               {pick(ui.pivotDenominator, ratio.denominator, base, (denominator) => config.setRatio(index, { denominator }))}
               {pick(ui.pivotRatioScope, ratio.scope, Object.entries(ui.pivotRatioScopes).map(([value, label]) => ({ value, label })),
                 (scope) => config.setRatio(index, { scope: scope as keyof typeof ui.pivotRatioScopes }))}
-            </> : <>
+            </> : simple ? <Field label={ui.pivotAgg}>
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(5rem,40%)] gap-1.5">
+                <SingleSelect className={control} label={`${item.label} ${ui.pivotField}`} value={item.spec.source} items={item.fieldOptions} onValueChange={v => config.setValueField(index, v)} />
+                <SingleSelect className={control} label={`${item.label} ${ui.pivotAgg}`} value={item.spec.agg.toLowerCase()} items={item.aggOptions} onValueChange={v => config.setValueAgg(index, v as typeof item.spec.agg)} />
+              </div>
+            </Field> : <>
               {pick(ui.pivotField, item.spec.source, item.fieldOptions, (source) => config.setValueField(index, source))}
               {pick(ui.pivotAgg, item.spec.agg.toLowerCase(), item.aggOptions, (agg) => config.setValueAgg(index, agg as never))}
             </>}
-            {pick(ui.pivotShowAs, showAs, Object.entries(ui.pivotShowAsModes).map(([value, label]) => ({ value, label })),
+            {pick(simple ? ui.pivotCalculation : ui.pivotShowAs, showAs, Object.entries(ui.pivotShowAsModes).map(([value, label]) => ({ value, label })),
               (next) => config.setShowAs(index, next as keyof typeof ui.pivotShowAsModes), !!config.spec.compare)}
-            <Field label={ui.pivotUnit}>
-              <div className="flex items-center gap-3">
-                <Input className={cn(control, "h-8")} aria-label={`${item.label} ${ui.pivotUnit}`} value={format?.unit ?? ""}
-                  onChange={(event) => config.setFormat(index, { ...format, unit: event.target.value || undefined })} />
-                <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm">
-                  <input type="checkbox" aria-label={`${item.label} %`} checked={format?.percent ?? false}
-                    onChange={(event) => config.setFormat(index, { ...format, percent: event.target.checked || undefined })} />%
-                </label>
-              </div>
-            </Field>
-            <Field label={ui.pivotDecimals}>
-              <NumberInput optional label={`${item.label} ${ui.pivotDecimals}`} value={format?.decimals} valid={(n) => Number.isInteger(n) && n >= 0 && n <= 20}
-                onChange={(decimals) => config.setFormat(index, { ...format, decimals })} />
-            </Field>
+            {simple ? <details>
+              <summary className="cursor-pointer text-xs">{ui.pivotNumberFormat} {percent ? "%" : format?.unit}</summary>
+              <div className="flex flex-col gap-1.5 pt-2"><NumberFields config={config} index={index} /></div>
+            </details> : <NumberFields config={config} index={index} />}
           </Row>
         );
       })}
     </Section>
   );
+}
+
+function NumberFields({ config, index }: { config: UsePivotConfigReturn; index: number }) {
+  const ui = useTableLabels().ui;
+  const item = config.values[index]!;
+  const { format, ratio, showAs = "value" } = item.spec;
+  const options = !ratio && !item.spec.agg.toLowerCase().startsWith("count") && item.field?.numberFormats;
+  const percent = config.spec.compare?.mode === "pct" || ["row", "column", "parent", "grand"].includes(showAs);
+  const selected = options && options.findIndex(o => o.format.scale === format?.scale && o.format.unit === format?.unit && o.format.percent === format?.percent);
+  return <>
+    {options && options.length > 0 && !percent && showAs !== "rank" && <Field label={ui.pivotDisplay}>
+      <SingleSelect label={`${item.label} ${ui.pivotDisplay}`} className={control} value={String(selected)}
+        items={[{ value: "-1", label: ui.pivotDisplayDefault }, ...options.map((o, i) => ({ value: String(i), label: o.label }))]}
+        onValueChange={choice => config.setFormat(index, options[Number(choice)]?.format)} />
+    </Field>}
+    {!percent && showAs !== "rank" && !!format?.scale && format.scale !== 1 && <Field label={ui.pivotScale}>
+      <span className="text-xs tabular-nums">÷ {format.scale.toLocaleString()}</span>
+    </Field>}
+    {!percent && showAs !== "rank" && <Field label={ui.pivotUnit}>
+      <div className="flex items-center gap-3">
+        <Input className={cn(control, "h-8")} aria-label={`${item.label} ${ui.pivotUnit}`} value={format?.unit ?? ""}
+          onChange={(event) => config.setFormat(index, { ...format, unit: event.target.value || undefined })} />
+        <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm">
+          <input type="checkbox" aria-label={`${item.label} %`} checked={format?.percent ?? false}
+            onChange={(event) => config.setFormat(index, { ...format, percent: event.target.checked || undefined })} />%
+        </label>
+      </div>
+    </Field>}
+    <Field label={ui.pivotDecimals}>
+      <NumberInput optional label={`${item.label} ${ui.pivotDecimals}`} value={format?.decimals} valid={(n) => Number.isInteger(n) && n >= 0 && n <= 20}
+        onChange={(decimals) => config.setFormat(index, { ...format, decimals })} />
+    </Field>
+  </>;
 }
 
 // 필드 이름과 겹치지 않을 메뉴 값

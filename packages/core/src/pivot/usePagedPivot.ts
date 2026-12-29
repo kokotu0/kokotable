@@ -4,12 +4,14 @@ import { sanitizePivotSpec } from "../addons/preset";
 import { orderPivotColumns, sanitizePivotAnalysis } from "./analysis";
 import { planChart } from "./chart";
 import { pivotCellStages } from "./cellFilter";
-import { expandPivotSpec, relabelPivot, valueKeyOf } from "./axes";
+import { withValueFormats } from "./finishPivot";
+import { displayPivot } from "./displayFormat";
+import { withoutDisplay, expandPivotSpec, relabelPivot, valueKeyOf } from "./axes";
 import { pivotSpecAtDepth, splitPivotPath, type PivotResult, type PivotSpec } from "./runClientPivot";
 import { useAppDefaults, useKokoApp } from "../options/appDefaults";
 import { stableKey } from "../server/requestCache";
 import { valuesByKey } from "./axes";
-import type { PivotState } from "./usePivot";
+import type { PivotState, UsePivotOptions } from "./usePivot";
 
 /** 앱이 전체 자료를 집계한 뒤 자른 첫 행 축 그룹과 전체 그룹 수. */
 export interface PivotPage {
@@ -24,6 +26,8 @@ export type PivotAction = "query" | "copy" | "csv" | "xlsx" | "print" | "fullscr
 
 /** 앱 전용 서버 연동. key에는 검색 조건, 모델, 자료와 권한 버전을 포함한다. */
 export interface PagedPivotOptions {
+  /** 페이지를 바꾸지 않고 행·열 이름에 적용할 표시 규칙. */
+  fields?: UsePivotOptions["fields"];
   /** 검색 조건 · 자료 · 권한이 바뀌면 달라지는 글 — 달라지면 다시 조회한다. */
   key: string;
   /** 지금 피벗 명세. */
@@ -52,7 +56,7 @@ export function usePagedPivot(options: PagedPivotOptions) {
   const [sized, resize] = useState({ base, value: base });
   const pageSize = sized.base === base ? sized.value : base;
   const spec = sanitizePivotAnalysis(options.spec);
-  const { columnOrder, ...query } = spec;
+  const { columnOrder, ...query } = withoutDisplay(spec);
   const id = stableKey([key, pageSize, query]);
   const [position, move] = useState({ id, page: 0 });
   if (position.id !== id) move({ id, page: 0 });
@@ -64,7 +68,7 @@ export function usePagedPivot(options: PagedPivotOptions) {
   const allowed = distinct.size > 0 && distinct.size === spec.values.length && Number.isSafeInteger(pageSize) && pageSize > 0 && (can?.("query", spec) ?? true);
   const current = allowed && response?.token === token ? response : undefined;
   // 페이지 · 정렬 · 조건만 바뀌면 일반 표처럼 앞 결과를 둔 채 다시 받는다. 자료나 권한(key), 축과 값이 바뀌면 앞 결과를 보이지 않는다
-  const shape = stableKey([key, spec.axes, spec.values, spec.path, spec.depth, spec.compare]);
+  const shape = stableKey([key, query.axes, query.values, spec.path, spec.depth, spec.compare]);
   const shown = current ?? (allowed && response?.shape === shape && response.data ? response : undefined);
   const count = shown?.data?.groupCount;
   const pageCount = count === undefined ? 0 : Math.ceil(count / pageSize);
@@ -102,7 +106,13 @@ export function usePagedPivot(options: PagedPivotOptions) {
   const received = shown?.data?.result;
   const view = pivotSpecAtDepth(spec);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const result = useMemo(() => received && relabelPivot(orderPivotColumns(received, spec), bucketLabel, splitPivotPath(view).view.axes), [received, orderKey, bucketLabel]);
+  const labeled = useMemo(() => received && relabelPivot(orderPivotColumns(received, spec), bucketLabel, splitPivotPath(view).view.axes), [received, orderKey, bucketLabel]);
+  const displayKey = stableKey([spec.axes.map(axis => axis.map(step => step.display)), spec.values.map(v => v.format)]);
+  const present = (data: PivotResult) => {
+    const formatted = withValueFormats(data, spec);
+    return options.fields ? displayPivot(formatted, spec, options.fields) : formatted;
+  };
+  const result = useMemo(() => labeled && present(labeled), [labeled, options.fields, displayKey]);
   const axes = expandPivotSpec(spec).axes;
   const path = (values?: readonly unknown[]) => (values ?? []).map(value => ({ value, label: String(value ?? "") }));
   const labels = (index: 0 | 1) => axes[index].map(a => a.alias ?? a.source);
@@ -146,7 +156,8 @@ export function usePagedPivot(options: PagedPivotOptions) {
         if (!full.result.colTotals || !full.result.grandTotal || full.result.droppedColumns) throw new Error("열 또는 합계가 누락되었습니다.");
         if (full.groupCount !== count || full.result.rows.length !== count ||
           new Set(full.result.rows.map(row => row.key)).size !== count) throw new Error("전체 그룹 수와 결과가 다릅니다.");
-        return relabelPivot(full.result, bucketLabel, splitPivotPath(view).view.axes);
+        const all = relabelPivot(full.result, bucketLabel, splitPivotPath(view).view.axes);
+        return present(all);
       }),
     },
   };

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createLocalStoragePresetStore, usePresets, defineColumns, type PivotSpec } from "kokotable";
-import { PresetBar, PivotConfigPanel, PivotView, useKokoTable } from "kokotable/table";
+import { type PivotField, PresetBar, PivotConfigPanel, PivotView, useKokoTable } from "kokotable/table";
 import { useOrderPivot, orderSearchFields } from "../_shared/orderPivot";
 import type { ExampleProps, ExampleMeta, ExampleControl, OrderRow } from "../_shared/contract";
 
@@ -35,6 +35,27 @@ const columns = defineColumns<OrderRow>([
   { type: "date", key: "ordered_at", header: "주문일" },
 ]);
 
+const fields: PivotField[] = [
+  { id: "order_no", label: "주문번호", type: "text" },
+  { id: "channel", label: "채널", type: "text", display: {
+    customizable: true, options: [
+      { id: "name", label: "채널명", template: "{label}" },
+      { id: "full", label: "코드 + 채널명", template: "[{code}] {label}" },
+    ], default: "name", attributes: value => ({ code: ({ 온라인: "ON", 매장: "ST", 전화: "TEL" } as Record<string, string>)[String(value)] ?? null }),
+  } },
+  { id: "customer.grade", label: "고객 등급", type: "text" },
+  { id: "amount", label: "금액", type: "number", transforms: ["none", "range_100k", "range_1m"], numberFormats: [
+    { label: "원", format: { unit: "원", decimals: 0 } },
+    { label: "만원", format: { unit: "만원", scale: 10000, decimals: 1 } },
+  ] },
+  { id: "ordered_at", label: "주문일", type: "date", display: { customizable: true, options: [
+    { id: "month", label: "연월 (2026-03)", template: "{YYYY}-{MM}", transforms: ["year_month"] },
+    { id: "short", label: "월 (03)", template: "{MM}", transforms: ["year_month", "month"] },
+    { id: "year", label: "연도 (2026)", template: "{YYYY}", transforms: ["year"] },
+    { id: "date", label: "날짜 (03.01)", template: "{MM}.{DD}", transforms: ["date"] },
+  ] } },
+];
+
 const first: PivotSpec = {
   axes: [[{ source: "channel" }], [{ source: "ordered_at", transform: "year_month" }]],
   values: [{ agg: "sum", source: "amount" }],
@@ -55,15 +76,15 @@ export default function Orders({ source, opts }: ExampleProps<OrderRow>) {
   const [spec, setSpec] = useState<PivotSpec>(first);
   const presets = usePresets({ table, store, pivot: spec, setPivot: setSpec, pivotOnly: true });
   const [exchange, setExchange] = useState<unknown>();
-  const pivot = useOrderPivot(table, spec, setSpec, setExchange);
+  const pivot = useOrderPivot(table, spec, setSpec, setExchange, fields);
   return (
     // 넓은 화면은 패널 옆에 결과, 좁은 화면은 패널(폭 전체) 아래에 결과
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 16 }}>
       <div style={{ width: "100%" }}>
         <PresetBar presets={presets} scopes={["user"]} saveVariant="button" messages={{ empty: "피벗 보기만 저장합니다" }} />
       </div>
-      <PivotConfigPanel table={table} spec={spec} onSpecChange={setSpec} pivot={pivot} mode={opts.mode} defaultFiltersOpen />
-      <PivotView exportable layoutPicker showAsPicker pivot={pivot} spec={spec} table={table} defaultView={opts.view} tableProps={{ maxHeight: 720 }} />
+      <PivotConfigPanel fields={fields} conditions={opts.mode === "manual" ? "panel" : "result"} criteria table={table} spec={spec} onSpecChange={setSpec} pivot={pivot} mode={opts.mode} defaultFiltersOpen />
+      <PivotView fields={fields} resultConditions={opts.mode !== "manual"} exportable layoutPicker showAsPicker pivot={pivot} spec={spec} table={table} defaultView={opts.view} tableProps={{ maxHeight: 720 }} />
       <details style={{ width: "100%", minWidth: 0 }}>
         <summary>피벗 설정 · 결과{table.mode === "server" ? " · 마지막 서버 요청과 응답" : ""} JSON</summary>
         <pre style={{ maxHeight: 360, overflow: "auto" }}>

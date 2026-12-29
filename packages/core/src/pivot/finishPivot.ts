@@ -26,33 +26,7 @@ export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: Ta
   if (request.path?.columns?.length) result.columnPath = request.path.columns;
   const analysis = sanitizePivotAnalysis(request);
   spec = { ...analysis, axes: spec.axes };
-  const bySource = new Map(flattenColumnDefs(columns ?? []).map(c => [columnKey(c), c]));
-  const formats = new Map<string, PivotValueFormat>();
-  // 날짜 열의 최소 · 최대는 숫자 표기가 아니라 그 열의 날짜 표기로 적는다
-  const dates = new Map<string, ColumnMetaSource>();
-  spec.values.forEach(({ source, agg, showAs, ratio, format }, i) => {
-    const percent = spec.compare?.mode === "pct" || showAs && ["row", "column", "grand", "parent"].includes(showAs);
-    const inherit = !ratio && !agg.toLowerCase().startsWith("count") && showAs !== "rank";
-    const f: PivotValueFormat = percent ? { decimals: format?.decimals, percent: true }
-      : format ?? (inherit ? numberFormatOf(bySource.get(source)) : {});
-    if (f.percent || hasNumberFormat(f)) formats.set(result.valueKeys[i]!, f);
-    const column = bySource.get(source);
-    const dataType = column && columnDataType(column);
-    if (inherit && (!showAs || showAs === "value") && !spec.compare && (dataType === "date" || dataType === "datetime")) dates.set(result.valueKeys[i]!, column);
-  });
-  if (formats.size) result.formats = Object.fromEntries(formats);
-  if (formats.size || dates.size) {
-    result.formatValue = (key, value, locale) => {
-      if (dates.has(key)) return cellText(dates.get(key), value, undefined, locale);
-      const f = formats.get(key);
-      if (!f) return undefined;
-      if (!numeric(value)) return "";
-      const decimals = f.decimals === undefined ? undefined : Math.min(20, Math.max(0, Math.floor(f.decimals) || 0));
-      return f.percent
-        ? formatLocaleNumber(value, { style: "percent", minimumFractionDigits: decimals, maximumFractionDigits: decimals ?? 1 }, locale)
-        : formatNumberText(value, { ...f, decimals }, locale);
-    };
-  }
+  applyValueFormats(spec, result, columns);
   if (spec.having?.length || spec.valueFilters?.length) result.hasHaving = true;
   const root = { cells: result.colTotals, total: result.grandTotal };
   const ratios = spec.values.flatMap(({ ratio }, i) => ratio ? [{ ...ratio, key: result.valueKeys[i]! }] : []);
@@ -216,4 +190,48 @@ export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: Ta
   compare?.();
   // 이름은 맨 끝에 바꾼다 — 이름순 정렬이 언어를 따라 달라지지 않게
   return relabelPivot(orderPivotColumns(result, analysis), format);
+}
+
+/** 새 집계 결과 또는 별도 복사본에만 서식 함수를 붙인다. */
+function applyValueFormats<T>(spec: PivotSpec, result: PivotResult, columns?: TableColumnDefs<T>) {
+  const bySource = new Map(flattenColumnDefs(columns ?? []).map(c => [columnKey(c), c]));
+  const formats = new Map<string, PivotValueFormat>();
+  // 날짜 열의 최소 · 최대는 숫자 표기가 아니라 그 열의 날짜 표기로 적는다
+  const dates = new Map<string, ColumnMetaSource>();
+  spec.values.forEach(({ source, agg, showAs, ratio, format }, i) => {
+    const percent = spec.compare?.mode === "pct" || showAs && ["row", "column", "grand", "parent"].includes(showAs);
+    const inherit = !ratio && !agg.toLowerCase().startsWith("count") && showAs !== "rank";
+    const f: PivotValueFormat = showAs === "rank" ? { decimals: format?.decimals } : percent ? { decimals: format?.decimals, percent: true }
+      : format ?? (inherit ? numberFormatOf(bySource.get(source)) : {});
+    // 단위는 표시할 때만 나눈다. 백분율과 순위에는 원래 값의 단위를 쓰지 않는다.
+    const scaled = !f.percent && showAs !== "rank" && numeric(f.scale) && f.scale > 0;
+    if (scaled || f.percent || hasNumberFormat(f)) {
+      formats.set(result.valueKeys[i]!, scaled || f.scale === undefined ? f : { ...f, scale: undefined });
+    }
+    const column = bySource.get(source);
+    const dataType = column && columnDataType(column);
+    if (inherit && (!showAs || showAs === "value") && !spec.compare && (dataType === "date" || dataType === "datetime")) dates.set(result.valueKeys[i]!, column);
+  });
+  if (formats.size) result.formats = Object.fromEntries(formats);
+  if (formats.size || dates.size) {
+    result.formatValue = (key, value, locale) => {
+      if (dates.has(key)) return cellText(dates.get(key), value, undefined, locale);
+      const f = formats.get(key);
+      if (!f) return undefined;
+      if (!numeric(value)) return "";
+      const decimals = f.decimals === undefined ? undefined : Math.min(20, Math.max(0, Math.floor(f.decimals) || 0));
+      return f.percent
+        ? formatLocaleNumber(value, { style: "percent", minimumFractionDigits: decimals, maximumFractionDigits: decimals ?? 1 }, locale)
+        : formatNumberText(value / (f.scale ?? 1), { ...f, decimals }, locale);
+    };
+  }
+}
+
+/** 열·행과 숫자는 다시 만들지 않고 표시 단위만 적용한다. JSON에는 서식 함수가 없으므로 페이지 응답에도 쓴다. */
+export function withValueFormats<T>(result: PivotResult, spec: PivotSpec, columns?: TableColumnDefs<T>): PivotResult {
+  if (!spec.values.some(v => v.format) && (result.formatValue || !result.formats)) return result;
+  const copy = { ...result };
+  const values = spec.values.map((v, i) => ({ ...v, format: v.format ?? result.formats?.[result.valueKeys[i]!] }));
+  applyValueFormats({ ...spec, values }, copy, columns);
+  return copy;
 }

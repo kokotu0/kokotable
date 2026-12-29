@@ -8,7 +8,7 @@ import { columnValueKind, flattenColumnDefs, groupTransformOptionsOf } from "../
 import { columnKey } from "../../../../core/src/filters/deriveOperators";
 import { contractAggOf, valueKeyOf } from "../../../../core/src/pivot/axes";
 import {
-  AGG_FUNCS_BY_TYPE, type HavingOperator, type PivotAggFunc, type PivotColumnSpec, type PivotHaving, type PivotSpec, type PivotValueSpec,
+  AGG_FUNCS_BY_TYPE, type HavingOperator, type PivotAggFunc, type PivotColumnSpec, type PivotDisplay, type PivotHaving, type PivotSpec, type PivotValueSpec,
 } from "../../../../core/src/pivot/runClientPivot";
 import { TRANSFORMS_BY_TYPE, type ColumnTransform } from "../../../../core/src/pivot/transforms";
 import { bundleOf } from "../../../../core/src/options/instance";
@@ -27,6 +27,10 @@ export interface PivotField {
   label: string;
   /** 값의 종류 — 고를 수 있는 집계와 변환을 정한다. */
   type: PivotFieldType;
+  /** 축의 표시 후보와 원본 식별자에 대응하는 속성. */
+  display?: PivotDisplay;
+  /** 값의 숫자 서식 후보. 실제 선택은 값마다 format에 저장한다. */
+  numberFormats?: readonly { label: string; format: NonNullable<PivotValueSpec["format"]> }[];
   /** 행 · 열 축에 둘 수 있는가.
    * @default true
    */
@@ -146,6 +150,8 @@ export interface UsePivotConfigReturn {
   move(axis: PivotAxisName, from: number, to: number): void;
   /** 단계의 필드를 바꾼다. */
   setField(axis: PivotAxisName, index: number, source: string): void;
+  /** 단계의 표시 형식만 바꾼다. `undefined`면 필드 기본값으로 돌아간다. */
+  setAxisDisplay(axis: PivotAxisName, index: number, display: PivotColumnSpec["display"]): void;
   /** 단계의 값 거르기를 바꾼다. `undefined` 면 지운다. */
   setAxisFilter(axis: PivotAxisName, index: number, filter: PivotColumnSpec["filter"]): void;
   /** `moveField` 로 그 구역에 놓을 수 있는가 — 마지막 값, 계산 값, 이미 쓴 필드는 옮기지 못한다 */
@@ -263,8 +269,8 @@ const sameAgg = (a: PivotAggFunc, b: PivotAggFunc) => contractAggOf(a) === contr
 /** 명세 비교용 글 — 축 · 값 · 조건 · 깊이 · 상한 */
 export function pivotSpecKey(spec: PivotSpec): string {
   return JSON.stringify([
-    spec.axes.map((axis) => axis.map((s) => [s.source, s.transform ?? "none", s.alias ?? null, s.hierarchy !== false, s.filter ?? null])),
-    spec.values.map((v) => [v.source, contractAggOf(v.agg), v.alias ?? null, v.showAs ?? "value", v.ratio ?? null, v.format?.unit, v.format?.decimals, v.format?.percent]),
+    spec.axes.map((axis) => axis.map((s) => [s.source, s.transform ?? "none", s.alias ?? null, s.hierarchy !== false, s.filter ?? null, s.display?.id, s.display?.template])),
+    spec.values.map((v) => [v.source, contractAggOf(v.agg), v.alias ?? null, v.showAs ?? "value", v.ratio ?? null, v.format?.unit, v.format?.decimals, v.format?.percent, v.format?.scale]),
     (spec.having ?? []).map((h) => [h.source, contractAggOf(h.agg), h.operator, h.value, h.valueKey ?? null]),
     spec.rowSort ?? null, spec.topN ?? null,
     spec.prioritySort ?? [], spec.valueFilters ?? [], spec.compare ?? null, spec.columnOrder ?? [],
@@ -514,6 +520,15 @@ export function usePivotConfig<T extends RowData>(options: UsePivotConfigOptions
       if (transform === undefined) return;
       commitAxes(withAxis(axis, list.map((s, i) => (i === index ? cleanTransform({ source, transform }) : s))));
     },
+    setAxisDisplay: (axis, index, display) => {
+      const list = axes[AXIS_INDEX[axis]];
+      const next = list.map((step, i) => {
+        if (i !== index) return step;
+        const { display: _old, ...rest } = step;
+        return display ? { ...rest, display } : rest;
+      });
+      onChange({ ...spec, axes: withAxis(axis, next) });
+    },
     setAxisFilter: (axis, index, filter) => {
       if (filter?.topN && (!Number.isSafeInteger(filter.topN.count) || filter.topN.count < 1)) return;
       const list = axes[AXIS_INDEX[axis]];
@@ -628,7 +643,10 @@ export function usePivotConfig<T extends RowData>(options: UsePivotConfigOptions
       const keep = aggs.find((agg) => sameAgg(agg, current.agg));
       const agg = keep ?? aggs[0];
       if (!agg) return;
-      commitValues(values.map((v, i) => (i === index ? { ...v, source, agg } : v)), { from: current, to: { ...current, source, agg } });
+      // 매출액의 만원 단위가 수량 등 다른 필드에 넘어가지 않게 한다.
+      const { format, ...rest } = current;
+      const next = { ...(format?.scale !== undefined || byId.get(current.source)?.numberFormats ? rest : current), source, agg };
+      commitValues(values.map((v, i) => i === index ? next : v), { from: current, to: next });
     },
     setRowSort: (rowSort) => {
       const { rowSort: _sort, ...rest } = spec;
@@ -655,7 +673,9 @@ export function usePivotConfig<T extends RowData>(options: UsePivotConfigOptions
       const current = values[index];
       if (!current || current.ratio || sameAgg(current.agg, agg)) return;
       if (valueKeySet(index).has(`${current.source}\u0000${contractAggOf(agg)}`)) return;
-      const next = values.map((v, i) => (i === index ? { ...v, agg } : v));
+      const { format, ...rest } = current;
+      const count = agg.toLowerCase().startsWith("count");
+      const next = values.map((v, i) => i === index ? { ...(count && (format?.scale !== undefined || byId.get(v.source)?.numberFormats) ? rest : v), agg } : v);
       commitValues(next, { from: current, to: { ...current, agg } });
     },
     addHaving: (valueKey) => {

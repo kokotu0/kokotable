@@ -37,6 +37,10 @@ public final class Builder {
     }
 
     public static Object run(Scope s, JsonNode spec) throws SQLException {
+        return run(s, spec, null);
+    }
+
+    public static Object run(Scope s, JsonNode spec, DimensionAttributesLoader loader) throws SQLException {
         validate(s, spec);
         List<Transforms> dimensions = new ArrayList<>();
         for (var axis : spec.get("axes")) {
@@ -68,7 +72,6 @@ public final class Builder {
         int maxRows = MAX_CELLS / (dimensions.size() + metrics.size());
         List<Fact> facts = group(s, dimensions, metrics, null, 0, maxRows);
         order.sort(facts);
-        var meta = dimensions.stream().map(d -> d.metadata(facts)).toList();
         // 소계 · 총계 꼭짓점 — 쪽 조건은 이미 s 에 걸려 있다. HAVING 은 화면이 말단 행에만 건다
         List<Fact> all = new ArrayList<>(facts);
         if (spec.path("subtotals").asBoolean() && !facts.isEmpty()) {
@@ -84,6 +87,13 @@ public final class Builder {
                     all.addAll(group(s, kept, metrics, folded, all.size(), maxRows));
                 }
             }
+        }
+        List<Object> meta = new ArrayList<>();
+        for (var dim : dimensions) {
+            // 요청이 만든 가상 열이나 결과 이름이 겹친 축은 조회 키로 쓰지 않는다.
+            boolean load = loader != null && !s.virtuals().containsKey(dim.source())
+                && dimensions.stream().noneMatch(other -> other != dim && other.name().equals(dim.name()));
+            meta.add(dim.metadata(facts, load ? loader : null));
         }
         return new Result(meta, metadata, all, total, groups);
     }

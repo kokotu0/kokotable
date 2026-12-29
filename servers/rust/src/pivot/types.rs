@@ -181,6 +181,9 @@ fn default_max_pivot_values() -> u64 {
     50
 }
 
+/// 앱이 허용한 피벗 표시 속성. 각 값은 문자열, 수, 참거짓 또는 null이다.
+pub type DimensionAttributes = serde_json::Map<String, Value>;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DimensionValue {
     pub raw: Value,

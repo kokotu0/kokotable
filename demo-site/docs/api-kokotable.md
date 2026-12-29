@@ -1,6 +1,6 @@
 # API 참조 — `kokotable`
 
-`kokotable`에서 가져오는 이름 110개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotable)을 보세요.
+`kokotable`에서 가져오는 이름 112개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotable)을 보세요.
 
 표를 선언하는 데 쓰는 이름입니다. 표 훅(`useKokoTable` — `rows` 면 클라이언트, `getRows` 면 서버) · 피벗 훅(`usePivot`), 열 정의(`defineColumns`), 옵션 · 표 객체 타입, 계약 타입, 확장(`defineAggregation` · `defineFilterKind` · `defineExportFormatter`), 프리셋, 내보내기가 여기 있습니다. 안내: [컬럼 정의](column-definition.md) · [셀 정의](cell-definition.md) · [행 다루기](guides/rows.md) · [핵심 개념](concepts.md).
 
@@ -486,6 +486,7 @@ interface PagedPivotOptions
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
+| `fields?` | `UsePivotOptions["fields"]` | 미기재 | 페이지를 바꾸지 않고 행·열 이름에 적용할 표시 규칙. |
 | `key` | `string` | 해당 없음 (필수) | 검색 조건 · 자료 · 권한이 바뀌면 달라지는 글 — 달라지면 다시 조회한다. |
 | `spec` | `PivotSpec` | 해당 없음 (필수) | 지금 피벗 명세. |
 | `onSpecChange` | `(next: PivotSpec) => void` | 해당 없음 (필수) | 머리에서 정렬 · 열 순서 · 조건을 바꿨을 때 새 명세를 받는다. |
@@ -494,7 +495,7 @@ interface PagedPivotOptions
 | `getAll?` | `(request: { spec: PivotSpec; signal: AbortSignal }) => Promise<PivotPage>` | 미기재 | 쪽을 나누지 않은 전체를 조회한다 — CSV · 엑셀 · 인쇄가 쓴다. 없으면 전체 내보내기를 할 수 없다. |
 | `can?` | `(action: PivotAction, spec: PivotSpec) => boolean` | 미기재 | 조회나 출력을 허락할지. 없으면 모두 허락한다. |
 
-관련: [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotPage`](api-kokotable.md#pivotpage) · [`PivotAction`](api-kokotable.md#pivotaction)
+관련: [`UsePivotOptions`](api-kokotable.md#usepivotoptions) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotPage`](api-kokotable.md#pivotpage) · [`PivotAction`](api-kokotable.md#pivotaction)
 
 ### `Path`
 
@@ -551,6 +552,7 @@ interface PivotAxisNode
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
+| `attributes?` | `PivotAttributes` | 미기재 | 축 값에 딸린 표시용 속성. 묶음 키에 포함하지 않는다. |
 | `key` | `string` | 해당 없음 (필수) | 위 단계 값부터 이 노드 값까지 `PIVOT_SEPARATOR`(`\|`)로 이은 경로 키 — 열 leaf 이면 셀 · 합계 맵의 키가 된다 |
 | `label` | `string` | 해당 없음 (필수) | 헤더에 보일 글 — 변환 없는 축은 컬럼의 값 라벨(코드 → 이름), 아니면 변환한 값의 글 |
 | `value` | `unknown` | 해당 없음 (필수) | 이 노드의 축 값(변환을 거친 값) |
@@ -635,6 +637,7 @@ interface PivotColumnSpec
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
+| `display?` | `{ id: string; template?: string }` | 미기재 | 고른 표시 형식. 직접 쓴 형식은 id가 `custom`이고 template도 함께 저장한다. |
 | `filter?` | `{ operator?: "contains" \| "startsWith"; text?: string; topN?: { valueKey: string; count: number; bottom?: boolean }; }` | 미기재 | 같은 부모 아래에서 라벨로 거른 뒤 집계값 순으로 남긴다. |
 | `source` | `string` | 해당 없음 (필수) | 피벗 축 값을 읽을 원본 필드 경로. |
 | `transform?` | `ColumnTransform` | `"none"` | 축 값에 적용할 날짜·금액 변환. |
@@ -657,6 +660,44 @@ interface PivotDepth
 |---|---|---|---|
 | `rows?` | `number` | 미기재 | 행 축에서 보일 단계 수. |
 | `columns?` | `number` | 미기재 | 열 축에서 보일 단계 수. |
+
+### `PivotDisplay`
+
+타입 · `packages/core/src/pivot/runClientPivot.ts`
+
+묶음 키는 그대로 두고 집계 뒤에 축 이름만 바꾼다.
+
+```ts
+interface PivotDisplay
+```
+
+| 속성 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `options` | `readonly PivotDisplayOption[]` | 해당 없음 (필수) | 설명 미기재 |
+| `default?` | `string` | 미기재 | 축에서 따로 고르지 않았을 때 쓸 형식의 id. |
+| `customizable?` | `boolean` | 미기재 | 설명 미기재 |
+| `attributes?` | `(value: unknown) => PivotAttributes \| undefined` | 미기재 | 서버가 속성을 주지 않았을 때 축 값으로 코드 · 이름 등을 찾는다. |
+
+관련: [`PivotDisplayOption`](api-kokotable.md#pivotdisplayoption)
+
+### `PivotDisplayOption`
+
+타입 · `packages/core/src/pivot/runClientPivot.ts`
+
+피벗 축에서 고를 표시 형식 하나.
+
+```ts
+interface PivotDisplayOption
+```
+
+| 속성 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `id` | `string` | 해당 없음 (필수) | 설명 미기재 |
+| `label` | `string` | 해당 없음 (필수) | 설명 미기재 |
+| `template` | `string` | 해당 없음 (필수) | 설명 미기재 |
+| `transforms?` | `readonly ColumnTransform[]` | 미기재 | 이 형식을 쓸 수 있는 변환. 생략하면 모든 변환에서 쓴다. |
+
+관련: [`ColumnTransform`](api-engine.md#columntransform)
 
 ### `PivotPage`
 
@@ -735,6 +776,7 @@ interface PivotRowNode extends PivotAxisNode
 | `total` | `Record<string, unknown>` | 해당 없음 (필수) | 이 행 전체(모든 열)의 집계 |
 | `count` | `number` | 해당 없음 (필수) | 이 행에 속한 원본 행 수 |
 | `children?` | `PivotRowNode[]` | 미기재 | 다음 단계 노드들. 마지막 단계(leaf)에서는 없다 |
+| `attributes?` | `PivotAttributes \| undefined` | 미기재 | 축 값에 딸린 표시용 속성. 묶음 키에 포함하지 않는다. |
 | `key` | `string` | 해당 없음 (필수) | 위 단계 값부터 이 노드 값까지 `PIVOT_SEPARATOR`(`\|`)로 이은 경로 키 — 열 leaf 이면 셀 · 합계 맵의 키가 된다 |
 | `label` | `string` | 해당 없음 (필수) | 헤더에 보일 글 — 변환 없는 축은 컬럼의 값 라벨(코드 → 이름), 아니면 변환한 값의 글 |
 | `value` | `unknown` | 해당 없음 (필수) | 이 노드의 축 값(변환을 거친 값) |
@@ -892,6 +934,7 @@ interface PivotValueFormat extends NumberFormat
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
+| `scale?` | `number` | 미기재 | 표시할 때만 나눌 양의 유한한 수. 백분율과 순위에는 적용하지 않는다. |
 | `percent?` | `boolean` | 미기재 | 0.25를 25%로 표시한다. |
 | `decimals?` | `number \| undefined` | 미기재 | 소수 자릿수 — 기본 포맷이 이 자릿수로 그린다 |
 | `currency?` | `string \| undefined` | 미기재 | 통화 코드(`KRW` 등) |
@@ -1551,12 +1594,13 @@ interface UsePivotOptions
 
 | 속성 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
+| `fields?` | `readonly { id: string; display?: PivotDisplay }[]` | 미기재 | 패널과 같은 필드 선언. 표시 선택만 바꿀 때는 집계하거나 서버에 다시 묻지 않는다. |
 | `onSpecChange?` | `(spec: PivotSpec) => void` | 미기재 | 분석 설정과 결과 머리에서 같은 명세를 쓰려면 설정의 갱신 함수를 준다. |
 | `getPivot?` | `PivotServerFn` | 미기재 | 서버 모드에서 피벗을 묻는 함수 — `{ request, spec }` 을 보내 긴 꼴 응답을 받는다. 보내는 도구는 앱 것 그대로. 서버 모드에서는 꼭 준다. 클라이언트 모드는 보지 않는다(브라우저가 센다). |
 | `labelOf?` | `LabelResolver` | 미기재 | 축 값 → 라벨. 없으면 열 선택지 라벨(클라이언트) · 서버가 준 라벨을 쓴다 |
 | `urlSync?` | `boolean` | `true` | 표 정의에 `urlSync` 가 켜져 있으면 바꾼 깊이 · 갈래와 `onSpecChange` 로 편집하는 명세를 주소(`pv`)에 싣는다. 한 표에 피벗이 여럿이거나 고정 요약이면 `false` 로 끈다. |
 
-관련: [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotServerFn`](api-kokotable.md#pivotserverfn) · [`LabelResolver`](api-engine.md#labelresolver)
+관련: [`PivotDisplay`](api-kokotable.md#pivotdisplay) · [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotServerFn`](api-kokotable.md#pivotserverfn) · [`LabelResolver`](api-engine.md#labelresolver)
 
 ### `cascade`
 
@@ -1581,7 +1625,7 @@ function cascade<V, P = V>(spec: { dependsOn: string; items: CascadeItems<V, P> 
 
 ### `conditions`
 
-함수 · `packages/core/src/options/conditions.ts` · 안내: [구조 값 필터 › 요청에 들어가는 값](guides/filters-structured.md#요청에-들어가는-값)
+함수 · `packages/core/src/options/conditions.ts` · 안내: [피벗 설정 패널 › 집계 기준을 바꾸지 않고 이름과 단위 바꾸기](guides/pivot-panel.md#집계-기준을-바꾸지-않고-이름과-단위-바꾸기)
 
 표의 요청에서 행을 거르는 조건만 꺼낸다 — 피벗 · 집계 · 내보내기가 표와 같은 행을 보게 한다.
 쪽이 바뀌거나 정렬해도 값이 같아서 캐시 키로 써도 다시 세지 않는다.

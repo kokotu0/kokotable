@@ -2441,6 +2441,7 @@ interface UsePivotConfigReturn
 | `remove` | `(axis: PivotAxisName, index: number) => void` | 해당 없음 (필수) | 축에서 단계 하나를 뺀다. |
 | `move` | `(axis: PivotAxisName, from: number, to: number) => void` | 해당 없음 (필수) | 축 안에서 단계의 순서를 바꾼다. |
 | `setField` | `(axis: PivotAxisName, index: number, source: string) => void` | 해당 없음 (필수) | 단계의 필드를 바꾼다. |
+| `setAxisDisplay` | `(axis: PivotAxisName, index: number, display: PivotColumnSpec["display"]) => void` | 해당 없음 (필수) | 단계의 표시 형식만 바꾼다. `undefined`면 필드 기본값으로 돌아간다. |
 | `setAxisFilter` | `(axis: PivotAxisName, index: number, filter: PivotColumnSpec["filter"]) => void` | 해당 없음 (필수) | 단계의 값 거르기를 바꾼다. `undefined` 면 지운다. |
 | `canMoveField` | `(from: PivotAxisName \| "values", index: number, to: PivotAxisName \| "values") => boolean` | 해당 없음 (필수) | `moveField` 로 그 구역에 놓을 수 있는가 — 마지막 값, 계산 값, 이미 쓴 필드는 옮기지 못한다 |
 | `moveField` | `(from: PivotAxisName \| "values", index: number, to: PivotAxisName \| "values", position?: number) => void` | 해당 없음 (필수) | 행 · 열 · 값 사이로 옮긴다. `position` 이 없으면 맨 뒤. |

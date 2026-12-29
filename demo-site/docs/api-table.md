@@ -85,6 +85,8 @@
 | <a id="pivotfield"></a>`PivotField` | [참조](api-table-props.md#pivotfield) |
 | <a id="pivotheadercontext"></a>`PivotHeaderContext` | [참조](api-table-props.md#pivotheadercontext) |
 | <a id="pivotoutputoptions"></a>`PivotOutputOptions` | [참조](api-table-props.md#pivotoutputoptions) |
+| <a id="pivotresultconditions"></a>`PivotResultConditions` | [참조](api-table-components.md#pivotresultconditions) |
+| <a id="pivotresultconditionsprops"></a>`PivotResultConditionsProps` | [참조](api-table-props.md#pivotresultconditionsprops) |
 | <a id="pivotseriescolor"></a>`PivotSeriesColor` | [참조](api-table-props.md#pivotseriescolor) |
 | <a id="pivotserverfn"></a>`PivotServerFn` | [참조](api-table-props.md#pivotserverfn) |
 | <a id="pivotspec"></a>`PivotSpec` | [참조](api-table-props.md#pivotspec) |

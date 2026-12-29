@@ -88,6 +88,57 @@ async fn pivot_month_axis_and_metadata() {
 }
 
 #[tokio::test]
+async fn pivot_attributes_use_page_keys_not_aliases_and_preserve_facts() {
+    use kokotable_server::{ColumnTransform, TableQueryOptions};
+    use std::collections::HashMap;
+
+    let db = seeded().await;
+    let orders = support::tables().into_iter().find(|t| t.name == "orders").unwrap();
+    let mut body: PivotBody = serde_json::from_value(json!({"spec": {
+        "axes": [[{"source":"idx"}], [{"source":"created_at","transform":"month","alias":"period"}]],
+        "values": [{"agg":"SUM","source":"amount"}], "subtotals":true,
+        "group_pagination":{"enabled":true,"page_size":2,"page":1}
+    }}))
+    .unwrap();
+    let plain = serde_json::to_value(run_pivot(&db, &orders, &body.spec, None).await.unwrap()).unwrap();
+    assert_eq!(plain["dimensions"][0]["values"][0], json!({"raw":1,"label":"1"}));
+    let mut calls = Vec::new();
+    let mut wire = TableQueryOptions::default()
+        .run_pivot_with_attributes(&db, &orders, &body.spec, None, async |source, transform, keys| {
+            calls.push((source.to_owned(), transform, keys.to_vec()));
+            let fields = json!({"code":source,"active":true,"rank":0.5,"note":null});
+            Ok(HashMap::from([(json!(1), fields.as_object().unwrap().clone()), (json!(99), Default::default())]))
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        calls,
+        vec![
+            ("idx".into(), ColumnTransform::None, vec![json!(1), json!(2)]),
+            ("created_at".into(), ColumnTransform::Month, vec![json!(1)])
+        ]
+    );
+    for (i, source) in ["idx", "created_at"].iter().enumerate() {
+        let fields = wire["dimensions"][i]["values"][0].as_object_mut().unwrap().remove("attributes");
+        assert_eq!(fields, Some(json!({"code":source,"active":true,"rank":0.5,"note":null})));
+    }
+    assert_eq!(wire, plain);
+
+    let invalid = TableQueryOptions::default()
+        .run_pivot_with_attributes(&db, &orders, &body.spec, None, async |_, _, _| {
+            Ok(HashMap::from([(json!(1), serde_json::from_value(json!({"bad":[]})).unwrap())]))
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(invalid.status, 500);
+    body.spec.axes.0[0].alias = Some("period".into());
+    TableQueryOptions::default()
+        .run_pivot_with_attributes(&db, &orders, &body.spec, None, async |_, _, _| panic!("겹친 이름"))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn pivot_subtotals_add_exact_vertex_facts() {
     let db = seeded().await;
     let tables = support::tables();

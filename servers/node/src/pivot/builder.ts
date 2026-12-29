@@ -6,12 +6,12 @@ import { prepareScope } from "../query/builder.js";
 import { category } from "../query/filters/common.js";
 import { listValues } from "../query/filters/list.js";
 import { readNumber, rejectUncastable } from "../query/filters/number.js";
-import type { Field, Scope, RunOptions } from "../query/scope.js";
+import type { Field, Scope } from "../query/scope.js";
 import { assertContract, normalizeRequest, type SourceRequest } from "../request.js";
 import { toNumberValue } from "../serialize.js";
 import type { ColumnType, KokoTableOptions } from "../table.js";
 import { TRANSFORMS, dimensionLabel, dimensionValue, transformSql } from "./transforms.js";
-import type { AggFunc, PivotColumnSpec, PivotSpec, PivotRequestBody, PivotFact, PivotLongResult } from "./types.js";
+import type { AggFunc, DimensionAttributes, PivotColumnSpec, PivotSpec, PivotRequestBody, PivotFact, PivotLongResult, PivotRunOptions } from "./types.js";
 
 const AGG_FUNCS: AggFunc[] = ["SUM", "COUNT", "AVG", "MIN", "MAX", "COUNT_DISTINCT"];
 
@@ -120,11 +120,22 @@ function validatePivotBody(body: unknown): { request: SourceRequest; spec: Pivot
   return { request: normalizeRequest(request ?? {}), spec: typed };
 }
 
+function checkedAttributes(fields: DimensionAttributes): DimensionAttributes {
+  if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw new TypeError("attributes는 객체여야 합니다");
+  const entries = Object.entries(fields);
+  for (const [, value] of entries) {
+    if (value !== null && typeof value !== "string" && typeof value !== "boolean" && !Number.isFinite(value)) {
+      throw new TypeError("attributes 값은 JSON 스칼라여야 합니다");
+    }
+  }
+  return Object.fromEntries(entries);
+}
+
 /**
  * 피벗 — 소스 요청(필터 · 전역 검색 · 가상 열)을 지난 행을 axes 의 모든 칸으로 묶어 값마다 집계한다(long 모양).
- * 쪽은 자르지 않는다(전체 모집단). 축 · 값 열도 클라이언트 경로라 표와 같은 허용 정책을 지난다.
+ * 표의 쪽 설정은 무시한다. 축 · 값 열도 클라이언트 경로라 표와 같은 허용 정책을 지난다.
  */
-export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: PivotRequestBody | unknown, options: RunOptions = {}): Promise<PivotLongResult> {
+export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: PivotRequestBody | unknown, options: PivotRunOptions = {}): Promise<PivotLongResult> {
   if (body === undefined || body === null) throw badRequest("요청 본문은 JSON 이어야 한다");
   const { request, spec } = validatePivotBody(body);
   // 피벗은 원본 행을 한 쪽도 요청하지 않는다. 표의 쪽 크기 상한과 무관하게 필터 상한만 검사한다.
@@ -243,7 +254,7 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
     }
   }
 
-  const dimensions = dims.map((dim) => {
+  const dimensions: PivotLongResult["dimensions"] = dims.map((dim) => {
     const seen = [...new Set(facts.map((fact) => fact.dim_values[dim.name]))];
     return {
       source: dim.name,
@@ -254,6 +265,18 @@ export async function runPivot(db: Kysely<any>, table: KokoTableOptions, body: P
     };
   });
   const totalRow = await scope.base().select(sql`COUNT(*)`.as("n")).executeTakeFirst();
+  if (options.dimensionAttributesLoader) {
+    for (const [i, dim] of dims.entries()) {
+      const { values } = dimensions[i]!;
+      // 요청이 만든 가상 열이나 결과 이름이 겹친 축은 조회 키로 쓰지 않는다.
+      if (!values.length || scope.virtuals.has(dim.axis.source) || dims.some((other) => other !== dim && other.name === dim.name)) continue;
+      const attributes = await options.dimensionAttributesLoader(dim.axis.source, dim.transform, values.map((v) => v.raw));
+      for (const value of values) {
+        const fields = attributes.get(value.raw);
+        if (fields !== undefined) value.attributes = checkedAttributes(fields);
+      }
+    }
+  }
   return {
     dimensions,
     values_meta: uniqueValues.map((value) => ({

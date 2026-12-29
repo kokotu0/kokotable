@@ -9,8 +9,8 @@ use serde_json::Value;
 
 use super::transforms::{dimension_label, transform_expr, transform_fits};
 use super::types::{
-    AggFunc, ColumnSpec, DimensionMeta, DimensionValue, Fact, INVALID_SPEC, PivotLongResult, PivotSpec, SortDirection,
-    ValueMeta,
+    AggFunc, ColumnSpec, ColumnTransform, DimensionMeta, DimensionValue, Fact, INVALID_SPEC, PivotLongResult,
+    PivotSpec, SortDirection, ValueMeta,
 };
 use crate::db::{Db, Dialect, Hint};
 use crate::errors::TableError;
@@ -20,7 +20,8 @@ use crate::query::filters::common::py_str;
 use crate::query::{Ctx, Target, custom};
 use crate::serialize::hint_for;
 use crate::table::{ColumnType, Table};
-use crate::{SourceRequest, TableQueryOptions};
+use crate::{DimensionAttributes, SourceRequest, TableQueryOptions};
+use std::collections::HashMap;
 
 const NUMBER_AGGS: [AggFunc; 6] =
     [AggFunc::Sum, AggFunc::Count, AggFunc::Avg, AggFunc::Min, AggFunc::Max, AggFunc::CountDistinct];
@@ -198,6 +199,49 @@ impl TableQueryOptions {
         let mut ctx = Ctx::new(table, db.dialect());
         ctx.sqlite_datetime_micros = self.sqlite_datetime_micros;
         execute(db, ctx, spec, request).await
+    }
+
+    /// 집계가 끝난 뒤 앱이 허용한 표시 속성을 붙여 JSON 응답을 만든다.
+    /// `load(원본 열, 변환, 이번 쪽의 고유 값)`은 값별 속성 맵을 돌려준다. 별도 조회 권한은 앱이 확인한다.
+    /// 요청이 만든 가상 열과 결과 이름이 겹친 축은 조회하지 않는다.
+    pub async fn run_pivot_with_attributes(
+        self,
+        db: &Db,
+        table: &Table,
+        spec: &PivotSpec,
+        request: Option<&SourceRequest>,
+        mut load: impl AsyncFnMut(
+            &str,
+            ColumnTransform,
+            &[Value],
+        ) -> Result<HashMap<Value, DimensionAttributes>, TableError>,
+    ) -> Result<Value, TableError> {
+        let result = self.run_pivot(db, table, spec, request).await?;
+        let mut wire = serde_json::to_value(&result).map_err(|e| TableError::internal("피벗 응답 변환 오류", e))?;
+        drop(result.facts);
+        let columns = spec.axes.0.iter().chain(&spec.axes.1);
+        for (i, (column, dim)) in columns.zip(&result.dimensions).enumerate() {
+            if dim.values.is_empty()
+                || request.is_some_and(|r| r.virtual_columns.contains_key(&column.source))
+                || result.dimensions.iter().filter(|d| d.source == dim.source).count() != 1
+            {
+                continue;
+            }
+            let keys: Vec<_> = dim.values.iter().map(|v| v.raw.clone()).collect();
+            let mut attributes = load(&column.source, column.transform, &keys).await?;
+            for (j, key) in keys.iter().enumerate() {
+                if let Some(fields) = attributes.remove(key) {
+                    if fields.values().any(|v| v.is_array() || v.is_object()) {
+                        return Err(TableError::internal(
+                            "피벗 표시 속성 오류",
+                            "attributes 값은 JSON 스칼라여야 합니다",
+                        ));
+                    }
+                    wire["dimensions"][i]["values"][j]["attributes"] = Value::Object(fields);
+                }
+            }
+        }
+        Ok(wire)
     }
 }
 

@@ -276,6 +276,44 @@ describe("피벗", () => {
     axes: [[{ source: "region" }], [{ source: "status" }]],
     values: [{ agg: "SUM", source: "amount", aggs: ["SUM"] }],
   };
+  it("표시 속성은 이번 쪽의 원본 열과 변환 값으로만 읽고 집계와 키는 보존한다", async () => {
+    const body = { spec: {
+      ...spec, subtotals: true, group_pagination: { enabled: true, page: 1, page_size: 2 },
+      axes: [[{ source: "idx" }], [{ source: "created_at", transform: "month", alias: "period" }]],
+    } };
+    const plain = await runPivot(seeded.db, orders, body);
+    expect(plain.dimensions[0]!.values).toEqual([{ raw: 1, label: "1" }, { raw: 2, label: "2" }]);
+    const calls: unknown[] = [];
+    const wire = await runPivot(seeded.db, orders, body, {
+      async dimensionAttributesLoader(source, transform, keys) {
+        calls.push([source, transform, keys]);
+        const fields = { code: source, active: false, rank: 0.5, note: null };
+        return new Map([[1, fields], [99, fields]]);
+      },
+    });
+    expect(calls).toEqual([["idx", "none", [1, 2]], ["created_at", "month", [1]]]);
+    for (const [i, source] of ["idx", "created_at"].entries()) {
+      const value = wire.dimensions[i]!.values[0]!;
+      expect(value.attributes).toEqual({ code: source, active: false, rank: 0.5, note: null });
+      delete value.attributes;
+    }
+    expect(wire).toStrictEqual(plain);
+  });
+  it("이름이 겹친 축과 요청의 가상 열은 속성을 조회하지 않는다", async () => {
+    const body = {
+      request: { virtualColumns: { vc: { expr: "{amount} / 4", type: "number" } } },
+      spec: { ...spec, axes: [[{ source: "idx", alias: "status" }, { source: "vc" }], [{ source: "status" }]] },
+    };
+    const wire = await runPivot(seeded.db, orders, body, { dimensionAttributesLoader() { throw new Error("조회 금지"); } });
+    expect(wire).toStrictEqual(await runPivot(seeded.db, orders, body));
+  });
+  it("표시 속성 값은 JSON 스칼라만 받는다", async () => {
+    for (const bad of [{}, [], Infinity, NaN]) {
+      await expect(runPivot(seeded.db, orders, { spec }, {
+        dimensionAttributesLoader: (_, __, keys) => new Map([[keys[0], { bad: bad as number }]]),
+      })).rejects.toThrow(/attributes/);
+    }
+  });
   it("표의 쪽 크기 상한은 피벗에 걸리지 않고 필터 상한은 유지된다", async () => {
     const body = { request: {}, spec: { ...spec, values: [{ source: "amount", agg: "SUM" }] } };
     const options = { limits: { maxPageSize: 500, maxTextLength: 2 } };

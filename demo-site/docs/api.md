@@ -30,9 +30,9 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 
 | 진입점 | 이름 수 | 참조 |
 |---|---|---|
-| [`kokotable`](#kokotable) | 110 | [api-kokotable.md](api-kokotable.md) |
-| [`kokotable/engine`](#kokotableengine) | 528 | [api-engine.md](api-engine.md) |
-| [`kokotable/table`](#kokotabletable) | 125 | [api-table.md](api-table.md) |
+| [`kokotable`](#kokotable) | 112 | [api-kokotable.md](api-kokotable.md) |
+| [`kokotable/engine`](#kokotableengine) | 531 | [api-engine.md](api-engine.md) |
+| [`kokotable/table`](#kokotabletable) | 127 | [api-table.md](api-table.md) |
 | [`kokotable/table/virtual`](#kokotabletablevirtual) | 6 | [api-table-virtual.md](api-table-virtual.md) |
 | [`kokotable/renderers/core`](#kokotablerendererscore) | 364 | [api-renderers-core.md](api-renderers-core.md) |
 
@@ -82,6 +82,8 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`PivotColumnRef`](api-kokotable.md#pivotcolumnref) | 타입 | 축 키마다 |  |
 | [`PivotColumnSpec`](api-kokotable.md#pivotcolumnspec) | 타입 | 피벗 축의 한 단계 — 원본 컬럼(`source`)과 값 변환(`transform`, 기본 `"none"`), 키 이름(`alias`)을 정한다. |  |
 | [`PivotDepth`](api-kokotable.md#pivotdepth) | 타입 | 피벗 축마다 |  |
+| [`PivotDisplay`](api-kokotable.md#pivotdisplay) | 타입 | 묶음 키는 그대로 두고 집계 뒤에 축 이름만 바꾼다. |  |
+| [`PivotDisplayOption`](api-kokotable.md#pivotdisplayoption) | 타입 | 피벗 축에서 고를 표시 형식 하나. |  |
 | [`PivotPage`](api-kokotable.md#pivotpage) | 타입 | 앱이 전체 자료를 집계한 뒤 자른 첫 행 축 그룹과 전체 그룹 수. |  |
 | [`PivotPath`](api-kokotable.md#pivotpath) | 타입 | 피벗 축마다 |  |
 | [`PivotResult`](api-kokotable.md#pivotresult) | 타입 | `runClientPivot` 의 결과 — 행 트리 · 열 헤더 트리 · leaf 키 · 값 키 · 총계 · 열 합계를 담는다. | [피벗 페이지 나누기 › 서버가 돌려줄 것](guides/pivot-pages.md#서버가-돌려줄-것) |
@@ -129,7 +131,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`TableUrlSyncOptions`](api-kokotable.md#tableurlsyncoptions) | 타입 | 표 정의의 `urlSync` 객체 꼴 — 주소창 키(기본 `tp`), 다른 스킴의 폴백 디코더, 공유 링크 값 정규화 옵션을 정한다. |  |
 | [`UsePivotOptions`](api-kokotable.md#usepivotoptions) | 타입 | `usePivot` 의 옵션 |  |
 | [`cascade`](api-kokotable.md#cascade) | 함수 | 위아래로 이어진 선택지 — `levels`(한 열이 단계 필드마다 | [종속 필터](guides/filters-cascade.md) |
-| [`conditions`](api-kokotable.md#conditions) | 함수 | 표의 요청에서 행을 거르는 조건만 꺼낸다 | [구조 값 필터 › 요청에 들어가는 값](guides/filters-structured.md#요청에-들어가는-값) |
+| [`conditions`](api-kokotable.md#conditions) | 함수 | 표의 요청에서 행을 거르는 조건만 꺼낸다 | [피벗 설정 패널 › 집계 기준을 바꾸지 않고 이름과 단위 바꾸기](guides/pivot-panel.md#집계-기준을-바꾸지-않고-이름과-단위-바꾸기) |
 | [`createLocalStoragePresetStore`](api-kokotable.md#createlocalstoragepresetstore) | 함수 | localStorage 저장소 — 서버 없이 브라우저에만 남긴다. | [프리셋 · URL · 기억 › 프리셋 — usePresets](guides/presets-url.md#프리셋--usepresets) |
 | [`createMemoryPresetStore`](api-kokotable.md#creatememorypresetstore) | 함수 | 메모리 저장소 — 테스트·스토리·"서버가 아직 없는" 화면용. | [프리셋 · URL · 기억 › 서버에 저장하기](guides/presets-url.md#서버에-저장하기) |
 | [`customOf`](api-kokotable.md#customof) | 함수 | 소비 앱 확장 슬롯(`meta.custom`) 읽기 — 열의 `custom` 에 적은 것. | [열 정의 › 앱에서만 쓰는 정보 — custom](column-definition.md#앱에서만-쓰는-정보--custom) |
@@ -506,6 +508,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`describeRange`](api-engine.md#describerange) | 함수 | 두 경계 — `a ~ b`, 빈 쪽은 `…`, 둘 다 |  |
 | [`describeRelation`](api-engine.md#describerelation) | 함수 | 관계 필터 — 그룹이 전부 "equals 하나" 면 컬럼별 값 묶음, 아니면 그룹 수 |  |
 | [`describeScalar`](api-engine.md#describescalar) | 함수 | 스칼라 하나 — 선택지 라벨 · 예/아니오 · 날짜(`YYYY-MM-DD`) · 객체는 JSON |  |
+| [`displayPivot`](api-engine.md#displaypivot) | 함수 | 집계가 끝난 두 축의 이름과 열 경로만 바꾼다. |  |
 | [`editKindOf`](api-engine.md#editkindof) | 함수 | 편집 입력의 종류 — 준 `kind`, 없으면 데이터 종류와 선택지에서: 참거짓 → `boolean`, 선택지가 있으면 `select`, 숫자 → `number`, 날짜 → `date` · `datetime`, 그 밖 → `text`. |  |
 | [`editOf`](api-engine.md#editof) | 함수 | 편집 선언 읽기 — 없으면 `undefined` |  |
 | [`editOptionsOf`](api-engine.md#editoptionsof) | 함수 | 고르기 편집의 목록 — 열의 선택지("전체" 항목은 뺌, 문구는 `labels` 로 바꿈). |  |
@@ -621,6 +624,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`pivotCellStages`](api-engine.md#pivotcellstages) | 함수 | 피벗 칸 하나의 원본 행 조건 — 행 · 열 축의 맨 위 단계부터의 값으로 요청 꼴 `filterStages` 를 만든다. | [피벗 색칠 · 차트 › 셀을 눌렀을 때 할 일을 직접 정하기](guides/pivot-visuals.md#셀을-눌렀을-때-할-일을-직접-정하기) |
 | [`pivotMatrix`](api-engine.md#pivotmatrix) | 함수 | 표의 머리와 표시 행을 같은 순서로 추출한다. |  |
 | [`pivotParamKey`](api-engine.md#pivotparamkey) | 값 | 표 `urlSync` 의 파라미터 이름 → 피벗 보기 파라미터 이름(`tp` 면 `pv`) |  |
+| [`pivotSpecAtDepth`](api-engine.md#pivotspecatdepth) | 함수 | `depth` 를 적용한 명세 — 축을 그 깊이까지 자르고 `depth` 는 뗀다(두 번 불러도 같다). | [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기) |
 | [`pivotToCsv`](api-engine.md#pivottocsv) | 함수 | 피벗의 머리 단계와 표시 행을 CSV로 내보낸다. | [피벗 설정 패널 › CSV와 복사](guides/pivot-panel.md#csv와-복사) |
 | [`postRequest`](api-engine.md#postrequest) | 함수 | JSON 꼴 `<KokoTable options={{ endpoint: "/api/…" }}>` 의 전송 — 함수를 못 싣는 직렬화 옵션만 주소를 받는다. |  |
 | [`presetToSearchInitial`](api-engine.md#presettosearchinitial) | 함수 | `useTableSearch({ initial })` 에 넘길 검색 초기값 — 마운트 시점에 기본 프리셋을 적용할 때 쓴다. |  |
@@ -655,6 +659,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`selectionSourceFromTable`](api-engine.md#selectionsourcefromtable) | 함수 | TanStack 테이블 인스턴스에서 `SelectionSource` 를 만든다 |  |
 | [`serializeFilterValue`](api-engine.md#serializefiltervalue) | 함수 | 요청에 실을 값 — `operators[op].serialize`, 없으면 그대로 |  |
 | [`serverAggregationKeys`](api-engine.md#serveraggregationkeys) | 함수 | 백엔드가 계산할 수 있는 집계 키 |  |
+| [`serverPivotPageFromLong`](api-engine.md#serverpivotpagefromlong) | 함수 | 앱 서버에서 `toServerSpec(pivotSpecAtDepth(spec))`로 받은 전체 long 응답을 `usePagedPivot`의 한 쪽으로 바꾼다. | [피벗 페이지 나누기 › 전체에서 순위를 매긴 후 쪽 나누기](guides/pivot-pages.md#전체에서-순위를-매긴-후-쪽-나누기) |
 | [`serverPivotResult`](api-engine.md#serverpivotresult) | 함수 | 서버 피벗 응답 → 렌더러가 쓰는 `PivotResult`. |  |
 | [`serverPivotResultFromLong`](api-engine.md#serverpivotresultfromlong) | 함수 | long 형식 서버 피벗 응답 → `PivotResult`. | [서버 피벗 › usePivot 없이 요청하기](guides/pivot-server.md#usepivot-없이-요청하기) |
 | [`sortExpandsToOf`](api-engine.md#sortexpandstoof) | 함수 | 정렬 대체 필드 읽기 — 없으면 `undefined` |  |
@@ -768,9 +773,11 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`PivotCriteria`](api-table-components.md#pivotcriteria) | 컴포넌트 | 집계 조건 · 정렬 · 기간 비교 편집기. |  |
 | [`PivotCriteriaProps`](api-table-props.md#pivotcriteriaprops) | 타입 | 패널은 초안, 결과 머리는 실행한 명세를 넘긴다. |  |
 | [`PivotDocument`](api-table-props.md#pivotdocument) | 타입 | 적용한 명세의 전체 결과를 표 순서로 받은 뒤 파일 또는 미리보기를 만든다. |  |
-| [`PivotField`](api-table-props.md#pivotfield) | 타입 | 피벗 설정에서 고를 거리 하나 — 원본 필드(`id` = `PivotColumnSpec.source`)와 이름, 값 종류. |  |
+| [`PivotField`](api-table-props.md#pivotfield) | 타입 | 피벗 설정에서 고를 거리 하나 — 원본 필드(`id` = `PivotColumnSpec.source`)와 이름, 값 종류. | [피벗 설정 패널 › 집계 기준을 바꾸지 않고 이름과 단위 바꾸기](guides/pivot-panel.md#집계-기준을-바꾸지-않고-이름과-단위-바꾸기) |
 | [`PivotHeaderContext`](api-table-props.md#pivotheadercontext) | 타입 | 생성된 결과의 값 머리. | [피벗 › 피벗 표 꾸미기 — PivotTable](guides/pivot.md#피벗-표-꾸미기--pivottable) |
 | [`PivotOutputOptions`](api-table-props.md#pivotoutputoptions) | 타입 | 전체 출력 동작. |  |
+| [`PivotResultConditions`](api-table-components.md#pivotresultconditions) | 컴포넌트 | 이름 · 개수 · 수치 조건을 한 자리에서 고친다. |  |
+| [`PivotResultConditionsProps`](api-table-props.md#pivotresultconditionsprops) | 타입 | 결과 조건 편집에 사용하는 명세, 결과 열, 필드와 변경 콜백. |  |
 | [`PivotSeriesColor`](api-table-props.md#pivotseriescolor) | 타입 | 계열 색 — 없으면 `--koko-chart-1`…`8`(기본은 색각 이상에도 이웃끼리 구분되는 여덟 색), 그 뒤는 회색 |  |
 | [`PivotServerFn`](api-table-props.md#pivotserverfn) | 타입 | `kokotable`과 같은 선언입니다. 서버 피벗을 묻는 함수 — 표와 같은 조건과 피벗 명세를 받아 긴 꼴 응답을 돌려준다 | [서버 피벗 › 2. React에서 연결하기](guides/pivot-server.md#2-react에서-연결하기) |
 | [`PivotSpec`](api-table-props.md#pivotspec) | 타입 | `kokotable`과 같은 선언입니다. 피벗 명세 — 두 축(`axes`) · 값(`values`) · HAVING · 열 상한을 담고, 공통 서버 요청에는 지원하는 항목만 담는다. | [피벗 › 행 · 열 · 값 정하기 — PivotSpec](guides/pivot.md#행--열--값-정하기--pivotspec) |
@@ -807,7 +814,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`TopFilterLayout`](api-table-components.md#topfilterlayout) | 컴포넌트 · 값 | 필터 / 본문 / 쪽 나눔을 세로로 쌓는다. | [필터 구역 배치 › 화면의 다른 곳에 놓기 — TableRoot](guides/filter-layout.md#화면의-다른-곳에-놓기--tableroot) |
 | [`TopFilterLayoutProps`](api-table-props.md#topfilterlayoutprops) | 타입 | 표 위에 놓는 검색 조건과 본문 배치 설정. | [필터 구역 배치 › 옆 패널 폭](guides/filter-layout.md#옆-패널-폭) |
 | [`cascade`](api-table-helpers.md#cascade) | 함수 | `kokotable`과 같은 선언입니다. 위아래로 이어진 선택지 — `levels`(한 열이 단계 필드마다 | [종속 필터](guides/filters-cascade.md) |
-| [`conditions`](api-table-helpers.md#conditions) | 함수 | `kokotable`과 같은 선언입니다. 표의 요청에서 행을 거르는 조건만 꺼낸다 | [구조 값 필터 › 요청에 들어가는 값](guides/filters-structured.md#요청에-들어가는-값) |
+| [`conditions`](api-table-helpers.md#conditions) | 함수 | `kokotable`과 같은 선언입니다. 표의 요청에서 행을 거르는 조건만 꺼낸다 | [피벗 설정 패널 › 집계 기준을 바꾸지 않고 이름과 단위 바꾸기](guides/pivot-panel.md#집계-기준을-바꾸지-않고-이름과-단위-바꾸기) |
 | [`copyToClipboard`](api-table-helpers.md#copytoclipboard) | 함수 | 클립보드 복사 — 메뉴 항목의 `ctx.copy(text)`. | [내보내기 › 클립보드](guides/export.md#클립보드) |
 | [`defineCellRenderer`](api-table-helpers.md#definecellrenderer) | 함수 | 정의 헬퍼 — `T` 를 고정해 `ctx.row` 가 좁혀진다 | [덮어쓰기와 확장 › 셀 · 집계 · 내보내기 늘리기](customization.md#셀--집계--내보내기-늘리기) |
 | [`defineColumns`](api-table-helpers.md#definecolumns) | 함수 | `kokotable`과 같은 선언입니다. 열 배열을 표 열 정의로 만든다. | [계산 열 › 목록의 값을 하나로 줄이기 — reduce](guides/computed-columns.md#목록의-값을-하나로-줄이기--reduce) |
@@ -929,7 +936,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`PivotCollapseMode`](api-renderers-core.md#pivotcollapsemode) | 타입 | 피벗 시작 접힘 모드 — `"none"` 전부 펼침 · `"all"` 전부 접힘 · 숫자면 그 깊이까지만 펼친다 |  |
 | [`PivotConfigOption`](api-renderers-core.md#pivotconfigoption) | 타입 | 선택지 하나 |  |
 | [`PivotExecutionMode`](api-renderers-core.md#pivotexecutionmode) | 타입 | 피벗을 직접 실행할지(`manual`), 입력이 바뀌면 자동 실행할지(`auto`) 정한다. |  |
-| [`PivotField`](api-renderers-core.md#pivotfield) | 타입 | 피벗 설정에서 고를 거리 하나 — 원본 필드(`id` = `PivotColumnSpec.source`)와 이름, 값 종류. |  |
+| [`PivotField`](api-renderers-core.md#pivotfield) | 타입 | 피벗 설정에서 고를 거리 하나 — 원본 필드(`id` = `PivotColumnSpec.source`)와 이름, 값 종류. | [피벗 설정 패널 › 집계 기준을 바꾸지 않고 이름과 단위 바꾸기](guides/pivot-panel.md#집계-기준을-바꾸지-않고-이름과-단위-바꾸기) |
 | [`PivotFieldType`](api-renderers-core.md#pivotfieldtype) | 타입 | 피벗 필드의 값 종류 — 집계 함수 · 축 변환 선택지를 이것으로 고른다(`AGG_FUNCS_BY_TYPE` · `TRANSFORMS_BY_TYPE`). |  |
 | [`PivotFormatContext`](api-renderers-core.md#pivotformatcontext) | 타입 | `formatValue` 가 받는 맥락 — 금액·수량·개수를 다르게 쓰려면 어느 칸인지 알아야 한다 |  |
 | [`PivotHavingItem`](api-renderers-core.md#pivothavingitem) | 타입 | 집계 조건 하나 |  |

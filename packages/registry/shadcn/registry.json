@@ -493,6 +493,11 @@
           "target": "components/kokotable/pivot-conditions.tsx"
         },
         {
+          "path": "pivot/PivotResultConditions.tsx",
+          "type": "registry:component",
+          "target": "components/kokotable/pivot-result-conditions.tsx"
+        },
+        {
           "path": "pivot/PivotCriteria.tsx",
           "type": "registry:component",
           "target": "components/kokotable/pivot-criteria.tsx"

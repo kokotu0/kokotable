@@ -1,6 +1,6 @@
 # kokotable/table — 컴포넌트
 
-`kokotable/table`에서 가져오는 이름 38개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotabletable)을 보세요.
+`kokotable/table`에서 가져오는 이름 39개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotabletable)을 보세요.
 
 앱 코드가 한 import 줄로 쓰는 이름입니다. 표 만들기(`defineColumns` · `useKokoTable`), `KokoProvider` · `KokoTable` · `TableRoot`, 자리에 놓는 부품이 여기 있습니다. 키트 모양은 `KokoProvider`의 `renderer`에 `kokotable/renderers/<키트>`의 렌더러(`muiRenderer` 등)를 넘겨 고릅니다. 안내: [KokoTable props](guides/table-screen.md) · [덮어쓰기와 확장](customization.md) · [테마](theming.md).
 
@@ -601,6 +601,7 @@ function PivotConfigPanel<T extends RowData>(props: PivotConfigPanelProps<T>): J
 | `props.className?` | `string \| undefined` | 미기재 | 패널에 더할 class. |
 | `props.criteria?` | `boolean \| undefined` | 미기재 | 특정 열·합계 조건, 우선순위 정렬과 기간 비교를 편집한다. |
 | `props.result?` | `PivotResult \| undefined` | 미기재 | 적용된 결과의 열 선택지. 없으면 pivot.result를 쓴다. |
+| `props.conditions?` | `"result" \| "classic" \| "panel" \| undefined` | `"classic"` | 기본은 기존의 개별 입력. panel은 결과 조건을 한곳에 모으고, result는 PivotView 등의 결과 화면에서 고친다. |
 
 반환: `JSX.Element`
 
@@ -629,6 +630,30 @@ function PivotCriteria(props: PivotCriteriaProps): JSX.Element
 반환: `JSX.Element`
 
 관련: [`PivotCriteriaProps`](api-table-props.md#pivotcriteriaprops)
+
+### `PivotResultConditions`
+
+컴포넌트 · `packages/table/pivot/PivotResultConditions.tsx`
+
+이름 · 개수 · 수치 조건을 한 자리에서 고친다. 적용하기 전에는 표 명세를 건드리지 않는다.
+
+```ts
+function PivotResultConditions(props: PivotResultConditionsProps): JSX.Element | null
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `props` | `PivotResultConditionsProps` | 해당 없음 (필수) | 속성은 [`PivotResultConditionsProps`](api-table-props.md#pivotresultconditionsprops) |
+| `props.spec` | `PivotSpec` | 해당 없음 (필수) | 설명 미기재 |
+| `props.onSpecChange` | `(next: PivotSpec) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `props.result?` | `PivotResult \| undefined` | 미기재 | 설명 미기재 |
+| `props.fields?` | `readonly PivotField[] \| undefined` | 미기재 | 설명 미기재 |
+| `props.valueLabels?` | `Record<string, string> \| undefined` | 미기재 | 설명 미기재 |
+| `props.className?` | `string \| undefined` | 미기재 | 설명 미기재 |
+
+반환: `JSX.Element \| null`
+
+관련: [`PivotResultConditionsProps`](api-table-props.md#pivotresultconditionsprops)
 
 ### `PivotTable`
 
@@ -668,6 +693,7 @@ function PivotView<T extends RowData>(props: PivotViewProps<T>): JSX.Element
 | `props.table?` | `KokoTableInstance<T> \| undefined` | 미기재 | 값 · 축 이름을 읽을 표(열 머리) — `fields` 를 주면 그것이 이긴다 |
 | `props.detailTable?` | `KokoTableOptions<T> \| undefined` | 미기재 | 원본 표 옵션. 누른 칸의 조건을 현재 표 검색 뒤에 추가한다. |
 | `props.fields?` | `readonly PivotField[] \| undefined` | 미기재 | 값과 축의 이름을 찾을 필드 목록. |
+| `props.resultConditions?` | `boolean \| undefined` | 미기재 | 표 위에서 이름·집계값·순위 조건을 한곳에서 고친다. |
 | `props.view?` | `PivotViewMode \| undefined` | 미기재 | 보기 — 주면 제어 |
 | `props.defaultView?` | `PivotViewMode \| undefined` | `"table"` | 처음 보기. |
 | `props.onViewChange?` | `((view: PivotViewMode) => void) \| undefined` | 미기재 | 표와 차트를 바꿨을 때. |

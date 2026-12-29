@@ -17,9 +17,11 @@ import { useKokoApp } from "../options/appDefaults";
 import { conditions, type TableConditions } from "../options/conditions";
 import { bundleOf, useSameList } from "../options/instance";
 import type { KokoTableInstance } from "../options/types";
-import { axisKeyOf, valueKeyOf, contractAggOf, expandPivotSpec, pivotAxisLabel, underParent, valuesByKey } from "./axes";
+import { withValueFormats } from "./finishPivot";
+import { displayPivot } from "./displayFormat";
+import { withoutDisplay, axisKeyOf, valueKeyOf, contractAggOf, expandPivotSpec, pivotAxisLabel, underParent, valuesByKey } from "./axes";
 import {
-  type PivotShowAs, pivotSpecAtDepth, runClientPivot, type PivotAggFunc, type PivotColumnSpec, type PivotDepth, type PivotPath, type PivotResult, type PivotSpec,
+  type PivotDisplay, type PivotShowAs, pivotSpecAtDepth, runClientPivot, type PivotAggFunc, type PivotColumnSpec, type PivotDepth, type PivotPath, type PivotResult, type PivotSpec,
 } from "./runClientPivot";
 import { TRANSFORM_LABELS, transformedLabel, type ColumnTransform } from "./transforms";
 import { createLabelResolver } from "../columns/labels";
@@ -40,6 +42,8 @@ export type PivotServerFn = (
 
 /** `usePivot` 의 옵션 */
 export interface UsePivotOptions {
+  /** 패널과 같은 필드 선언. 표시 선택만 바꿀 때는 집계하거나 서버에 다시 묻지 않는다. */
+  fields?: readonly { id: string; display?: PivotDisplay }[];
   /** 분석 설정과 결과 머리에서 같은 명세를 쓰려면 설정의 갱신 함수를 준다. */
   onSpecChange?(spec: PivotSpec): void;
   /**
@@ -172,7 +176,7 @@ export function usePivot<T extends RowData>(
   if (local && local.key !== inputKey) setLocal(undefined);
   const input = !options.onSpecChange && local?.key === inputKey ? local.spec : linkedSpec ?? spec;
   const change = options.onSpecChange ?? ((next: PivotSpec) => setLocal({ key: inputKey, spec: next }));
-  spec = expandPivotSpec(input);
+  spec = withoutDisplay(expandPivotSpec(input));
   const where = conditions(table.request);
   // 깊이 · 경로 — 명세의 depth · path 로 시작하고, 축이 바뀐 명세가 오면 다시 그것으로
   const axesKey = stableKey([spec.axes, spec.depth, spec.path]);
@@ -232,7 +236,7 @@ export function usePivot<T extends RowData>(
   const openLink = (link: ReturnType<typeof readLink>) => {
     const next = options.onSpecChange && link?.spec;
     if (next && stableKey(next) !== inputKey) setLinkedSpec(next);
-    setViewState(start(link, next ? expandPivotSpec(next) : spec));
+    setViewState(start(link, next ? withoutDisplay(expandPivotSpec(next)) : spec));
   };
   useLayoutEffect(() => {
     const link = hydrating ? readLink() : undefined;
@@ -287,7 +291,15 @@ export function usePivot<T extends RowData>(
       }),
     };
     try {
-      if (asked) return { data: { result: serverPivotResultFromLong(asked.response, asked.view, labels), where: asked.where, view: asked.view, steps: asked.steps } };
+      if (asked) {
+        // 페이지의 상위 N개를 전체의 상위 N개로 보여 주지 않는다.
+        const { response, view: requested } = asked;
+        if (response.total_row_groups != null && (requested.topN || requested.having?.length || requested.valueFilters?.length ||
+          requested.axes.some(axis => axis.some(a => a.filter?.text || a.filter?.topN)))) {
+          throw new Error("[kokotable] usePivot: 결과 조건에는 페이지로 나누지 않은 전체 집계가 필요합니다. 서버에서 조건을 처리하고 쪽을 나누려면 usePagedPivot을 사용하세요.");
+        }
+        return { data: { result: serverPivotResultFromLong(response, requested, labels), where: asked.where, view: requested, steps: asked.steps } };
+      }
       if (!rows) return {};
       const { now, globalFilterFields } = definition;
       const matched = filterAndSortRows(rows, columns, where, { now, globalFilterFields });
@@ -308,7 +320,7 @@ export function usePivot<T extends RowData>(
   const shownSteps = shown?.steps ?? state.path;
   // 차트는 렌더마다 부를 수 있다 — 같은 결과 · 값 · 모양 · 축이면 다시 만들지 않는다
   const chartMemo = useRef<{ data: unknown; plans: Map<string, PivotChartPlan>; keys?: { rows: Map<string, unknown[]>; columns: Map<string, unknown[]> } }>({ data: undefined, plans: new Map() });
-  if (chartMemo.current.data !== shown) chartMemo.current = { data: shown, plans: new Map() };
+
   // 칸마다 부르는 cellFilter 가 트리를 다시 훑지 않게 결과마다 한 번
   const keyMaps = () => {
     const memo = chartMemo.current;
@@ -316,9 +328,17 @@ export function usePivot<T extends RowData>(
     return memo.keys!;
   };
   // 열 순서는 다시 세지 않고 받은 결과만 재배치한다. 명세를 렌더마다 새로 만드는 앱에서도 같은 결과 객체를 준다
+  const displayKey = stableKey([input.axes.map(axis => axis.map(a => a.display)), input.values.map(v => v.format)]);
+  const presented = useMemo(() => {
+    if (!shown) return undefined;
+    if (shown.view.values.length !== input.values.length || shown.view.values.some((v, i) => valueKeyOf(v) !== valueKeyOf(input.values[i]!))) return shown.result;
+    const formatted = withValueFormats(shown.result, input, columns);
+    return options.fields ? displayPivot(formatted, input, options.fields) : formatted;
+  }, [shown, displayKey, columns, options.fields]);
+  if (chartMemo.current.data !== presented) chartMemo.current = { data: presented, plans: new Map() };
   const orderKey = stableKey(input.columnOrder);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const result = useMemo(() => shown && orderPivotColumns(shown.result, { ...spec, columnOrder: input.columnOrder }), [shown, orderKey]);
+  const result = useMemo(() => presented && orderPivotColumns(presented, { ...spec, columnOrder: input.columnOrder }), [presented, orderKey]);
   const error = (query.error ?? counted.error) as Error | undefined;
   const status = error !== undefined ? "error" : shown === undefined ? "loading" : query.isFetching || !ready ? "refreshing" : "ready";
   return {
@@ -345,7 +365,7 @@ export function usePivot<T extends RowData>(
       if (!shown) return undefined;
       const key = stableKey([valueKey, options.mark, options.x ?? "rows"]);
       let plan = chartMemo.current.plans.get(key);
-      if (!plan) chartMemo.current.plans.set(key, plan = planChart(shown.result, shown.view, { ...options, valueKey, bucketLabel }));
+      if (!plan) chartMemo.current.plans.set(key, plan = planChart(presented ?? shown.result, shown.view, { ...options, valueKey, bucketLabel }));
       return plan;
     },
     cellFilter: (rowKey, leafKey) => {
@@ -431,7 +451,7 @@ export function toServerSpec(spec: PivotSpec): PivotSpec {
     rest.having = rest.having.filter(c => c.valueKey === undefined);
     if (!rest.having.length) delete rest.having;
   }
-  const wireAxis = (steps: PivotColumnSpec[]) => steps.map(({ hierarchy: _hierarchy, filter: _filter, ...step }) => step);
+  const wireAxis = (steps: PivotColumnSpec[]) => steps.map(({ hierarchy: _hierarchy, filter: _filter, display: _display, ...step }) => step);
   rest.axes = [wireAxis(rest.axes[0]), wireAxis(rest.axes[1])];
   const upper = <S extends { agg: PivotAggFunc }>(item: S): S => ({ ...item, agg: contractAggOf(item.agg) });
   // 고유 개수는 칸끼리 접을 수 없다 — 소계 · 총계 꼭짓점을 원본에서 다시 세어 받는다

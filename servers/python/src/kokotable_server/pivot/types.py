@@ -6,10 +6,10 @@ Pivot 쿼리 빌더에서 사용하는 모든 타입, Enum, Schema 정의
 
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import Any, Dict, Generic, List, Literal, Optional, Tuple, TypedDict, TypeVar
+from typing import Annotated, Any, Dict, Generic, List, Literal, Optional, Tuple, TypedDict, TypeVar
 
 from kokotable_server.request import NonNegativeInteger
-from pydantic import BaseModel, Field, StrictBool, model_serializer, model_validator
+from pydantic import BaseModel, Field, StrictBool, StrictInt, StrictStr, model_serializer, model_validator
 from sqlalchemy.sql.expression import CTE
 from sqlmodel import Session
 
@@ -369,11 +369,24 @@ class PivotSpec(BaseModel):
 # ============================================================
 
 
+DimensionAttributes = Dict[
+    StrictStr, StrictStr | StrictInt | Annotated[float, Field(strict=True, allow_inf_nan=False)] | StrictBool | None
+]
+
+
 class DimensionValue(BaseModel):
-    """Dimension 의 단일 distinct 값 (raw + 표시 레이블)"""
+    """차원에서 한 번씩만 싣는 값과 표시 정보."""
 
     raw: Any = Field(description="원시값 (int / str / ...)")
     label: str = Field(description="표시 레이블")
+    attributes: Optional[DimensionAttributes] = Field(default=None, description="앱이 허용한 표시 속성")
+
+    @model_serializer(mode="wrap")
+    def _omit_missing_attributes(self, handler):
+        data = handler(self)
+        if self.attributes is None:
+            data.pop("attributes", None)
+        return data
 
 
 class DimensionMeta(BaseModel):

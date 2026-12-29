@@ -10,6 +10,33 @@
 2. **데이터 필터**에서 고객 등급을 **VIP**로 고르세요. VIP 주문만 다시 계산합니다.
 3. 결과 오른쪽 위의 **차트**를 누르세요. 같은 결과가 차트로 바뀝니다.
 
+## 집계 기준을 바꾸지 않고 이름과 단위 바꾸기
+
+**채널 → 표시 형식**에서 코드와 채널명을 함께 표시하거나 **주문일 → 표시 형식**에서 `2026-03`을 고르세요. **금액 → 숫자 서식 → 만원**은 원래 금액을 10,000으로 나눠서 보여 줍니다. 정렬과 조건은 원래 금액으로 계산합니다. 추가 계산의 **전체 대비 %**는 비중 자체를 구하므로 단위만 바꾸는 것과 다릅니다.
+
+`PivotField[]` 하나를 `usePivot(table, spec, { fields, onSpecChange: setSpec })`, `PivotConfigPanel`, `PivotView`에 함께 줍니다. `usePagedPivot`에도 같은 `fields`를 줄 수 있습니다. 축의 `display`는 선택한 형식의 `id`만 저장합니다. `customizable: true`인 필드는 직접 입력한 `{ id: "custom", template: "{name} / {code}" }`도 저장합니다. 등록되지 않은 속성이 있으면 원래 이름으로 돌아갑니다.
+
+```tsx
+const fields: PivotField[] = [
+  { id: "item", label: "품목", type: "text", value: false,
+    display: { default: "full", customizable: true, options: [
+      { id: "full", label: "코드와 이름", template: "[{code}] {name}" },
+      { id: "code", label: "코드만", template: "{code}" },
+    ], attributes: id => catalog.get(String(id)) } },
+  { id: "category", label: "품목 분류", type: "text",
+    display: { options: [{ id: "path", label: "전체 경로", template: "{path}" }] } },
+  { id: "date", label: "매출일", type: "date", display: { options: [
+    { id: "ym", label: "연월", template: "{YYYY}-{MM}", transforms: ["year_month"] },
+  ] } },
+  { id: "amount", label: "매출액", type: "number", axis: false,
+    numberFormats: [{ label: "만원", format: { unit: "만원", scale: 10000, decimals: 1 } }] },
+];
+```
+
+`catalog`는 품목 ID로 `{ code, name }`을 찾는 앱의 맵입니다. 서버 모드에서는 `dimensions[].values[]`의 `raw`와 `label` 옆에 허용된 `attributes`를 보낼 수 있습니다. 예를 들어 분류에 `{ "path": "생활 > 필터" }`를 줍니다. **식별자가 같을 때만** 같은 항목으로 묶이므로 이름이 같은 두 품목도 따로 남습니다. `{value}`는 원본 키, `{label}`은 원래 이름입니다. 이름 조건도 표시 서식이 아닌 원래 이름을 봅니다.
+
+**데이터 필터**는 집계에 넣을 원본을 고릅니다. **조건 추가**는 집계한 뒤 이름, 순위, 금액으로 보이는 항목을 좁힙니다. 예제에서 채널별 금액 상위 2개를 남겨도 전체 합계에는 나머지 채널이 포함됩니다. 자동 모드는 패널의 `conditions="result"`와 결과 화면의 `resultConditions`를 함께 씁니다. 수동 모드는 `conditions="panel"`로 조건도 실행할 때 한 번에 반영합니다. 둘 다 생략하면 기존 위치를 유지합니다.
+
 ## 패널과 결과 연결하기
 
 피벗 설정을 React 상태 하나로 두고 패널과 결과에 함께 넘깁니다. 패널에서 설정을 바꾸면 `onSpecChange`가 상태를 갱신하고, 바뀐 설정으로 결과를 다시 계산합니다.

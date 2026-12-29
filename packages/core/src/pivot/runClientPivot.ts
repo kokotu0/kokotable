@@ -31,8 +31,31 @@ export const AGG_FUNCS_BY_TYPE: Record<string, Lowercase<PivotAggFunc>[]> = {
   other: ["count", "count_distinct"],
 };
 
+type PivotAttributes = Record<string, string | number | boolean | null>;
+
+/** 피벗 축에서 고를 표시 형식 하나. */
+export interface PivotDisplayOption {
+  id: string;
+  label: string;
+  template: string;
+  /** 이 형식을 쓸 수 있는 변환. 생략하면 모든 변환에서 쓴다. */
+  transforms?: readonly ColumnTransform[];
+}
+
+/** 묶음 키는 그대로 두고 집계 뒤에 축 이름만 바꾼다. */
+export interface PivotDisplay {
+  options: readonly PivotDisplayOption[];
+  /** 축에서 따로 고르지 않았을 때 쓸 형식의 id. */
+  default?: string;
+  customizable?: boolean;
+  /** 서버가 속성을 주지 않았을 때 축 값으로 코드 · 이름 등을 찾는다. */
+  attributes?: (value: unknown) => PivotAttributes | undefined;
+}
+
 /** 피벗 축의 한 단계 — 원본 컬럼(`source`)과 값 변환(`transform`, 기본 `"none"`), 키 이름(`alias`)을 정한다. */
 export interface PivotColumnSpec {
+  /** 고른 표시 형식. 직접 쓴 형식은 id가 `custom`이고 template도 함께 저장한다. */
+  display?: { id: string; template?: string };
   /** 같은 부모 아래에서 라벨로 거른 뒤 집계값 순으로 남긴다. */
   filter?: {
     operator?: "contains" | "startsWith";
@@ -56,6 +79,8 @@ export type PivotShowAs = "value" | "grand" | "row" | "column" | "parent" | "run
 
 /** 피벗 값의 단위 · 소수 자리와 백분율 표시. */
 export interface PivotValueFormat extends NumberFormat {
+  /** 표시할 때만 나눌 양의 유한한 수. 백분율과 순위에는 적용하지 않는다. */
+  scale?: number;
   /** 0.25를 25%로 표시한다. */
   percent?: boolean;
 }
@@ -232,6 +257,8 @@ export function samePivotValue(a: unknown, b: unknown, transform?: ColumnTransfo
 
 /** 피벗 축 트리의 노드 하나 — 축 값과 라벨, 상위 경로를 이은 `key`, 깊이와 하위 노드를 담는다. */
 export interface PivotAxisNode {
+  /** 축 값에 딸린 표시용 속성. 묶음 키에 포함하지 않는다. */
+  attributes?: PivotAttributes;
   /** 위 단계 값부터 이 노드 값까지 `PIVOT_SEPARATOR`(`|`)로 이은 경로 키 — 열 leaf 이면 셀 · 합계 맵의 키가 된다 */
   key: string;
   /** 헤더에 보일 글 — 변환 없는 축은 컬럼의 값 라벨(코드 → 이름), 아니면 변환한 값의 글 */

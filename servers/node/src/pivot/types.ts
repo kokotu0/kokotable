@@ -1,3 +1,5 @@
+import type { RunOptions } from "../query/scope.js";
+
 export type AggFunc = "SUM" | "COUNT" | "AVG" | "MIN" | "MAX" | "COUNT_DISTINCT";
 export type ColumnTransform =
   | "none"
@@ -53,9 +55,19 @@ export interface PivotFact {
   rolled_up?: string[];
 }
 
+export type DimensionAttributes = Record<string, string | number | boolean | null>;
+export type DimensionAttributesLoader = (
+  source: string, transform: ColumnTransform, rawValues: readonly unknown[],
+) => ReadonlyMap<unknown, DimensionAttributes> | Promise<ReadonlyMap<unknown, DimensionAttributes>>;
+
+export interface PivotRunOptions extends RunOptions {
+  /** 원본 열과 변환별로 이번 쪽의 고유 값에 붙일 속성을 읽는다. 별도 조회 권한은 앱이 확인한다. */
+  dimensionAttributesLoader?: DimensionAttributesLoader;
+}
+
 /** 피벗 결과(long) — Python `PivotLongResult` 와 같은 JSON. 화면이 axes 를 바꿔 wide 로 편다. */
 export interface PivotLongResult {
-  dimensions: { source: string; transform: ColumnTransform; label: string; type: string; values: { raw: unknown; label: string }[] }[];
+  dimensions: { source: string; transform: ColumnTransform; label: string; type: string; values: { raw: unknown; label: string; attributes?: DimensionAttributes }[] }[];
   values_meta: { source: string; label: string; available_aggs: AggFunc[] }[];
   facts: PivotFact[];
   total_source_rows: number | null;

@@ -792,6 +792,12 @@ export interface KokoUiLabels {
   pivotCopyFailed: string;
   pivotCell: string;
   pivotSourceRows: string;
+  pivotDisplay?: string;
+  pivotDisplayDefault?: string;
+  pivotDisplayCustom?: string;
+  pivotNumberFormat?: string;
+  pivotCalculation?: string;
+  pivotScale?: string;
   pivotShowAs: string;
   pivotShowAsModes: Record<NonNullable<PivotValueSpec["showAs"]>, string>;
   pivotTransformNames: Record<ColumnTransform, string>;
@@ -1298,6 +1304,12 @@ export const DEFAULT_UI_LABELS: KokoUiLabels = {
   pivotCopyFailed: "클립보드에 복사할 수 없습니다.",
   pivotCell: "집계 셀",
   pivotSourceRows: "원본 행",
+  pivotDisplay: "표시 형식",
+  pivotDisplayDefault: "기본",
+  pivotDisplayCustom: "직접 입력",
+  pivotNumberFormat: "숫자 서식",
+  pivotCalculation: "추가 계산",
+  pivotScale: "표시 배수",
   pivotShowAs: "표시 방식",
   pivotShowAsModes: {
     value: "값 그대로", grand: "전체 대비 %", row: "행 대비 %", column: "열 대비 %",
@@ -1392,6 +1404,7 @@ export function periodLabel(ui: Partial<KokoUiLabels>, token: string): string {
 
 /** 1.1 · 1.2 · 1.8 에 더한 문구 — 앱이 1.0 에서 만든 묶음에는 없을 수 있어 `KokoUiLabels` 에서는 빼도 된다 */
 const ADDED_UI_KEYS = [
+  "pivotDisplay", "pivotDisplayDefault", "pivotDisplayCustom", "pivotNumberFormat", "pivotCalculation", "pivotScale",
   "loadedRows", "loadMoreRows", "loadMoreFailed", "allRowsLoaded",
   "exportPage", "exportAll", "exportFailed", "bucketLabel", "pivotDrillUp",
 ] as const;

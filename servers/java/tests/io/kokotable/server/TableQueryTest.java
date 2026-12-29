@@ -88,6 +88,51 @@ class TableQueryTest {
         assertTrue(error.getMessage().contains("최대 454545줄"), error.getMessage());
     }
 
+    @Test void pivotAttributesUseScopedPageKeysAndKeepTheWireResult() throws Exception {
+        try (var stmt = db.createStatement()) {
+            stmt.execute("INSERT INTO orders VALUES(4,2,20,'a',NULL,0),(5,2,30,'b',NULL,0)");
+        }
+        var body = json.readTree("""
+            {"spec":{"axes":[[{"source":"idx"}],[{"source":"created","transform":"month","alias":"period"}]],
+            "values":[{"source":"amount","agg":"SUM"}],"subtotals":true,
+            "group_pagination":{"enabled":true,"page":1,"page_size":2}}}
+            """);
+        JsonNode plain = json.valueToTree(TableQuery.pivot(db,orders,body,options));
+        assertEquals(json.readTree("[{\"raw\":1,\"label\":\"1\"},{\"raw\":4,\"label\":\"4\"}]"), plain.at("/dimensions/0/values"));
+        List<String> calls = new ArrayList<>();
+        JsonNode wire = json.valueToTree(TableQuery.pivot(db,orders,body,options,(source,transform,keys) -> {
+            calls.add(source + ":" + transform);
+            if (source.equals("idx")) {
+                assertEquals(List.of(1,4), keys);
+                return Map.of(1, Map.of("active",false,"rank",0.5), 5, Map.of("code","제외"));
+            }
+            assertEquals(Arrays.asList(2L,null), keys);
+            Map<String,Object> fields = new LinkedHashMap<>();
+            fields.put("code","겨울");
+            fields.put("note",null);
+            return Map.of(2L,fields);
+        }));
+        assertEquals(List.of("idx:none","created:month"), calls);
+        var row = (com.fasterxml.jackson.databind.node.ObjectNode) wire.at("/dimensions/0/values/0");
+        var column = (com.fasterxml.jackson.databind.node.ObjectNode) wire.at("/dimensions/1/values/0");
+        assertEquals(json.readTree("{\"active\":false,\"rank\":0.5}"), row.remove("attributes"));
+        assertEquals(json.readTree("{\"code\":\"겨울\",\"note\":null}"), column.remove("attributes"));
+        assertEquals(plain,wire);
+    }
+
+    @Test void pivotAttributesSkipAmbiguousKeysAndRejectNonScalars() throws Exception {
+        var body = json.readTree("""
+            {"spec":{"axes":[[{"source":"idx","alias":"name"}],[{"source":"name"}]],
+            "values":[{"source":"amount","agg":"SUM"}]}}
+            """);
+        TableQuery.pivot(db,orders,body,options,(source,transform,keys) -> fail("겹친 축 이름"));
+        ((com.fasterxml.jackson.databind.node.ObjectNode) body.at("/spec/axes/0/0")).remove("alias");
+        for (Object bad : List.of(List.of(1), Map.of("nested",true), Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertThrows(IllegalStateException.class, () -> TableQuery.pivot(db,orders,body,options,
+                (source,transform,keys) -> Map.of(keys.get(0),Map.of("bad",bad))));
+        }
+    }
+
     @Test void pivotYearMonthAndYearQuarterCarryTheYear() throws Exception {
         var body = json.readTree("""
             {"spec":{"axes":[[{"source":"created","transform":"year_month"}],[{"source":"created","transform":"year_quarter"}]],

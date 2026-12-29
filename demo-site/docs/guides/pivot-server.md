@@ -6,6 +6,12 @@
 
 <!-- example: pivot/config-panel -->
 
+### 표시용 속성
+
+서버가 품목 ID를 기준으로 묶었다면 `dimensions[].values[]`의 항목을 `{ "raw": 17, "label": "필터", "attributes": { "code": "F-17", "name": "필터" } }`처럼 줄 수 있습니다. 원본 ID나 집계 키를 바꾸지 않고 `[F-17] 필터` 또는 `F-17`로 표시합니다. [표시 형식 선언](pivot-panel.md)을 참고하세요.
+
+Python은 `TableQuery.pivot`의 `dimension_attributes_loader`, Node는 `runPivot` 옵션의 `dimensionAttributesLoader`, Rust는 `run_pivot_with_attributes`, Java는 `DimensionAttributesLoader`를 이용합니다. 앱 콜백은 **이미 접근이 허용된 항목에 한해** 표시할 속성만 반환해야 합니다. 테넌트와 열 권한은 조회 시점에도 검사하세요. 보내지 않은 속성은 원래 라벨로 대체됩니다. 콜백을 등록하지 않으면 기존 응답을 그대로 보냅니다.
+
 **해 볼 것**: 데모 설정에서 **서버** 모드를 고르고, 패널에서 고객 등급을 **VIP**로 고르세요. 결과 아래의 **피벗 설정 · 결과 · 마지막 서버 요청과 응답 JSON**을 펼치면 서버와 주고받은 내용이 보입니다.
 
 <a id="양쪽-잇기--표의-지금-조건으로-서버-피벗"></a>

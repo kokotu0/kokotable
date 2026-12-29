@@ -74,6 +74,8 @@ PivotDocument
 PivotField
 PivotHeaderContext
 PivotOutputOptions
+PivotResultConditions
+PivotResultConditionsProps
 PivotSeriesColor
 PivotServerFn
 PivotSpec

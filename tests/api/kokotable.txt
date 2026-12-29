@@ -37,6 +37,8 @@ PivotChartPlan
 PivotColumnRef
 PivotColumnSpec
 PivotDepth
+PivotDisplay
+PivotDisplayOption
 PivotPage
 PivotPath
 PivotResult

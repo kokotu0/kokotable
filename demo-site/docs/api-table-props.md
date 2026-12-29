@@ -1,6 +1,6 @@
 # kokotable/table — props와 타입
 
-`kokotable/table`에서 가져오는 이름 72개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotabletable)을 보세요.
+`kokotable/table`에서 가져오는 이름 73개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotabletable)을 보세요.
 
 앱 코드가 한 import 줄로 쓰는 이름입니다. 표 만들기(`defineColumns` · `useKokoTable`), `KokoProvider` · `KokoTable` · `TableRoot`, 자리에 놓는 부품이 여기 있습니다. 키트 모양은 `KokoProvider`의 `renderer`에 `kokotable/renderers/<키트>`의 렌더러(`muiRenderer` 등)를 넘겨 고릅니다. 안내: [KokoTable props](guides/table-screen.md) · [덮어쓰기와 확장](customization.md) · [테마](theming.md).
 
@@ -872,6 +872,7 @@ interface PivotConfigPanelProps<T extends RowData = unknown>
 | `defaultFiltersOpen?` | `boolean` | 미기재 | 데이터 필터 구역을 펴고 시작 |
 | `having?` | `boolean` | `true` | 집계 조건(having) 구역. |
 | `criteria?` | `boolean` | 미기재 | 특정 열·합계 조건, 우선순위 정렬과 기간 비교를 편집한다. |
+| `conditions?` | `"classic" \| "panel" \| "result"` | 미기재 | 기본은 기존의 개별 입력. panel은 결과 조건을 한곳에 모으고, result는 PivotView 등의 결과 화면에서 고친다. |
 | `result?` | `PivotResult` | 미기재 | 적용된 결과의 열 선택지. 없으면 pivot.result를 쓴다. |
 | `initialSpec?` | `PivotSpec` | 미기재 | 「초기화」의 목적지 — 없으면 처음 받은 `spec` |
 | `title?` | `ReactNode` | 미기재 | 머리 제목 — 기본 "피벗 설정" |
@@ -923,7 +924,7 @@ interface PivotDocument
 
 ### `PivotField`
 
-타입 · `packages/renderers/core/src/grouping/usePivotConfig.ts`
+타입 · `packages/renderers/core/src/grouping/usePivotConfig.ts` · 안내: [피벗 설정 패널 › 집계 기준을 바꾸지 않고 이름과 단위 바꾸기](guides/pivot-panel.md#집계-기준을-바꾸지-않고-이름과-단위-바꾸기)
 
 피벗 설정에서 고를 거리 하나 — 원본 필드(`id` = `PivotColumnSpec.source`)와 이름, 값 종류.
 
@@ -936,12 +937,14 @@ interface PivotField
 | `id` | `string` | 해당 없음 (필수) | 원본 필드 경로 — 축 · 값 명세의 `source` |
 | `label` | `string` | 해당 없음 (필수) | 화면에 보일 이름 |
 | `type` | `PivotFieldType` | 해당 없음 (필수) | 값의 종류 — 고를 수 있는 집계와 변환을 정한다. |
+| `display?` | `PivotDisplay` | 미기재 | 축의 표시 후보와 원본 식별자에 대응하는 속성. |
+| `numberFormats?` | `readonly { label: string; format: NonNullable<PivotValueSpec["format"]> }[]` | 미기재 | 값의 숫자 서식 후보. 실제 선택은 값마다 format에 저장한다. |
 | `axis?` | `boolean` | `true` | 행 · 열 축에 둘 수 있는가. |
 | `value?` | `boolean` | `true` | 값(집계)으로 쓸 수 있는가. |
 | `aggs?` | `ReadonlyArray<Lowercase<PivotAggFunc>>` | 미기재 | 이 필드에 허용할 집계 — 없으면 값 종류의 기본(날짜는 최솟값 · 최댓값 제외) |
 | `transforms?` | `readonly ColumnTransform[]` | 미기재 | 이 필드에 허용할 축 변환(`"none"` 포함) — 없으면 날짜는 날짜 단위 모두, 그 외는 `"none"`(원래 값)뿐. 숫자 단위는 적은 것만 고를 수 있다 |
 
-관련: [`PivotFieldType`](api-renderers-core.md#pivotfieldtype) · [`PivotAggFunc`](api-kokotable.md#pivotaggfunc) · [`ColumnTransform`](api-engine.md#columntransform)
+관련: [`PivotFieldType`](api-renderers-core.md#pivotfieldtype) · [`PivotDisplay`](api-kokotable.md#pivotdisplay) · [`PivotValueSpec`](api-kokotable.md#pivotvaluespec) · [`PivotAggFunc`](api-kokotable.md#pivotaggfunc) · [`ColumnTransform`](api-engine.md#columntransform)
 
 ### `PivotHeaderContext`
 
@@ -981,6 +984,27 @@ interface PivotOutputOptions
 | `print?` | `(document: PivotDocument) => void \| Promise<void>` | 미기재 | 인쇄를 대신한다. 없으면 브라우저의 인쇄 창을 연다. |
 
 관련: [`PivotAction`](api-kokotable.md#pivotaction) · [`PivotDocument`](api-table-props.md#pivotdocument)
+
+### `PivotResultConditionsProps`
+
+타입 · `packages/table/pivot/PivotResultConditions.tsx`
+
+결과 조건 편집에 사용하는 명세, 결과 열, 필드와 변경 콜백.
+
+```ts
+interface PivotResultConditionsProps
+```
+
+| 속성 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `spec` | `PivotSpec` | 해당 없음 (필수) | 설명 미기재 |
+| `onSpecChange` | `(next: PivotSpec) => void` | 해당 없음 (필수) | 설명 미기재 |
+| `result?` | `PivotResult` | 미기재 | 설명 미기재 |
+| `fields?` | `readonly PivotField[]` | 미기재 | 설명 미기재 |
+| `valueLabels?` | `Record<string, string>` | 미기재 | 설명 미기재 |
+| `className?` | `string` | 미기재 | 설명 미기재 |
+
+관련: [`PivotSpec`](api-kokotable.md#pivotspec) · [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotField`](api-table-props.md#pivotfield)
 
 ### `PivotSeriesColor`
 
@@ -1109,6 +1133,7 @@ interface PivotViewProps<T extends RowData = unknown>
 | `table?` | `KokoTableInstance<T>` | 미기재 | 값 · 축 이름을 읽을 표(열 머리) — `fields` 를 주면 그것이 이긴다 |
 | `detailTable?` | `KokoTableOptions<T>` | 미기재 | 원본 표 옵션. 누른 칸의 조건을 현재 표 검색 뒤에 추가한다. |
 | `fields?` | `readonly PivotField[]` | 미기재 | 값과 축의 이름을 찾을 필드 목록. |
+| `resultConditions?` | `boolean` | 미기재 | 표 위에서 이름·집계값·순위 조건을 한곳에서 고친다. |
 | `view?` | `PivotViewMode` | 미기재 | 보기 — 주면 제어 |
 | `defaultView?` | `PivotViewMode` | `"table"` | 처음 보기. |
 | `onViewChange?` | `(view: PivotViewMode) => void` | 미기재 | 표와 차트를 바꿨을 때. |

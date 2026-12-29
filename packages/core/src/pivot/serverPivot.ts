@@ -267,8 +267,8 @@ export interface ServerPivotDimension {
   transform?: string;
   label: string;
   type?: string;
-  /** 응답에 나온 값과 표시 라벨 */
-  values: Array<{ raw: unknown; label: string }>;
+  /** 응답에 나온 값과 표시 라벨 · 표시 형식에 쓸 속성 */
+  values: Array<{ raw: unknown; label: string; attributes?: PivotAxisNode["attributes"] }>;
 }
 
 export interface ServerPivotValueMeta {
@@ -420,11 +420,12 @@ export function serverPivotResultFromLong<T = unknown>(
   const valueKeys = spec.values.map(valueKeyOf);
   const rowOrder = options.rowOrder ?? "value";
 
-  const serverLabels = new Map<string, Map<string, string>>();
+  type DimensionEntry = ServerPivotDimension["values"][number];
+  const serverLabels = new Map<string, Map<string, DimensionEntry>>();
   for (const dimension of response.dimensions) {
     serverLabels.set(
       dimension.source,
-      new Map(dimension.values.map((entry) => [pivotSegment(entry.raw), entry.label])),
+      new Map(dimension.values.map((entry) => [pivotSegment(entry.raw), entry])),
     );
   }
   const nameOf = (axis: PivotColumnSpec): string => {
@@ -439,13 +440,13 @@ export function serverPivotResultFromLong<T = unknown>(
   const colNames = colSpecs.map(nameOf);
 
   const resolveLabel = createLabelResolver(options.columns, options.labelOf);
-  const labelFor = (axis: PivotColumnSpec, name: string, value: unknown): string => {
+  const labelFor = (axis: PivotColumnSpec, entry: DimensionEntry | undefined, value: unknown): string => {
     // 클라이언트 피벗과 같이 변환 없는 축만 해석기에 묻는다 — 변환 라벨("1월")은 이미 뜻이 있다
     const resolved = (axis.transform ?? "none") === "none" ? resolveLabel(axis.source, value) : undefined;
     if (resolved !== undefined) return resolved;
     // 서버는 NULL 을 "NULL" 로 적는다 — 클라이언트 피벗·그룹핑과 같은 말로 맞춘다
     if (isEmptyValue(value)) return EMPTY_LABEL;
-    return serverLabels.get(name)?.get(pivotSegment(value)) ?? String(value);
+    return entry?.label ?? String(value);
   };
 
   const dimValue = (fact: ServerPivotFact, name: string): unknown => fact.dim_values[name] ?? null;
@@ -486,7 +487,8 @@ export function serverPivotResultFromLong<T = unknown>(
     for (const bucket of bucketize(facts, name, "value")) {
       const key = parentKey ? `${parentKey}${PIVOT_SEPARATOR}${bucket.segment}` : bucket.segment;
       if (!isLeaf && axis.filter?.topN) groups.set(key, bucket.facts);
-      const label = pivotAxisLabel(colSpecs, depth, bucket.value, labelFor(axis, name, bucket.value));
+      const entry = serverLabels.get(name)?.get(pivotSegment(bucket.value));
+      const label = pivotAxisLabel(colSpecs, depth, bucket.value, labelFor(axis, entry, bucket.value));
       const labels = [...parentLabels, label];
       if (isLeaf) {
         if (leafKeys.length >= maxPivotValues) {
@@ -501,6 +503,7 @@ export function serverPivotResultFromLong<T = unknown>(
         key,
         label,
         value: bucket.value,
+        ...(entry?.attributes && { attributes: entry.attributes }),
         source: axis.source,
         transform: axis.transform,
         depth,
@@ -583,10 +586,12 @@ export function serverPivotResultFromLong<T = unknown>(
       const rowValues = [...parentValues, bucket.value];
       const children = isLeaf ? undefined : buildRows(bucket.facts, depth + 1, key, rowValues);
       if (children && children.length === 0) continue;
+      const entry = serverLabels.get(name)?.get(pivotSegment(bucket.value));
       nodes.push({
         key,
-        label: pivotAxisLabel(rowSpecs, depth, bucket.value, labelFor(axis, name, bucket.value)),
+        label: pivotAxisLabel(rowSpecs, depth, bucket.value, labelFor(axis, entry, bucket.value)),
         value: bucket.value,
+        ...(entry?.attributes && { attributes: entry.attributes }),
         source: axis.source,
         transform: axis.transform,
         depth,

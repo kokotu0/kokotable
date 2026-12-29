@@ -18,6 +18,7 @@ import { SingleSelect, Spinner } from "../kit";
 import { pivotSelectClass } from "./pivotSelect";
 import { ChartBarIcon, TableIcon } from "../icons";
 import { PivotTable, type PivotTableProps, type PivotCellClick } from "./PivotTable";
+import { PivotResultConditions } from "./PivotResultConditions";
 import { PivotChart, type PivotChartProps } from "./PivotChart";
 
 /** 피벗 결과를 무엇으로 볼지 — 표 · 차트 */
@@ -35,6 +36,8 @@ export interface PivotViewProps<T extends RowData = unknown> {
   detailTable?: KokoTableOptions<T>;
   /** 값과 축의 이름을 찾을 필드 목록. */
   fields?: readonly PivotField[];
+  /** 표 위에서 이름·집계값·순위 조건을 한곳에서 고친다. */
+  resultConditions?: boolean;
   /** 보기 — 주면 제어 */
   view?: PivotViewMode;
   /**
@@ -96,7 +99,7 @@ export interface PivotViewProps<T extends RowData = unknown> {
 
 /** 피벗 결과 머리(제목 · 값 고르기 · 표/차트 전환)와 표 또는 차트. */
 export const PivotView = replaceable("PivotView", function PivotView<T extends RowData>({
-  pivot, spec: specProp, table, detailTable, fields, view: viewProp, defaultView = "table", onViewChange, valueKey: valueKeyProp, onValueKeyChange,
+  pivot, spec: specProp, table, detailTable, fields, resultConditions, view: viewProp, defaultView = "table", onViewChange, valueKey: valueKeyProp, onValueKeyChange,
   chartMark, defaultChartMark = "auto", onChartMarkChange, chartX, defaultChartX = "rows", onChartXChange,
   output, fullscreen, exportable = false, layoutPicker = false, showAsPicker = false, title, actions, renderLabel, formatValue, tableProps, paginationProps, chartProps, className,
 }: PivotViewProps<T>) {
@@ -105,6 +108,7 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
   const { buttonVariants } = useVariants();
   // 머리에서 바꾼 정렬 · 열 순서까지 담긴 명세 — 앱이 직접 다루면 그것을 쓴다
   const spec = tableProps?.onSpecChange ? tableProps.spec ?? specProp : pivot.spec ?? specProp;
+  const changeSpec = tableProps?.onSpecChange ?? pivot.setSpec;
   const [ownView, setOwnView] = useState(defaultView);
   const view = viewProp ?? ownView;
   const setView = (next: PivotViewMode) => {
@@ -337,6 +341,8 @@ export const PivotView = replaceable("PivotView", function PivotView<T extends R
           })}
         </div>
       </header>
+      {resultConditions && spec && changeSpec && <PivotResultConditions spec={spec} onSpecChange={changeSpec} result={pivot.result}
+        fields={labels.fields} valueLabels={Object.fromEntries(nameOf)} />}
       {pivot.result?.hasHaving && <small>{ui.pivotBeforeHaving}</small>}
       {view === "table"
         ? <PivotTable renderLabel={renderLabel} showAllValues={sideBySide} valueLabels={Object.fromEntries(nameOf)} corner={corner} formatValue={format} {...tableProps} {...settings} spec={spec}

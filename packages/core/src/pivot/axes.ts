@@ -112,3 +112,11 @@ export function valuesByKey(nodes: readonly PivotAxisNode[], parent: unknown[] =
   }
   return out;
 }
+
+/** 표시 선택은 조회·집계·갈래의 키에 포함하지 않는다. */
+export function withoutDisplay(spec: PivotSpec): PivotSpec {
+  if (spec.values.some(value => value.format)) spec = { ...spec, values: spec.values.map(({ format: _format, ...value }) => value) };
+  if (!spec.axes.some(axis => axis.some(step => step.display))) return spec;
+  const strip = (axis: PivotColumnSpec[]) => axis.map(({ display: _display, ...step }) => step);
+  return { ...spec, axes: [strip(spec.axes[0]), strip(spec.axes[1])] };
+}
