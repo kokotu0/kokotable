@@ -752,6 +752,7 @@ interface PivotResult
 | `rows` | `PivotRowNode[]` | 해당 없음 (필수) | 행 축의 계층 트리. |
 | `columns` | `PivotAxisNode[]` | 해당 없음 (필수) | 중첩 열 헤더 |
 | `leafKeys` | `string[]` | 해당 없음 (필수) | 열 leaf 키 (화면 왼→오 순서) |
+| `legacyLeafKeys?` | `Record<string, string \| null>` | 미기재 | 이전 판의 열 키가 달라진 경우에만 저장한다. null은 합쳐져 구별할 수 없는 열이다. |
 | `leafLabels` | `Record<string, string[]>` | 해당 없음 (필수) | leaf 키 → 라벨 경로 |
 | `valueKeys` | `string[]` | 해당 없음 (필수) | 값 키 목록 (`source_AGG` 또는 alias) |
 | `grandTotal` | `Record<string, unknown>` | 해당 없음 (필수) | 전체 총계 |
@@ -848,7 +849,7 @@ interface PivotSpec
 | `compare?` | `{ period: "year" \| "month"; mode: "diff" \| "pct" }` | 미기재 | 달력 기준 직전 구간과의 차이 또는 증감률. |
 | `columnOrder?` | `PivotColumnRef[]` | 미기재 | 표시 순서대로 나열한 원본 열 경로. |
 | `rowSort?` | `{ valueKey?: string; leafKey?: string; direction: "asc" \| "desc"; column?: Record<string, unknown> }` | 미기재 | 같은 부모의 행 순서. 값 키를 생략하면 라벨순, 열 키를 생략하면 행 합계순이다. |
-| `topN?` | `{ valueKey: string; count: number; bottom?: boolean; leafKey?: string }` | 미기재 | 맨 위 단계에서 남길 행 수. |
+| `topN?` | `{ valueKey: string; count: number; bottom?: boolean; leafKey?: string; column?: PivotColumnRef }` | 미기재 | 맨 위 단계에서 남길 행 수. 특정 열은 원본 경로(`column`)가 표시 키(`leafKey`)보다 우선한다. |
 | `axes` | `[PivotColumnSpec[], PivotColumnSpec[]]` | 해당 없음 (필수) | 정확히 2 개의 **동등한** 축. `axes[0]` 이 행 자리, `axes[1]` 이 열 자리다. 빈 축은 전체 한 묶음으로 센다. |
 | `values` | `PivotValueSpec[]` | 해당 없음 (필수) | 계산할 집계 값 명세(하나 이상). |
 | `having?` | `PivotHaving[]` | 미기재 | 피벗 그룹에 적용할 집계 결과 조건. |

@@ -91,6 +91,7 @@ export {
 } from "./filters/text";
 export { AggregationRegistryContext, useAggregationRegistry } from "./grouping/aggregationRegistry";
 export { resolveMode } from "./hooks/useTableData";
+export { resolvePivotLeaf } from "./pivot/analysis";
 export { PIVOT_SEPARATOR, axisKeyOf, expandPivotSpec, valueKeyOf } from "./pivot/axes";
 export { AGG_FUNCS_BY_TYPE, pivotSpecAtDepth, runClientPivot, transposePivot } from "./pivot/runClientPivot";
 export { displayPivot } from "./pivot/displayFormat";

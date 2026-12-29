@@ -46,6 +46,11 @@ describe("pivotSortSource", () => {
     expect(table.source().getColumnSort("total")).toBeNull();
   });
 
+  it("원본 경로를 모르는 열은 여러 기준으로 바꿀 때 행 합계로 바뀌지 않는다", () => {
+    const patch = pivotSortPatch([{ valueKey: "amount_SUM", leafKey: "undefined", direction: "desc" }, { direction: "asc" }]);
+    expect(patch.prioritySort).toEqual([{ direction: "asc" }]);
+  });
+
   it("여러 기준을 끄면 Shift 도 한 기준으로 바꾼다", () => {
     const table = setup(false);
     table.source().toggleSort("total");

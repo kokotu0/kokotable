@@ -1,4 +1,4 @@
-import { calendarComparison, orderPivotColumns, pivotCriteria, visibleAnalysis } from "./analysis";
+import { calendarComparison, orderPivotColumns, pivotCriteria, resolvePivotLeaf, visibleAnalysis } from "./analysis";
 import { columnKey } from "../filters/deriveOperators";
 import { cellText, formatNumberText, hasNumberFormat, numberFormatOf } from "../columns/cellDecor";
 import { columnDataType, flattenColumnDefs, type ColumnMetaSource } from "../columns/read";
@@ -31,9 +31,15 @@ export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: Ta
   const root = { cells: result.colTotals, total: result.grandTotal };
   const ratios = spec.values.flatMap(({ ratio }, i) => ratio ? [{ ...ratio, key: result.valueKeys[i]! }] : []);
   const conditions = spec.having?.filter(c => c.valueKey !== undefined) ?? [];
-  const sort = spec.prioritySort?.length ? undefined : spec.rowSort;
+  // 사라지거나 합쳐진 열은 합계·다른 열·입력 순서로 대체하지 않는다.
+  function resolve<Target extends { leafKey?: string; column?: Record<string, unknown> }>(target?: Target) {
+    if (!target) return;
+    const key = resolvePivotLeaf(result, request, target);
+    if (key !== null) return key === target.leafKey ? target : { ...target, leafKey: key };
+  }
+  const sort = spec.prioritySort?.length ? undefined : resolve(spec.rowSort);
   if (sort) result.rowSort = sort;
-  const top = spec.topN;
+  const top = resolve(spec.topN);
   function order(rows: PivotRowNode[], by: NonNullable<PivotSpec["rowSort"]>) {
     const { valueKey, leafKey, direction } = by;
     const sign = direction === "asc" ? 1 : -1;

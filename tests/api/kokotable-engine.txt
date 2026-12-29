@@ -484,6 +484,7 @@ resolveFilterKindRef
 resolveMode
 resolveOperatorOptions
 resolvePeriod
+resolvePivotLeaf
 resolveVariant
 rowContextOf
 runClientPivot

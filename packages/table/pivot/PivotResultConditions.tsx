@@ -1,7 +1,7 @@
 'use client';
 import { useContext, useMemo, useState } from "react";
 import { pivotColumnRefs, type PivotColumnRef, type PivotResult, type PivotSpec, type PivotState, type PivotValueFilter, type PivotValueFormat } from "kokotable";
-import { expandPivotSpec, formatLocaleNumber, KokoAppContext, pivotSpecAtDepth } from "kokotable/engine";
+import { expandPivotSpec, formatLocaleNumber, KokoAppContext, pivotSpecAtDepth, resolvePivotLeaf } from "kokotable/engine";
 import { pivotSpecKey, usePivotConfig, useTableLabels, type PivotField } from "kokotable/renderers/core";
 import { cn } from "../../renderers/core/src/elements/controls";
 import { FilterIcon, XIcon } from "../icons";
@@ -116,7 +116,7 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
   const first = scoped(rows[0], visibleFirst);
   const last = scoped(rows[rows.length - 1], rows[view.axes[0].length - 1]);
   const top = spec.topN;
-  if (top) conditions.push({ target: first, origin: "topN", operator: top.bottom ? "bottom" : "top", input: String(top.count), valueKey: top.valueKey, leafKey: top.leafKey });
+  if (top) conditions.push({ target: first, origin: "topN", operator: top.bottom ? "bottom" : "top", input: String(top.count), valueKey: top.valueKey, leafKey: top.leafKey, column: top.column });
   spec.valueFilters?.forEach(({ operator, value, valueKey, column }, index) => {
     conditions.push({ target: first, origin: "valueFilters", index, operator, input: String(value), valueKey, column });
   });
@@ -124,7 +124,10 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
     conditions.push({ target: last, origin: "having", index, operator: h.operator, input: String(h.value), valueKey: h.valueKey ?? valueKey });
   });
   const columnOf = (c: Condition) => {
-    if (c.leafKey !== undefined) return columns.find(item => item.key === c.leafKey);
+    if (!c.column && c.leafKey !== undefined && result) {
+      const key = resolvePivotLeaf(result, spec, c);
+      return columns.find(item => item.key === key);
+    }
     if (!c.column) return;
     const id = columnId(c.column);
     return columns.find(item => item.id === id);
@@ -150,12 +153,16 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
   }
 
   function commit(c: Condition, remove = false) {
-    const { target, origin, index, valueKey, operator, column, leafKey } = c;
+    const { target, origin, index, valueKey, operator, column } = c;
     const value = numericInput(c.input);
     const next = { ...spec };
     if (origin === "topN") {
       if (remove) delete next.topN;
-      else next.topN = { valueKey, count: value, bottom: operator === "bottom", ...(leafKey !== undefined && { leafKey }) };
+      else {
+        const selected = columnOf(c);
+        next.topN = { valueKey, count: value, bottom: operator === "bottom",
+          ...(selected && { leafKey: selected.key, column: selected.column }) };
+      }
     } else if (isName(operator) || isRank(operator)) {
       const { axis, index: level } = target;
       const step = expanded.axes[axis][level]!;
@@ -264,7 +271,7 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
               onValueChange={key => {
                 const op = key as Operator;
                 update({ operator: op, input: isRank(op) !== rank ? isRank(op) ? "2" : "" : input,
-                  ...(isRank(op) && { column: undefined }) });
+                  ...(isRank(op) && origin !== "topN" && { column: undefined }) });
               }} />
             <Input aria-label={text.input} autoFocus value={input} placeholder={name ? ui.textPlaceholder : rank ? ui.pivotLimitCount : raw ? text.raw : ui.numberPlaceholder}
               className="h-8 min-w-0 flex-1 basis-20" inputMode={name ? "text" : rank ? "numeric" : "decimal"}
@@ -280,7 +287,7 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
                 ...choices.map(item => ({ value: `key:${item.key}`, label: item.label, disabled: !!spec.compare }))]}
               onValueChange={key => {
                 const item = choices.find(option => `key:${option.key}` === key);
-                update(origin === "topN" ? { leafKey: item?.key } : { column: item?.column });
+                update(origin === "topN" ? { leafKey: item?.key, column: item?.column } : { column: item?.column });
               }} />
           </Field>
         )}

@@ -6,7 +6,7 @@ import { Button } from "../ui";
 // 접힘 · 글자 · 합계는 kokotable/renderers/core `usePivot`, 열과 칸은 `pivotTableModel`.
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { orderPivotColumns, pivotColumnRefs, withPivotColumnOrder, type PivotColumnRef, type PivotSpec } from "kokotable";
-import { valueKeyOf, axisKeyOf, expandPivotSpec } from "kokotable/engine";
+import { valueKeyOf, axisKeyOf, expandPivotSpec, resolvePivotLeaf } from "kokotable/engine";
 import type { FilterStage, PivotAxisNode, PivotResult, PivotRowNode, PivotState } from "kokotable";
 import {
   RendererBoundary, RendererProvider, resolvePivotProps, usePivot, useTableDefaults, useTableLabels, type ColumnMenuItemsFn, type KokoPivotDefaults, type MenuPosition, type RendererComponents, type RendererPivotStyles, type PivotFormatContext,
@@ -287,7 +287,8 @@ function PivotContent(props: PivotContentProps) {
 
   const keys = showAllValues ? result.valueKeys : pivot.valueKey ? [pivot.valueKey] : [];
   const refs = useMemo(() => spec ? pivotColumnRefs(result, spec) : undefined, [result, spec]);
-  const complete = !!refs && refs.size === result.leafKeys.length;
+  const fullDepth = spec && expandPivotSpec(spec).axes[1].length;
+  const complete = !!refs && refs.size === result.leafKeys.length && [...refs.values()].every(ref => Object.keys(ref).length === fullDepth);
   const { table, model } = usePivotTableModel({
     result, pivot, view, keys, rowLevelNames, refs, limit, room, ui, pivotStyles, onCellClick, formatKey: formatValue,
     depthPicker: rowDepth ? depthPicker("rows") : undefined, columnPicker: columnDepth ? depthPicker("columns") : undefined, columnText: columnDepth ? depthText("columns") : "", rowTrail: rowDepth ? depthText("rows", true) : "",
@@ -317,8 +318,12 @@ function PivotContent(props: PivotContentProps) {
   }
   const setRowSort = view?.setRowSort;
   const canSort = sortable && (!!onSpecChange || !!setRowSort || !!view);
+  const leaf = spec?.rowSort && resolvePivotLeaf(result, spec, spec.rowSort);
+  const sortedSpec = spec?.rowSort && leaf !== undefined ? { ...spec, rowSort: leaf === null ? undefined : {
+    ...spec.rowSort, leafKey: leaf, column: refs?.get(leaf) ?? spec.rowSort.column,
+  } } : spec;
   const sort = canSort ? pivotSortSource({
-    spec, applied: result.rowSort, targets, multi: !!onSpecChange && features?.multiSort !== false,
+    spec: sortedSpec, applied: leaf === null ? undefined : result.rowSort, targets, multi: !!onSpecChange && features?.multiSort !== false,
     write: onSpecChange || setRowSort ? entries => {
       const patch = pivotSortPatch(entries);
       if (!ownSpec && setRowSort && !patch.prioritySort) setRowSort(patch.rowSort);

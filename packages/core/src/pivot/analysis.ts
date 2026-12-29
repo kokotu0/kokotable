@@ -1,4 +1,4 @@
-import { axisKeyOf, expandPivotSpec, valueKeyOf } from "./axes";
+import { axisKeyOf, expandPivotSpec, PIVOT_SEPARATOR, valueKeyOf } from "./axes";
 import type { PivotAxisNode, PivotColumnRef, PivotColumnSpec, PivotResult, PivotRowNode, PivotSpec } from "./runClientPivot";
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -19,6 +19,8 @@ export function sanitizePivotAnalysis(spec: PivotSpec): PivotSpec {
   const axes = expandPivotSpec(spec).axes;
   const names = axes[1].map(axisKeyOf);
   const keys = new Set(spec.values.map(valueKeyOf));
+  // 접은 결과의 기준은 보이는 열 단계까지의 경로다. 전체 열 순서와 달리 앞부분만 저장할 수 있다.
+  const visibleRef = (column: PivotColumnRef) => reference(column, names.slice(0, Object.keys(column).length));
   const order = new Map<string, PivotColumnRef>();
   for (const raw of list(columnOrder)) {
     const column = reference(raw, names);
@@ -26,12 +28,12 @@ export function sanitizePivotAnalysis(spec: PivotSpec): PivotSpec {
   }
   if (order.size) next.columnOrder = [...order.values()];
   const seen = new Set<string>();
-  let specific = !!(spec.rowSort?.column || spec.rowSort?.leafKey !== undefined || spec.topN?.leafKey !== undefined);
+  let specific = !!(spec.rowSort?.column || spec.rowSort?.leafKey !== undefined || spec.topN?.column || spec.topN?.leafKey !== undefined);
   for (const item of list(sort)) {
     if (!item || !["asc", "desc"].includes(item.direction)) continue;
     const { valueKey, direction, axis } = item;
     if (axis !== undefined && (valueKey !== undefined || !axes[0].some(a => axisKeyOf(a) === axis))) continue;
-    const column = item.column && reference(item.column, names);
+    const column = item.column && visibleRef(item.column);
     if ((item.column !== undefined && (!column || !valueKey)) || (valueKey !== undefined && !keys.has(valueKey))) continue;
     const id = JSON.stringify([axis, valueKey, column]);
     if (seen.has(id)) continue;
@@ -42,7 +44,7 @@ export function sanitizePivotAnalysis(spec: PivotSpec): PivotSpec {
   for (const item of list(valueFilters)) {
     if (!item || !keys.has(item.valueKey) || !operators.has(item.operator) || !finite(item.value)) continue;
     const { valueKey, operator, value } = item;
-    const column = item.column && reference(item.column, names);
+    const column = item.column && visibleRef(item.column);
     if (item.column !== undefined && !column) continue;
     if (operator.endsWith("_pct") && (value <= 0 || value > 100)) continue;
     if (column) specific = true;
@@ -74,8 +76,8 @@ function columnRefs(result: PivotResult, names: string[]) {
     for (const node of nodes) {
       const values = [...path, node.value];
       if (node.children?.length) visit(node.children, values);
-      else if (names.length && names.length === values.length && values.every(scalar)) {
-        refs.set(node.key, Object.fromEntries(names.map((name, i) => [name, values[i]])) as PivotColumnRef);
+      else if (names.length >= values.length && values.every(scalar)) {
+        refs.set(node.key, Object.fromEntries(values.map((value, i) => [names[i]!, value])) as PivotColumnRef);
       }
     }
   }
@@ -91,6 +93,31 @@ export function pivotColumnRefs(result: PivotResult, spec: PivotSpec): Map<strin
 /** 화면의 열 키에서 저장할 원본 경로를 얻는다. */
 export function pivotColumnRef(result: PivotResult, spec: PivotSpec, leafKey: string): PivotColumnRef | undefined {
   return pivotColumnRefs(result, spec).get(leafKey);
+}
+
+/** 저장된 정렬·순위 대상의 현재 열 키. undefined는 행 합계, null은 찾을 수 없는 열이다. */
+export function resolvePivotLeaf(result: PivotResult, spec: PivotSpec, target: { leafKey?: string; column?: Record<string, unknown> }): string | null | undefined {
+  const { column, leafKey } = target;
+  const keys = result.legacyLeafKeys;
+  const key = leafKey !== undefined && keys && Object.hasOwn(keys, leafKey) ? keys[leafKey] : leafKey;
+  if (!column) return key === undefined || (key !== null && result.leafKeys.includes(key)) ? key : null;
+
+  const names = Object.keys(column);
+  const refs = pivotColumnRefs(result, spec);
+  const matches = (ref: PivotColumnRef) => names.every(name => Object.hasOwn(ref, name) && ref[name] === column[name]);
+  for (const [current, ref] of refs) {
+    if (names.length === Object.keys(ref).length && matches(ref)) return current;
+  }
+  // 1.11.0의 JSON은 undefined였던 단계만 빼고 저장한다. 남은 좌표까지 맞아야 복구한다.
+  if (key == null || !leafKey || !keys || !Object.hasOwn(keys, leafKey)) return null;
+  const ref = refs.get(key);
+  if (!ref || !matches(ref)) return null;
+  const steps = leafKey.split(PIVOT_SEPARATOR);
+  const prefix = result.columnPath?.length ?? 0;
+  const entries = Object.entries(ref);
+  if (entries.length !== prefix + steps.length) return null;
+  return entries.every(([name, value], i) => Object.hasOwn(column, name)
+    || (value === null && steps[i - prefix] === "undefined")) ? key : null;
 }
 
 /** 집계·셀·행은 그대로 두고 형제 열만 재배치한다. 새 열은 같은 부모의 뒤에 붙인다. */
@@ -116,10 +143,11 @@ export function orderPivotColumns(result: PivotResult, spec: PivotSpec): PivotRe
  */
 export function withPivotColumnOrder(result: PivotResult, spec: PivotSpec, leafKeys: readonly string[]): PivotSpec | undefined {
   const refs = pivotColumnRefs(result, spec);
+  const depth = expandPivotSpec(spec).axes[1].length;
   const order: PivotColumnRef[] = [];
   for (const key of leafKeys) {
     const ref = refs.get(key);
-    if (!ref) return undefined;
+    if (!ref || Object.keys(ref).length !== depth) return undefined;
     order.push(ref);
   }
   const visible = new Set(order.map(ref => JSON.stringify(ref)));

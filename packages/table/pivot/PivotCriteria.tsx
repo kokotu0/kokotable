@@ -2,7 +2,7 @@
 // 정렬 · 집계 조건 · 기간 비교 — 설정 패널과 열 메뉴의 조건 창이 같은 편집기를 쓴다.
 import { useRef, useState } from "react";
 import { pivotColumnRefs, sanitizePivotAnalysis, type PivotColumnRef, type PivotResult, type PivotSpec } from "kokotable";
-import { axisKeyOf, expandPivotSpec, valueKeyOf } from "kokotable/engine";
+import { axisKeyOf, expandPivotSpec, resolvePivotLeaf, valueKeyOf } from "kokotable/engine";
 import { reorderList, useTableLabels, type UsePivotConfigReturn } from "kokotable/renderers/core";
 import { SingleSelect } from "../kit";
 import { PlusIcon, XIcon } from "../icons";
@@ -83,8 +83,11 @@ export function SortSection({ spec, onSpecChange, result, valueLabels, multi, fi
   const ui = useTableLabels().ui;
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<number>();
-  const entries: Sort[] = spec.prioritySort?.length ? spec.prioritySort : spec.rowSort ? [spec.rowSort as Sort] : [];
   const columns = resultColumns(result, spec);
+  const single = spec.rowSort as Sort | undefined;
+  const leaf = single && result && resolvePivotLeaf(result, spec, single);
+  const entry = single && leaf != null ? { ...single, leafKey: leaf, column: columns.find(item => item.key === leaf)?.column ?? single.column } : single;
+  const entries: Sort[] = spec.prioritySort?.length ? spec.prioritySort : entry ? [entry] : [];
   const axes = expandPivotSpec(spec).axes[0].map(item => ({
     axis: axisKeyOf(item), label: [fieldLabel(item.source), item.transform && item.transform !== "none" && ui.pivotTransformNames[item.transform]].filter(Boolean).join(" "),
   }));
@@ -100,7 +103,7 @@ export function SortSection({ spec, onSpecChange, result, valueLabels, multi, fi
   const direction = (target: Target): Sort["direction"] => target.valueKey === undefined ? "asc" : "desc";
   const free = targets.filter(item => !taken(item.target));
   return (
-    <Section ref={root} label={ui.pivotRowSort} actions={(multi || !entries.length) &&
+    <Section ref={root} label={ui.pivotRowSort} actions={(!entries.length || (multi && leaf !== null && !entries.some(item => item.leafKey !== undefined && !item.column))) &&
       <AddMenu focusAfter={() => Array.from(root.current?.querySelectorAll<HTMLElement>("[data-koko-pivot-toggle-item]") ?? []).at(-1)}
         label={ui.pivotAddTo(ui.pivotRowSort)} options={free} onAdd={value => {
         const { target } = targets.find(item => item.value === value)!;
@@ -108,7 +111,7 @@ export function SortSection({ spec, onSpecChange, result, valueLabels, multi, fi
       }} />}>
       {entries.length > 0 && entries.map((sort, index) => {
         const label = targets.find(item => item.value === optionOf(sort))?.label ?? sort.axis ?? sort.valueKey ?? "";
-        const column = sort.leafKey !== undefined && !sort.column ? result?.leafLabels[sort.leafKey]?.join(" › ") ?? ui.pivotColumnMissing : columnText(columns, sort.column, ui.pivotColumnMissing);
+        const column = sort.leafKey !== undefined && !sort.column ? ui.pivotColumnMissing : columnText(columns, sort.column, ui.pivotColumnMissing);
         const name = `${ui.pivotRowSort} ${index + 1}`;
         return (
           <Row key={index} index={index} total={entries.length} name={name} label={label}
@@ -129,7 +132,7 @@ export function SortSection({ spec, onSpecChange, result, valueLabels, multi, fi
                 }} />
             </Field>
             {(multi && sort.valueKey !== undefined && columns.length > 0 || sort.column) &&
-              <ColumnSelect name={name} columns={columns} column={sort.column} disabled={!!spec.compare}
+              <ColumnSelect name={name} columns={columns} column={sort.column ?? (sort.leafKey !== undefined ? {} : undefined)} disabled={!!spec.compare}
                 onChange={next => { if (!taken({ valueKey: sort.valueKey, column: next }, index)) update(index, { valueKey: sort.valueKey, ...(next && { column: next, leafKey: columns.find(item => item.column === next)?.key }), direction: sort.direction }); }} />}
             <Field label={ui.pivotSortDirection}>
               <SingleSelect label={`${name} ${ui.pivotSortDirection}`} className={control} value={sort.direction}

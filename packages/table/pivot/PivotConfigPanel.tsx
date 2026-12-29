@@ -1,5 +1,5 @@
 'use client';
-import { sanitizePivotAnalysis, type PivotResult } from "kokotable";
+import { pivotColumnRef, sanitizePivotAnalysis, type PivotResult } from "kokotable";
 import { PivotResultConditions, positionedConditions } from "./PivotResultConditions";
 import { CompareField, ConditionSection, SortSection } from "./PivotCriteria";
 import { AddMenu, control, Field, IconButton, NumberInput, Row, Section } from "./panelParts";
@@ -9,7 +9,7 @@ import { Button, Input } from "../ui";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { RowData } from "@tanstack/react-table";
 import type { KokoTableInstance, PivotSpec, PivotState } from "kokotable";
-import { bundleOf, expandPivotSpec, toFilterSource, valueKeyOf } from "kokotable/engine";
+import { bundleOf, expandPivotSpec, resolvePivotLeaf, toFilterSource, valueKeyOf } from "kokotable/engine";
 import {
   GROUP_DRAG_INDEX_TYPE, pivotSpecKey, usePivotConfig, useTableLabels,
   type PivotAxisItem, type PivotAxisName, type PivotField, type UsePivotConfigReturn,
@@ -357,6 +357,8 @@ export const PivotConfigPanel = replaceable("PivotConfigPanel", function PivotCo
           <SortSection multi={criteria} spec={draft} onSpecChange={setDraft} result={options} valueLabels={valueLabels} fieldLabel={config.fieldLabel} />
           {having && <ConditionSection columnFilters={criteria} config={config} spec={draft} onSpecChange={setDraft} result={options} valueLabels={valueLabels} />}
           <TopN strong name="" values={config.values.map(({ key, label }) => ({ value: key, label }))} limit={draft.topN} onChange={config.setTopN}
+            resolved={options && draft.topN ? resolvePivotLeaf(options, draft, draft.topN) : undefined}
+            refOf={key => options && pivotColumnRef(options, draft, key)}
             columns={draft.compare ? undefined : options?.leafKeys.filter(Boolean).map(key => ({ value: key, label: options.leafLabels[key]?.join(" › ") || key }))} />
           {criteria && <CompareField spec={draft} onSpecChange={setDraft} />}
           </>}
@@ -474,11 +476,13 @@ function AxisSection({ config, axis, label, state, actions, simple }: {
 }
 
 /** 값이 큰(작은) 것부터 몇 개만 — 전체 행과 축의 한 단계가 같은 입력을 쓴다 */
-function TopN<L extends NonNullable<PivotSpec["topN"]>>({ name, strong, values, columns, limit, onChange }: {
+function TopN<L extends NonNullable<PivotSpec["topN"]>>({ name, strong, values, columns, limit, resolved, refOf, onChange }: {
   name: string; strong?: boolean; values: { value: string; label: string }[]; columns?: { value: string; label: string }[];
+  resolved?: string | null; refOf?: (key: string) => ReturnType<typeof pivotColumnRef>;
   limit: L | undefined; onChange: (limit: L | undefined) => void;
 }) {
   const ui = useTableLabels().ui;
+  const missing = "missing:" + (limit?.leafKey ?? "");
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <Field strong={strong} label={ui.pivotTopN}>
@@ -498,8 +502,10 @@ function TopN<L extends NonNullable<PivotSpec["topN"]>>({ name, strong, values, 
       )}
       {limit && !!columns?.length && (
         <Field label={ui.pivotByColumn}>
-          <SingleSelect label={`${name}${ui.pivotTopN} ${ui.pivotByColumn}`} className={control} value={limit.leafKey ?? ""}
-            items={[{ value: "", label: ui.pivotRowTotal }, ...columns]} onValueChange={(leafKey) => onChange({ ...limit, leafKey: leafKey || undefined })} />
+          <SingleSelect label={`${name}${ui.pivotTopN} ${ui.pivotByColumn}`} className={control} value={resolved === null ? missing : resolved ?? limit.leafKey ?? ""}
+            items={[...(resolved === null ? [{ value: missing, label: ui.pivotColumnMissing, disabled: true }] : []),
+              { value: "", label: ui.pivotRowTotal }, ...columns]}
+            onValueChange={(leafKey) => onChange({ ...limit, leafKey: leafKey || undefined, column: leafKey ? refOf?.(leafKey) : undefined })} />
         </Field>
       )}
     </div>

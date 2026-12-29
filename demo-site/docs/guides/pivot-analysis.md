@@ -98,6 +98,7 @@ const spec: PivotSpec = {
 | 행의 마지막 단계에서 행 합계가 1만 원을 넘는 행 | `having` | `[{ source: "amount", agg: "sum", operator: "gt", value: 10000 }]` |
 
 - 하위 5개를 남기려면 `topN`에 `bottom: true`를 더합니다. 단계마다 상위 몇 개를 남기려면 축의 `filter`에 `topN`을 적습니다.
+- 특정 열로 `topN`이나 `rowSort`를 설정할 때는 `leafKey`와 함께 `column: pivotColumnRef(result, spec, leafKey)`를 저장하세요. `pivotColumnRef`는 `kokotable`에서 가져옵니다. 경로가 없으면 해당 열을 다시 선택하세요. `leafKey`만 있으면 이전 버전의 키로 해석하므로 빈 값과 글자 `"null"`이 섞인 표에서는 지금 보이는 키와 다를 수 있습니다. 예전에 나뉘어 있던 빈 열이 합쳐져 대상을 구별할 수 없으면 해당 기준을 적용하지 않습니다.
 - 비교 연산자는 `eq`(같음), `ne`(다름), `gt`(초과), `gte`(이상), `lt`(미만), `lte`(이하)입니다. 비율 조건 `top_pct`와 `bottom_pct`는 `valueFilters`에서만 씁니다.
 - `valueFilters`와 `having`은 둘 다 집계한 값으로 거릅니다. `valueFilters`와 `topN`은 행의 첫 단계 그룹에, `having`은 마지막 단계의 행에 적용됩니다.
 

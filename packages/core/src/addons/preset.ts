@@ -181,6 +181,11 @@ export function sanitizePivotSpec(raw: unknown): PivotSpec | undefined {
   }
   const rows = axis(raw.axes[0]), columns = axis(raw.axes[1]);
   const sort = raw.rowSort, limit = raw.topN;
+  function columnOf(raw: unknown) {
+    const column = recordOf(raw, (v): v is string | number | boolean | null =>
+      v === null || typeof v === "string" || isBoolean(v) || (typeof v === "number" && Number.isFinite(v)));
+    return column && Object.keys(column).length ? Object.fromEntries(Object.entries(column).sort(([a], [b]) => a.localeCompare(b))) : undefined;
+  }
   let rowSort: PivotSpec["rowSort"];
   if (isPlainRecord(sort) && (sort.direction === "asc" || sort.direction === "desc") &&
     (sort.valueKey === undefined || known(sort.valueKey))) {
@@ -188,15 +193,15 @@ export function sanitizePivotSpec(raw: unknown): PivotSpec | undefined {
     if (known(sort.valueKey)) {
       rowSort.valueKey = sort.valueKey;
       if (isName(sort.leafKey)) rowSort.leafKey = sort.leafKey;
-      const column = recordOf(sort.column, (v): v is string | number | boolean | null =>
-        v === null || typeof v === "string" || isBoolean(v) || (typeof v === "number" && Number.isFinite(v)));
-      if (column && Object.keys(column).length) rowSort.column = Object.fromEntries(Object.entries(column).sort(([a], [b]) => a.localeCompare(b)));
+      const column = columnOf(sort.column);
+      if (column) rowSort.column = column;
     }
   }
   const topN = isPlainRecord(limit) && known(limit.valueKey) && isCount(limit.count) ? {
     valueKey: limit.valueKey, count: limit.count,
     ...(isBoolean(limit.bottom) && { bottom: limit.bottom }),
     ...(isName(limit.leafKey) && { leafKey: limit.leafKey }),
+    ...(limit.column !== undefined && { column: columnOf(limit.column) }),
   } : undefined;
   if ((raw.axes[0].length && !rows.length) || (raw.axes[1].length && !columns.length) || !values.length) return undefined;
   const having = (Array.isArray(raw.having) ? raw.having : []).filter(isPlainRecord).flatMap((h) => {

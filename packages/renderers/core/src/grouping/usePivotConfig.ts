@@ -329,8 +329,8 @@ export function usePivotConfig<T extends RowData>(options: UsePivotConfigOptions
       const { leafKey: _key, column: _column, ...sort } = rowSort;
       next.rowSort = sort;
     }
-    if (topN?.leafKey !== undefined) {
-      const { leafKey: _key, ...limit } = topN;
+    if (topN && (topN.leafKey !== undefined || topN.column)) {
+      const { leafKey: _key, column: _column, ...limit } = topN;
       next.topN = limit;
     }
     return next;

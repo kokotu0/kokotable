@@ -31,7 +31,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | 진입점 | 이름 수 | 참조 |
 |---|---|---|
 | [`kokotable`](#kokotable) | 112 | [api-kokotable.md](api-kokotable.md) |
-| [`kokotable/engine`](#kokotableengine) | 532 | [api-engine.md](api-engine.md) |
+| [`kokotable/engine`](#kokotableengine) | 533 | [api-engine.md](api-engine.md) |
 | [`kokotable/table`](#kokotabletable) | 127 | [api-table.md](api-table.md) |
 | [`kokotable/table/virtual`](#kokotabletablevirtual) | 6 | [api-table-virtual.md](api-table-virtual.md) |
 | [`kokotable/renderers/core`](#kokotablerendererscore) | 364 | [api-renderers-core.md](api-renderers-core.md) |
@@ -648,6 +648,7 @@ kokotable이 내보내는 공개 이름을 하려는 일과 진입점으로 찾�
 | [`resolveMode`](api-engine.md#resolvemode) | 함수 | `mode` 가 없으면 `queryFn` 유무로 서버·클라이언트 모드를 판정한다. |  |
 | [`resolveOperatorOptions`](api-engine.md#resolveoperatoroptions) | 함수 | `filter.operators` > kind 의 `offered`(없으면 전체) > `OPERATORS_BY_VARIANT[variant]` |  |
 | [`resolvePeriod`](api-engine.md#resolveperiod) | 함수 | 토큰 → 반열림 [start, end). |  |
+| [`resolvePivotLeaf`](api-engine.md#resolvepivotleaf) | 함수 | 저장된 정렬·순위 대상의 현재 열 키. |  |
 | [`resolveVariant`](api-engine.md#resolvevariant) | 함수 | `filter.variant` > kind 의 힌트(`variant`/`dataKind`) > `meta.dataType` 유추 |  |
 | [`rowContextOf`](api-engine.md#rowcontextof) | 함수 | TanStack 행 → 정의의 행 콜백이 받는 문맥 |  |
 | [`runClientPivot`](api-engine.md#runclientpivot) | 함수 | 클라이언트 피벗 — 백엔드의 피벗과 같은 계약으로 계산한다. | [피벗 페이지 나누기 › 서버가 돌려줄 것](guides/pivot-pages.md#서버가-돌려줄-것) |

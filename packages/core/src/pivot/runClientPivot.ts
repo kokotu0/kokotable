@@ -162,8 +162,8 @@ export interface PivotSpec {
   columnOrder?: PivotColumnRef[];
   /** 같은 부모의 행 순서. 값 키를 생략하면 라벨순, 열 키를 생략하면 행 합계순이다. */
   rowSort?: { valueKey?: string; leafKey?: string; direction: "asc" | "desc"; column?: Record<string, unknown> };
-  /** 맨 위 단계에서 남길 행 수. */
-  topN?: { valueKey: string; count: number; bottom?: boolean; leafKey?: string };
+  /** 맨 위 단계에서 남길 행 수. 특정 열은 원본 경로(`column`)가 표시 키(`leafKey`)보다 우선한다. */
+  topN?: { valueKey: string; count: number; bottom?: boolean; leafKey?: string; column?: PivotColumnRef };
   /**
    * 정확히 2 개의 **동등한** 축. `axes[0]` 이 행 자리, `axes[1]` 이 열 자리다.
    * 빈 축은 전체 한 묶음으로 센다.
@@ -306,6 +306,8 @@ export interface PivotResult {
   columns: PivotAxisNode[];
   /** 열 leaf 키 (화면 왼→오 순서) */
   leafKeys: string[];
+  /** 이전 판의 열 키가 달라진 경우에만 저장한다. null은 합쳐져 구별할 수 없는 열이다. */
+  legacyLeafKeys?: Record<string, string | null>;
   /** leaf 키 → 라벨 경로 */
   leafLabels: Record<string, string[]>;
   /** 값 키 목록 (`source_AGG` 또는 alias) */
@@ -379,6 +381,7 @@ function passesHaving(
 
 interface Bucket<T> {
   segment: string;
+  legacySegment?: string | null;
   value: unknown;
   label: string;
   rows: T[];
@@ -391,8 +394,7 @@ function createAxisReader(readValue: RowValueReader): AxisReader {
   // 계산 열은 매번 읽고, 제자리에서 바뀔 수 있는 Date 객체도 매번 변환한다.
   const dates = new Map<ColumnTransform, Map<string, TransformedValue>>();
   return (row, source, transform) => {
-    // 관계가 없을 때도 SQL 외부 조인의 NULL과 같은 축으로 묶는다.
-    const raw = readValue(row, source) ?? null;
+    const raw = readValue(row, source);
     if (transform === "none" || typeof raw !== "string" || raw.length > 64 || !TRANSFORMS_BY_TYPE.date?.includes(transform)) {
       return applyTransform(raw, transform);
     }
@@ -418,8 +420,13 @@ function bucketize<T>(
 ): Bucket<T>[] {
   const map = new Map<string, Bucket<T>>();
   const transform = spec.transform ?? "none";
+  let missing = false, explicitNull = false;
   for (const row of rows) {
-    const { value, label } = readAxis(row, spec.source, transform);
+    const { value: raw, label } = readAxis(row, spec.source, transform);
+    // 관계가 없을 때도 SQL 외부 조인의 NULL과 같은 축으로 묶되 예전 열 키 복원에 필요한 구분은 남긴다.
+    if (raw === undefined) missing = true;
+    if (raw === null) explicitNull = true;
+    const value = raw ?? null;
     // 변환이 걸린 축은 변환 라벨("1월", "10만~20만")이 이미 의미를 갖는다.
     // 변환 없는 축만 컬럼 선택지에서 이름을 찾는다.
     const resolved =
@@ -430,6 +437,13 @@ function bucketize<T>(
     else map.set(key, { value, segment: key, label: resolved, rows: [row] });
   }
   for (const bucket of map.values()) bucket.segment = pivotSegment(bucket.value, map);
+  if (missing) {
+    // 1.11.0은 누락과 null을 따로 묶고, 같은 글자가 형제에 있을 때만 ~를 붙였다.
+    map.get("null")!.legacySegment = explicitNull ? null : "undefined";
+    const literalNull = map.get("~null"), literalUndefined = map.get("~undefined");
+    if (literalNull && !explicitNull) literalNull.legacySegment = "null";
+    if (literalUndefined) literalUndefined.legacySegment = "~undefined";
+  }
   return [...map.values()].sort((a, b) => {
     const aNull = a.value === null || a.value === undefined;
     const bNull = b.value === null || b.value === undefined;
@@ -446,7 +460,7 @@ function buildColumnAxis<T>(
   resolveLabel: LabelResolver,
   readAxis: AxisReader,
   groups: Map<string, T[]>,
-  leafKeyOf: Map<T, string>,
+  leafKeyOf: Map<T, string>, legacy: Map<string, string | null>,
 ): { nodes: PivotAxisNode[]; leafKeys: string[]; leafLabels: Record<string, string[]>; dropped: number } {
   if (!specs.length) return { nodes: [allPivotNode()], leafKeys: [""], leafLabels: { "": ["전체"] }, dropped: 0 };
   const leafKeys: string[] = [];
@@ -454,7 +468,7 @@ function buildColumnAxis<T>(
   let dropped = 0;
 
   const build = (
-    subset: T[], depth: number, parentKey: string, parentLabels: string[],
+    subset: T[], depth: number, parentKey: string, parentLabels: string[], oldParent: string | null,
   ): PivotAxisNode[] => {
     const spec = specs[depth]!;
     const buckets = bucketize(subset, spec, resolveLabel, readAxis);
@@ -462,6 +476,8 @@ function buildColumnAxis<T>(
 
     for (const bucket of buckets) {
       const key = parentKey ? `${parentKey}${PIVOT_SEPARATOR}${bucket.segment}` : bucket.segment;
+      const oldKey = oldParent === null || bucket.legacySegment === null ? null
+        : (oldParent ? oldParent + PIVOT_SEPARATOR : "") + (bucket.legacySegment ?? bucket.segment);
       const label = pivotAxisLabel(specs, depth, bucket.value, bucket.label);
       const labels = [...parentLabels, label];
       const isLeaf = depth === specs.length - 1;
@@ -473,6 +489,11 @@ function buildColumnAxis<T>(
           continue;
         }
         for (const row of bucket.rows) leafKeyOf.set(row, key);
+        if (oldKey !== key) {
+          // 새 키가 다른 열의 옛 키일 수 있다. 매핑 없는 키를 새 키로 추측하지 않는다.
+          if (!legacy.has(key)) legacy.set(key, null);
+          if (oldKey !== null) legacy.set(oldKey, key);
+        }
         leafKeys.push(key);
         leafLabels[key] = labels;
       }
@@ -484,7 +505,7 @@ function buildColumnAxis<T>(
         source: spec.source,
         transform: spec.transform,
         depth,
-        children: isLeaf ? undefined : build(bucket.rows, depth + 1, key, labels),
+        children: isLeaf ? undefined : build(bucket.rows, depth + 1, key, labels, oldKey),
       });
     }
 
@@ -492,7 +513,7 @@ function buildColumnAxis<T>(
     return nodes.filter((node) => node.children === undefined || node.children.length > 0);
   };
 
-  const nodes = build(rows, 0, "", []);
+  const nodes = build(rows, 0, "", [], "");
   return { nodes, leafKeys, leafLabels, dropped };
 }
 
@@ -526,8 +547,9 @@ export function runClientPivot<T extends RowData>(
   const resolveLabel = createLabelResolver(options.columns, options.labelOf);
   const groups = new Map<string, T[]>();
   const leafKeyOf = new Map<T, string>();
+  const legacy = new Map<string, string | null>();
   const { nodes: columns, leafKeys, leafLabels, dropped } =
-    buildColumnAxis(rows, colSpecs, maxPivotValues, resolveLabel, readAxis, groups, leafKeyOf);
+    buildColumnAxis(rows, colSpecs, maxPivotValues, resolveLabel, readAxis, groups, leafKeyOf, legacy);
 
   /** 이 행 묶음에서 열 leaf 별 셀을 만든다 — subset 을 한 번만 훑는다 */
   const cellsFor = (subset: T[]): Record<string, Record<string, unknown>> => {
@@ -600,6 +622,7 @@ export function runClientPivot<T extends RowData>(
     columns,
     leafKeys,
     leafLabels,
+    ...(legacy.size && { legacyLeafKeys: Object.fromEntries(legacy) }),
     valueKeys,
     grandTotal: totalsFor(rows),
     colTotals,

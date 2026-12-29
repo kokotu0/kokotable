@@ -1,6 +1,6 @@
 # API 참조 — `kokotable/engine`
 
-`kokotable/engine`에서 가져오는 이름 532개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
+`kokotable/engine`에서 가져오는 이름 533개를 이름마다 한 절씩 적었습니다. 절마다 시그니처, 인자, 반환값, 속성이 있습니다. 이름과 한 줄 설명만 훑으려면 [API 목록](api.md#kokotableengine)을 보세요.
 
 렌더러를 만들거나 표를 손으로 조립할 때 쓰는 이름입니다. 조립 훅(`useTableSearch` · `useTableData` · `useGrouping` · `useUrlSync`), 상태 codec, 필터 엔진, 연산자 표, 클라이언트 파이프라인, 소스 어댑터, meta 접근자(`…Of`)가 여기 있습니다. 배열로 [피벗 교차표](guides/pivot.md)를 만들 때는 여기서 `runClientPivot`을 가져옵니다. 안내: [확장 계약 설계](extension-design.md).
 
@@ -8359,6 +8359,26 @@ function resolvePeriod(token: string, now?: Date): [Date, Date] | null
 | `now?` | `Date` | `new Date()` | 상대 기간을 계산할 기준 시각. |
 
 반환: `[Date, Date] \| null`
+
+### `resolvePivotLeaf`
+
+함수 · `packages/core/src/pivot/analysis.ts`
+
+저장된 정렬·순위 대상의 현재 열 키. undefined는 행 합계, null은 찾을 수 없는 열이다.
+
+```ts
+function resolvePivotLeaf(result: PivotResult, spec: PivotSpec, target: { leafKey?: string; column?: Record<string, unknown> }): string | null | undefined
+```
+
+| 인자 | 타입 | 기본값 | 설명 |
+|---|---|---|---|
+| `result` | `PivotResult` | 해당 없음 (필수) | 속성은 [`PivotResult`](api-kokotable.md#pivotresult) |
+| `spec` | `PivotSpec` | 해당 없음 (필수) | 속성은 [`PivotSpec`](api-kokotable.md#pivotspec) |
+| `target` | `{ leafKey?: string; column?: Record<string, unknown> }` | 해당 없음 (필수) | 설명 미기재 |
+
+반환: `string \| null \| undefined`
+
+관련: [`PivotResult`](api-kokotable.md#pivotresult) · [`PivotSpec`](api-kokotable.md#pivotspec)
 
 ### `resolveVariant`
 

@@ -1,3 +1,5 @@
+import { pivotColumnRef, resolvePivotLeaf, withPivotColumnOrder } from "./analysis";
+import { sanitizePivotSpec } from "../addons/preset";
 import { describe, expect, it } from "vitest";
 import { applyTransform, formatKoreanAmount } from "./transforms";
 import { runClientPivot, transposePivot, type PivotSpec } from "./runClientPivot";
@@ -42,6 +44,70 @@ describe("변환 — 백엔드 transforms 와 값·라벨 일치", () => {
   it("변환 불가 값은 비어 있음으로", () => {
     expect(applyTransform(null, "month")).toEqual({ value: null, label: "(비어 있음)" });
     expect(applyTransform("어제", "year")).toEqual({ value: null, label: "(비어 있음)" });
+  });
+});
+
+describe("1.11.0에서 저장한 열별 순위와 정렬", () => {
+  const rows = [
+    { region: "A", customer: { grade: "null" }, amount: 100 }, { region: "A", customer: null, amount: 1 },
+    { region: "B", customer: { grade: "null" }, amount: 1 }, { region: "B", customer: null, amount: 100 },
+  ];
+  const base: PivotSpec = { axes: [[{ source: "region" }], [{ source: "customer.grade" }]], values: [{ source: "amount", agg: "sum" }] };
+  function restore(leafKey: string, column?: Record<string, string | null>) {
+    const target = { valueKey: "amount_SUM", leafKey, column };
+    return [{ topN: { ...target, count: 1 } }, { rowSort: { ...target, direction: "desc" } }].map(condition => {
+      const spec = sanitizePivotSpec(JSON.parse(JSON.stringify({ ...base, ...condition })))!;
+      return runClientPivot(rows, spec).rows.map(row => row.value);
+    });
+  }
+  it("문자열 null과 누락 값에 붙었던 키를 각각 복원한다", () => {
+    expect(restore("null")).toEqual([["A"], ["A", "B"]]);
+    expect(restore("undefined")).toEqual([["B"], ["B", "A"]]);
+  });
+  it("원본 경로가 있으면 열 키가 달라져도 경로가 우선이다", () => {
+    expect(restore("null", { "customer.grade": "null" })).toEqual([["A"], ["A", "B"]]);
+    expect(restore("~null", { "customer.grade": null })).toEqual([["B"], ["B", "A"]]);
+  });
+  it("빈 두 갈래가 합쳐지면 옛 키만으로 순위를 매기지 않고 원본 경로를 다시 고를 수 있다", () => {
+    const data = [...rows, { region: "A", customer: { grade: null }, amount: 5 }];
+    for (const leafKey of ["null", "undefined"]) {
+      const topN = { leafKey, valueKey: "amount_SUM", count: 1 };
+      const unresolved = runClientPivot(data, { ...base, topN });
+      expect(unresolved.rows.map(r => r.value)).toEqual(["A", "B"]);
+      expect(runClientPivot(data, { ...base, topN: { ...topN, column: { "customer.grade": null } } }).rows.map(r => r.value)).toEqual(["B"]);
+    }
+  });
+  it("여러 단계의 열에서 형제별로 이전 키를 복원하고 같은 글자의 다른 갈래와 섞지 않는다", () => {
+    const data = rows.map(row => ({ ...row, zone: "east" }));
+    const nested: PivotSpec = { ...base, axes: [base.axes[0], [{ source: "zone" }, ...base.axes[1]]] };
+    const by = (leafKey: string) => runClientPivot(data, { ...nested, topN: { leafKey, valueKey: "amount_SUM", count: 1 } });
+    expect(by("east|null").rows.map(r => r.value)).toEqual(["A"]);
+    expect(by("east|undefined").rows.map(r => r.value)).toEqual(["B"]);
+  });
+  it("접힌 열의 이름과 원본 경로는 보이는 단계만 쓰고 열 재배치는 막는다", () => {
+    const nested: PivotSpec = { ...base, axes: [base.axes[0], [...base.axes[1], { source: "amount" }]] };
+    const collapsed = { ...nested, depth: { columns: 1 } };
+    const result = runClientPivot(rows, collapsed);
+    const column = pivotColumnRef(result, nested, "null");
+    expect(column).toEqual({ "customer.grade": null });
+    expect(withPivotColumnOrder(result, nested, result.leafKeys)).toBeUndefined();
+    const target = { valueKey: "amount_SUM", leafKey: "null", column };
+    expect(resolvePivotLeaf(result, nested, target)).toBe("null");
+    expect(runClientPivot(rows, { ...collapsed, topN: { ...target, count: 1 } }).rows[0]?.value).toBe("B");
+    expect(runClientPivot(rows, { ...collapsed, rowSort: { ...target, direction: "desc" } }).rows[0]?.value).toBe("B");
+  });
+  it("이전 JSON에서 undefined만 빠진 경로는 남은 값도 일치해야 복구한다", () => {
+    const data = rows.map(row => ({ ...row, zone: "east" }));
+    const nested: PivotSpec = { ...base, axes: [base.axes[0], [{ source: "zone" }, ...base.axes[1]]] };
+    const restore = (zone: string) => runClientPivot(data, sanitizePivotSpec({ ...nested,
+      rowSort: { direction: "desc", valueKey: "amount_SUM", leafKey: "east|undefined", column: { zone } },
+    })!);
+    expect(restore("east").rows.map(r => r.value)).toEqual(["B", "A"]);
+    expect(restore("west").rowSort).toBeUndefined();
+  });
+  it("대상 열이 없으면 다른 열이나 앞 행을 임의로 뽑지 않는다", () => {
+    expect(restore("없음")).toEqual([["A", "B"], ["A", "B"]]);
+    expect(restore("null", { "customer.grade": "없음" })).toEqual([["A", "B"], ["A", "B"]]);
   });
 });
 

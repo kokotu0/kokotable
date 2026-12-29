@@ -16,7 +16,7 @@ const refKey = (ref: Record<string, unknown> | undefined) => ref && JSON.stringi
 function matches(entry: Entry, target: PivotSortTarget): boolean {
   if (entry.valueKey !== target.valueKey || entry.axis !== target.axis) return false;
   if (target.leafKey === undefined) return entry.leafKey === undefined && !entry.column;
-  return entry.leafKey === target.leafKey || !!entry.column && refKey(entry.column) === refKey(target.column);
+  return entry.column ? refKey(entry.column) === refKey(target.column) : entry.leafKey === target.leafKey;
 }
 
 /**
@@ -27,7 +27,7 @@ export function pivotSortPatch(entries: Entry[]): Pick<PivotSpec, "rowSort" | "p
   if (!entries.length) return { rowSort: undefined, prioritySort: undefined };
   const [only] = entries;
   if (entries.length === 1 && !only!.axis && (!only!.column || only!.leafKey !== undefined)) return { rowSort: only as RowSort, prioritySort: undefined };
-  return { rowSort: undefined, prioritySort: entries.map(({ leafKey: _leaf, ...entry }) => entry) };
+  return { rowSort: undefined, prioritySort: entries.filter(entry => entry.leafKey === undefined || entry.column).map(({ leafKey: _leaf, ...entry }) => entry) };
 }
 
 /**
