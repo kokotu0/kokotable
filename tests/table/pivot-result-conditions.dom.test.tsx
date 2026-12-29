@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import type { PivotSpec } from "kokotable";
+import { defineColumns, useKokoTable, usePivot, type PivotSpec } from "kokotable";
+import { PivotView } from "kokotable/table";
 import { runClientPivot } from "kokotable/engine";
 import { PivotResultConditions } from "../../packages/table/pivot/PivotResultConditions";
 
@@ -40,6 +41,27 @@ function choose(label: string, name: string) {
   fireEvent.keyDown(screen.getByRole("combobox", { name: label }), { key: "ArrowDown" });
   fireEvent.keyDown(screen.getByRole("option", { name }), { key: "Enter" });
 }
+
+it("지역 안에서 추가한 조건은 보이는 상품에 걸리고 시작 위치를 바꾸지 않는다", () => {
+  const columns = defineColumns<typeof data[number]>([
+    { key: "region", header: "지역", type: "text" }, { key: "item", header: "상품", type: "text" },
+  ]);
+  function Report() {
+    const table = useKokoTable({ rows: data, columns });
+    const pivot = usePivot(table, base);
+    return <>
+      <button onClick={() => pivot.setPath("rows", [{ value: "서울", label: "서울" }])}>서울만 보기</button>
+      <output>{JSON.stringify([pivot.spec?.path ?? null, pivot.path.rows.map(step => step.value), pivot.result?.rows.map(row => row.label)])}</output>
+      <PivotView pivot={pivot} fields={fields} resultConditions />
+    </>;
+  }
+  const { container } = render(<Report />);
+  click("서울만 보기");
+  click("조건 추가");
+  type("1");
+  click("적용");
+  expect(container.querySelector("output")?.textContent).toBe(JSON.stringify([null, ["서울"], ["홍차"]]));
+});
 
 it("각 지역 안에서 상품을 매출 순으로 남기고 개수와 순위를 고치거나 취소한다", () => {
   const { change, rows, spec } = setup();

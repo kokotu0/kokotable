@@ -81,7 +81,8 @@ export function PivotResultConditions({ spec, onSpecChange, result, fields, valu
       const parent = levels[index - 1];
       const target = { id: `${axis}:${index}`, axis, index, name, scope: parent ? `${parent.label}별 ${name}` : name,
         first: axis === 0 && index === start, last: axis === 0 && index === end };
-      targets.push(target);
+      // 이미 걸어 둔 조건은 지울 수 있게 두되 새 조건은 현재 보이는 단계에만 건다.
+      if (index >= start && index <= end) targets.push(target);
       if (filter?.text) conditions.push({ target, origin: "name", operator: filter.operator ?? "contains", input: filter.text, valueKey: "" });
       const rank = filter?.topN;
       if (rank) conditions.push({ target, origin: "rank", operator: rank.bottom ? "bottom" : "top", input: String(rank.count), valueKey: rank.valueKey });

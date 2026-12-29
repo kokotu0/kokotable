@@ -179,7 +179,10 @@ export function usePivot<T extends RowData>(
   spec = withoutDisplay(expandPivotSpec(input));
   const where = conditions(table.request);
   // 깊이 · 경로 — 명세의 depth · path 로 시작하고, 축이 바뀐 명세가 오면 다시 그것으로
-  const axesKey = stableKey([spec.axes, spec.depth, spec.path]);
+  const positionKey = (target: PivotSpec) => stableKey([
+    target.axes.map(axis => axis.map(({ filter: _filter, ...step }) => step)), target.depth, target.path,
+  ]);
+  const axesKey = positionKey(spec);
   // 링크가 만들어진 축 — 축이 다른 피벗(사용자가 축을 바꾼 화면 · 다른 피벗)은 그 링크의 갈래를 쓰지 않는다
   const axesMark = axesFingerprint(spec.axes);
   const columns = bundleOf(table).definition.columns;
@@ -208,7 +211,7 @@ export function usePivot<T extends RowData>(
   const start = (decoded?: ReturnType<typeof readLink>, target = spec): ViewState => {
     const linked = decoded && decoded.axes === axesFingerprint(target.axes) ? decoded : undefined;
     return {
-      key: stableKey([target.axes, target.depth, target.path]),
+      key: positionKey(target),
       depth: { ...target.depth, ...linked?.depth },
       path: {
         rows: stepsOf(linked?.path.rows.length ? linked.path.rows.map((step) => step.value) : target.path?.rows),

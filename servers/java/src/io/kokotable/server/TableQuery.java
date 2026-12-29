@@ -1,7 +1,7 @@
 package io.kokotable.server;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import io.kokotable.server.pivot.DimensionAttributesLoader;
+import io.kokotable.server.pivot.Builder.DimensionAttributesLoader;
 import io.kokotable.server.query.Builder;
 import java.sql.Connection;
 import java.sql.SQLException;

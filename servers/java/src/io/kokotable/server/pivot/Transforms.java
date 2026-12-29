@@ -66,7 +66,7 @@ record Transforms(String source, String name, String label, String transform, St
         return copy;
     }
 
-    Object metadata(List<Types.Fact> facts, DimensionAttributesLoader loader) throws SQLException {
+    Object metadata(List<Types.Fact> facts, Builder.DimensionAttributesLoader loader) throws SQLException {
         Set<Object> seen = new LinkedHashSet<>();
         for (var fact : facts) seen.add(fact.dim_values().get(name));
         // Map.of의 get(null)은 예외이므로 null 축 값도 조회할 수 있는 맵으로 받는다.
