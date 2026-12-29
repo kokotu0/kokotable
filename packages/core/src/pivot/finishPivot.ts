@@ -146,6 +146,14 @@ export function finishPivot<T>(spec: PivotSpec, result: PivotResult, columns: Ta
     const leaves = (nodes: PivotAxisNode[]): string[] => nodes.flatMap(n => n.children ? leaves(n.children) : [n.key]);
     result.leafKeys = leaves(result.columns);
     const keep = new Set(result.leafKeys);
+    // 정렬·순위는 열을 가리기 전에 계산한다. 남은 열 중 같은 좌표를 가진 형제로 바뀌지 않게 한다.
+    function retain(target: { leafKey?: string; column?: Record<string, unknown> } | undefined, appliedKey?: string) {
+      if (target && appliedKey !== undefined && !keep.has(appliedKey)) {
+        (result.filteredTargets ??= []).push({ leafKey: target.leafKey, column: target.column, appliedKey });
+      }
+    }
+    retain(spec.rowSort, sort?.leafKey);
+    retain(spec.topN, top?.leafKey);
     function prune(row: Group) {
       for (const leaf of Object.keys(row.cells)) if (!keep.has(leaf)) delete row.cells[leaf];
       (row as PivotRowNode).children?.forEach(prune);

@@ -245,3 +245,30 @@ it("전체 화면의 Esc 는 열린 메뉴부터 닫고, 한 번 더 누르면 �
   fireEvent.keyDown(document.body, { key: "Escape" });
   expect(leave()).toBeNull();
 });
+
+it("열 상위 조건이 날짜를 가려도 수량 머리의 Shift 정렬은 기존 날짜를 ISO 문자열로 바꾸지 않는다", () => {
+  const { PivotTable } = renderers[0].view;
+  const day = new Date("2026-01-01"), iso = day.toISOString();
+  const rows = [{ region: "A", day, amount: 10, qty: 2 }, { region: "B", day: iso, amount: 100, qty: 1 }];
+  const spec: PivotSpec = {
+    axes: [[{ source: "region" }], [{ source: "day", filter: { topN: { valueKey: "amount_SUM", count: 1 } } }]],
+    values: [{ source: "amount", agg: "sum" }, { source: "qty", agg: "sum" }],
+    rowSort: { direction: "desc", valueKey: "amount_SUM", leafKey: String(day), column: { day: iso } },
+  };
+  const filtered = runClientPivot(rows, spec);
+  expect(filtered.leafKeys).toEqual([iso]);
+  expect(filtered.rows.map(r => r.value)).toEqual(["A", "B"]);
+  const change = vi.fn();
+  const table = (valueKey: string) => <PivotTable result={filtered} spec={spec} valueKey={valueKey} onSpecChange={change} />;
+  const { rerender } = render(table("amount_SUM"));
+  const header = () => screen.getByText(iso);
+  rerender(table("qty_SUM"));
+  fireEvent.click(header(), { shiftKey: true });
+  expect(change).not.toHaveBeenCalled();
+  rerender(table("amount_SUM"));
+  expect(header().closest("th")?.getAttribute("aria-sort")).toBeNull();
+  fireEvent.click(header());
+  const next = change.mock.lastCall![0] as PivotSpec;
+  expect(next.rowSort).toMatchObject({ leafKey: iso, direction: "desc" });
+  expect(runClientPivot(rows, next).rows[0]?.value).toBe("B");
+});

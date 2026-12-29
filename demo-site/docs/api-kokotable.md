@@ -747,6 +747,7 @@ interface PivotResult
 | `showAs?` | `Record<string, PivotShowAs>` | 미기재 | 값 키 → 걸려 있는 값 보기 방식(비율 · 누계 …). |
 | `hasHaving?` | `boolean` | 미기재 | 집계 조건을 걸어 센 결과인가 — 합계가 보이는 행의 합과 다를 수 있다. |
 | `rowSort?` | `PivotSpec["rowSort"]` | 미기재 | 이 결과에 걸린 행 정렬. |
+| `filteredTargets?` | `{ leafKey?: string; column?: Record<string, unknown>; appliedKey: string }[]` | 미기재 | 열 필터가 가린 정렬·순위 기준의 원래 지정과 실제 적용한 열 키. |
 | `formats?` | `Record<string, PivotValueFormat>` | 미기재 | 값 키 → 표시 형식. |
 | `formatValue?` | `(key: string, value: unknown, locale?: string) => string \| undefined` | 미기재 | 값 하나를 그 값 키의 형식으로 적는다. 형식이 없으면 `undefined`. |
 | `rows` | `PivotRowNode[]` | 해당 없음 (필수) | 행 축의 계층 트리. |

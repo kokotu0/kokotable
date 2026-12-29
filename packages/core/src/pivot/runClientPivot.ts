@@ -296,6 +296,8 @@ export interface PivotResult {
   hasHaving?: boolean;
   /** 이 결과에 걸린 행 정렬. */
   rowSort?: PivotSpec["rowSort"];
+  /** 열 필터가 가린 정렬·순위 기준의 원래 지정과 실제 적용한 열 키. */
+  filteredTargets?: { leafKey?: string; column?: Record<string, unknown>; appliedKey: string }[];
   /** 값 키 → 표시 형식. */
   formats?: Record<string, PivotValueFormat>;
   /** 값 하나를 그 값 키의 형식으로 적는다. 형식이 없으면 `undefined`. */

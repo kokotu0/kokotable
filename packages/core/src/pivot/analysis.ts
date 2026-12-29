@@ -100,6 +100,14 @@ export function pivotColumnRef(result: PivotResult, spec: PivotSpec, leafKey: st
 /** 저장된 정렬·순위 대상의 현재 열 키. undefined는 행 합계, null은 찾을 수 없는 열이다. */
 export function resolvePivotLeaf(result: PivotResult, spec: PivotSpec, target: { leafKey?: string; column?: Record<string, unknown> }): string | null | undefined {
   const { column, leafKey } = target;
+  // 이미 적용한 기준은 필터로 줄어든 열 목록에서 다시 추측하지 않는다.
+  for (const saved of result.filteredTargets ?? []) {
+    if (saved.leafKey !== leafKey) continue;
+    if (saved.column === column || (saved.column && column && Object.keys(saved.column).length === Object.keys(column).length
+      && Object.entries(saved.column).every(([name, value]) => Object.hasOwn(column, name) && column[name] === value))) {
+      return saved.appliedKey;
+    }
+  }
   const keys = result.legacyLeafKeys;
   const key = leafKey !== undefined && keys && Object.hasOwn(keys, leafKey) ? keys[leafKey] : leafKey;
   if (!column) return key === undefined || (key !== null && result.leafKeys.includes(key)) ? key : null;
